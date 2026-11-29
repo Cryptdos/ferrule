@@ -847,7 +847,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `compile()` in `src/core/sim.ts` skips a point where `isAnalogueForm()` is true, and `src/core/points.ts` leaves it out of what a condition can name.
 
-- [ ] **E17. Simulate shows current flowing, and a point that's on fills its box in blue.** *Missing, Fix and Tweak. SM-5, SM-19. Build 0.5.28. Ruled 28 Nov 2026; the blue chosen from the options the same day. From `qa.md` item 11.*
+- [x] **E17. Simulate shows current flowing, and a point that's on fills its box in blue.** *Built: PR 163.* *Missing, Fix and Tweak. SM-5, SM-19. Build 0.5.28. Ruled 28 Nov 2026; the blue chosen from the options the same day. From `qa.md` item 11.*
 
   **What's wrong.**
 
@@ -881,7 +881,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A live wire into an input with no return, beside one with its return wired.
   - A lamp with both sides on 0 V: nothing red, nothing moving.
 
-- [ ] **E18. A follow's delay is for coming on, going off, or both.** *Tweak. SM-17. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E18. A follow's delay is for coming on, going off, or both.** *Built: PR 163.* *Tweak. SM-17. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** An output that follows a condition after a delay is held back by it both ways. A fan's *Running* set to follow its *Speed* after 0.5 s, for the time it takes to spin up, also stays on for 0.5 s after the speed signal goes.
 
