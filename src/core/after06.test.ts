@@ -5,6 +5,9 @@ import { addElement, addPlant, placePlantView } from "./ops";
 import { localGeometry, PLANT, plantViewLayout, viewTextWidth } from "./symbols";
 import { elementTexts } from "./tags";
 import { textUnits } from "./geometry";
+import { buildLsp01 } from "../bench/lsp01";
+import { renumber } from "./renumber";
+import { groupMarkers, wireMarkers } from "./schedules";
 
 const textsOf = (p: ReturnType<typeof newProject>, el: Parameters<typeof localGeometry>[0]) =>
   localGeometry(el, elementTexts(el, p)).prims.filter((x): x is Extract<typeof x, { t: "text" }> => x.t === "text");
@@ -60,5 +63,16 @@ describe("after v0.6: parts", () => {
     const before = at();
     k.labelAt = [4, 2];
     expect(at()).toEqual([before[0] + 4, before[1] + 2]);
+  });
+});
+
+describe("after v0.6: markers", () => {
+  test("a wire through a boundary terminal to the field: four markers, each the terminal's number", () => {
+    const p = buildLsp01(null).project;
+    renumber(p);
+    const rows = wireMarkers(p).filter((r) => r.text === "9-34");
+    expect(rows.map((r) => r.what).sort()).toEqual(["core, field end", "core, panel end", "wire", "wire"]);
+    expect(groupMarkers(wireMarkers(p)).find((g) => g.text === "9-34")).toEqual({ text: "9-34", what: "wire, core", count: 4 });
+    expect(wireMarkers(p).some((r) => r.text === "DPS-EF-01")).toBe(false);
   });
 });

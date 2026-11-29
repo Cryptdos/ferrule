@@ -294,3 +294,11 @@ Notes from use, 29 Nov 2026.
 - **A window's bar:** `–` folds it, `⌄` opens it again (the outlined square went), `⌃` puts a dockable window in a tile split off to the right of the sheet being worked on, and close is a white cross in a red circle. Properties and the Simulation panel, which always float, have no `⌃`.
 - **A double-click on a window's bar is told by the bar itself,** two presses close together, as the browser's own double-click could be lost to the drag that starts on the first press; it folds and opens the window both ways.
 
+### After step 7 (PR 171): markers
+
+Notes from use, 29 Nov 2026.
+
+- **A field core's field end says its terminal's number,** as its panel end does, not the device's tag: a wire from a contact through a boundary terminal to a field device is four markers of the terminal's number, one at each end of each of its two wires.
+- **A panel wire that reaches its terminal only through a tee or a link end says the terminal too,** read from its conductor; before, a leg with no terminal on it said its own number, which only matched once renumbered.
+- **Grouped markers are one line a text,** wires and cores together, with *What* saying which (*wire, core*): what's ordered is the text, so 9-34 is one line of 4.
+

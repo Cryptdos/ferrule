@@ -294,19 +294,21 @@ export interface MarkerRow {
 }
 
 /**
- * Wire and core markers for a marker supplier (v0.4.x M10), one at each
- * real end of a connection (v0.5 A28): where it lands on a terminal or a
- * part. A tee (a junction) or a link end isn't a place a marker goes, so a
- * wire carried across two sheets has two markers, not four. A panel wire's
- * say the supply's number when it's on one (A23), else the terminal it lands
- * on (the first along the strip, if it lands on two), or with none, its own
- * number. A field core's say at the panel end the terminal it goes into (or
- * its own number), at the field end the device's tag. A terminal's number is
- * read from the terminal itself, so a wire numbered by hand still gets the
- * terminal's.
+ * Wire and core markers for a marker supplier (v0.4.x M10): one at each end
+ * of each drawn wire where it lands on a terminal or a part (v0.5 A28), both
+ * sides of a terminal included, so a wire carried through a boundary
+ * terminal to the field has four. A tee (a junction) or a link end isn't a
+ * place a marker goes. A panel wire's say the supply's number when it's on
+ * one (A23), else the terminal it lands on (the first along the strip, if it
+ * lands on two), or with none, its own number. A field core's two ends both
+ * say the terminal it goes into at the panel (after v0.6: no longer the
+ * device's tag at the field end), or its own number with none. A terminal's
+ * number is read from the terminal itself, so a wire numbered by hand still
+ * gets the terminal's.
  */
 export function wireMarkers(project: Project): MarkerRow[] {
   const rows: MarkerRow[] = [];
+  const everywhere = new Map(project.pages.flatMap((page) => page.elements.map((el) => [el.id, { el, page }] as const)));
   const order = (a: { el: Element; page: Page }, b: { el: Element; page: Page }) => a.page.number - b.page.number || a.el.pos[0] - b.el.pos[0] || a.el.pos[1] - b.el.pos[1];
   for (const page of project.pages) {
     if (page.ga) continue;
@@ -315,41 +317,44 @@ export function wireMarkers(project: Project): MarkerRow[] {
       const ends = [seg.from, seg.to].map(([id, t]) => ({ el: byId.get(id), t }));
       if (ends.some((e) => !e.el)) continue;
       const own = wireNumber(project, seg);
-      const terms = ends.filter((e) => e.el!.symbol === "terminal").map((e) => ({ el: e.el!, page })).sort(order);
       const field = isFieldWire(page, seg);
-      // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core still says its terminal.
+      // The terminal it lands on: on this wire, else on its conductor (through tees and link ends).
+      const onSeg = ends.filter((e) => e.el!.symbol === "terminal").map((e) => ({ el: e.el!, page }));
       const cond = project.conductors.find((c) => c.id === seg.conductor);
+      const onCond = (cond?.terminals ?? []).map(([id]) => everywhere.get(id)).filter((x): x is { el: Element; page: Page } => x?.el.symbol === "terminal");
+      const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
+      // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.
       const supply = !field && cond ? supplyOf(project, cond) : undefined;
-      const panelText = supply ? String(supply.tag) : terms[0] ? displayTag(terms[0].el, project) || own : own;
-      // A field core's field end: a device out in the field, not the terminal.
+      const text = supply ? String(supply.tag) : term ? displayTag(term.el, project) || own : own;
       const real = (e: (typeof ends)[number]) => e.el!.symbol !== "junction" && e.el!.symbol !== "link";
+      // Which end of a field core is in the field: a device out there, not the terminal.
       const fieldEnd = field ? (ends.find((e) => real(e) && e.el!.zone === "external" && e.el!.symbol !== "terminal") ?? ends.find((e) => real(e) && e.el!.symbol !== "terminal")) : undefined;
       const colour = colourText(seg.colour);
       for (const e of ends) {
-        const el = e.el!;
         if (!real(e)) continue;
-        const where = address(page, el.pos);
-        if (field && e === fieldEnd) {
-          const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
-          const tag = item ? item.tag || `${item.prefix || "U"}?` : displayTag(el, project) || el.symbol;
-          rows.push({ text: tag, what: "core, field end", wire: own, where, colour });
-        } else rows.push({ text: panelText, what: field ? "core, panel end" : "wire", wire: own, where, colour });
+        const what = !field ? "wire" : e === fieldEnd ? "core, field end" : "core, panel end";
+        rows.push({ text, what, wire: own, where: address(page, e.el!.pos), colour });
       }
     }
   }
   return rows;
 }
 
-/** Markers grouped: each text and kind once, with how many (v0.4.x M10). */
+/**
+ * Markers grouped: each text once, with how many, what's ordered from a
+ * marker supplier (v0.4.x M10). Wires and cores with the same text are one
+ * line (after v0.6): a wire through a boundary terminal to the field is four
+ * of its terminal's number. *What* says which they are.
+ */
 export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; count: number }[] {
-  const out = new Map<string, { text: string; what: string; count: number }>();
+  const out = new Map<string, { text: string; kinds: Set<string>; count: number }>();
   for (const r of rows) {
-    const k = `${r.what}\u0000${r.text}`;
-    const g = out.get(k) ?? { text: r.text, what: r.what, count: 0 };
+    const g = out.get(r.text) ?? { text: r.text, kinds: new Set<string>(), count: 0 };
     g.count++;
-    out.set(k, g);
+    g.kinds.add(r.what === "wire" ? "wire" : "core");
+    out.set(r.text, g);
   }
-  return [...out.values()].sort((a, b) => a.what.localeCompare(b.what) || natural(a.text, b.text));
+  return [...out.values()].map((g) => ({ text: g.text, what: [...g.kinds].join(", "), count: g.count })).sort((a, b) => natural(a.text, b.text));
 }
 
 /** CSV text for a list of rows, for spreadsheets. */

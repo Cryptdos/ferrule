@@ -83,7 +83,7 @@
   </div>
   <p class="hint">
     {#if tab === "markers"}
-      Two markers on every wire: a panel wire's say the terminal it lands on (or its own number), a field core's say the terminal at the panel end and the device's tag at the field end. Press Renumber first.
+      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Grouped, each text is one line with its count. Press Renumber first.
     {:else if tab === "cables"}
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "points"}
