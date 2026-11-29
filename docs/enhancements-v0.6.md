@@ -616,7 +616,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A device with two plant commons, only one of them wired to 0 V.
   - A relay contact on the same device as a plant common: the two stay apart.
 
-- [ ] **E15. A point reads as its plant's description, then its tag in brackets.** *Tweak. SM-17, SM-25, DE-75, and Check's findings. Build 0.5.28. Ruled 28 Nov 2026, widened the same day from `qa.md` item 12.*
+- [x] **E15. A point reads as its plant's description, then its tag in brackets.** *Built: PR 159.* *Tweak. SM-17, SM-25, DE-75, and Check's findings. Build 0.5.28. Ruled 28 Nov 2026, widened the same day from `qa.md` item 12.*
 
   **What's wrong.** Wherever a point is picked or named it reads `U1-29 Speed (sh 1)`. The tag says where the plant is drawn but not what it is, so *Running follows U1-29 Speed* has to be looked up.
 
@@ -634,7 +634,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `pointLabel()` in `src/core/modules.ts` and `things()` in `src/core/points.ts` make the name. The sheet note is added in `src/web/components/Conditions.svelte`. A point's Properties builds its own list of names (`tablePoints` in `DesignProps.svelte`). Check's wording is in `src/core/checks.ts`.
 
-- [ ] **E16. A point's expectations are added and deleted from its Properties.** *Tweak. SM-25, DE-75. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E16. A point's expectations are added and deleted from its Properties.** *Built: PR 159.* *Tweak. SM-25, DE-75. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.**
 

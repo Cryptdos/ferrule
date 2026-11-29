@@ -1,9 +1,9 @@
 <script lang="ts">
-  import type { Condition, Expectation } from "../../core/model";
-  import { deleteExpectation, setExpectation } from "../../core/ops";
-  import { describeExpectation, isInputForm, missingRefs, things } from "../../core/points";
+  import type { Condition } from "../../core/model";
+  import { setExpectation } from "../../core/ops";
+  import { isInputForm, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
-  import Conditions from "./Conditions.svelte";
+  import ExpectationCard from "./ExpectationCard.svelte";
   import Modal from "./Modal.svelte";
 
   /**
@@ -14,9 +14,6 @@
 
   const list = $derived(things(editor.project));
   const inputs = $derived(list.filter((t) => t.form && isInputForm(t.form)));
-
-  const save = (e: Expectation) => editor.apply((p) => setExpectation(p, e));
-  const patch = (e: Expectation, change: Partial<Expectation>) => save({ ...e, ...change });
 
   function addShould() {
     const point = inputs[0];
@@ -45,81 +42,15 @@
   </div>
   {#if !editor.project.expectations.length}<p class="hint">None yet.</p>{/if}
   {#each editor.project.expectations as e (e.id)}
-    {@const missing = missingRefs(editor.project, e, list).length > 0}
-    {#if e.interlock}
-      <div class="exp gen">
-        <div class="text">{describeExpectation(editor.project, e, list)}</div>
-        <div class="hint">Made by an interlock in Design: change or remove it there.</div>
-      </div>
-    {:else}
-    <div class="exp" class:missing>
-      <div class="text">{describeExpectation(editor.project, e, list)}</div>
-      {#if e.kind === "should"}
-        <div class="row">
-          <select value={e.point} onchange={(ev) => patch(e, { point: ev.currentTarget.value })}>
-            {#if !inputs.some((t) => t.ref === e.point)}<option value={e.point}>(missing)</option>{/if}
-            {#each inputs as t (t.ref)}<option value={t.ref}>{t.name}</option>{/each}
-          </select>
-          should be
-          <select value={e.on === false ? "0" : "1"} onchange={(ev) => patch(e, { on: ev.currentTarget.value === "1" })}>
-            <option value="1">on</option>
-            <option value="0">off</option>
-          </select>
-          when
-        </div>
-      {:else}
-        <div class="row">Never:</div>
-      {/if}
-      <Conditions {list} value={e.when} join={e.join ?? "and"} exclude={e.point ?? ""} onchange={(v, join) => v.length && patch(e, { when: v, join })} />
-      <div class="row">
-        <input class="note" value={e.note ?? ""} placeholder="Note (why)" onchange={(ev) => patch(e, { note: ev.currentTarget.value })} />
-        <button class="x" title="Delete" onclick={() => editor.apply((p) => deleteExpectation(p, e.id))}>✕</button>
-      </div>
-      {#if missing}<div class="warn">It names something that's no longer on the drawing.</div>{/if}
-    </div>
-    {/if}
+    <ExpectationCard {editor} {e} {list} {inputs} />
   {/each}
 </Modal>
 
 <style>
-  .exp {
-    border: 1px solid #d5d9e0;
-    border-radius: 4px;
-    padding: 6px 8px;
-    margin-bottom: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 12px;
-  }
-  .exp.gen {
-    background: #f7f8fa;
-  }
-  .exp.missing {
-    border-color: #e3a5a5;
-  }
-  .text {
-    font-weight: 600;
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .note {
-    flex: 1;
-  }
   .buttons {
     display: flex;
     gap: 6px;
     margin-bottom: 8px;
-  }
-  .x {
-    font-size: 11px;
-    padding: 1px 6px;
-  }
-  .warn {
-    color: #b02a2a;
   }
   .hint {
     font-size: 12px;

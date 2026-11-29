@@ -156,7 +156,7 @@ describe("simulating points", () => {
     connect(p, pg, [pr.id, "A2"], [ov.id, "80"]);
     setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: k.id, on: true }] });
     const e = p.expectations[0]!;
-    expect(describeExpectation(p, e)).toMatch(/^SF\? Run should be on when K.* energised$/);
+    expect(describeExpectation(p, e)).toMatch(/^Fan Run \(SF\?\) should be on when K.* energised$/);
     const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect(judge(c, s, e)).toBe("ok");
@@ -299,9 +299,9 @@ describe("checks", () => {
     setExpectation(p, { kind: "never", when: [{ ref: k.id, on: true }] });
     p.pages[0]!.elements = p.pages[0]!.elements.filter((e) => e.id !== k.id);
     const found = checkProject(p).map((f) => `${f.level}: ${f.message}`);
-    expect(found).toContainEqual(expect.stringMatching(/^error: Plant FA\?: dry input Fan running is wired to a live conductor/));
-    expect(found).toContainEqual(expect.stringMatching(/^warning: Plant FA\?: input Damper shut isn't wired/));
-    expect(found).toContainEqual(expect.stringMatching(/^info: Plant FA\?: output Alarm isn't wired to anything \(spare\)/));
+    expect(found).toContainEqual(expect.stringMatching(/^error: Dry input Fire alarm Fan running \(FA\?\) is wired to a live conductor/));
+    expect(found).toContainEqual(expect.stringMatching(/^warning: Input Fire alarm Damper shut \(FA\?\) isn't wired/));
+    expect(found).toContainEqual(expect.stringMatching(/^info: Output Fire alarm Alarm \(FA\?\) isn't wired to anything \(spare\)/));
     expect(found).toContainEqual(expect.stringMatching(/^error: Expectation .* names something that isn't on the drawing/));
   });
 });

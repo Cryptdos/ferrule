@@ -253,7 +253,7 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     const k = p.pages[1]!.elements.find((e) => e.symbol === "coil")!;
     (p.devices ??= []).push({ id: "rly-ac", name: "Relay 24 V AC", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, library: false, takes: { v: 24, kind: "ac" } });
     k.device = "rly-ac";
-    const w = checkProject(p).filter((f) => /takes 24 V AC; it's fed from PSU-01 24V out, 24 V DC/.test(f.message));
+    const w = checkProject(p).filter((f) => /takes 24 V AC; it's fed from 24 V DC power supply unit 24V out \(PSU-01\), 24 V DC/.test(f.message));
     expect(w.map((f) => f.ids)).toEqual([[k.id]]);
   });
 
@@ -291,7 +291,7 @@ describe("step 3: interlocks (T1, T11)", () => {
   test("T1: all of: one expectation, point on and every condition; any of: one per condition", () => {
     const { project: p, plant } = fresh();
     const il = plant.SFD!.interlocks![0]!;
-    expect(describeInterlock(p, plant.SFD!, il)).toBe("AHU-01-SF-01-VSD Enable never on while FA-IF-01 Healthy off and FOS-01 Override off");
+    expect(describeInterlock(p, plant.SFD!, il)).toBe("Supply fan variable speed drive Enable (AHU-01-SF-01-VSD) never on while Fire alarm interface unit by others Healthy (FA-IF-01) off and Firemans override key switch Override (FOS-01) off");
     const ex = interlockExpectations(plant.SFD!, il);
     expect(ex.map((e) => e.id)).toEqual([`x_${il.id}_0`]);
     expect(ex[0]!.when.length).toBe(3);
@@ -299,7 +299,7 @@ describe("step 3: interlocks (T1, T11)", () => {
     // Any of: the override no longer excuses it, so it fails.
     updateInterlock(p, plant.SFD!.id, il.id, { join: "or" });
     expect(interlockExpectations(plant.SFD!, il).map((e) => e.id)).toEqual([`x_${il.id}_0`, `x_${il.id}_1`]);
-    expect(describeInterlock(p, plant.SFD!, il)).toMatch(/Healthy off or FOS-01 Override off$/);
+    expect(describeInterlock(p, plant.SFD!, il)).toMatch(/Healthy \(FA-IF-01\) off or .*Override \(FOS-01\) off$/);
     expect(proveInterlocks(p, [il.id]).results[il.id]).toBe("fails");
     expect(p.expectations.filter((e) => e.interlock === il.id).length).toBe(2);
     // Back to one condition: join goes.
@@ -1224,7 +1224,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const psu = deviceOf(p, p.plant.find((x) => (x.points ?? []).some((q) => q.name === "24V out"))!.device);
     psu.ratingVa = 10;
     expect(fig(p).by(/24V out/).ratingVa).toBe(10);
-    expect(msgs().some((m) => /24V out: worst case .* is over its rating/.test(m))).toBe(true);
+    expect(msgs().some((m) => /24V out \(PSU-01\): worst case .* is over its rating/.test(m))).toBe(true);
     psu.ratingVa = 1000;
     expect(msgs().some((m) => /over its rating/.test(m))).toBe(false);
     // A device's rating and efficiency are saved and read back.

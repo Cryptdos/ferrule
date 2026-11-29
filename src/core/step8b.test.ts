@@ -158,7 +158,7 @@ describe("controllers and modules", () => {
     expect(cc.states.get(pointRef(di.id, "DI1"))!(s)).toBe(true);
     expect(judge(cc, s, e)).toBe("ok");
     // DI2 isn't wired: a warning, worded for a module.
-    expect(checkProject(p).some((f) => f.message === "Module A1-31: input DI2 isn't wired to anything")).toBe(true);
+    expect(checkProject(p).some((f) => f.message === "Input A1-31:DI2 isn't wired to anything")).toBe(true);
   });
 
   test("rail order, spare slots and bus addresses", () => {

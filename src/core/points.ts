@@ -10,6 +10,7 @@ import {
   POINT_FORMS,
   POINT_ROLES,
   type Condition,
+  type Element,
   type Expectation,
   type IoPoint,
   type PinInfo,
@@ -19,7 +20,9 @@ import {
   type Project,
 } from "./model";
 import { displayTag } from "./tags";
-import { contactKind, terminalNames } from "./symbols";
+import { resolveFields } from "./fields";
+import { masterOf } from "./xref";
+import { contactKind } from "./symbols";
 import { pointLabel, viewsOf } from "./modules";
 
 /** The simulator's (and expectations') id for a point: shared by every view of its device. */
@@ -265,16 +268,39 @@ const ELEMENT_WORDS: Record<string, [string, string]> = {
 };
 
 /** Everything a condition or expectation can name, in sheet order: parts first, then points by device. */
+/**
+ * A point as it's named wherever it's picked or named (v0.6 E15): its
+ * plant's description, the point, then the tag in brackets, *Fan Speed
+ * (U1-29)*; with no description, tag first, *U1-30 Speed*. A controller's
+ * channel stays `A3-23:DI2`.
+ */
+export function pointName(project: Project, item: PlantItem, point: IoPoint, views?: ReturnType<typeof viewsOf>): string {
+  if (item.module) return pointLabel(project, item, point, views);
+  const tag = item.tag || `${item.prefix || "U"}?`;
+  const what = item.description.trim();
+  return what ? `${what} ${point.name} (${tag})` : `${tag} ${point.name}`;
+}
+
+/**
+ * A part as it's named wherever it's picked or named (v0.6 E15): its label,
+ * then its tag in brackets, *Fan Run (K2-25)*; with no label, its tag. A
+ * contact shares its coil's tag, and its label.
+ */
+export function elementName(project: Project, el: Element): string {
+  const master = masterOf(project, el)?.el;
+  const raw = el.label || master?.label || "";
+  const label = raw ? resolveFields(raw, project).replace(/\s+/g, " ").trim() : "";
+  const tag = displayTag(el, project) || el.symbol;
+  return label ? `${label} (${tag})` : tag;
+}
+
 export function things(project: Project): Thing[] {
   const out: Thing[] = [];
   for (const pg of project.pages) {
     for (const el of pg.elements) {
       const w = ELEMENT_WORDS[el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol];
       if (!w) continue;
-      // A contact shares its coil's tag: its terminals tell it apart (K3-12 13-14).
-      const tag = displayTag(el, project) || el.label || el.symbol;
-      const name = el.symbol.startsWith("contact-") ? `${tag} ${terminalNames(el).join("-")}` : tag;
-      out.push({ ref: el.id, name, onWord: w[0], offWord: w[1], page: pg.number });
+      out.push({ ref: el.id, name: elementName(project, el), onWord: w[0], offWord: w[1], page: pg.number });
     }
   }
   for (const item of project.plant) {
@@ -284,8 +310,8 @@ export function things(project: Project): Thing[] {
       const shown = views.find((v) => String(v.el.params.show ?? "").split(",").includes(p.pins[0] ?? "")) ?? views[0];
       out.push({
         ref: pointRef(item.id, p.name),
-        // SF-01 Running; a module's A3-23:DI2, or A3-23:DO5 (4-10) when drawn on a continuation.
-        name: pointLabel(project, item, p, views),
+        // Fan Running (SF-01); a module's A3-23:DI2, or A3-23:DO5 (4-10) when drawn on a continuation.
+        name: pointName(project, item, p, views),
         onWord: "on",
         offWord: "off",
         page: shown?.page.number,

@@ -189,3 +189,13 @@ Judgement calls made while building, each with its step and PR.
 - **E24: the Needs line counts universal inputs as *UI*,** beside *UIO*: a UI covers a shortfall of DI before one of AI, and the UIO what's left, in order DI, DO, AI, AO.
 - **E24: Suggest goes by how many types a channel takes,** its own type first, then a universal input, then a universal channel, in rail order within each.
 - **E24: the file format moves to 23** for a channel's universal.
+
+### Step 5, third PR (PR 159): E15, E16
+
+- **E15 and E16 go before E41,** which waited on a ruling (29 Nov 2026, in the chat: the analogue lists follow the controller's side). E41 is the step's last PR.
+- **E15: a part with a label reads *label (tag)*,** a contact by its coil's label and tag; with no label, its tag, as before. A contact isn't told apart by its terminals in the list, as it wasn't.
+- **E15: the Simulate panel heads a device's points *Condense pump (U1-21)*** and drops the sheet from its parts' rows as well as its points', as the entry has the sheet note go everywhere.
+- **E15: Check's findings about a point lead with it** (*Input Fire alarm Damper shut (FA1) isn't wired to anything*) where they said *Plant FA1: input Damper shut…*; a channel in a finding is `A3-23:DI2`. Findings about a plant as a whole keep its tag first; the entry names points and parts.
+- **E15: the schedules' *Wired to* and Claude's point references keep the tag-first name,** as the entry lists where a point is picked or named and the schedules aren't among them.
+- **E16: a point's Properties lists the expectations about it:** a *should* about this input, and a *never* that names it. *+ Expectation* makes an input's *should be on when* the first part in the list is, and any other point's *never this point and* that part, to be changed in place. *Expectations…* stays beside it for the whole list, as Design has no top-row button for it.
+
