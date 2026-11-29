@@ -327,7 +327,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-69** Comms-only plant with no wired points isn't listed as to draw; it's shown under **On the network**, with *Show* opening the Network view.
 - **DE-70** *Place on sheet* opens Draft with the item ready to drop on the open sheet, or the nearest schematic sheet, with its tag, pins and channel labels from the data.
 - **DE-71** A point with no terminals gets them first: Ferrule suggests numbered terminals (`enable: 1 2 | fault: 3 4`) to correct to the datasheet's, then *Give terminals, then place*.
-- **DE-72** Drawn plant and modules offer *Place another view*, to split them across sheets.
+- **DE-72** Drawn plant and modules offer *Place another view*, to split them across sheets. Each view then prints where the others are, after its tag (DR-91, DR-76).
 - **DE-73** Plant not fully allocated can still be placed; the line reads *not all allocated*.
 - **DE-74** **Interlocks** are listed with their state, and *Prove all* proves them one at a time, showing progress (*Proving 2 of 4…*) with *Cancel*.
 
@@ -389,7 +389,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-26** The label is dragged along its own wire as one piece. *Label back to its place* undoes it.
 - **DR-27** A new wire takes its colour from the block or rail it leaves, or from the wire on the other side of the fuse, contact or terminal it's drawn from. A push button carries it between the two terminals of each pole, normally open or closed; a plant or module view between the pins of a point that switches (a relay output's common and NO, a plant's fault contact).
 - **DR-28** A wire with no colour of its own takes its function's colour from *Wire colours by function* in the Distribution window (DR-48); its function comes from its distribution when it's on one, else from the function set on the wire. Properties says where the colour came from.
-- **DR-29** A wire goes straight onto a terminal and keeps its number through it.
+- **DR-29** A wire goes straight onto a terminal and keeps its number through it. Where two or more land on one terminal from the same side, their last runs are drawn 1 unit apart, centred on the terminal, and turn in to meet it over the last unit: three, one either side and one straight in; four or more share the same 2 units, closer together. Only the shared end moves (a wire that doesn't turn before it turns out a unit from where its run starts), and a wire's label goes with it only if it's on that run. It's how they're drawn, not what they are: the same wires, ends, numbers, colours and dots, and the routes kept unchanged; Colour check, the selection outline, print and PDF follow the drawn line. Junctions, blocks and rails are tees and link ends have one wire: none of them fan.
 - **DR-30** *Kind*: **Automatic** (by the panel boundary), **Panel wiring**, or **Field wire** (dashed).
 - **DR-31** A wire is field wiring automatically only when it's below the panel boundary. Plant drawn above the boundary, or on a sheet with no boundary, has solid, numbered panel wiring.
 - **DR-32** Wires from a cable screen are dashed.
@@ -410,7 +410,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-41** A link end is selected by itself. Its properties: its label, *Continues at* (its partner, from a list), *Link…*, *Go to* the partner, *Source*, and *Same label as its source*. Ticking or unticking *Source* swaps the pair, so one drawn backwards is put right.
 - **DR-42** *Link…* then a click on another link end, on any sheet, pairs them: the one linked from is the source and the one clicked its destination. *Link…* from a source then a click on bare paper carries the wire on in one move: it starts the arriving wire there, already linked, to be finished on a terminal. A bar across the top says what's being linked; `Esc` cancels.
 - **DR-43** A source is the outline of an arrowhead pointing away from its wire; a destination the outline of an arrow's tail, notched at the back, pointing into its wire. One not linked yet is struck through, on paper as on screen, and has no place in brackets.
-- **DR-44** A link end prints its label, then its partner's place in brackets, `(9-18)`: past its far end, on the wire's line. A destination shows its source's label unless *Same label as its source* is unticked. Brackets always mean a place; a bare number always a wire.
+- **DR-44** A link end prints its partner's place in brackets, `(9-18)`, above its label, the two one block that's dragged as one, as a part's tag and label are: past its far end on a horizontal end, the place over the wire's line and the label under it; to the right of its far end on a vertical one. The place is sheet, column and a letter where link ends share a column: the highest keeps the plain place and those below it, working down, get A, B, C (`(9-18)`, `(9-18A)`, `(9-18B)`). Only link ends count, not the parts, terminals or wires in the column. It's worked out as they move, with no Renumber: move a link end and its partner's bracket follows. *Go to* and the *Continues at* list show the same place. A destination shows its source's label unless *Same label as its source* is unticked. Brackets always mean a place; a bare number always a wire.
 - **DR-45** The wire keeps its number and colour across the pair: it's one wire. A wire too short for its own label (DR-24) prints none, and its link end prints it: number then colour, above a horizontal end, left of a vertical one.
 - **DR-46** An unlinked link end carries no reference: there's nothing to type, and *Check* reports it (CK-4).
 - **DR-47** A link end can't pick a distribution: a wire reaches a supply only by being drawn onto its block or rail.
@@ -449,13 +449,14 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-70** All plant views are at least as tall as a five-character pin name, so they line up.
 - **DR-71** Editing a placed view from Draft changes the same data Design shows.
 - **DR-72** Labels can hold `{plant:…}` fields (the *+ field* picker), which always show the plant's current tag.
+- **DR-91** A plant drawn more than once says where else it's drawn: each view prints the places of the plant's other views in brackets after its tag, `U1-30 (2-25, 3-40)` on sheet 1 and `U1-30 (1-12, 3-40)` on sheet 2, in drawing order. The brackets are 1.8 mm after the 2.5 mm tag, so the tag is read first. A long list wraps at a comma as a long tag wraps, within the view's width plus 1.5 units each side, the tag's line taking what fits. It's worked out live from where the views are; a plant drawn once prints no brackets.
 
 ### Module views
 
 - **DR-73** A module view placed from To draw goes at the top of a schematic sheet with its terminals along the bottom.
 - **DR-74** It has a title row (`A3-23 · Module 9 · DI-8 · part of A2-5, AHU-1 outstation`), the type heading, and for each channel its name over a bracket, then its terminal ids and numbers in boxes 2 wide and 3 apart, with each point's label along its wire. The title wraps to the view's width.
 - **DR-75** *Channels shown on this sheet* splits a module across views; a view that leaves channels out has a break at that edge.
-- **DR-76** A split module keeps one tag, from its first view. A continuation says where it carries on from, and a point drawn there is referred to with where it is: `A3-23:DO5 (4-10)`.
+- **DR-76** A split module keeps one tag, from its first view. Each of its views prints the places of its other views in brackets after its tag in the title row, at 1.8 mm: `A3-23 (4-10) · Module 9 · DO-8 · …`, and with three views or more, all the others (`(4-10, 5-10)`). A continuation also names the points it shows (`DO5–8`) and doesn't say *continued from*. A point drawn there is referred to with where it is: `A3-23:DO5 (4-10)`.
 
 ### Templates (Draft)
 
@@ -516,7 +517,7 @@ Tag prefixes follow IEC 81346-2 as applied in `docs/designations.md`. Untagged p
 - **NU-1** New parts and wires aren't numbered until **Renumber** is pressed. Numbers never change by themselves while drawing.
 - **NU-2** *Renumber* first shows a table of what would change (What, Where, Now, Becomes) for tags, plant, terminals and wire numbers, with a filter. Nothing changes until *Apply n changes*. With nothing to change it says so.
 - **NU-3** **Position scheme** (default): a tag is its prefix plus the sheet-column where the part is (`K3-16`); a terminal's number is its sheet-column (`3-13`).
-- **NU-4** Where several items share a column, the highest on the sheet keeps the plain number and the rest, working down, get A, B, C (`3-22`, `3-22A`, `3-22B`).
+- **NU-4** Where several items share a column, the highest on the sheet keeps the plain number and the rest, working down, get A, B, C (`3-22`, `3-22A`, `3-22B`). A link end's place is lettered the same way among the link ends in its column, worked out live (DR-44).
 - **NU-5** **A wire on a terminal takes the terminal's number,** unless it's on a supply (NU-7). If it reaches several, it takes the first along the strip, by sheet then left to right. The terminal keeps its own number either way.
 - **NU-6** Any other wire is numbered from its highest end (`3-22`).
 - **NU-7** **A wire on a supply carries the supply's tag**, before any other rule: every wire drawn onto a block or rail assigned that supply, and every wire looped on from it, on every sheet. A supply ends at the first part: the wire leaving a breaker, fuse or contact is a new potential, numbered by terminal or position. A block or rail on no supply gives no number.

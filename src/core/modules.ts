@@ -221,6 +221,13 @@ export function viewsOf(project: Project, plantId: string): ViewAt[] {
   );
 }
 
+/** The places of the other views of a view's plant item or module, in drawing order (v0.6 E28). */
+export function otherViewPlaces(project: Project, el: Element): string[] {
+  const id = typeof el.params.plant === "string" ? el.params.plant : "";
+  if (el.symbol !== "plant-view" || !id) return [];
+  return [...new Set(viewsOf(project, id).filter((v) => v.el.id !== el.id).map((v) => v.address))];
+}
+
 const shownPins = (el: Element) => String(el.params.show ?? "").split(",").filter(Boolean);
 
 /** Where a point is drawn: the first view that shows its first pin (else any of its pins). */
@@ -268,7 +275,9 @@ export function moduleTitle(project: Project, el: Element): string {
   const item = project.plant.find((p) => p.id === el.params.plant);
   if (!isModule(item)) return "";
   const tag = item.tag || `${item.prefix || "A"}?`;
-  const parts = [tag];
+  // Split across views: where its other views are, after its tag (v0.6 E28).
+  const places = otherViewPlaces(project, el);
+  const parts = [places.length ? `${tag} (${places.join(", ")})` : tag];
   // Its number on the rail, as circled on the controller map (v0.4.x T16).
   const ctrlOf = controllerOfModule(project, item);
   const slot = ctrlOf ? ctrlOf.slots.findIndex((s) => s.module === item.id) : -1;
@@ -276,11 +285,11 @@ export function moduleTitle(project: Project, el: Element): string {
   parts.push(moduleTypeName(item.module));
   const who = makerModel(project, item);
   if (who) parts.push(who);
-  const views = viewsOf(project, item.id);
-  const first = views[0];
+  const first = viewsOf(project, item.id)[0];
   if (first && first.el.id !== el.id) {
+    // A continuation: the points it shows.
     const range = pointsRange(item, el);
-    parts.push(`${range ? `${range}, ` : ""}continued from ${first.address}`);
+    if (range) parts.push(range);
   } else {
     const ctrl = controllerOfModule(project, item);
     if (ctrl) {

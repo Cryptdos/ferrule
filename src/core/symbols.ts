@@ -1618,30 +1618,30 @@ const SYMBOLS: SymbolDef[] = [
       const linked = el.links.length > 0;
       // Not linked yet: struck through, on paper as on screen.
       const strike: Prim[] = linked ? [] : [line([-1.1, h + 0.4], [1.1, -0.4])];
-      // Its label, then its partner's place in brackets, past the end of it and on the wire's
-      // line; on a vertical one, to the right of its far end. Text stays upright.
+      // Its partner's place in brackets above its label, one block dragged together as a lamp's
+      // tag and label are (v0.6 E13); unlinked, it has none: past the end of it on a horizontal end, the wire's line
+      // between the two; to the right of its far end on a vertical one. Text stays upright.
       const xref = t?.xref ?? "";
-      const lwidth = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
-      const first = label ? (lwidth ? wrapText(label, TAG, lwidth) : label.split("\n"))[0]! : "";
-      const lw = first ? textWidth(first, TAG) : 0;
-      const gap = label && xref ? 0.8 : 0;
-      const xw = xref ? textWidth(xref, DETAIL) : 0;
       const cap = TAG * CAP_HEIGHT;
+      const xcap = DETAIL * CAP_HEIGHT;
+      const lh = TAG * 1.25;
       const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Prim => ({ t: "text", at, text: s, size, anchor, role, placed: true });
+      const place = (at: Vec, anchor: Anchor): Prim => ({ t: "text", at, text: "{xref}", size: DETAIL, anchor, role: "xref", placed: true, block: true });
       const texts: Prim[] = [];
       const rot = el.rot;
+      const both = !!label && !!xref;
       if (rot === 0 || rot === 180) {
-        const y = rot === 0 ? h - 0.2 : -h + 0.2 + cap;
-        if (label) texts.push(placed([1, y], "{label}", TAG, "start", "label"));
-        texts.push(placed([1 + lw + gap, y], "{xref}", DETAIL, "start", "xref"));
-      } else if (rot === 270) {
-        // Pointing right: on past its tip.
-        if (label) texts.push(placed([h + 0.8, cap / 2], "{label}", TAG, "start", "label"));
-        texts.push(placed([h + 0.8 + lw + gap, cap / 2], "{xref}", DETAIL, "start", "xref"));
+        // The block's foot at the far end of a downward end, its head at the far end of an upward one.
+        const labelY = rot === 0 ? h - 0.2 : -h + 0.2 + (both ? xcap + lh : cap);
+        const placeY = both ? labelY - lh : rot === 0 ? h - 0.2 : -h + 0.2 + xcap;
+        if (label) texts.push(placed([1, labelY], "{label}", TAG, "start", "label"));
+        if (xref) texts.push(place([1, placeY], "start"));
       } else {
-        // Pointing left: before it, the place nearest.
-        if (label) texts.push(placed([-h - 0.8 - xw - gap, cap / 2], "{label}", TAG, "end", "label"));
-        texts.push(placed([-h - 0.8, cap / 2], "{xref}", DETAIL, "end", "xref"));
+        // Pointing right: on past its tip; pointing left: before it.
+        const x = rot === 270 ? h + 0.8 : -h - 0.8;
+        const anchor: Anchor = rot === 270 ? "start" : "end";
+        if (label) texts.push(placed([x, both ? 0.3 + cap : cap / 2], "{label}", TAG, anchor, "label"));
+        if (xref) texts.push(place([x, both ? -0.3 : xcap / 2], anchor));
       }
       // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3):
       // above a horizontal end, left of a vertical one, reading left to right.
@@ -1804,18 +1804,11 @@ const SYMBOLS: SymbolDef[] = [
       // words at spaces; a tag only at a hyphen, and only when it must.
       const wrapW = Math.max(right - left + 3, 12);
       const mid = (left + right) / 2;
-      const lines: [string, number, TextRole][] = [];
-      const tagText = t?.tag ?? "";
-      const tagLines = tagText ? wrapTag(tagText, TAG, wrapW) : ["{tag}"];
-      if (tagLines.length > 1) for (const l of tagLines) lines.push([l, TAG, "tag"]);
-      else lines.push(["{tag}", TAG, "tag"]);
-      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([w, TAG, "note"]);
-      if (el.label) lines.push(["{label}", TAG, "label"]);
-      let y = h + 1.8;
-      for (const [tx, size, role] of lines) {
-        prims.push({ ...text(mid, y, tx, size, "middle", role), block: true } as Prim);
-        y += size * 1.35;
-      }
+      // The places of its other views follow the tag (v0.6 E28).
+      const lines = [...viewTagLines(t, wrapW)];
+      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([{ text: w, size: TAG, role: "note" }]);
+      if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
+      lineOffsets(lines).forEach((dy, i) => prims.push(...segPrims(lines[i]!, mid, h + 1.8 + dy, "middle")));
       const terminals: TerminalDef[] = lay.terms.map((t) => ({ name: t.id, at: [t.x, 0], dir: "up" as Dir }));
       return { prims, terminals, body: { x: left, y: 0, w: right - left, h } };
     },
@@ -2448,6 +2441,15 @@ export function moduleViewLayout(el: Element) {
   return { ...base, h, cutLeft, cutRight, labels, chLines };
 }
 
+/** A plant view's tag line(s): its tag, and the places of its other views after it (v0.6 E28). */
+function viewTagLines(t: GeometryText | undefined, width: number): TextSeg[][] {
+  const tag = t?.tag ?? "";
+  if (!tag) return [[{ text: "{tag}", size: TAG, role: "tag" }]];
+  const lines = tagWithPlaces(tag, t?.views ?? [], width);
+  // Alone on one line, it's the tag as any part's.
+  return lines.length === 1 && lines[0]!.length === 1 ? [[{ text: "{tag}", size: TAG, role: "tag" }]] : lines;
+}
+
 function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lay = moduleViewLayout(el);
   const { left, right, h } = lay;
@@ -2469,9 +2471,10 @@ function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; termina
   // Title row over the box: tag, type, maker and model, controller (or where it
   // carries on from), wrapped at its separators to the view's width, the band
   // above growing a line at a time (v0.4.x F5).
+  // Its other views' places follow its tag, smaller (v0.6 E28).
   const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
-  if (title.length < 2) prims.push(text(left, -h - 0.7, "{xref}", TAG, "start", "tag"));
-  else title.forEach((l, i) => prims.push(text(left, -h - 0.7 - (title.length - 1 - i) * TAG * LINE, l, TAG, "start", "tag")));
+  if (title.length < 2 && !t?.views?.length) prims.push(text(left, -h - 0.7, "{xref}", TAG, "start", "tag"));
+  else title.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), left, -h - 0.7 - (title.length - 1 - i) * TAG * LINE, "start")));
   // Heading, centred under the top edge.
   if (info.heading) prims.push(text((left + right) / 2, -h + MODULE.heading - 0.6, info.heading, PLANT.group, "middle", "note"));
   // Channel names over the id boxes, each over its bracket (v0.6 E1).
@@ -2549,6 +2552,81 @@ export function wrapTag(tag: string, size: number, width: number): string[] {
   }
   if (cur) out.push(cur);
   return out;
+}
+
+/** A run of text on a line, at its own size. */
+export interface TextSeg {
+  text: string;
+  size: number;
+  role: TextRole;
+}
+/** The space between a tag and the places after it. */
+const PLACES_GAP = 0.5;
+/** How wide a line of runs is. */
+export function segsWidth(line: TextSeg[]): number {
+  return line.reduce((w, s, i) => w + (i ? PLACES_GAP : 0) + textWidth(s.text, s.size), 0);
+}
+/** Where a plant's other views are, in brackets: `(2-25, 3-40)`. */
+export const placesText = (places: string[]) => `(${places.join(", ")})`;
+
+/**
+ * A plant view's tag with the places of the plant's other views after it, in
+ * brackets at a wire colour's size (v0.6 E28): `U1-30 (2-25, 3-40)`. A long
+ * list wraps at a comma within the width, as a long tag wraps at a hyphen.
+ */
+export function tagWithPlaces(tag: string, places: string[], width: number): TextSeg[][] {
+  const lines: TextSeg[][] = wrapTag(tag, TAG, width).map((l) => [{ text: l, size: TAG, role: "tag" }]);
+  if (!places.length) return lines;
+  const tokens = places.map((p, i) => `${i === 0 ? "(" : ""}${p}${i === places.length - 1 ? ")" : ","}`);
+  const seg = (text: string): TextSeg => ({ text, size: DETAIL, role: "xref" });
+  let line = lines[lines.length - 1]!;
+  let cur = "";
+  for (const tok of tokens) {
+    const next = cur ? `${cur} ${tok}` : tok;
+    const room = width - (line.length ? segsWidth(line) + PLACES_GAP : 0);
+    if (textWidth(next, DETAIL) <= room) {
+      cur = next;
+      continue;
+    }
+    if (cur) line.push(seg(cur));
+    if (cur || line.length) {
+      line = [];
+      lines.push(line);
+    }
+    cur = tok;
+  }
+  line.push(seg(cur));
+  return lines;
+}
+
+/** A module view's title line in runs: its places, after its tag, at a wire colour's size (v0.6 E28). */
+export function titleSegs(line: string, places: string[] | undefined): TextSeg[] {
+  const b = places?.length ? placesText(places) : "";
+  const i = b ? line.indexOf(` ${b}`) : -1;
+  if (i < 0) return [{ text: line, size: TAG, role: "tag" }];
+  const rest = line.slice(i + 1 + b.length).trim();
+  return [
+    { text: line.slice(0, i), size: TAG, role: "tag" },
+    { text: b, size: DETAIL, role: "xref" },
+    ...(rest ? [{ text: rest, size: TAG, role: "tag" } as TextSeg] : []),
+  ];
+}
+
+/** Where each line of runs goes, down from the first's baseline: each a line of its own size below the one before. */
+export function lineOffsets(lines: TextSeg[][]): number[] {
+  let y = 0;
+  return lines.map((l, i) => (i ? (y += Math.max(...l.map((x) => x.size)) * 1.35) : 0));
+}
+
+/** A line of runs as text prims, from x (or centred on it), all in the label block. */
+export function segPrims(line: TextSeg[], x: number, y: number, anchor: "start" | "middle"): Prim[] {
+  if (line.length === 1) return [{ ...text(x, y, line[0]!.text, line[0]!.size, anchor, line[0]!.role), block: true } as Prim];
+  let at = anchor === "middle" ? x - segsWidth(line) / 2 : x;
+  return line.map((s) => {
+    const p = { ...text(at, y, s.text, s.size, "start", s.role), block: true } as Prim;
+    at += textWidth(s.text, s.size) + PLACES_GAP;
+    return p;
+  });
 }
 
 /**
@@ -2930,6 +3008,8 @@ export interface GeometryText {
   tag: string;
   /** Cross-reference under the tag (e.g. where the coil is). */
   xref?: string;
+  /** A plant or module view: the places of the plant's other views (v0.6 E28). */
+  views?: string[];
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
@@ -3408,22 +3488,19 @@ function drawSideView(el: Element, t?: GeometryText): { prims: Prim[]; terminals
   }
   // The text block, opposite the view's side (below for left and right), centred and wrapped as F4 has it.
   const wrapW = Math.max(W + 3, 12);
-  const lines: [string, TextRole][] = [];
+  const lines: TextSeg[][] = [];
   if (L.module) {
     const title = t?.xref ? wrapTitle(t.xref, TAG, W) : ["{xref}"];
-    for (const l of title) lines.push([l, "tag"]);
+    for (const l of title) lines.push(titleSegs(l, t?.views));
   } else {
-    const tagText = t?.tag ?? "";
-    const tagLines = tagText ? wrapTag(tagText, TAG, wrapW) : ["{tag}"];
-    if (tagLines.length > 1) for (const l of tagLines) lines.push([l, "tag"]);
-    else lines.push(["{tag}", "tag"]);
-    for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([w, "note"]);
+    lines.push(...viewTagLines(t, wrapW));
+    for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([{ text: w, size: TAG, role: "note" }]);
   }
-  if (el.label) lines.push(["{label}", "label"]);
-  const step = TAG * 1.35;
-  lines.forEach(([tx, role], i) => {
-    const y = L.textSide === "below" ? H + 1.8 + i * step : -0.7 - (lines.length - 1 - i) * step;
-    prims.push({ ...text(L.module ? 0 : W / 2, y, tx, TAG, L.module ? "start" : "middle", role), block: true } as Prim);
+  if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
+  const offs = lineOffsets(lines);
+  lines.forEach((l, i) => {
+    const y = L.textSide === "below" ? H + 1.8 + offs[i]! : -0.7 - (offs[offs.length - 1]! - offs[i]!);
+    prims.push(...segPrims(l, L.module ? 0 : W / 2, y, L.module ? "start" : "middle"));
   });
   return { prims, terminals, body: { x: 0, y: 0, w: W, h: H } };
 }

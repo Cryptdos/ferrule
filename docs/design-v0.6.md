@@ -123,3 +123,15 @@ Judgement calls made while building, each with its step and PR.
 - **E7: the safety isolating mark is drawn from the approved sketch** (two circles in a shield). The standard's own sheet for 60417-5222 couldn't be read from here (it's sold, not public), so it's worth a look against the standard: one public listing names 5222 *Isolating transformer, general*, against the entry's 5221.
 - **E7: the earth terminal is named `E`** in the data, for wiring and Claude's tools; nothing is printed beside it.
 
+
+### Step 3, third PR (PR 153): E13, E26, E28, E46
+
+- **E13: on a horizontal link end the wire's line runs between the place and the label,** the place over it and the label under it, both past the tip; on a vertical one the block sits to the right of the far end, its foot level with a downward end's tip and its head with an upward one's. An unlinked end has no place, so its label alone keeps the wire's line, as before.
+- **E26: link ends level in a column are lettered left to right,** then by id, after top down. The schedules' *Where* and *via link* lines keep the plain sheet-column, as the entry leaves them.
+- **E28: the tag's line takes as many places as fit,** then the list wraps at a comma onto lines of its own, centred like the rest (`VAV-01 (4-21, 4-31, 4-41,` then `5-21)`). A place shared by two other views (both in one column of a sheet) is listed once.
+- **E28: a module continuation still names the points it shows** (`DO5–8`), which went with *continued from*; only the *continued from* is replaced. The *part of* the controller stays on the first view only, as before.
+- **E28: BMS-01's boundary, its 0 V rails and its field row move up 3 units** on the sheets with field devices: the drives drawn on five sheets now print two more lines, which ran off the bottom of the sheet. Everything keeps its place relative to its neighbours.
+- **E46: four or more wires share the space three take,** ±1 unit, closer together, as the picture's note says, so they stay clear of the next terminal's wires 3 units along; the entry's *the same way* is read as that.
+- **E46: the turn-in is the last unit, ending on the terminal,** as the entry says. The picture shows the wires meeting a unit short of it and running in together; worth a look in use.
+- **E46: a wire with no turn before the shared terminal** (a straight run from its other end) turns out a unit from where its run starts, so only the shared end moves. A run too short to fan (2 units or less with no turn before it) is drawn as routed.
+- **E46: wires picked on the sheet are found along the drawn line as well as the route,** and dragging a leg still drags the route's leg.

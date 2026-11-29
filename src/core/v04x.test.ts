@@ -396,16 +396,25 @@ describe("step 5: view text wraps (F4, F5)", () => {
       const g = localGeometry(v, elementTexts(v, p));
       const lay = plantViewLayout(v);
       const limit = Math.max(lay.right - lay.left + 3, 12);
+      // Line by line: within the limit and centred on the view; a line in runs (a tag and the
+      // places of its other views, v0.6 E28) is centred as a whole.
+      const rows = new Map<number, [number, number]>();
       for (const t of g.prims) {
         if (t.t !== "text" || t.at[1] < lay.h) continue;
-        expect(textWidth(t.text, t.size)).toBeLessThanOrEqual(limit + 1e-6);
-        expect(t.anchor).toBe("middle");
+        const w = textWidth(t.text, t.size);
+        const x0 = t.anchor === "middle" ? t.at[0] - w / 2 : t.at[0];
+        const r = rows.get(t.at[1]) ?? [Infinity, -Infinity];
+        rows.set(t.at[1], [Math.min(r[0], x0), Math.max(r[1], x0 + w)]);
+      }
+      for (const [x0, x1] of rows.values()) {
+        expect(x1 - x0).toBeLessThanOrEqual(limit + 1e-6);
+        expect(Math.abs((x0 + x1) / 2 - (lay.left + lay.right) / 2)).toBeLessThan(1e-6);
       }
     }
     const v = di.elements.find((e) => e.params.plant === plant.SFD!.id)!;
     const under = textsOf(p, v).filter((t) => t.at[1] > plantViewLayout(v).h);
     expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("tag")) < 1e-9)).toBe(true);
-    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD Supply fan variable speed drive");
+    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD (3-8, 3-14, 5-11, 6-11, 8-4) Supply fan variable speed drive");
   });
 
   test("F4: a tag breaks only at a hyphen, only when it's wider than the limit", () => {

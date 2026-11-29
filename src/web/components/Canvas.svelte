@@ -69,7 +69,7 @@
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
   import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
-  import { distanceToRoute, dragLeg, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
+  import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { getAvoid } from "../avoid";
@@ -317,7 +317,10 @@
     if (bench !== "draft") return null;
     let best: { seg: Segment; leg: number; dist: number } | null = null;
     for (const seg of page.segments) {
-      const { dist, leg } = distanceToRoute(pt, routeOf(page, seg));
+      const { dist: d0, leg } = distanceToRoute(pt, routeOf(page, seg));
+      // A wire drawn fanned in is picked up where it's drawn too (v0.6 E46); its legs are its route's.
+      const drawn = fans.get(seg.id);
+      const dist = drawn ? Math.min(d0, distanceToRoute(pt, drawn.points).dist) : d0;
       if (dist < tolerance && (!best || dist < best.dist)) best = { seg, leg, dist };
     }
     return best;
@@ -1526,6 +1529,8 @@
     routePage(getAvoid(), tmp, { only: new Set(touched.map((s) => s.id)) });
     return new Map(tmp.segments.map((s) => [s.id, s.points]));
   });
+  /** Wires drawn fanned in where they share a terminal (v0.6 E46): the outline and picking follow the drawn line. */
+  const fans = $derived(fanIn(page, (s) => previewRoutes?.get(s.id) ?? routeOf(page, s)));
 
   // A new part to place starts upright (R and F turn and flip it before it's placed).
   $effect(() => {
@@ -1773,7 +1778,7 @@
       {/each}
       {#each page.segments as seg (seg.id)}
         {#if selected.has(seg.id)}
-          {@const pts = previewRoutes?.get(seg.id) ?? routeOf(page, seg)}
+          {@const pts = fans.get(seg.id)?.points ?? previewRoutes?.get(seg.id) ?? routeOf(page, seg)}
           <polyline class="sel-wire" points={pts.map((p) => p.join(",")).join(" ")} />
         {/if}
       {/each}

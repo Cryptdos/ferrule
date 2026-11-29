@@ -511,3 +511,115 @@ export function removeLoops(points: Vec[]): Vec[] {
   return simplifyRoute(pts);
 }
 
+
+/** A wire end drawn fanned in (v0.6 E46): its last run as routed, and how far across it's drawn. */
+export interface FanEnd {
+  run: [Vec, Vec];
+  d: Vec;
+}
+/** A wire as drawn when it shares a terminal: its points, and the runs moved. */
+export interface Fanned {
+  points: Vec[];
+  moved: FanEnd[];
+}
+
+/** How far across each of n wires sharing a terminal is drawn: 1 unit apart, centred; four or more share the space three take. */
+export function fanOffsets(n: number): number[] {
+  return Array.from({ length: n }, (_, k) => (n <= 3 ? k - (n - 1) / 2 : -1 + (2 * k) / (n - 1)));
+}
+
+/**
+ * Wires that share a terminal fan in (v0.6 E46). Where two or more land on
+ * one terminal from the same side, the last run of each is drawn 1 unit
+ * apart, centred on the terminal, and turns in to meet it over the last unit;
+ * three: one either side and one straight in. Only the shared end moves: the
+ * run before it stretches to meet it, or a wire with no turn there turns out
+ * a unit from it. It's how they're drawn, not what they are: the routes kept
+ * are as they were. Junctions, rails and busbars are tees, and a link end has
+ * one wire: none of them fan.
+ */
+export function fanIn(page: Page, route: (seg: Segment) => Vec[]): Map<string, Fanned> {
+  type End = { seg: Segment; last: boolean; u: Vec; v: Vec; key: number };
+  const groups = new Map<string, End[]>();
+  const routes = new Map<string, Vec[]>();
+  for (const seg of page.segments) {
+    const pts = route(seg);
+    if (pts.length < 2) continue;
+    routes.set(seg.id, pts);
+    for (const last of [false, true]) {
+      const ref = last ? seg.to : seg.from;
+      const el = findElement(page, ref[0]);
+      if (!el || el.symbol === "junction" || el.symbol === "link" || isBar(el)) continue;
+      const o = last ? [...pts].reverse() : pts;
+      const [T, P] = [o[0]!, o[1]!];
+      const dx = P[0] - T[0];
+      const dy = P[1] - T[1];
+      // Only a straight last run has a side.
+      if ((dx && dy) || (!dx && !dy)) continue;
+      const u: Vec = [Math.sign(dx), Math.sign(dy)];
+      const v: Vec = [Math.abs(u[1]), Math.abs(u[0])];
+      // Where it comes from, across the run: so the wires don't cross as they fan.
+      const Q = o[2] ?? P;
+      const key = (Q[0] - T[0]) * v[0] + (Q[1] - T[1]) * v[1];
+      const k = `${ref[0]}\u0000${ref[1]}\u0000${u[0]},${u[1]}`;
+      const g = groups.get(k) ?? [];
+      g.push({ seg, last, u, v, key });
+      groups.set(k, g);
+    }
+  }
+  const out = new Map<string, Fanned>();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((a, b) => a.key - b.key || (a.seg.id < b.seg.id ? -1 : a.seg.id > b.seg.id ? 1 : 0) || Number(a.last) - Number(b.last));
+    fanOffsets(g.length).forEach((off, i) => {
+      if (!off) return;
+      const e = g[i]!;
+      const cur = out.get(e.seg.id) ?? { points: routes.get(e.seg.id)!, moved: [] };
+      const pts = e.last ? cur.points : [...cur.points].reverse();
+      const d: Vec = [e.v[0] * off, e.v[1] * off];
+      const drawn = fanEnd(pts, d, e.u);
+      if (!drawn) return;
+      const n = pts.length;
+      cur.moved.push({ run: [pts[n - 2]!, pts[n - 1]!], d });
+      cur.points = e.last ? drawn : drawn.reverse();
+      out.set(e.seg.id, cur);
+    });
+  }
+  return out;
+}
+
+/** One wire's end fanned across by d, the end last; u points from the end back along its last run. Null if it's too short to. */
+function fanEnd(pts: Vec[], d: Vec, u: Vec): Vec[] | null {
+  const n = pts.length;
+  const T = pts[n - 1]!;
+  const P = pts[n - 2]!;
+  const L = Math.abs(P[0] - T[0]) + Math.abs(P[1] - T[1]);
+  const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k];
+  const near = add(add(T, u), d);
+  const Q = pts[n - 3];
+  // The run before turns into this one: it stretches (or shortens) to meet it, if it's long enough to.
+  if (Q) {
+    const across = (Q[0] - P[0]) * u[0] + (Q[1] - P[1]) * u[1] === 0;
+    const back = (Q[0] - P[0]) * d[0] + (Q[1] - P[1]) * d[1];
+    const qLen = Math.abs(Q[0] - P[0]) + Math.abs(Q[1] - P[1]);
+    if (across && (back <= 0 || qLen > Math.abs(d[0] + d[1]))) {
+      return L <= 1 ? [...pts.slice(0, n - 2), add(P, d), T] : [...pts.slice(0, n - 2), add(P, d), near, T];
+    }
+  }
+  // Otherwise it turns out a unit from where the run starts.
+  if (L <= 2) return null;
+  return [...pts.slice(0, n - 1), add(add(P, u, -1), d), near, T];
+}
+
+/** Where a wire's text goes when its wire is fanned in: moved with the run it sits on, else where it was. */
+export function fannedTextAt(at: Vec, f: Fanned | undefined): Vec {
+  for (const m of f?.moved ?? []) {
+    const [a, b] = m.run;
+    const x0 = Math.min(a[0], b[0]) - 0.6;
+    const x1 = Math.max(a[0], b[0]) + 0.6;
+    const y0 = Math.min(a[1], b[1]) - 0.6;
+    const y1 = Math.max(a[1], b[1]) + 0.6;
+    if (at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1) return [at[0] + m.d[0], at[1] + m.d[1]];
+  }
+  return at;
+}
