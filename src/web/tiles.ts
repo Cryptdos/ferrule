@@ -93,21 +93,30 @@ export function setContent(root: TileNode, id: string, content: TileContent): Ti
   return at ? replace(root, id, { ...at, content }) : root;
 }
 
-/** How close to a tile's edge a window has to be to dock there: a band 80 px deep, or a quarter of a small tile. */
-export const DOCK_BAND = 80;
+type Rect = { left: number; top: number; width: number; height: number };
 
 /**
- * The edge of a tile a point is close to, where a window dropped would dock
- * (v0.5 A64), or null: anywhere else the window just moves.
+ * The dock guides shown in a tile's middle while a window is dragged over it
+ * (v0.6 E35): four squares left, right, above and below a centre mark, each
+ * centred at (x, y). They're as big as a small tile allows, from 14 px to 32.
  */
-export function zoneAt(rect: { left: number; top: number; width: number; height: number }, x: number, y: number): DropZone | null {
-  const edges: [DropZone, number, number][] = [
-    ["left", x - rect.left, rect.width],
-    ["right", rect.left + rect.width - x, rect.width],
-    ["top", y - rect.top, rect.height],
-    ["bottom", rect.top + rect.height - y, rect.height],
+export function dockTargets(rect: Rect): { zone: DropZone; x: number; y: number; size: number }[] {
+  const size = Math.max(14, Math.min(32, Math.min(rect.width, rect.height) / 6));
+  const d = size * 1.25;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return [
+    { zone: "left", x: cx - d, y: cy, size },
+    { zone: "right", x: cx + d, y: cy, size },
+    { zone: "top", x: cx, y: cy - d, size },
+    { zone: "bottom", x: cx, y: cy + d, size },
   ];
-  const near = edges.filter(([, d, size]) => d >= 0 && d < Math.min(DOCK_BAND, size / 4));
-  if (!near.length) return null;
-  return near.reduce((m, e) => (e[1] < m[1] ? e : m))[0];
+}
+
+/**
+ * The dock guide a point is over, where a window dropped would dock, or null:
+ * anywhere else, a tile's edge included, the window only moves (v0.6 E35).
+ */
+export function targetAt(rect: Rect, x: number, y: number): DropZone | null {
+  return dockTargets(rect).find((t) => Math.abs(x - t.x) <= t.size / 2 && Math.abs(y - t.y) <= t.size / 2)?.zone ?? null;
 }

@@ -12,7 +12,7 @@
   import { setRatio, type TileNode } from "../tiles";
   import { canvases } from "../canvases";
   import { resolveFields } from "../../core/fields";
-  import { floatNextAt } from "./Modal.svelte";
+  import { floatNextAt, handDrag } from "./Modal.svelte";
   import { isDockable, WINDOW_TITLES } from "../docking.svelte";
   import Canvas from "./Canvas.svelte";
   import Icon from "./Icon.svelte";
@@ -36,8 +36,10 @@
   let box: HTMLDivElement | undefined = $state();
   let dragging = false;
   let tileEl: HTMLDivElement | undefined = $state();
-  /** A window's tile being dragged out by its bar. */
-  let pulling = $state(false);
+  /** A window's tile being dragged out by its bar: where the pointer went down. */
+  let pulling: { x: number; y: number } | null = $state(null);
+  /** How far the bar has to be dragged before the window comes out (v0.6 E37). */
+  const PULL = 5;
 
   let canvas: Canvas | undefined = $state();
   $effect(() => {
@@ -105,29 +107,31 @@
     <div
       class="bar"
       class:grab={isWindow}
-      class:pulling
+      class:pulling={!!pulling}
       role="toolbar"
       tabindex="-1"
       aria-label="Tile {name}"
-      title={isWindow ? "Drag out of the tile to float this window again" : undefined}
+      title={isWindow ? "Drag to take this window out of its tile" : undefined}
       onpointerdown={(e) => {
         if (node.kind !== "leaf") return;
         if (node.content.type === "sheet") editor.activateTile(node.id);
         else if (!(e.target as HTMLElement).closest("button")) {
           e.currentTarget.setPointerCapture(e.pointerId);
-          pulling = true;
+          pulling = { x: e.clientX, y: e.clientY };
         }
       }}
-      onpointerup={(e) => {
-        if (!pulling || node.kind !== "leaf") return;
-        pulling = false;
-        const r = tileEl?.getBoundingClientRect();
-        const outside = r && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
-        if (outside) {
-          floatNextAt(Math.max(0, e.clientX - 120), Math.max(0, e.clientY - 14));
-          editor.undockWindow(node.id);
-        }
+      onpointermove={(e) => {
+        // A few pixels and the window comes out, its title bar under the pointer, and goes on
+        // being dragged as a floating window: onto a dock guide, or anywhere to float (v0.6 E37).
+        if (!pulling || node.kind !== "leaf" || node.content.type !== "window") return;
+        if (Math.hypot(e.clientX - pulling.x, e.clientY - pulling.y) < PULL) return;
+        pulling = null;
+        const back = editor.syncedTiles();
+        floatNextAt(Math.max(0, e.clientX - 120), Math.max(0, e.clientY - 14));
+        handDrag({ name: node.content.name, cx: e.clientX, cy: e.clientY, cancel: () => editor.setTiles(back) });
+        editor.undockWindow(node.id);
       }}
+      onpointerup={() => (pulling = null)}
     >
       <span class="name" title={name}>{name}</span>
       <button class="icon" title="Split right: the new tile shows the same sheet" onclick={() => split("row")}><Icon name="splitRight" size={16} /></button>

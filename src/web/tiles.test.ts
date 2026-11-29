@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dropOn, findLeaf, leaves, removeLeaf, setRatio, sheetLeaf, splitLeaf, zoneAt, type TileNode } from "./tiles";
+import { dropOn, findLeaf, leaves, removeLeaf, setRatio, sheetLeaf, splitLeaf, targetAt, dockTargets, type TileNode } from "./tiles";
 
 describe("tiles (design-v0.3 §7)", () => {
   test("split a tile right, then the new one down; close one and its sibling takes its place", () => {
@@ -31,14 +31,21 @@ describe("tiles (design-v0.3 §7)", () => {
     const w = { kind: "leaf" as const, id: "w", content: { type: "window" as const, name: "plant" } };
     const left = dropOn(a, a.id, "left", w);
     expect(left.kind === "split" && left.dir === "row" && left.a.id === "w").toBe(true);
-    // Docking is splitting only (v0.5 A64): close to an edge, or nothing.
+    // Docking is splitting only, and only on a dock guide (v0.6 E35): an edge does nothing.
     const rect = { left: 0, top: 0, width: 100, height: 100 };
-    expect(zoneAt(rect, 5, 50)).toBe("left");
-    expect(zoneAt(rect, 50, 95)).toBe("bottom");
-    expect(zoneAt(rect, 50, 50)).toBeNull();
-    const big = { left: 0, top: 0, width: 1600, height: 900 };
-    expect(zoneAt(big, 1560, 450)).toBe("right");
-    expect(zoneAt(big, 300, 450)).toBeNull();
-    expect(zoneAt(big, 800, 860)).toBe("bottom");
+    expect(targetAt(rect, 5, 50)).toBeNull();
+    expect(targetAt(rect, 50, 95)).toBeNull();
+    expect(targetAt(rect, 50, 50)).toBeNull();
+    for (const t of dockTargets(rect)) {
+      expect(targetAt(rect, t.x, t.y)).toBe(t.zone);
+      // A small tile still fits its guides.
+      expect(t.x - t.size / 2).toBeGreaterThan(0);
+      expect(t.y + t.size / 2).toBeLessThan(100);
+    }
+    const big = { left: 100, top: 50, width: 1600, height: 900 };
+    expect(targetAt(big, 1660, 500)).toBeNull();
+    const right = dockTargets(big).find((t) => t.zone === "right")!;
+    expect(targetAt(big, right.x + 5, right.y - 5)).toBe("right");
+    expect(right.size).toBe(32);
   });
 });
