@@ -6,7 +6,7 @@ import { isTimed, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
-import { controllerMapEntries, moduleTitle } from "./modules";
+import { controllerMapEntries, moduleTitle, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows } from "./annotations";
 
 /** Tag prefix for an element under the project's designation standard. */
@@ -46,6 +46,11 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   }
   // A module view's title row: A3-23 · DI-8 · part of A2-5, AHU-1 outstation (controller.md §5).
   if (el.symbol === "plant-view" && el.params.pmod) t.xref = moduleTitle(project, el);
+  // A plant or module drawn more than once: where else it's drawn, after its tag (v0.6 E28).
+  if (el.symbol === "plant-view") {
+    const views = otherViewPlaces(project, el);
+    if (views.length) t.views = views;
+  }
   if (el.symbol === "callout" && el.params.auto !== false) t.name = String(calloutNumber(project, el));
   if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
   if (el.symbol === "netmap") t.network = networkData(project);

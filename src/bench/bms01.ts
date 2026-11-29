@@ -276,12 +276,16 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const bus = (d: Distribution, x: number, y: number, length: number) => add("busbar", x, y, { params: { dist: d.id, length } });
   const rail = (d: Distribution, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
   const term = (x: number, y: number) => add("terminal", x, y);
+  // The panel boundary and its terminals, the 0 V rails over them and the field devices under
+  // them: raised so a plant's other views fit under its tag on the sheet (v0.6 E28).
+  const BOUNDARY = 67;
+  const FIELD = 73;
   const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
   const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
   /** A field device's two pins, out through two boundary terminals 3 apart (v0.6 E1) to two ends in the panel. */
   const field = (a: End, b: End, dev: Element, pa: string, pb: string, x: number) => {
-    const ta = term(x, 70);
-    const tb = term(x + 3, 70);
+    const ta = term(x, BOUNDARY);
+    const tb = term(x + 3, BOUNDARY);
     w(a, [ta, "1"]);
     w([ta, "2"], [dev, pa]);
     w([dev, pb], [tb, "2"]);
@@ -331,12 +335,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // ===========================================================================
   // Sheet 2: fire alarm interface. Three relays, and the enable two relays deep.
   page = addPage(p, "Fire alarm interface and enables");
-  setBoundary(p, page.id, 70);
-  addSection(p, page.id, "FIRE ALARM INTERFACE AND AHU-01 ENABLES", [2, 2, 146, 66]);
+  setBoundary(p, page.id, BOUNDARY);
+  addSection(p, page.id, "FIRE ALARM INTERFACE AND AHU-01 ENABLES", [2, 2, 146, BOUNDARY - 4]);
   let c24 = rail(D.V24, 4, 6, 140);
-  let c0 = rail(D.V0, 4, 62, 140);
-  const faView = view(FA, 12, 76);
-  const fosView = view(FOS, 36, 76);
+  let c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
+  const faView = view(FA, 12, FIELD);
+  const fosView = view(FOS, 36, FIELD);
   const kfHealthy = add("coil", 12, 52, { label: "FIRE ALARM\nHEALTHY RELAY" });
   const kfStage2 = add("coil", 24, 52, { label: "FIRE ALARM\nSTAGE TWO RELAY" });
   const kfOverride = add("coil", 36, 52, { label: "FIREMANS\nOVERRIDE RELAY" });
@@ -370,14 +374,14 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // ===========================================================================
   // Sheet 3: supply and extract fans, their drives, and the dampers.
   page = addPage(p, `${tag(SFD)} and ${tag(EFD)}: drives and dampers`);
-  setBoundary(p, page.id, 70);
-  addSection(p, page.id, "AHU-01 SUPPLY AND EXTRACT FANS, DAMPERS", [2, 2, 146, 66]);
+  setBoundary(p, page.id, BOUNDARY);
+  addSection(p, page.id, "AHU-01 SUPPLY AND EXTRACT FANS, DAMPERS", [2, 2, 146, BOUNDARY - 4]);
   c24 = rail(D.V24, 4, 6, 140);
-  c0 = rail(D.V0, 4, 62, 140);
-  const sfd = view(SFD, 14, 76, ["DI1", "DCOM"]);
-  const efd = view(EFD, 60, 76, ["DI1", "DCOM"]);
-  const d1 = view(DMP1, 104, 76, ["1", "2"]);
-  const d2 = view(DMP2, 124, 76, ["1", "2"]);
+  c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
+  const sfd = view(SFD, 14, FIELD, ["DI1", "DCOM"]);
+  const efd = view(EFD, 60, FIELD, ["DI1", "DCOM"]);
+  const d1 = view(DMP1, 104, FIELD, ["1", "2"]);
+  const d2 = view(DMP2, 124, FIELD, ["1", "2"]);
   // Dampers open from the AHU enable relay.
   const keD1 = add("contact", 104, 20);
   const keD2 = add("contact", 124, 20);
@@ -399,10 +403,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   field([kdOpen, "14"], tap(c0, 63), efd, "DI1", "DCOM", 60);
   linkContact(p, keE.id, keAhu.id);
   // Fans: drawn below the boundary, on their drives' motor terminals.
-  const sfv = view(SF, 40, 76);
-  const efv = view(EF, 86, 76);
-  const sfdM = view(SFD, 26, 76, ["U", "V", "W", "PE"]);
-  const efdM = view(EFD, 72, 76, ["U", "V", "W", "PE"]);
+  const sfv = view(SF, 40, FIELD);
+  const efv = view(EF, 86, FIELD);
+  const sfdM = view(SFD, 26, FIELD, ["U", "V", "W", "PE"]);
+  const efdM = view(EFD, 72, FIELD, ["U", "V", "W", "PE"]);
   for (const t of ["U", "V", "W", "PE"]) {
     w([sfdM, t], [sfv, t]);
     w([efdM, t], [efv, t]);
@@ -411,11 +415,11 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // ===========================================================================
   // Sheet 4: damper end switches to the open relay (the extract fan waits for it).
   page = addPage(p, `${tag(DMP2)} proven open`);
-  setBoundary(p, page.id, 70);
-  addSection(p, page.id, "EXTRACT DAMPER PROVEN OPEN", [2, 2, 146, 66]);
+  setBoundary(p, page.id, BOUNDARY);
+  addSection(p, page.id, "EXTRACT DAMPER PROVEN OPEN", [2, 2, 146, BOUNDARY - 4]);
   c24 = rail(D.V24, 4, 6, 60);
-  c0 = rail(D.V0, 4, 62, 60);
-  const d2s = view(DMP2, 20, 76, ["S1", "S2"]);
+  c0 = rail(D.V0, 4, BOUNDARY - 8, 60);
+  const d2s = view(DMP2, 20, FIELD, ["S1", "S2"]);
   const kd = add("coil", 20, 52, { label: `${tag(DMP2)}\nOPEN RELAY` });
   field(tap(c24, 20), [kd, "A1"], d2s, "S1", "S2", 20);
   w([kd, "A2"], tap(c0, 20));
@@ -427,14 +431,14 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   page = addPage(p, "Controller: map, host and power supply");
   addSection(p, page.id, "BUILDING CONTROLLER", [2, 2, 146, 84]);
   add("ctrlmap", 6, 8, { params: { ctrl: ctrl.id, width: 120 } });
-  c24 = rail(D.V24, 4, 60, 80);
-  c0 = rail(D.V0, 4, 64, 80);
-  setBoundary(p, page.id, 70);
+  c24 = rail(D.V24, 4, BOUNDARY - 10, 80);
+  c0 = rail(D.V0, 4, BOUNDARY - 6, 80);
+  setBoundary(p, page.id, BOUNDARY);
   const host = view(modules.host, 14, 40);
   // COM A: the drives' bus, daisy-chained from the host through the boundary.
-  const sfc = view(SFD, 20, 76, ["A+", "B-"]);
-  const efc = view(EFD, 40, 76, ["A+", "B-"]);
-  const xa = [term(14, 70), term(17, 70)];
+  const sfc = view(SFD, 20, FIELD, ["A+", "B-"]);
+  const efc = view(EFD, 40, FIELD, ["A+", "B-"]);
+  const xa = [term(14, BOUNDARY), term(17, BOUNDARY)];
   w([host, "1"], [xa[0]!, "1"]);
   w([host, "2"], [xa[1]!, "1"]);
   w([xa[0]!, "2"], [sfc, "A+"]);
@@ -450,15 +454,15 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // Sheets 6–9: one module each, field devices below the boundary.
   const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem; point: string; channel: string; pins?: [string, string] }[]) => {
     page = addPage(p, title);
-    setBoundary(p, page.id, 70);
-    addSection(p, page.id, title.toUpperCase(), [2, 2, 146, 66]);
+    setBoundary(p, page.id, BOUNDARY);
+    addSection(p, page.id, title.toUpperCase(), [2, 2, 146, BOUNDARY - 4]);
     const mv = view(m, 8, 30);
     let x = 6;
     for (const wd of wires) {
       const [sig, com] = chPins(m, wd.channel);
       const dp = wd.dev.points!.find((q) => q.name === wd.point)!;
       const pins = wd.pins ?? [dp.pins[0]!, dp.pins[1]!];
-      const dv = view(wd.dev, x, 76, pins);
+      const dv = view(wd.dev, x, FIELD, pins);
       field([mv, sig!], [mv, com!], dv, pins[0], pins[1], x);
       x += 14;
     }
@@ -491,19 +495,19 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   {
     page = aoSheet;
     c24 = rail(D.V24, 4, 6, 140);
-    c0 = rail(D.V0, 4, 62, 140);
-    const vv = view(VLV, 60, 76, ["24"]);
-    const t = term(60, 70);
+    c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
+    const vv = view(VLV, 60, FIELD, ["24"]);
+    const t = term(60, BOUNDARY);
     w(tap(c24, 60), [t, "1"]);
     w([t, "2"], [vv, "24"]);
     void c0;
   }
   // DO-8: DO1 switches the BMS enable relay that heads the AHU enable.
   page = addPage(p, "Controller: digital outputs");
-  setBoundary(p, page.id, 70);
-  addSection(p, page.id, "CONTROLLER: DIGITAL OUTPUTS", [2, 2, 146, 66]);
+  setBoundary(p, page.id, BOUNDARY);
+  addSection(p, page.id, "CONTROLLER: DIGITAL OUTPUTS", [2, 2, 146, BOUNDARY - 4]);
   c24 = rail(D.V24, 4, 6, 140);
-  c0 = rail(D.V0, 4, 62, 140);
+  c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
   const dov = view(modules.do, 8, 30);
   const [doC, doNo] = chPins(modules.do, "DO1");
   const kc = add("coil", 60, 52, { label: "AHU-01\nBMS ENABLE RELAY" });

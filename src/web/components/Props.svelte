@@ -31,7 +31,7 @@
   } from "../../core/ops";
   import { controllerName, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
-  import { address, contactMarks, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
+  import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, plantViewLayout, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import { WIRE_FUNCTIONS, conductorLooks, functionRows } from "../../core/wirecolours";
   import ColourSelect from "./ColourSelect.svelte";
@@ -85,7 +85,7 @@
     editor.project.pages.flatMap((pg) =>
       pg.elements
         .filter((e) => e.symbol === "link" && e.id !== one?.id)
-        .map((el) => ({ el, label: `${address(pg, el.pos)}${el.label ? " " + resolveFields(el.label, editor.project) : ""}` })),
+        .map((el) => ({ el, label: `${linkPlace(pg, el)}${el.label ? " " + resolveFields(el.label, editor.project) : ""}` })),
     ),
   );
 </script>
@@ -163,13 +163,13 @@
         </select>
       </label>
       {#if partner}
-        <button class="link-btn" onclick={() => editor.goTo(partner.el.id)}>Go to {address(partner.page, partner.el.pos)} →</button>
+        <button class="link-btn" onclick={() => editor.goTo(partner.el.id)}>Go to {linkPlace(partner.page, partner.el)} →</button>
       {/if}
       <!-- Quicker linking (controller.md §5): click the partner on any sheet, or, from a source,
            bare paper to carry the wire on there (A27). -->
       <div class="buttons">
         <button
-          onclick={() => (editor.linking = { from: one.id, address: address(editor.page, one.pos) })}
+          onclick={() => (editor.linking = { from: one.id, address: linkPlace(editor.page, one) })}
           title="Click the link end to link to, on any sheet; or bare paper, to carry the wire on from there to a terminal">Link…</button
         >
       </div>

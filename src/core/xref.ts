@@ -9,6 +9,7 @@
  */
 import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry";
 import type { Element, Page, Project } from "./model";
+import { collisionSuffix } from "./numbering";
 import { contactKind, isolatorAux, isTimerCoil, type Prim } from "./symbols";
 
 export const MASTER_SYMBOLS = new Set(["coil"]);
@@ -45,6 +46,19 @@ export function locate(project: Project, id: string): Located | null {
 /** Sheet-column, e.g. 11-06: always in full, on the same sheet too (testing note 21). */
 export function address(page: Page, pos: Vec, _from?: Page | null): string {
   return `${page.number}-${columnOf(pos[0])}`;
+}
+
+/**
+ * A link end's place (v0.6 E26): sheet, column and a letter, as a tag's is
+ * (NU-4). The highest link end in a column keeps the plain place; the ones
+ * below it, working down, get A, B, C. Only link ends count. Worked out live.
+ */
+export function linkPlace(page: Page, el: Element): string {
+  const col = columnOf(el.pos[0]);
+  const inColumn = page.elements
+    .filter((e) => e.symbol === "link" && columnOf(e.pos[0]) === col)
+    .sort((a, b) => a.pos[1] - b.pos[1] || a.pos[0] - b.pos[0] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return address(page, el.pos) + collisionSuffix(Math.max(0, inColumn.findIndex((e) => e.id === el.id)));
 }
 
 export function masterOf(project: Project, el: Element): Located | null {
@@ -167,7 +181,7 @@ export function xrefText(project: Project, el: Element, masterTag: string): stri
     // In brackets: brackets always mean a place, a bare number a wire (v0.3 §2).
     const p = partnerOf(project, el);
     // An arrow shows its partner's place; there's nothing to type (design-wire-numbering §3).
-    const ref = p ? address(p.page, p.el.pos, here) : "";
+    const ref = p ? linkPlace(p.page, p.el) : "";
     return ref ? `(${ref})` : "";
   }
   const m = masterOf(project, el);

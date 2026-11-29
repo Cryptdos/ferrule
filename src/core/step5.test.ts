@@ -124,24 +124,26 @@ describe("terminals", () => {
 });
 
 describe("link ends", () => {
-  test("label at the far end, reference after it: right of a vertical wire, past the end of a horizontal one (71)", () => {
-    const { localGeometry } = require("./symbols") as typeof import("./symbols");
+  test("the place above the label, one block: right of a vertical wire, past the end of a horizontal one (71, v0.6 E13)", () => {
+    const { localGeometry, inLabelBlock } = require("./symbols") as typeof import("./symbols");
     const { p, pg } = project();
     const a = addElement(p, pg, "link", [20, 20], { label: "TO PUMP" });
     const g = localGeometry(a, { tag: "", label: "TO PUMP", xref: "2-14" });
     const lab = g.prims.find((x) => x.t === "text" && x.role === "label") as any;
     const ref = g.prims.find((x) => x.t === "text" && x.role === "xref") as any;
     expect(lab.at[0]).toBeGreaterThan(0);
-    expect(ref.at[0]).toBeGreaterThan(lab.at[0] + 3);
-    expect(ref.at[1]).toBe(lab.at[1]);
+    expect(ref.at[0]).toBe(lab.at[0]);
+    expect(ref.at[1]).toBeLessThan(lab.at[1]);
+    expect(inLabelBlock(ref) && inLabelBlock(lab)).toBe(true);
     a.rot = 270;
     const h = localGeometry(a, { tag: "", label: "TO PUMP", xref: "2-14" });
     const hl = h.prims.find((x) => x.t === "text" && x.role === "label") as any;
     const hr = h.prims.find((x) => x.t === "text" && x.role === "xref") as any;
-    // On the wire's line, past its tip, the place after the label.
+    // Past its tip, the place above the wire's line and the label below it.
     expect(hl.at[0]).toBeGreaterThan(1.8);
-    expect(hr.at[0]).toBeGreaterThan(hl.at[0]);
-    expect(hr.at[1]).toBe(hl.at[1]);
+    expect(hr.at[0]).toBe(hl.at[0]);
+    expect(hr.at[1]).toBeLessThan(0);
+    expect(hl.at[1] - 1.35 * 0.74).toBeGreaterThan(0);
   });
 
   test("Link… makes the clicked end the destination; it shows its source's label (70)", () => {

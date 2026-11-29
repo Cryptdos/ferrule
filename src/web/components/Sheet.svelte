@@ -4,7 +4,7 @@
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
   import { blockHalf } from "../../core/blocks";
-  import { BLOCK_INSET, blockLabels, connectionDots, earthConductors, isFieldWire, isScreenWire, labelOnLinkEnd, numberedSegments, routeOf, wireTexts } from "../../core/wires";
+  import { BLOCK_INSET, blockLabels, connectionDots, earthConductors, fanIn, fannedTextAt, isFieldWire, isScreenWire, labelOnLinkEnd, numberedSegments, routeOf, wireTexts } from "../../core/wires";
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
   import { conductorLooks, coreCss } from "../../core/wirecolours";
@@ -97,6 +97,8 @@
   const looks = $derived(conductorLooks(project));
   /** Which wires print their number: once per conductor per sheet, none on field or earth wires by default (15, 24). */
   const numbered = $derived(numberedSegments(page, earthConductors(project), (s) => routes?.get(s.id) ?? routeOf(page, s)));
+  /** Wires that share a terminal from the same side are drawn fanned in (v0.6 E46). */
+  const fans = $derived(fanIn(page, (s) => routes?.get(s.id) ?? routeOf(page, s)));
   /** Terminal strip lines are drawn over the terminals they cross (v0.2.1 note 1). */
   const drawOrder = $derived([...page.elements.filter((e) => e.symbol !== "strip-line"), ...page.elements.filter((e) => e.symbol === "strip-line")]);
 </script>
@@ -146,12 +148,14 @@
   <g class="wires" class:dim={dimDraft}>
     {#each page.segments as seg (seg.id)}
       {@const pts = routes?.get(seg.id) ?? routeOf(page, seg)}
+      {@const fan = fans.get(seg.id)}
+      {@const drawn = (fan?.points ?? pts).map((p) => p.join(",")).join(" ")}
       {@const c = condById.get(seg.conductor)}
       <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
-      <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.conductor)} points={pts.map((p) => p.join(",")).join(" ")} />
+      <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.conductor)} points={drawn} />
       {#if colourCheck}
         {@const css = coreCss(c ? looks.get(c.id)?.colour : undefined)}
-        {@const line = pts.map((p) => p.join(",")).join(" ")}
+        {@const line = drawn}
         {#if !css.length}
           <!-- No colour set: drawn hatched grey, so it stands out. -->
           <polyline class="cc-none" points={line} />
@@ -173,15 +177,17 @@
           railTo: onBusbar(seg.to),
           ...(at !== undefined ? { labelAt: at } : {}),
         }) as t, i (i)}
+          <!-- On a run drawn fanned in, it goes with the run (v0.6 E46). -->
+          {@const tat = fannedTextAt(t.at, fan)}
           <text
             class="wirenum"
             data-wiretext={seg.id}
             data-role={t.role}
             class:tagsize={t.size === "tag"}
-            x={t.at[0]}
-            y={t.at[1]}
+            x={tat[0]}
+            y={tat[1]}
             text-anchor={t.anchor}
-            transform={t.vertical ? `rotate(-90 ${t.at[0]} ${t.at[1]})` : undefined}>{t.text}</text
+            transform={t.vertical ? `rotate(-90 ${tat[0]} ${tat[1]})` : undefined}>{t.text}</text
           >
         {/each}
       {/if}

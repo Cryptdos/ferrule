@@ -117,7 +117,9 @@ describe("controllers and modules", () => {
     const b = placePlantView(p, pg4, dout.id, [18, 20], half(4, 8));
     renumber(p);
     expect(dout.tag).toBe("A1-23");
-    expect(moduleTitle(p, b)).toBe("A1-23 · Module 1 · DO-8 · DO5–8, continued from 1-23");
+    // Each view says where its other views are, after its tag (v0.6 E28).
+    expect(moduleTitle(p, b)).toBe("A1-23 (1-23) · Module 1 · DO-8 · DO5–8");
+    expect(moduleTitle(p, a)).toBe("A1-23 (2-10) · Module 1 · DO-8 · AHU-1 outstation");
     expect(moduleViewLayout(a).cutRight).toBe(true);
     expect(moduleViewLayout(b).cutLeft).toBe(true);
     const list = things(p);
