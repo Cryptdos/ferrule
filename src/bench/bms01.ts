@@ -49,6 +49,7 @@ import { newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
+import { terminalPoint } from "../core/symbols";
 
 type End = [Element, string];
 
@@ -277,10 +278,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const term = (x: number, y: number) => add("terminal", x, y);
   const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
   const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
-  /** A field device's two pins, out through two boundary terminals to two ends in the panel. */
+  /** A field device's two pins, out through two boundary terminals 3 apart (v0.6 E1) to two ends in the panel. */
   const field = (a: End, b: End, dev: Element, pa: string, pb: string, x: number) => {
     const ta = term(x, 70);
-    const tb = term(x + 2, 70);
+    const tb = term(x + 3, 70);
     w(a, [ta, "1"]);
     w([ta, "2"], [dev, pa]);
     w([dev, pb], [tb, "2"]);
@@ -340,7 +341,9 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const kfStage2 = add("coil", 24, 52, { label: "FIRE ALARM\nSTAGE TWO RELAY" });
   const kfOverride = add("coil", 36, 52, { label: "FIREMANS\nOVERRIDE RELAY" });
   field(tap(c24, 12), [kfHealthy, "A1"], faView, "1", "2", 12);
-  field(tap(c24, 16), [kfStage2, "A1"], faView, "3", "4", 16);
+  // The stage two pair is the view's second group, wired straight down onto it.
+  const stage2X = terminalPoint(faView, "3")![0];
+  field(tap(c24, stage2X), [kfStage2, "A1"], faView, "3", "4", stage2X);
   field(tap(c24, 36), [kfOverride, "A1"], fosView, "1", "2", 36);
   for (const k of [kfHealthy, kfStage2, kfOverride]) w([k, "A2"], tap(c0, k.pos[0]));
   // AHU-01 enable: BMS enable relay, then (fire alarm healthy OR firemans override), then the enable relay.
@@ -372,34 +375,34 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   c24 = rail(D.V24, 4, 6, 140);
   c0 = rail(D.V0, 4, 62, 140);
   const sfd = view(SFD, 14, 76, ["DI1", "DCOM"]);
-  const efd = view(EFD, 54, 76, ["DI1", "DCOM"]);
-  const d1 = view(DMP1, 100, 76, ["1", "2"]);
-  const d2 = view(DMP2, 120, 76, ["1", "2"]);
+  const efd = view(EFD, 60, 76, ["DI1", "DCOM"]);
+  const d1 = view(DMP1, 104, 76, ["1", "2"]);
+  const d2 = view(DMP2, 124, 76, ["1", "2"]);
   // Dampers open from the AHU enable relay.
-  const keD1 = add("contact", 100, 20);
-  const keD2 = add("contact", 120, 20);
-  field([keD1, "14"], tap(c0, 104), d1, "1", "2", 100);
-  field([keD2, "14"], tap(c0, 124), d2, "1", "2", 120);
-  w(tap(c24, 100), [keD1, "13"]);
-  w(tap(c24, 120), [keD2, "13"]);
+  const keD1 = add("contact", 104, 20);
+  const keD2 = add("contact", 124, 20);
+  field([keD1, "14"], tap(c0, 107), d1, "1", "2", 104);
+  field([keD2, "14"], tap(c0, 127), d2, "1", "2", 124);
+  w(tap(c24, 104), [keD1, "13"]);
+  w(tap(c24, 124), [keD2, "13"]);
   linkContact(p, keD1.id, keAhu.id);
   linkContact(p, keD2.id, keAhu.id);
   // Supply drive: AHU enable. Extract drive: AHU enable and its damper proven open (the damper's own end switch, on sheet 4).
   const keS = add("contact", 14, 20);
   w(tap(c24, 14), [keS, "13"]);
-  field([keS, "14"], tap(c0, 18), sfd, "DI1", "DCOM", 14);
+  field([keS, "14"], tap(c0, 17), sfd, "DI1", "DCOM", 14);
   linkContact(p, keS.id, keAhu.id);
-  const keE = add("contact", 54, 14);
-  const kdOpen = add("contact", 54, 28);
-  w(tap(c24, 54), [keE, "13"]);
+  const keE = add("contact", 60, 14);
+  const kdOpen = add("contact", 60, 28);
+  w(tap(c24, 60), [keE, "13"]);
   w([keE, "14"], [kdOpen, "13"]);
-  field([kdOpen, "14"], tap(c0, 58), efd, "DI1", "DCOM", 54);
+  field([kdOpen, "14"], tap(c0, 63), efd, "DI1", "DCOM", 60);
   linkContact(p, keE.id, keAhu.id);
   // Fans: drawn below the boundary, on their drives' motor terminals.
   const sfv = view(SF, 40, 76);
-  const efv = view(EF, 80, 76);
+  const efv = view(EF, 86, 76);
   const sfdM = view(SFD, 26, 76, ["U", "V", "W", "PE"]);
-  const efdM = view(EFD, 66, 76, ["U", "V", "W", "PE"]);
+  const efdM = view(EFD, 72, 76, ["U", "V", "W", "PE"]);
   for (const t of ["U", "V", "W", "PE"]) {
     w([sfdM, t], [sfv, t]);
     w([efdM, t], [efv, t]);
@@ -431,7 +434,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // COM A: the drives' bus, daisy-chained from the host through the boundary.
   const sfc = view(SFD, 20, 76, ["A+", "B-"]);
   const efc = view(EFD, 40, 76, ["A+", "B-"]);
-  const xa = [term(14, 70), term(16, 70)];
+  const xa = [term(14, 70), term(17, 70)];
   w([host, "1"], [xa[0]!, "1"]);
   w([host, "2"], [xa[1]!, "1"]);
   w([xa[0]!, "2"], [sfc, "A+"]);

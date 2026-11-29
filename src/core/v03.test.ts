@@ -79,7 +79,7 @@ describe("busbars split in two (v0.3 §1)", () => {
 });
 
 describe("terminals a column apart (v0.3 §2)", () => {
-  test("files: terminals 1 unit apart in the block spread to 2, keeping their order; tags no longer share a column", async () => {
+  test("files: terminals 1 unit apart in the block spread to 3 (v0.6 E1), keeping their order; tags no longer share a column", async () => {
     const { setBoundary } = await import("./ops");
     const { p, pg } = project();
     setBoundary(p, pg, 70);
@@ -92,7 +92,7 @@ describe("terminals a column apart (v0.3 §2)", () => {
     const q = parseProject(json);
     const [qa, qb] = q.pages[0]!.elements;
     expect(qa!.pos[0]).toBe(30);
-    expect(qb!.pos[0]).toBe(32);
+    expect(qb!.pos[0]).toBe(33);
     renumber(q);
     expect(qa!.tag).not.toBe(qb!.tag);
     expect(qb!.tag.endsWith("A")).toBe(false);

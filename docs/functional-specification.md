@@ -429,7 +429,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 
 - **DR-54** Ticking *Panel boundary* in a sheet's settings draws the boundary as a **terminal block** across the sheet, with white space at each end.
 - **DR-55** A terminal placed on the block, or dropped within a unit of it, becomes a cell of the block with its number written up the cell.
-- **DR-56** Each cell is one column wide. A terminal dropped closer than that to another moves along to the next free place.
+- **DR-56** Each cell is one column wide (2 units), and terminals in the block are at least 3 units apart, as a part's poles are, so there's a 1 unit space between cells and a part wires straight down. A terminal dropped closer than that to another moves along to the next free place. No two share a column.
 - **DR-57** The strip name (`X1`) is at the left end of the block and again wherever the strip changes along it; the cells carry only the number (`3-13`).
 - **DR-58** Dragging the block between terminals moves it, and its terminals with it.
 - **DR-59** Everything above the block is in the panel; everything below is field equipment, and wires to it are dashed field cables.
@@ -442,10 +442,10 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-63** Draft's *Plant* window lists the plant made in Design, the sheets it's on and *Place view*. Plant isn't created, deleted or given terminals here: that's Design, and its Terminals window.
 - **DR-64** *Place view* is available once the plant has pins.
 - **DR-65** A view shows the terminals ticked under *Terminals shown on this sheet*. Hidden terminals give the box a break line.
-- **DR-66** Pins sit in boxes along the view's edge with each point's name in capitals under them. The tag, description and information lines print under the box, wrapping to within about 1–2 units of the box's width.
+- **DR-66** Terminals sit in boxes 2 units wide and 3 apart along the view's edge, a 1 unit space between boxes, each name written up its box. Each named group has a bracket: a thin line under its boxes (under its row of ids where there is one), from the outside edge of its first box to the outside edge of its last, both ends turned up a short way, with the group's name in capitals centred under it. A group of one terminal has a bracket its box's width; terminals with no group or point name have none. The view is about 0.7 of a unit taller for the brackets. The tag, description and information lines print under the box, wrapping to within about 1–2 units of the box's width.
 - **DR-67** *Terminals…* (Design, on a plant or a module) opens one window, for plant and for modules, listing its terminals: a grip, **number** (what's wired), **id** (C, Y1, VO), **group** (IO1, AO1), drawn when present, and **point**, with delete. *Add terminal* adds one numbered one more than the highest. Rows are dragged to reorder: the list is the order they're drawn along a view. Numbers never change by themselves, after a delete or a reorder. A point name not used yet makes a point, marked in Design until its form is set. A group that isn't a channel's can be ticked as a serial port. Nothing about a point is edited here.
-- **DR-68** A view takes a **Width**: typed, dragged by its right edge, or *Fit to sheet*. Its groups of terminals then spread with equal gaps.
-- **DR-69** *Terminals on*: the top, bottom, left or right, for the whole view; with more than one group, each group can face its own side.
+- **DR-68** A view takes a **Width**: typed, dragged by its right edge, or *Fit to sheet*. Its groups of terminals then spread with equal gaps; within a group they stay 3 apart.
+- **DR-69** *Terminals on*: the top, bottom, left or right, for the whole view; with more than one group, each group can face its own side. On every side the terminals are 3 apart and each named group's bracket runs alongside its boxes, between them and its name.
 - **DR-70** All plant views are at least as tall as a five-character pin name, so they line up.
 - **DR-71** Editing a placed view from Draft changes the same data Design shows.
 - **DR-72** Labels can hold `{plant:…}` fields (the *+ field* picker), which always show the plant's current tag.
@@ -453,7 +453,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 ### Module views
 
 - **DR-73** A module view placed from To draw goes at the top of a schematic sheet with its terminals along the bottom.
-- **DR-74** It has a title row (`A3-23 · Module 9 · DI-8 · part of A2-5, AHU-1 outstation`), the type heading, and for each channel its name, pin ids and numbers, with each point's label along its wire. The title wraps to the view's width.
+- **DR-74** It has a title row (`A3-23 · Module 9 · DI-8 · part of A2-5, AHU-1 outstation`), the type heading, and for each channel its name over a bracket, then its terminal ids and numbers in boxes 2 wide and 3 apart, with each point's label along its wire. The title wraps to the view's width.
 - **DR-75** *Channels shown on this sheet* splits a module across views; a view that leaves channels out has a break at that edge.
 - **DR-76** A split module keeps one tag, from its first view. A continuation says where it carries on from, and a point drawn there is referred to with where it is: `A3-23:DO5 (4-10)`.
 
