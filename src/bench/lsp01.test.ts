@@ -135,7 +135,7 @@ describe("LSP-01 benchmark", () => {
 });
 
 describe("LSP-01 simulation (criterion 5)", async () => {
-  const { compile, initialState, toggle, press, advance, search } = await import("../core/sim");
+  const { compile, initialState, toggle, press, advance, judge } = await import("../core/sim");
   const find = (sheet: number, label: string) => {
     // Labels may be written on two lines.
     const el = p.pages[sheet - 1]!.elements.find((e) => resolveFields(e.label, p).replace(/\n/g, " ") === label);
@@ -226,19 +226,11 @@ describe("LSP-01 simulation (criterion 5)", async () => {
     expect(s.energised[k2.id]).toBe(true);
   });
 
-  test("check logic: the two supply fans are never on together", () => {
-    const r = search(c, initialState(c), [{ id: "duty", kind: "never", when: [{ ref: k1.id, on: true }, { ref: k2.id, on: true }], join: "and" }]);
-    // Every sequence tried (only the inputs that can affect these contactors are searched).
-    expect(r.truncated).toBe(false);
-    expect(r.violations).toEqual([]);
-    expect(r.faults).toEqual([]);
-  });
-
-  test("the example's own expectations hold: monitoring sees the running relays, duty and standby never together", () => {
+  test("the example's own expectations hold at rest: monitoring sees the running relays, duty and standby never together", () => {
     expect(p.expectations).toHaveLength(6);
-    // Each sheet's are searched apart (their inputs don't overlap), and in full.
-    const r = search(c, initialState(c), p.expectations);
-    expect(r.truncated).toBe(false);
-    expect(r.violations).toEqual([]);
-  }, 30000);
+    // Judged live (v0.6 E19): nothing searches every sequence.
+    const s = initialState(c);
+    for (const e of p.expectations) expect(judge(c, s, e)).toBe("ok");
+    expect(s.energised[k1.id] && s.energised[k2.id]).toBeFalsy();
+  });
 });

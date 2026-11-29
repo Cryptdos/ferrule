@@ -25,7 +25,7 @@ A finding falls into one of three kinds, and it helps to say which:
 
 ### What's crossed through
 
-Nothing is crossed through in this revision. In v0.6 a statement isn't crossed through ahead of its entry (ruled 29 Nov 2026): it says what 0.5.28 did until the PR that builds the entry rewrites it, and the list's unticked entries name what's still to change. In the v0.5 sprint, ~~crossed through~~ with an entry's number after it, *(v0.5: A26)*, meant that entry changed it, and the notes below are how that worked.
+Nothing is crossed through ahead of its entry, and only a statement an entry withdraws is struck through, marked *withdrawn* (see *IDs*). In v0.6 a statement isn't crossed through ahead of its entry (ruled 29 Nov 2026): it says what 0.5.28 did until the PR that builds the entry rewrites it, and the list's unticked entries name what's still to change. In the v0.5 sprint, ~~crossed through~~ with an entry's number after it, *(v0.5: A26)*, meant that entry changed it, and the notes below are how that worked.
 
 - A whole statement crossed through is replaced. Where only a clause is, the rest stands and is tested as written.
 - A note in the same brackets with nothing crossed through names the one case not to test.
@@ -47,7 +47,7 @@ Suggested note format: `DR-31, 0.5.28: wire kept its old number after Renumber` 
 | PT | Parts (Draft) | PR | Project settings |
 | NU | Numbering and references | MC | Claude (MCP) |
 
-IDs are kept when the document is revised: a withdrawn statement is struck through and marked *withdrawn*, not renumbered. None is withdrawn at present.
+IDs are kept when the document is revised: a withdrawn statement is struck through and marked *withdrawn*, not renumbered. Withdrawn in v0.6: DE-74, DE-79, DE-80, SM-29 to SM-32 and CK-35 (E19, Check logic and Prove).
 
 ### Terms
 
@@ -357,7 +357,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-71** A point with no terminals gets them first: Ferrule suggests numbered terminals (`enable: 1 2 | fault: 3 4`) to correct to the datasheet's, then *Give terminals, then place*.
 - **DE-72** Drawn plant and modules offer *Place another view*, to split them across sheets. Each view then prints where the others are, after its tag (DR-91, DR-76).
 - **DE-73** Plant not fully allocated can still be placed; the line reads *not all allocated*.
-- **DE-74** **Interlocks** are listed with their state, and *Prove all* proves them one at a time, showing progress (*Proving 2 of 4…*) with *Cancel*.
+- **DE-74** ~~**Interlocks** are listed with their state, and *Prove all* proves them one at a time, showing progress (*Proving 2 of 4…*) with *Cancel*.~~ *Withdrawn in v0.6 (E19): nothing proves an interlock, and To draw doesn't list them.*
 
 ### Interlocks
 
@@ -365,8 +365,8 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-76** An interlock takes several conditions, joined by **all of** (only while every condition holds) or **any of**. *+ Condition* adds one.
 - **DE-77** Each interlock makes a *never* expectation, shown in Expectations… as made by an interlock. It can't be edited or deleted there, only in Design.
 - **DE-78** The expectation follows: renaming either point or duplicating the plant keeps it right; deleting the interlock removes it.
-- **DE-79** *Prove* (Properties), *Prove all* (To draw) or *Check logic* (Simulate) tries every sequence that can affect it. Results: **Proved**; **fails** (Check logic shows how); **never on: is it powered?** (its point can't come on, so nothing is proved); **not drawn** (a point it names isn't on a sheet); **not proved: too many sequences**; or **not proved yet**.
-- **DE-80** A proof is for the circuit as it was. An electrical change (a wire, a part, a link, a point, an interlock) and the interlock reads *not proved yet* until proved again; moving a part or its label, retagging it, a wire's route or a note doesn't. Entering Simulate proves those not proved yet, one at a time in the background, and the Simulation panel shows *Proving 1 of 2…* with *Cancel*, then how many are proved. It's never run on each edit.
+- **DE-79** ~~*Prove* (Properties), *Prove all* (To draw) or *Check logic* (Simulate) tries every sequence that can affect it. Results: **Proved**; **fails** (Check logic shows how); **never on: is it powered?** (its point can't come on, so nothing is proved); **not drawn** (a point it names isn't on a sheet); **not proved: too many sequences**; or **not proved yet**.~~ *Withdrawn in v0.6 (E19): an interlock's expectation is judged live in Simulate as any is (SM-25 to SM-28); a point it names that isn't on a sheet is Check's (CK-59).*
+- **DE-80** ~~A proof is for the circuit as it was. An electrical change (a wire, a part, a link, a point, an interlock) and the interlock reads *not proved yet* until proved again; moving a part or its label, retagging it, a wire's route or a note doesn't. Entering Simulate proves those not proved yet, one at a time in the background, and the Simulation panel shows *Proving 1 of 2…* with *Cancel*, then how many are proved. It's never run on each edit.~~ *Withdrawn in v0.6 (E19).*
 
 ### Export points schedule
 
@@ -689,16 +689,16 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 - **SM-23** A power supply's load is passed up to what feeds it, divided by its efficiency.
 - **SM-24** Things with no device, or whose device says no draw, count as nothing, and the panel says how many.
 
-### Expectations and Check logic
+### Expectations
 
 - **SM-25** *Expectations…* (Draft and Simulate, and a point's Properties in Design) keeps the whole panel's list, each edited in place and deleted by the red *×* in its top corner; a point's own are in its Properties too (DE-75). **Should be on (or off) when …** is for an input, a plant's or a controller's (`A3-23:DI2`). **Never …** can name anything. Each takes a note.
 - **SM-26** *Should be* is judged only at rest: an input following a few seconds behind isn't red while its timers run.
 - **SM-27** A *never* that comes true raises a warning in the panel (*…: it's happened.*) with its parts ringed red.
 - **SM-28** An expectation naming something no longer on the drawing says so.
-- **SM-29** **Check logic** tries every sequence of operations, plant outputs and timers, and for each expectation reports the shortest sequence that breaks it, plus any that short the supply or make relays chatter, each with *Replay*.
-- **SM-30** *Also try opening isolators and breakers* is off by default.
-- **SM-31** The result gives the states explored. The search stops at a limit (20,000 states) and then says not every sequence was tried.
-- **SM-32** With everything held it reads *Every expectation held, no shorts, no chatter.*
+- **SM-29** ~~**Check logic** tries every sequence of operations, plant outputs and timers, and for each expectation reports the shortest sequence that breaks it, plus any that short the supply or make relays chatter, each with *Replay*.~~ *Withdrawn in v0.6 (E19): expectations are judged live as the panel is operated, which is how a fault is found.*
+- **SM-30** ~~*Also try opening isolators and breakers* is off by default.~~ *Withdrawn in v0.6 (E19).*
+- **SM-31** ~~The result gives the states explored. The search stops at a limit (20,000 states) and then says not every sequence was tried.~~ *Withdrawn in v0.6 (E19).*
+- **SM-32** ~~With everything held it reads *Every expectation held, no shorts, no chatter.*~~ *Withdrawn in v0.6 (E19).*
 - **SM-35** Wherever a point is picked or named (*Follows*, an interlock's conditions, Expectations, the Simulate panel, Check's findings) it reads as its plant's description, the point, then the tag in brackets: *Fan Speed (U1-29)*. Plant with no description reads tag first, *U1-30 Speed*. A part reads its label, then its tag, *Fan Run (K2-25)*, and its tag alone with no label. A controller's channel stays `A3-23:DI2`. No sheet note is added: a tag given by Renumber already says the sheet. The Simulate panel heads each device's points with its description and tag, *Condense pump (U1-21)*, and lists parts with no sheet.
 
 ---
@@ -761,10 +761,11 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand* |
 | **CK-33** | warning | Plant marked *In the panel* is drawn below the boundary |
 | **CK-34** | info | Equipment drawn in the field isn't plant in Design's table (local isolators excepted) |
-| **CK-35** | warning / info | An interlock fails; is never on; isn't proved yet; isn't drawn; or has too many sequences |
+| **CK-35** | | ~~An interlock fails; is never on; isn't proved yet; isn't drawn; or has too many sequences~~ *Withdrawn in v0.6 (E19): CK-59 keeps the not drawn* |
 | **CK-36** | warning | A device is on a bus in Design but the wiring from the port doesn't reach it, or is wired on it and isn't on it in Design |
 | **CK-57** | warning | Where a point's output is wired to another's input (a plant's to the controller's, or plant to plant), their signals differ: *Fan Speed (U1-28) takes 4–20 mA; it's driven by Fan PCB Signal (U1-42), 0–10 V*. Said only when both have a signal: a wiring check, not a simulation |
 | **CK-58** | warning | A plant on a network whose protocol differs from its own (*Other* compares by what's typed) |
+| **CK-59** | warning | An expectation names a point that isn't on any sheet, so Simulate can't judge it: *Never Fan Running (U1-28) on and Condense pump Safety Switch (U1-21) on: Condense pump Safety Switch (U1-21) isn't on any sheet*. Any expectation, an interlock's or one written by hand; *Show* opens the Expectations window |
 
 Design's findings appear only once a project uses Design.
 
@@ -832,7 +833,7 @@ Design's findings appear only once a project uses Design.
 - **MC-5** An open editor tab follows Claude's changes: it reloads the project and says so. Undo history is cleared on that reload.
 - **MC-6** If you were mid-edit when Claude saved, your unsaved change is refused, not written over Claude's, and the tab reloads with a message.
 - **MC-7** The endpoint listens on 127.0.0.1 only unless started with `--host`, and refuses requests from web pages served by other sites.
-- **MC-8** Tools: `list_projects`, `create_project`, `project_info`, `update_project_info`, `list_symbols`, `get_page`, `view_page`, `add_page`, `update_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `connect`, `disconnect`, `label_wire`, `link`, `add_supply`, `update_conductor`, `add_plant`, `place_plant_view`, `add_section`, `controller`, `add_module`, `place_controller`, `save_template`, `apply_template`, `renumber`, `check`, `schedules`, `simulate`, `set_expectation`, `check_logic`, `devices`, `export_pdf`. What each does is in `docs/mcp.md`.
+- **MC-8** Tools: `list_projects`, `create_project`, `project_info`, `update_project_info`, `list_symbols`, `get_page`, `view_page`, `add_page`, `update_page`, `delete_page`, `add_element`, `update_element`, `move_element`, `delete_element`, `connect`, `disconnect`, `label_wire`, `link`, `add_supply`, `update_conductor`, `add_plant`, `place_plant_view`, `add_section`, `controller`, `add_module`, `place_controller`, `save_template`, `apply_template`, `renumber`, `check`, `schedules`, `simulate`, `set_expectation`, `devices`, `export_pdf`. What each does is in `docs/mcp.md`.
 - **MC-9** Settings → Status opened from another computer shows the address it was opened at, no *Quit Ferrule* (only the machine it runs on can stop it), and Claude Desktop's settings for that computer: `ferrule.exe --mcp` with this Ferrule's address, the path to the exe left to fill in, and Claude Code's command with the same address.
 
 ---

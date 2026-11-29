@@ -211,3 +211,11 @@ Judgement calls made while building, each with its step and PR.
 - **E41: the BMS example's sensors are *NTC 10k*** (they said *thermistor*, which isn't on the list), and its airflow switches *Volt-free*.
 - **E41: the file format moves to 24:** a signal off the lists isn't kept.
 
+### Step 6, first PR (PR 161): E19
+
+- **E19: To draw's interlock list goes with *Prove all*,** as it listed each interlock's proving state and nothing else; interlocks stay in a point's Properties.
+- **E19: the not-drawn warning names the point by E15's name** (*…: Condense pump Safety Switch (U1-21) isn't on any sheet*) after the expectation in words. An expectation naming something deleted stays an error, as before (CK, *names something that isn't on the drawing*), and now *Show* opens the Expectations window too.
+- **E19: *Show* opens the Expectations window** for an expectation's finding, an interlock's included: the window lists those as made by an interlock.
+- **E19: the withdrawn statements are struck through and marked *withdrawn*** (DE-74, DE-79, DE-80, SM-29 to SM-32, CK-35), as the specification's *IDs* says; the not-drawn warning is CK-59.
+- **E19: Claude's `simulate` stays,** reporting the expectations broken after each action, as live judging does; only `check_logic` goes.
+

@@ -19,7 +19,6 @@ import { isMaster, isSlave, masterOf, partnerOf, slavesOf } from "./xref";
 import { drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { Nets, wiringOf } from "./wiring";
-import { describeInterlock, interlockStatus, type Proofs } from "./interlocks";
 
 export interface Finding {
   level: "error" | "warning" | "info";
@@ -33,6 +32,8 @@ export interface Finding {
   confirm?: { plant: string; point: string };
   /** A row in Design's Devices view it's about (v0.5 A31): Show goes there. */
   devices?: string;
+  /** An expectation it's about (v0.6 E19): Show opens it, in the Expectations window. */
+  expectation?: string;
 }
 
 const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "motor", "socket"]);
@@ -48,7 +49,7 @@ function wiredTerminals(page: Page): Map<string, Set<string>> {
   return out;
 }
 
-export function checkProject(project: Project, opts: { proofs?: Proofs | null } = {}): Finding[] {
+export function checkProject(project: Project): Finding[] {
   const out: Finding[] = [];
   const tagOwners = new Map<string, { el: Element; page: Page }[]>();
   let unnumbered = 0;
@@ -174,7 +175,7 @@ export function checkProject(project: Project, opts: { proofs?: Proofs | null } 
     if (!detailOf(project, f.it)) out.push({ level: "warning", message: `Sheet ${f.page.number}: a frame shows a detail that has been deleted`, pageId: f.page.id, ids: [f.it.id] });
   out.push(...pointChecks(project));
   out.push(...controllerChecks(project));
-  out.push(...designChecks(project, { proofs: opts.proofs }));
+  out.push(...designChecks(project));
   out.push(...labelOverlaps(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
@@ -290,6 +291,18 @@ export function checkProject(project: Project, opts: { proofs?: Proofs | null } 
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
+/** A point a ref names that's on no sheet, by its name (v0.6 E19): drawn when one of its terminals is shown on a view. */
+function undrawnPoint(project: Project, ref: string): string | undefined {
+  const m = /^plant:([^:]+):(.+)$/.exec(ref);
+  const plant = m && project.plant.find((p) => p.id === m[1]);
+  const point = plant?.points?.find((q) => q.name === m![2]);
+  if (!plant || !point) return undefined;
+  const shown = project.pages.some((pg) =>
+    pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id && point.pins.some((t) => String(e.params.show ?? "").split(",").includes(t))),
+  );
+  return shown ? undefined : pointName(project, plant, point);
+}
+
 /**
  * Field IO checks (controller.md §10): expectations that name something
  * missing; dry inputs wired to a live conductor; inputs wired to nothing;
@@ -300,8 +313,12 @@ export function pointChecks(project: Project): Finding[] {
   const list = things(project);
   for (const e of project.expectations) {
     if (missingRefs(project, e, list).length) {
-      out.push({ level: "error", message: `Expectation "${describeExpectation(project, e, list)}" names something that isn't on the drawing`, ids: [] });
+      out.push({ level: "error", message: `Expectation "${describeExpectation(project, e, list)}" names something that isn't on the drawing`, ids: [], expectation: e.id });
+      continue;
     }
+    // A point on no sheet (v0.6 E19): Simulate can't judge an expectation on it, so it never comes true or false.
+    const away = [...(e.kind === "should" && e.point ? [e.point] : []), ...e.when.map((c) => c.ref)].map((r) => undrawnPoint(project, r)).find(Boolean);
+    if (away) out.push({ level: "warning", message: `${describeExpectation(project, e, list)}: ${away} isn't on any sheet`, ids: [], expectation: e.id });
   }
   if (!project.plant.some((it) => it.points?.length)) return out;
   const c = compile(project);
@@ -644,7 +661,7 @@ function signalChecks(project: Project, nets: Nets): Finding[] {
   return out;
 }
 
-export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?: Proofs | null } = {}): Finding[] {
+export function designChecks(project: Project, opts: { oneHop?: boolean } = {}): Finding[] {
   const oneHop = opts.oneHop ?? true;
   const out: Finding[] = [];
   if (!usesDesign(project)) return out;
@@ -681,19 +698,6 @@ export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?
           confirm: { plant: plant.id, point: point.name },
         });
       }
-    }
-  }
-  // Interlocks not proved (design-v0.4 §6): failing in Simulate, or naming points not drawn yet.
-  const status = interlockStatus(project, opts.proofs);
-  for (const plant of project.plant) {
-    for (const il of plant.interlocks ?? []) {
-      const st = status.get(il.id);
-      const what = `Interlock ${describeInterlock(project, plant, il)}`;
-      if (st?.kind === "fails") out.push({ level: "warning", message: `${what} fails: Check logic in Simulate shows how`, ids: [], design: { plant: plant.id } });
-      else if (st?.kind === "never-on") out.push({ level: "warning", message: `${what}: never on: is it powered? Its point can't be on in the drawing as it is, so the interlock proves nothing`, ids: [], design: { plant: plant.id } });
-      else if (st?.kind === "not-drawn") out.push({ level: "info", message: `${what} isn't proved yet: ${st.what} isn't drawn`, ids: [], design: { plant: plant.id } });
-      else if (st?.kind === "unknown") out.push({ level: "info", message: `${what} isn't proved: too many sequences to try them all`, ids: [], design: { plant: plant.id } });
-      else if (st?.kind === "unchecked") out.push({ level: "info", message: `${what} isn't proved yet: Prove in Design, or Check logic in Simulate`, ids: [], design: { plant: plant.id } });
     }
   }
   // A network built from the drawing (v0.4.x M7): Design and the wiring from its port agree.

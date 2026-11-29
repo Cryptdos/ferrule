@@ -667,7 +667,7 @@ export interface Condition {
 
 /**
  * A statement about how the drawing should behave (controller.md §6),
- * checked live in Simulate and exhaustively by Check logic:
+ * judged live in Simulate as the panel is operated (v0.6 E19):
  *  - "should": an input point should be on (or off) when the conditions
  *    hold, and the other way when they don't;
  *  - "never": the conditions should never hold.

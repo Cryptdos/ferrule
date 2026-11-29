@@ -9,7 +9,7 @@ import { buildBms01 } from "../bench/bms01";
 import { blockHalf, cellHalfFor } from "./blocks";
 import { checkProject } from "./checks";
 import { designTemplateOf, insertDesignTemplate, addInterlockCondition, removeInterlockCondition, setPlantDesign, systemGroups, toDraw, updateDesignPoint, updateInterlock } from "./design";
-import { describeInterlock, interlockExpectations, interlockStatus, proveInterlocks, provingJob } from "./interlocks";
+import { describeInterlock, interlockExpectations } from "./interlocks";
 import { parseSupplies, parseSupply } from "./supplies";
 import { refreshConductors } from "./conductors";
 import { newProject, type Element, type Project } from "./model";
@@ -265,18 +265,13 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     expect(back.devices!.find((d) => d.id === dev.id)!.gives).toEqual({ v: 24, ac: false });
   });
 
-  test("F2 and F1: with its power supply deleted, 24DC feeds parts and nothing supplies it; every interlock is never on", () => {
+  test("F2: with its power supply deleted, 24DC feeds parts and nothing supplies it", () => {
     const { project: p, plant } = fresh();
     expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(false);
     deletePlant(p, plant.PSU!.id);
     refreshConductors(p);
     const f2 = checkProject(p).filter((f) => /nothing supplies it/.test(f.message)).map((f) => f.message);
     expect(f2.some((m) => /^24DC feeds \d+ parts and nothing supplies it$/.test(m))).toBe(true);
-    const proofs = proveInterlocks(p);
-    expect(Object.values(proofs.results)).toEqual(["never-on", "never-on"]);
-    const st = interlockStatus(p, proofs);
-    expect([...st.values()].map((x) => x.kind)).toEqual(["never-on", "never-on"]);
-    expect(checkProject(p, { proofs }).filter((f) => /never on: is it powered\?/.test(f.message)).length).toBe(2);
   });
 
   test("F2: the legacy rule stays quiet: no Incoming supply part, rails named for a supply feed it", () => {
@@ -295,12 +290,10 @@ describe("step 3: interlocks (T1, T11)", () => {
     const ex = interlockExpectations(plant.SFD!, il);
     expect(ex.map((e) => e.id)).toEqual([`x_${il.id}_0`]);
     expect(ex[0]!.when.length).toBe(3);
-    expect(proveInterlocks(p, [il.id]).results[il.id]).toBe("proved");
-    // Any of: the override no longer excuses it, so it fails.
+    // Any of: one expectation per condition.
     updateInterlock(p, plant.SFD!.id, il.id, { join: "or" });
     expect(interlockExpectations(plant.SFD!, il).map((e) => e.id)).toEqual([`x_${il.id}_0`, `x_${il.id}_1`]);
     expect(describeInterlock(p, plant.SFD!, il)).toMatch(/Healthy \(FA-IF-01\) off or .*Override \(FOS-01\) off$/);
-    expect(proveInterlocks(p, [il.id]).results[il.id]).toBe("fails");
     expect(p.expectations.filter((e) => e.interlock === il.id).length).toBe(2);
     // Back to one condition: join goes.
     removeInterlockCondition(p, plant.SFD!.id, il.id, 1);
@@ -316,14 +309,6 @@ describe("step 3: interlocks (T1, T11)", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const b = back.plant.find((x) => x.id === plant.SFD!.id)!.interlocks![0]!;
     expect([b.when.length, b.join]).toEqual([3, "and"]);
-  });
-
-  test("T11: proving runs one interlock at a time, each a step of its own", () => {
-    const { project: p } = fresh();
-    const job = provingJob(p);
-    expect(job.steps.length).toBe(2);
-    expect(job.steps.map((s) => s.run())).toEqual(["proved", "proved"]);
-    expect(job.key).toBe(proveInterlocks(p).key);
   });
 });
 

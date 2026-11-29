@@ -3,7 +3,6 @@
  * switch operates it, coils pull in, lamps light and timers run.
  */
 import type { Expectation, Project } from "../core/model";
-import { proofsFromSearch } from "../core/interlocks";
 import {
   advance,
   compile,
@@ -16,11 +15,9 @@ import {
   judge,
   timerRemaining,
   press,
-  search,
   toggle,
   type Action,
   type Circuit,
-  type SearchResult,
   type SimState,
 } from "../core/sim";
 
@@ -31,9 +28,6 @@ export class Simulator {
   speed = $state(1);
   /** What was done since reset, for replaying and reporting. */
   log: Action[] = $state([]);
-  result: SearchResult | null = $state(null);
-  searching = $state(false);
-  includeIsolators = $state(false);
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(project: Project) {
@@ -108,30 +102,6 @@ export class Simulator {
   reset(): void {
     this.state = initialState(this.circuit);
     this.log = [];
-  }
-
-  replay(path: Action[]): void {
-    this.reset();
-    for (const a of path) {
-      if (a.do === "wait") this.wait(a.seconds);
-      else this.operate(a.el);
-    }
-  }
-
-  /** What the last Check logic run says about interlocks. */
-  proofs: import("../core/interlocks").Proofs | null = $state(null);
-
-  async check(project: Project): Promise<void> {
-    this.searching = true;
-    // Let the panel show "Searching…" first.
-    await new Promise((r) => setTimeout(r, 20));
-    this.result = search(this.circuit, initialState(this.circuit), project.expectations, {
-      limit: 20000,
-      includeIsolators: this.includeIsolators,
-    });
-    // Interlocks are proved by the same search (design-v0.4 §6): Design and Check show it.
-    this.proofs = proofsFromSearch(project, this.result.violations.map((v) => v.rule.id), this.result.truncated);
-    this.searching = false;
   }
 
   /** Is a part or point on just now (energised, lit, closed; a point sensed or switched on)? */

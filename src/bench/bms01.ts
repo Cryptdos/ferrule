@@ -133,7 +133,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     );
   const SFD = drive("AHU-01-SF-01-VSD", "Supply fan variable speed drive");
   const EFD = drive("AHU-01-EF-01-VSD", "Extract fan variable speed drive");
-  // Running follows the enable, so proofs have something to follow.
+  // Running follows the enable, so Simulate has something to follow.
   for (const d of [SFD, EFD]) d.points!.find((x) => x.name === "Run")!.follows = [{ ref: pointRef(d.id, "Enable"), on: true }];
   const SF = sys(addPlant(p, "AHU-01-SF-01", "Supply air fan motor", ["U", "V", "W", "PE"]), AHU);
   const EF = sys(addPlant(p, "AHU-01-EF-01", "Extract air fan motor", ["U", "V", "W", "PE"]), AHU);

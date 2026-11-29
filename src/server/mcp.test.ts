@@ -160,7 +160,7 @@ describe("MCP over HTTP", () => {
 });
 
 describe("MCP simulation", () => {
-  test("simulate and check_logic", async () => {
+  test("simulate, judging expectations as it goes", async () => {
     const project = (await call("create_project", { name: "Sim Panel" })).data.id;
     const add = async (symbol: string, x: number, y: number, params = {}) =>
       (await call("add_element", { project, sheet: 1, symbol, x, y, params })).data;
@@ -182,16 +182,15 @@ describe("MCP simulation", () => {
     await call("renumber", { project });
     const run = (await call("simulate", { project, actions: [{ toggle: s1.id }] })).data;
     expect(run.steps[1].energised).toEqual(["Q1-11"]);
-    const check = (await call("check_logic", { project, never: [[q1.id, q2.id]] })).data;
-    expect(check.complete).toBe(true);
-    expect(check.broken[0].after).toHaveLength(2);
-    // The same as a saved expectation, named by tag.
+    expect(run.steps[1].broken).toBeUndefined();
+    // A saved expectation, named by tag, judged as the actions go (v0.6 E19: there's no check_logic).
     const tags = run.steps[1].energised[0] as string;
     const other = (await call("get_page", { project, sheet: 1 })).data.elements.find((e: { id: string }) => e.id === q2.id).tag;
     const set = (await call("set_expectation", { project, kind: "never", when: [{ thing: tags }, { thing: other }], join: "and" })).data;
     expect(set.expectations[0].text).toMatch(/^Never: Q.* energised and Q.* energised$/);
-    const saved = (await call("check_logic", { project })).data;
-    expect(saved.broken[0].expectation).toBe(set.expectations[0].text);
+    const both = (await call("simulate", { project, actions: [{ toggle: s1.id }, { toggle: s2.id }] })).data;
+    expect(both.steps[2].broken).toEqual([set.expectations[0].text]);
+    expect((await call("check_logic", { project })).error).toBe(true);
   });
 });
 

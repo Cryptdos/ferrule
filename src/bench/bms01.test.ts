@@ -5,8 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { AREA_UNITS } from "../core/geometry";
-import { proveInterlocks } from "../core/interlocks";
-import { compile, initialState } from "../core/sim";
+import { compile, initialState, judge } from "../core/sim";
 import { localGeometry } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { parseProject } from "../core/validate";
@@ -54,12 +53,14 @@ describe("BMS-01 fixture", () => {
     expect(s.lamps[lamp.id]).toBe(true);
   });
 
-  test("two interlocks, one with an exception (all of two conditions): both proved", () => {
-    const r = proveInterlocks(p);
+  test("two interlocks, one with an exception (all of two conditions): their nevers hold at rest", () => {
     const sf = plant.SFD!.interlocks![0]!;
-    const ef = plant.EFD!.interlocks![0]!.id;
+    const ef = plant.EFD!.interlocks![0]!;
     expect(sf.join).toBe("and");
-    expect(r.results[ef]).toBe("proved");
-    expect(r.results[sf.id]).toBe("proved");
+    const c = compile(p);
+    const s = initialState(c);
+    const made = p.expectations.filter((e) => e.interlock === sf.id || e.interlock === ef.id);
+    expect(made.length).toBeGreaterThanOrEqual(2);
+    for (const e of made) expect(judge(c, s, e)).toBe("ok");
   });
 });

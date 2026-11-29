@@ -2,7 +2,7 @@ import { controlBusbars } from "./testing";
 import { describe, expect, test } from "bun:test";
 import { newProject, type Project } from "./model";
 import { addElement, connect, linkContact } from "./ops";
-import { advance, compile, describeAction, initialState, press, search, settle, toggle } from "./sim";
+import { advance, compile, describeAction, initialState, judge, press, settle, toggle } from "./sim";
 
 function ladder() {
   const p = newProject("t");
@@ -121,23 +121,24 @@ function ats(interlocked: boolean) {
   return { p, q1, q2 };
 }
 
-describe("rule search", () => {
-  test("finds the shortest way to parallel the supplies when there's no interlock", () => {
+describe("a never, judged live (v0.6 E19: no search)", () => {
+  const never = (q1: string, q2: string) => ({ id: "r1", kind: "never" as const, when: [{ ref: q1, on: true }, { ref: q2, on: true }], join: "and" as const });
+  test("with no interlock, operating both switches parallels the supplies: it's broken", () => {
     const { p, q1, q2 } = ats(false);
     const c = compile(p);
-    const r = search(c, initialState(c), [{ id: "r1", kind: "never", when: [{ ref: q1.id, on: true }, { ref: q2.id, on: true }], join: "and" }]);
-    expect(r.violations).toHaveLength(1);
-    expect(r.violations[0]!.path).toHaveLength(2);
-    expect(r.violations[0]!.path.map((a) => describeAction(c, a, false))[0]).toMatch(/^operate S/);
+    let s = initialState(c);
+    expect(judge(c, s, never(q1.id, q2.id))).toBe("ok");
+    for (const i of c.inputs) s = toggle(c, s, i.el);
+    expect(judge(c, s, never(q1.id, q2.id))).toBe("bad");
+    expect(describeAction(c, { do: "toggle", el: c.inputs[0]!.el }, false)).toMatch(/^operate S/);
   });
 
-  test("proves the interlocked version safe", () => {
+  test("interlocked, the same operations leave it holding", () => {
     const { p, q1, q2 } = ats(true);
     const c = compile(p);
-    const r = search(c, initialState(c), [{ id: "r1", kind: "never", when: [{ ref: q1.id, on: true }, { ref: q2.id, on: true }], join: "and" }]);
-    expect(r.violations).toEqual([]);
-    expect(r.truncated).toBe(false);
-    expect(r.faults).toEqual([]);
+    let s = initialState(c);
+    for (const i of c.inputs) s = toggle(c, s, i.el);
+    expect(judge(c, s, never(q1.id, q2.id))).toBe("ok");
   });
 });
 

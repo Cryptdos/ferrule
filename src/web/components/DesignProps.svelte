@@ -32,7 +32,7 @@
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import { confirmWiring, wiringOf } from "../../core/wiring";
-  import { MAX_CONDITIONS, interlockStatus } from "../../core/interlocks";
+  import { MAX_CONDITIONS } from "../../core/interlocks";
   import ChannelSelect from "./ChannelSelect.svelte";
   import PointTerminals from "./PointTerminals.svelte";
   import ExpectationCard from "./ExpectationCard.svelte";
@@ -59,12 +59,6 @@
       .filter((p) => !p.module)
       .flatMap((p) => (p.points ?? []).filter((q) => interlockable(q.form)).map((q) => ({ ref: `plant:${p.id}:${q.name}`, name: pointName(editor.project, p, q) }))),
   );
-  /** Whether each of this plant's interlocks is proved (Check logic's search, kept short). */
-  const ilStatus = $derived(plant?.interlocks?.length ? interlockStatus(editor.project, editor.proofs, plant.interlocks.map((x) => x.id)) : new Map());
-  /** Prove this plant's interlocks now, as Check logic would: it can take a moment, so it's asked for. */
-  function prove() {
-    if (plant) void editor.proveInterlocks(plant.interlocks?.map((x) => x.id));
-  }
   /** What a should can name, and what a never can: the panel's inputs, and everything that's on or off. */
   const inputs = $derived(list.filter((t) => t.form && isInputForm(t.form)));
   /** An input can be expected on when something holds; anything else on or off can be in a never. */
@@ -223,7 +217,6 @@
       <!-- Its expectations, edited here (v0.6 E16): one about this input, or a never that names it; an interlock's own are its. -->
       {@const exps = editor.project.expectations.filter((x) => !x.interlock && (x.point === pointRef(plant.id, pt.name) || (x.kind === "never" && x.when.some((c) => c.ref === pointRef(plant.id, pt.name)))))}
       {#each mine as il (il.id)}
-        {@const st = ilStatus.get(il.id)}
         <div class="interlock">
           <div class="line">
             <span class="never">{pt.name} never on while</span>
@@ -252,29 +245,16 @@
           {#if il.when.length < MAX_CONDITIONS}
             <button class="link" onclick={() => addCondition(il.id, il.point)} title="Another condition: any of them, or all of them together">+ Condition</button>
           {/if}
-          <div class="ilst {st?.kind ?? ''}">
-            {#if st?.kind === "proved"}✓ Proved: the drawing can't break it
-            {:else if st?.kind === "fails"}Not proved: it fails. Check logic in Simulate shows how
-            {:else if st?.kind === "never-on"}Never on: is it powered? Its point can't come on, so this proves nothing
-            {:else if st?.kind === "not-drawn"}Not proved yet: {st.what} isn't drawn
-            {:else if st?.kind === "unknown"}Not proved: too many sequences to try them all
-            {:else if st?.kind === "unchecked"}Not proved yet: Prove, or Check logic in Simulate{/if}
-          </div>
         </div>
       {/each}
       {#each exps as x (x.id)}<ExpectationCard {editor} e={x} {list} {inputs} compact />{/each}
       {#if !mine.length && !exps.length}<p class="hint">None on this point.</p>{/if}
-      {#if editor.proving}
-        <div class="proving">Proving {editor.proving.done + 1} of {editor.proving.total}… <button onclick={() => editor.cancelProving()}>Cancel</button></div>
-      {:else if mine.some((il) => ilStatus.get(il.id)?.kind === "unchecked")}
-        <button onclick={() => void editor.proveInterlocks(mine.map((il) => il.id))} title="Try every sequence that can affect them, as Check logic in Simulate does">Prove</button>
-      {/if}
       <div class="actions">
         {#if interlockable(pt.form) && tablePoints.length > 1}
-          <button onclick={newInterlock} title="This point is never on while a condition holds: a hardwired interlock, proved in Simulate">+ Interlock</button>
+          <button onclick={newInterlock} title="This point is never on while a condition holds: a hardwired interlock, judged in Simulate as the panel is operated">+ Interlock</button>
         {/if}
         {#if canExpect(pt)}
-          <button onclick={() => newExpectation(pt.name)} title={isInputForm(pt.form) ? "This input should be on (or off) when a condition holds: green or red in Simulate" : "This point is never on while something else is: checked in Simulate and by Check logic"}>+ Expectation</button>
+          <button onclick={() => newExpectation(pt.name)} title={isInputForm(pt.form) ? "This input should be on (or off) when a condition holds: green or red in Simulate" : "This point is never on while something else is: judged in Simulate as the panel is operated"}>+ Expectation</button>
         {/if}
         <button onclick={() => (editor.open.expectations = true)} title="The whole panel's expectations, in plain words">Expectations…</button>
       </div>
@@ -501,23 +481,6 @@
   .supply input {
     flex: 1;
     min-width: 0;
-  }
-  .proving {
-    font-size: 12px;
-    color: #556;
-  }
-  .ilst {
-    font-size: 12px;
-    color: #667;
-  }
-  .ilst.proved {
-    color: #1d6b2c;
-  }
-  .ilst.fails {
-    color: #b00;
-  }
-  .ilst.never-on {
-    color: #b36b00;
   }
   .wired {
     font-size: 12px;

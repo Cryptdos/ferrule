@@ -5,7 +5,6 @@
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
   import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
-  import { interlockStatus } from "../../core/interlocks";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
 
@@ -52,11 +51,6 @@
   const loadsOn = $derived(usesLoads(editor.project) ? supplyLoads(editor.project, sim.circuit, s) : null);
   const supplyAt = (id: string) => byId.get(id) ?? viewOf(id);
   const neverBroken = $derived(exps.filter((e) => e.kind === "never" && judged.get(e.id) === "bad"));
-  /** The interlocks, as proved on entering Simulate (v0.5 A75). */
-  const proofs = $derived.by(() => {
-    const st = [...interlockStatus(editor.project, editor.proofs).values()];
-    return { total: st.length, proved: st.filter((x) => x.kind === "proved").length, fails: st.filter((x) => x.kind === "fails").length };
-  });
 </script>
 
 <div class="sim">
@@ -74,11 +68,6 @@
   {#if s.short}<div class="fault">Short circuit: the supply is shorted to 0V through closed contacts.</div>{/if}
   {#if s.unstable}<div class="fault">The circuit doesn't settle: relays chatter.</div>{/if}
   {#each neverBroken as e (e.id)}<div class="fault">{describeExpectation(editor.project, e, list)}: it's happened.</div>{/each}
-  {#if editor.proving}
-    <p class="hint">Proving interlocks: {editor.proving.done + 1} of {editor.proving.total}… <button class="small" onclick={() => editor.cancelProving()}>Cancel</button></p>
-  {:else if proofs.total}
-    <p class="hint" class:bad={!!proofs.fails}>Interlocks: {proofs.proved} of {proofs.total} proved{proofs.fails ? `, ${proofs.fails} fail${proofs.fails === 1 ? "s" : ""} (see Design → To draw)` : ""}.</p>
-  {/if}
   <p class="hint">
     Click switches, selectors and plant outputs on the drawing (outlined in orange). A push button is held while the mouse is
     down (Shift+click holds it until clicked again). Plant inputs turn green when they see what's expected, red when they
@@ -159,7 +148,7 @@
   {/each}
 
   <div class="sub">Expectations</div>
-  <p class="hint">What the drawing should do. <em>Check logic</em> tries every sequence of operations, plant outputs and timers to find one that breaks an expectation.</p>
+  <p class="hint">What the drawing should do, judged as you operate it: green when it holds, red when it doesn't.</p>
   {#each exps as e (e.id)}
     {@const j = judged.get(e.id)}
     <div class="row rule">
@@ -168,39 +157,6 @@
     </div>
   {/each}
   {#if onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
-  <label class="inc"><input type="checkbox" bind:checked={sim.includeIsolators} /> Also try opening isolators and breakers</label>
-  <button onclick={async () => {
-    await sim.check(editor.project);
-    if (sim.proofs) editor.proofs = sim.proofs;
-  }} disabled={sim.searching}>
-    {sim.searching ? "Searching…" : "Check logic"}
-  </button>
-  {#if sim.result}
-    {@const r = sim.result}
-    <div class="result">
-      <div>
-        Explored {r.states} states{r.truncated ? " (stopped at the limit; not every sequence was tried)" : ""}.
-      </div>
-      {#if r.violations.length === 0 && r.faults.length === 0}
-        <div class="ok">{exps.length ? "Every expectation held" : "No expectations to check"}{r.truncated ? " in the sequences tried" : ""}, no shorts, no chatter.</div>
-      {/if}
-      {#each r.violations as v (v.rule.id)}
-        <div class="bad">
-          {v.rule.kind === "never" ? "Happens" : "Fails"}: {describeExpectation(editor.project, v.rule, list)}, after:
-          <ol>{#each v.path as act, i (i)}<li>{sim.describe(act)}</li>{/each}</ol>
-          {#if !v.path.length}<div>(from the start)</div>{/if}
-          <button class="small" onclick={() => sim.replay(v.path)}>Replay</button>
-        </div>
-      {/each}
-      {#each r.faults as f, i (i)}
-        <div class="bad">
-          {f.kind === "short" ? "Short circuit" : "Relays chatter"} after:
-          <ol>{#each f.path as act, j (j)}<li>{sim.describe(act)}</li>{/each}</ol>
-          <button class="small" onclick={() => sim.replay(f.path)}>Replay</button>
-        </div>
-      {/each}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -310,16 +266,6 @@
   .ok {
     color: #1a6f2e;
   }
-  .result {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 12px;
-  }
-  ol {
-    margin: 4px 0;
-    padding-left: 20px;
-  }
   .add {
     display: flex;
     flex-direction: column;
@@ -333,12 +279,6 @@
   button.small {
     font-size: 11px;
     padding: 1px 6px;
-  }
-  .inc {
-    font-size: 12px;
-    display: flex;
-    gap: 4px;
-    align-items: center;
   }
   .rule {
     font-size: 12px;

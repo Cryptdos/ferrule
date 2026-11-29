@@ -715,15 +715,10 @@ export function nextTimer(c: Circuit, s: SimState): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// Expectations and Check logic (controller.md §6)
+// Expectations (controller.md §6), judged live as the panel is operated. Check logic went in v0.6 (E19).
 
+/** Something done by hand in Simulate, for Claude's simulate tool to report step by step. */
 export type Action = { do: "toggle"; el: string } | { do: "press"; el: string } | { do: "wait"; seconds: number };
-
-export interface Violation {
-  rule: Expectation;
-  /** Shortest sequence of actions from the start that breaks it. */
-  path: Action[];
-}
 
 /**
  * Nothing is part-way through timing (a flasher doesn't count: it never
@@ -777,128 +772,6 @@ function timersFor(c: Circuit, e: Expectation): Set<string> {
     cache.set(k, out);
   }
   return out;
-}
-
-export function breaks(c: Circuit, e: Expectation, s: SimState): boolean {
-  return judge(c, s, e) === "bad";
-}
-
-function key(s: SimState): string {
-  const parts = [
-    Object.entries(s.inputs).map(([k, v]) => `${k}=${v}`).sort().join(","),
-    Object.entries(s.energised).filter(([, v]) => v).map(([k]) => k).sort().join(","),
-    Object.entries(s.timed).filter(([, v]) => v).map(([k]) => k).sort().join(","),
-    Object.keys(s.since).sort().join(","),
-  ];
-  return parts.join("|");
-}
-
-export interface SearchResult {
-  violations: Violation[];
-  /** States explored. */
-  states: number;
-  /** True if the search stopped at its limit before exploring everything. */
-  truncated: boolean;
-  /** Sequences that short the supply or never settle. */
-  faults: { kind: "short" | "unstable"; path: Action[] }[];
-}
-
-/**
- * Try every sequence of operator actions (flip a switch, press a button,
- * click a plant output, wait for the timers), breadth first, from the given
- * start. Reports the shortest sequence that breaks each expectation, plus
- * any that short the supply or don't settle.
- */
-export interface SearchOptions {
-  limit?: number;
-  /**
-   * Also try opening isolators and breakers. Off by default: they only take
-   * power away, and leaving them closed keeps the search small enough to finish.
-   */
-  includeIsolators?: boolean;
-}
-
-export function search(c: Circuit, start: SimState, rules: Expectation[], opts: SearchOptions | number = {}): SearchResult {
-  const o = typeof opts === "number" ? { limit: opts } : opts;
-  // Each expectation is searched over only the inputs that can affect it
-  // (those with the same inputs together): whether it can fail depends on
-  // nothing else, and one sheet's fans don't multiply the sequences tried
-  // for another's.
-  const refsOf = (r: Expectation) => [...(r.point ? [r.point] : []), ...r.when.map((w) => w.ref)];
-  const groups: { rules: Expectation[]; inputs: Set<string> }[] = [];
-  for (const r of rules) {
-    const inputs = influences(c, refsOf(r));
-    const same = groups.find((g) => g.inputs.size === inputs.size && [...inputs].every((x) => g.inputs.has(x)));
-    if (same) same.rules.push(r);
-    else groups.push({ rules: [r], inputs });
-  }
-  if (groups.length <= 1) return searchGroup(c, start, rules, o);
-  const out: SearchResult = { violations: [], states: 0, truncated: false, faults: [] };
-  for (const g of groups) {
-    const r = searchGroup(c, start, g.rules, o);
-    out.violations.push(...r.violations);
-    out.states += r.states;
-    out.truncated ||= r.truncated;
-    for (const f of r.faults) if (!out.faults.some((x) => x.kind === f.kind)) out.faults.push(f);
-  }
-  // In the order the expectations are listed.
-  out.violations.sort((a, b) => rules.indexOf(a.rule) - rules.indexOf(b.rule));
-  return out;
-}
-
-function searchGroup(c: Circuit, start: SimState, rules: Expectation[], o: SearchOptions): SearchResult {
-  const limit = o.limit ?? 20000;
-  const relevant = rules.length ? influences(c, rules.flatMap((r) => [...(r.point ? [r.point] : []), ...r.when.map((w) => w.ref)])) : null;
-  const inputs = c.inputs.filter((i) => (o.includeIsolators || i.initial !== 1) && (!relevant || relevant.has(i.el)));
-  const first = settle(c, start);
-  const seen = new Set<string>([key(first)]);
-  const queue: { s: SimState; path: Action[] }[] = [{ s: first, path: [] }];
-  const violations = new Map<string, Violation>();
-  const faults: SearchResult["faults"] = [];
-  const faultSeen = new Set<string>();
-  const check = (s: SimState, path: Action[]) => {
-    for (const r of rules) if (!violations.has(r.id) && breaks(c, r, s)) violations.set(r.id, { rule: r, path });
-    for (const kind of ["short", "unstable"] as const) {
-      if (s[kind] && !faultSeen.has(kind)) {
-        faultSeen.add(kind);
-        faults.push({ kind, path });
-      }
-    }
-  };
-  check(first, []);
-  let states = 1;
-  while (queue.length && states < limit && violations.size < rules.length) {
-    const { s, path } = queue.shift()!;
-    const moves: { a: Action; next: SimState }[] = [];
-    for (const i of inputs) {
-      if (i.kind === "press") moves.push({ a: { do: "press", el: i.el }, next: press(c, s, i.el) });
-      else moves.push({ a: { do: "toggle", el: i.el }, next: toggle(c, s, i.el) });
-    }
-    const wait = nextTimer(c, s);
-    if (wait !== null) moves.push({ a: { do: "wait", seconds: Math.ceil(wait) }, next: advance(c, s, Math.ceil(wait)) });
-    for (const m of moves) {
-      // Time itself isn't part of the state, so the same position reached later counts as seen.
-      const k = key(m.next);
-      if (seen.has(k)) continue;
-      seen.add(k);
-      states++;
-      const p = [...path, m.a];
-      check(m.next, p);
-      queue.push({ s: m.next, path: p });
-    }
-  }
-  return { violations: [...violations.values()], states, truncated: queue.length > 0 && states >= limit, faults };
-}
-
-/**
- * The inputs that can affect the given things (coils, lamps, contacts,
- * points): those on their circuits, and on the circuits of the coils that
- * drive their contacts, and what plant outputs follow, and so on. Supply
- * and return rails don't count as joining circuits, so plant outputs that
- * are sources (a powered output, a supply out) are always included.
- */
-export function influences(c: Circuit, refs: string[]): Set<string> {
-  return trace(c, refs).inputs;
 }
 
 /** What the given things depend on: the inputs that can change them, and every load, output and part passed on the way. */

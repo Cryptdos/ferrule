@@ -3,7 +3,6 @@
  * history and autosave. All model changes go through `apply`, which calls
  * the core operations, records an undo step and schedules a save.
  */
-import { interlockStatus, mergeProofs, provingJob } from "../core/interlocks";
 import type { Project } from "../core/model";
 import { OpError } from "../core/ops";
 import { routePage } from "../core/routing";
@@ -68,50 +67,6 @@ export class Editor {
   }
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
   designFolded: string[] = $state([]);
-  /** Interlocks proved (design-v0.4 §6), by Check logic or Prove, for the drawing as it was then. Not saved. */
-  proofs: import("../core/interlocks").Proofs | null = $state(null);
-  /** Proving under way (v0.4.x T11): how many of how many, until it's done or cancelled. */
-  proving: { done: number; total: number } | null = $state(null);
-  private stopProving = false;
-
-  /**
-   * Prove interlocks one at a time, yielding to the interface between them:
-   * each result shows as it lands, and Cancel stops after the one running.
-   */
-  async proveInterlocks(only?: string[]): Promise<void> {
-    if (this.proving) return;
-    const job = provingJob($state.snapshot(this.project) as Project, only);
-    this.stopProving = false;
-    this.proving = { done: 0, total: job.steps.length };
-    try {
-      for (const step of job.steps) {
-        await new Promise((r) => setTimeout(r, 20));
-        if (this.stopProving) break;
-        const result = step.run();
-        this.proofs = mergeProofs(this.proofs, { key: job.key, results: { [step.id]: result } });
-        this.scheduleCheck();
-        this.proving = { done: this.proving!.done + 1, total: job.steps.length };
-      }
-    } finally {
-      this.proving = null;
-    }
-  }
-
-  cancelProving(): void {
-    this.stopProving = true;
-  }
-
-  /**
-   * On entering Simulate (v0.5 A75): prove the interlocks whose proofs are
-   * out of date, one at a time in the background, so Simulate isn't held up.
-   * Proving all of the BMS fixture's takes well under a second.
-   */
-  proveStale(): void {
-    if (this.proving) return;
-    const st = interlockStatus($state.snapshot(this.project) as Project, this.proofs);
-    const stale = [...st].filter(([, x]) => x.kind === "unchecked").map(([id]) => id);
-    if (stale.length) void this.proveInterlocks(stale);
-  }
   /** The plant or module the Terminals window shows (A67). */
   terminalsOf: string | null = $state(null);
   /** Open the Terminals window on a plant item or module (A67). */
@@ -198,7 +153,7 @@ export class Editor {
     }, CHECK_DELAY_MS);
   }
   runCheck(): void {
-    this.findings = checkProject($state.snapshot(this.project) as Project, { proofs: $state.snapshot(this.proofs) as typeof this.proofs });
+    this.findings = checkProject($state.snapshot(this.project) as Project);
   }
 
   /**

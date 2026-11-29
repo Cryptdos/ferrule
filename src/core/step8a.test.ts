@@ -17,7 +17,7 @@ import {
   updatePoint,
 } from "./ops";
 import { describeExpectation, formatQuickEntry, parseQuickEntry, pointRef } from "./points";
-import { advance, compile, initialState, judge, search, toggle } from "./sim";
+import { advance, compile, initialState, judge, toggle } from "./sim";
 import { localGeometry, plantViewLayout } from "./symbols";
 import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 import { parseProject } from "./validate";
@@ -179,10 +179,8 @@ describe("simulating points", () => {
     setExpectation(p, { ...e, on: false });
     const c2 = compile(rolesAsGuessed(p));
     expect(judge(c2, s, p.expectations[0]!)).toBe("bad");
-    // Check logic finds it straight away: "off when K is in" means on when it isn't, and at rest it isn't.
-    const r = search(c2, initialState(c2), p.expectations);
-    expect(r.violations).toHaveLength(1);
-    expect(r.violations[0]!.path).toEqual([]);
+    // At rest too: "off when K is in" means on when it isn't, and at rest it isn't.
+    expect(judge(c2, initialState(c2), p.expectations[0]!)).toBe("bad");
     deleteExpectation(p, e.id);
     expect(p.expectations).toEqual([]);
   });
