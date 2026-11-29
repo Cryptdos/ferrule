@@ -1026,7 +1026,8 @@ const SYMBOLS: SymbolDef[] = [
             term(0.45, -1.6, "A1"),
             term(0.45, 2.9, "A2"),
             text(tx, 0.5, "{tag}", TAG, "end", "tag"),
-            text(tx, 1.75, fn, DETAIL, "end", "note"),
+            // Part of the label block, so dragging the label takes it along.
+            { ...(text(tx, 1.75, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
           ];
           if (el.label) prims.push(text(tx, 3.0, "{label}", TAG, "end", "label"));
           return { prims, terminals: vterms("A1", "A2"), body: { x: -2.8, y: -1.1, w: 4.4, h: 2.2 } };
@@ -1801,11 +1802,11 @@ const SYMBOLS: SymbolDef[] = [
       // Tag, description and information under the box, centred, wrapped to
       // the box plus 1.5 units each side and never narrower than 12 (v0.4.x F4):
       // words at spaces; a tag only at a hyphen, and only when it must.
-      const wrapW = Math.max(right - left + 3, 12);
+      const wrapW = viewTextWidth(el, right - left);
       const mid = (left + right) / 2;
       // The places of its other views follow the tag (v0.6 E28).
       const lines = [...viewTagLines(t, wrapW)];
-      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([{ text: w, size: TAG, role: "note" }]);
+      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
       if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
       lineOffsets(lines).forEach((dy, i) => prims.push(...segPrims(lines[i]!, mid, h + 1.8 + dy, "middle")));
       const terminals: TerminalDef[] = lay.terms.map((t) => ({ name: t.id, at: [t.x, 0], dir: "up" as Dir }));
@@ -2176,7 +2177,8 @@ const SYMBOLS: SymbolDef[] = [
       // 3 units apart like switch poles, each terminal named by its role and printed with the
       // conductor's name (v0.6 E29). The label says what it is (415V 3PH+N 50Hz).
       const roles = supplyRoles(el);
-      const names = roles.map((r) => t?.names?.[r] ?? ROLE_NAMES[r]);
+      // With no supply picked, the short names its terminals have: L1, L2, L3, N.
+      const names = roles.map((r) => t?.names?.[r] ?? roleTerminal(r));
       const terms = roles.map(roleTerminal);
       const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
@@ -2718,11 +2720,11 @@ export const PLANT = {
   pitch: 3,
   /** A terminal's box is 2 units wide, its name up it, leaving a unit between boxes (v0.6 E1). */
   box: 2,
-  /** A group's bracket (v0.6 E1): this far from the boxes, its ends turned back towards them this far. */
-  bracketGap: 0.6,
+  /** A group's bracket (v0.6 E1): this far from the boxes, its ends turned back towards them this far; a clear gap from afar. */
+  bracketGap: 1,
   bracketEnd: 0.4,
   /** The room the bracket takes, added between the boxes and the group's name. */
-  bracketRoom: 0.7,
+  bracketRoom: 1.1,
   /** Terminal boxes are at least this tall (as tall as a terminal block cell); a long name makes them taller. */
   termH: 3,
   /** The name every terminal box is tall enough for, at least: 5 characters. */
@@ -2792,7 +2794,7 @@ export function plantViewLayout(el: Element): {
   // inside the view's width: a typed width is the width drawn, mark included (v0.6 E6).
   const markRoom = str(el, "pmark", "") && !str(el, "pmod", "") ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2 : 0;
   const nameEdge = (g: { lines: string[]; x0: number; x1: number }, side: -1 | 1) => (g.x0 + g.x1) / 2 + (side * linesW(g.lines)) / 2;
-  const left = Math.min(-1.5, ...groups.map((g) => nameEdge(g, -1) - 1));
+  let left = Math.min(-1.5, ...groups.map((g) => nameEdge(g, -1) - 1));
   let right = Math.max(lastX + 1.5, left + 6, ...groups.map((g) => nameEdge(g, 1) + 1));
   // A chosen width (v0.4.x T2): wider than it needs, its groups spread with equal gaps between
   // them, the first and last a margin in from the ends; within a group the pitch stays 3 (v0.6 E1).
@@ -2833,8 +2835,11 @@ export function plantViewLayout(el: Element): {
   const ids = terms.map((t) => t.pinId).filter(Boolean);
   const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
   right += markRoom;
-  // A whole number of units wide, so the width in Properties is the width drawn (v0.6 E6).
-  right = left + Math.ceil(right - left - 1e-9);
+  // A whole number of units wide, so the width in Properties is the width drawn (v0.6 E6),
+  // the rounding shared between the two ends so the gaps either side match.
+  const whole = Math.ceil(right - left - 1e-9);
+  left -= (whole - (right - left)) / 2;
+  right = left + whole;
   // Room under the boxes for the tallest wrapped group name, and for the brackets over the names (v0.6 E1).
   const nameLines = Math.max(1, ...groups.map((g) => g.lines.length));
   const bracket = groups.length ? PLANT.bracketRoom : 0;
@@ -2852,6 +2857,17 @@ export function viewLeastWidth(el: Element): number {
   if (usesSides(bare)) return sideViewLayout(bare).W;
   const lay = plantViewLayout(bare);
   return lay.right - lay.left;
+}
+
+/**
+ * The width a plant view's tag, description and information wrap to: its
+ * *Text width* where one is set (the coils' label width), so a long
+ * description can run wider than the box; else the box plus 1.5 units each
+ * side, never narrower than 12 (v0.4.x F4).
+ */
+export function viewTextWidth(el: Element, boxW: number): number {
+  const set = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
+  return set || Math.max(boxW + 3, 12);
 }
 
 /** A view's width as drawn (v0.6 E6): its typed width, or its least. */
@@ -3558,14 +3574,14 @@ function drawSideView(el: Element, t?: GeometryText): { prims: Prim[]; terminals
     }
   }
   // The text block, opposite the view's side (below for left and right), centred and wrapped as F4 has it.
-  const wrapW = Math.max(W + 3, 12);
+  const wrapW = viewTextWidth(el, W);
   const lines: TextSeg[][] = [];
   if (L.module) {
     const title = t?.xref ? wrapTitle(t.xref, TAG, W) : ["{xref}"];
     for (const l of title) lines.push(titleSegs(l, t?.views));
   } else {
     lines.push(...viewTagLines(t, wrapW));
-    for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, TAG, wrapW)) lines.push([{ text: w, size: TAG, role: "note" }]);
+    for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
   }
   if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
   const offs = lineOffsets(lines);

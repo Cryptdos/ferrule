@@ -238,8 +238,8 @@ describe("plant pins and points (quick entry)", () => {
     expect(texts).toContain("7.5kW");
     expect(g.prims.some((x) => x.t === "text" && x.text === "ENABLE")).toBe(true);
     // Every plant box is the same height: room for a 5-character pin name (v0.2.1 note 36), at 2.5 mm (v0.3 §2),
-    // and 0.7 more for the groups' brackets (v0.6 E1).
-    expect(g.body.h).toBeCloseTo(8.2, 6);
+    // and 1.1 more for the groups' brackets (v0.6 E1, lowered after v0.6).
+    expect(g.body.h).toBeCloseTo(8.6, 6);
   });
 
   test("the same terminal names in two points are told apart: R1: C NO NC | R2: C NO NC", () => {

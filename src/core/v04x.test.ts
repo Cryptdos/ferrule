@@ -397,7 +397,8 @@ describe("step 5: view text wraps (F4, F5)", () => {
     }
     const v = di.elements.find((e) => e.params.plant === plant.SFD!.id)!;
     const under = textsOf(p, v).filter((t) => t.at[1] > plantViewLayout(v).h);
-    expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("tag")) < 1e-9)).toBe(true);
+    // The description and information at 1.8 mm (after v0.6); the tag at 2.5 mm.
+    expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
     expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD (3-8, 3-14, 5-11, 6-11, 8-4) Supply fan variable speed drive");
   });
 

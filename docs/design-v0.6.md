@@ -271,3 +271,15 @@ Judgement calls made while building, each with its step and PR.
 ### After step 7 (PR 168): a field leg's number
 
 - **A field or earth leg of another colour no longer prints its wire's number** unless *Show number* is ticked, as DR-25 says: the rule that a leg of another colour prints its own label had let a field leg with no colour (beside a red one) print its number with the tick showing clear. The tick now shows what the leg prints, so it can be cleared on a panel leg of another colour too.
+
+### After step 7 (PR 169): plant views, the Incoming supply, white cores, a timer's text
+
+Notes from use, 29 Nov 2026.
+
+- **A plant view's box shares its whole-unit rounding between its two ends** (DR-68), so the gaps either side of its terminals match; the rounding had all gone to the right.
+- **A plant view's description and information print at 1.8 mm,** the tag still at 2.5 mm, and a view takes a *Text width*, the coils' *Label width* (the same `labelWidth`), so a long description can run wider than the box (DR-95). 0 keeps the box's width, as before.
+- **A group's bracket is a clear unit under its boxes** (0.6 before), the view 1.1 units taller for it where it was 0.7.
+- **An Incoming supply with no supply picked names its arrows L1, L2, L3, N,** as its terminals are named; *Neutral* didn't fit beside them.
+- **Colour check draws a white core as in 0.5.28,** with the same slight dark edge as every core: E8's wider edge on white read as a heavy black border and hid the core. E8's ruling is reversed by this.
+- **A timer's function and maker's code are part of its label block,** so they move with the label when it's dragged.
+
