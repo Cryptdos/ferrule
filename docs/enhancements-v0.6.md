@@ -891,7 +891,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `compile()` in `src/core/sim.ts` gives every follower a timer of the mode `on-off`. The modes `on` and `off` are already there. The delay's box is in `src/web/components/DesignProps.svelte`.
 
-- [ ] **E19. Check logic and Prove go.** *Tweak. SM-29 to SM-32, DE-74, DE-79, DE-80, CK-35. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E19. Check logic and Prove go.** *Built: PR 161.* *Tweak. SM-29 to SM-32, DE-74, DE-79, DE-80, CK-35. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** Found on the Generic Fan Coil Unit project, on the call:
 

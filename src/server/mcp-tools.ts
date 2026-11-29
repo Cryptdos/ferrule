@@ -7,7 +7,6 @@ import { syncGaStrips } from "../core/ga";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
-import { proveInterlocks } from "../core/interlocks";
 import { refreshConductors } from "../core/conductors";
 import { resolveFields } from "../core/fields";
 import { AREA_UNITS, columnOf, type Vec } from "../core/geometry";
@@ -20,7 +19,7 @@ import { listSymbols, localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
 import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
-import { advance, compile, describeAction, initialState, judge, press, search, toggle, type Action, type Circuit, type SimState } from "../core/sim";
+import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
 import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
 import { addModuleFromDevice, placeModulesOnGa, saveModuleDevice, addController, addModule, addSpareSlot, deleteController, generateModule, moveSlot, removeSlot, updateController, updateModule } from "../core/controllers";
@@ -1015,8 +1014,7 @@ export const TOOLS: Tool[] = [
     inputSchema: obj({ project }, ["project"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));
-      // Interlocks are proved here, as Check logic would (design-v0.4 §6).
-      return checkProject(p, { proofs: proveInterlocks(p) }).map((f) => ({
+      return checkProject(p).map((f) => ({
         level: f.level,
         message: f.message,
         ids: f.ids.length ? f.ids : undefined,
@@ -1085,44 +1083,6 @@ export const TOOLS: Tool[] = [
         steps.push({ step: describeAction(c, act), ...report(s) });
       }
       return { inputs: c.inputs.map((i) => ({ id: i.el, kind: i.kind, name: tagOf.get(i.el) ?? c.names.get(i.el), label: i.label })), steps };
-    },
-  },
-  {
-    name: "check_logic",
-    description:
-      "Check the drawing's expectations (controller.md §6) exhaustively: try every sequence of operations, plant outputs clicked and waiting for timers, and report each expectation that can fail, with the shortest way there. Also reports shorts and relays that chatter. Uses the project's expectations (see set_expectation) plus any 'never' statements given here.",
-    inputSchema: obj(
-      {
-        project,
-        never: {
-          type: "array",
-          items: { type: "array", items: { type: "string" } },
-          description: "Extra 'never' statements, each one or two things that must never be on together, by tag: [['K3-23', 'K3-56']]",
-        },
-        limit: { type: "integer", description: "States to explore (default 20000)" },
-        includeIsolators: { type: "boolean", description: "Also try opening isolators and breakers (default false)" },
-      },
-      ["project"],
-    ),
-    run: async (a, ctx) => {
-      const p = await ctx.storage.load(str(a, "project"));
-      const c = compile(p);
-      const list = things(p);
-      const rules = [...p.expectations];
-      for (const pair of (a.never as string[][]) ?? []) {
-        rules.push({ id: `n${rules.length}`, kind: "never", when: conditionsArg(p, pair.map((t) => ({ thing: t }))), join: "and" });
-      }
-      const r = search(c, initialState(c), rules, {
-        limit: typeof a.limit === "number" ? a.limit : 20000,
-        includeIsolators: a.includeIsolators === true,
-      });
-      return {
-        explored: r.states,
-        complete: !r.truncated,
-        expectations: rules.length,
-        broken: r.violations.map((v) => ({ expectation: describeExpectation(p, v.rule, list), after: v.path.map((x) => describeAction(c, x)) })),
-        faults: r.faults.map((f) => ({ fault: f.kind, after: f.path.map((x) => describeAction(c, x)) })),
-      };
     },
   },
   {

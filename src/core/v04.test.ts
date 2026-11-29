@@ -15,7 +15,7 @@ import { elementTexts } from "./tags";
 import { localGeometry } from "./symbols";
 import { confirmWiring, wiringOf } from "./wiring";
 import { placeNetworkSheet, addNetwork, deleteNetwork, devicesOn, moveOnNetwork, networkData, networkDiagram, putOnNetwork, updateNetwork } from "./network";
-import { circuitKey, describeInterlock, interlockStatus, proveInterlocks } from "./interlocks";
+import { describeInterlock } from "./interlocks";
 import { setExpectation, deleteExpectation } from "./ops";
 import { designChecks } from "./checks";
 import { POINTS_COLS, ioSchedule, pointsSchedule, toCsv } from "./schedules";
@@ -674,28 +674,12 @@ describe("interlocks (§6)", () => {
     expect(r.plant.every((x) => x.interlocks?.length === 1)).toBe(true);
     expect(p.expectations.filter((e) => e.interlock)).toHaveLength(3);
   });
-  test("not proved until drawn; then proved, on the example, by Check logic's search, for that drawing only", () => {
+  test("an expectation on a point that isn't drawn is a warning, with Show opening it (v0.6 E19)", () => {
     const { p: q, p1, pu } = two();
     const il0 = addInterlock(q, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    expect(interlockStatus(q).get(il0.id)).toEqual({ kind: "not-drawn", what: "Pump enable (P1)" });
-    const { project: p } = buildLsp01(AvoidLib.getInstance());
-    const fasf = p.plant.find((x) => x.tag === "FA-SF")!;
-    // Duty and standby never run together: the example's interlocking proves it.
-    const ok = addInterlock(p, fasf.id, "SF-01 running", { ref: `plant:${fasf.id}:SF-02 running`, on: true });
-    const fa = p.plant.find((x) => x.tag === "FA")!;
-    const bad = addInterlock(p, fasf.id, "SF-01 running", { ref: `plant:${fa.id}:Fire alarm`, on: false });
-    expect(interlockStatus(p).get(ok.id)).toEqual({ kind: "unchecked" });
-    const proofs = proveInterlocks(p);
-    expect(interlockStatus(p, proofs).get(ok.id)).toEqual({ kind: "proved" });
-    expect(interlockStatus(p, proofs).get(bad.id)).toEqual({ kind: "fails" });
-    expect(designChecks(p, { proofs }).some((f) => /SF-01 running \(FA-SF\) never on while .*Fire alarm \(FA\) off fails/.test(f.message))).toBe(true);
-    // An electrical change: unchecked again until proved again (moving a part isn't one, v0.5 A75).
-    const key = circuitKey(p);
-    p.pages[1]!.elements[0]!.pos = [p.pages[1]!.elements[0]!.pos[0] + 2, p.pages[1]!.elements[0]!.pos[1]];
-    expect(circuitKey(p)).toBe(key);
-    p.pages[1]!.segments.pop();
-    expect(circuitKey(p)).not.toBe(key);
-    expect(interlockStatus(p, proofs).get(ok.id)).toEqual({ kind: "unchecked" });
+    const f = checkProject(q).find((x) => x.expectation === `x_${il0.id}_0`);
+    expect(f?.level).toBe("warning");
+    expect(f?.message).toMatch(/: Pump enable \(P1\) isn't on any sheet$/);
   });
 });
 

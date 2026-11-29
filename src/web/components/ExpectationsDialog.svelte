@@ -8,7 +8,7 @@
 
   /**
    * The project's expectations (controller.md §6): plain statements about how
-   * the drawing should behave, checked live in Simulate and by Check logic.
+   * the drawing should behave, judged live in Simulate as it is operated.
    */
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -31,7 +31,7 @@
 
 <Modal title="Expectations" store="expectations" width={640} {onclose}>
   <p class="hint">
-    What the drawing should do, checked live in Simulate and in full by <em>Check logic</em>.
+    What the drawing should do, judged live in Simulate as you operate it.
     <strong>Should be … when …</strong> is for an input (a plant input, or a controller's): it turns green when it sees what's
     expected, red when it doesn't. <strong>Never …</strong> can name anything: two contactors of a changeover, a fan running
     while its damper is shut.

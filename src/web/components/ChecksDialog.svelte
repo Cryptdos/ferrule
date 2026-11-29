@@ -42,7 +42,15 @@
           {@const c = f.confirm}
           <button title="You've checked the drawing: it's wired. Kept until the wiring at either end changes" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point))}>Confirm by hand</button>
         {/if}
-        {#if f.devices}
+        {#if f.expectation}
+          <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
+          <button
+            onclick={() => {
+              editor.open.expectations = true;
+              onclose();
+            }}>Show</button
+          >
+        {:else if f.devices}
           {@const key = f.devices}
           <button
             onclick={() => {

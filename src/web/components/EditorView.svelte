@@ -184,8 +184,6 @@
       editor.placeSymbol = null;
       editor.selection = [];
       sim = new Simulator($state.snapshot(editor.project) as typeof editor.project);
-      // Interlocks whose proofs are out of date are proved, in the background (v0.5 A75).
-      editor.proveStale();
     }
   }
   $effect(() => () => sim?.stop());
@@ -684,12 +682,12 @@
       {#if editor.mode === "simulate"}
         <span class="sep"></span>
         <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing; double-click to follow a link. Editing is off.</span>
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: checked live, and by Check logic" />
+        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
         <!-- The menus the workbenches share come first in their own group (D8): Check, Expectations…, Schedules. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: checked live in Simulate, and by Check logic" />
+        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={() => toggle("schedules")} title="Terminal, cable and IO schedules" />
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
