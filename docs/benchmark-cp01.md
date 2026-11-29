@@ -1,0 +1,78 @@
+# Example: CP-01 AHU control panel
+
+The example for v0.7.0 (`src/bench/cp01.ts`, written to a file by `scripts/build-cp01.ts`, and added from the project picker). Each new version v0.x.0 has a new example, redrawn from a drawing the user gives; this one replaces LSP-01.
+
+It's a 36-sheet control panel for an air handling unit, with a BMS controller, redrawn from a real set. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts and drawing numbers are all invented or left out. The original isn't stored in the repo.
+
+Drawn entirely through the core operations, as the editor and the MCP tools draw: tags, terminal and wire numbers come from Renumber; labels that name plant use `{plant:…}` fields, so a stamped sheet names its own plant.
+
+## Plant
+
+| Tags | What |
+|---|---|
+| PSU-01, UPS-01, BAT-01, BAT-02 | 24 V DC power supply, its DC UPS and two 12 V batteries, in the panel |
+| HMI-01 | Touchscreen on the door, on the host's USB |
+| FA-01 to FA-03, FOS-01 to FOS-03 | Three fire alarm interfaces (by others), each with a firemans override switch: the AHU, the pantry extract, the toilet extract |
+| AHU-01-SF, AHU-01-EF | Supply and extract EC fans: enable, 0–10 V speed, Modbus RTU; power by others |
+| AHU-01-TW | Thermal wheel drive: enable, 0–10 V speed, fault, Modbus RTU; power by others |
+| AHU-01-DMP-01, -02 | Inlet and extract dampers, 24 V spring return, with an end switch |
+| AHU-01-DPS-01 to -05 | Filter and fan differential pressure switches |
+| AHU-01-TT-01 to -06, -HT-01, -02, -PT-01, -02 | Temperature sensors, humidity and temperature sensors, duct pressure transmitters |
+| AHU-01-VLV-01, -02, RSR-VLV-01, -02 | Coil valves and riser end of line valves: 24 V, 0–10 V position and feedback |
+| VU-01, VU-02 | Two ventilation units (by others): run and fault |
+| PEF-01, -02, TEF-01, -02 | Pantry and toilet extract fan units, twin fans, power by others; each with an airflow switch |
+| ATS-01, ATS-02 | Smoke vent supplies' transfer switches (by others) |
+| WM-01 to WM-05 | Water meters' pulses |
+| HM-01 to -04, EM-01 to -04 | Heat and electricity meters, comms only, on the second Modbus bus |
+
+The controller: a power supply module, a host (three RS-485 ports, LON, two USB, two Ethernet), three DI-16s, a UI-16, two AO-8s, two DO-8s and a spare slot.
+
+## Sheets
+
+| Sheet | What |
+|---|---|
+| 1 | Cover: the general notes, and the title |
+| 2 | Revisions and the symbol legend |
+| 3 | The door at true scale: two leaves, the lamps, the touchscreen, the label plates |
+| 4, 6, 7, 22 | Spare |
+| 5 | The backplate at true scale: the controller, the panel's parts, the terminal strips |
+| 8 | Power: the incoming supply from below, the incomer isolator, the laptop socket on its RCBO, the power supply with the panel live lamp, the 24 V breaker and healthy lamp, the UPS and its batteries |
+| 9 | Power distribution: the 0 V and 24 V blocks |
+| 10 | Fire alarm interface: three groups, each a fused feed out to the fire alarm's contact back to a healthy relay, and the override switch back to its relay (the AHU's has two) |
+| 11 | Fan control: each fan's run relay on (fire alarm healthy and the BMS's enable) or the override, through its damper's open relay |
+| 12, 14 | The supply and extract fans (one template): enable through disconnect terminals, the speed through the run relay's changeover |
+| 13, 15 | The inlet and extract dampers (one template): 24 V, driven open by the BMS or the override, the end switch back to the open relay |
+| 16 | The thermal wheel, its fault clouded at revision B |
+| 17–20 | The four extract fan units (one template): enabled by a volt-free loop, speed in, fan fail out |
+| 21 | The network diagram (spare in the original) |
+| 23 | The controller: its power supply, the host's ports, the touchscreen, and the AHU fans' bus daisy-chained out through the boundary |
+| 24 | The controller's modules, with the spare slot |
+| 25–30 | The three DI-16s, eight channels a sheet |
+| 31, 32 | The UI-16 |
+| 33, 34 | The two AO-8s |
+| 35, 36 | The two DO-8s, each output driving an interposing relay |
+
+## Where it differs from the original
+
+Each is Ferrule's way of drawing the same thing.
+
+- **The label sheet is the door's label plates.** A label plate goes only on a door, so the inside warning label is on the door too.
+- **Power and local isolators by others** are *Power by others* on the plant, not drawn: the plant view says so on its left.
+- **The Modbus daisy chain is drawn once,** from the controller sheet, through the boundary to each device's comms port; the devices' own sheets show their other terminals. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
+- **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
+- **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
+- **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.
+- **Every part has a device** (a generic one for each kind), so Check's supply loads are worked out.
+
+## What's checked
+
+`src/bench/cp01.test.ts`:
+
+- everything inside the drawing area, no text under 1.8 mm;
+- the 36 sheets in the original's order;
+- every number the tool's own: renumbering again changes nothing;
+- names from plant data, and the three templates stamped as above, each stamped unit's contacts its own relays';
+- the controller's modules and every channel allocated and wired straight to it (or confirmed through its relay);
+- Check: no errors, and the only warnings the third DI module's spare inputs;
+- the door and backplate GAs, revision B's cloud, saving and opening again;
+- Simulate: at rest; the supply fan on fire alarm healthy and the BMS's enable once its damper is open; the override running both fans with no BMS and no fire alarm; the example's interlocks and expectations.

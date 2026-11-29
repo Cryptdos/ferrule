@@ -114,7 +114,9 @@ export function checkProject(project: Project): Finding[] {
         out.push({ level: "error", message: `Sheet ${page.number}: ${tag || el.symbol} has two terminals numbered ${twice.join(", ")}`, pageId: page.id, ids: [el.id] });
       }
       if (!NO_TERMINAL_CHECK.has(el.symbol) && names.length) {
-        const w = wired.get(el.id) ?? new Set<string>();
+        const w = new Set(wired.get(el.id) ?? []);
+        // A screen's drain can leave from either end: one wired is the screen wired.
+        if (el.symbol === "screen" && w.size) for (const n of names) w.add(n);
         if (w.size === 0) {
           out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || el.symbol} isn't connected`, pageId: page.id, ids: [el.id] });
         } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && names.some((n) => !w.has(n))) {
@@ -600,7 +602,7 @@ export function usesDesign(project: Project): boolean {
 }
 
 /** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". */
-const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply"]);
+const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply", "screen"]);
 
 /**
  * Design's checks (design-v0.4 §5): a point that should have a channel and

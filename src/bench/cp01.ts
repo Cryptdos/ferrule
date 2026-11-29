@@ -1,0 +1,1267 @@
+/**
+ * The CP-01 example (docs/benchmark-cp01.md): the example for v0.7.0, a
+ * 36-sheet air handling unit control panel with a BMS controller, redrawn
+ * generically from a set the user supplied. Every name in it is invented:
+ * the building, the client, the plant, the makers and the parts.
+ *
+ * Drawn entirely through the core operations, as the editor and the MCP
+ * tools draw. Tags, terminal and wire numbers come from Renumber; labels
+ * that name plant use {plant:…} fields, so a stamped sheet names its own.
+ *
+ * - Sheets 12 and 14 (the AHU's fans) are stamped from one template, 13 and
+ *   15 (its dampers) from another, 17 to 20 (four extract fan units) from a
+ *   third.
+ * - The controller is a power supply, a host and eight IO modules with a
+ *   spare slot; each IO module has its own sheet or two, its field devices
+ *   below the panel boundary.
+ * - Sheet 3 is the door at true scale, with its label plates (the
+ *   original's label sheet); sheet 5 the backplate. Sheet 21 is the network
+ *   diagram (a spare sheet in the original).
+ */
+import type { Avoid } from "libavoid-js";
+import { refreshConductors } from "../core/conductors";
+import { addController, addModule, addSpareSlot, placeModulesOnGa } from "../core/controllers";
+import { addInterlock, addSystem, allocate, setPlantDesign } from "../core/design";
+import { ENCL, fitScale, gaCandidates } from "../core/ga";
+import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
+import type { ModulePattern } from "../core/modules";
+import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
+import {
+  addCloud,
+  addElement,
+  addGaDim,
+  addGaItem,
+  addGaPage,
+  addPage,
+  addPlant,
+  addProjectDevice,
+  addRevision,
+  addSection,
+  addSparePage,
+  addSupply,
+  conductorsOf,
+  connect,
+  linkContact,
+  movePage,
+  pairLinkEnds,
+  placePlantView,
+  setBoundary,
+  setDevices,
+  setExpectation,
+  setFlip,
+  setWireColour,
+  updateProjectInfo,
+  updateRevision,
+  wire,
+} from "../core/ops";
+import { deviceRows, newDeviceFor } from "../core/devicerows";
+import type { ProjectDevice } from "../core/devices";
+import { pointRef } from "../core/points";
+import { renumber } from "../core/renumber";
+import { routePage } from "../core/routing";
+import { terminalPoint } from "../core/symbols";
+import { confirmWiring } from "../core/wiring";
+import { saveSheetTemplate, stampTemplate } from "../core/templates";
+
+type End = [Element, string];
+
+export interface Cp01 {
+  project: Project;
+  /** Plant by a short name, for tests. */
+  plant: Record<string, PlantItem>;
+  /** The controller's modules, in rail order. */
+  modules: PlantItem[];
+  /** Ids of the three templates. */
+  templates: { fan: string; damper: string; unit: string };
+  /** Coils by a short name, for tests. */
+  relays: Record<string, Element>;
+}
+
+// The panel boundary and where field devices hang below it, on control sheets and on module sheets.
+const B = 60;
+const F = 68;
+const MB = 66;
+const MF = 74;
+
+export function buildCp01(avoid: Avoid | null): Cp01 {
+  const p = newProject("cp-01", "Example Business Centre");
+  updateProjectInfo(p, {
+    panelName: "CP-01 AHU-01 CONTROL PANEL",
+    client: "Example Client",
+    jobNo: "J0003",
+    drawingNo: "CP01-E",
+    drawnBy: "FERRULE",
+    drawnDate: "29/11/26",
+  });
+  updateRevision(p, 0, { date: "29/11/26", drawnBy: "FERRULE", description: "First issue" });
+
+  // --- Systems --------------------------------------------------------------------
+  const AHU = addSystem(p, "AHU-01 Air handling unit");
+  const FIRE = addSystem(p, "Fire alarm interface");
+  const XF = addSystem(p, "Pantry and toilet extract");
+  const SUP = addSystem(p, "Smoke vent supplies");
+  const MET = addSystem(p, "Metering");
+  const sys = (it: PlantItem, s: string) => {
+    setPlantDesign(p, it.id, { system: s });
+    return it;
+  };
+  /** A point, each pin's role set by hand in the order of its pins (v0.6 E27). */
+  const pt = (name: string, form: IoPoint["form"], pins: string[], roles: (PinRole | "")[] = [], more: Partial<IoPoint> = {}): IoPoint => ({
+    name,
+    form,
+    pins,
+    ...(roles.length ? { roles: Object.fromEntries(pins.map((t, i) => [t, roles[i]!]).filter(([, r]) => r)) } : {}),
+    ...more,
+  });
+  const marked = (it: PlantItem, mark: PlantMark, markText?: string) => {
+    setPlantDesign(p, it.id, { mark, markText });
+    return it;
+  };
+
+  // --- Plant in the panel ------------------------------------------------------------
+  const PSU = addPlant(p, "PSU-01", "24 V DC power supply, 240 W", ["L", "N", "E", "+", "-"], {
+    points: [pt("Mains", "supply-in", ["L", "N", "E"], ["line", "neutral", "earth"]), pt("24V out", "supply-out", ["+", "-"], ["+v", "0v"])],
+  });
+  const UPS = addPlant(p, "UPS-01", "24 V DC uninterruptible power supply module", ["IN+", "IN-", "B+", "B-"], {
+    points: [pt("DC in", "supply-in", ["IN+", "IN-"], ["+v", "0v"]), pt("Battery", "supply-out", ["B+", "B-"], ["+v", "0v"])],
+  });
+  const battery = (tag: string) =>
+    marked(addPlant(p, tag, "12 V sealed lead acid battery", ["+", "-"]), "battery");
+  const BAT1 = battery("BAT-01");
+  const BAT2 = battery("BAT-02");
+  const HMI = addPlant(p, "HMI-01", "Touchscreen, on the door", ["+", "-", "~USB"], {
+    pins: { "~USB": { id: "USB", shownAs: "usb-c" } },
+    points: [pt("Power", "supply-in", ["+", "-"], ["+v", "0v"])],
+  });
+  for (const it of [PSU, UPS, BAT1, BAT2, HMI]) setPlantDesign(p, it.id, { inPanel: true });
+  marked(PSU, "power-supply");
+  PSU.points![1]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
+
+  // --- Fire alarm interfaces (by others) and their firemans override switches -----------
+  // The fire alarm's healthy contact is closed while healthy; the override switch is fed from
+  // the fire alarm's common, in the field.
+  const fireAlarm = (tag: string, what: string) =>
+    sys(addPlant(p, tag, `Fire alarm interface, ${what} (by others)`, ["C", "NC"], { points: [pt("Healthy", "contact", ["C", "NC"], ["common", "no"])] }), FIRE);
+  const override = (tag: string, what: string) =>
+    sys(addPlant(p, tag, `Firemans override switch, ${what}`, ["1", "2"], { points: [pt("Override", "contact", ["1", "2"], ["common", "no"])] }), FIRE);
+  const FA = [fireAlarm("FA-01", "AHU-01"), fireAlarm("FA-02", "pantry extract"), fireAlarm("FA-03", "toilet extract")];
+  const FOS = [override("FOS-01", "AHU-01"), override("FOS-02", "pantry extract"), override("FOS-03", "toilet extract")];
+
+  // --- The AHU ----------------------------------------------------------------------------
+  // EC fans: power and their local isolators by others; enable is the panel closing the fan's
+  // own 24 V onto its input; speed 0–10 V; Modbus RTU on their comms port.
+  const ecFan = (tag: string, desc: string) =>
+    sys(
+      addPlant(p, tag, desc, ["24V", "DI1", "GND", "A1", "D+", "D-", "0V"], {
+        powerByOthers: true,
+        pins: { "D+": { group: "Modbus", port: true }, "D-": { group: "Modbus", port: true }, "0V": { group: "Modbus", port: true } },
+        points: [
+          pt("Enable", "dry-in", ["24V", "DI1"], ["common", "input"]),
+          pt("Speed", "analogue-in", ["A1", "GND"], ["signal", "return"], { signal: "0–10 V" }),
+          pt("Modbus", "comms", ["D+", "D-", "0V"]),
+        ],
+      }),
+      AHU,
+    );
+  const SF = marked(ecFan("AHU-01-SF", "Supply air fan, EC"), "fan");
+  const EF = marked(ecFan("AHU-01-EF", "Extract air fan, EC"), "fan");
+  const TW = sys(
+    addPlant(p, "AHU-01-TW", "Thermal wheel drive", ["1", "2", "3", "4", "5", "6", "+", "-", "G"], {
+      powerByOthers: true,
+      pins: { "+": { group: "RS-485", port: true }, "-": { group: "RS-485", port: true }, G: { group: "RS-485", port: true } },
+      points: [
+        pt("Enable", "dry-in", ["1", "2"], ["common", "input"]),
+        pt("Speed", "analogue-in", ["3", "4"], ["signal", "return"], { signal: "0–10 V" }),
+        pt("Fault", "contact", ["5", "6"], ["common", "no"], { signal: "Volt-free" }),
+        pt("Modbus", "comms", ["+", "-", "G"]),
+      ],
+    }),
+    AHU,
+  );
+  for (const it of [SF, EF, TW]) setPlantDesign(p, it.id, { connects: "both", protocol: "Modbus RTU" });
+  // Dampers: 24 V spring return, driven open on 3, their end switch made once open.
+  const damper = (tag: string, desc: string) => {
+    const it = marked(
+      sys(
+        addPlant(p, tag, desc, ["1", "2", "3", "S1", "S2", "S3"], {
+          points: [
+            pt("Power", "supply-in", ["2", "1"], ["+v", "0v"]),
+            pt("Drive open", "powered-in", ["3", "1"], ["signal", "return"]),
+            pt("Open", "contact", ["S1", "S2"], ["common", "no"]),
+          ],
+        }),
+        AHU,
+      ),
+      "damper",
+    );
+    it.points![2]!.follows = [{ ref: pointRef(it.id, "Drive open"), on: true }];
+    it.points![2]!.delay = 5;
+    return it;
+  };
+  const DMP1 = damper("AHU-01-DMP-01", "Inlet air damper actuator");
+  const DMP2 = damper("AHU-01-DMP-02", "Extract air damper actuator");
+  const dps = (tag: string, desc: string, s: string = AHU) =>
+    marked(sys(addPlant(p, tag, desc, ["1", "2", "3"], { points: [pt("Proven", "contact", ["1", "2"], ["common", "no"], { signal: "Volt-free" })] }), s), "delta-p");
+  const DP = {
+    panel: dps("AHU-01-DPS-01", "Supply panel filter differential pressure switch"),
+    bag: dps("AHU-01-DPS-02", "Supply bag filter differential pressure switch"),
+    sf: dps("AHU-01-DPS-03", "Supply fan differential pressure switch"),
+    xbag: dps("AHU-01-DPS-04", "Extract bag filter differential pressure switch"),
+    ef: dps("AHU-01-DPS-05", "Extract fan differential pressure switch"),
+  };
+  const temp = (tag: string, desc: string) =>
+    marked(sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "NTC 10k" })] }), AHU), "other", "T");
+  const TT = {
+    intake: temp("AHU-01-TT-01", "Intake air temperature sensor"),
+    offWheel: temp("AHU-01-TT-02", "Supply air off thermal wheel temperature sensor"),
+    offCool: temp("AHU-01-TT-03", "Off cooling coil temperature sensor"),
+    offHeat: temp("AHU-01-TT-04", "Off heating coil temperature sensor"),
+    retWheel: temp("AHU-01-TT-05", "Return air off thermal wheel temperature sensor"),
+    offFan: temp("AHU-01-TT-06", "Off supply fan air temperature sensor"),
+  };
+  // Humidity and temperature in one, 24 V powered, two 0–10 V outputs.
+  const humidity = (tag: string, desc: string) =>
+    marked(
+      sys(
+        addPlant(p, tag, desc, ["24V", "0V", "T", "H"], {
+          points: [
+            pt("Power", "supply-in", ["24V", "0V"], ["+v", "0v"]),
+            pt("Temperature", "analogue-out", ["T", "0V"], ["signal", "return"], { signal: "0–10 V" }),
+            pt("Humidity", "analogue-out", ["H", "0V"], ["signal", "return"], { signal: "0–10 V" }),
+          ],
+        }),
+        AHU,
+      ),
+      "other",
+      "RH",
+    );
+  const HT = { supply: humidity("AHU-01-HT-01", "Supply air humidity and temperature sensor"), ret: humidity("AHU-01-HT-02", "Return air humidity and temperature sensor") };
+  const pressure = (tag: string, desc: string) =>
+    marked(
+      sys(
+        addPlant(p, tag, desc, ["24V", "0V", "OUT"], {
+          points: [pt("Power", "supply-in", ["24V", "0V"], ["+v", "0v"]), pt("Value", "analogue-out", ["OUT", "0V"], ["signal", "return"], { signal: "0–10 V" })],
+        }),
+        AHU,
+      ),
+      "delta-p",
+    );
+  const PT = { supply: pressure("AHU-01-PT-01", "Supply air duct pressure transmitter"), extract: pressure("AHU-01-PT-02", "Extract air duct pressure transmitter") };
+  // Valves: 24 V, 0–10 V position in, 0–10 V feedback out.
+  const valve = (tag: string, desc: string, s: string = AHU) =>
+    marked(
+      sys(
+        addPlant(p, tag, desc, ["SN", "SP", "Y", "X"], {
+          points: [
+            pt("Power", "supply-in", ["SP", "SN"], ["+v", "0v"]),
+            pt("Position", "analogue-in", ["Y", "SN"], ["signal", "return"], { signal: "0–10 V" }),
+            pt("Feedback", "analogue-out", ["X", "SN"], ["signal", "return"], { signal: "0–10 V" }),
+          ],
+        }),
+        s,
+      ),
+      "valve",
+    );
+  const VLV = {
+    chw: valve("AHU-01-VLV-01", "Cooling coil valve actuator"),
+    lthw: valve("AHU-01-VLV-02", "Heating coil valve actuator"),
+    riserH: valve("RSR-VLV-01", "Riser heating end of line valve actuator"),
+    riserC: valve("RSR-VLV-02", "Riser cooling end of line valve actuator"),
+  };
+  // Two packaged ventilation units (by others): run and fault, volt-free.
+  const unit = (tag: string, desc: string) =>
+    sys(
+      addPlant(p, tag, desc, ["R1", "R2", "F1", "F2"], {
+        powerByOthers: true,
+        points: [pt("Run", "contact", ["R1", "R2"], ["common", "no"], { signal: "Volt-free" }), pt("Fault", "contact", ["F1", "F2"], ["common", "no"], { signal: "Volt-free" })],
+      }),
+      AHU,
+    );
+  const VU = [unit("VU-01", "Ventilation unit 1 (by others)"), unit("VU-02", "Ventilation unit 2 (by others)")];
+
+  // --- Pantry and toilet extract fan units: twin fans, power by others ---------------------
+  const fanUnit = (tag: string, desc: string) => {
+    const it = marked(
+      sys(
+        addPlant(p, tag, desc, ["E1", "E2", "0V", "AI", "C", "NO"], {
+          powerByOthers: true,
+          points: [
+            pt("Enable", "dry-in", ["E1", "E2"], ["common", "input"]),
+            pt("Speed", "analogue-in", ["AI", "0V"], ["signal", "return"], { signal: "0–10 V" }),
+            pt("Fan fail", "contact", ["C", "NO"], ["common", "no"], { signal: "Volt-free" }),
+          ],
+        }),
+        XF,
+      ),
+      "fan",
+    );
+    return it;
+  };
+  const UNITS = [
+    fanUnit("PEF-01", "Pantry extract fan unit 1, twin fan, 230 V"),
+    fanUnit("PEF-02", "Pantry extract fan unit 2, twin fan, 230 V"),
+    fanUnit("TEF-01", "Toilet extract fan unit 1, twin fan, 400 V"),
+    fanUnit("TEF-02", "Toilet extract fan unit 2, twin fan, 400 V"),
+  ];
+  const UNIT_DP = UNITS.map((u) => dps(`${u.tag}-DPS`, `${u.tag} extract airflow differential pressure switch`, XF));
+
+  // --- Smoke vent supplies' transfer switches, water meters --------------------------------
+  const ats = (tag: string, desc: string) =>
+    sys(
+      addPlant(p, tag, desc, ["C1", "S1", "C2", "S2", "C3", "BP"], {
+        powerByOthers: true,
+        points: [
+          pt("Source 1 available", "contact", ["C1", "S1"], ["common", "no"], { signal: "Volt-free" }),
+          pt("Source 2 available", "contact", ["C2", "S2"], ["common", "no"], { signal: "Volt-free" }),
+          pt("On bypass", "contact", ["C3", "BP"], ["common", "no"], { signal: "Volt-free" }),
+        ],
+      }),
+      SUP,
+    );
+  const ATS = [ats("ATS-01", "Smoke vent supply 1 transfer switch (by others)"), ats("ATS-02", "Smoke vent supply 2 transfer switch (by others)")];
+  const water = (tag: string, desc: string) =>
+    marked(sys(addPlant(p, tag, desc, ["1", "2"], { points: [pt("Pulse", "contact", ["1", "2"], ["common", "no"], { signal: "Volt-free" })] }), MET), "meter");
+  const WM = [
+    water("WM-01", "Ground floor cold water meter"),
+    water("WM-02", "Ground floor hot water meter"),
+    water("WM-03", "First floor cold water meter"),
+    water("WM-04", "First floor hot water meter"),
+    water("WM-05", "Pantry cold water meter (future)"),
+  ];
+  // Comms only: heat and electricity meters on the second bus.
+  const commsMeter = (tag: string, desc: string) => {
+    const it = sys(addPlant(p, tag, desc), MET);
+    setPlantDesign(p, it.id, { connects: "comms", protocol: "Modbus RTU" });
+    return it;
+  };
+  const HM = [1, 2, 3, 4].map((n) => commsMeter(`HM-0${n}`, `Heat meter ${n}`));
+  const EM = [1, 2, 3, 4].map((n) => commsMeter(`EM-0${n}`, `Electricity meter ${n}`));
+
+  // --- The controller ------------------------------------------------------------------
+  const ctrl = addController(p, "AHU-01 controller", "A");
+  const psuM = addModule(p, ctrl.id, { type: "psu", pattern: { ids: "L/+ N/- ⊥", roles: { "L/+": "+v", "N/-": "0v", "⊥": "earth" } } });
+  const host = addModule(p, ctrl.id, { type: "host" });
+  const di = () =>
+    addModule(p, ctrl.id, { type: "di", channels: 16, pattern: { ids: "I RET", group: "DI#", shared: "RET", shareBy: 2, roles: { I: "input", RET: "common" } } satisfies Partial<ModulePattern> });
+  const DI = [di(), di(), di()];
+  const UI = addModule(p, ctrl.id, { type: "uio", channels: 16, pattern: { ids: "I RET", group: "UI#", shared: "RET", shareBy: 2, roles: { I: "input", RET: "common" } } });
+  const aoPattern: Partial<ModulePattern> = { ids: "VO RET CO", group: "AO#", roles: { VO: "signal", RET: "return" } };
+  const AO = [addModule(p, ctrl.id, { type: "ao", channels: 8, pattern: aoPattern }), addModule(p, ctrl.id, { type: "ao", channels: 8, pattern: aoPattern })];
+  const doPattern: Partial<ModulePattern> = { ids: "NC COM NO", group: "DO#", form: "contact", roles: { NC: "nc", COM: "common", NO: "no" } };
+  const DO = [addModule(p, ctrl.id, { type: "do", channels: 8, pattern: doPattern }), addModule(p, ctrl.id, { type: "do", channels: 8, pattern: doPattern })];
+  addSpareSlot(p, ctrl.id);
+  const modules = [psuM, host, ...DI, UI, ...AO, ...DO];
+  // The host: three serial ports, LON, two USB ports and two Ethernet ports.
+  host.terminals = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "~USBHOST", "~ETHERNET1", "~ETHERNET2", "~USBDEVICE"];
+  const hp: Record<string, PinInfo> = {
+    "1": { id: "TX/RX+", group: "COM A", port: true },
+    "2": { id: "TX/RX-", group: "COM A", port: true },
+    "3": { id: "RET", group: "COM A", port: true },
+    "4": { id: "BIAS+", group: "COM A", port: true },
+    "5": { id: "TX/RX+", group: "COM B", port: true },
+    "6": { id: "TX/RX-", group: "COM B", port: true },
+    "7": { id: "RET", group: "COM B", port: true },
+    "8": { id: "TX/RX+", group: "RS-485", port: true },
+    "9": { id: "TX/RX-", group: "RS-485", port: true },
+    "10": { id: "RET", group: "RS-485", port: true },
+    "11": { id: "LON-1", group: "LON", port: true },
+    "12": { id: "LON-2", group: "LON", port: true },
+    "~USBHOST": { id: "HOST", group: "USB", shownAs: "usb-a" },
+    "~ETHERNET1": { id: "ETHERNET 1", group: "Ethernet", shownAs: "ethernet" },
+    "~ETHERNET2": { id: "ETHERNET 2", group: "Ethernet", shownAs: "ethernet" },
+    "~USBDEVICE": { id: "DEVICE", group: "USB", shownAs: "usb-b" },
+  };
+  host.pins = hp;
+  // Universal inputs taking sensors are analogue: their roles are a signal and its return.
+  const analogue = (m: PlantItem, ...names: string[]) => {
+    for (const q of m.points ?? []) {
+      if (!names.includes(q.name)) continue;
+      q.form = "analogue-in";
+      q.roles = Object.fromEntries(q.pins.map((t) => [t, m.pins?.[t]?.id === "I" ? "signal" : "return"]));
+    }
+  };
+  analogue(UI, ...Array.from({ length: 16 }, (_, i) => `UI${i + 1}`));
+  // Each module is a device (v0.5 A38, A70): its maker and model are the device's.
+  const device = (it: PlantItem, part: string, extra: Partial<ProjectDevice> = {}) =>
+    setDevices(p, [`plant:${it.id}`], addProjectDevice(p, { name: `Generic ${part}`, maker: "Generic", part, d: 0, ...newDeviceFor(p, `plant:${it.id}`), ...extra }).id);
+  device(psuM, "PS-24", { takes: { v: 24, kind: "dc" } });
+  device(host, "HC-200");
+  for (const m of DI) device(m, "DI-16X");
+  device(UI, "UI-16X");
+  for (const m of AO) device(m, "AO-8X");
+  for (const m of DO) device(m, "DO-8X");
+  // What the supplies give and the loads take (M11).
+  const plantDevice = (items: PlantItem[], name: string, extra: Partial<ProjectDevice>) =>
+    setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
+  plantDevice([PSU], "Power supply 24 V DC 10 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
+  plantDevice([UPS], "DC UPS module 24 V 40 A", { takes: { v: 24, kind: "dc" } });
+  plantDevice([DMP1, DMP2], "Damper actuator 24 V spring return", { takes: { v: 24, kind: "both" } });
+  plantDevice(Object.values(VLV), "Valve actuator 24 V", { takes: { v: 24, kind: "both" } });
+  plantDevice([HT.supply, HT.ret, PT.supply, PT.extract], "Duct sensor 24 V", { takes: { v: 24, kind: "dc" } });
+  plantDevice([HMI], "Touchscreen 24 V DC", { takes: { v: 24, kind: "dc" } });
+
+  // Points used in the panel's own circuits, not on a channel.
+  const panelOnly = (it: PlantItem, ...names: string[]) => {
+    for (const q of it.points ?? []) if (names.includes(q.name)) q.goesTo = "panel";
+  };
+  for (const it of [...FA]) panelOnly(it, "Healthy");
+  for (const it of [...FOS]) panelOnly(it, "Override");
+  for (const it of [DMP1, DMP2]) panelOnly(it, "Drive open", "Open");
+  for (const it of [SF, EF, TW, ...UNITS]) panelOnly(it, "Enable");
+
+  // --- Supplies -----------------------------------------------------------------------
+  const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
+  const controls = addSupply(p, { name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "24DC", colour: "Og" }, { name: "0V", colour: "Wh" }] });
+  const [mL, mN] = conductorsOf(p, mains.id);
+  const [c24, c0] = conductorsOf(p, controls.id);
+  const D = { L: mL!, N: mN!, V24: c24!, V0: c0! };
+
+  // --- Networks -------------------------------------------------------------------------
+  const fansBus = addNetwork(p, "bus", "Modbus RTU");
+  fansBus.name = "AHU fans bus";
+  putOnNetwork(p, [SF.id, EF.id, TW.id], fansBus.id);
+  fansBus.port = { plant: host.id, group: "COM A" };
+  const metersBus = addNetwork(p, "bus", "Modbus RTU");
+  metersBus.name = "Meters bus";
+  putOnNetwork(p, [...HM, ...EM].map((m) => m.id), metersBus.id);
+  // Its port isn't set: the meters are comms only, with no terminals for the wiring from COM B to reach.
+
+  // --- Drawing helpers -----------------------------------------------------------------
+  let page: Page = p.pages[0]!;
+  const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue> } = {}) =>
+    addElement(p, page.id, symbol, [x, y], opts);
+  const w = (a: End, b: End) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
+  const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
+  const rail = (d: { id: string }, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
+  const bus = (d: { id: string }, x: number, y: number, length: number, label = "") => add("busbar", x, y, { label, params: { dist: d.id, length } });
+  // Terminal strips by part of the panel: the fire alarm X1, the AHU X2, the fan units X3, the controller X4, then its modules.
+  let strip = "X1";
+  const term = (x: number, y: number, fn = "plain", label = "") => add("terminal", x, y, { label, params: { function: fn, strip } });
+  const coil = (x: number, y: number, label: string) => add("coil", x, y, { label });
+  const contact = (x: number, y: number, of: Element | null, kind: "no" | "nc" | "co" = "no") => {
+    const c = add("contact", x, y, kind === "no" ? {} : { params: { contact: kind } });
+    if (of) linkContact(p, c.id, of.id);
+    return c;
+  };
+  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
+  const xOf = (v: Element, pin: string) => terminalPoint(v, pin)![0];
+  const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
+  const text = (x: number, y: number, s: string, size = "note", align = "start", width = 0) => {
+    const mark = size === "title" ? "# " : size === "heading" ? "## " : "";
+    return add("text", x, y, { label: s.split("\n").map((l) => (l && mark ? mark + l : l)).join("\n"), params: { align, ...(width ? { width } : {}) } });
+  };
+  const colour = (segs: { id: string }[], c: string) => setWireColour(p, page.id, segs.map((s) => s.id), c);
+  /** A pin of a field device, out through a boundary terminal straight above it to a panel end. */
+  const out = (from: End, v: Element, pin: string, fn = "plain", label = "", y = B) => {
+    const t = term(xOf(v, pin), y, fn, label);
+    const a = w(from, [t, "1"]);
+    w([t, "2"], [v, pin]);
+    return { t, seg: a };
+  };
+  // Link ends (A27): out to bare paper, or in from it. Paired across sheets once both are drawn.
+  const ends = new Map<string, { from?: Element; to?: Element }>();
+  const endOf = (seg: { from: [string, string]; to: [string, string] }) => page.elements.find((e) => e.symbol === "link" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
+  const linkOut = (key: string, from: End, x: number, y: number, label = "") => {
+    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y], label }));
+    ends.set(key, { ...ends.get(key), from: el });
+    return el;
+  };
+  const linkIn = (key: string, x: number, y: number, to: End, label = "") => {
+    const el = endOf(wire(p, page.id, { free: [x, y], label }, { terminal: [to[0].id, to[1]] }));
+    ends.set(key, { ...ends.get(key), to: el });
+    return el;
+  };
+  const at = (pg: Page, symbol: string, x: number, y: number) => {
+    const el = pg.elements.find((e) => e.symbol === symbol && e.pos[0] === x && e.pos[1] === y);
+    if (!el) throw new Error(`Nothing (${symbol}) at ${x},${y} on sheet ${pg.number}`);
+    return el;
+  };
+  const sheet = (title: string, boundary: number | null = B) => {
+    page = addPage(p, title);
+    if (boundary !== null) setBoundary(p, page.id, boundary);
+    return page;
+  };
+  const screen = (x: number, y: number, span: number, cable: string) => add("screen", x, y, { params: { span, cable, dashed: true } });
+
+  // ===========================================================================
+  // Sheet 1: cover, with the general notes.
+  page.title = "Cover sheet";
+  add("box", 4, 4, { params: { w: 62, h: 82 } });
+  add("box", 70, 4, { params: { w: 76, h: 82 } });
+  addElement(p, page.id, "text", [6, 6], {
+    params: { width: 58 },
+    label: [
+      "## Cable sizes",
+      "Control wiring under 50 V: 0.5 mm² minimum. 0 V: 1.0 mm².",
+      "**Control wiring over 50 V: 1.5 mm² minimum. Power wiring: 2.5 mm² minimum.**",
+      "",
+      "## Core colours",
+      "Phase brown (Bn). Neutral blue (Bu). 24 V DC orange (Og). 0 V DC white (Wh).",
+      "DC signals pink (Pk). Voltages from outside the panel violet (Vt), 0.75 mm² minimum.",
+      "",
+      "## Technical details",
+      "Mains 230 V AC 50 Hz, TN-S. Auxiliary circuits 24 V DC.",
+      "Ambient 40 °C maximum. Protection IP2X inside, IP54 outside. Form 2 separation.",
+      "",
+      "## Construction notes",
+      "1. All cables low smoke zero halogen.",
+      "2. Power cores in insulated ferrules or lugs; control cores in insulated crimps.",
+      "3. Screened cable cores terminated in insulated bootlace ferrules.",
+      "4. Every control core marked at both ends with its wire number.",
+      "5. Components on top hat DIN rails; backplate earth bonded to the main earth bar.",
+      "",
+      "## Before working on the panel",
+      "Isolate the main supply at source. The 24 V circuits stay live from the UPS with the isolator off.",
+    ].join("\n"),
+  });
+  text(108, 22, "{project:title}", "title", "middle");
+  text(108, 34, "ELECTRICAL SCHEMATIC DRAWINGS", "heading", "middle");
+  text(108, 41, "{project:panelName}", "heading", "middle");
+  text(108, 58, "CLIENT: {project:client}\nJOB No.: {project:jobNo}", "note", "middle");
+  text(108, 66, "DRAWING No.: {project:drawingNo}\nSHEETS: {sheets}   REVISION: {rev}", "note", "middle");
+  const cover = page;
+
+  // Sheet 2: revisions and the symbol legend (annotations only).
+  page = addPage(p, "Revisions and symbols");
+  addElement(p, page.id, "revtable", [4, 4], { params: { rows: 6, size: "detail" } });
+  addElement(p, page.id, "legend", [4, 30], { params: { cols: 4, size: "detail" } });
+  const legendSheet = page;
+  void cover;
+
+  // Sheets 4, 6 and 7 are spare in the original; the door GA (3) and the backplate GA (5) go in between at the end.
+  const spare4 = addSparePage(p, legendSheet.id);
+  const spare6 = addSparePage(p, spare4.id);
+  addSparePage(p, spare6.id);
+
+  // ===========================================================================
+  // Sheet 8: power. The incoming supply, the laptop socket, the 24 V power supply and its UPS.
+  sheet("Power", null);
+  addSection(p, page.id, "POWER", [2, 2, 146, 84]);
+  const bL = bus(D.L, 8, 6, 70);
+  const bN = bus(D.N, 8, 9, 70);
+  const qInc = add("isolator", 14, 58, { label: "25A INCOMER\nISOLATOR", params: { poles: 2, aux: 0, operator: "turn" } });
+  // Where the power comes in, from below: the supply's arrows turned up by a flip.
+  const inc = add("supply", 14, 80, { params: { supply: mains.id } });
+  text(20, 82, "230V 1PH+N+E 50Hz\nSUPPLY (BY OTHERS)");
+  setFlip(p, page.id, [inc.id], true);
+  w([inc, "L"], [qInc, "2"]);
+  w([inc, "N"], [qInc, "4"]);
+  w([qInc, "1"], tap(bL, 14));
+  w([qInc, "3"], tap(bN, 17));
+  // The laptop socket, on its RCBO.
+  const fSock = add("isolator", 30, 16, { label: "6A TYPE B", params: { function: "rcd", poles: 2, operator: "none" } });
+  w(tap(bL, 30), [fSock, "1"]);
+  w(tap(bN, 33), [fSock, "3"]);
+  const sock = add("socket", 30, 32, { label: "230V AC SOCKET\nFOR LAPTOP USE ONLY" });
+  w([fSock, "2"], [sock, "L"]);
+  w([fSock, "4"], [sock, "N"]);
+  w([sock, "E"], [add("earth", 42, 26, { params: { type: "protective" } }), "E"]);
+  // The power supply, with the panel live lamp on its breaker.
+  const fPsu = add("isolator", 54, 16, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
+  w(tap(bL, 54), [fPsu, "1"]);
+  w(tap(bN, 57), [fPsu, "3"]);
+  const hLive = add("lamp", 68, 30, { label: "PANEL LIVE", params: { colour: "Wh" } });
+  w([fPsu, "2"], [hLive, "+V"]);
+  w([hLive, "-V"], [fPsu, "4"]);
+  const psu = view(PSU, 54, 46);
+  w([fPsu, "2"], [psu, "L"]);
+  w([fPsu, "4"], [psu, "N"]);
+  w([psu, "E"], [add("earth", 48, 40, { params: { type: "protective" } }), "E"]);
+  // Out through the 24 V breaker, and the UPS across the 24 V with its two batteries in series.
+  const f24 = add("isolator", 90, 36, { label: "16A TYPE B", params: { function: "breaker", poles: 1, operator: "none" } });
+  w([psu, "+"], [f24, "1"]);
+  const ups = view(UPS, 108, 46);
+  w([psu, "+"], [ups, "IN+"]);
+  w([psu, "-"], [ups, "IN-"]);
+  const bat1 = view(BAT1, 108, 66);
+  const bat2 = view(BAT2, 124, 66);
+  w([ups, "B+"], [bat1, "+"]);
+  w([bat1, "-"], [bat2, "+"]);
+  w([bat2, "-"], [ups, "B-"]);
+  const h24 = add("lamp", 96, 62, { label: "24V CONTROL\nCIRCUIT HEALTHY", params: { colour: "Gn" } });
+  w([f24, "2"], [h24, "+V"]);
+  w([h24, "-V"], [psu, "-"]);
+  linkOut("24-8-9", [f24, "2"], 90, 82, "24VDC");
+  linkOut("0-8-9", [psu, "-"], 84, 82, "0VDC");
+  const powerSheet = page;
+
+  // ===========================================================================
+  // Sheet 9: power distribution, the 24 V and 0 V blocks with the ring round the panel.
+  sheet("Power distribution", null);
+  addSection(p, page.id, "POWER DISTRIBUTION", [2, 2, 146, 84]);
+  const blk0 = rail(D.V0, 20, 46, 9);
+  const blk24 = rail(D.V24, 80, 46, 9);
+  text(18, 48, "0V BLOCK\nDISTRIBUTION", "note", "end");
+  text(78, 48, "24VDC BLOCK\nDISTRIBUTION", "note", "end");
+  linkIn("0-8-9", 6, 60, tap(blk0, 20), "0VDC");
+  linkIn("24-8-9", 6, 64, tap(blk24, 80), "24VDC");
+  text(10, 36, "OUT ROUND THE PANEL AND BACK\nIN A 0.5 mm² RING");
+  text(70, 36, "OUT ROUND THE PANEL AND BACK\nIN A 0.5 mm² RING");
+
+  // ===========================================================================
+  // Sheet 10: fire alarm interface. Three fire alarm groups, each a healthy relay and an override relay.
+  sheet("Fire alarm interface");
+  addSection(p, page.id, "FIRE ALARM INTERFACE", [2, 2, 146, B - 4]);
+  let r24 = rail(D.V24, 4, 6, 142);
+  let r0 = rail(D.V0, 4, B - 6, 142);
+  const healthy: Element[] = [];
+  const overrides: Element[][] = [];
+  [10, 58, 106].forEach((gx, i) => {
+    const fa = view(FA[i]!, gx, F);
+    const fos = view(FOS[i]!, gx + 12, F);
+    // 24 V out through a fused terminal to the fire alarm's common, back from its contact to the healthy relay.
+    out(tap(r24, gx), fa, "C", "fuse", "500mA");
+    const kH = coil(xOf(fa, "NC") + 5, 18, `${tag(FA[i]!)}\nHEALTHY`);
+    out([kH, "A1"], fa, "NC");
+    w([kH, "A2"], tap(r0, xOf(fa, "NC") + 5));
+    // The override switch is fed from the fire alarm's common in the field.
+    w([fa, "C"], [fos, "1"]);
+    const x2 = xOf(fos, "2");
+    const kO = coil(x2 + 5, 18, `${tag(FOS[i]!)}\nOVERRIDE`);
+    out([kO, "A1"], fos, "2");
+    w([kO, "A2"], tap(r0, x2 + 5));
+    const ko = [kO];
+    // The AHU's override has a second relay, for its status and the dampers.
+    if (i === 0) {
+      const kO2 = coil(x2 + 17, 18, `${tag(FOS[i]!)}\nOVERRIDE 2`);
+      w([kO, "A1"], [kO2, "A1"]);
+      w([kO2, "A2"], tap(r0, x2 + 17));
+      ko.push(kO2);
+    }
+    healthy.push(kH);
+    overrides.push(ko);
+  });
+  const fireSheet = page;
+
+  // ===========================================================================
+  // Sheet 11: fan control. Each fan runs on (fire alarm healthy and BMS enable) or the firemans
+  // override, and only once its damper is open.
+  sheet("Fan control", null);
+  addSection(p, page.id, "AHU-01 FAN CONTROL", [2, 2, 146, 84]);
+  r24 = rail(D.V24, 4, 6, 142);
+  r0 = rail(D.V0, 4, 78, 142);
+  // Relays the BMS's digital outputs drive (sheet 35), drawn there; their contacts here.
+  const doRelay: Record<string, Element> = {};
+  const kSF = coil(30, 66, `${tag(SF)}\nRUN`);
+  const kEF = coil(70, 66, `${tag(EF)}\nRUN`);
+  w([kSF, "A2"], tap(r0, 30));
+  w([kEF, "A2"], tap(r0, 70));
+  const logicSheet = page;
+
+  // ===========================================================================
+  // Sheet 12: the supply fan (the AHU fan template).
+  strip = "X2";
+  sheet(`${tag(SF)} {plant:${SF.id}.description}`);
+  addSection(p, page.id, `${tag(SF)} {plant:${SF.id}.description}`, [2, 2, 146, B - 4]);
+  r0 = rail(D.V0, 4, 6, 142);
+  const fan = view(SF, 40, F, ["24V", "DI1", "GND", "A1"]);
+  const fx = (pin: string) => xOf(fan, pin);
+  // Enable: the run relay closes the fan's own 24 V onto its input, through disconnect terminals.
+  const cRun = contact(fx("24V"), 40, kSF);
+  const en1 = out([cRun, "14"], fan, "24V", "disconnect");
+  const en2 = out([cRun, "13"], fan, "DI1", "disconnect");
+  colour([en1.seg, en2.seg], "Vt");
+  // Speed: 0 V, and the BMS's 0–10 V through a changeover of the run relay.
+  out(tap(r0, fx("GND")), fan, "GND");
+  const cSpd = contact(fx("A1"), 30, kSF, "co");
+  linkIn("speed-SF", fx("A1"), 16, [cSpd, "14"], "SPEED");
+  const spd = out([cSpd, "11"], fan, "A1");
+  colour([spd.seg], "Pk");
+  const fanE = term(fx("A1") + 3, B, "earth");
+  w([screen(fx("24V"), B + 3, fx("A1") - fx("24V"), "4C 0.75 mm² SCREENED"), "E2"], [fanE, "2"]);
+  const fanSheet = page;
+  const fanTpl = saveSheetTemplate(p, page.id, "AHU fan");
+
+  // ===========================================================================
+  // Sheet 13: the inlet damper (the damper template).
+  sheet(`${tag(DMP1)} {plant:${DMP1.id}.description}`);
+  addSection(p, page.id, `${tag(DMP1)} {plant:${DMP1.id}.description}`, [2, 2, 146, B - 4]);
+  r24 = rail(D.V24, 4, 6, 142);
+  r0 = rail(D.V0, 4, B - 6, 142);
+  const dmp = view(DMP1, 40, F, ["1", "2", "3", "S1", "S2", "S3"]);
+  const dx = (pin: string) => xOf(dmp, pin);
+  out(tap(r0, dx("1")), dmp, "1");
+  const feed = out(tap(r24, dx("2")), dmp, "2", "fuse", "2A");
+  // Driven open by the BMS's damper relay, or by the firemans override.
+  const cDrive = contact(dx("3"), 20, null);
+  const cOvr = contact(dx("3") - 8, 20, overrides[0]![1]!);
+  w(tap(r24, dx("3")), [cDrive, "13"]);
+  w(tap(r24, dx("3") - 8), [cOvr, "13"]);
+  const drive = out([cDrive, "14"], dmp, "3", "fuse", "2A");
+  w([cOvr, "14"], [drive.t, "1"]);
+  // The end switch, fed from the actuator's 24 V at its terminal, to the damper open relay.
+  w([feed.t, "2"], [dmp, "S1"]);
+  const kOpen = coil(dx("S2") + 14, B - 14, `${tag(DMP1)}\nOPEN`);
+  out([kOpen, "A1"], dmp, "S2");
+  w([kOpen, "A2"], tap(r0, dx("S2") + 14));
+  const damperSheet = page;
+  const damperTpl = saveSheetTemplate(p, page.id, "Damper");
+
+  // Sheets 14 and 15: stamped for the extract fan and its damper.
+  const efSheet = stampTemplate(p, fanTpl.id, { afterPageId: damperSheet.id, plant: { [SF.id]: { plant: EF.id } } }).page;
+  const dmp2Sheet = stampTemplate(p, damperTpl.id, { afterPageId: efSheet.id, plant: { [DMP1.id]: { plant: DMP2.id } } }).page;
+  page = dmp2Sheet;
+
+  // ===========================================================================
+  // Sheet 16: the thermal wheel.
+  sheet(`${tag(TW)} {plant:${TW.id}.description}`);
+  addSection(p, page.id, `${tag(TW)} {plant:${TW.id}.description}`, [2, 2, 146, B - 4]);
+  r0 = rail(D.V0, 4, 6, 142);
+  const tw = view(TW, 40, F, ["1", "2", "3", "4", "5", "6"]);
+  const tx = (pin: string) => xOf(tw, pin);
+  const cTw = contact(tx("1"), 40, null);
+  const tw1 = out([cTw, "14"], tw, "1", "disconnect");
+  const tw2 = out([cTw, "13"], tw, "2", "disconnect");
+  colour([tw1.seg, tw2.seg], "Vt");
+  const twSpd = term(tx("3"), B);
+  linkIn("speed-TW", tx("3"), 20, [twSpd, "1"], "SPEED");
+  w([twSpd, "2"], [tw, "3"]);
+  out(tap(r0, tx("4")), tw, "4");
+  out(tap(r0, tx("5")), tw, "5");
+  const twF = term(tx("6"), B);
+  w([tw, "6"], [twF, "2"]);
+  linkOut("fault-TW", [twF, "1"], tx("6"), 20, "FAULT");
+  const twE = term(tx("6") + 3, B, "earth");
+  const twScr = screen(tx("1"), B + 3, tx("6") - tx("1"), "6C 0.75 mm² SCREENED");
+  w([twScr, "E2"], [twE, "2"]);
+  const wheelSheet = page;
+
+  // ===========================================================================
+  // Sheet 17: pantry extract fan unit 1 (the fan unit template). Enabled on (fire alarm healthy
+  // and BMS enable) or the firemans override, as a volt-free loop.
+  strip = "X3";
+  sheet(`${tag(UNITS[0]!)} {plant:${UNITS[0]!.id}.description}`);
+  addSection(p, page.id, `${tag(UNITS[0]!)} {plant:${UNITS[0]!.id}.description}`, [2, 2, 146, B - 4]);
+  r0 = rail(D.V0, 4, 6, 142);
+  const fu = view(UNITS[0]!, 60, F);
+  const ux = (pin: string) => xOf(fu, pin);
+  const cuH = contact(ux("E1"), 18, healthy[1]!);
+  const cuEn = contact(ux("E1"), 32, null);
+  const cuO = contact(ux("E1") - 10, 25, overrides[1]![0]!);
+  const ue1 = term(ux("E1"), B, "disconnect");
+  const ue2 = term(ux("E2"), B, "disconnect");
+  w([cuH, "14"], [cuEn, "13"]);
+  w([cuEn, "14"], [ue1, "1"]);
+  w([cuO, "14"], [ue1, "1"]);
+  w([ue2, "1"], [cuH, "13"]);
+  w([cuO, "13"], [cuH, "13"]);
+  w([ue1, "2"], [fu, "E1"]);
+  w([ue2, "2"], [fu, "E2"]);
+  out(tap(r0, ux("0V")), fu, "0V");
+  const uAi = term(ux("AI"), B);
+  linkIn("speed-U", ux("AI"), 24, [uAi, "1"], "SPEED");
+  w([uAi, "2"], [fu, "AI"]);
+  out(tap(r0, ux("C")), fu, "C");
+  const uNo = term(ux("NO"), B);
+  w([fu, "NO"], [uNo, "2"]);
+  linkOut("fault-U", [uNo, "1"], ux("NO"), 24, "FAULT");
+  const uE = term(ux("NO") + 3, B, "earth");
+  const uScr = screen(ux("E1"), B + 3, ux("NO") - ux("E1"), "6C 0.75 mm² SCREENED");
+  w([uScr, "E2"], [uE, "2"]);
+  const unitSheets = [page];
+  const unitTpl = saveSheetTemplate(p, page.id, "Extract fan unit");
+  // Sheets 18–20: stamped for the other three units.
+  for (const u of UNITS.slice(1)) {
+    unitSheets.push(stampTemplate(p, unitTpl.id, { afterPageId: unitSheets[unitSheets.length - 1]!.id, plant: { [UNITS[0]!.id]: { plant: u.id } } }).page);
+  }
+  // The toilet extract units take their fire alarm group's relays.
+  for (const sh of unitSheets.slice(2)) {
+    linkContact(p, at(sh, "contact", ux("E1"), 18).id, healthy[2]!.id);
+    linkContact(p, at(sh, "contact", ux("E1") - 10, 25).id, overrides[2]![0]!.id);
+  }
+
+  // Sheet 21: the network diagram (spare in the original); sheet 22: spare.
+  const netSheet = placeNetworkSheet(p);
+  const spare22 = addSparePage(p, unitSheets[3]!.id);
+
+  // ===========================================================================
+  // Sheet 23: the controller. Its power supply module, the host's ports, the touchscreen, and
+  // the AHU fans' bus out through the boundary.
+  page = addPage(p, "Controller", spare22.id);
+  const B2 = B + 2;
+  setBoundary(p, page.id, B2);
+  addSection(p, page.id, "BMS CONTROLLER", [2, 2, 146, B2 - 4]);
+  r24 = rail(D.V24, 4, 40, 142);
+  r0 = rail(D.V0, 4, 43, 142);
+  const psuV = view(psuM, 10, 30);
+  w([psuV, "1"], tap(r24, xOf(psuV, "1")));
+  w([psuV, "2"], tap(r0, xOf(psuV, "2")));
+  w([psuV, "3"], [add("earth", xOf(psuV, "3") + 6, 36, { params: { type: "protective" } }), "E"]);
+  const hostV = view(host, 34, 30);
+  const hmi = view(HMI, 122, 50);
+  w(tap(r24, xOf(hmi, "+")), [hmi, "+"]);
+  w(tap(r0, xOf(hmi, "-")), [hmi, "-"]);
+  w([hostV, "~USBHOST"], [hmi, "~USB"]);
+  // COM A: the AHU fans' bus, out through the boundary and daisy-chained to the fans and the wheel.
+  strip = "X4";
+  const comA = ["1", "2", "3"].map((pin) => {
+    const t = term(xOf(hostV, pin), B2);
+    w([hostV, pin], [t, "1"]);
+    return t;
+  });
+  const sfc = view(SF, 14, F + 6, ["D+", "D-", "0V"]);
+  const efc = view(EF, 40, F + 6, ["D+", "D-", "0V"]);
+  const twc = view(TW, 66, F + 6, ["+", "-", "G"]);
+  ["D+", "D-", "0V"].forEach((pin, i) => {
+    w([comA[i]!, "2"], [sfc, pin]);
+    w([sfc, pin], [efc, pin]);
+    w([efc, pin], [twc, ["+", "-", "G"][i]!]);
+  });
+  text(84, F + 8, "120Ω END OF LINE\nAT THE LAST DEVICE");
+  // COM B: the meters' bus, out to the heat meters, then the electricity meters (comms only).
+  ["5", "6", "7"].forEach((pin) => {
+    const t = term(xOf(hostV, pin), B2);
+    w([hostV, pin], [t, "1"]);
+  });
+  text(104, B2 + 6, "COM B: MODBUS RTU TO THE HEAT\nMETERS (×4), THEN THE ELECTRICITY\nMETERS (×4). ETHERNET 1 TO THE SITE\nIP NETWORK (BY OTHERS).");
+  const ctrlSheet = page;
+
+  // Sheet 24: the expansion modules.
+  page = addPage(p, "Controller: modules", ctrlSheet.id);
+  addSection(p, page.id, "BMS EXPANSION MODULES", [2, 2, 146, 84]);
+  add("ctrlmap", 8, 10, { params: { ctrl: ctrl.id, width: 130 } });
+  const mapSheet = page;
+
+  // ===========================================================================
+  // Sheets 25–36: the IO modules, one or two sheets each, field devices below the boundary.
+  // Eight channels a sheet. What each channel goes to is laid out left to right in channel order,
+  // each taking the room it needs; the relays on a DO sheet in even slots.
+  const SX = (k: number) => 10 + 17 * k;
+  let cur = 0;
+  const slot = (width: number) => {
+    const x = cur;
+    cur += width;
+    return x;
+  };
+  type ModSheet = { page: Page; mv: Element; v24: Element | null; v0: Element };
+  let after = mapSheet;
+  const moduleSheet = (m: PlantItem, title: string, channels: string[], rails: "0" | "both" | "do" = "0", field = rails !== "do"): ModSheet => {
+    page = addPage(p, title, after.id);
+    after = page;
+    if (field) setBoundary(p, page.id, MB);
+    addSection(p, page.id, title.toUpperCase(), [2, 2, 146, (field ? MB : 88) - 4]);
+    const pins = channels.flatMap((c) => m.points!.find((q) => q.name === c)!.pins);
+    const show = m.terminals.filter((t) => pins.includes(t));
+    const mv = view(m, 8, 24, show);
+    const len = 142;
+    // Under the module, room for its job labels along the wires; then the panel's contacts and link ends; then the rails.
+    const v24 = rails === "0" ? null : rail(D.V24, 4, rails === "do" ? 44 : 50, len);
+    const v0 = rail(D.V0, 4, rails === "do" ? 70 : 53, len);
+    cur = 6;
+    return { page, mv, v24, v0 };
+  };
+  const chPins = (m: PlantItem, name: string) => m.points!.find((q) => q.name === name)!.pins;
+  /** Past a field device's view: its last terminal, the room its box and mark take, and a gap. */
+  const past = (v: Element, pins: string[]) => {
+    cur = Math.max(...pins.map((t) => xOf(v, t))) + 8;
+  };
+  const retDone = new Set<string>();
+  const ret0 = (s: ModSheet, m: PlantItem, ch: string) => {
+    const ret = chPins(m, ch)[1];
+    if (!ret || retDone.has(`${s.mv.id}:${ret}`)) return;
+    retDone.add(`${s.mv.id}:${ret}`);
+    w([s.mv, ret], tap(s.v0, xOf(s.mv, ret)));
+  };
+  /** A volt-free input: a panel contact between the channel and 0 V. */
+  const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element) => {
+    const x = slot(11) + 7;
+    const c = contact(x, 44, of);
+    colour([w([s.mv, chPins(m, ch)[0]!], [c, "13"])], "Pk");
+    w([c, "14"], tap(s.v0, x));
+    ret0(s, m, ch);
+  };
+  /**
+   * A field device's contacts on channels, one view showing all its terminals: each contact out
+   * through a terminal to its common, back through another to 0 V.
+   */
+  const fieldDevice = (s: ModSheet, m: PlantItem, it: PlantItem, on: [string, string][]) => {
+    // Power by others is written on the view's left: room for it.
+    const v = view(it, cur + (it.powerByOthers ? 9 : 3), MF);
+    for (const [ch, point] of on) {
+      const q = it.points!.find((pp) => pp.name === point)!;
+      const a = term(xOf(v, q.pins[0]!), MB);
+      const b = term(xOf(v, q.pins[1]!), MB);
+      colour([w([s.mv, chPins(m, ch)[0]!], [a, "1"])], "Pk");
+      w([a, "2"], [v, q.pins[0]!]);
+      w([v, q.pins[1]!], [b, "2"]);
+      w([b, "1"], tap(s.v0, xOf(v, q.pins[1]!)));
+      ret0(s, m, ch);
+      allocate(p, it.id, point, { module: m.id, point: ch });
+    }
+    past(v, it.terminals);
+    return v;
+  };
+  const fieldInput = (s: ModSheet, m: PlantItem, ch: string, it: PlantItem, point: string) => fieldDevice(s, m, it, [[ch, point]]);
+  /** A channel wired to a link end from another sheet. */
+  const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string, label: string) => {
+    linkIn(key, slot(17) + 2, 44, [s.mv, chPins(m, ch)[0]!], label);
+    ret0(s, m, ch);
+  };
+  const spare = (ch: string, y = MB + 4) => text(slot(12) + 6, y, `${ch}\nSPARE`, "note", "middle");
+  /** A screened cable's screen across its cores below the boundary, drained to an earth terminal after the last. */
+  const drained = (x: number, span: number) => {
+    w([screen(x, MB + 3, span, ""), "E2"], [term(x + span + 3, MB, "earth"), "2"]);
+    cur = Math.max(cur, x + span + 8);
+  };
+  /** A two-wire temperature sensor on a universal input. */
+  const sensor = (s: ModSheet, ch: string, it: PlantItem) => {
+    const x = cur + 3;
+    const v = view(it, x, MF);
+    const a = term(x, MB);
+    const b = term(xOf(v, "C"), MB);
+    colour([w([s.mv, chPins(UI, ch)[0]!], [a, "1"])], "Pk");
+    w([a, "2"], [v, "S"]);
+    w([v, "C"], [b, "2"]);
+    w([b, "1"], tap(s.v0, xOf(v, "C")));
+    ret0(s, UI, ch);
+    past(v, it.terminals);
+    drained(x, xOf(v, "C") - x);
+    allocate(p, it.id, "Value", { module: UI.id, point: ch });
+  };
+  /** A 24 V powered sensor: 24 V through a fused terminal, 0 V, and its outputs to channels (or out to another sheet). */
+  const powered = (s: ModSheet, it: PlantItem, outs: [string, string, string][]) => {
+    const v = view(it, cur + 3, MF);
+    out(tap(s.v24!, xOf(v, "24V")), v, "24V", "fuse", "500mA", MB);
+    out(tap(s.v0, xOf(v, "0V")), v, "0V", "plain", "", MB);
+    for (const [pin, to, point] of outs) {
+      const t = term(xOf(v, pin), MB);
+      w([t, "2"], [v, pin]);
+      if (to.startsWith("link:")) linkOut(to.slice(5), [t, "1"], xOf(v, pin), 44, "HUMIDITY");
+      else {
+        colour([w([s.mv, chPins(UI, to)[0]!], [t, "1"])], "Pk");
+        ret0(s, UI, to);
+        allocate(p, it.id, point, { module: UI.id, point: to });
+      }
+    }
+    past(v, it.terminals);
+    drained(xOf(v, "24V"), xOf(v, outs[outs.length - 1]![0]) - xOf(v, "24V"));
+  };
+  const eight = (prefix: string, from: number) => Array.from({ length: 8 }, (_, i) => `${prefix}${from + i}`);
+
+  strip = "X5";
+  // Module 3, the first DI-16: the fire alarm and override relays, the dampers, filters and fans.
+  let s = moduleSheet(DI[0]!, "Digital inputs 1, part 1", eight("DI", 1));
+  panelInput(s, DI[0]!, "DI1", healthy[0]!);
+  panelInput(s, DI[0]!, "DI2", overrides[0]![1]!);
+  panelInput(s, DI[0]!, "DI3", kOpen);
+  fieldInput(s, DI[0]!, "DI4", DP.panel, "Proven");
+  fieldInput(s, DI[0]!, "DI5", DP.bag, "Proven");
+  linkedInput(s, DI[0]!, "DI6", "fault-TW", "THERMAL WHEEL\nFAULT");
+  allocate(p, TW.id, "Fault", { module: DI[0]!.id, point: "DI6" });
+  fieldInput(s, DI[0]!, "DI7", DP.sf, "Proven");
+  fieldInput(s, DI[0]!, "DI8", DP.xbag, "Proven");
+  s = moduleSheet(DI[0]!, "Digital inputs 1, part 2", eight("DI", 9));
+  fieldInput(s, DI[0]!, "DI9", DP.ef, "Proven");
+  panelInput(s, DI[0]!, "DI10", at(dmp2Sheet, "coil", dx("S2") + 14, B - 14));
+  fieldDevice(s, DI[0]!, VU[0]!, [
+    ["DI11", "Run"],
+    ["DI12", "Fault"],
+  ]);
+  fieldDevice(s, DI[0]!, VU[1]!, [
+    ["DI13", "Run"],
+    ["DI14", "Fault"],
+  ]);
+  panelInput(s, DI[0]!, "DI15", healthy[1]!);
+  panelInput(s, DI[0]!, "DI16", overrides[1]![0]!);
+  // Module 4, the second DI-16: the extract fan units, their fire alarm group, the transfer switches.
+  s = moduleSheet(DI[1]!, "Digital inputs 2, part 1", eight("DI", 1));
+  linkedInput(s, DI[1]!, "DI1", "fault-U0", "FAN FAIL");
+  fieldInput(s, DI[1]!, "DI2", UNIT_DP[0]!, "Proven");
+  linkedInput(s, DI[1]!, "DI3", "fault-U1", "FAN FAIL");
+  fieldInput(s, DI[1]!, "DI4", UNIT_DP[1]!, "Proven");
+  panelInput(s, DI[1]!, "DI5", healthy[2]!);
+  panelInput(s, DI[1]!, "DI6", overrides[2]![0]!);
+  linkedInput(s, DI[1]!, "DI7", "fault-U2", "FAN FAIL");
+  fieldInput(s, DI[1]!, "DI8", UNIT_DP[2]!, "Proven");
+  UNITS.forEach((u, i) => allocate(p, u.id, "Fan fail", { module: DI[1]!.id, point: `DI${[1, 3, 7, 9][i]}` }));
+  s = moduleSheet(DI[1]!, "Digital inputs 2, part 2", eight("DI", 9));
+  linkedInput(s, DI[1]!, "DI9", "fault-U3", "FAN FAIL");
+  fieldInput(s, DI[1]!, "DI10", UNIT_DP[3]!, "Proven");
+  ATS.forEach((t, i) =>
+    fieldDevice(s, DI[1]!, t, [
+      [`DI${11 + 3 * i}`, "Source 1 available"],
+      [`DI${12 + 3 * i}`, "Source 2 available"],
+      [`DI${13 + 3 * i}`, "On bypass"],
+    ]),
+  );
+  // Module 5, the third DI-16: the water meters' pulses; the rest spare.
+  s = moduleSheet(DI[2]!, "Digital inputs 3, part 1", eight("DI", 1));
+  WM.forEach((m, i) => fieldInput(s, DI[2]!, `DI${i + 1}`, m, "Pulse"));
+  for (const ch of ["DI6", "DI7", "DI8"]) spare(ch);
+  s = moduleSheet(DI[2]!, "Digital inputs 3, part 2", eight("DI", 9));
+  for (const ch of eight("DI", 9)) spare(ch);
+
+  strip = "X6";
+  // Module 6, the UI-16: temperatures, humidity, pressures and valve feedback.
+  s = moduleSheet(UI, "Universal inputs, part 1", eight("UI", 1), "both");
+  sensor(s, "UI1", TT.intake);
+  sensor(s, "UI2", TT.offWheel);
+  sensor(s, "UI3", TT.offCool);
+  sensor(s, "UI4", TT.offHeat);
+  powered(s, HT.supply, [
+    ["T", "UI5", "Temperature"],
+    ["H", "UI6", "Humidity"],
+  ]);
+  powered(s, PT.supply, [["OUT", "UI7", "Value"]]);
+  powered(s, HT.ret, [
+    ["T", "UI8", "Temperature"],
+    ["H", "link:humidity-ret", "Humidity"],
+  ]);
+  s = moduleSheet(UI, "Universal inputs, part 2", eight("UI", 9), "both");
+  linkedInput(s, UI, "UI9", "humidity-ret", "RETURN AIR\nHUMIDITY");
+  allocate(p, HT.ret.id, "Humidity", { module: UI.id, point: "UI9" });
+  sensor(s, "UI10", TT.retWheel);
+  powered(s, PT.extract, [["OUT", "UI11", "Value"]]);
+  for (const [it, ch, key, label] of [
+    [VLV.chw, "UI12", "fb-chw", "COOLING VALVE\nFEEDBACK"],
+    [VLV.lthw, "UI13", "fb-lthw", "HEATING VALVE\nFEEDBACK"],
+    [VLV.riserH, "UI14", "fb-riserH", "RISER HEATING\nVALVE FEEDBACK"],
+    [VLV.riserC, "UI15", "fb-riserC", "RISER COOLING\nVALVE FEEDBACK"],
+  ] as const) {
+    linkedInput(s, UI, ch, key, label);
+    allocate(p, it.id, "Feedback", { module: UI.id, point: ch });
+  }
+  sensor(s, "UI16", TT.offFan);
+
+  strip = "X7";
+  // Modules 7 and 8, the AO-8s: valves, and the fans' speeds out to their sheets.
+  const valveOut = (sh: ModSheet, m: PlantItem, ch: string, it: PlantItem, fb: string) => {
+    const [vo] = chPins(m, ch);
+    const v = view(it, cur + 3, MF);
+    out(tap(sh.v0, xOf(v, "SN")), v, "SN", "plain", "", MB);
+    out(tap(sh.v24!, xOf(v, "SP")), v, "SP", "fuse", "1A", MB);
+    colour([out([sh.mv, vo!], v, "Y", "plain", "", MB).seg], "Pk");
+    const t = term(xOf(v, "X"), MB);
+    w([t, "2"], [v, "X"]);
+    linkOut(fb, [t, "1"], xOf(v, "X"), 44, "FEEDBACK");
+    ret0(sh, m, ch);
+    past(v, it.terminals);
+    drained(xOf(v, "SN"), xOf(v, "X") - xOf(v, "SN"));
+    allocate(p, it.id, "Position", { module: m.id, point: ch });
+  };
+  const speedOut = (sh: ModSheet, m: PlantItem, ch: string, key: string, it: PlantItem, x: number, y = 44) => {
+    linkOut(key, [sh.mv, chPins(m, ch)[0]!], x, y, "SPEED");
+    ret0(sh, m, ch);
+    allocate(p, it.id, "Speed", { module: m.id, point: ch });
+  };
+  s = moduleSheet(AO[0]!, "Analogue outputs 1", eight("AO", 1), "both");
+  valveOut(s, AO[0]!, "AO1", VLV.chw, "fb-chw");
+  valveOut(s, AO[0]!, "AO2", VLV.lthw, "fb-lthw");
+  valveOut(s, AO[0]!, "AO6", VLV.riserH, "fb-riserH");
+  valveOut(s, AO[0]!, "AO7", VLV.riserC, "fb-riserC");
+  spare("AO8");
+  // The fans' speeds to the right of the module, above the valves' feedback.
+  speedOut(s, AO[0]!, "AO3", "speed-SF", SF, 98, 36);
+  speedOut(s, AO[0]!, "AO4", "speed-TW", TW, 114, 36);
+  speedOut(s, AO[0]!, "AO5", "speed-EF", EF, 130, 36);
+  s = moduleSheet(AO[1]!, "Analogue outputs 2", eight("AO", 1), "0", false);
+  UNITS.forEach((u, i) => speedOut(s, AO[1]!, `AO${i + 1}`, `speed-U${i}`, u, slot(16) + 2));
+  for (const ch of ["AO5", "AO6", "AO7", "AO8"]) spare(ch, 44);
+
+  // Modules 9 and 10, the DO-8s: each output switches 24 V to an interposing relay.
+  const doSheet = (m: PlantItem, title: string, relays: [string, string][]) => {
+    const sh = moduleSheet(m, title, eight("DO", 1), "do");
+    relays.forEach(([key, label], i) => {
+      const [, com, no] = chPins(m, `DO${i + 1}`);
+      const x = SX(i) + 3;
+      w([sh.mv, com!], tap(sh.v24!, xOf(sh.mv, com!)));
+      const k = add("coil", x, 58, { label });
+      colour([w([sh.mv, no!], [k, "A1"])], "Og");
+      w([k, "A2"], tap(sh.v0, x));
+      doRelay[key] = k;
+    });
+    return sh;
+  };
+  doSheet(DO[0]!, "Digital outputs 1", [
+    ["dmp1", `${tag(DMP1)}\nOPEN`],
+    ["sf", `${tag(SF)}\nENABLE`],
+    ["dmp2", `${tag(DMP2)}\nOPEN`],
+    ["ef", `${tag(EF)}\nENABLE`],
+    ["tw", `${tag(TW)}\nENABLE`],
+  ]);
+  doSheet(
+    DO[1]!,
+    "Digital outputs 2",
+    UNITS.map((u, i) => [`u${i}`, `${tag(u)}\nENABLE`]),
+  );
+  // --- Contacts of the relays drawn on later sheets -----------------------------------
+  // Sheet 11: the fans' run logic.
+  page = logicSheet;
+  {
+    const cH = contact(30, 16, healthy[0]!);
+    const cSE = contact(30, 30, doRelay.sf!);
+    const cID = contact(30, 46, kOpen);
+    const cO1 = contact(18, 30, overrides[0]![0]!);
+    w(tap(r24At(logicSheet), 30), [cH, "13"]);
+    w([cH, "14"], [cSE, "13"]);
+    w([cSE, "14"], [cID, "13"]);
+    w([cID, "14"], [kSF, "A1"]);
+    w(tap(r24At(logicSheet), 18), [cO1, "13"]);
+    w([cO1, "14"], [cID, "13"]);
+    const cEE = contact(70, 30, doRelay.ef!);
+    const kOpen2 = at(dmp2Sheet, "coil", dx("S2") + 14, B - 14);
+    const cXD = contact(70, 46, kOpen2);
+    const cO2 = contact(58, 30, overrides[0]![0]!);
+    w([cH, "14"], [cEE, "13"]);
+    w([cEE, "14"], [cXD, "13"]);
+    w([cXD, "14"], [kEF, "A1"]);
+    w(tap(r24At(logicSheet), 58), [cO2, "13"]);
+    w([cO2, "14"], [cXD, "13"]);
+  }
+  // Sheets 12 and 14: the run relays' contacts, each to its own fan.
+  linkContact(p, at(fanSheet, "contact", fx("24V"), 40).id, kSF.id);
+  linkContact(p, at(fanSheet, "contact", fx("A1"), 30).id, kSF.id);
+  linkContact(p, at(efSheet, "contact", fx("24V"), 40).id, kEF.id);
+  linkContact(p, at(efSheet, "contact", fx("A1"), 30).id, kEF.id);
+  // Sheets 13 and 15: the dampers' open commands.
+  linkContact(p, at(damperSheet, "contact", dx("3"), 20).id, doRelay.dmp1!.id);
+  linkContact(p, at(dmp2Sheet, "contact", dx("3"), 20).id, doRelay.dmp2!.id);
+  // Sheet 16: the wheel's enable.
+  linkContact(p, cTw.id, doRelay.tw!.id);
+  // Sheets 17–20: each unit's enable.
+  unitSheets.forEach((sh, i) => linkContact(p, at(sh, "contact", ux("E1"), 32).id, doRelay[`u${i}`]!.id));
+
+  // --- Link ends between sheets ------------------------------------------------------
+  // Stamped sheets' link ends, found by where the template put them.
+  ends.set("speed-EF", { ...ends.get("speed-EF"), to: at(efSheet, "link", fx("A1"), 16) });
+  unitSheets.forEach((sh, i) => {
+    ends.set(`speed-U${i}`, { ...ends.get(`speed-U${i}`), to: at(sh, "link", ux("AI"), 24) });
+    ends.set(`fault-U${i}`, { ...ends.get(`fault-U${i}`), from: at(sh, "link", ux("NO"), 24) });
+  });
+  ends.delete("speed-U");
+  ends.delete("fault-U");
+  for (const [key, e] of ends) {
+    if (!e.from || !e.to) throw new Error(`Link ${key} has ${e.from ? "no destination" : "no source"}`);
+    pairLinkEnds(p, e.from.id, e.to.id);
+  }
+
+  // --- Sheet order: the network diagram is sheet 21 ------------------------------------
+  movePage(p, netSheet.id, p.pages.indexOf(unitSheets[3]!) + 1);
+
+  // --- Interlocks and expectations ----------------------------------------------------
+  // Neither fan runs before its damper is open: the damper's end switch is in its run relay's coil.
+  addInterlock(p, SF.id, "Enable", { ref: pointRef(DMP1.id, "Open"), on: false });
+  addInterlock(p, EF.id, "Enable", { ref: pointRef(DMP2.id, "Open"), on: false });
+  setExpectation(p, { kind: "should", point: pointRef(SF.id, "Enable"), when: [{ ref: kSF.id, on: true }] });
+  setExpectation(p, { kind: "should", point: pointRef(EF.id, "Enable"), when: [{ ref: kEF.id, on: true }] });
+
+  // ===========================================================================
+  // Sheet 3: the door, front, at true scale; sheet 5: the backplate.
+  const encl = { w: 1000, h: 1200 };
+  const door = addGaPage(
+    p,
+    "General arrangement: door",
+    { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front", leaves: [{ w: 500, hinge: "left" }, { w: 500, hinge: "right" }] },
+    legendSheet.id,
+  );
+  addGaItem(p, door.id, { kind: "label", x: 100, y: 80, w: 300, h: 40, text: "CP-01\nAHU-01 CONTROL PANEL", textMm: 8 });
+  addGaItem(p, door.id, { kind: "label", x: 560, y: 70, w: 380, h: 50, text: "DANGER 230 VOLTS\nISOLATE AT SOURCE BEFORE OPENING", textMm: 5 });
+  addGaItem(p, door.id, { kind: "label", x: 560, y: 135, w: 380, h: 40, text: "24V UPS CIRCUIT LIVE WHEN MAIN ISOLATOR OFF\nISOLATE AT THE 24V CIRCUIT BREAKER", textMm: 3.5 });
+  const lamps = gaCandidates(p, (el) => el.tag).filter((c) => c.door && !c.part);
+  const lampItems = lamps.map((c, i) => addGaItem(p, door.id, { kind: "device", x: 140 + i * 120, y: 180, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" }));
+  lamps.forEach((c, i) => addGaItem(p, door.id, { kind: "label", x: 115 + i * 120, y: 230, w: 80, h: 20, text: i === 0 ? "PANEL LIVE" : "24V HEALTHY", textMm: 3 }));
+  addGaItem(p, door.id, { kind: "device", x: 120, y: 330, w: 240, h: 170, module: HMI.id, cutout: "228 x 158" });
+  addGaDim(p, door.id, {
+    axis: "h",
+    style: "chain",
+    points: [{ v: 0, item: ENCL, edge: "start" }, ...lampItems.map((it) => ({ v: it.x + it.w / 2, item: it.id, edge: "mid" as const }))],
+    at: 150,
+  });
+  addElement(p, door.id, "text", [96, 14], {
+    params: { width: 40 },
+    label: ["PANEL 1200 H × 1000 W × 300 D mm", "GREY, IP54", "TOP ENTRY"].join("\n"),
+  });
+
+  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, spare4.id);
+  // Laid out on the plate, 25 mm in from the enclosure: 950 × 1150.
+  addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
+  addGaItem(p, back.id, { kind: "trunking", x: 910, y: 0, w: 40, h: 1150 });
+  // Five rails, each with trunking under it: the controller on the first, the panel's parts from the
+  // second down, the terminal strips from the last up.
+  const railsY = [120, 330, 540, 750, 960];
+  for (const y of railsY) {
+    addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: 840, h: 35 });
+    addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 840, h: 60 });
+  }
+  placeModulesOnGa(p, back.id, modules.map((m) => m.id), [65, railsY[0]!]);
+  {
+    const cands = gaCandidates(p, () => "").filter((c) => !c.door);
+    const at = (c: (typeof cands)[number], x: number, y: number) =>
+      addGaItem(p, back.id, { kind: "device", x, y: y - c.h / 2, w: c.w, h: c.h, refs: c.refs, ...(c.modules ? { module: c.modules[0]!.id } : {}) });
+    let r = 1;
+    let x = 65;
+    for (const c of cands.filter((c) => !c.label.includes("terminals"))) {
+      if (x + c.w > 885) {
+        r++;
+        x = 65;
+      }
+      if (r > 3) break;
+      at(c, x, railsY[r]!);
+      x += c.w + 5;
+    }
+    const top = r;
+    r = 4;
+    x = 65;
+    for (const c of cands.filter((c) => c.label.includes("terminals"))) {
+      if (x + c.w > 885) {
+        r--;
+        x = 65;
+      }
+      if (r <= top) break;
+      at(c, x, railsY[r]!);
+      x += c.w + 10;
+    }
+  }
+
+  // --- Revision B: the thermal wheel's fault, clouded --------------------------------
+  addRevision(p, { date: "30/11/26", drawnBy: "FERRULE", description: "Thermal wheel fault to the BMS" });
+  addCloud(p, wheelSheet.id, [tx("5") - 2, 16, 11, B + 6 - 16]);
+
+  // --- Devices: a generic one for each kind of part that has none ---------------------
+  {
+    const made = new Map<string, string>();
+    for (const r of deviceRows(p)) {
+      if (r.device) continue;
+      const kind = r.suits[0] ?? "";
+      const plant = r.key.startsWith("plant:") ? p.plant.find((x) => `plant:${x.id}` === r.key) : undefined;
+      const [name, extra]: [string, Partial<ProjectDevice>] =
+        kind === "relay"
+          ? ["Relay 24 V DC, four changeover", { takes: { v: 24, kind: "dc" } }]
+          : kind === "lamp"
+            ? /PANEL LIVE/.test(r.what)
+              ? ["Indicator lamp 22 mm, 230 V AC", { takes: { v: 230, kind: "ac" } }]
+              : ["Indicator lamp 22 mm, 24 V DC", { takes: { v: 24, kind: "dc" } }]
+            : plant
+              ? [plant.description, {}]
+              : [r.what.replace(/ · /g, ", "), {}];
+      let id = made.get(`${kind}:${name}`);
+      if (!id) {
+        id = addProjectDevice(p, { name, maker: "Generic", part: "", d: 0, ...newDeviceFor(p, r.key), ...extra }).id;
+        made.set(`${kind}:${name}`, id);
+      }
+      setDevices(p, [r.key], id);
+    }
+  }
+
+  // --- Finish: number everything, route every wire ---------------------------------
+  for (const pg of p.pages) routePage(avoid, pg);
+  renumber(p);
+  refreshConductors(p);
+  // The fans' speeds go through their run relays' changeovers: checked on the drawing, confirmed.
+  confirmWiring(p, SF.id, "Speed");
+  confirmWiring(p, EF.id, "Speed");
+  void fireSheet;
+  void powerSheet;
+  return {
+    project: p,
+    plant: { PSU, UPS, BAT1, BAT2, HMI, SF, EF, TW, DMP1, DMP2, VU1: VU[0]!, VU2: VU[1]!, ...Object.fromEntries(UNITS.map((u, i) => [`U${i + 1}`, u])) },
+    modules,
+    templates: { fan: fanTpl.id, damper: damperTpl.id, unit: unitTpl.id },
+    relays: { kSF, kEF, kOpen, healthy: healthy[0]!, override: overrides[0]![0]!, ...doRelay },
+  };
+
+  /** The 24 V rail on a sheet. */
+  function r24At(pg: Page): Element {
+    return pg.elements.find((e) => e.symbol === "rail" && e.params.dist === D.V24.id)!;
+  }
+}

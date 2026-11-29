@@ -722,7 +722,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-3** | warning | A coil has no contacts |
 | **CK-4** | warning | A link end isn't linked to another |
 | **CK-5** | warning | Linked link ends are both sources, or both destinations |
-| **CK-6** | warning | A part isn't connected, or has terminals not connected |
+| **CK-6** | warning | A part isn't connected, or has terminals not connected (a cable screen's drain is one point drawn at either end: one end wired is the screen wired) |
 | **CK-7** | warning | A tag is used more than once (with the sheets) |
 | **CK-8** | warning | A plant or module terminal isn't shown on any sheet |
 | **CK-9** | warning | A plant or module terminal is shown on more than one sheet |
@@ -767,7 +767,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-31** | warning | A point goes to a channel and has none (once there's a controller) |
 | **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand* |
 | **CK-33** | warning | Plant marked *In the panel* is drawn below the boundary |
-| **CK-34** | info | Equipment drawn in the field isn't plant in Design's table (local isolators excepted) |
+| **CK-34** | info | Equipment drawn in the field isn't plant in Design's table (local isolators and cable screens excepted) |
 | **CK-35** | | ~~An interlock fails; is never on; isn't proved yet; isn't drawn; or has too many sequences~~ *Withdrawn in v0.6 (E19): CK-59 keeps the not drawn* |
 | **CK-36** | warning | A device is on a network in Design but the wiring from the port doesn't reach it, or is wired on it and isn't on it in Design: a bus from its serial port, a LAN from its Ethernet or serial ports (DE-65) |
 | **CK-57** | warning | Where a point's output is wired to another's input (a plant's to the controller's, or plant to plant), their signals differ: *Fan Speed (U1-28) takes 4–20 mA; it's driven by Fan PCB Signal (U1-42), 0–10 V*. Said only when both have a signal: a wiring check, not a simulation |

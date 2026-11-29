@@ -302,3 +302,10 @@ Notes from use, 29 Nov 2026.
 - **A panel wire that reaches its terminal only through a tee or a link end says the terminal too,** read from its conductor; before, a leg with no terminal on it said its own number, which only matched once renumbered.
 - **Grouped markers are one line a text,** wires and cores together, with *What* saying which (*wire, core*): what's ordered is the text, so 9-34 is one line of 4.
 
+### After step 7 (PR 172): the CP-01 example
+
+The user's ruling of 29 Nov 2026: LSP-01 no longer serves as the test case; each new version v0.x.0 has a new example, made from a drawing the user gives. CP-01 is v0.7.0's, redrawn generically from a 36-sheet AHU control panel set (`src/bench/cp01.ts`, `docs/benchmark-cp01.md`). This PR adds it beside LSP-01; the next takes LSP-01 out.
+
+- **Redrawn the Ferrule way where Ferrule does a thing differently,** each noted in the benchmark: the label sheet is the door's label plates (a label plate goes only on a door); power and local isolators by others are *Power by others* on the plant; the Modbus daisy chain is drawn once, from the controller sheet, with the network diagram on a sheet the original left spare; relay contacts are numbered as Ferrule numbers them; the distribution ring is a note, the rails being one distribution.
+- **Two checks no longer report a cable screen:** its drain is one point drawn at either end, so one end wired is the screen wired (CK-6); and a screen drawn across field cores isn't equipment that should be plant (CK-34). Found drawing the example's screened cables.
+
