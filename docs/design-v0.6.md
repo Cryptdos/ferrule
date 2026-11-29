@@ -263,3 +263,7 @@ Judgement calls made while building, each with its step and PR.
 - **E48: a LAN reads Ethernet wires once its Port is a switch's group of Ethernet ports,** the same *Port* a bus has; nothing is put on the LAN in Design by itself, so a device the wiring reaches that isn't on it there gets CK-36's warning, as on a bus. A device's Ethernet ports in one group are passed through, as a serial port's are (a controller's two ports on its own switch).
 - **E48: a port in the Check, the schedules and the cables list is named by its name,** *A1:ETHERNET 1*; a terminal by its number, as before.
 - **E48: the file format moves to 27** for a terminal's *Shown as* and a wire's *Cable*.
+
+### After step 7 (PR 167): README screenshots
+
+- **The README's screenshots were retaken once, at the end of the sprint,** rather than in each step's PR: Design, Controller, Network, Draft, Simulate, Layout and Annotate on the fixtures, and the printed sheet and its terminal block, as they stand after step 7.
