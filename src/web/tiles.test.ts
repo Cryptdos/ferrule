@@ -31,11 +31,13 @@ describe("tiles (design-v0.3 §7)", () => {
     const w = { kind: "leaf" as const, id: "w", content: { type: "window" as const, name: "plant" } };
     const left = dropOn(a, a.id, "left", w);
     expect(left.kind === "split" && left.dir === "row" && left.a.id === "w").toBe(true);
-    // Docking is splitting only, and only on a dock guide (v0.6 E35): an edge does nothing.
+    // Docking is only on a dock guide (v0.6 E35): an edge does nothing. The centre one takes the tile's place (after v0.6).
     const rect = { left: 0, top: 0, width: 100, height: 100 };
     expect(targetAt(rect, 5, 50)).toBeNull();
     expect(targetAt(rect, 50, 95)).toBeNull();
-    expect(targetAt(rect, 50, 50)).toBeNull();
+    expect(targetAt(rect, 50, 50)).toBe("center");
+    const mid = dropOn(a, a.id, "center", w);
+    expect(mid.kind === "leaf" && mid.id === "w").toBe(true);
     for (const t of dockTargets(rect)) {
       expect(targetAt(rect, t.x, t.y)).toBe(t.zone);
       // A small tile still fits its guides.

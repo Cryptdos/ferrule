@@ -24,7 +24,7 @@
   }
 </script>
 
-<Modal title="Renumber" {onclose} wide>
+<Modal title="Renumber" {onclose} vw={30}>
   {#if !changes.length}
     <p>Everything is already numbered as Renumber would number it. Nothing to change.</p>
   {:else}

@@ -59,9 +59,23 @@
     return () => ro.disconnect();
   });
 
+  /** The last press on the bar, to tell a double-click ourselves: the browser's can be lost to the drag. */
+  let lastDown = { t: 0, x: 0, y: 0 };
+  function toggleMin() {
+    min = !min;
+    save();
+  }
   function down(e: PointerEvent) {
     if ((e.target as HTMLElement).closest("button") || !box) return;
     e.preventDefault();
+    const now = performance.now();
+    const twice = now - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 6 && Math.abs(e.clientY - lastDown.y) < 6;
+    lastDown = twice ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
+    // A double-click on the bar folds the box away, and brings it back.
+    if (twice) {
+      toggleMin();
+      return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag = { cx: e.clientX, cy: e.clientY, x: box.offsetLeft, y: box.offsetTop };
   }
@@ -85,14 +99,15 @@
   style:top="{pos ? pos.y : top}px"
   style:max-height="calc(100% - {(pos ? pos.y : top) + 10}px)"
 >
-  <div class="bar" role="toolbar" tabindex="-1" aria-label={title} onpointerdown={down} onpointermove={move} onpointerup={up} ondblclick={() => ((min = !min), save())}>
+  <div class="bar" role="toolbar" tabindex="-1" aria-label={title} onpointerdown={down} onpointermove={move} onpointerup={up}>
     <span class="title">{title}</span>
     {@render actions?.()}
-    <button class="icon" title={min ? "Show" : "Fold away"} onclick={() => ((min = !min), save())}>
-      <Icon name={min ? "restore" : "minimise"} size={14} />
+    <!-- – folds it away, ⌄ opens it again; close is red (after v0.6). -->
+    <button class="icon" title={min ? "Open it again" : "Fold away"} onclick={toggleMin}>
+      <Icon name={min ? "down" : "minimise"} size={14} />
     </button>
     {#if onclose}
-      <button class="icon" title="Close" onclick={onclose}><Icon name="close" size={14} /></button>
+      <button class="icon close" title="Close" onclick={onclose}><Icon name="close" size={12} /></button>
     {/if}
   </div>
   {#if !min}
@@ -146,6 +161,17 @@
   }
   button.icon:hover {
     background: rgba(0, 0, 0, 0.07);
+  }
+  /* Close: a white cross in a red circle, easy to find in either theme (after v0.6). */
+  button.icon.close {
+    margin-left: 4px;
+    padding: 3px;
+    border-radius: 50%;
+    background: #d64545;
+    color: #fff;
+  }
+  button.icon.close:hover {
+    background: #b83232;
   }
   .body {
     overflow-y: auto;

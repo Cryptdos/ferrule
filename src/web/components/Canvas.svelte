@@ -1073,7 +1073,10 @@
       if (g.keepShape && !e.shiftKey) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
       g.delta = d;
     } else if (g.kind === "labelblock") {
-      g.delta = [Math.round((pointer[0] - g.start[0]) * 2) / 2, Math.round((pointer[1] - g.start[1]) * 2) / 2];
+      // Half-unit steps; with Ctrl held, anywhere, to wiggle a label into a tight space.
+      const free = e.ctrlKey || e.metaKey;
+      const step = (v: number) => (free ? Math.round(v * 100) / 100 : Math.round(v * 2) / 2);
+      g.delta = [step(pointer[0] - g.start[0]), step(pointer[1] - g.start[1])];
     } else if (g.kind === "wiretext") {
       const seg = page.segments.find((x) => x.id === g.seg);
       if (seg) g.f = fractionAlong(routeOf(page, seg), pointer);

@@ -47,9 +47,10 @@
     onclose,
     wide = false,
     width,
+    vw,
     store,
     children,
-  }: { title: string; onclose: () => void; wide?: boolean; width?: number; store?: string; children: Snippet } = $props();
+  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; store?: string; children: Snippet } = $props();
 
   /** Which window this is, and the tile it's in when it's docked (design-v0.3 §7). */
   const ctx = getContext<{ name: string; tile?: string } | undefined>("ferrule.window");
@@ -79,6 +80,8 @@
   let win: HTMLDivElement | undefined = $state();
   let drag: { cx: number; cy: number; x: number; y: number; cancel?: () => void } | null = null;
   const w = $derived(width ?? (wide ? 1100 : 720));
+  /** As wide as asked, in pixels or a share of the screen (`vw`, after v0.6), never wider than the screen or narrower than 380 px. */
+  const cssW = $derived(vw ? `min(max(${vw}vw, 380px), 96vw)` : `min(${w}px, 96vw)`);
 
   function save() {
     keepPlace(KEY, { ...(pos ?? {}), min });
@@ -99,9 +102,19 @@
   function raise() {
     if (z !== topZ) z = ++topZ;
   }
+  /** The last press on the bar, to tell a double-click ourselves: the browser's can be lost to the drag. */
+  let lastDown = { t: 0, x: 0, y: 0 };
   function down(e: PointerEvent) {
     if ((e.target as HTMLElement).closest("button") || !win) return;
     e.preventDefault();
+    const now = performance.now();
+    const twice = now - lastDown.t < 450 && Math.abs(e.clientX - lastDown.x) < 6 && Math.abs(e.clientY - lastDown.y) < 6;
+    lastDown = twice ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
+    // A double-click on the bar folds the window away, and brings it back.
+    if (twice) {
+      toggleMin();
+      return;
+    }
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     startDrag({ cx: e.clientX, cy: e.clientY, x: win.offsetLeft, y: win.offsetTop });
   }
@@ -183,8 +196,8 @@
   aria-label={title}
   tabindex="-1"
   style:z-index={z}
-  style:width="min({w}px, 96vw)"
-  style:left={pos ? `${pos.x}px` : `calc(50% - min(${w}px, 96vw) / 2 + ${cascade}px)`}
+  style:width={cssW}
+  style:left={pos ? `${pos.x}px` : `calc(50% - ${cssW} / 2 + ${cascade}px)`}
   style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
   onpointerdowncapture={raise}
   onkeydown={(e) => {
@@ -201,11 +214,14 @@
     aria-label={title}
     title={dockName ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
     onpointerdown={down}
-    ondblclick={toggleMin}
   >
     <span class="title">{title}</span>
-    <button class="icon" title={min ? "Restore" : "Minimise"} onclick={toggleMin}><Icon name={min ? "restore" : "minimise"} size={14} /></button>
-    <button class="icon" title="Close (Esc)" onclick={onclose}><Icon name="close" size={14} /></button>
+    <!-- – folds it away, ⌄ opens it again; ⌃ puts it in a tile beside the sheet; close is red (after v0.6). -->
+    <button class="icon" title={min ? "Open it again" : "Fold away"} onclick={toggleMin}><Icon name={min ? "down" : "minimise"} size={14} /></button>
+    {#if dockName && docking.beside}
+      <button class="icon" title="Put it in a tile, beside the sheet" onclick={() => docking.beside?.(dockName)}><Icon name="up" size={14} /></button>
+    {/if}
+    <button class="icon close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={12} /></button>
   </div>
   {#if !min}
     <div class="body">{@render children()}</div>
@@ -261,6 +277,17 @@
   }
   button.icon:hover {
     background: rgba(0, 0, 0, 0.08);
+  }
+  /* Close: a white cross in a red circle, easy to find in either theme (after v0.6). */
+  button.icon.close {
+    margin-left: 4px;
+    padding: 3px;
+    border-radius: 50%;
+    background: #d64545;
+    color: #fff;
+  }
+  button.icon.close:hover {
+    background: #b83232;
   }
   .body {
     overflow-y: auto;

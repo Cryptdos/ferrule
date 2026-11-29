@@ -283,3 +283,14 @@ Notes from use, 29 Nov 2026.
 - **Colour check draws a white core as in 0.5.28,** with the same slight dark edge as every core: E8's wider edge on white read as a heavy black border and hid the core. E8's ruling is reversed by this.
 - **A timer's function and maker's code are part of its label block,** so they move with the label when it's dragged.
 
+### After step 7 (PR 170): labels, the Table, tiles and windows
+
+Notes from use, 29 Nov 2026.
+
+- **`Ctrl` held while dragging a label moves it anywhere,** off the half-unit steps, to fit a tight space; without it, half units as before. Of the two offered (`Ctrl`, or never snapping), `Ctrl` keeps labels lined up by default.
+- **The Table window's bars wrap and its table keeps a least width** (560 px), scrolling sideways below it rather than squeezing its columns.
+- **A window dropped on a tile's centre guide takes the tile's place,** reversing v0.5 A64 and E35's *docking is splitting only*. A window there closes; a sheet there goes, even the last one: the window's tile then stands as the active one, and splitting it brings the sheet back as the one worked on.
+- **Renumber is 30% of the screen wide** (`vw` on a window), never under 380 px.
+- **A window's bar:** `–` folds it, `⌄` opens it again (the outlined square went), `⌃` puts a dockable window in a tile split off to the right of the sheet being worked on, and close is a white cross in a red circle. Properties and the Simulation panel, which always float, have no `⌃`.
+- **A double-click on a window's bar is told by the bar itself,** two presses close together, as the browser's own double-click could be lost to the drag that starts on the first press; it folds and opens the window both ways.
+

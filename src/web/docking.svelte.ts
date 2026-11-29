@@ -12,7 +12,9 @@ export const docking = $state<{
   over: { tile: string; rect: Rect } | null;
   hint: { tile: string; zone: DropZone; rect: Rect } | null;
   dock: ((name: string, tile: string, zone: DropZone) => void) | null;
-}>({ over: null, hint: null, dock: null });
+  /** A window's ⌃ (after v0.6): into a tile beside the sheet being worked on. */
+  beside: ((name: string) => void) | null;
+}>({ over: null, hint: null, dock: null, beside: null });
 
 /**
  * Windows, which can go in a tile (v0.5 A32): anything opened from a button

@@ -111,6 +111,7 @@
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
   docking.dock = (name, tile, zone) => editor.dockWindow(name, tile, zone);
+  docking.beside = (name) => editor.dockBeside(name);
   /** Export PDF failed: what went wrong, with the Print way round it. */
   let pdfError = $state("");
   let browserWidth = $state(0);
@@ -796,8 +797,6 @@
   <!-- Dock guides in the middle of the tile a window is dragged over (v0.6 E35): it docks only when dropped on one. -->
   {@const o = docking.over}
   {@const ts = dockTargets(o.rect)}
-  {@const s = ts[0]!.size}
-  <div class="dockmark" style:left="{o.rect.left + o.rect.width / 2 - s / 2}px" style:top="{o.rect.top + o.rect.height / 2 - s / 2}px" style:width="{s}px" style:height="{s}px"></div>
   {#each ts as t (t.zone)}
     <div
       class="dockguide {t.zone}"
@@ -1031,7 +1030,6 @@
     gap: 10px;
     align-items: center;
   }
-  .dockmark,
   .dockguide {
     position: fixed;
     z-index: 1001;
@@ -1041,9 +1039,6 @@
     background: #fff;
     border: 1.5px solid #1e6ee6;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  }
-  .dockmark {
-    background: #e2ecfc;
   }
   /* Each guide shades the side of the tile it docks to. */
   .dockguide span {
@@ -1074,6 +1069,10 @@
     right: 2px;
     bottom: 2px;
     height: 40%;
+  }
+  /* The centre takes the tile's place: it shades the whole of it. */
+  .dockguide.center span {
+    inset: 2px;
   }
   .dockguide.on {
     background: #e2ecfc;
