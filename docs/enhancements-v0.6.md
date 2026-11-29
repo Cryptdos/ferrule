@@ -381,7 +381,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - The earth terminal is one more terminal. It isn't a winding end: keep it out of the supply the simulator makes from P1, P2, S1 and S2.
   - Take the mark from the standard's own sheet for 5222. 5221 is the plain isolating transformer, without the shield.
 
-- [ ] **E8. Colour check: a white wire gets a thicker dark edge.** *Tweak. DR-33. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E8. Colour check: a white wire gets a thicker dark edge.** *Built: PR 148.* *Tweak. DR-33. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** *Colour check* draws each wire in its core colour over a dark edge. The edge shows under a tenth of a unit each side, which is enough round a colour and not round white: on the off-white sheet a white wire all but disappears.
 
@@ -508,7 +508,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A 230 V device fed from L1 and N of a 400 V three-phase supply: no warning. A 400 V device across L1 and L2: none either.
   - A rail moved from a supply to local: *Name* and *Core colour* come back, empty.
 
-- [ ] **E32. *Fuse / fuse carrier* is called *Fuse*.** *Tweak. PT-5. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E32. *Fuse / fuse carrier* is called *Fuse*.** *Built: PR 148.* *Tweak. PT-5. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** The part's name says the same thing twice. It shows in the Browser, the Table's *Type*, Devices and the GA device kinds.
 
@@ -567,7 +567,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Design
 
-- [ ] **E10. ΔP comes back as a plant mark.** *Missing. DE-16. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E10. ΔP comes back as a plant mark.** *Built: PR 148.* *Missing. DE-16. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** A pressure switch's mark went when the letter marks were replaced by *Other*. It's used often, and typing it under *Other* means fetching the Δ symbol each time.
 
@@ -785,7 +785,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - An actuator: G as Supply, Y as Signal, G0 as the plant common, U as a second point.
   - The Fan PCB's *Signal* with +10V given no role: +10V doesn't fill, and Properties says so.
 
-- [ ] **E40. A device's pins are called terminals.** *Fix. Build 0.5.28. Ruled 29 Nov 2026. From `qa.md` item 15.*
+- [x] **E40. A device's pins are called terminals.** *Built: PR 148.* *Fix. Build 0.5.28. Ruled 29 Nov 2026. From `qa.md` item 15.*
 
   **What's wrong.** Check's finding on a module reads *Module A? (Host) has no pins: Generate… or Pins and points…*. That window has been *Terminals…* since v0.5, and a device's connections are terminals everywhere else on the drawing.
 
@@ -926,7 +926,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Check and schedules
 
-- [ ] **E21. Check's *Show* opens the workbench the finding is in.** *Fix. DR-88, and Check's *Show*. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E21. Check's *Show* opens the workbench the finding is in.** *Built: PR 148.* *Fix. DR-88, and Check's *Show*. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** In Design, *Check* lists *Sheet 1: earth isn't connected* with *Show*. Pressing it closes the window and leaves Design's Plant view open. The sheet is opened and the part selected behind it, but the workbench never changes.
 
@@ -1020,7 +1020,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - Drawing quickly on a large project: no lag, and the count catches up when drawing stops.
   - *Errors* picked, the error fixed: the list empties and *Errors* greys at 0.
 
-- [ ] **E33. Markers open with duplicates grouped.** *Tweak. SC-5. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E33. Markers open with duplicates grouped.** *Built: PR 148.* *Tweak. SC-5. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** *Markers* opens as one row per wire end (95 on the Generic Fan Coil Unit). What's ordered from a marker supplier is each marker once with a count (18).
 
@@ -1094,13 +1094,13 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** No number key is used today. Draft's and Annotate's lists are `src/web/components/Palette.svelte`; Layout's is `TOOLS` in `GaPanel.svelte`. Annotate's six are as read out on the call: check them against the list as it's drawn.
 
-- [ ] **E22. Dark interface: the tab that brings the browser back.** *Fix. WN-21. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E22. Dark interface: the tab that brings the browser back.** *Built: PR 148.* *Fix. WN-21. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** With the browser folded away, the tab that brings it back is drawn in the light interface's colours when the interface is dark.
 
   **For whoever builds it.** `.tab` in `src/web/components/Browser.svelte` has its colours written in.
 
-- [ ] **E34. Dark interface: four places stay light or glow.** *Fix. WN-21. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E34. Dark interface: four places stay light or glow.** *Built: PR 148.* *Fix. WN-21. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** Found sweeping every window, workbench, menu and prompt in the dark interface on the Generic Fan Coil Unit. Everything else turns dark as it should.
 
@@ -1173,7 +1173,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Every window docked in a tile a third of the screen wide, and in one a sixth wide: every tab and button on screen. Schedules first.
 
-- [ ] **E39. The Browser is as tall as what's in it.** *Tweak. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E39. The Browser is as tall as what's in it.** *Built: PR 148.* *Tweak. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** The Browser always runs to the bottom of the tile, so with its sections folded, or with few parts on Annotate or Simulate, it's mostly empty and covers the drawing for nothing.
 
@@ -1201,7 +1201,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Projects
 
-- [ ] **E12. A new project keeps its latest 3 backups.** *Tweak. PR-8. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E12. A new project keeps its latest 3 backups.** *Built: PR 148.* *Tweak. PR-8. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **The rule.** A new project starts at a copy every 30 minutes, keeping the latest 3, where it was 10. It's still set per project under *Project…*. Projects that exist keep what they have.
 
