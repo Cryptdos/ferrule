@@ -424,6 +424,20 @@
         </label>
         <button title="As wide as the usable sheet from where it stands" onclick={() => { const id = one.id; editor.apply((p) => setViewSpan(p, editor.pageId, id, "fit")); }}>Fit to sheet</button>
       </div>
+      {#if !item?.module}
+        <!-- The tag, description and information under the box wrap to this, as a coil's label does: wider than the box where there's room. -->
+        <label title="The width its tag, description and information wrap to. 0: the box's width and a little more">
+          Text width (units, 0: as the box)
+          <input
+            type="number"
+            min="0"
+            max="150"
+            step="1"
+            value={typeof one.params.labelWidth === "number" ? one.params.labelWidth : 0}
+            onchange={(e) => setParam("labelWidth", Math.max(0, Math.min(150, Number(e.currentTarget.value) || 0)))}
+          />
+        </label>
+      {/if}
       <!-- Which side its terminals are on (v0.4.x T15). -->
       <label>Terminals on
         <select value={viewSides(one).view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setViewSide(p, editor.pageId, id, v)); }}>

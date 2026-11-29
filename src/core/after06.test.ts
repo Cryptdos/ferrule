@@ -1,0 +1,64 @@
+/** Fixes and changes after the v0.6 sprint, from use (design-v0.6.md §6, After step 7). */
+import { describe, expect, test } from "bun:test";
+import { newProject } from "./model";
+import { addElement, addPlant, placePlantView } from "./ops";
+import { localGeometry, PLANT, plantViewLayout, viewTextWidth } from "./symbols";
+import { elementTexts } from "./tags";
+import { textUnits } from "./geometry";
+
+const textsOf = (p: ReturnType<typeof newProject>, el: Parameters<typeof localGeometry>[0]) =>
+  localGeometry(el, elementTexts(el, p)).prims.filter((x): x is Extract<typeof x, { t: "text" }> => x.t === "text");
+
+describe("after v0.6: plant views", () => {
+  test("the box's gaps either side of its terminals match, the whole-unit rounding shared", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const dps = addPlant(p, "DPS1", "Airflow switch", ["C", "NO"], { pins: { C: { group: "AIRFLOW PROVEN" }, NO: { group: "AIRFLOW PROVEN" } } });
+    const lay = plantViewLayout(placePlantView(p, pg, dps.id, [20, 76]));
+    const first = lay.terms[0]!.x;
+    const last = lay.terms[lay.terms.length - 1]!.x;
+    expect(first - lay.left).toBeCloseTo(lay.right - last, 6);
+    expect(Number.isInteger(Math.round((lay.right - lay.left) * 1e6) / 1e6)).toBe(true);
+  });
+
+  test("the description and information print at 1.8 mm, the tag at 2.5; a Text width wraps them wider than the box", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const it = addPlant(p, "TT1", "Supply air temperature sensor in the duct after the cooling coil", ["S", "C"], { info: "Duct sensor, 150 mm probe" });
+    const v = placePlantView(p, pg, it.id, [20, 76]);
+    const lay = plantViewLayout(v);
+    const under = () => textsOf(p, v).filter((t) => t.at[1] > lay.h);
+    expect(under().filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
+    expect(under().find((t) => t.role === "tag")?.size).toBeCloseTo(textUnits("tag"), 9);
+    const narrow = under().filter((t) => t.role === "note").length;
+    expect(viewTextWidth(v, lay.right - lay.left)).toBe(Math.max(lay.right - lay.left + 3, 12));
+    v.params.labelWidth = 60;
+    expect(viewTextWidth(v, lay.right - lay.left)).toBe(60);
+    expect(under().filter((t) => t.role === "note").length).toBeLessThan(narrow);
+  });
+
+  test("a group's bracket sits a clear unit below its boxes", () => {
+    expect(PLANT.bracketGap).toBe(1);
+    expect(PLANT.bracketRoom).toBeGreaterThan(PLANT.bracketGap);
+  });
+});
+
+describe("after v0.6: parts", () => {
+  test("an Incoming supply with no supply picked names its arrows L1, L2, L3, N", () => {
+    const p = newProject("t");
+    const el = addElement(p, p.pages[0]!.id, "supply", [20, 20]);
+    const names = textsOf(p, el).map((t) => t.text);
+    expect(names).toEqual(expect.arrayContaining(["L1", "L2", "L3", "N"]));
+    expect(names).not.toContain("Neutral");
+  });
+
+  test("a timer's function and maker's code move with its label when the label is dragged", () => {
+    const p = newProject("t");
+    const k = addElement(p, p.pages[0]!.id, "coil", [20, 20], { params: { type: "timer", mode: "on", time: "10s", code: "A" } });
+    k.label = "FAIL TIMER";
+    const at = () => textsOf(p, k).find((t) => t.text.startsWith("TON"))!.at;
+    const before = at();
+    k.labelAt = [4, 2];
+    expect(at()).toEqual([before[0] + 4, before[1] + 2]);
+  });
+});

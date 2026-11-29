@@ -381,7 +381,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - The earth terminal is one more terminal. It isn't a winding end: keep it out of the supply the simulator makes from P1, P2, S1 and S2.
   - Take the mark from the standard's own sheet for 5222. 5221 is the plain isolating transformer, without the shield.
 
-- [x] **E8. Colour check: a white wire gets a thicker dark edge.** *Built: PR 148.* *Tweak. DR-33. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E8. Colour check: a white wire gets a thicker dark edge.** *Built: PR 148.* *Tweak. DR-33. Build 0.5.28. Ruled 28 Nov 2026.* *Reversed 29 Nov 2026, in the chat: white is drawn as in 0.5.28 again (PR 169).*
 
   **What's wrong.** *Colour check* draws each wire in its core colour over a dark edge. The edge shows under a tenth of a unit each side, which is enough round a colour and not round white: on the off-white sheet a white wire all but disappears.
 

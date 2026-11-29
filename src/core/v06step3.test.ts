@@ -55,14 +55,14 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     expect(brackets(placePlantView(p, pg, plain.id, [80, 76])).length).toBe(0);
   });
 
-  test("the bracket goes under a row of ids, and the view is about 0.7 taller for it", () => {
+  test("the bracket goes under a row of ids, a clear unit below them, and the view is 1.1 taller for it", () => {
     const { p, pg } = sheet();
     const withIds = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "RELAY", id: "C" }, "2": { group: "RELAY", id: "NO" } } });
     const lay = plantViewLayout(placePlantView(p, pg, withIds.id, [20, 76]));
     const b = brackets(placePlantView(p, pg, withIds.id, [60, 76]))[0]!;
     expect(b.t === "line" && b.pts[1]![1]).toBeGreaterThan(lay.termH + lay.idH);
     const plain = addPlant(p, "U2", "", ["1", "2"]);
-    expect(lay.h - plantViewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(0.7 + lay.idH, 6);
+    expect(lay.h - plantViewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(1.1 + lay.idH, 6);
   });
 
   test("on a side the terminals are 3 apart and the bracket runs alongside them", () => {
