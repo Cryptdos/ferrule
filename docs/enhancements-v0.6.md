@@ -825,7 +825,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Simulate
 
-- [ ] **E11. Analogue points simulate as present or not.** *Missing. SM-19, DE-20. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E11. Analogue points simulate as present or not.** *Built: PR 162.* *Missing. SM-19, DE-20. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** Analogue points are drawn and scheduled but not simulated, so a signal path can't be proved: a 0–10 V signal from one device into another does nothing, and an analogue point can't be followed.
 

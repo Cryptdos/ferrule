@@ -362,7 +362,7 @@ export function pointChecks(project: Project): Finding[] {
       if (!any) {
         if (isInputForm(pt.form) && pt.form !== "supply-in") {
           out.push({ level: "warning", message: `Input ${pointName(project, item, pt)} isn't wired to anything`, ids: viewIds(item.id) });
-        } else if (pt.form === "contact" || pt.form === "powered-out") {
+        } else if (pt.form === "contact" || pt.form === "powered-out" || pt.form === "analogue-out") {
           out.push({ level: "info", message: `Output ${pointName(project, item, pt)} isn't wired to anything (spare)`, ids: viewIds(item.id) });
         }
       }

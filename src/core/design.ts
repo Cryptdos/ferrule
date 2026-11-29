@@ -825,7 +825,8 @@ export const needsPins = (item: PlantItem): boolean => !item.terminals.length ||
 // Interlocks (design-v0.4 §6), on a plant item: each generates an expectation.
 
 /** Points that can be on or off: not analogue, not comms. */
-export const interlockable = (form: PointForm): boolean => !["analogue-in", "analogue-out", "comms", "none"].includes(form);
+/** A point that's on or off, which an interlock can be on or name: an analogue one too (v0.6 E11), not comms. */
+export const interlockable = (form: PointForm): boolean => !["comms", "none"].includes(form);
 
 /** A condition an interlock can name: a point already in the table, that can be on or off. */
 function checkCondition(project: Project, c: Condition, self: string): void {

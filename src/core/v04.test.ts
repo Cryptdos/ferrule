@@ -658,12 +658,13 @@ describe("interlocks (§6)", () => {
     deleteInterlock(p, p1.id, il.id);
     expect(p.expectations.map((e) => e.id)).toEqual(["mine"]);
   });
-  test("only points that can be on or off; not against itself; a point turned analogue loses its interlocks", () => {
+  test("only points that can be on or off; not against itself; a point turned comms loses its interlocks", () => {
     const { p, p1, pu } = two();
-    expect(() => addInterlock(p, p1.id, "speed", { ref: `plant:${pu.id}:fault`, on: true })).toThrow();
+    // An analogue point is on or off too (v0.6 E11): it can have an interlock.
+    expect(() => addInterlock(p, p1.id, "speed", { ref: `plant:${pu.id}:fault`, on: true })).not.toThrow();
     expect(() => addInterlock(p, p1.id, "enable", { ref: `plant:${p1.id}:enable`, on: true })).toThrow(/itself/);
     addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    updateDesignPoint(p, pu.id, "fault", { form: "analogue-out" });
+    updateDesignPoint(p, pu.id, "fault", { form: "comms" });
     expect(p1.interlocks).toBeUndefined();
     expect(p.expectations).toEqual([]);
   });

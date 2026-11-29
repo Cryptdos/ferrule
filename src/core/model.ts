@@ -474,10 +474,10 @@ export const POINT_FORMS: {
 }[] = [
   { value: "contact", label: "Volt-free contact", hint: "It switches; no voltage of its own", group: "from", side: "DI", simulate: "You click it on and off, or it follows a condition" },
   { value: "powered-out", label: "Digital output (voltage)", hint: "It puts out a voltage, on or off", group: "from", side: "DI", simulate: "You click it on and off, or it follows a condition" },
-  { value: "analogue-out", label: "Analogue output", hint: "It puts out a varying signal, 0–10 V or 4–20 mA", group: "from", side: "AI", simulate: "Not simulated yet" },
+  { value: "analogue-out", label: "Analogue output", hint: "It puts out a varying signal, 0–10 V or 4–20 mA", group: "from", side: "AI", simulate: "You click it on and off, or it follows a condition: its signal is there or it isn't" },
   { value: "dry-in", label: "Dry input", hint: "It senses its terminals joined; the voltage is its own", group: "to", side: "DO", simulate: "It's on while the panel joins its Input and Common" },
   { value: "powered-in", label: "Digital input (voltage)", hint: "It senses a voltage put on it", group: "to", side: "DO", simulate: "It's on while there's a voltage across it" },
-  { value: "analogue-in", label: "Analogue input", hint: "It takes a varying signal", group: "to", side: "AO", simulate: "Not simulated yet" },
+  { value: "analogue-in", label: "Analogue input", hint: "It takes a varying signal", group: "to", side: "AO", simulate: "It's on while a signal reaches it" },
   { value: "supply-in", label: "Power input", hint: "Power to the plant", group: "power", simulate: "It's on while it's powered" },
   { value: "supply-out", label: "Power output", hint: "Power from the plant, such as a PSU or a +10 V", group: "power", simulate: "You click it on and off, or it follows a condition" },
   { value: "comms", label: "Comms", hint: "RS485, Modbus, BACnet and the like", group: "other", simulate: "Not simulated" },
@@ -554,9 +554,9 @@ export const ROLE_NOTES = [
 ];
 
 /** Forms the device senses. */
-export const INPUT_FORMS: PointForm[] = ["dry-in", "powered-in", "supply-in"];
+export const INPUT_FORMS: PointForm[] = ["dry-in", "powered-in", "supply-in", "analogue-in"];
 /** Forms the device switches: clicked in simulation, or following something. */
-export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out"];
+export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out", "analogue-out"];
 export const ANALOGUE_FORMS: PointForm[] = ["analogue-in", "analogue-out"];
 
 /** Field device marks drawn inside a plant view (v0.4.x M1): pictures, or *Other* with letters typed (v0.5 A66). */
