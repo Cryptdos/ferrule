@@ -995,7 +995,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A coil from CCT back to N: *return to another supply*. The Controls 0V bonded to N by a wire: nothing.
   - The amber on an unfinished *Takes* or *Gives* reads as a notice on a form, not a finding: Check is where faults are reported.
 
-- [ ] **E31. Check shows a count on its button, and the Checks window filters by kind.** *Missing. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E31. Check shows a count on its button, and the Checks window filters by kind.** *Built: PR 150.* *Missing. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** Check says nothing until it's opened, so there's no telling whether there's anything to look at. In the window, every finding is in one list: on a full design the errors are lost among the warnings and info, and the line at the top counts errors and warnings but not info.
 
@@ -1067,7 +1067,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Interface
 
-- [ ] **E20. Keys 1 to 6 pick a part.** *Missing. The shortcuts, WN-13, WN-23. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E20. Keys 1 to 6 pick a part.** *Built: PR 150.* *Missing. The shortcuts, WN-13, WN-23. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** A part is picked from the list with the mouse every time. There's no key for a contact.
 
@@ -1183,7 +1183,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Draft with both sections open: as now. *Parts* folded: the Browser ends under *Sheets*. A tile shorter than its contents: the list scrolls.
 
-- [ ] **E42. The paper's colour on screen is a setting.** *Missing. WN-21. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 20.*
+- [x] **E42. The paper's colour on screen is a setting.** *Built: PR 150.* *Missing. WN-21. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 20.*
 
   **What's wrong.** In the dark interface the sheet is the only bright thing on the screen, and too bright to look at for long. Its colour is fixed (`#faf8f3`).
 
@@ -1207,7 +1207,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `DEFAULT_BACKUPS` in `src/core/model.ts`.
 
-- [ ] **E23. A project's row shows its first sheet and its details, with one menu button.** *Tweak. ST-8. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 6.*
+- [x] **E23. A project's row shows its first sheet and its details, with one menu button.** *Built: PR 150.* *Tweak. ST-8. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 6.*
 
   **What's wrong.** Each project in the list has five buttons down its side (*Duplicate…*, *Rename…*, *Backups…*, *Remove from list*, *Delete*). They make the row taller than its text, and they're rarely needed: a project is opened by clicking it.
 
