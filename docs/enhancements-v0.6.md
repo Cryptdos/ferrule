@@ -547,7 +547,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** A 3-core bus in and out with Bu/Wh, Wh/Bu and Og/Wh, fanned in (E46), in *Colour check*. An earth tee from a Gn/Ye core.
 
-- [ ] **E48. A terminal can be shown as a port, and a wire can be a cable.** *Missing. SC-4. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 25. Supersedes the v0.4.x ruling that an Ethernet port is an ordinary terminal named ETH0.*
+- [x] **E48. A terminal can be shown as a port, and a wire can be a cable.** *Built: PR 166.* *Missing. SC-4. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 25. Supersedes the v0.4.x ruling that an Ethernet port is an ordinary terminal named ETH0.*
 
   **What's wrong.** A controller's Ethernet and USB ports can't be shown as they are on the device, so a drawing can't show how a controller reaches its switch and the next controller, or where its service port is.
 
