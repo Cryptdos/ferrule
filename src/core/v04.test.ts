@@ -524,8 +524,8 @@ describe("checks: a point wired to its channel (§5)", () => {
     const { p, fs, di } = rig();
     const pu = pump(p, "P1", [{ name: "fault", form: "contact" }]);
     const f = designChecks(p);
-    expect(f.find((x) => x.confirm?.plant === fs.id)?.message).toMatch(/isn't wired straight to its channel A\? DI1/);
-    expect(f.find((x) => x.design?.point === "fault")?.message).toBe("P1 fault goes to a channel and has none");
+    expect(f.find((x) => x.confirm?.plant === fs.id)?.message).toMatch(/^Flow switch flow \(FS1\) isn't wired straight to its channel A\?:DI1/);
+    expect(f.find((x) => x.design?.point === "fault")?.message).toBe("Pump fault (P1) goes to a channel and has none");
     expect(f.find((x) => x.design?.plant === pu.id && !x.design.point)?.message).toMatch(/not drawn yet/);
     expect(di.module).toBeDefined();
   });
@@ -644,7 +644,7 @@ describe("interlocks (§6)", () => {
     const { p, p1, pu } = two();
     p.expectations.push({ id: "mine", kind: "never", when: [{ ref: `plant:${pu.id}:fault`, on: true }] });
     const il = addInterlock(p, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    expect(describeInterlock(p, p1, il)).toBe("P1 enable never on while PU1 fault");
+    expect(describeInterlock(p, p1, il)).toBe("Pump enable (P1) never on while Pump fault (PU1)");
     const gen = () => p.expectations.filter((e) => e.interlock === il.id);
     expect(gen()).toEqual([{ id: `x_${il.id}_0`, kind: "never", when: [{ ref: `plant:${p1.id}:enable`, on: true }, { ref: `plant:${pu.id}:fault`, on: true }], join: "and", interlock: il.id }]);
     updateInterlock(p, p1.id, il.id, { when: { ref: `plant:${pu.id}:fault`, on: false } });
@@ -677,7 +677,7 @@ describe("interlocks (§6)", () => {
   test("not proved until drawn; then proved, on the example, by Check logic's search, for that drawing only", () => {
     const { p: q, p1, pu } = two();
     const il0 = addInterlock(q, p1.id, "enable", { ref: `plant:${pu.id}:fault`, on: true });
-    expect(interlockStatus(q).get(il0.id)).toEqual({ kind: "not-drawn", what: "P1 enable" });
+    expect(interlockStatus(q).get(il0.id)).toEqual({ kind: "not-drawn", what: "Pump enable (P1)" });
     const { project: p } = buildLsp01(AvoidLib.getInstance());
     const fasf = p.plant.find((x) => x.tag === "FA-SF")!;
     // Duty and standby never run together: the example's interlocking proves it.
@@ -688,7 +688,7 @@ describe("interlocks (§6)", () => {
     const proofs = proveInterlocks(p);
     expect(interlockStatus(p, proofs).get(ok.id)).toEqual({ kind: "proved" });
     expect(interlockStatus(p, proofs).get(bad.id)).toEqual({ kind: "fails" });
-    expect(designChecks(p, { proofs }).some((f) => /SF-01 running never on while FA Fire alarm off fails/.test(f.message))).toBe(true);
+    expect(designChecks(p, { proofs }).some((f) => /SF-01 running \(FA-SF\) never on while .*Fire alarm \(FA\) off fails/.test(f.message))).toBe(true);
     // An electrical change: unchecked again until proved again (moving a part isn't one, v0.5 A75).
     const key = circuitKey(p);
     p.pages[1]!.elements[0]!.pos = [p.pages[1]!.elements[0]!.pos[0] + 2, p.pages[1]!.elements[0]!.pos[1]];

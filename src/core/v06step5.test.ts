@@ -1,9 +1,11 @@
 /** v0.6 step 5: points and Design (design-v0.6.md §4). E25 the forms' names, E27 terminal roles, E14 plant commons. */
 import { describe, expect, test } from "bun:test";
 import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
-import { addElement, addPlant, connect, placePlantView, updatePin, updatePlant, updatePoint } from "./ops";
-import { allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, suggestAllocation, updateDesignPoint } from "./design";
-import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointRef, roleProblems, signalPins } from "./points";
+import { addElement, addPlant, connect, placePlantView, updateElement, updatePin, updatePlant, updatePoint } from "./ops";
+import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, suggestAllocation, updateDesignPoint } from "./design";
+import { describeInterlock } from "./interlocks";
+import { designChecks } from "./checks";
+import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointName, pointRef, roleProblems, signalPins, things } from "./points";
 import { compile, initialState, toggle } from "./sim";
 import { controlBusbars } from "./testing";
 import { parseDesignTemplate, parseProject } from "./validate";
@@ -415,5 +417,36 @@ describe("v0.6 step 5: E24, a host's own inputs and outputs", () => {
     expect(back.points!.filter((q) => q.universal === "in").map((q) => q.name)).toEqual(["UI1", "UI2", "UI3", "UI4"]);
     const tpl = parseModuleTemplate(JSON.parse(JSON.stringify(moduleTemplate(host))))!;
     expect(tpl.points!.filter((q) => q.universal === "in")).toHaveLength(4);
+  });
+});
+
+describe("v0.6 step 5: E15, a point reads as its plant's description, then its tag", () => {
+  test("in every list a point or part is picked from: description, point, tag; no sheet note", () => {
+    const { p, pg } = sheet();
+    const fan = addPlant(p, "U1-28", "Fan", ["1", "2"], { points: [{ name: "Speed", form: "powered-in", pins: ["1", "2"] }] });
+    const bare = addPlant(p, "U1-30", "", ["1", "2"], { points: [{ name: "Speed", form: "powered-in", pins: ["1", "2"] }] });
+    const k = addElement(p, pg, "coil", [20, 40]);
+    updateElement(p, pg, k.id, { tag: "K2-25", label: "Fan Run" });
+    const k2 = addElement(p, pg, "coil", [40, 40]);
+    updateElement(p, pg, k2.id, { tag: "K2-27" });
+    const ctrl = addController(p, "Controller");
+    const di = addModule(p, ctrl.id, { type: "di", channels: 2 });
+    updatePlant(p, di.id, { tag: "A3-23" });
+    const names = things(p).map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["Fan Speed (U1-28)", "U1-30 Speed", "Fan Run (K2-25)", "K2-27", "A3-23:DI2"]));
+    expect(pointName(p, fan, fan.points![0]!)).toBe("Fan Speed (U1-28)");
+    expect(pointName(p, bare, bare.points![0]!)).toBe("U1-30 Speed");
+    // Simulate names it the same way.
+    expect(compile(p).names.get(pointRef(fan.id, "Speed"))).toBe("Fan Speed (U1-28)");
+  });
+
+  test("an interlock and Check's findings name points the same way", () => {
+    const { p } = sheet();
+    const pump = addPlant(p, "U1-21", "Condense pump", ["1", "2", "3", "4"], { points: [{ name: "Run", form: "dry-in", pins: ["1", "2"] }, { name: "Safety Switch", form: "contact", pins: ["3", "4"] }] });
+    const il = addInterlock(p, pump.id, "Run", { ref: pointRef(pump.id, "Safety Switch"), on: false });
+    expect(describeInterlock(p, pump, il)).toBe("Condense pump Run (U1-21) never on while Condense pump Safety Switch (U1-21) off");
+    addController(p, "Controller");
+    const msgs = designChecks(p).map((f) => f.message);
+    expect(msgs).toContain("Condense pump Safety Switch (U1-21) goes to a channel and has none");
   });
 });

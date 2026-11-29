@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { displayTag } from "../../core/tags";
-  import { resolveFields } from "../../core/fields";
   import { isMaster } from "../../core/xref";
-  import { describeExpectation, formLabel, isInputForm, parsePointRef, pointRef, things } from "../../core/points";
+  import { describeExpectation, elementName, formLabel, isInputForm, parsePointRef, pointRef, things } from "../../core/points";
   import type { Element } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
@@ -13,11 +11,8 @@
 
   const all = $derived(editor.project.pages.flatMap((pg) => pg.elements.map((el) => ({ el, page: pg }))));
   const byId = $derived(new Map(all.map((x) => [x.el.id, x])));
-  const name = (el: Element) => {
-    const t = displayTag(el, editor.project);
-    const l = resolveFields(el.label, editor.project);
-    return [t, l].filter(Boolean).join(" ") || el.symbol;
-  };
+  /** A part reads its label, then its tag in brackets (v0.6 E15). */
+  const name = (el: Element) => elementName(editor.project, el);
   const loads = $derived(all.filter(({ el }) => isMaster(el) || el.symbol === "lamp"));
   /** A point (plant:<id>:<point>) lives on its device's first view that shows one of its pins. */
   const viewOf = (ref: string) => {
@@ -108,13 +103,14 @@
   {#if devices.length}
     <div class="sub">Plant points</div>
     {#each devices as d (d.item.id)}
-      <div class="dev">{d.item.tag || `${d.item.prefix || "U"}?`} <span class="where">{d.item.description}</span></div>
+      <!-- A device reads its description, then its tag in brackets (v0.6 E15). -->
+      <div class="dev">{#if d.item.description.trim()}{d.item.description} <span class="where">({d.item.tag || `${d.item.prefix || "U"}?`})</span>{:else}{d.item.tag || `${d.item.prefix || "U"}?`}{/if}</div>
       {#each d.points as p (p.ref)}
         {@const v = viewOf(p.ref)}
         <div class="row">
           <span class="box" class:on={p.on} class:ok={p.colour === "ok"} class:bad={p.colour === "bad"} class:wait={p.colour === "wait"}></span>
           <button class="go" onclick={() => v && editor.goTo(v.el.id)} title={formLabel(p.pt.form)}>{p.pt.name}</button>
-          <span class="where">{formLabel(p.pt.form)}{v ? ` · sh ${v.page.number}` : ""}</span>
+          <span class="where">{formLabel(p.pt.form)}</span>
           {#if p.clicked}
             <button class="op" class:on={sim.value(p.ref) === 1} onclick={() => sim.operate(p.ref)}>{sim.value(p.ref) ? "On" : "Off"}</button>
           {/if}
@@ -128,7 +124,7 @@
     {@const x = byId.get(i.el)!}
     <div class="row">
       <button class="go" onclick={() => editor.goTo(x.el.id)} title="Show on the drawing">{name(x.el)}</button>
-      <span class="where">sh {x.page.number}</span>
+      <span class="where"></span>
       {#if i.kind === "press"}
         <button
           class="op"
@@ -149,16 +145,15 @@
   {/each}
 
   <div class="sub">Coils and lamps</div>
-  {#each loads as { el, page } (el.id)}
+  {#each loads as { el } (el.id)}
     {@const timer = sim.circuit.timers.get(el.id)}
     {@const since = s.since[el.id]}
     <div class="row">
       <span class="dot" class:on={on(el.id)}></span>
       <button class="go" onclick={() => editor.goTo(el.id)}>{name(el)}</button>
       <span class="where">
-        sh {page.number}
-        {#if timer && since !== undefined}· {Math.max(0, timer.delay - (s.t - since)).toFixed(1)} s{/if}
-        {#if timer && s.timed[el.id]}· timed out{/if}
+        {#if timer && since !== undefined}{Math.max(0, timer.delay - (s.t - since)).toFixed(1)} s{/if}
+        {#if timer && s.timed[el.id]}timed out{/if}
       </span>
     </div>
   {/each}

@@ -7,7 +7,7 @@ import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
-import { contactPins, isAnalogueForm, isInputForm, missingRefs, describeExpectation, signalPins, things } from "./points";
+import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, signalPins, things } from "./points";
 import type { Element, Page, Project } from "./model";
 import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
@@ -67,7 +67,7 @@ export function checkProject(project: Project, opts: { proofs?: Proofs | null } 
         if (a.symbol === "terminal" || b.symbol === "terminal") continue;
         out.push({
           level: "error",
-          message: `Sheet ${page.number}: a wire from ${displayTag(a, project) || a.symbol} to ${displayTag(b, project) || b.symbol} crosses the panel boundary without a terminal`,
+          message: `Sheet ${page.number}: a wire from ${elementName(project, a)} to ${elementName(project, b)} crosses the panel boundary without a terminal`,
           pageId: page.id,
           ids: [s.id],
         });
@@ -344,13 +344,13 @@ export function pointChecks(project: Project): Finding[] {
       const any = (own.length ? own : pt.pins).some((t) => pinWired(item.id, t));
       if (!any) {
         if (isInputForm(pt.form) && pt.form !== "supply-in") {
-          out.push({ level: "warning", message: `${lead}: input ${pt.name} isn't wired to anything`, ids: viewIds(item.id) });
+          out.push({ level: "warning", message: `Input ${pointName(project, item, pt)} isn't wired to anything`, ids: viewIds(item.id) });
         } else if (pt.form === "contact" || pt.form === "powered-out") {
-          out.push({ level: "info", message: `${lead}: output ${pt.name} isn't wired to anything (spare)`, ids: viewIds(item.id) });
+          out.push({ level: "info", message: `Output ${pointName(project, item, pt)} isn't wired to anything (spare)`, ids: viewIds(item.id) });
         }
       }
       if (pt.form === "dry-in" && pt.pins.some((t) => pinWired(item.id, t) && live.has(find(pinNode(item.id, t))))) {
-        out.push({ level: "error", message: `${lead}: dry input ${pt.name} is wired to a live conductor (a voltage onto a volt-free input)`, ids: viewIds(item.id) });
+        out.push({ level: "error", message: `Dry input ${pointName(project, item, pt)} is wired to a live conductor (a voltage onto a volt-free input)`, ids: viewIds(item.id) });
       }
       // Signal pins only: commons are often shared (an analogue 0 V with a DI common) and that's fine.
       if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "none") continue;
@@ -474,7 +474,7 @@ export function polesChecks(project: Project): Finding[] {
       if (used > dev.poles)
         out.push({
           level: "warning",
-          message: `Sheet ${page.number}: ${displayTag(el, project)} uses ${used} poles and its device, ${dev.name}, has ${dev.poles}`,
+          message: `Sheet ${page.number}: ${elementName(project, el)} uses ${used} poles and its device, ${dev.name}, has ${dev.poles}`,
           pageId: page.id,
           ids: [el.id],
         });
@@ -599,7 +599,7 @@ export function labelOverlaps(project: Project): Finding[] {
         const key = [a.el.id, b.el.id].sort().join("|");
         if (said.has(key)) continue;
         said.add(key);
-        const name = (el: Element) => displayTag(el, project) || getSymbol(el.symbol)?.name || el.symbol;
+        const name = (el: Element) => (displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol);
         out.push({ level: "info", message: `Sheet ${page.number}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
       }
     }
@@ -628,15 +628,17 @@ export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?
     for (const point of plant.points ?? []) {
       if (!needsChannel(point)) continue;
       if (!point.channel) {
-        if (hasController) out.push({ level: "warning", message: `${tagOf(plant)} ${point.name} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
+        if (hasController) out.push({ level: "warning", message: `${pointName(project, plant, point)} goes to a channel and has none`, ids: [], design: { plant: plant.id, point: point.name } });
         continue;
       }
       const w = wiringOf(project, plant, point, nets, oneHop);
-      const on = `${tagOf(project.plant.find((p) => p.id === point.channel!.module) ?? { tag: "", prefix: "A" })} ${point.channel.point}`;
+      const mod = project.plant.find((p) => p.id === point.channel!.module);
+      const ch = mod?.points?.find((q) => q.name === point.channel!.point);
+      const on = mod && ch ? pointName(project, mod, ch) : `${tagOf(mod ?? { tag: "", prefix: "A" })}:${point.channel.point}`;
       if (w.kind === "review") {
         out.push({
           level: "warning",
-          message: `${tagOf(plant)} ${point.name} isn't wired straight to its channel ${on}: check the drawing, then confirm by hand`,
+          message: `${pointName(project, plant, point)} isn't wired straight to its channel ${on}: check the drawing, then confirm by hand`,
           ids: viewsOf(project, plant.id).map((v) => v.el.id),
           design: { plant: plant.id, point: point.name },
           confirm: { plant: plant.id, point: point.name },
@@ -674,7 +676,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?
     if (pg.ga || pg.spare) continue;
     for (const el of pg.elements) {
       if (el.zone !== "external" || NOT_EQUIPMENT.has(el.symbol) || benchOf(el) !== "draft") continue;
-      out.push({ level: "info", message: `Sheet ${pg.number}: ${displayTag(el, project) || el.symbol} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });
+      out.push({ level: "info", message: `Sheet ${pg.number}: ${elementName(project, el)} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });
     }
   }
   return out;

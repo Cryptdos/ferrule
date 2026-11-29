@@ -22,8 +22,8 @@
  */
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds } from "./model";
-import { contactPins, isAnalogueForm, plantCommons, pointRef, signalPins } from "./points";
-import { pointLabel, viewsOf } from "./modules";
+import { contactPins, isAnalogueForm, plantCommons, pointName, pointRef, signalPins } from "./points";
+import { viewsOf } from "./modules";
 import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
 import { netJoins } from "./conductors";
@@ -325,7 +325,7 @@ export function compile(project: Project): Circuit {
     const common = commons[0] ? pn(commons[0]) : undefined;
     for (const pt of item.points ?? []) {
       const key = pointRef(item.id, pt.name);
-      const said = pointLabel(project, item, pt, views);
+      const said = pointName(project, item, pt, views);
       names.set(key, said);
       points.set(key, { form: pt.form, plant: item.id, name: pt.name });
       if (isAnalogueForm(pt.form) || pt.form === "comms" || pt.form === "none") continue;

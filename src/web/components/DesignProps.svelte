@@ -24,8 +24,8 @@
     type PointDesign,
   } from "../../core/design";
   import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, SIGNAL_SUGGESTIONS, type PointForm } from "../../core/model";
-  import { deletePlant, plantLabel, updatePlant } from "../../core/ops";
-  import { describeExpectation, isOutputForm, pointRef, things } from "../../core/points";
+  import { deletePlant, plantLabel, setExpectation, updatePlant } from "../../core/ops";
+  import { isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { updatePoint } from "../../core/ops";
   import Conditions from "./Conditions.svelte";
   import type { Editor } from "../editor.svelte";
@@ -34,6 +34,7 @@
   import { MAX_CONDITIONS, interlockStatus } from "../../core/interlocks";
   import ChannelSelect from "./ChannelSelect.svelte";
   import PointTerminals from "./PointTerminals.svelte";
+  import ExpectationCard from "./ExpectationCard.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
   let { editor }: { editor: Editor } = $props();
@@ -54,7 +55,7 @@
   const tablePoints = $derived(
     editor.project.plant
       .filter((p) => !p.module)
-      .flatMap((p) => (p.points ?? []).filter((q) => interlockable(q.form)).map((q) => ({ ref: `plant:${p.id}:${q.name}`, name: `${plantLabel(p)} ${q.name}` }))),
+      .flatMap((p) => (p.points ?? []).filter((q) => interlockable(q.form)).map((q) => ({ ref: `plant:${p.id}:${q.name}`, name: pointName(editor.project, p, q) }))),
   );
   /** Whether each of this plant's interlocks is proved (Check logic's search, kept short). */
   const ilStatus = $derived(plant?.interlocks?.length ? interlockStatus(editor.project, editor.proofs, plant.interlocks.map((x) => x.id)) : new Map());
@@ -62,6 +63,22 @@
   function prove() {
     if (plant) void editor.proveInterlocks(plant.interlocks?.map((x) => x.id));
   }
+  /** What a should can name, and what a never can: the panel's inputs, and everything that's on or off. */
+  const inputs = $derived(list.filter((t) => t.form && isInputForm(t.form)));
+  /** An input can be expected on when something holds; anything else on or off can be in a never. */
+  const canExpect = (q: { name: string }) => !!plant && list.some((t) => t.ref === pointRef(plant.id, q.name));
+  /** An expectation about this point (v0.6 E16): an input's should be on when…, or a never naming it. */
+  function newExpectation(name: string) {
+    if (!plant) return;
+    const ref = pointRef(plant.id, name);
+    const other = list.find((t) => t.ref !== ref && !t.form) ?? list.find((t) => t.ref !== ref);
+    if (!other) return;
+    const input = inputs.some((t) => t.ref === ref);
+    editor.apply((p) =>
+      setExpectation(p, input ? { kind: "should", point: ref, when: [{ ref: other.ref, on: true }] } : { kind: "never", when: [{ ref, on: true }, { ref: other.ref, on: true }], join: "and" }),
+    );
+  }
+
   /** An interlock on the picked point (A69): it's about that point, so it lives there. */
   function newInterlock() {
     if (!plant || !point) return;
@@ -194,7 +211,8 @@
       {/if}
       <div class="section">Interlocks and expectations</div>
       {@const mine = (plant.interlocks ?? []).filter((il) => il.point === pt.name)}
-      {@const exps = editor.project.expectations.filter((x) => x.point === pointRef(plant.id, pt.name) && !x.interlock)}
+      <!-- Its expectations, edited here (v0.6 E16): one about this input, or a never that names it; an interlock's own are its. -->
+      {@const exps = editor.project.expectations.filter((x) => !x.interlock && (x.point === pointRef(plant.id, pt.name) || (x.kind === "never" && x.when.some((c) => c.ref === pointRef(plant.id, pt.name)))))}
       {#each mine as il (il.id)}
         {@const st = ilStatus.get(il.id)}
         <div class="interlock">
@@ -235,7 +253,7 @@
           </div>
         </div>
       {/each}
-      {#each exps as x (x.id)}<div class="hint">{describeExpectation(editor.project, x, list)}</div>{/each}
+      {#each exps as x (x.id)}<ExpectationCard {editor} e={x} {list} {inputs} compact />{/each}
       {#if !mine.length && !exps.length}<p class="hint">None on this point.</p>{/if}
       {#if editor.proving}
         <div class="proving">Proving {editor.proving.done + 1} of {editor.proving.total}… <button onclick={() => editor.cancelProving()}>Cancel</button></div>
@@ -246,7 +264,10 @@
         {#if interlockable(pt.form) && tablePoints.length > 1}
           <button onclick={newInterlock} title="This point is never on while a condition holds: a hardwired interlock, proved in Simulate">+ Interlock</button>
         {/if}
-        <button onclick={() => (editor.open.expectations = true)} title="What the drawing should do, in plain words">Expectations…</button>
+        {#if canExpect(pt)}
+          <button onclick={() => newExpectation(pt.name)} title={isInputForm(pt.form) ? "This input should be on (or off) when a condition holds: green or red in Simulate" : "This point is never on while something else is: checked in Simulate and by Check logic"}>+ Expectation</button>
+        {/if}
+        <button onclick={() => (editor.open.expectations = true)} title="The whole panel's expectations, in plain words">Expectations…</button>
       </div>
       <div class="actions end"><button class="danger" onclick={removePoint}>Delete point</button></div>
     {:else if plant}

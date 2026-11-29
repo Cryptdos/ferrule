@@ -9,6 +9,7 @@
  */
 import { newId, type Condition, type Element, type Expectation, type Interlock, type IoPoint, type PlantItem, type Project, type Segment } from "./model";
 import { type Circuit, compile, initialState, search, type SimState } from "./sim";
+import { pointName } from "./points";
 
 /** The point's ref, as conditions name it. */
 const ref = (plant: PlantItem, point: string) => `plant:${plant.id}:${point}`;
@@ -54,16 +55,19 @@ export function syncInterlocks(project: Project): void {
   project.expectations = out;
 }
 
-/** "P1 enable never on while PU1 fault on". */
+/** "Pump Enable (P1) never on while Pump Fault (PU1) on" (v0.6 E15: description, point, tag). */
 export function describeInterlock(project: Project, plant: PlantItem, il: Interlock): string {
-  const tag = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
+  const said = (p: PlantItem, point: string) => {
+    const pt = p.points?.find((q) => q.name === point);
+    return pt ? pointName(project, p, pt) : `${p.tag || `${p.prefix || "U"}?`} ${point}`;
+  };
   const name = (c: Condition) => {
     const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
     const other = m && project.plant.find((p) => p.id === m[1]);
-    const what = other ? `${tag(other)} ${m![2]}` : "(missing)";
+    const what = other ? said(other, m![2]!) : "(missing)";
     return c.on ? what : `${what} off`;
   };
-  return `${tag(plant)} ${il.point} never on while ${il.when.map(name).join(il.join === "and" ? " and " : " or ")}`;
+  return `${said(plant, il.point)} never on while ${il.when.map(name).join(il.join === "and" ? " and " : " or ")}`;
 }
 
 export type Proved =
@@ -92,7 +96,7 @@ function pointDrawn(project: Project, c: string): string | undefined {
   const shown = project.pages.some((pg) =>
     pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id && point.pins.some((t) => String(e.params.show ?? "").split(",").includes(t))),
   );
-  return shown ? undefined : `${plant.tag || `${plant.prefix || "U"}?`} ${point.name}`;
+  return shown ? undefined : pointName(project, plant, point);
 }
 
 /** Params that only say how a part is drawn or described: changing one doesn't change the circuit. */

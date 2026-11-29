@@ -40,7 +40,7 @@
     <div class="row">
       <select value={c.ref} onchange={(e) => set(i, { ref: e.currentTarget.value })}>
         {#if !thing(c.ref)}<option value={c.ref}>(missing)</option>{/if}
-        {#each options as t (t.ref)}<option value={t.ref}>{t.name}{t.page ? ` (sh ${t.page})` : ""}</option>{/each}
+        {#each options as t (t.ref)}<option value={t.ref}>{t.name}</option>{/each}
       </select>
       <select class="state" value={c.on ? "1" : "0"} onchange={(e) => set(i, { on: e.currentTarget.value === "1" })}>
         <option value="1">{thing(c.ref)?.onWord ?? "on"}</option>
