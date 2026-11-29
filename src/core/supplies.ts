@@ -14,7 +14,7 @@
  * between +V and -V of a ±15 V one.
  */
 import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
-import { roleFeeds, systemOf } from "./model";
+import { roleFeeds, systemOf, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles } from "./symbols";
 import { netJoins } from "./conductors";
 import { givesOf, takesList } from "./devices";
@@ -230,6 +230,24 @@ function onEnds(project: Project, r: Reach): (node: string) => On[] {
     byRoot.set(root, have);
   }
   return (node) => byRoot.get(r.uf.find(node)) ?? [];
+}
+
+/**
+ * A field core's band (v0.6 E43, from E29's): low voltage where its conductor
+ * reaches a low-voltage supply's conductor, every switch closed, loads
+ * cutting, or the output of a transformer or plant power output whose device
+ * gives a low voltage; otherwise extra-low, a core on no supply (a 0–10 V
+ * signal) included.
+ */
+export function conductorBand(project: Project, c = compile(project)): (conductor: string) => "lv" | "elv" {
+  const r = reach(project, c);
+  const at = onEnds(project, r);
+  const lvSources = r.supplies.filter((s) => s.gives && !s.picked && voltageBand({ voltage: s.gives.v, system: s.gives.ac ? "1ph" : "dc" }) === "lv");
+  return (conductor) => {
+    if (at(conductor).some((o) => voltageBand(o.supply) === "lv")) return "lv";
+    const root = r.uf.find(conductor);
+    return lvSources.some((s) => s.phases.has(root) || s.rets.has(root)) ? "lv" : "elv";
+  };
 }
 
 /**

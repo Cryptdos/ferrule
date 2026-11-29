@@ -281,9 +281,10 @@ describe("8b2: controller map, schedules, GA, library models, checks", () => {
     expect(io.find((r) => r.point === "DI2")!.wiredTo).toBe("");
     const do5 = io.find((r) => r.point.startsWith("DO5"))!;
     expect(do5.point).toBe("DO5 (2-10)");
-    expect(do5.wiredTo).toBe("via link 2-10 → 1-41");
+    // Link ends are drafting (v0.6 E44): followed, and the far one is wired to nothing yet.
+    expect(do5.wiredTo).toBe("");
     const plant = plantPointsSchedule(p);
-    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", form: "Volt-free contact", pins: "C, NO", wiredTo: "A1-23:DI1" }]);
+    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", form: "Volt-free contact", pins: "C, NO", wiredTo: "C → A1-23:DI1 · NO → A1-23:DI1" }]);
   });
 
   test("on the GA a controller is one item: its modules side by side on a rail, sized by type or model", () => {

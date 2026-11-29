@@ -6,13 +6,14 @@ import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./mode
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts } from "./tags";
-import { address, partnerOf } from "./xref";
+import { address } from "./xref";
 import { gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { isBar } from "./symbols";
-import { blockWays, isFieldWire } from "./wires";
+import { blockWays, earthConductors, isFieldWire } from "./wires";
 import { supplyOf } from "./conductors";
+import { conductorBand } from "./supplies";
 
 export interface TerminalRow {
   strip: string;
@@ -23,14 +24,48 @@ export interface TerminalRow {
   external: string;
 }
 
-export interface CableRow {
+/** A core of a field cable (v0.6 E43): its number (E for earth), the plant's terminal, where it lands in the panel, its wire. */
+export interface CableCore {
+  core: string;
+  plantTerminal: string;
+  panelEnd: string;
+  wire: string;
+}
+
+/** A field cable (v0.6 E43): one per band a field device's cores are in, with its cores. */
+export interface FieldCable {
   plant: string;
   description: string;
-  plantTerminal: string;
-  wire: string;
-  panelTerminal: string;
-  where: string;
+  /** *Low voltage* or *Extra-low voltage*. */
+  cable: string;
+  cores: CableCore[];
 }
+
+/** A field cable's rows for a CSV: one a core, the cable's columns on each. */
+export interface CableCsvRow {
+  plant: string;
+  description: string;
+  cable: string;
+  cores: number;
+  core: string;
+  plantTerminal: string;
+  panelEnd: string;
+  wire: string;
+}
+
+export const CABLE_COLS: [keyof CableCsvRow, string][] = [
+  ["plant", "Plant"],
+  ["description", "Description"],
+  ["cable", "Cable"],
+  ["cores", "Cores"],
+  ["core", "Core"],
+  ["plantTerminal", "Plant terminal"],
+  ["panelEnd", "Panel end"],
+  ["wire", "Wire"],
+];
+
+export const cableCsvRows = (cables: FieldCable[]): CableCsvRow[] =>
+  cables.flatMap((c) => c.cores.map((k) => ({ plant: c.plant, description: c.description, cable: c.cable, cores: c.cores.length, ...k })));
 
 function endName(project: Project, el: Element | undefined, term: string): string {
   if (!el) return "?";
@@ -83,68 +118,76 @@ export function terminalSchedule(project: Project): TerminalRow[] {
   return rows.sort((a, b) => natural(a.strip, b.strip) || natural(a.terminal, b.terminal));
 }
 
-export function cableSchedule(project: Project): CableRow[] {
-  const rows: CableRow[] = [];
-  for (const page of project.pages) {
-    const byId = new Map(page.elements.map((e) => [e.id, e]));
-    for (const el of page.elements) {
-      if (el.symbol !== "plant-view") continue;
-      const item = project.plant.find((p) => p.id === el.params.plant);
-      for (const seg of page.segments) {
-        const mine = seg.from[0] === el.id ? seg.from : seg.to[0] === el.id ? seg.to : null;
-        if (!mine) continue;
-        const other = mine === seg.from ? seg.to : seg.from;
-        rows.push({
-          plant: item?.tag ?? "?",
-          description: item?.description ?? "",
-          plantTerminal: mine[1],
-          wire: wireNumber(project, seg),
-          panelTerminal: endName(project, byId.get(other[0]), other[1]),
-          where: address(page as Page, el.pos),
-        });
-      }
-    }
-  }
-  return rows.sort((a, b) => natural(a.plant, b.plant) || natural(a.plantTerminal, b.plantTerminal));
-}
-
-export interface CoreRow {
-  plant: string;
-  description: string;
-  /** How many cores it needs: its wired terminals, earth included. */
-  cores: number;
-  terminals: string;
-}
-
 /**
- * Cores per field device (v0.4.x T18): one row per plant item drawn with
- * wires on its terminals (not a controller's module, not plant in the
- * panel), counting each of its terminals with a wire on it once, earth
- * included, over all its views.
+ * Field cables (v0.6 E43): one row a cable, field plant only (not plant in
+ * the panel, not a controller's module), with its cores under it. A device's
+ * cores are split by band (E29): low-voltage cores in one cable, extra-low in
+ * another, as they're kept apart in practice; a core on no supply (a 0–10 V
+ * signal) is extra-low. Earth goes with the low-voltage cable, or with the
+ * only cable when there's one. A core is a terminal of the device with a wire
+ * on it, listed once however many wires make it up; its panel end is its real
+ * end, followed through link ends: the terminal it lands on, else what it's
+ * wired to.
  */
-export function coresPerDevice(project: Project): CoreRow[] {
-  const wired = new Map<string, Set<string>>();
-  for (const page of project.pages) {
-    const byId = new Map(page.elements.map((e) => [e.id, e]));
-    for (const seg of page.segments) {
-      for (const [id, t] of [seg.from, seg.to]) {
-        const el = byId.get(id);
-        if (el?.symbol !== "plant-view") continue;
-        const plant = String(el.params.plant);
-        wired.set(plant, (wired.get(plant) ?? new Set()).add(t));
-      }
+export function cableSchedule(project: Project): FieldCable[] {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }] as const)));
+  const earth = earthConductors(project);
+  const band = conductorBand(project);
+  const out: FieldCable[] = [];
+  const field = project.plant.filter((p) => !p.module && !p.inPanel && !controllerOfModule(project, p));
+  const sorted = [...field].sort((a, b) => natural(tagOf(a), tagOf(b)));
+  for (const item of sorted) {
+    const own = new Set(viewsOf(project, item.id).map((v) => v.el.id));
+    // Each wired terminal and the conductors on it.
+    const byPin = new Map<string, string[]>();
+    for (const c of project.conductors)
+      for (const [id, t] of c.terminals) if (own.has(id) && !(byPin.get(t) ?? []).includes(c.id)) byPin.set(t, [...(byPin.get(t) ?? []), c.id]);
+    if (!byPin.size) continue;
+    const byOrder = (a: string, b: string) => (item.terminals.indexOf(a) + 1 || 1e9) - (item.terminals.indexOf(b) + 1 || 1e9) || natural(a, b);
+    const pins = [...byPin.keys()].sort(byOrder);
+    // A core whose every end is another field device's terminal is a cable between the two, listed once, under the first by tag.
+    const fieldIds = new Set(field.map((f) => f.id));
+    const toDevice = new Map<string, PlantItem>();
+    for (const pin of pins) {
+      const ends = byPin.get(pin)!.flatMap((c) => conductorEnds(project, els, own, c));
+      const other = ends.length && ends.every((x) => x.plant && fieldIds.has(x.plant)) ? project.plant.find((p) => p.id === ends[0]!.plant) : undefined;
+      if (other) toDevice.set(pin, other);
     }
+    const earthRole = new Set((item.points ?? []).flatMap((q) => q.pins.filter((t) => q.roles?.[t] === "earth")));
+    const isEarth = (pin: string) => earthRole.has(pin) || byPin.get(pin)!.some((c) => earth.has(c));
+    const core = (pin: string, n: string): CableCore => {
+      const conds = byPin.get(pin)!;
+      const ends = conds.flatMap((c) => conductorEnds(project, els, own, c));
+      // The terminal it lands on in the panel, where there is one.
+      const strip = ends.filter((x) => x.terminal);
+      return {
+        core: n,
+        plantTerminal: pin,
+        panelEnd: [...new Set((strip.length ? strip : ends).map((x) => x.name))].join(", "),
+        wire: [...new Set(conds.map((c) => project.conductors.find((x) => x.id === c)?.number ?? "").filter(Boolean))].join(", "),
+      };
+    };
+    // A set of cores, split by band (E29): low voltage, then extra-low; earth with the low-voltage one, or the only one.
+    const cables = (group: string[], to: string) => {
+      if (!group.length) return;
+      const lv = group.filter((p) => !isEarth(p) && byPin.get(p)!.some((c) => band(c) === "lv"));
+      const elv = group.filter((p) => !isEarth(p) && !lv.includes(p));
+      const earths = group.filter(isEarth);
+      const cable = (name: string, list: string[]): FieldCable => {
+        let i = 0;
+        return { plant: tagOf(item), description: item.description, cable: `${name}${to}`, cores: list.map((p) => core(p, earths.includes(p) ? "E" : String(++i))) };
+      };
+      if (lv.length || !elv.length) out.push(cable("Low voltage", [...lv, ...earths]));
+      if (elv.length) out.push(cable("Extra-low voltage", lv.length ? elv : [...elv, ...earths]));
+    };
+    cables(pins.filter((p) => !toDevice.has(p)).sort(byOrder), "");
+    const others = [...new Set(toDevice.values())].sort((a, b) => sorted.indexOf(a) - sorted.indexOf(b));
+    for (const o of others) if (sorted.indexOf(item) < sorted.indexOf(o)) cables(pins.filter((p) => toDevice.get(p) === o), `, to ${tagOf(o)}`);
   }
-  const rows: CoreRow[] = [];
-  for (const item of project.plant) {
-    const pins = wired.get(item.id);
-    if (!pins?.size || item.module || item.inPanel) continue;
-    // In the device's own pin order.
-    const terms = [...pins].sort((a, b) => (item.terminals.indexOf(a) + 1 || 1e9) - (item.terminals.indexOf(b) + 1 || 1e9) || natural(a, b));
-    rows.push({ plant: item.tag || `${item.prefix || "U"}?`, description: item.description, cores: terms.length, terminals: terms.join(" ") });
-  }
-  return rows.sort((a, b) => natural(a.plant, b.plant));
+  return out;
 }
+
+const tagOf = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
 
 export interface MarkerRow {
   /** What the marker says. */
@@ -342,52 +385,68 @@ export interface PlantPointRow {
   wiredTo: string;
 }
 
+/** One end of a conductor, as the schedules name it; `terminal` when it's a terminal strip's. */
+interface End {
+  name: string;
+  terminal?: boolean;
+  /** A plant view's: its plant item's id. */
+  plant?: string;
+}
+
 /**
- * What a point's pins are wired to, by conductor: other devices' points
- * (with where they're drawn), link ends (where they go), terminals and
- * parts. Its own device's pins are left out.
+ * Where a conductor ends, other than on `own` (v0.6 E43, E44): other devices'
+ * points (with where they're drawn), terminals, blocks and rails, and parts.
+ * What the wiring does, not how it's drawn: link ends and tees are left out,
+ * the conductor carrying on through them.
  */
-export function wiredTo(project: Project, item: PlantItem, point: IoPoint): string {
-  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }])));
-  const own = new Set(viewsOf(project, item.id).map((v) => v.el.id));
-  const out: string[] = [];
-  const seen = new Set<string>();
-  const push = (s: string) => {
-    if (!seen.has(s)) {
-      seen.add(s);
-      out.push(s);
-    }
-  };
-  // A common shared with other channels is theirs too: what it's wired to is said by the point's own pins.
-  const own_ = point.pins.filter((t) => !(item.points ?? []).some((q) => q !== point && q.pins.includes(t)));
-  for (const pin of own_.length ? own_ : point.pins) {
-    const conds = project.conductors.filter((c) => c.terminals.some(([id, t]) => own.has(id) && t === pin));
-    for (const c of conds) {
-      for (const [id, t] of c.terminals) {
-        if (own.has(id)) continue;
-        const x = els.get(id);
-        if (!x) continue;
-        const { e, pg } = x;
-        if (e.symbol === "junction") continue;
-        if (e.symbol === "plant-view") {
-          const other = project.plant.find((p) => p.id === e.params.plant);
-          const pt = other?.points?.find((q) => q.pins.includes(t));
-          const where = address(pg, e.pos);
-          push(other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${t} (${where})`);
-        } else if (e.symbol === "link") {
-          const partner = partnerOf(project, e);
-          push(`via link ${address(pg, e.pos)}${partner ? ` → ${address(partner.page, partner.el.pos)}` : ""}`);
-        } else if (e.symbol === "terminal") {
-          push(`${e.params.strip ?? "X1"}:${displayTag(e, project)}`);
-        } else if (isBar(e)) {
-          push(elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar"));
-        } else {
-          push(`${displayTag(e, project) || e.symbol}:${t}`);
-        }
-      }
-    }
+function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page }>, own: Set<string>, conductor: string): End[] {
+  const c = project.conductors.find((x) => x.id === conductor);
+  const out: End[] = [];
+  for (const [id, t] of c?.terminals ?? []) {
+    if (own.has(id)) continue;
+    const x = els.get(id);
+    if (!x) continue;
+    const { e, pg } = x;
+    if (e.symbol === "junction" || e.symbol === "link") continue;
+    if (e.symbol === "plant-view") {
+      const other = project.plant.find((p) => p.id === e.params.plant);
+      const pt = other?.points?.find((q) => q.pins.includes(t));
+      const where = address(pg, e.pos);
+      out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${t}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
+    } else if (e.symbol === "earth") out.push({ name: "Earth" });
+    else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
+    else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });
+    else out.push({ name: `${displayTag(e, project) || e.symbol}:${t}` });
   }
-  return out.join(", ");
+  return out;
+}
+
+/**
+ * What each of a point's pins is wired to, by conductor. Its own device's
+ * pins are left out, and a common shared with other points is theirs too:
+ * what it's wired to is said by the point's own pins.
+ */
+function pinEnds(project: Project, item: PlantItem, point: IoPoint): { pin: string; ends: string[] }[] {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }] as const)));
+  const own = new Set(viewsOf(project, item.id).map((v) => v.el.id));
+  const mine = point.pins.filter((t) => !(item.points ?? []).some((q) => q !== point && q.pins.includes(t)));
+  return (mine.length ? mine : point.pins).map((pin) => {
+    const conds = project.conductors.filter((c) => c.terminals.some(([id, t]) => own.has(id) && t === pin));
+    return { pin, ends: [...new Set(conds.flatMap((c) => conductorEnds(project, els, own, c.id).map((x) => x.name)))] };
+  });
+}
+
+/** What a point is wired to, as one list (IO points, SC-6): *A1-23:DI1, X1:4*. */
+export function wiredTo(project: Project, item: PlantItem, point: IoPoint): string {
+  return [...new Set(pinEnds(project, item, point).flatMap((x) => x.ends))].join(", ");
+}
+
+/** What each terminal of a point is wired to (Plant points, v0.6 E44): *C → CCT 4 · NC → K2-7:A1*. */
+export function wiredByTerminal(project: Project, item: PlantItem, point: IoPoint): string {
+  return pinEnds(project, item, point)
+    .filter((x) => x.ends.length)
+    .map((x) => `${printedPin(x.pin, point.name)} → ${x.ends.join(", ")}`)
+    .join(" · ");
 }
 
 const pinsText = (item: PlantItem, p: IoPoint) => p.pins.map((t) => printedPin(t, p.name)).join(", ");
@@ -429,7 +488,7 @@ export function plantPointsSchedule(project: Project): PlantPointRow[] {
         point: p.name,
         form: formLabel(p.form),
         pins: pinsText(item, p),
-        wiredTo: wiredTo(project, item, p),
+        wiredTo: wiredByTerminal(project, item, p),
       });
     }
   }

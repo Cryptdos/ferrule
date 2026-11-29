@@ -1,16 +1,21 @@
+<script lang="ts" module>
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom";
+</script>
+
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { billOfMaterials, cableSchedule, coresPerDevice, groupMarkers, ioSchedule, plantPointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, groupMarkers, ioSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** The tab is the caller's (v0.6 E45): Design's *Points schedule* opens it on Points. */
+  let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
 
-  let tab: "terminals" | "cables" | "markers" | "io" | "plant" | "bom" = $state(untrack(() => (editor.mode === "ga" ? "bom" : "terminals")));
   const bom = $derived(billOfMaterials(editor.project));
   const terms = $derived(terminalSchedule(editor.project));
+  /** Field cables, one row a cable with its cores under it (v0.6 E43). */
   const cables = $derived(cableSchedule(editor.project));
-  const cores = $derived(coresPerDevice(editor.project));
+  /** Design's points, by system (v0.6 E45): what *Export points schedule* downloaded straight away. */
+  const points = $derived(pointsSchedule(editor.project));
   const markers = $derived(wireMarkers(editor.project));
   /** Markers grouped into text and count, for ordering (v0.4.x M10); it opens grouped (v0.6 E33). */
   let grouped = $state(true);
@@ -33,8 +38,9 @@
 <Modal title="Schedules" {onclose} wide>
   <div class="tabs">
     <button class:active={tab === "terminals"} onclick={() => (tab = "terminals")}>Terminals ({terms.length})</button>
-    <button class:active={tab === "cables"} onclick={() => (tab = "cables")}>Field cables ({cables.length})</button>
+    <button class:active={tab === "cables"} onclick={() => (tab = "cables")} title="One row a cable, field plant only, with its cores under it">Field cables ({cables.length})</button>
     <button class:active={tab === "markers"} onclick={() => (tab = "markers")} title="Wire and core markers, one per wire end, for a marker supplier">Markers ({markers.length})</button>
+    <button class:active={tab === "points"} onclick={() => (tab = "points")} title="Design's points, by system, with their channel and how they're wired">Points ({points.length})</button>
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
     <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the GA sheets and the device table">Bill of materials ({bom.length})</button>
@@ -55,6 +61,8 @@
             ? download(`${base} markers grouped.csv`, toCsv(groups, [["text", "Marker"], ["count", "Count"], ["what", "What"]]))
             : download(`${base} markers.csv`, toCsv(markers, [["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["where", "Sheet-col"]]))}>Download CSV</button
       >
+    {:else if tab === "points"}
+      <button onclick={() => download(`${base} points schedule.csv`, toCsv(points, POINTS_COLS))}>Download CSV</button>
     {:else if tab === "io"}
       <button onclick={() => download(`${base} IO schedule.csv`, toCsv(io, IO_COLS))}>Download CSV</button>
     {:else if tab === "plant"}
@@ -68,18 +76,16 @@
           )}>Download CSV</button
       >
     {:else}
-      <button
-        onclick={() =>
-          download(
-            `${base} cables.csv`,
-            toCsv(cables, [["plant", "Plant"], ["description", "Description"], ["plantTerminal", "Plant terminal"], ["wire", "Wire"], ["panelTerminal", "Panel terminal"], ["where", "Sheet-col"]]),
-          )}>Download CSV</button
-      >
+      <button onclick={() => download(`${base} cables.csv`, toCsv(cableCsvRows(cables), CABLE_COLS))}>Download CSV</button>
     {/if}
   </div>
   <p class="hint">
     {#if tab === "markers"}
       Two markers on every wire: a panel wire's say the terminal it lands on (or its own number), a field core's say the terminal at the panel end and the device's tag at the field end. Press Renumber first.
+    {:else if tab === "cables"}
+      One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
+    {:else if tab === "points"}
+      Design's points, by system, unallocated ones too, with each one's channel and how it's wired.
     {:else if tab === "bom"}
       Counted from the GA sheets: devices by the device picked from the device table (or their generic size), terminals each, label plates, and DIN rail and trunking by length.
     {:else}
@@ -108,6 +114,17 @@
           {#each markers as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.where}</td></tr>{/each}
         </tbody>
       {/if}
+    </table>
+  {:else if tab === "points"}
+    <table>
+      <thead><tr>{#each POINTS_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
+      <tbody>
+        {#each points as r, i (i)}
+          <tr>{#each POINTS_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
+        {:else}
+          <tr><td colspan={POINTS_COLS.length} class="hint">No points in Design yet.</td></tr>
+        {/each}
+      </tbody>
     </table>
   {:else if tab === "io"}
     <table>
@@ -143,27 +160,23 @@
       </tbody>
     </table>
   {:else}
-    <table>
-      <thead><tr><th>Plant</th><th>Description</th><th>Plant terminal</th><th>Wire</th><th>Panel terminal</th><th>Sheet-col</th></tr></thead>
-      <tbody>
-        {#each cables as r, i (i)}
-          <tr><td>{r.plant}</td><td>{r.description}</td><td>{r.plantTerminal}</td><td>{r.wire}</td><td>{r.panelTerminal}</td><td>{r.where}</td></tr>
-        {/each}
-      </tbody>
-    </table>
-    <!-- How many cores each field device needs (v0.4.x T18). -->
-    <div class="tabs second">
-      <h3>Cores per device</h3>
-      <span class="grow"></span>
-      <button onclick={() => download(`${base} cores per device.csv`, toCsv(cores, [["plant", "Plant"], ["description", "Description"], ["cores", "Cores"], ["terminals", "Terminals"]]))}>Download CSV</button>
-    </div>
-    <table>
-      <thead><tr><th>Plant</th><th>Description</th><th>Cores</th><th>Terminals</th></tr></thead>
-      <tbody>
-        {#each cores as r, i (i)}
-          <tr><td>{r.plant}</td><td>{r.description}</td><td>{r.cores}</td><td>{r.terminals}</td></tr>
-        {/each}
-      </tbody>
+    <table class="cables">
+      <thead><tr><th>Plant</th><th>Description</th><th>Cable</th><th>Cores</th></tr></thead>
+      {#each cables as c, i (i)}
+        <tbody>
+          <tr class="cable"><td>{c.plant}</td><td>{c.description}</td><td>{c.cable}</td><td>{c.cores.length}</td></tr>
+          <tr class="sub"><td></td><td colspan="3">
+            <table>
+              <thead><tr><th>Core</th><th>Plant terminal</th><th>Panel end</th><th>Wire</th></tr></thead>
+              <tbody>
+                {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.plantTerminal}</td><td>{k.panelEnd}</td><td>{k.wire}</td></tr>{/each}
+              </tbody>
+            </table>
+          </td></tr>
+        </tbody>
+      {:else}
+        <tbody><tr><td colspan="4" class="hint">No field plant wired yet.</td></tr></tbody>
+      {/each}
     </table>
   {/if}
 </Modal>
@@ -177,13 +190,16 @@
   .grow {
     flex: 1;
   }
-  .second {
-    margin-top: 14px;
-    align-items: center;
+  .cables tr.cable td {
+    font-weight: 600;
+    border-bottom: none;
+    padding-top: 6px;
   }
-  .second h3 {
-    margin: 0;
-    font-size: 14px;
+  .cables tr.sub > td {
+    padding-bottom: 6px;
+  }
+  .cables tr.sub table {
+    font-size: 12px;
   }
   .check {
     display: flex;
