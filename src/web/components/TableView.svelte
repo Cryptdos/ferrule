@@ -179,14 +179,26 @@
     min-height: 0;
     background: #fff;
   }
+  /* Narrow, the bars wrap onto more rows rather than squeeze (after v0.6). */
   .bar,
   .bulk {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     padding: 6px 10px;
     border-bottom: 1px solid #e1e4e8;
     font-size: 13px;
+  }
+  .bar > *,
+  .bulk > * {
+    white-space: nowrap;
+  }
+  .bar input,
+  .bulk input:not([type="checkbox"]) {
+    min-width: 0;
+    flex: 1 1 8em;
+    max-width: 16em;
   }
   .bulk {
     background: #f8f9fa;
@@ -213,9 +225,11 @@
   td.lock {
     text-align: center;
   }
+  /* Never squeezed past reading: under this the table scrolls sideways instead. */
   table {
     border-collapse: collapse;
     width: 100%;
+    min-width: 560px;
     font-size: 13px;
   }
   th {

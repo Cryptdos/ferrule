@@ -301,18 +301,29 @@ export class Editor {
     if (!leaf || leaf.content.type !== "sheet") return;
     const target = this.tilePage(tileId);
     // The tile being left keeps the sheet it was showing.
-    this.tiles = setContent(this.tiles, this.activeTile, { type: "sheet", pageId: this.pageId });
+    this.tiles = this.syncedTiles();
     this.activeTile = tileId;
     this.selection = [];
     this.setPage(target);
   }
 
-  /** Split a tile: the new half, right of it or below it, shows the same sheet (or the active sheet, for a window). */
+  /**
+   * Split a tile: the new half, right of it or below it, shows the same sheet
+   * (or the active sheet, for a window). With no sheet in a tile (its last one
+   * replaced by a window), the new one is the sheet worked on.
+   */
   splitTile(tileId: string, dir: "row" | "col"): void {
     const leaf0 = findLeaf(this.tiles, tileId);
     const pageId = tileId === this.activeTile || leaf0?.content.type !== "sheet" ? this.pageId : this.tilePage(tileId);
     const leaf = sheetLeaf(pageId);
+    const noSheet = !this.hasSheetTile();
     this.tiles = splitLeaf(this.syncedTiles(), tileId, dir, leaf);
+    if (noSheet) this.activeTile = leaf.id;
+  }
+
+  /** Is a sheet in a tile? Not when a window has taken the last one's place. */
+  hasSheetTile(): boolean {
+    return leaves(this.tiles).some((l) => l.content.type === "sheet");
   }
 
   /** Close a tile. The last sheet tile stays. */
@@ -322,15 +333,30 @@ export class Editor {
     if (!leaf) return;
     const sheets = all.filter((l) => l.content.type === "sheet");
     if (leaf.content.type === "sheet" && sheets.length <= 1) return;
-    this.tiles = removeLeaf(this.syncedTiles(), tileId);
+    // The last tile, a window's: the sheet comes back in its place.
+    this.tiles = all.length > 1 ? removeLeaf(this.syncedTiles(), tileId) : sheetLeaf(this.pageId);
     // Closing a window's tile closes the window.
     if (leaf.content.type === "window") this.open[leaf.content.name] = false;
-    if (tileId === this.activeTile) {
-      const next = leaves(this.tiles).find((l) => l.content.type === "sheet")!;
-      this.activeTile = next.id;
-      this.selection = [];
-      this.setPage(next.content.type === "sheet" ? next.content.pageId : this.pageId);
+    this.keepActiveSheet();
+  }
+
+  /**
+   * The active tile is a sheet's whenever one is in a tile: after a tile is
+   * closed or a window takes a sheet's place, the first sheet tile is.
+   */
+  private keepActiveSheet(): void {
+    const all = leaves(this.tiles);
+    const at = all.find((l) => l.id === this.activeTile);
+    if (at?.content.type === "sheet") return;
+    const next = all.find((l) => l.content.type === "sheet");
+    if (!next) {
+      // No sheet in a tile: the window's tile stands for it until one is split off.
+      this.activeTile = all[0]!.id;
+      return;
     }
+    this.activeTile = next.id;
+    this.selection = [];
+    this.setPage(next.content.type === "sheet" ? next.content.pageId : this.pageId);
   }
 
   /** The tile a window is in, if it's docked. */
@@ -339,9 +365,10 @@ export class Editor {
   }
 
   /**
-   * Put a window in a tile (design-v0.3 §7): dropped close to an edge it
-   * splits that tile on that side (v0.5 A64: there's no dropping in the
-   * middle to replace what's there).
+   * Put a window in a tile (design-v0.3 §7): dropped on a side guide it
+   * splits that tile on that side; on the centre one it takes the tile's
+   * place (after v0.6, reversing v0.5 A64), a window there closing and a
+   * sheet there going, even the last: splitting the window's tile brings one back.
    */
   dockWindow(name: string, target: string, zone: DropZone): void {
     let tree = this.syncedTiles();
@@ -353,13 +380,22 @@ export class Editor {
     tree = dropOn(tree, target, zone, { kind: "leaf", id: tileId(), content: { type: "window", name } });
     this.tiles = tree;
     this.open[name] = true;
+    if (zone === "center" && at.content.type === "window") this.open[at.content.name] = false;
+    this.keepActiveSheet();
+  }
+
+  /** A window's ⌃ (after v0.6): into a tile, beside the sheet being worked on. */
+  dockBeside(name: string): void {
+    this.dockWindow(name, this.activeTile, "right");
   }
 
   /** Take a window out of its tile: it floats again. */
   undockWindow(tile: string): void {
     const leaf = findLeaf(this.tiles, tile);
     if (!leaf || leaf.content.type !== "window") return;
-    this.tiles = removeLeaf(this.syncedTiles(), tile);
+    // The last tile: the sheet comes back in its place.
+    this.tiles = leaves(this.tiles).length > 1 ? removeLeaf(this.syncedTiles(), tile) : sheetLeaf(this.pageId);
+    this.keepActiveSheet();
   }
 
   /** Replace the tree (after a divider drag, a drop…), keeping the active tile's sheet. */
@@ -367,8 +403,9 @@ export class Editor {
     this.tiles = tiles;
   }
 
-  /** The tree with the active tile's sheet written into it. */
+  /** The tree with the active tile's sheet written into it (not when a window has taken its place). */
   syncedTiles(): TileNode {
+    if (findLeaf(this.tiles, this.activeTile)?.content.type !== "sheet") return this.tiles;
     return setContent(this.tiles, this.activeTile, { type: "sheet", pageId: this.pageId });
   }
 

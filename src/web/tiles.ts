@@ -23,8 +23,8 @@ export interface TileSplit {
   b: TileNode;
 }
 export type TileNode = TileLeaf | TileSplit;
-/** Where something dropped on a tile goes: one of its edges (splitting it) or its middle (replacing it). */
-export type DropZone = "left" | "right" | "top" | "bottom";
+/** Where something dropped on a tile goes: one of its edges (splitting it) or its middle (replacing it, after v0.6). */
+export type DropZone = "left" | "right" | "top" | "bottom" | "center";
 
 let counter = 0;
 export const tileId = (): string => `t${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -59,8 +59,9 @@ export function splitLeaf(root: TileNode, id: string, dir: "row" | "col", leaf: 
   return replace(root, id, split);
 }
 
-/** Drop a leaf onto an edge of a tile: it splits the tile on that side. */
+/** Drop a leaf onto an edge of a tile: it splits the tile on that side; onto its middle, it takes the tile's place. */
 export function dropOn(root: TileNode, targetId: string, zone: DropZone, leaf: TileLeaf): TileNode {
+  if (zone === "center") return findLeaf(root, targetId) ? replace(root, targetId, leaf) : root;
   const dir = zone === "left" || zone === "right" ? "row" : "col";
   return splitLeaf(root, targetId, dir, leaf, zone === "left" || zone === "top");
 }
@@ -97,8 +98,9 @@ type Rect = { left: number; top: number; width: number; height: number };
 
 /**
  * The dock guides shown in a tile's middle while a window is dragged over it
- * (v0.6 E35): four squares left, right, above and below a centre mark, each
- * centred at (x, y). They're as big as a small tile allows, from 14 px to 32.
+ * (v0.6 E35): four squares left, right, above and below a centre square, each
+ * centred at (x, y). The centre one puts the window in the tile's place
+ * (after v0.6). They're as big as a small tile allows, from 14 px to 32.
  */
 export function dockTargets(rect: Rect): { zone: DropZone; x: number; y: number; size: number }[] {
   const size = Math.max(14, Math.min(32, Math.min(rect.width, rect.height) / 6));
@@ -110,6 +112,7 @@ export function dockTargets(rect: Rect): { zone: DropZone; x: number; y: number;
     { zone: "right", x: cx + d, y: cy, size },
     { zone: "top", x: cx, y: cy - d, size },
     { zone: "bottom", x: cx, y: cy + d, size },
+    { zone: "center", x: cx, y: cy, size },
   ];
 }
 
