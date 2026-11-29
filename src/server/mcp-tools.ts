@@ -854,8 +854,8 @@ export const TOOLS: Tool[] = [
             ...(n("efficiency") > 0 ? { efficiency: n("efficiency") } : {}),
             ...(n("poles") > 0 ? { poles: n("poles") } : {}),
             ...(n("ways") > 0 ? { ways: n("ways") } : {}),
-            ...(tk && typeof tk.v === "number" && (tk.kind === "ac" || tk.kind === "dc" || tk.kind === "both") ? { takes: { v: tk.v, kind: tk.kind } } : {}),
-            ...(gv && typeof gv.v === "number" && typeof gv.ac === "boolean" ? { gives: { v: gv.v, ac: gv.ac } } : {}),
+            ...(tk && typeof tk.v === "number" ? { takes: { v: tk.v, ...(tk.kind === "ac" || tk.kind === "dc" || tk.kind === "both" ? { kind: tk.kind } : {}) } } : {}),
+            ...(gv && typeof gv.v === "number" ? { gives: { v: gv.v, ...(typeof gv.ac === "boolean" ? { ac: gv.ac } : {}) } } : {}),
           });
         }
         if (a.set !== undefined) {

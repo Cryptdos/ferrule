@@ -98,7 +98,7 @@ export interface DeviceEntry {
   /** What it takes (v0.5 A38): a voltage, and AC, DC or either. */
   takes?: Takes;
   /** A supply's: what it gives, its rating (VA) and its efficiency (0 to 1). */
-  gives?: SupplyType;
+  gives?: Gives;
   ratingVa?: number;
   efficiency?: number;
   /** A relay's or contactor's poles (v0.5 A70): Check warns when its contacts use more. */
@@ -107,17 +107,30 @@ export interface DeviceEntry {
   ways?: number;
 }
 
-/** What a device takes (v0.5 A38): *24 V AC*, *24 V DC*, or *24 V AC or DC* (both). */
+/**
+ * What a device takes (v0.5 A38): *24 V AC*, *24 V DC*, or *24 V Either*
+ * (both). AC or DC starts with nothing picked (v0.6 E30): a voltage with
+ * none is kept, shown in amber, and left out of every check until it's picked.
+ */
 export interface Takes {
   v: number;
-  kind: "ac" | "dc" | "both";
+  kind?: "ac" | "dc" | "both";
 }
 
-/** The supplies a device can take, as supply types: both is two. */
+/** What a device gives (v0.6 E30): a voltage, and AC or DC, nothing picked to start with. */
+export interface Gives {
+  v: number;
+  ac?: boolean;
+}
+
+/** The supplies a device can take, as supply types: Either is two; nothing picked, none. */
 export function takesList(t: Takes | undefined): SupplyType[] {
-  if (!t) return [];
+  if (!t?.kind) return [];
   return t.kind === "both" ? [{ v: t.v, ac: true }, { v: t.v, ac: false }] : [{ v: t.v, ac: t.kind === "ac" }];
 }
+
+/** What a device gives, once AC or DC is picked (v0.6 E30): until then nothing is checked against it. */
+export const givesOf = (g: Gives | undefined): SupplyType | undefined => (g && g.ac !== undefined ? { v: g.v, ac: g.ac } : undefined);
 
 /** A device a project uses: a copy of the library entry's details (or the project's own). */
 export interface ProjectDevice {
@@ -137,7 +150,7 @@ export interface ProjectDevice {
   va?: number;
   /** What it takes, gives, its rating and efficiency, its poles (v0.5 A38, A70). */
   takes?: Takes;
-  gives?: SupplyType;
+  gives?: Gives;
   ratingVa?: number;
   efficiency?: number;
   poles?: number;
@@ -152,8 +165,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
   const g = o.gives as Record<string, unknown> | undefined;
   return {
     ...(pos(o.va) ? { va: o.va as number } : {}),
-    ...(t && typeof t === "object" && pos(t.v) && (t.kind === "ac" || t.kind === "dc" || t.kind === "both") ? { takes: { v: t.v as number, kind: t.kind } } : {}),
-    ...(g && typeof g === "object" && pos(g.v) && typeof g.ac === "boolean" ? { gives: { v: g.v as number, ac: g.ac } } : {}),
+    ...(t && typeof t === "object" && pos(t.v) ? { takes: { v: t.v as number, ...(t.kind === "ac" || t.kind === "dc" || t.kind === "both" ? { kind: t.kind } : {}) } } : {}),
+    ...(g && typeof g === "object" && pos(g.v) ? { gives: { v: g.v as number, ...(typeof g.ac === "boolean" ? { ac: g.ac } : {}) } } : {}),
     ...(pos(o.ratingVa) ? { ratingVa: o.ratingVa as number } : {}),
     ...(pos(o.efficiency) && (o.efficiency as number) <= 1 ? { efficiency: o.efficiency as number } : {}),
     ...(pos(o.poles) ? { poles: Math.min(24, Math.floor(o.poles as number)) } : {}),
@@ -249,5 +262,5 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
   };
 }
 
-/** "24 V AC", "24 V DC", "24 V AC or DC". */
-export const formatTakes = (t: Takes) => `${t.v} V ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}`;
+/** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
+export const formatTakes = (t: Takes) => `${t.v} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;

@@ -13,10 +13,11 @@
  * them: 230 V between a line and Neutral of a 400 V three-phase supply, 30 V
  * between +V and -V of a ±15 V one.
  */
-import type { ConductorRole, Element, PlantItem, Project, Supply, SupplyType } from "./model";
+import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
 import { roleFeeds, systemOf } from "./model";
-import { supplyRoles } from "./symbols";
-import { takesList } from "./devices";
+import { isBar, roleTerminal, supplyRoles } from "./symbols";
+import { netJoins } from "./conductors";
+import { givesOf, takesList } from "./devices";
 import { compile, type Circuit } from "./sim";
 
 /** The short list offered; any other can be typed. */
@@ -75,7 +76,7 @@ export function elementGives(project: Project, el: Element): SupplyType | undefi
     const s = pickedSupply(project, el);
     return s && s.voltage > 0 ? { v: s.voltage, ac: systemOf(s.system).ac } : undefined;
   }
-  if (el.symbol === "transformer") return deviceOf(project, el.device)?.gives;
+  if (el.symbol === "transformer") return givesOf(deviceOf(project, el.device)?.gives);
   return undefined;
 }
 
@@ -85,7 +86,7 @@ export function elementAccepts(project: Project, el: Element): SupplyType[] {
 }
 
 /** What a plant item's supply out gives: its device's (v0.5 A38). */
-export const plantGives = (project: Project, item: PlantItem | undefined): SupplyType | undefined => (item ? deviceOf(project, item.device)?.gives : undefined);
+export const plantGives = (project: Project, item: PlantItem | undefined): SupplyType | undefined => (item ? givesOf(deviceOf(project, item.device)?.gives) : undefined);
 
 /** What a plant item's supply in takes: its device's (v0.5 A38). */
 export const plantTakes = (project: Project, item: PlantItem | undefined): SupplyType[] => (item ? takesList(deviceOf(project, item.device)?.takes) : []);
@@ -162,12 +163,73 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
   if (m) {
     const item = project.plant.find((p) => p.id === m[1]);
     const pt = item?.points?.find((q) => q.name === m[2]);
-    if (!pt || (pt.form !== "supply-in" && pt.form !== "powered-in")) return null;
+    // A plant's power input (v0.6 E25, E30): a digital input's voltage is its Signal, compared by CK-57.
+    if (!pt || pt.form !== "supply-in") return null;
     return plantTakes(project, item);
   }
   const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
-  if (!el || !TAKERS.has(el.symbol)) return null;
+  if (!el || (!TAKERS.has(el.symbol) && el.symbol !== "transformer")) return null;
+  // A transformer's primary takes what its device says (v0.6 E30).
+  if (el.symbol === "transformer") return takesList(deviceOf(project, el.device)?.takes);
   return elementAccepts(project, el);
+}
+
+/** A conductor of a supply (v0.6 E29), as a check sees it: the supply, the conductor and its role. */
+interface On {
+  supply: Supply;
+  dist: Distribution;
+}
+
+/**
+ * The supply conductors on each wire (v0.6 E30): the blocks and rails that
+ * pick a conductor, and an Incoming supply's arrows by role. By conductor id.
+ */
+function conductorsOnWires(project: Project): Map<string, On[]> {
+  const out = new Map<string, On[]>();
+  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const add = (cond: string, d: Distribution | undefined) => {
+    const supply = d && project.supplies.find((x) => x.id === d.supply);
+    if (!d || !supply) return;
+    const list = out.get(cond) ?? [];
+    if (!list.some((x) => x.dist.id === d.id)) list.push({ supply, dist: d });
+    out.set(cond, list);
+  };
+  for (const c of project.conductors) {
+    for (const [id, t] of c.terminals) {
+      const el = byId.get(id);
+      if (!el) continue;
+      if (isBar(el) && typeof el.params.dist === "string") add(c.id, project.distributions.find((d) => d.id === el.params.dist));
+      const picked = pickedSupply(project, el);
+      if (picked) {
+        const role = supplyRoles(el).find((r) => roleTerminal(r) === t);
+        if (role) add(c.id, project.distributions.find((d) => d.supply === picked.id && d.role === role));
+      }
+    }
+  }
+  return out;
+}
+
+/** "Mains L", "Controls CCT". */
+const named = (o: On) => `${o.supply.name} ${o.dist.name}`;
+const feeds = (o: On) => roleFeeds(o.dist.role);
+/** A supply's first return conductor's role, by its system: Neutral, 0V or M; none for three phase without N. */
+const returnRole = (s: Supply): ConductorRole | undefined => systemOf(s.system).roles.find((r) => !roleFeeds(r));
+const givesOfSupply = (s: Supply): SupplyType => ({ v: s.voltage, ac: systemOf(s.system).ac });
+
+/**
+ * The supply conductors each end of each load reaches, every switch closed
+ * (v0.6 E30): by the circuit's components with every link made.
+ */
+function onEnds(project: Project, r: Reach): (node: string) => On[] {
+  const wires = conductorsOnWires(project);
+  const byRoot = new Map<string, On[]>();
+  for (const [cond, list] of wires) {
+    const root = r.uf.find(cond);
+    const have = byRoot.get(root) ?? [];
+    for (const o of list) if (!have.some((x) => x.dist.id === o.dist.id)) have.push(o);
+    byRoot.set(root, have);
+  }
+  return (node) => byRoot.get(r.uf.find(node)) ?? [];
 }
 
 /**
@@ -178,32 +240,159 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
 export function supplyChecks(project: Project, c = compile(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];
   const r = reach(project, c);
+  const at = onEnds(project, r);
   let unstated = 0;
   for (const l of c.loads) {
-    if (l.kind === "transformer" || l.kind === "dry") continue;
+    if (l.kind === "dry") continue;
     const takes = loadAccepts(project, l.el);
     if (takes === null) continue;
     const ends = [r.uf.find(l.a), r.uf.find(l.b)];
-    const from = r.supplies.filter((s) => ends.some((e) => s.phases.has(e)));
-    if (!from.length) continue;
+    const ona = at(l.a);
+    const onb = at(l.b);
+    // Fed from a supply's conductors (v0.6 E30): what's between them, every switch closed.
+    const bySupply = new Map<string, { s: Supply; a?: ConductorRole; b?: ConductorRole }>();
+    for (const o of ona) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), a: o.dist.role });
+    for (const o of onb) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role });
+    const fed = [...bySupply.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
+    // Or, on no supply's conductors at all, from a transformer or a power supply wired straight to it.
+    const from = ona.length || onb.length ? [] : r.supplies.filter((s) => s.el !== "rails" && ends.some((e) => s.phases.has(e)));
+    if (!fed.length && (ona.length || onb.length)) continue;
+    if (!fed.length && !from.length) continue;
     if (!takes.length) {
       unstated++;
       continue;
     }
+    const who = c.names.get(l.el) ?? l.el;
+    const ids = /^plant:/.test(l.el) ? [] : [l.el];
+    for (const x of fed) {
+      const gives = { v: voltageAcross(x.s, x.a!, x.b!), ac: systemOf(x.s.system).ac };
+      if (takes.some((t) => same(t, gives))) continue;
+      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${x.s.name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
+    }
     for (const s of from) {
-      // Across two of an Incoming supply's conductors: what's between them (v0.6 E29).
-      const ra = s.roles?.get(ends[0]!);
-      const rb = s.roles?.get(ends[1]!);
-      const gives = s.picked && s.gives && ra && rb && ra !== rb ? { v: voltageAcross(s.picked, ra, rb), ac: s.gives.ac } : s.gives;
-      if (!gives || takes.some((t) => same(t, gives))) continue;
-      const who = c.names.get(l.el) ?? l.el;
-      const ids = /^plant:/.test(l.el) ? [] : [l.el];
-      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
+      if (!s.gives || takes.some((t) => same(t, s.gives!))) continue;
+      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...s.gives, v: Math.round(s.gives.v) })}`, ids });
     }
   }
+  out.push(...sourceChecks(project, c, r, at));
+  out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
   if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  return out;
+}
+
+/**
+ * A source against what it feeds (v0.6 E30): a transformer's or a power
+ * supply's output, against each supply it reaches, every switch closed:
+ * *T1 gives 24 V AC; its output is wired to Mains, 230 V AC.* Only once its
+ * device says what it gives. An Incoming supply picks its supply: it needs none.
+ */
+function sourceChecks(project: Project, c: Circuit, r: Reach, at: (node: string) => On[]): SupplyFinding[] {
+  const out: SupplyFinding[] = [];
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  for (const s of c.supplies) {
+    const el = els.get(s.el);
+    const m = /^plant:([^:]+):(.+)$/.exec(s.el);
+    const item = m ? project.plant.find((p) => p.id === m[1]) : undefined;
+    const isSource = el?.symbol === "transformer" || !!item?.points?.some((q) => q.name === m![2] && q.form === "supply-out");
+    if (!isSource) continue;
+    const gives = el ? elementGives(project, el) : plantGives(project, item);
+    if (!gives) continue;
+    const ph = s.phases.flatMap(at);
+    const rt = s.ret.flatMap(at);
+    const seen = new Set<string>();
+    for (const o of ph) {
+      if (seen.has(o.supply.id)) continue;
+      seen.add(o.supply.id);
+      const back = rt.find((x) => x.supply.id === o.supply.id)?.dist.role ?? returnRole(o.supply);
+      const v = back && back !== o.dist.role ? voltageAcross(o.supply, o.dist.role, back) : o.supply.voltage;
+      const there = { v, ac: givesOfSupply(o.supply).ac };
+      if (same(gives, there)) continue;
+      const who = c.names.get(s.el) ?? s.el;
+      out.push({ level: "warning", message: `${who} gives ${formatSupply(gives)}; its output is wired to ${o.supply.name}, ${formatSupply({ ...there, v: Math.round(there.v) })}`, ids: el ? [el.id] : [] });
+    }
+  }
+  return out;
+}
+
+/**
+ * A return to another supply (v0.6 E30, on trial): a load with one end on a
+ * supply's feed and the other on a different supply's return, every switch
+ * closed: *K1 is fed from Controls CCT and returns to Mains N.* Returns
+ * bonded by a wire are one, so a bonded 0V says nothing. Simulate doesn't
+ * change: it still lights the load.
+ */
+function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string) => On[]): SupplyFinding[] {
+  const out: SupplyFinding[] = [];
+  for (const l of c.loads) {
+    if (l.kind === "dry") continue;
+    for (const [x, y] of [
+      [l.a, l.b],
+      [l.b, l.a],
+    ] as const) {
+      const feed = at(x).find(feeds);
+      if (!feed) continue;
+      const back = at(y);
+      // Its own supply's return there, bonded or not: nothing to say.
+      if (back.some((o) => o.supply.id === feed.supply.id)) continue;
+      const other = back.find((o) => !feeds(o));
+      if (!other) continue;
+      const who = c.names.get(l.el) ?? l.el;
+      out.push({ level: "warning", message: `${who} is fed from ${named(feed)} and returns to ${named(other)}`, ids: /^plant:/.test(l.el) ? [] : [l.el] });
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Supplies joined (v0.6 E30): a feed of one supply joined to any conductor
+ * of another by wires, terminals, blocks and rails, link ends, fuses or
+ * breakers: *Mains L is joined to Controls CCT*, an error. Two returns joined
+ * (0V to 0V, N to 0V) is bonding and says nothing. A join through a contact,
+ * button, selector or isolator is Simulate's, as a short.
+ */
+export function supplyJoins(project: Project): { message: string; conductors: string[] }[] {
+  const wires = conductorsOnWires(project);
+  const uf = new UF();
+  const condOf = new Map<string, string>();
+  for (const c of project.conductors) for (const [id, t] of c.terminals) condOf.set(`${id}\u0000${t}`, c.id);
+  const join = (a: string, b: string) => {
+    const ca = condOf.get(a);
+    const cb = condOf.get(b);
+    if (ca && cb) uf.union(ca, cb);
+  };
+  for (const j of netJoins(project)) join(`${j.a[0]}\u0000${j.a[1]}`, `${j.b[0]}\u0000${j.b[1]}`);
+  for (const pg of project.pages) {
+    for (const el of pg.elements) {
+      const fuse = el.symbol === "fuse";
+      const breaker = el.symbol === "isolator" && (el.params.function === "breaker" || el.params.function === "rcd");
+      if (!fuse && !breaker) continue;
+      const poles = typeof el.params.poles === "number" ? el.params.poles : fuse ? 1 : 3;
+      for (let i = 0; i < poles; i++) join(`${el.id}\u0000${2 * i + 1}`, `${el.id}\u0000${2 * i + 2}`);
+    }
+  }
+  const groups = new Map<string, { on: On[]; conductors: string[] }>();
+  for (const c of project.conductors) {
+    const root = uf.find(c.id);
+    const g = groups.get(root) ?? { on: [], conductors: [] };
+    g.conductors.push(c.id);
+    for (const o of wires.get(c.id) ?? []) if (!g.on.some((x) => x.dist.id === o.dist.id)) g.on.push(o);
+    groups.set(root, g);
+  }
+  const out: { message: string; conductors: string[] }[] = [];
+  for (const g of groups.values()) {
+    // Named from the higher voltage's side: *Mains L is joined to Controls CCT*.
+    const feed = g.on.filter(feeds).sort((a, b) => b.supply.voltage - a.supply.voltage)[0];
+    if (!feed) continue;
+    // Another supply's conductor, or another of this supply's (a line on Neutral is a short).
+    const other = g.on.find((o) => o.supply.id !== feed.supply.id) ?? g.on.find((o) => o !== feed);
+    if (!other) continue;
+    // The wires that make the join: those on both, else every wire of the joined group (a join through a fuse).
+    const both = g.conductors.filter((c) => (wires.get(c) ?? []).some((o) => o.dist.id === feed.dist.id) && (wires.get(c) ?? []).some((o) => o.dist.id === other.dist.id));
+    out.push({ message: `${named(feed)} is joined to ${named(other)}`, conductors: both.length ? both : g.conductors });
+  }
   return out;
 }
 

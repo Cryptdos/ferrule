@@ -253,7 +253,7 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     const k = p.pages[1]!.elements.find((e) => e.symbol === "coil")!;
     (p.devices ??= []).push({ id: "rly-ac", name: "Relay 24 V AC", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, library: false, takes: { v: 24, kind: "ac" } });
     k.device = "rly-ac";
-    const w = checkProject(p).filter((f) => /takes 24 V AC; it's fed from 24 V DC power supply unit 24V out \(PSU-01\), 24 V DC/.test(f.message));
+    const w = checkProject(p).filter((f) => /takes 24 V AC; it's fed from Controls, 24 V DC/.test(f.message));
     expect(w.map((f) => f.ids)).toEqual([[k.id]]);
   });
 

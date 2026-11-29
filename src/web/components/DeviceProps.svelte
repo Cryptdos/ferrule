@@ -8,7 +8,6 @@
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { deviceSays, type DeviceEntry, type ProjectDevice, type Takes } from "../../core/devices";
-  import type { SupplyType } from "../../core/model";
   import { removeProjectDevice, renameDevice, updateProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -61,12 +60,12 @@
   }
   const num = (v: string) => Number(v);
   const says = $derived(deviceSays(dev?.kind ?? ""));
-  /** What it takes: a value, with V AC, V DC or either beside it (v0.5 A38). */
+  /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
   function setTakes(v: number, kind: Takes["kind"]) {
-    save({ takes: v > 0 ? { v, kind } : undefined });
+    save({ takes: v > 0 ? { v, ...(kind ? { kind } : {}) } : undefined });
   }
-  function setGives(v: number, ac: boolean) {
-    save({ gives: v > 0 ? ({ v, ac } as SupplyType) : undefined });
+  function setGives(v: number, ac: boolean | undefined) {
+    save({ gives: v > 0 ? { v, ...(ac === undefined ? {} : { ac }) } : undefined });
   }
 
   async function toLibrary(d: ProjectDevice) {
@@ -149,27 +148,31 @@
       <div class="size" title="What supply it takes. Check warns when it's fed from a supply that gives something else">
         <span class="lbl">Takes</span>
         <span class="wh">
-          <input type="number" min="0" step="any" value={dev.takes?.v ?? ""} placeholder="–" onchange={(e) => setTakes(num(e.currentTarget.value), dev.takes?.kind ?? "dc")} />
-          <select value={dev.takes?.kind ?? "dc"} onchange={(e) => dev.takes && setTakes(dev.takes.v, e.currentTarget.value as Takes["kind"])}>
+          <input type="number" min="0" step="any" value={dev.takes?.v ?? ""} placeholder="–" onchange={(e) => setTakes(num(e.currentTarget.value), dev.takes?.kind)} />
+          <select value={dev.takes?.kind ?? ""} class:amber={!!dev.takes && !dev.takes.kind} aria-label="AC, DC or Either" onchange={(e) => dev.takes && setTakes(dev.takes.v, (e.currentTarget.value || undefined) as Takes["kind"])}>
+            <option value="">V –</option>
             <option value="ac">V AC</option>
             <option value="dc">V DC</option>
-            <option value="both">V AC or DC</option>
+            <option value="both">V Either</option>
           </select>
         </span>
       </div>
+      {#if dev.takes && !dev.takes.kind}<p class="amber-note">Pick AC, DC or Either: until then it isn't checked.</p>{/if}
       <label title="Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it">Draw (VA) <input type="number" min="0" step="0.1" value={dev.va ?? ""} placeholder="–" onchange={(e) => save({ va: num(e.currentTarget.value) || 0 })} /></label>
     {/if}
     {#if says.gives}
       <div class="size" title="What it supplies, for a transformer or a power supply: Check compares it with what its loads take">
         <span class="lbl">Gives (a supply)</span>
         <span class="wh">
-          <input type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => setGives(num(e.currentTarget.value), dev.gives?.ac ?? false)} />
-          <select value={dev.gives ? (dev.gives.ac ? "ac" : "dc") : "dc"} onchange={(e) => dev.gives && setGives(dev.gives.v, e.currentTarget.value === "ac")}>
+          <input type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => setGives(num(e.currentTarget.value), dev.gives?.ac)} />
+          <select value={dev.gives?.ac === undefined ? "" : dev.gives.ac ? "ac" : "dc"} class:amber={!!dev.gives && dev.gives.ac === undefined} aria-label="AC or DC" onchange={(e) => dev.gives && setGives(dev.gives.v, e.currentTarget.value ? e.currentTarget.value === "ac" : undefined)}>
+            <option value="">V –</option>
             <option value="ac">V AC</option>
             <option value="dc">V DC</option>
           </select>
         </span>
       </div>
+      {#if dev.gives && dev.gives.ac === undefined}<p class="amber-note">Pick AC or DC: until then it isn't checked.</p>{/if}
       {#if dev.gives}
         <div class="two">
           <label title="What it can supply; its load in Simulate turns red over this">Rating (VA) <input type="number" min="0" step="any" value={dev.ratingVa ?? ""} placeholder="–" onchange={(e) => save({ ratingVa: num(e.currentTarget.value) || 0 })} /></label>
@@ -219,6 +222,16 @@
 {/if}
 
 <style>
+  /* A voltage with AC or DC still to pick (v0.6 E30): a notice on the form, not a finding. */
+  select.amber {
+    border-color: #d08a00;
+    background: #fff7e6;
+  }
+  .amber-note {
+    margin: -2px 0 0;
+    font-size: 12px;
+    color: #b36b00;
+  }
   .who {
     display: flex;
     flex-direction: column;

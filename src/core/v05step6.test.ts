@@ -166,29 +166,45 @@ describe("step 6b: blocks and rails", () => {
     const bl2 = addElement(p, pg, "busbar", [40, 10], { params: { dist: l.id, length: 20 } });
     connect(p, pg, [bl.id, "20"], [bl2.id, "0"]);
     renumber(p);
-    const joins = () => checkProject(p).filter((f) => /joins supplies/.test(f.message));
+    const joins = () => checkProject(p).filter((f) => /is joined to/.test(f.message));
     expect(joins()).toEqual([]);
+    // A feed joined to another supply's conductor (v0.6 E30): an error.
     const s = connect(p, pg, [bl.id, "5"], [bn.id, "5"]);
     renumber(p);
-    expect(joins().map((f) => [f.level, f.message, f.ids])).toEqual([
-      ["warning", "Sheet 1: a wire joins supplies L and N. Blocks and rails joined by a wire are one supply: put them on the same one", [s.id]],
-    ]);
+    expect(joins().map((f) => [f.level, f.message, f.ids])).toEqual([["error", "Sheet 1: L supply L is joined to N supply N", [s.id]]]);
+    // Two returns joined through a terminal: bonding, which says nothing more.
     const be = addElement(p, pg, "busbar", [10, 70], { params: { dist: e.id, length: 20 } });
     const t = addElement(p, pg, "terminal", [50, 40]);
-    const a = connect(p, pg, [bn.id, "15"], [t.id, "1"]);
-    const b = connect(p, pg, [t.id, "2"], [be.id, "10"]);
+    connect(p, pg, [bn.id, "15"], [t.id, "1"]);
+    connect(p, pg, [t.id, "2"], [be.id, "10"]);
     renumber(p);
-    expect(joins().map((f) => [f.message.split(".")[0], [...f.ids].sort()]).sort()).toEqual([
-      ["Sheet 1: a wire joins supplies L and N", [s.id]],
-      ["Sheet 1: a wire joins supplies N and 0V", [a.id, b.id].sort()],
-    ]);
-    // Through a part it's two wires, switched: not reported.
-    const f = addElement(p, pg, "fuse", [70, 30]);
-    const bl3 = addElement(p, pg, "busbar", [80, 60], { params: { dist: n.id, length: 10 } });
-    connect(p, pg, [bl2.id, "10"], [f.id, "1"]);
-    connect(p, pg, [f.id, "2"], [bl3.id, "0"]);
+    expect(joins().length).toBe(1);
+  });
+
+  test("returns bonded say nothing; a feed joined through a fuse is a join; through a contact it's Simulate's", () => {
+    const { p, pg } = sheet();
+    const n = conductor(p, "N", "neutral", { voltage: 230 });
+    const ov = conductor(p, "0V", "dc0", { voltage: 24 });
+    const v24 = conductor(p, "24DC", "dc+", { voltage: 24 });
+    const l = conductor(p, "L", "line", { voltage: 230 });
+    const bn = addElement(p, pg, "busbar", [10, 20], { params: { dist: n.id, length: 20 } });
+    const bo = addElement(p, pg, "busbar", [10, 70], { params: { dist: ov.id, length: 20 } });
+    const bv = addElement(p, pg, "busbar", [60, 70], { params: { dist: v24.id, length: 20 } });
+    const bl = addElement(p, pg, "busbar", [60, 10], { params: { dist: l.id, length: 20 } });
+    connect(p, pg, [bn.id, "5"], [bo.id, "5"]);
     renumber(p);
-    expect(joins().length).toBe(2);
+    const joins = () => checkProject(p).filter((f) => /is joined to/.test(f.message)).map((f) => f.message);
+    expect(joins()).toEqual([]);
+    const k = addElement(p, pg, "contact", [40, 40]);
+    connect(p, pg, [bl.id, "5"], [k.id, "13"]);
+    connect(p, pg, [k.id, "14"], [bv.id, "5"]);
+    renumber(p);
+    expect(joins()).toEqual([]);
+    const f = addElement(p, pg, "fuse", [80, 40]);
+    connect(p, pg, [bl.id, "15"], [f.id, "1"]);
+    connect(p, pg, [f.id, "2"], [bv.id, "15"]);
+    renumber(p);
+    expect(joins()).toEqual(["Sheet 1: L supply L is joined to 24DC supply 24DC"]);
   });
 });
 

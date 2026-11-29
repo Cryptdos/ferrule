@@ -31,8 +31,9 @@ export const FORMAT = "ferrule";
  * 23: v0.6 step 5b, a module's channel can be a universal input or a universal IO.
  * 24: v0.6 step 5d, a point's signal is one of the lists, a channel's too.
  * 25: v0.6 step 6c, a follow's delay says what it holds back.
+ * 26: v0.6 step 7a, a device's Takes and Gives say AC or DC, and may say neither yet.
  */
-export const FORMAT_VERSION = 25;
+export const FORMAT_VERSION = 26;
 
 export type ParamValue = string | number | boolean;
 
