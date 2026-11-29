@@ -649,7 +649,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The section is *Interlocks and expectations* in `src/web/components/DesignProps.svelte`: interlocks are edited in place, expectations are one `describeExpectation()` line each. The window is `ExpectationsDialog.svelte`.
 
-- [ ] **E24. A controller's host can have inputs and outputs of its own.** *Missing. DE-38, DE-39, DE-46, DE-47, DE-49. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 17.*
+- [x] **E24. A controller's host can have inputs and outputs of its own.** *Built: PR 158.* *Missing. DE-38, DE-39, DE-46, DE-47, DE-49. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 17.*
 
   **What's wrong.** A compact controller has its IO on the controller itself: one seen in use has 2 DI, 4 universal inputs, 4 AO and 8 triac outputs on board, with a KNX bus port. In Ferrule a host has no channels, whatever points it's given, and *Generate* isn't offered on it (ruled in v0.5, A68). The only way round is a host with a separate IO module beside it for each kind, which draws, lays out and counts as several devices where there's one.
 
