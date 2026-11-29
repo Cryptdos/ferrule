@@ -40,8 +40,9 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, type Geometry } from "../../core/symbols";
+  import { benchOf, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, PLANT, type Geometry } from "../../core/symbols";
   import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
+  import { flowOnPage } from "../../core/flow";
   import {
     GA_ORIGIN,
     CAPTION_MM,
@@ -1130,8 +1131,9 @@
         const inward: Vec = t.dir === "up" ? [0, 1] : t.dir === "down" ? [0, -1] : t.dir === "left" ? [1, 0] : [-1, 0];
         const cx = el.pos[0] + t.at[0] + (inward[0] * termH) / 2;
         const cy = el.pos[1] + t.at[1] + (inward[1] * termH) / 2;
-        const w = inward[0] ? termH : 1;
-        const h = inward[1] ? termH : 1;
+        // The whole box (v0.6 E17): its width across, its height along.
+        const w = inward[0] ? termH : PLANT.box;
+        const h = inward[1] ? termH : PLANT.box;
         out.push({
           key: `${el.id}:${t.name}`,
           x: cx - w / 2,
@@ -1568,6 +1570,8 @@
   });
 
   const simLive = $derived(sim ? new Set(sim.state.live) : null);
+  /** Wires carrying current now, and which way (v0.6 E17): dashes move along them. */
+  const simFlow = $derived(sim ? flowOnPage(page, sim.circuit, sim.state) : null);
   const simOps = $derived(sim ? sim.ops : null);
   /** Each selector's position, so its legend boxes the one it's in (v0.2.1 note 23). */
   const simPositions = $derived.by(() => {
@@ -1670,6 +1674,7 @@
     {sectionRects}
     boundary={boundaryPreview}
     live={simLive}
+    flow={simFlow}
     ops={simOps}
     positions={simPositions}
     colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
@@ -1708,17 +1713,9 @@
           {/if}
         {/each}
         {#each simPins as b (b.key)}
-          <rect
-            class="sim-pin"
-            class:on={b.on}
-            class:ok={b.colour === "ok"}
-            class:bad={b.colour === "bad"}
-            class:clicked={b.clicked}
-            x={b.x}
-            y={b.y}
-            width={b.w}
-            height={b.h}
-          />
+          <rect class="sim-pin" class:on={b.on} class:ok={b.colour === "ok"} class:bad={b.colour === "bad"} x={b.x} y={b.y} width={b.w} height={b.h} />
+          <!-- A point that's been clicked: an amber ring round its box, whatever its colour. -->
+          {#if b.clicked}<rect class="sim-ring" x={b.x - 0.35} y={b.y - 0.35} width={b.w + 0.7} height={b.h + 0.7} />{/if}
         {/each}
       {/if}
       {#each page.elements as el (el.id)}
@@ -2030,28 +2027,35 @@
     fill: none;
     stroke: none;
   }
-  .sim-pin.clicked {
-    stroke: #e08a00;
-    stroke-width: 0.12;
+  /* A point that's on fills its whole box in blue (v0.6 E17): red is live, green and red an expectation, amber clicked. */
+  .sim-pin {
+    mix-blend-mode: multiply;
+    stroke-dasharray: none;
   }
   .sim-pin.on {
-    fill: rgba(90, 100, 120, 0.45);
+    fill: #cfe0f7;
+    stroke: #1565c0;
+    stroke-width: 0.15;
+  }
+  .sim-ring {
+    fill: none;
+    stroke: #e08a00;
+    stroke-width: 0.15;
+    stroke-dasharray: none;
   }
   .sim-pin.ok {
-    fill: rgba(26, 143, 58, 0.25);
     stroke: #1a8f3a;
     stroke-width: 0.15;
   }
   .sim-pin.ok.on {
-    fill: rgba(26, 143, 58, 0.7);
+    fill: #c8e6c9;
   }
   .sim-pin.bad {
-    fill: rgba(198, 40, 40, 0.25);
     stroke: #c62828;
     stroke-width: 0.15;
   }
   .sim-pin.bad.on {
-    fill: rgba(198, 40, 40, 0.7);
+    fill: #f3c7c7;
   }
   .sim-never {
     fill: none;

@@ -1139,6 +1139,8 @@ export function updatePoint(
     follows?: Condition[] | null;
     join?: "and" | "or";
     delay?: number;
+    /** What the delay holds back (v0.6 E18): "on" (coming on, the default), "off" or "both". */
+    delayFor?: "on" | "off" | "both";
     /** What it does on this job, printed along its wire under a module's terminals. */
     label?: string;
     /** What each pin does (v0.6 E27), set by hand; an empty one clears it. */
@@ -1186,6 +1188,10 @@ export function updatePoint(
   if (patch.delay !== undefined) {
     if (patch.delay > 0) p.delay = patch.delay;
     else delete p.delay;
+  }
+  if (patch.delayFor !== undefined) {
+    if (patch.delayFor === "off" || patch.delayFor === "both") p.delayFor = patch.delayFor;
+    else delete p.delayFor;
   }
   if (patch.label !== undefined) {
     if (patch.label.trim()) p.label = patch.label.trim();

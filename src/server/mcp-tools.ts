@@ -114,7 +114,7 @@ function rolesArg(v: unknown, form: PointForm, keys: string[], what: string): Re
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Points given to add_plant: [{name, form, pins, roles?, follows?, join?, delay?}]. */
+/** Points given to add_plant: [{name, form, pins, roles?, follows?, join?, delay?, delayFor?}]. */
 function pointsArg(p: Project, v: unknown, own?: { id: string; points: IoPoint[] }): IoPoint[] {
   const forms = new Set(POINT_FORMS.map((f) => f.value));
   return (Array.isArray(v) ? v : []).map((raw) => {
@@ -138,6 +138,7 @@ function pointsArg(p: Project, v: unknown, own?: { id: string; points: IoPoint[]
       pt.follows = list;
       if (o.join === "or") pt.join = "or";
       if (typeof o.delay === "number") pt.delay = o.delay;
+      if (o.delayFor === "off" || o.delayFor === "both") pt.delayFor = o.delayFor;
     }
     return pt;
   });
@@ -655,7 +656,7 @@ export const TOOLS: Tool[] = [
           type: "array",
           items: { type: "object" },
           description:
-            `Its signals (controller.md §3), replacing any it had: [{name, form, pins, roles?, follows?, join?, delay?}]. form, named from the plant's side with the controller channel it needs: ${FORMS_TEXT}. roles says what each of its pins does, {pin: role}, set by hand (nothing is guessed; a pin with no role does nothing in Simulate): ${ROLES_TEXT}. A point with no return pin returns on its device's plant common (pins {pin: {common: true}}). An output (contact, powered-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds. A supply out is wired to the blocks or rails it feeds, like anything else.`,
+            `Its signals (controller.md §3), replacing any it had: [{name, form, pins, roles?, follows?, join?, delay?, delayFor?}]. form, named from the plant's side with the controller channel it needs: ${FORMS_TEXT}. roles says what each of its pins does, {pin: role}, set by hand (nothing is guessed; a pin with no role does nothing in Simulate): ${ROLES_TEXT}. A point with no return pin returns on its device's plant common (pins {pin: {common: true}}). An output (contact, powered-out, analogue-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds; the delay holds back its coming on, or delayFor 'off' its going off, or 'both'. An analogue point is simulated as present or not. A supply out is wired to the blocks or rails it feeds, like anything else.`,
         },
         pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it" },
         info: { type: "string", description: "More lines under the box: model, rating, supply…" },

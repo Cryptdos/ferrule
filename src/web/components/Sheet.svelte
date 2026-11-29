@@ -25,6 +25,7 @@
     sectionRects = null,
     boundary,
     live = null,
+    flow = null,
     ops = null,
     positions = null,
     colourCheck = false,
@@ -48,6 +49,8 @@
     boundary?: number | null;
     /** Simulation: conductors connected to the supply. */
     live?: Set<string> | null;
+    /** Simulation: wires carrying current, 1 along their route, -1 against it (v0.6 E17). */
+    flow?: Map<string, 1 | -1> | null;
     /** Simulation: elements drawn operated (contacts closed or opened, buttons pressed). */
     ops?: Record<string, boolean> | null;
     /** Simulate: the position each selector is in, to box its name in the legend. */
@@ -151,6 +154,10 @@
       {@const c = condById.get(seg.conductor)}
       <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
       <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.conductor)} points={drawn} />
+      {#if flow?.has(seg.id)}
+        <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). -->
+        <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
+      {/if}
       {#if colourCheck}
         {@const css = coreCss(seg.colour)}
         {@const line = drawn}
@@ -273,6 +280,21 @@
   .wires polyline.live {
     stroke: #d42020;
     stroke-width: var(--thick);
+  }
+  .wires polyline.flow {
+    stroke: #fff;
+    stroke-width: var(--thin);
+    stroke-dasharray: 0.5 1;
+    stroke-linecap: butt;
+    animation: flow 0.6s linear infinite;
+  }
+  .wires polyline.flow.rev {
+    animation-direction: reverse;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -1.5;
+    }
   }
   .wires polyline.field {
     stroke-dasharray: 0.9 0.5;

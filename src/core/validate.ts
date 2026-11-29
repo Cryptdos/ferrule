@@ -383,6 +383,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(follows.length ? { follows } : {}),
         ...(follows.length > 1 && (p.join === "or" || p.join === "and") ? { join: p.join } : {}),
         ...(typeof p.delay === "number" && p.delay > 0 ? { delay: p.delay } : {}),
+        ...(p.delayFor === "off" || p.delayFor === "both" ? { delayFor: p.delayFor } : {}),
         ...(typeof p.label === "string" && p.label.trim() ? { label: p.label.trim() } : {}),
         ...(ALL_SIGNALS.has(text(p.signal)) ? { signal: text(p.signal) } : {}),
         ...(isSupplyType(p.gives) ? { gives: { v: p.gives.v, ac: p.gives.ac } } : {}),
