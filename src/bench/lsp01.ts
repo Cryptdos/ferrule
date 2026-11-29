@@ -41,7 +41,7 @@ import { ENCL, fitScale, gaCandidates, gaFrame, gaToSheet, type GaCandidate } fr
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
-import { flipElements, placePlantView, setExpectation } from "../core/ops";
+import { placePlantView, setExpectation, setFlip } from "../core/ops";
 import { pointRef } from "../core/points";
 
 type End = [Element, string];
@@ -260,7 +260,10 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   const pe = add("earth", 20, 30, { params: { type: "protective" } });
   w([socket, "E"], [pe, "E"]);
   const pmcb = add("isolator", 28, 17, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
-  const tx = add("transformer", 28, 28, { label: "TX1", params: { rating: "240/24V 300VA", screen: true } });
+  const tx = add("transformer", 28, 28, { label: "TX1", params: { rating: "240/24V 300VA", safety: true } });
+  // Its body is earthed, from its earth terminal (v0.6 E7).
+  const txE = add("earth", 36, 32, { params: { type: "protective" } });
+  w([tx, "E"], [txE, "E"]);
   w(tap(sL1, 28), [pmcb, "1"]);
   w(tap(sN, 31), [pmcb, "3"]);
   w([pmcb, "2"], [tx, "P1"]);
@@ -315,9 +318,9 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   const sAt = add("selector", 10, 13, { label: "AUTO/TEST", params: { key: true, pos0: "AUTO", pos1: "TEST" } });
   const frEn = add("contact", 16, 13);
   const ffEn = add("contact", 10, 24, { params: { contact: "nc" } });
-  // Flipped, its common on top (a selector doesn't turn, v0.5 A39): 14 straight down to SF1's relay, 12 to SF2's on its left.
+  // Flipped, its common on top (a changeover flips, v0.6 E5): 14 straight down to SF1's relay, 12 to SF2's on its left.
   const sDuty = add("selector", 20, 35, { label: "DUTY\nSELECTOR", params: { changeover: true, key: true, pos0: "1", pos1: "2" } });
-  flipElements(p, page.id, [sDuty.id]);
+  setFlip(p, page.id, [sDuty.id], true);
   const er1 = add("coil", 20, 56, { label: `${tag(SF1.id)}\nENABLE` });
   const er2 = add("coil", 10, 56, { label: `${tag(SF2.id)}\nENABLE` });
   w(tap(c, 10), [sAt, "13"]);

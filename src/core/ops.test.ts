@@ -34,8 +34,11 @@ describe("element operations", () => {
 
   test("rotate steps 90° and wraps", () => {
     const { p, pg } = setup();
-    const e = addElement(p, pg, "earth", [10, 10]);
-    for (let i = 0; i < 4; i++) rotateElements(p, pg, [e.id]);
+    // A picture turns all four ways (v0.6 E5).
+    const e = addElement(p, pg, "image", [10, 10]);
+    rotateElements(p, pg, [e.id]);
+    expect(e.rot).toBe(90);
+    for (let i = 0; i < 3; i++) rotateElements(p, pg, [e.id]);
     expect(e.rot).toBe(0);
   });
 

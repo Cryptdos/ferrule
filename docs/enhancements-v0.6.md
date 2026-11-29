@@ -85,7 +85,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A view stretched with *Width*, and one with its terminals on a side.
   - The bracket under a row of pin ids.
 
-- [ ] **E2. The connector block becomes the earth block.** *Tweak. PT-11, DR-3, DR-8. Build 0.5.28. Ruled 28 Nov 2026, and amended the same day: `R` in place of a Direction setting, and an even count on a double strip. Its drawing approved the same day. From `qa.md` item 1.*
+- [x] **E2. The connector block becomes the earth block.** *Built: PR 152.* *Tweak. PT-11, DR-3, DR-8. Build 0.5.28. Ruled 28 Nov 2026, and amended the same day: `R` in place of a Direction setting, and an even count on a double strip. Its drawing approved the same day. From `qa.md` item 1.*
 
   **What's wrong.**
 
@@ -241,7 +241,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A distribution changed from Og to Rd with one leg on it set to Pk by hand: the pop-up, and what it leaves.
   - A leg printing its own label beside the wire's.
 
-- [ ] **E5. Flip and rotate: which part does what.** *Tweak and Fix. DR-3, DR-8, and `F` and `R` in the shortcuts. Build 0.5.28. Ruled 28 Nov 2026; link ends and Annotate's shapes 29 Nov 2026 (`qa.md` item 9).*
+- [x] **E5. Flip and rotate: which part does what.** *Built: PR 152.* *Tweak and Fix. DR-3, DR-8, and `F` and `R` in the shortcuts. Build 0.5.28. Ruled 28 Nov 2026; link ends and Annotate's shapes 29 Nov 2026 (`qa.md` item 9).*
 
   **What's wrong.**
 
@@ -316,7 +316,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A link end on a wire turned from down the sheet to across it: it turns with the wire.
   - A sideways photo turned upright; a table turned to read up the page.
 
-- [ ] **E6. A plant view's width is set in Properties, and a typed width is the width drawn.** *Fix and Tweak. DR-68. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E6. A plant view's width is set in Properties, and a typed width is the width drawn.** *Built: PR 152.* *Fix and Tweak. DR-68. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.**
 
@@ -347,7 +347,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A view with a picture mark and one with a four-letter mark, typed to a width and measured against a rail.
   - A view with a break line.
 
-- [ ] **E7. The transformer: the form 2 symbol, an earth terminal, and a safety isolating mark.** *Tweak and Missing. PT-13, DR-8. Build 0.5.28. Ruled 28 Nov 2026; its sketch approved the same day. From `qa.md` item 4.*
+- [x] **E7. The transformer: the form 2 symbol, an earth terminal, and a safety isolating mark.** *Built: PR 152.* *Tweak and Missing. PT-13, DR-8. Build 0.5.28. Ruled 28 Nov 2026; its sketch approved the same day. From `qa.md` item 4.*
 
   **What's wrong.**
 

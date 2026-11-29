@@ -129,11 +129,11 @@
     <!-- Busbars in their colour: their own, else their distribution's. -->
     {#each page.elements.filter((e) => isBar(e)) as el (el.id)}
       {@const len = Number(el.params.length) || 0}
-      {@const v = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0]}
       {@const own = String(el.params.colour ?? "")}
       {@const dist = project.distributions.find((d) => d.id === el.params.dist)}
       {@const css = coreCss(own || dist?.colour)}
-      {@const line = `${el.pos[0]},${el.pos[1]} ${el.pos[0] + v[0]! * len},${el.pos[1] + v[1]! * len}`}
+      <!-- A block or rail is drawn across the sheet: it doesn't turn (v0.6 E5). -->
+      {@const line = `${el.pos[0]},${el.pos[1]} ${el.pos[0] + len},${el.pos[1]}`}
       {#if !css.length}
         <polyline class="cc-none bar" points={line} />
       {:else}

@@ -14,7 +14,7 @@ import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, DISTRIBUTION_KINDS, type DistributionKind, POINT_FORMS, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
-import { allowedRotation, defaultParams, getSymbol } from "./symbols";
+import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
@@ -126,6 +126,8 @@ export function parseProject(input: unknown): Project {
         if (!(typeof el.params.labelWidth === "number" && el.params.labelWidth > 0)) el.params.labelWidth = labelWidthFor(el.label, project);
         el.label = el.label.replace(/\s*\n\s*/g, " ");
       }
+      // Only a part that flips as it's set keeps its flip (v0.6 E5): anything else is drawn the usual way.
+      if (el.flip && !canFlip(el)) delete el.flip;
       // A part is outside the panel only below a boundary (v0.4.x F7): plant on a sheet with none is panel wiring.
       if (pg.boundaryY === null) el.zone = "internal";
       // A socket from before v0.4.x T17 had its earth out of its side: now it's at the top. A wire

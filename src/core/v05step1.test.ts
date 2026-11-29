@@ -1,7 +1,7 @@
 /** v0.5 step 1: small fixes (design-v0.5.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, flipElements } from "./ops";
+import { addElement, setFlip } from "./ops";
 import { addDesignPlant, duplicatePlant, insertDesignTemplate, designTemplateOf } from "./design";
 import { localGeometry, poleMates, requireSymbol } from "./symbols";
 
@@ -26,10 +26,10 @@ describe("v0.5 step 1", () => {
     expect(poleMates(s, "13")).toEqual([]);
   });
 
-  test("A40: flipped, the symbol turns over and the tag stays above the label", () => {
+  test("A40, v0.6 E5: flipped, only the symbol turns over; the tag and label stay exactly where they were", () => {
     const { p, pg } = sheet();
-    for (const sym of ["contact", "coil", "lamp", "isolator", "pushbutton", "fuse"]) {
-      const el = addElement(p, pg, sym, [20, 20], { label: "RUN" });
+    for (const [sym, params] of [["contact", { contact: "co" }], ["selector", { changeover: true }]] as const) {
+      const el = addElement(p, pg, sym, [20, 20], { label: "RUN", params });
       const at = (role: string) => {
         const g = localGeometry(el, { tag: "K1", label: "RUN" });
         const t = g.prims.find((q) => q.t === "text" && q.role === role);
@@ -37,10 +37,9 @@ describe("v0.5 step 1", () => {
       };
       const [tag, label] = [at("tag"), at("label")];
       expect(tag).toBeLessThan(label);
-      flipElements(p, pg, [el.id]);
-      expect(at("tag")).toBeLessThan(at("label"));
-      // The block keeps its own spacing.
-      expect(at("label") - at("tag")).toBeCloseTo(label - tag, 5);
+      setFlip(p, pg, [el.id], true);
+      expect(at("tag")).toBe(tag);
+      expect(at("label")).toBe(label);
     }
   });
 

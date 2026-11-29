@@ -1,7 +1,7 @@
 /** v0.2 step 7b: Annotate tools and GA (door views, dimensions, label plates, bill of materials, rail fill). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addGaDim, addGaItem, addGaPage, deleteGaItems, flipElements, moveGaItems, rotateElements, setGaSettings, setPartPoints } from "./ops";
+import { addElement, addGaDim, addGaItem, addGaPage, deleteGaItems, setFlip, moveGaItems, rotateElements, setGaSettings, setPartPoints } from "./ops";
 import {
   dimLayout,
   dimValue,
@@ -34,7 +34,7 @@ describe("Annotate tools (16)", () => {
     expect(g.prims.some((x) => x.t === "text" && x.text === "1")).toBe(true);
   });
 
-  test("an arrow's tip and a polygon's corners move; turning and flipping turns the points", () => {
+  test("an arrow's tip and a polygon's corners move by their handles; neither turns nor flips (v0.6 E5)", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const arrow = addElement(p, pg, "arrow", [10, 10]);
@@ -47,9 +47,9 @@ describe("Annotate tools (16)", () => {
       [10, 20],
     ]);
     expect(arrow.params.pts).toBe("0,10");
-    rotateElements(p, pg, [arrow.id]);
+    expect(() => rotateElements(p, pg, [arrow.id])).toThrow();
     expect(arrow.rot).toBe(0);
-    expect(partPoints(arrow)![1]).toEqual([0, 10]);
+    expect(partPoints(arrow)![1]).toEqual([10, 20]);
     expect(() =>
       setPartPoints(p, pg, arrow.id, [
         [5, 5],
@@ -57,8 +57,8 @@ describe("Annotate tools (16)", () => {
       ]),
     ).toThrow();
     const poly = addElement(p, pg, "polygon", [30, 30], { params: { pts: "10,0 10,6" } });
-    flipElements(p, pg, [poly.id]);
-    expect(poly.params.pts).toBe("10,0 10,-6");
+    expect(() => setFlip(p, pg, [poly.id], true)).toThrow();
+    expect(poly.params.pts).toBe("10,0 10,6");
     expect(() =>
       setPartPoints(p, pg, poly.id, [
         [0, 0],

@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { FORMAT, FORMAT_VERSION, newProject } from "./model";
-import { addElement, flipElements, updateElement } from "./ops";
+import { addElement, setFlip, updateElement } from "./ops";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
 import { parseProject } from "./validate";
@@ -51,16 +51,20 @@ describe("step 2a: parts and Annotate", () => {
     expect(els.filter((e) => e.symbol === "lamp").map((e) => e.params.colour)).toEqual(["Wh", "Wh"]);
   });
 
-  test("a flipped incoming supply keeps its names beyond the arrows' tails and its label clear of them (30)", () => {
+  test("a flipped incoming supply keeps its names beyond the arrows' tails; its label stays where it was (30, v0.6 E5)", () => {
     const { p, pg } = sheet();
     const s = addElement(p, pg, "supply", [20, 20], { label: "415V" });
-    flipElements(p, pg, [s.id]);
+    const labelAt = () => {
+      const l = localGeometry(s, elementTexts(s, p)).prims.find((x) => x.t === "text" && x.text === "415V")!;
+      return l.t === "text" ? l.at : null;
+    };
+    const was = labelAt();
+    setFlip(p, pg, [s.id], true);
     const g = localGeometry(s, elementTexts(s, p));
-    // Flipped, the arrows point up: their tails are below, at +2.6, with the names under them and the label lower still.
+    // Flipped, the arrows point up: their tails are below, at +2.6, with the names under them.
     const name = g.prims.find((x) => x.t === "text" && x.text === "L1")!;
-    const label = g.prims.find((x) => x.t === "text" && x.text === "415V")!;
     expect(name.t === "text" && name.at[1]).toBeGreaterThan(2.6);
-    expect(label.t === "text" && name.t === "text" && label.at[1]).toBeGreaterThan(name.t === "text" ? name.at[1] : 0);
+    expect(labelAt()).toEqual(was);
   });
 });
 
