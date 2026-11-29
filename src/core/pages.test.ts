@@ -55,17 +55,17 @@ describe("pages", () => {
 describe("title block", () => {
   test("is filled from project data, with the sheet title and number from the page", () => {
     const p = newProject("t", "Riverside Offices");
-    updateProjectInfo(p, { panelName: "LSP-01", jobNo: "J1234", drawingNo: "LSP-01-E-001", drawnBy: "AB", drawnDate: "20/11/26" });
+    updateProjectInfo(p, { panelName: "CP-01", jobNo: "J1234", drawingNo: "CP-01-E-001", drawnBy: "AB", drawnDate: "20/11/26" });
     addPage(p, "Controls");
     const tb = titleBlock(p, p.pages[1]!);
     const val = (label: string) => tb.cells.find((c) => c.label === label)?.value;
     expect(val("Project")).toBe("Riverside Offices");
-    expect(val("Panel")).toBe("LSP-01");
+    expect(val("Panel")).toBe("CP-01");
     expect(val("Sheet title")).toBe("Controls");
     expect(val("Sheet")).toBe("2 of 2");
     expect(val("Job no.")).toBe("J1234");
     expect(val("Drawn")).toBe("AB  20/11/26");
-    expect(val("Drawing ref.")).toBe("LSP-01-E-001");
+    expect(val("Drawing ref.")).toBe("CP-01-E-001");
   });
 
   test("revision table shows the latest issues, latest at the bottom", () => {

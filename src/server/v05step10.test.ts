@@ -17,16 +17,16 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "ferrule-step10-"));
   storage = new Storage(dir);
   await storage.init();
-  app = createApp({ storage, examples: { "lsp-01": async () => newProject("x", "Example Building") } });
+  app = createApp({ storage, examples: { "cp-01": async () => newProject("x", "Example Building") } });
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
 describe("step 10a: a project is made from a file name (A17, A8, D2)", () => {
   test("legal names are Windows' everywhere; names compare as file names", () => {
-    expect(fileNameProblem("LSP 01 Panel")).toBeNull();
+    expect(fileNameProblem("CP 01 Panel")).toBeNull();
     expect(fileNameProblem("Panel (rev B)")).toBeNull();
     for (const bad of ["a/b", "a\\b", "a:b", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b", "", "  ", "ends.", "ends ", "CON", "lpt1.txt"]) expect(fileNameProblem(bad)).not.toBeNull();
-    expect(fileKey("LSP 01")).toBe(fileKey("lsp-01"));
+    expect(fileKey("CP 01")).toBe(fileKey("cp-01"));
     expect(fileKey("Kitchen Panel, rev B")).toBe("kitchen-panel-rev-b");
   });
 
@@ -50,10 +50,10 @@ describe("step 10a: a project is made from a file name (A17, A8, D2)", () => {
   });
 
   test("the example is added under its name, and a second time is refused", async () => {
-    const a = await app.request("/api/examples/lsp-01", { method: "POST" });
+    const a = await app.request("/api/examples/cp-01", { method: "POST" });
     expect(a.status).toBe(201);
-    expect(await readdir(dir)).toContain("LSP-01.ferrule");
-    expect((await app.request("/api/examples/lsp-01", { method: "POST" })).status).toBe(409);
+    expect(await readdir(dir)).toContain("CP-01.ferrule");
+    expect((await app.request("/api/examples/cp-01", { method: "POST" })).status).toBe(409);
   });
 });
 

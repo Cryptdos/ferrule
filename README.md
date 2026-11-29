@@ -4,7 +4,7 @@
 
 It's one portable `.exe` for Windows: no install, nothing to configure. Your browser is the screen.
 
-![Ferrule drafting a controls sheet in one tile with a starter sheet in another: the browser of sheets and parts on the left, the active tile outlined with its overview, and a timer coil's properties on the right](docs/images/editor-draft.png)
+![Ferrule drafting a supply fan's sheet in one tile with the fan control sheet in another: the browser of sheets and parts on the left, the active tile outlined with its overview, and the properties of a contact driven by a coil on the other sheet on the right](docs/images/editor-draft.png)
 
 **[Download a build](https://github.com/Cryptdos/ferrule/releases)**: every test build is listed there, newest first, for Windows and Linux. On Windows, unzip `ferrule.exe` anywhere (e.g. `C:\Temp\eCAD`) and double-click it. Status: **preview**, for feature testing.
 
@@ -36,7 +36,7 @@ Everything above the block is in the panel; everything below is out on site, wit
 
 ### Simulate: try the logic before anyone wires it
 
-![Simulating in two tiles at once: live wires and rails red on both sheets, the fire alarm monitoring inputs green because they see what their expectations say, and every plant point listed in the floating panel](docs/images/simulate.png)
+![Simulating in two tiles at once: the firemans override switched on in the floating panel's list of plant points, its relays in on the fire alarm sheet and the fan relays' circuits live on the fan control sheet](docs/images/simulate.png)
 
 Click switches, selectors, push buttons and plant outputs on the drawing. Coils pull in, contacts move, lamps glow in their colour, live wires go red, a wire carrying current shows dashes moving along it from the live side round to the return (a live wire that goes nowhere stays still), and timers count down (TON, TOF, TP and flashers, named as IEC 61131-3). Power comes from the incoming supply, a transformer or plant that supplies power (a UPS, a PSU), phases kept separate. Give each transformer's or power supply's device what it **gives**, and each coil's, lamp's or plant's device what it **takes** (24 V DC, 230 V AC, or Either), in Design's Devices view, and Check finds a load fed from the wrong supply, read from the supply's conductors it's wired to (a 230 V device between a line and Neutral of a 400 V supply is right), a transformer's output wired to a supply that isn't what it gives, a load fed from one supply returning to another's Neutral or 0V (on trial), and a supply's conductor with loads that nothing supplies. Each says something only once AC or DC is picked, so a quick mock-up stays quiet. An interlock can have several conditions, all of them (*never on while the fire alarm is unhealthy and the override is off*) or any one. **Expectations** say what the drawing should do, in plain words ("Fire alarm monitoring SF-01 running (FA-SF) should be on when SF-01 RUNNING (K8-23) is energised", "Never: K8-6 and K8-11 energised"): plant inputs turn green or red as you go, and a *never* that comes true is ringed red. Stepping through the panel by hand is how a fault is found: nothing claims to have tried every sequence for you.
 
@@ -48,13 +48,13 @@ The panel's controller is built in **Design**: its modules in rail order, and ea
 
 ### Layout: the panel at true scale
 
-![A GA door front at 1:12.2: two leaves, lamps, push buttons and keyswitches drawn from the schematic, a label plate and dimensions, with the Layout tools in the browser](docs/images/ga.png)
+![A GA door front at 1:9.2: two leaves, lamps drawn from the schematic, the touchscreen, label plates and dimensions, with the Layout tools in the browser](docs/images/ga.png)
 
 General arrangement (GA) sheets laid out to scale in the **Layout** workbench: the **backplate**, the **door front** and the **door back** (seen from inside, mirrored, with the cut-outs). Draw DIN rails and trunking, then use **Place parts…** to put every relay, timer, breaker, terminal strip and controller (its modules side by side, in rail order) from the schematic on the backplate: each keeps its tag, snaps onto a rail, and **Check** tells you what's still to place and how full each rail is. On the door, lamps, push buttons, keyswitches and an isolator's handle are drawn from their schematic parts, so the door can't drift from the drawing; doors have one or two leaves, or are **modular**: columns of stacked doors, each with its own hinge and name, a device belonging to the door it's on and dimensioned from that door's edges; a sheet can show any one leaf or door on its own, and each door can have its own **backplate** sheet behind it (a compartment's mounting plate, sized from its door). A device that's on no schematic (an operator screen) goes on with its own name, tag, size and cut-out. Add **label plates** at true size (their text in the middle, or at any of eight places round the edge) and **dimensions** (chain or baseline) that snap to what they measure and follow it when it moves. Sizes start generic; a placed part takes the size of the real device picked for it in Design's **Devices** view (from the project's device table, or a shared library with sizes, datasheets and pictures that every project can use), and the **bill of materials** exports as CSV; **Check** says how many schematic parts aren't on a layout sheet, so aren't on it, and warns of anything lying outside the backplate or the door, or across a door's two leaves.
 
 ### Annotate: everything the reader needs
 
-![A notes sheet: formatted notes with a cable size table, a revision list and a symbol legend built from the parts used](docs/images/annotate.png)
+![A cover sheet in the Annotate workbench: formatted notes with a cable size table, and the title from the project's details](docs/images/annotate.png)
 
 Text, boxes, arrows, highlights, numbered call-outs, polygons, pictures (paste or drag them in), section boxes and revision clouds live in their own workbench, so they never get in the way of the drawing. **Text** is Markdown (headings, bold, italic, strikethrough, lists, task lists, quotes, code, tables) for general notes and cable sizes. The **revision list**, **symbol legend**, **controller map**, **network diagram** and **bill of materials** (what's placed on the GA sheets, as the Schedules tab lists it) fill themselves from the project. **Spare sheets** hold annotations only, for spacing and organisation.
 
@@ -66,7 +66,7 @@ Every sheet exports as one A4 landscape PDF, in [osifont](https://github.com/hik
 
 ### Claude can draft for you
 
-Ferrule is also an [MCP server](docs/mcp.md): connect Claude to it and ask for a starter sheet, a set of plant, or a whole controls section, and watch it appear in the editor. The [LSP-01 example](docs/benchmark-lsp01.md) (on the project list) is a life safety panel drawn entirely with Ferrule's own tools.
+Ferrule is also an [MCP server](docs/mcp.md): connect Claude to it and ask for a starter sheet, a set of plant, or a whole controls section, and watch it appear in the editor. The [CP-01 example](docs/benchmark-cp01.md) (on the project list) is an air handling unit's control panel with a BMS controller, 36 sheets drawn entirely with Ferrule's own tools.
 
 ## More
 
@@ -79,7 +79,7 @@ Ferrule is also an [MCP server](docs/mcp.md): connect Claude to it and ask for a
 - [v0.6 plan](docs/design-v0.6.md): the sprint now being built, working through [the v0.6 list](docs/enhancements-v0.6.md)
 - [v0.5 plan](docs/design-v0.5.md): built, from [the v0.5 list](docs/advancements-v0.5.md); design notes for [wire numbering](docs/design-wire-numbering.md), [wire labels and link ends](docs/design-wire-labels-and-links.md) and [the Design workbench](docs/design-design-workbench.md)
 - [Functional specification](docs/functional-specification.md): what every part of Ferrule does, as numbered statements to test against
-- [Benchmark: LSP-01 life safety panel](docs/benchmark-lsp01.md)
+- [Example: CP-01 AHU control panel](docs/benchmark-cp01.md)
 - [MCP server: letting Claude draft drawings](docs/mcp.md)
 
 ## Running it
@@ -129,7 +129,7 @@ bun run build      # build the browser UI into dist/web
 bun run start      # start the server and open http://127.0.0.1:4810/
 ```
 
-A project is one `.ferrule` file (JSON) with everything in it, pictures included, so it can be copied, emailed or kept in a job folder. A new project is made from its **file name**, kept exactly as typed (capitals and spaces too; Windows' rules everywhere, so none of `\ / : * ? " < > |`), and the project list shows it; the top bar shows the project's title once one's typed in *Project…*, the file's name until then. A name already taken is refused, compared as file names (`LSP 01` and `lsp-01` are the same), and *Duplicate…* asks for the copy's name. New projects go in a `projects` folder (next to the program when running as the .exe, otherwise in the current folder); files opened from elsewhere stay where they are and are remembered in the project list. The previous save is kept as `.bak`. There's no backwards compatibility before release: a file saved by a build of another file format isn't opened, and says which Ferrule it needs (every build stays downloadable from the releases page). Each project's row on the list shows a small picture of its sheet 1, its name, panel name and client, latest revision, sheet count and when it was saved; its `⋯` button holds *Duplicate…*, *Rename…*, *Download*, *Backups…* and *Delete*. *Rename…* renames the file where it is (not while it's open in an editor). *Delete* moves the file, and its `.bak`, to `projects/Deleted`; *Deleted projects…* under the list restores one under a name you give it, or deletes it for good. *Upload…* adds a `.ferrule` file from the computer you're at, which with *Download* is how files move on and off a Ferrule running on another machine. Ferrule also keeps dated backups of a project while it's worked on, in a `Backups` folder beside its file: a copy at most every 30 minutes while it changes, the latest 3 kept, both set under *Project…*. *Backups…* on the project list restores one into a new project, leaving the project alone. A new project is dated the day it's made (its drawn date and revision A).
+A project is one `.ferrule` file (JSON) with everything in it, pictures included, so it can be copied, emailed or kept in a job folder. A new project is made from its **file name**, kept exactly as typed (capitals and spaces too; Windows' rules everywhere, so none of `\ / : * ? " < > |`), and the project list shows it; the top bar shows the project's title once one's typed in *Project…*, the file's name until then. A name already taken is refused, compared as file names (`CP 01` and `cp-01` are the same), and *Duplicate…* asks for the copy's name. New projects go in a `projects` folder (next to the program when running as the .exe, otherwise in the current folder); files opened from elsewhere stay where they are and are remembered in the project list. The previous save is kept as `.bak`. There's no backwards compatibility before release: a file saved by a build of another file format isn't opened, and says which Ferrule it needs (every build stays downloadable from the releases page). Each project's row on the list shows a small picture of its sheet 1, its name, panel name and client, latest revision, sheet count and when it was saved; its `⋯` button holds *Duplicate…*, *Rename…*, *Download*, *Backups…* and *Delete*. *Rename…* renames the file where it is (not while it's open in an editor). *Delete* moves the file, and its `.bak`, to `projects/Deleted`; *Deleted projects…* under the list restores one under a name you give it, or deletes it for good. *Upload…* adds a `.ferrule` file from the computer you're at, which with *Download* is how files move on and off a Ferrule running on another machine. Ferrule also keeps dated backups of a project while it's worked on, in a `Backups` folder beside its file: a copy at most every 30 minutes while it changes, the latest 3 kept, both set under *Project…*. *Backups…* on the project list restores one into a new project, leaving the project alone. A new project is dated the day it's made (its drawn date and revision A).
 
 Set `FERRULE_BROWSER` to the path of a Chromium-based browser to choose which one makes PDFs.
 
@@ -152,7 +152,7 @@ bun test
 | `src/core` | Shared model: geometry, symbols, operations, numbering, loading. Used by the UI, the server and (later) the MCP tools. |
 | `src/server` | Bun + Hono server: project storage and the API, serves the UI. |
 | `src/web` | Svelte UI, drawing in SVG. |
-| `src/bench` | Example projects built through the core operations: LSP-01 (the example on the project list) and BMS-01, a generic BMS panel used as a before-and-after fixture (`bun scripts/build-bms01.ts out.ferrule`). |
+| `src/bench` | Example projects built through the core operations: CP-01 (the example on the project list, `bun scripts/build-cp01.ts out.ferrule`) and BMS-01, a generic BMS panel used as a before-and-after fixture (`bun scripts/build-bms01.ts out.ferrule`). |
 
 Drawings use [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering, LGPL-3 with font exception), bundled in `src/web/fonts`. It is the only font on drawings and is embedded in the PDFs.
 
@@ -160,7 +160,7 @@ Wire routing uses [libavoid-js](https://github.com/Aksem/libavoid-js) (LGPL-2.1-
 
 ## Using the editor
 
-To see what a finished set looks like, choose *add the LSP-01 example* on the project picker.
+To see what a finished set looks like, choose *add the CP-01 example* on the project picker.
 
 **The window:** the top bar has two rows. The first has the project list, the project's title, the workbenches, and icons for *Project…* (title block, logo, revisions), *Save as*, *Export PDF*, *Print*, help and **Settings** (hover any icon for its name). In a narrow window the title shortens, then the workbench buttons go to icons, and the second row wraps onto another line. The second is in the same order on every workbench: undo and redo, the view (Fit, Split), its tools (Select first, then Wire in Draft), then its menus (Renumber, Templates, Plant, Supplies, Table, Check, Expectations…, Schedules; in Design, its views and their buttons). A menu's button opens its window and, clicked again, closes it. The drawing fills the rest of the window, with three see-through panels floating over it:
 

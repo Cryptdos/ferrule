@@ -309,3 +309,13 @@ The user's ruling of 29 Nov 2026: LSP-01 no longer serves as the test case; each
 - **Redrawn the Ferrule way where Ferrule does a thing differently,** each noted in the benchmark: the label sheet is the door's label plates (a label plate goes only on a door); power and local isolators by others are *Power by others* on the plant; the Modbus daisy chain is drawn once, from the controller sheet, with the network diagram on a sheet the original left spare; relay contacts are numbered as Ferrule numbers them; the distribution ring is a note, the rails being one distribution.
 - **Two checks no longer report a cable screen:** its drain is one point drawn at either end, so one end wired is the screen wired (CK-6); and a screen drawn across field cores isn't equipment that should be plant (CK-34). Found drawing the example's screened cables.
 
+### After step 7 (PR 173): LSP-01 retired
+
+- **CP-01 replaces LSP-01 everywhere it was used:** the project picker's example (*add the CP-01 example*, `CP-01.ferrule`), the fixtures, and the tests that drew on LSP-01. LSP-01's own builder, test, script and benchmark are gone. CLAUDE.md now says each v0.x.0 has a new example.
+- **Tests that used LSP-01 use CP-01's like parts:**
+  - One hop: the inlet damper's end switch drives its open relay, in place of LSP-01's airflow switch and its proven relay.
+  - The points schedule: the same damper switch, via its relay.
+  - A field leg's number: a filter switch's core on the first DI module's sheet.
+  - Markers: the supply fan's enable through its boundary terminal.
+- **README pictures are retaken from CP-01.**
+

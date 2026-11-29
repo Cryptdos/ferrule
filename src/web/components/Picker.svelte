@@ -110,7 +110,7 @@
 
   async function example() {
     try {
-      const res = await fetch("/api/examples/lsp-01", { method: "POST" });
+      const res = await fetch("/api/examples/cp-01", { method: "POST" });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? res.statusText);
       onopen(body.id);
@@ -153,8 +153,8 @@
     <input type="checkbox" bind:checked={useLibrary} /> Use the shared device library for GA sheets
   </label>
   <p class="example">
-    Or <button class="link" onclick={example}>add the LSP-01 example</button>: a life safety panel drawn
-    entirely with Ferrule's own tools.
+    Or <button class="link" onclick={example}>add the CP-01 example</button>: an air handling unit's
+    control panel with a BMS controller, drawn entirely with Ferrule's own tools.
   </p>
   {#if error}<p class="error">{error}</p>{/if}
   {#if loading}

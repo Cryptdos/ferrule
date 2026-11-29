@@ -8,7 +8,7 @@ import { formatQuickEntry, printedPin } from "./points";
 import { localGeometry, portPrims } from "./symbols";
 import { elementTexts } from "./tags";
 import { isFieldWire, legLabels, showsNumberByDefault, wireTexts } from "./wires";
-import { buildLsp01 } from "../bench/lsp01";
+import { buildCp01 } from "../bench/cp01";
 import { renumber } from "./renumber";
 import { cableCsvRows, cableSchedule, namedCables, plantPointsSchedule, pointsSchedule } from "./schedules";
 import { checkProject } from "./checks";
@@ -374,24 +374,27 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
 
 describe("after v0.6: a field leg of another colour", () => {
   test("doesn't print its wire's number unless Show number is ticked, and the tick says what prints (DR-25)", () => {
-    const p = buildLsp01(null).project;
-    const page = p.pages[8]!;
-    const c = p.conductors.find((x) => x.number === "9-49")!;
-    const field = page.segments.find((x) => x.conductor === c.id && isFieldWire(page, x))!;
+    const p = buildCp01(null).project;
+    // A filter switch on the first DI module's sheet: a pink panel wire to its boundary terminal, a core on to the switch.
+    const page = p.pages[24]!;
+    const dps = p.plant.find((x) => x.tag === "AHU-01-DPS-01")!;
+    const view = page.elements.find((e) => e.symbol === "plant-view" && e.params.plant === dps.id)!;
+    const field = page.segments.find((x) => isFieldWire(page, x) && [x.from, x.to].some(([id, t]) => id === view.id && t === "1"))!;
+    const c = p.conductors.find((x) => x.id === field.conductor)!;
     const panel = page.segments.find((x) => x.conductor === c.id && x.id !== field.id)!;
     // The field leg's colour cleared: it differs from the leg the number sits on, but it's a field wire.
     delete field.colour;
     expect(legLabels(p, page).get(field.id)?.number).toBeUndefined();
     expect(showsNumberByDefault(p, page, field.id)).toBe(false);
     field.showNumber = true;
-    expect(legLabels(p, page).get(field.id)?.number).toBe("9-49");
+    expect(legLabels(p, page).get(field.id)?.number).toBe(c.number);
     // A panel leg of another colour still prints its own, and its tick says so; unticked, it doesn't.
     delete field.showNumber;
     field.field = false;
-    expect(legLabels(p, page).get(field.id)?.number).toBe("9-49");
+    expect(legLabels(p, page).get(field.id)?.number).toBe(c.number);
     expect(showsNumberByDefault(p, page, field.id)).toBe(true);
     field.showNumber = false;
     expect(legLabels(p, page).get(field.id)?.number).toBeUndefined();
-    expect(legLabels(p, page).get(panel.id)?.number).toBe("9-49");
+    expect(legLabels(p, page).get(panel.id)?.number).toBe(c.number);
   });
 });

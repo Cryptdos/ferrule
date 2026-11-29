@@ -23,7 +23,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { McpServer, serveStdio } from "./mcp";
 import { loadServerAvoid } from "./avoid";
 import { slugify } from "./storage";
-import { buildLsp01 } from "../bench/lsp01";
+import { buildCp01 } from "../bench/cp01";
 import { VERSION } from "../core/version";
 
 export { VERSION };
@@ -165,7 +165,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     },
     VERSION,
   );
-  const examples = { "lsp-01": async () => buildLsp01(await loadServerAvoid()).project };
+  const examples = { "cp-01": async () => buildCp01(await loadServerAvoid()).project };
   // How Claude Desktop would start this Ferrule: the exe, or bun with this script.
   const command = opts.compiled
     ? { command: process.execPath, args: ["--mcp"] }
