@@ -18,7 +18,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Drawing
 
-- [ ] **E1. Terminals sit 3 apart, and a group has a bracket.** *Tweak. DR-56, DR-66, DR-68, DR-69, DR-74. Build 0.5.28. Ruled 27 Nov 2026.*
+- [x] **E1. Terminals sit 3 apart, and a group has a bracket.** *Built: PR 151.* *Tweak. DR-56, DR-66, DR-68, DR-69, DR-74. Build 0.5.28. Ruled 27 Nov 2026.*
 
   **What's wrong.** Two spacings are fixed and don't agree. The poles of a part are 3 units apart: isolator, MCB, fuse, push button, selector, contactor, transformer, incoming supply, plug and socket, socket outlet. The terminals in a group of a plant view or a module view are 2 apart, and terminals on the boundary only have to be 2 apart. So a two-pole part can't be wired straight down onto two neighbouring terminals: the second wire has to step across a unit. Wires closer than 3 apart also crowd each other's labels.
 
