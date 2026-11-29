@@ -15,6 +15,7 @@
   import Conditions from "./Conditions.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import PointTerminals from "./PointTerminals.svelte";
+  import FollowDelay from "./FollowDelay.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -104,7 +105,7 @@
     </label>
     {#if point.follows?.length}
       <Conditions {list} value={point.follows} join={point.join ?? "and"} exclude={pointRef(module.id, point.name)} onchange={(v, join) => setPoint(point.name, { follows: v, join })} />
-      <label class="row">after <input type="number" min="0" step="0.5" value={point.delay ?? 0} onchange={(e) => setPoint(point.name, { delay: Number(e.currentTarget.value) || 0 })} /> s</label>
+      <FollowDelay {point} onchange={(patch) => setPoint(point.name, patch)} />
     {/if}
   {/if}
 {:else if module && ctrl}

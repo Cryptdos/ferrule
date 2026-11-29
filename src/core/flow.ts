@@ -1,0 +1,100 @@
+/**
+ * Current flowing, as drawn (v0.6 E17): the wires of a sheet that carry
+ * current now, and which way. Red says a wire is live; moving dashes say
+ * current is flowing in it, from the live side round to the return. A live
+ * wire that goes nowhere is red and still.
+ */
+import type { Page } from "./model";
+import { currentFlow, type Circuit, type SimState } from "./sim";
+
+/** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
+export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
+  const out = new Map<string, 1 | -1>();
+  const { edges, dist } = currentFlow(c, s);
+  if (!edges.length) return out;
+  const returns = new Set(edges.filter((e) => e.virtual).map((e) => e.b));
+  // What carries current at each node, and whether current comes in through it or goes on.
+  const at = new Map<string, Map<string, "in" | "out" | "both">>();
+  const mark = (node: string, el: string, way: "in" | "out") => {
+    const m = at.get(node) ?? new Map<string, "in" | "out" | "both">();
+    const was = m.get(el);
+    m.set(el, was && was !== way ? "both" : way);
+    at.set(node, m);
+  };
+  for (const e of edges) {
+    if (e.virtual) {
+      // A supply pushes current into its phase and takes it back at its return.
+      mark(e.a, e.el, "in");
+      mark(e.b, e.el, "out");
+      continue;
+    }
+    const da = dist.get(e.a);
+    const db = dist.get(e.b);
+    if (da === undefined || db === undefined || da === db) {
+      mark(e.a, e.el, "in");
+      mark(e.b, e.el, "in");
+      continue;
+    }
+    // Current runs from the lower count to the higher: in at the far end, on at the near.
+    mark(e.a, e.el, da < db ? "out" : "in");
+    mark(e.b, e.el, da < db ? "in" : "out");
+  }
+  const segs = page.segments.filter((x) => at.has(x.conductor));
+  const byConductor = new Map<string, typeof segs>();
+  for (const x of segs) {
+    const list = byConductor.get(x.conductor);
+    if (list) list.push(x);
+    else byConductor.set(x.conductor, [x]);
+  }
+  // On one wire every terminal of a part is the same point: a terminal strip, a tee, a plant view.
+  const vertex = ([id]: [string, string]) => id;
+  // A link end carries the wire on to another sheet: current passes through it.
+  const ends = new Set(page.elements.filter((e) => e.symbol === "link").map((e) => e.id));
+  // Blocks and rails standing in for the supply: where its phase is, current comes in from them.
+  const bars = new Set(page.elements.filter((e) => e.symbol === "busbar" || e.symbol === "rail").map((e) => e.id));
+  for (const [cond, list] of byConductor) {
+    const active = at.get(cond)!;
+    // The parts on this wire that carry current: a wire's end on one of them is where current enters or leaves.
+    // A block or rail on the supply's phase is where current comes in; on its return, where it goes back.
+    const bar = dist.get(cond) === 0 ? "in" : returns.has(cond) ? "out" : undefined;
+    const role = (end: [string, string]) => (bar && bars.has(end[0]) ? bar : (active.get(end[0]) ?? (ends.has(end[0]) ? "both" : undefined)));
+    // Prune the branches that go nowhere: an end on nothing that carries current, met by one wire only.
+    const live = new Set(list.map((x) => x.id));
+    for (let changed = true; changed; ) {
+      changed = false;
+      const degree = new Map<string, number>();
+      for (const x of list) if (live.has(x.id)) for (const end of [x.from, x.to]) degree.set(vertex(end), (degree.get(vertex(end)) ?? 0) + 1);
+      for (const x of list) {
+        if (!live.has(x.id)) continue;
+        if ([x.from, x.to].some((end) => !role(end) && degree.get(vertex(end)) === 1)) {
+          live.delete(x.id);
+          changed = true;
+        }
+      }
+    }
+    const kept = list.filter((x) => live.has(x.id));
+    if (!kept.length) continue;
+    // Which way along each wire: out from where current comes in.
+    const depth = new Map<string, number>();
+    const queue: string[] = [];
+    for (const x of kept) for (const end of [x.from, x.to]) if (role(end) === "in" && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
+    // Coming from another sheet: in at its link end.
+    if (!queue.length) for (const x of kept) for (const end of [x.from, x.to]) if (ends.has(end[0]) && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
+    while (queue.length) {
+      const v = queue.shift()!;
+      for (const x of kept) {
+        const [a, b] = [vertex(x.from), vertex(x.to)];
+        const w = a === v ? b : b === v ? a : null;
+        if (w === null || depth.has(w)) continue;
+        depth.set(w, depth.get(v)! + 1);
+        queue.push(w);
+      }
+    }
+    for (const x of kept) {
+      const da = depth.get(vertex(x.from)) ?? 0;
+      const db = depth.get(vertex(x.to)) ?? 0;
+      out.set(x.id, db >= da ? 1 : -1);
+    }
+  }
+  return out;
+}

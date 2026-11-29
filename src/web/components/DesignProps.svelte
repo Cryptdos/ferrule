@@ -37,6 +37,7 @@
   import PointTerminals from "./PointTerminals.svelte";
   import ExpectationCard from "./ExpectationCard.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
+  import FollowDelay from "./FollowDelay.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
   let { editor }: { editor: Editor } = $props();
@@ -209,7 +210,7 @@
         </label>
         {#if pt.follows?.length}
           <Conditions {list} value={pt.follows} join={pt.join ?? "and"} exclude={pointRef(plant.id, pt.name)} onchange={(v, join) => simPoint(pt.name, { follows: v, join })} />
-          <label class="supply">after <input type="number" min="0" step="0.5" value={pt.delay ?? 0} onchange={(e) => simPoint(pt.name, { delay: Number(e.currentTarget.value) || 0 })} /> s</label>
+          <FollowDelay point={pt} onchange={(patch) => simPoint(pt.name, patch)} />
         {/if}
       {/if}
       <div class="section">Interlocks and expectations</div>
@@ -469,18 +470,6 @@
   .state {
     flex: none !important;
     width: 5em;
-  }
-  .supply {
-    display: flex;
-    flex-direction: row;
-    gap: 6px;
-    align-items: center;
-    font-size: 12px;
-    color: #556;
-  }
-  .supply input {
-    flex: 1;
-    min-width: 0;
   }
   .wired {
     font-size: 12px;

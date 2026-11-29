@@ -8,6 +8,8 @@ import { checkProject } from "./checks";
 import { pointRef, things } from "./points";
 import * as sim from "./sim";
 import * as interlocks from "./interlocks";
+import { flowOnPage } from "./flow";
+import { parseProject } from "./validate";
 
 describe("v0.6 step 6: E19, Check logic and Prove go", () => {
   test("nothing searches every sequence, and nothing proves an interlock", () => {
@@ -82,5 +84,128 @@ describe("v0.6 step 6: E11, analogue points simulate as present or not", () => {
     expect(c.states.get(pos)!(s)).toBe(true);
     s = sim.toggle(c, s, ao1);
     expect(c.states.get(pos)!(s)).toBe(false);
+  });
+});
+
+describe("v0.6 step 6: E17, current flowing", () => {
+  /** A switch and a coil between the control rails, and a second switch feeding nothing. */
+  function rung() {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const page = p.pages[0]!;
+    const { cct, ov } = controlBusbars(p, pg);
+    const sw = addElement(p, pg, "contact", [20, 30]);
+    const k = addElement(p, pg, "coil", [20, 60]);
+    connect(p, pg, [cct.id, "20"], [sw.id, "13"]);
+    connect(p, pg, [sw.id, "14"], [k.id, "A1"]);
+    connect(p, pg, [k.id, "A2"], [ov.id, "20"]);
+    const dead = addElement(p, pg, "contact", [60, 30]);
+    connect(p, pg, [cct.id, "60"], [dead.id, "13"]);
+    const seg = (a: string, b: string) => page.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!;
+    return { p, page, cct, ov, sw, k, dead, seg };
+  }
+
+  test("a wire carries current on a loop from the supply, through something that's on, back to its return; which way", () => {
+    const { p, page, cct, ov, sw, k, dead, seg } = rung();
+    const c = sim.compile(p);
+    let s = sim.initialState(c);
+    expect(flowOnPage(page, c, s).size).toBe(0);
+    s = sim.toggle(c, s, sw.id);
+    expect(s.energised[k.id]).toBe(true);
+    const f = flowOnPage(page, c, s);
+    // From the live side round to the return: rail to switch, switch to coil, coil to 0 V.
+    const dir = (a: string, b: string) => {
+      const x = seg(a, b);
+      return x.from[0] === a ? f.get(x.id) : f.get(x.id) === undefined ? undefined : -f.get(x.id)!;
+    };
+    expect(dir(cct.id, sw.id)).toBe(1);
+    expect(dir(sw.id, k.id)).toBe(1);
+    expect(dir(k.id, ov.id)).toBe(1);
+    // Live, and going nowhere: red and still.
+    expect(s.live).toContain(seg(cct.id, dead.id).conductor);
+    expect(f.has(seg(cct.id, dead.id).id)).toBe(false);
+  });
+
+  test("a live wire into an input with no return carries nothing; with its return wired, it does", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const page = p.pages[0]!;
+    const { cct, ov } = controlBusbars(p, pg);
+    const fan = addPlant(p, "U1", "Fan", ["1", "2", "3", "4"], { points: [
+      { name: "Run", form: "powered-in", pins: ["1", "2"], roles: { "1": "signal", "2": "return" } },
+      { name: "Stop", form: "powered-in", pins: ["3", "4"], roles: { "3": "signal", "4": "return" } },
+    ] });
+    const v = placePlantView(p, pg, fan.id, [60, 70]);
+    connect(p, pg, [cct.id, "60"], [v.id, "1"]);
+    connect(p, pg, [v.id, "2"], [ov.id, "62"]);
+    connect(p, pg, [cct.id, "66"], [v.id, "3"]);
+    const c = sim.compile(p);
+    const s = sim.initialState(c);
+    const f = flowOnPage(page, c, s);
+    const to = (pin: string) => page.segments.find((x) => [x.from, x.to].some(([e, t]) => e === v.id && t === pin))!;
+    expect(f.has(to("1").id)).toBe(true);
+    expect(f.has(to("2").id)).toBe(true);
+    expect(s.live).toContain(to("3").conductor);
+    expect(f.has(to("3").id)).toBe(false);
+  });
+
+  test("a lamp with both sides on 0 V: nothing live, nothing flowing", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const page = p.pages[0]!;
+    const { ov } = controlBusbars(p, pg);
+    const h = addElement(p, pg, "lamp", [40, 50]);
+    connect(p, pg, [ov.id, "38"], [h.id, "+V"]);
+    connect(p, pg, [h.id, "-V"], [ov.id, "42"]);
+    const c = sim.compile(p);
+    const s = sim.initialState(c);
+    expect(flowOnPage(page, c, s).size).toBe(0);
+    expect(page.segments.some((x) => s.live.includes(x.conductor))).toBe(false);
+  });
+});
+
+describe("v0.6 step 6: E18, a follow's delay is for coming on, going off, or both", () => {
+  function fan(delayFor?: "off" | "both") {
+    const p = newProject("t");
+    const item = addPlant(p, "U1-28", "Fan", ["1", "2", "3", "4"], {
+      points: [
+        { name: "Speed", form: "powered-out", pins: ["1", "2"] },
+        { name: "Running", form: "contact", pins: ["3", "4"], follows: [{ ref: "", on: true }], delay: 0.5, ...(delayFor ? { delayFor } : {}) },
+      ],
+    });
+    item.points![1]!.follows = [{ ref: pointRef(item.id, "Speed"), on: true }];
+    const c = sim.compile(p);
+    return { c, speed: pointRef(item.id, "Speed"), running: pointRef(item.id, "Running") };
+  }
+  const run = (delayFor?: "off" | "both") => {
+    const { c, speed, running } = fan(delayFor);
+    const on = (s: sim.SimState) => c.states.get(running)!(s);
+    let s = sim.toggle(c, sim.initialState(c), speed);
+    const out = [on(s)];
+    s = sim.advance(c, s, 0.5);
+    out.push(on(s));
+    s = sim.toggle(c, s, speed);
+    out.push(on(s));
+    s = sim.advance(c, s, 0.5);
+    out.push(on(s));
+    return out;
+  };
+
+  test("Coming on, the default: it spins up for the delay, and stops at once", () => {
+    expect(run()).toEqual([false, true, false, false]);
+  });
+  test("Going off: on at once, off after the delay", () => {
+    expect(run("off")).toEqual([true, true, true, false]);
+  });
+  test("Both: held back each way", () => {
+    expect(run("both")).toEqual([false, true, true, false]);
+  });
+  test("kept in the file; anything else is Coming on", () => {
+    const p = newProject("t");
+    addPlant(p, "U1", "Fan", ["1", "2"], { points: [{ name: "Running", form: "contact", pins: ["1", "2"], delay: 2, delayFor: "off" }] });
+    const raw = JSON.parse(JSON.stringify(p));
+    expect(parseProject(raw).plant[0]!.points![0]!.delayFor).toBe("off");
+    raw.plant[0].points[0].delayFor = "sideways";
+    expect(parseProject(raw).plant[0]!.points![0]!.delayFor).toBeUndefined();
   });
 });

@@ -226,3 +226,13 @@ Judgement calls made while building, each with its step and PR.
 - **E11: an analogue point with a Supply is on only while powered:** an input while the signal reaches it and it's powered, an output while it's asked and powered, each Supply against Return (or the plant common).
 - **E11: Check counts an unwired analogue input as an input not wired, and an unwired analogue output as spare,** as for the digital forms: on BMS-01 the AO module's five spare channels are now listed as spare (info).
 
+### Step 6, third PR (PR 163): E17, E18
+
+- **E17: current is found by the circuit's shape, not by values:** a part or link carries current when it's on a loop through a live supply, phase round to return (the block it's in holds the supply). Parallel contacts feeding a wire that goes nowhere carry none. The direction runs from the supply's phase, hop by hop.
+- **E17: the dashes are white, drawn over the wire,** moving along it, so a red wire stays red with white dashes running along it and a return wire is black with them. Field wires are dashed already; the moving dashes still show.
+- **E17: a wire on the sheet that ends on a link end carries current on to the other sheet,** and on a sheet where current only arrives through a link end, the dashes run from it.
+- **E17: the blue is the picture's option D** (`#cfe0f7` fill, `#1565c0` outline), the fill multiplied over the box so its name stays readable. The Simulation panel's box for a point that's on is blue too, so the two agree.
+- **E17: the amber ring is drawn round the box,** a little outside it, as the picture has it, so it shows with any fill.
+- **E18: the choice is a drop-down after the seconds** (*after 0.5 s Coming on*), for a plant's point and a module's other point alike (`FollowDelay.svelte`); Claude's `add_plant` takes `delayFor`.
+- **E18: the file format moves to 25** for `delayFor`, as for every new field this sprint; a follow with a delay and nothing else set is *Coming on*, as the entry has existing drawings become.
+

@@ -355,7 +355,8 @@ export function compile(project: Project): Circuit {
       states.set(key, on);
       if (pt.follows?.length) {
         followers.push({ id: key, when: pt.follows, join: pt.join ?? "and" });
-        timers.set(`${key}:f`, { delay: pt.delay ?? 0, mode: "on-off" });
+        // Its delay holds back coming on, going off, or both (v0.6 E18).
+        timers.set(`${key}:f`, { delay: pt.delay ?? 0, mode: pt.delayFor === "off" ? "off" : pt.delayFor === "both" ? "on-off" : "on" });
       } else {
         inputs.push({ el: key, kind: "toggle", label: said, initial: 0 });
       }
@@ -544,6 +545,114 @@ function liveSupplies(c: Circuit, s: SimState, uf: UF): Supply[] {
     }
   }
   return out;
+}
+
+/** A part or link on the way current takes (v0.6 E17): between two nodes, its element; a live supply's own, `virtual`. */
+export interface FlowEdge {
+  a: string;
+  b: string;
+  el: string;
+  virtual?: true;
+}
+
+/**
+ * What carries current now (v0.6 E17): the closed links and the parts that
+ * are on, where they lie on a loop through a live supply, from its phase
+ * round to its return. A live wire that goes nowhere carries none. Found as
+ * the blocks (biconnected parts) of the circuit that hold a supply, each
+ * supply joined to its return by an edge of its own; `dist` counts each
+ * node's hops from the supply's phase along the flow, so current runs from a
+ * lower count to a higher.
+ */
+export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number> } {
+  const uf = new UF();
+  const closed = c.links.filter((l) => l.closed(s));
+  for (const l of closed) uf.union(l.a, l.b);
+  const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el }));
+  for (const l of c.loads) {
+    // A dry input's loop is the plant's own voltage, not the panel's current.
+    if (l.kind === "dry") continue;
+    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) all.push({ a: l.a, b: l.b, el: l.el });
+  }
+  const live = liveSupplies(c, s, uf);
+  for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
+  // Blocks by Tarjan's method, kept on a stack of edges, without recursion.
+  const adj = new Map<string, number[]>();
+  all.forEach((e, i) => {
+    if (e.a === e.b) return;
+    for (const v of [e.a, e.b]) {
+      const list = adj.get(v);
+      if (list) list.push(i);
+      else adj.set(v, [i]);
+    }
+  });
+  const disc = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: number[] = [];
+  const flowing = new Set<number>();
+  let time = 0;
+  const block = (until: number) => {
+    const got: number[] = [];
+    while (stack.length) {
+      const e = stack.pop()!;
+      got.push(e);
+      if (e === until) break;
+    }
+    if (got.some((e) => all[e]!.virtual)) for (const e of got) flowing.add(e);
+  };
+  for (const root of adj.keys()) {
+    if (disc.has(root)) continue;
+    disc.set(root, time);
+    low.set(root, time++);
+    const frames: { v: string; via: number; i: number }[] = [{ v: root, via: -1, i: 0 }];
+    while (frames.length) {
+      const f = frames[frames.length - 1]!;
+      const list = adj.get(f.v)!;
+      if (f.i < list.length) {
+        const e = list[f.i++]!;
+        if (e === f.via) continue;
+        const w = all[e]!.a === f.v ? all[e]!.b : all[e]!.a;
+        if (!disc.has(w)) {
+          stack.push(e);
+          disc.set(w, time);
+          low.set(w, time++);
+          frames.push({ v: w, via: e, i: 0 });
+        } else if (disc.get(w)! < disc.get(f.v)!) {
+          stack.push(e);
+          low.set(f.v, Math.min(low.get(f.v)!, disc.get(w)!));
+        }
+      } else {
+        frames.pop();
+        const parent = frames[frames.length - 1];
+        if (!parent) continue;
+        low.set(parent.v, Math.min(low.get(parent.v)!, low.get(f.v)!));
+        if (low.get(f.v)! >= disc.get(parent.v)!) block(f.via);
+      }
+    }
+  }
+  const edges = [...flowing].map((i) => all[i]!);
+  // Hops from the phases, along what carries current.
+  const dist = new Map<string, number>();
+  const queue: string[] = [];
+  const near = new Map<string, string[]>();
+  for (const e of edges) {
+    if (e.virtual) continue;
+    for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
+      const list = near.get(v);
+      if (list) list.push(w);
+      else near.set(v, [w]);
+    }
+  }
+  for (const x of live) for (const p of x.phases) if (!dist.has(p) && near.has(p)) dist.set(p, 0), queue.push(p);
+  while (queue.length) {
+    const v = queue.shift()!;
+    for (const w of near.get(v) ?? []) {
+      if (dist.has(w)) continue;
+      dist.set(w, dist.get(v)! + 1);
+      queue.push(w);
+    }
+  }
+  return { edges, dist };
 }
 
 /** Solve until stable at the current time. */

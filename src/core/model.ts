@@ -30,8 +30,9 @@ export const FORMAT = "ferrule";
  * 22: v0.6 step 5a, each terminal of a point has a role, set by hand; a plant's terminal can be a plant common.
  * 23: v0.6 step 5b, a module's channel can be a universal input or a universal IO.
  * 24: v0.6 step 5d, a point's signal is one of the lists, a channel's too.
+ * 25: v0.6 step 6c, a follow's delay says what it holds back.
  */
-export const FORMAT_VERSION = 24;
+export const FORMAT_VERSION = 25;
 
 export type ParamValue = string | number | boolean;
 
@@ -598,6 +599,8 @@ export interface IoPoint {
   join?: "and" | "or";
   /** Seconds it takes to follow. */
   delay?: number;
+  /** What the delay holds back (v0.6 E18): coming on (unset), going off, or both. */
+  delayFor?: "off" | "both";
   /** What it does on this job, printed along its wire under a module's terminals: "SF-01 RUNNING". */
   label?: string;
   /**

@@ -226,8 +226,10 @@
     border: 1px solid #889;
     flex: none;
   }
+  /* On in blue, as the point's box on the drawing (v0.6 E17). */
   .box.on {
-    background: #8a94a6;
+    background: #cfe0f7;
+    border-color: #1565c0;
   }
   .box.ok {
     border-color: #1a8f3a;
