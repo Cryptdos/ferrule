@@ -936,7 +936,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `goTo()` in `src/web/editor.svelte.ts` sets the sheet, the selection and the highlight, and not `mode`. It's what `ChecksDialog.svelte` calls for a finding on the drawing, and what every *Go to* and *Show* link calls.
 
-- [ ] **E30. Supplies and devices check each other.** *Tweak, Fix and Missing. CK-15 to CK-19. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` items 10 and 18. Goes with E29.*
+- [x] **E30. Supplies and devices check each other.** *Built: PR 164.* *Tweak, Fix and Missing. CK-15 to CK-19. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` items 10 and 18. Goes with E29.*
 
   **What's wrong.**
 
