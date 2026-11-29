@@ -1,15 +1,15 @@
 /** v0.6 step 5: points and Design (design-v0.6.md §4). E25 the forms' names, E27 terminal roles, E14 plant commons. */
 import { describe, expect, test } from "bun:test";
 import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
-import { addElement, addPlant, connect, placePlantView, updatePin, updatePoint } from "./ops";
-import { pointType, updateDesignPoint } from "./design";
+import { addElement, addPlant, connect, placePlantView, updatePin, updatePlant, updatePoint } from "./ops";
+import { allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, suggestAllocation, updateDesignPoint } from "./design";
 import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointRef, roleProblems, signalPins } from "./points";
 import { compile, initialState, toggle } from "./sim";
 import { controlBusbars } from "./testing";
 import { parseDesignTemplate, parseProject } from "./validate";
 import { addController, addModule, generateModule, moduleTemplate } from "./controllers";
 import { parseModuleTemplate } from "./devices";
-import { generatePins } from "./modules";
+import { generatePins, patternSummary } from "./modules";
 
 const sheet = () => {
   const p = newProject("t");
@@ -155,7 +155,7 @@ describe("v0.6 step 5: E27, each terminal's role is set by hand", () => {
     const item = addPlant(p, "", "Fan", ["1", "2", "3"], { prefix: "SF", points: [{ name: "Run", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" } }] });
     expect(roundTrip(p).plant[0]!.points![0]!.roles).toEqual({ "1": "input", "2": "common" });
     // A build from before roles can't open the file and drop them.
-    expect(FORMAT_VERSION).toBe(22);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(22);
     const old = JSON.parse(JSON.stringify(p));
     old.version = 21;
     expect(() => parseProject(old)).toThrow(/Not opened/);
@@ -318,5 +318,102 @@ describe("v0.6 step 5: E14, plant commons", () => {
     const m = addModule(p, ctrl.id, { type: "ao", channels: 1, pattern: { channels: 1, ids: "Y", first: 1, group: "AO#", form: "powered-out", roles: { Y: "signal" } } });
     expect(roleProblems(m, m.points![0]!)).toEqual([]);
     expect(formLabel("powered-out")).toBe("Digital output (voltage)");
+  });
+});
+
+describe("v0.6 step 5: E24, a host's own inputs and outputs", () => {
+  /** A compact controller as one host: 2 DI, 4 universal inputs, 4 AO, 8 DO and a comms point. */
+  function compact() {
+    const { p } = sheet();
+    const ctrl = addController(p, "Compact controller");
+    const host = addModule(p, ctrl.id, { type: "host" });
+    expect(host.terminals).toEqual([]);
+    generateModule(p, host.id, { channels: 2, ids: "I C", first: 1, group: "DI#", form: "dry-in", shared: "C", shareBy: 2 });
+    generateModule(p, host.id, { channels: 4, ids: "U M", first: 4, group: "UI#", form: "dry-in", universal: "in" });
+    generateModule(p, host.id, { channels: 4, ids: "Y M", first: 12, group: "AO#", form: "analogue-out" });
+    generateModule(p, host.id, { channels: 8, ids: "Q", first: 20, group: "DO#", form: "contact" });
+    updatePlant(p, host.id, { terminals: [...host.terminals, "40", "41"], points: [...host.points!, { name: "KNX", form: "comms", pins: ["40", "41"] }] });
+    return { p, ctrl, host };
+  }
+
+  test("each Generate run on a host adds to its list, and every kind is a channel", () => {
+    const { p, host } = compact();
+    expect(host.terminals).toHaveLength(3 + 8 + 8 + 8 + 2);
+    const kinds = (host.points ?? []).map((q) => `${q.name}:${channelKind(host, q) ?? "-"}`);
+    expect(kinds).toEqual([
+      "DI1:DI", "DI2:DI",
+      "UI1:UI", "UI2:UI", "UI3:UI", "UI4:UI",
+      "AO1:AO", "AO2:AO", "AO3:AO", "AO4:AO",
+      ...Array.from({ length: 8 }, (_, i) => `DO${i + 1}:DO`),
+      "KNX:-",
+    ]);
+    // The comms point takes no channel; the host is still a host, with no channel count.
+    expect(host.module!.channels).toBeUndefined();
+    expect(needsLine(p).have).toEqual({ DI: 2, DO: 8, AI: 0, AO: 4, UI: 4, UIO: 0 });
+  });
+
+  test("a run that reuses a terminal number or a point name is refused, and changes nothing", () => {
+    const { p, host } = compact();
+    const before = JSON.stringify(host);
+    expect(() => generateModule(p, host.id, { channels: 2, ids: "I C", first: 5, group: "DX#", form: "dry-in" })).toThrow(/already has a terminal 5: start the numbering at 42/);
+    expect(() => generateModule(p, host.id, { channels: 2, ids: "I C", first: 50, group: "DI#", form: "dry-in" })).toThrow(/already has a point DI1/);
+    expect(JSON.stringify(host)).toBe(before);
+    expect(patternSummary({ channels: 4, ids: "U M", first: 50, group: "UI#", form: "dry-in", universal: "in" }, true)).toBe("Adds 4 universal input channels, numbered 50 to 57");
+  });
+
+  test("a universal input takes a plant's analogue output, and refuses a plant's dry input", () => {
+    const { p, host } = compact();
+    const tt = addPlant(p, "", "Temperature sensor", ["1", "2"], { prefix: "TT", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"] }] });
+    const fan = addPlant(p, "", "Fan", ["1", "2", "3", "4"], { prefix: "SF", points: [{ name: "Enable", form: "dry-in", pins: ["1", "2"] }, { name: "Run", form: "contact", pins: ["3", "4"] }] });
+    allocate(p, tt.id, "Value", { module: host.id, point: "UI1" });
+    allocate(p, fan.id, "Run", { module: host.id, point: "UI2" });
+    expect(() => allocate(p, fan.id, "Enable", { module: host.id, point: "UI3" })).toThrow(/UI3 can't take Enable: it needs a DO/);
+    allocate(p, fan.id, "Enable", { module: host.id, point: "DO1" });
+    expect(channelsOf(p).filter((c) => c.module === host).length).toBe(18);
+  });
+
+  test("Suggest puts a point on its own type first, then a universal input, then a universal IO", () => {
+    const { p, ctrl } = compact();
+    addModule(p, ctrl.id, { type: "uio", channels: 2, pattern: { channels: 2, ids: "IO C", first: 1, group: "IO#", form: "dry-in" } });
+    const pts = Array.from({ length: 7 }, (_, i) => ({ name: `Status ${i + 1}`, form: "contact" as const, pins: [] }));
+    const dev = addPlant(p, "", "Status", [], { prefix: "U", points: pts });
+    const got = suggestAllocation(p).filter((s) => s.plant === dev.id).map((s) => s.channel?.point ?? "none");
+    expect(got).toEqual(["DI1", "DI2", "UI1", "UI2", "UI3", "UI4", "IO1"]);
+  });
+
+  test("the Needs line: universal inputs cover DI then AI, universal IO what's left", () => {
+    const { p, ctrl } = compact();
+    addModule(p, ctrl.id, { type: "uio", channels: 2, pattern: { channels: 2, ids: "IO C", first: 1, group: "IO#", form: "dry-in" } });
+    const pts: IoPoint[] = [
+      ...Array.from({ length: 5 }, (_, i) => ({ name: `Status ${i + 1}`, form: "contact" as const, pins: [] })),
+      ...Array.from({ length: 2 }, (_, i) => ({ name: `Temp ${i + 1}`, form: "analogue-out" as const, pins: [] })),
+    ];
+    addPlant(p, "", "Things", [], { prefix: "U", points: pts });
+    const n = needsLine(p);
+    expect(n.needs).toEqual({ DI: 5, DO: 0, AI: 2, AO: 0, UI: 0, UIO: 0 });
+    // DI 2 short 3: the four universal inputs take 3 and 1 of the AI; the UIO take the other AI.
+    expect(n.spare).toEqual({ DI: 0, DO: 8, AI: 0, AO: 4, UI: 0, UIO: 1 });
+  });
+
+  test("a power supply and an adapter have no channels, and a UIO module's power point isn't one", () => {
+    const { p } = sheet();
+    const ctrl = addController(p, "Controller");
+    const psu = addModule(p, ctrl.id, { type: "psu" });
+    expect(psu.points!.every((q) => !channelTypes(psu, q).length)).toBe(true);
+    const ad = addModule(p, ctrl.id, { type: "adapter" });
+    updatePlant(p, ad.id, { terminals: ["1", "2"], points: [{ name: "In", form: "dry-in", pins: ["1", "2"] }] });
+    expect(channelTypes(ad, ad.points![0]!)).toEqual([]);
+    const uio = addModule(p, ctrl.id, { type: "uio", channels: 2 });
+    expect(channelTypes(uio, uio.points![0]!)).toEqual(["DI", "DO", "AI", "AO"]);
+    updatePlant(p, uio.id, { terminals: [...uio.terminals, "P1", "P2"], points: [...uio.points!, { name: "Power", form: "supply-in", pins: ["P1", "P2"] }] });
+    expect(channelTypes(uio, uio.points!.find((q) => q.name === "Power")!)).toEqual([]);
+  });
+
+  test("a channel's universal is kept by the file and by a module saved as a device", () => {
+    const { p, host } = compact();
+    const back = roundTrip(p).plant.find((x) => x.id === host.id)!;
+    expect(back.points!.filter((q) => q.universal === "in").map((q) => q.name)).toEqual(["UI1", "UI2", "UI3", "UI4"]);
+    const tpl = parseModuleTemplate(JSON.parse(JSON.stringify(moduleTemplate(host))))!;
+    expect(tpl.points!.filter((q) => q.universal === "in")).toHaveLength(4);
   });
 });

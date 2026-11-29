@@ -317,7 +317,7 @@ describe("Design templates (design-v0.4 §3)", () => {
     expect(res.status).toBe(201);
     const { file } = await res.json();
     const list = await (await a.request("/api/design-templates")).json();
-    expect(list).toEqual([{ file, name: "Pump, flow proved", plant: ["P1"], total: { DI: 1, DO: 0, AI: 0, AO: 0, UIO: 0 } }]);
+    expect(list).toEqual([{ file, name: "Pump, flow proved", plant: ["P1"], total: { DI: 1, DO: 0, AI: 0, AO: 0, UI: 0, UIO: 0 } }]);
     const back = await (await a.request(`/api/design-templates/${file}`)).json();
     expect(back.plant[0].system).toBeUndefined();
     expect(back.plant[0].points[0].channel).toBeUndefined();

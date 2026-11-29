@@ -44,27 +44,40 @@ export const needsChannel = (p: IoPoint): boolean => !!pointType(p.form) && goes
 
 /**
  * What a module's channel is, from the controller's side: a module input
- * (a DI channel) takes a plant contact, and so on. A universal channel
- * takes any of the four. A module whose type has no channels (a host, a
- * power supply, an adapter) has none, whatever its points' forms (v0.5 A68).
+ * (a DI channel) takes a plant contact, and so on. A universal input takes
+ * a DI or an AI, a universal IO any of the four (v0.6 E24); a UIO module's
+ * channels are all universal IO. A power supply and an adapter have none,
+ * whatever their points' forms (v0.5 A68); a host can (E24). A power or
+ * comms point is never a channel.
  */
 export function channelTypes(module: PlantItem, channel: IoPoint): IoType[] {
-  if (module.module && !moduleType(module.module.type).channels) return [];
-  if (module.module?.type === "uio") return ["DI", "DO", "AI", "AO"];
-  switch (channel.form) {
-    case "dry-in":
-    case "powered-in":
-      return ["DI"];
-    case "contact":
-    case "powered-out":
-      return ["DO"];
-    case "analogue-in":
-      return ["AI"];
-    case "analogue-out":
-      return ["AO"];
-    default:
-      return [];
-  }
+  if (!module.module || !moduleType(module.module.type).io) return [];
+  const own = ((): IoType[] => {
+    switch (channel.form) {
+      case "dry-in":
+      case "powered-in":
+        return ["DI"];
+      case "contact":
+      case "powered-out":
+        return ["DO"];
+      case "analogue-in":
+        return ["AI"];
+      case "analogue-out":
+        return ["AO"];
+      default:
+        return [];
+    }
+  })();
+  if (!own.length) return [];
+  if (module.module.type === "uio" || channel.universal === "io") return ["DI", "DO", "AI", "AO"];
+  if (channel.universal === "in") return ["DI", "AI"];
+  return own;
+}
+
+/** A channel's kind, as its badge says: its one type, UI (a universal input) or UIO (v0.6 E24). */
+export function channelKind(module: PlantItem, channel: IoPoint): IoType | "UI" | "UIO" | undefined {
+  const t = channelTypes(module, channel);
+  return t.length === 4 ? "UIO" : t.length === 2 ? "UI" : t[0];
 }
 
 /** Every module channel in the project: module plant items' points that can take a point. */
@@ -96,16 +109,19 @@ export interface Counts {
   DO: number;
   AI: number;
   AO: number;
+  /** Universal inputs (v0.6 E24), counted apart: they make up a shortfall of DI or AI. */
+  UI: number;
   /** Universal channels, counted apart: they make up a shortfall of any type. */
   UIO: number;
 }
 
-const zero = (): Counts => ({ DI: 0, DO: 0, AI: 0, AO: 0, UIO: 0 });
+const zero = (): Counts => ({ DI: 0, DO: 0, AI: 0, AO: 0, UI: 0, UIO: 0 });
 
 /**
  * The Needs line (design-v0.4 §2): points that go to a channel, by type;
  * the controller's channels; and what's spare. A shortfall shows as a
- * negative spare; universal channels cover shortfalls in order DI, DO, AI, AO.
+ * negative spare; universal inputs cover shortfalls of DI then AI, then
+ * universal IO channels any in order DI, DO, AI, AO.
  */
 export function needsLine(project: Project): { needs: Counts; have: Counts; spare: Counts } {
   const needs = zero();
@@ -117,22 +133,23 @@ export function needsLine(project: Project): { needs: Counts; have: Counts; spar
       if (t && goesTo(p) !== "panel") needs[t]++;
     }
   }
-  for (const { module, types } of channelsOf(project)) {
-    if (module.module?.type === "uio") have.UIO++;
-    else have[types[0]!]++;
-  }
+  for (const { module, channel } of channelsOf(project)) have[channelKind(module, channel)!]++;
   const spare = zero();
-  let uio = have.UIO;
-  for (const t of ["DI", "DO", "AI", "AO"] as const) {
-    let s = have[t] - needs[t];
-    if (s < 0 && uio > 0) {
-      const take = Math.min(uio, -s);
-      uio -= take;
-      s += take;
+  for (const t of ["DI", "DO", "AI", "AO"] as const) spare[t] = have[t] - needs[t];
+  // Universal inputs first, for what only they and UIO can cover; then UIO.
+  const cover = (from: "UI" | "UIO", types: ("DI" | "DO" | "AI" | "AO")[]) => {
+    let left = have[from];
+    for (const t of types) {
+      if (spare[t] < 0 && left > 0) {
+        const take = Math.min(left, -spare[t]);
+        left -= take;
+        spare[t] += take;
+      }
     }
-    spare[t] = s;
-  }
-  spare.UIO = uio;
+    spare[from] = left;
+  };
+  cover("UI", ["DI", "AI"]);
+  cover("UIO", ["DI", "DO", "AI", "AO"]);
   return { needs, have, spare };
 }
 
@@ -868,9 +885,9 @@ export function suggestAllocation(project: Project): Proposed[] {
   const out: Proposed[] = [];
   for (const { plant, point } of unallocated(project)) {
     const t = pointType(point.form)!;
-    const free = (uio: boolean) =>
-      channels.find((c) => c.types.includes(t) && (c.module.module?.type === "uio") === uio && !taken.has(`${c.module.id}\u0000${c.channel.name}`));
-    const c = free(false) ?? free(true);
+    // Its own type first, then a universal input, then a universal IO (v0.6 E24).
+    const free = (n: number) => channels.find((c) => c.types.includes(t) && c.types.length === n && !taken.has(`${c.module.id}\u0000${c.channel.name}`));
+    const c = free(1) ?? free(2) ?? free(4);
     if (c) {
       taken.add(`${c.module.id}\u0000${c.channel.name}`);
       out.push({ plant: plant.id, point: point.name, channel: { module: c.module.id, point: c.channel.name } });

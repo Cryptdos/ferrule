@@ -48,6 +48,7 @@ export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
       .filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && typeof (p as Record<string, unknown>).name === "string")
       .map((p) => {
         const q: IoPoint = { name: p.name as string, form: (FORM_SET.has(p.form as string) ? p.form : "dry-in") as IoPoint["form"], pins: strs(p.pins).filter((t) => terminals.includes(t)) };
+        if (p.universal === "in" || p.universal === "io") q.universal = p.universal;
         // Each terminal's role (v0.6 E27), kept to the point's terminals and the roles its form offers.
         if (typeof p.roles === "object" && p.roles !== null) {
           const offered = new Set<string>(POINT_ROLES[q.form].map((r) => r.role));

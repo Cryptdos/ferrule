@@ -28,8 +28,9 @@ export const FORMAT = "ferrule";
  * 20: v0.6 step 4a, a wire's colour is held by each leg; no functions and no table of colours by function.
  * 21: v0.6 step 4c, supplies hold their conductors (role, name, tag, colour); an incoming supply picks a supply.
  * 22: v0.6 step 5a, each terminal of a point has a role, set by hand; a plant's terminal can be a plant common.
+ * 23: v0.6 step 5b, a module's channel can be a universal input or a universal IO.
  */
-export const FORMAT_VERSION = 22;
+export const FORMAT_VERSION = 23;
 
 export type ParamValue = string | number | boolean;
 
@@ -598,6 +599,12 @@ export interface IoPoint {
   delay?: number;
   /** What it does on this job, printed along its wire under a module's terminals: "SF-01 RUNNING". */
   label?: string;
+  /**
+   * A module's channel that's universal (v0.6 E24): a universal input takes a
+   * DI or an AI, a universal IO any of the four. A UIO module's channels are
+   * all universal IO, set or not.
+   */
+  universal?: "in" | "io";
   // Design (design-v0.4 §2, §4). A point made in Design may have no pins yet.
   /** Free text with suggestions: volt-free, 24 V, 0–10 V, thermistor, pulse. */
   signal?: string;
