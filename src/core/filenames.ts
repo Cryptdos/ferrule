@@ -25,7 +25,7 @@ export function fileNameProblem(name: string): string | null {
 /**
  * How a file name is compared, and the project's id in the app's addresses:
  * lower case, anything but letters and digits a hyphen. Two names with the
- * same key are the same name (A8): `LSP 01` and `lsp-01`.
+ * same key are the same name (A8): `CP 01` and `cp-01`.
  */
 export function fileKey(name: string): string {
   const s = name

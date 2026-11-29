@@ -69,12 +69,12 @@ describe("PDF export", () => {
       },
     });
     const p = await storage.load("fan-panel");
-    p.project.drawingNo = "LSP-01/E/001";
+    p.project.drawingNo = "CP-01/E/001";
     await storage.save("fan-panel", p);
     const res = await pdfApp.request("/api/projects/fan-panel/pdf");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
-    expect(res.headers.get("content-disposition")).toContain('filename="LSP-01-E-001.pdf"');
+    expect(res.headers.get("content-disposition")).toContain('filename="CP-01-E-001.pdf"');
     expect(urls).toEqual(["http://127.0.0.1:9999/print/fan-panel"]);
   });
 
@@ -118,13 +118,13 @@ describe("template library", () => {
 
 describe("examples", () => {
   test("adds a copy of an example project", async () => {
-    const { buildLsp01 } = await import("../bench/lsp01");
-    const a = createApp({ storage: new Storage(dir), examples: { "lsp-01": async () => buildLsp01(null).project } });
-    const res = await a.request("/api/examples/lsp-01", { method: "POST" });
+    const { buildCp01 } = await import("../bench/cp01");
+    const a = createApp({ storage: new Storage(dir), examples: { "cp-01": async () => buildCp01(null).project } });
+    const res = await a.request("/api/examples/cp-01", { method: "POST" });
     expect(res.status).toBe(201);
     const { id } = await res.json();
     const p = await (await a.request(`/api/projects/${id}`)).json();
-    expect(p.pages).toHaveLength(14);
+    expect(p.pages).toHaveLength(36);
     expect((await a.request("/api/examples/nope", { method: "POST" })).status).toBe(404);
   });
 });

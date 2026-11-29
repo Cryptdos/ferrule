@@ -257,7 +257,7 @@ export class Storage {
 
   /**
    * Is a name taken (v0.5 A8)? Names are compared as file names, by their
-   * key, so `LSP 01` and `lsp-01` are the same; a project opened from
+   * key, so `CP 01` and `cp-01` are the same; a project opened from
    * elsewhere takes its key too.
    */
   taken(name: string): boolean {

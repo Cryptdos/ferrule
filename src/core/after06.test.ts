@@ -5,7 +5,8 @@ import { addElement, addPlant, placePlantView } from "./ops";
 import { localGeometry, PLANT, plantViewLayout, viewTextWidth } from "./symbols";
 import { elementTexts } from "./tags";
 import { textUnits } from "./geometry";
-import { buildLsp01 } from "../bench/lsp01";
+import { buildCp01 } from "../bench/cp01";
+import { displayTag } from "./tags";
 import { renumber } from "./renumber";
 import { groupMarkers, wireMarkers } from "./schedules";
 
@@ -68,11 +69,14 @@ describe("after v0.6: parts", () => {
 
 describe("after v0.6: markers", () => {
   test("a wire through a boundary terminal to the field: four markers, each the terminal's number", () => {
-    const p = buildLsp01(null).project;
+    const p = buildCp01(null).project;
     renumber(p);
-    const rows = wireMarkers(p).filter((r) => r.text === "9-34");
+    // The supply fan's enable: the run relay's contact to a boundary terminal, on to the fan.
+    const page = p.pages[11]!;
+    const t = displayTag(page.elements.filter((e) => e.symbol === "terminal").sort((a, b) => a.pos[0] - b.pos[0])[0]!, p);
+    const rows = wireMarkers(p).filter((r) => r.text === t);
     expect(rows.map((r) => r.what).sort()).toEqual(["core, field end", "core, panel end", "wire", "wire"]);
-    expect(groupMarkers(wireMarkers(p)).find((g) => g.text === "9-34")).toEqual({ text: "9-34", what: "wire, core", count: 4 });
-    expect(wireMarkers(p).some((r) => r.text === "DPS-EF-01")).toBe(false);
+    expect(groupMarkers(wireMarkers(p)).find((g) => g.text === t)).toEqual({ text: t, what: "wire, core", count: 4 });
+    expect(wireMarkers(p).some((r) => r.text === "AHU-01-SF")).toBe(false);
   });
 });

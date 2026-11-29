@@ -3,7 +3,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
-import { buildLsp01 } from "../bench/lsp01";
+import { buildCp01 } from "../bench/cp01";
 import { checkProject } from "./checks";
 import { addController, addModule, deleteController, generateModule } from "./controllers";
 import { acceptSuggestion, suggestAllocation, addInterlock, deleteInterlock, updateInterlock, needsPins, suggestPins, toDraw, channelLabel, channelsFor, noChannelReason, unallocated, designTemplateOf, duplicatePlant, insertDesignTemplate, stepTag, tagPlan, templateCounts, addDesignPlant, addDesignPoint, addSystem, allocate, channelsOf, deleteDesignPoint, deleteSystem, moveSystem, movePlant, needsLine, pointOnChannel, pointType, renameSystem, setPlantDesign, systemGroups, updateDesignPoint } from "./design";
@@ -43,13 +43,13 @@ function pump(p: Project, tag: string, points: Partial<IoPoint>[]) {
 
 describe("old files open unchanged (design-v0.4 §8)", () => {
   test("the example project parses to exactly itself", () => {
-    const { project } = buildLsp01(AvoidLib.getInstance());
+    const { project } = buildCp01(AvoidLib.getInstance());
     const once = roundTrip(project);
     expect(roundTrip(once)).toEqual(once);
     expect(once.plant).toEqual(project.plant);
     expect(once.expectations).toEqual(project.expectations);
-    expect(once.systems).toBeUndefined();
-    expect(once.networks).toBeUndefined();
+    expect(once.systems).toEqual(project.systems);
+    expect(once.networks).toEqual(project.networks);
   });
   test("a v0.3 file with no Design fields gains none", () => {
     const { p } = panel();
@@ -555,64 +555,66 @@ describe("v0.3 fix: an undrawn module is reported once", () => {
 
 describe("one hop, proved on the example project (§5)", () => {
   /**
-   * LSP-01 with a DI module added: DPS-SF-01's airflow contact drives coil
-   * K8-37 (through terminal 8-35), so a K8-37 contact wired to DI1 is one hop.
+   * CP-01 with a DI module added on the inlet damper's sheet: the damper's end
+   * switch drives its open relay (through a boundary terminal), so a contact
+   * of that relay wired to DI1 is one hop.
    */
   function example() {
-    const { project: p } = buildLsp01(AvoidLib.getInstance());
-    const c = addController(p, "Panel controller");
-    const di = addModule(p, c.id, { type: "di", channels: 4 });
-    const dps = p.plant.find((x) => x.tag === "DPS-SF-01")!;
-    // On the airflow switch's own sheet (8): wires don't cross sheets.
-    const sheet = p.pages.find((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === dps.id))!;
-    const mv = placePlantView(p, sheet.id, di.id, [60, 4]);
-    allocate(p, dps.id, "Airflow proven", { module: di.id, point: "DI1" });
-    const coil = (tag: string) => p.pages.flatMap((pg) => pg.elements).find((e) => e.tag === tag && (e.symbol === "coil"))!;
-    const contactOf = (tag: string, at: [number, number]) => {
+    const ex = buildCp01(AvoidLib.getInstance());
+    const p = ex.project;
+    const di = addModule(p, p.controllers![0]!.id, { type: "di", channels: 4 });
+    const dmp = ex.plant.DMP1!;
+    const open = ex.relays.kOpen!;
+    updateDesignPoint(p, dmp.id, "Open", { goesTo: "relay" });
+    // On the damper's own sheet: wires don't cross sheets.
+    const sheet = p.pages.find((pg) => pg.elements.includes(open))!;
+    const mv = placePlantView(p, sheet.id, di.id, [100, 30]);
+    allocate(p, dmp.id, "Open", { module: di.id, point: "DI1" });
+    const contactOf = (coil: { id: string }, at: [number, number]) => {
       const k = addElement(p, sheet.id, "contact", at);
-      linkContact(p, k.id, coil(tag).id);
+      linkContact(p, k.id, coil.id);
       return k;
     };
     const wire = (a: [string, string], b: [string, string]) => {
       connect(p, sheet.id, a, b);
       refreshConductors(p);
     };
-    return { p, dps, mv, sheet, coil, contactOf, wire, kind: () => wiringOf(p, dps, dps.points![0]!) };
+    return { p, dmp, open, mv, sheet, contactOf, wire, kind: () => wiringOf(p, dmp, dmp.points!.find((q) => q.name === "Open")!) };
   }
-  test("the airflow switch to DI1 through a contact of the relay it drives: via K8-37", () => {
-    const { mv, contactOf, wire, kind } = example();
+  test("the damper's end switch to DI1 through a contact of the relay it drives: via its open relay", () => {
+    const { open, mv, contactOf, wire, kind } = example();
     expect(kind().kind).toBe("review");
-    const k = contactOf("K8-37", [62, 40]);
+    const k = contactOf(open, [112, 40]);
     wire([k.id, "14"], [mv.id, "1"]);
-    expect(kind()).toMatchObject({ kind: "via", relay: "K8-37" });
+    expect(kind()).toMatchObject({ kind: "via", relay: open.tag });
   });
   test("a contact of a relay the switch doesn't drive is to review", () => {
-    const { p, mv, contactOf, wire, kind } = example();
-    const other = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && e.tag && e.tag !== "K8-37")!;
-    const k = contactOf(other.tag, [62, 40]);
+    const { p, open, mv, contactOf, wire, kind } = example();
+    const other = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && e.tag && e.tag !== open.tag)!;
+    const k = contactOf(other, [112, 40]);
     wire([k.id, "14"], [mv.id, "1"]);
     expect(kind().kind).toBe("review");
   });
   test("two relays between are to review: one hop only", () => {
-    const { p, mv, sheet, contactOf, wire, kind } = example();
-    // K8-37's contact drives a new relay KX; KX's contact goes to DI1.
-    const kx = addElement(p, sheet.id, "coil", [90, 60]);
+    const { p, open, mv, sheet, contactOf, wire, kind } = example();
+    // The open relay's contact drives a new relay KX; KX's contact goes to DI1.
+    const kx = addElement(p, sheet.id, "coil", [130, 50]);
     kx.tag = "KX1";
-    const a = contactOf("K8-37", [80, 40]);
+    const a = contactOf(open, [130, 40]);
     wire([a.id, "14"], [kx.id, "A1"]);
-    const b = addElement(p, sheet.id, "contact", [62, 40]);
+    const b = addElement(p, sheet.id, "contact", [112, 40]);
     linkContact(p, b.id, kx.id);
     wire([b.id, "14"], [mv.id, "1"]);
     expect(kind().kind).toBe("review");
   });
   test("a switch or timer between is to review; confirming it by hand still works", () => {
-    const { p, dps, mv, sheet, wire, kind } = example();
-    const sw = addElement(p, sheet.id, "contact", [62, 40]);
-    const views = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === dps.id));
-    wire([views[0]!.id, "NO"], [sw.id, "13"]);
+    const { p, dmp, mv, sheet, wire, kind } = example();
+    const sw = addElement(p, sheet.id, "contact", [112, 40]);
+    const views = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === dmp.id));
+    wire([views[0]!.id, "S2"], [sw.id, "13"]);
     wire([sw.id, "14"], [mv.id, "1"]);
     expect(kind().kind).toBe("review");
-    confirmWiring(p, dps.id, "Airflow proven");
+    confirmWiring(p, dmp.id, "Open");
     expect(kind().kind).toBe("confirmed");
   });
   test("the reverse, for an output: the channel drives a relay whose contact switches the plant's input", () => {
@@ -754,30 +756,37 @@ describe("networks (§7)", () => {
 
 describe("points schedule (§9)", () => {
   test("every point by system, with type, goes to, controller, module, channel, via and wired; unallocated listed with no channel", () => {
-    const { project: p } = buildLsp01(AvoidLib.getInstance());
-    addSystem(p, "Supply air");
-    const c = addController(p, "Panel controller");
-    const di = addModule(p, c.id, { type: "di", channels: 4 });
-    const dps = p.plant.find((x) => x.tag === "DPS-SF-01")!;
-    setPlantDesign(p, dps.id, { system: "Supply air" });
-    updateDesignPoint(p, dps.id, "Airflow proven", { signal: "Volt-free", goesTo: "relay" });
-    allocate(p, dps.id, "Airflow proven", { module: di.id, point: "DI1" });
-    const sheet = p.pages.find((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === dps.id))!;
-    const mv = placePlantView(p, sheet.id, di.id, [60, 4]);
-    const k = addElement(p, sheet.id, "contact", [62, 40]);
-    linkContact(p, k.id, p.pages.flatMap((pg) => pg.elements).find((e) => e.tag === "K8-37" && e.symbol === "coil")!.id);
+    const ex = buildCp01(AvoidLib.getInstance());
+    const p = ex.project;
+    const di = addModule(p, p.controllers![0]!.id, { type: "di", channels: 4 });
+    const dmp = ex.plant.DMP1!;
+    // The damper's end switch to the new module's DI1, through a contact of the relay it drives.
+    updateDesignPoint(p, dmp.id, "Open", { signal: "Volt-free", goesTo: "relay" });
+    allocate(p, dmp.id, "Open", { module: di.id, point: "DI1" });
+    const sheet = p.pages.find((pg) => pg.elements.includes(ex.relays.kOpen!))!;
+    const mv = placePlantView(p, sheet.id, di.id, [100, 30]);
+    const k = addElement(p, sheet.id, "contact", [112, 40]);
+    linkContact(p, k.id, ex.relays.kOpen!.id);
     connect(p, sheet.id, [k.id, "14"], [mv.id, "1"]);
+    // A ventilation unit's run, taken off its channel.
+    allocate(p, ex.plant.VU1!.id, "Run", null);
     refreshConductors(p);
     const rows = pointsSchedule(p);
-    expect(rows[0]).toEqual({
-      system: "Supply air", tag: "DPS-SF-01", description: "Supply airflow proving, SF-01", point: "Airflow proven", form: "volt-free contact", signal: "Volt-free",
-      type: "DI", goesTo: "via relay", controller: rows[0]!.controller, module: "A?", channel: "DI1", via: "K8-37", wired: "via",
+    const open = rows.find((r) => r.tag === "AHU-01-DMP-01" && r.point === "Open")!;
+    expect(open).toEqual({
+      system: "AHU-01 Air handling unit", tag: "AHU-01-DMP-01", description: "Inlet air damper actuator", point: "Open", form: "volt-free contact", signal: "Volt-free",
+      type: "DI", goesTo: "via relay", controller: open.controller, module: "A?", channel: "DI1", via: ex.relays.kOpen!.tag, wired: "via",
     });
-    expect(rows[0]!.controller).toMatch(/Panel controller/);
-    const other = rows.find((r) => r.tag === "DPS-SF-02")!;
-    expect([other.system, other.type, other.goesTo, other.channel, other.wired]).toEqual(["", "DI", "channel", "", ""]);
-    // Motors with no points are a row each; CSV has the design's columns.
-    expect(rows.some((r) => r.tag === "SF-01" && r.point === "")).toBe(true);
+    expect(open.controller).toMatch(/AHU-01 controller/);
+    // Straight to its channel; panel only; unallocated: no channel.
+    const row = (tag: string, point: string) => rows.find((r) => r.tag === tag && r.point === point)!;
+    const dps = row("AHU-01-DPS-01", "Proven");
+    expect([dps.type, dps.goesTo, dps.channel, dps.wired]).toEqual(["DI", "channel", "DI4", "direct"]);
+    expect([row("FA-01", "Healthy").goesTo, row("FA-01", "Healthy").channel]).toEqual(["panel only", ""]);
+    const run = row("VU-01", "Run");
+    expect([run.system, run.type, run.goesTo, run.channel, run.wired]).toEqual(["AHU-01 Air handling unit", "DI", "channel", "", ""]);
+    // Field plant with no points (comms-only meters) are a row each; CSV has the design's columns.
+    expect(rows.some((r) => r.tag === "HM-01" && r.point === "")).toBe(true);
     expect(toCsv(rows, POINTS_COLS).split("\n")[0]).toBe("System,Tag,Description,Point,Form,Signal,Type,Goes to,Controller,Module,Channel,Via,Wired");
   });
 });

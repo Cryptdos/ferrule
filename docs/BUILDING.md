@@ -88,7 +88,7 @@ Where things are:
 | `src/core` | The model and everything that works on it: symbols, operations, numbering, routing, simulation, GA, checks. No UI. |
 | `src/server` | Bun + Hono server: project files, the device library, PDF export, the MCP server. |
 | `src/web` | The Svelte UI, drawing in SVG. |
-| `src/bench` | The LSP-01 example, built entirely with Ferrule's own operations (also a test). |
+| `src/bench` | The CP-01 example and the BMS-01 fixture, built entirely with Ferrule's own operations (each with its test). |
 | `scripts` | Dev server, exe build, example builder. |
 | `docs` | Design document, MCP guide, benchmark, this page. |
 
