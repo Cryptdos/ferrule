@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { colourText } from "./wirecolours";
 import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./model";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
@@ -152,6 +153,8 @@ export interface MarkerRow {
   /** The wire's number on the drawing, and where its end is. */
   wire: string;
   where: string;
+  /** The core's colour at that end, as printed (Bu/Wh, v0.6 E47); empty with none. */
+  colour: string;
 }
 
 /**
@@ -185,6 +188,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
       // A field core's field end: a device out in the field, not the terminal.
       const real = (e: (typeof ends)[number]) => e.el!.symbol !== "junction" && e.el!.symbol !== "link";
       const fieldEnd = field ? (ends.find((e) => real(e) && e.el!.zone === "external" && e.el!.symbol !== "terminal") ?? ends.find((e) => real(e) && e.el!.symbol !== "terminal")) : undefined;
+      const colour = colourText(seg.colour);
       for (const e of ends) {
         const el = e.el!;
         if (!real(e)) continue;
@@ -192,8 +196,8 @@ export function wireMarkers(project: Project): MarkerRow[] {
         if (field && e === fieldEnd) {
           const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
           const tag = item ? item.tag || `${item.prefix || "U"}?` : displayTag(el, project) || el.symbol;
-          rows.push({ text: tag, what: "core, field end", wire: own, where });
-        } else rows.push({ text: panelText, what: field ? "core, panel end" : "wire", wire: own, where });
+          rows.push({ text: tag, what: "core, field end", wire: own, where, colour });
+        } else rows.push({ text: panelText, what: field ? "core, panel end" : "wire", wire: own, where, colour });
       }
     }
   }

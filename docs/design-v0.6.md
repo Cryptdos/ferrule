@@ -145,3 +145,9 @@ Judgement calls made while building, each with its step and PR.
 - **E4: an earth tee off a 0 V wire makes the whole wire an earth wire** (DR-25): it still carries the 0 V supply's number (NU-7) but prints none unless *Show number* is ticked, the GnYe leg its colour and the white legs theirs. *To look at* asks what the tee prints and whether Check says anything: Check says nothing about it.
 - **E4: Claude's `label_wire` sets the leg's colour;** `connected: true` does what *All of them* does.
 - **E4: a select left with a question unanswered shows the colour still held,** and the new one once the question is answered.
+
+### Step 4, second PR (PR 155): E47
+
+- **E47: the markers carry the colour in a column of their own** (*Colour*, in the table and the CSV), as the marker text says the terminal or number; grouped markers are counted by their text as before.
+- **E47: a block's or rail's own *Core colour* has no stripe.** The entry names a wire and a supply's conductor; a local block or rail keeps the single list until E29 says otherwise.
+- **E47: green-yellow takes no stripe:** its *Stripe* is greyed, as with no colour.

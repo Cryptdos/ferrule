@@ -63,7 +63,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     renumber(p);
     // Joined to an earth, the wire is an earth wire: no number by default (DR-25), each leg its colour.
     const labels = legLabels(p, page);
-    expect(labels.get(tee.id)).toEqual({ colour: "GnYe" });
+    expect(labels.get(tee.id)).toEqual({ colour: "Gn/Ye" });
     expect(page.segments.filter((s) => s.id !== tee.id).map((s) => labels.get(s.id))).toEqual([{ colour: "Wh" }, { colour: "Wh" }]);
   });
 
@@ -189,5 +189,43 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     expect(back.pages[0]!.segments.map((s: Segment) => s.colour)).toEqual(page.segments.map((s) => s.colour));
     void pg;
     void routeOf;
+  });
+});
+
+describe("v0.6 step 4: E47, a core can have a stripe", () => {
+  test("picked as a main colour and a stripe, held as one code, printed with a slash, drawn in two colours", () => {
+    const { colourText, coreCode, coreCss, coreParts, colourCode } = wirecolours;
+    expect(coreCode("Bu", "Wh")).toBe("BuWh");
+    expect(coreParts("BuWh")).toEqual({ main: "Bu", stripe: "Wh" });
+    expect(colourText("BuWh")).toBe("Bu/Wh");
+    // Green-yellow is one pick, with no stripe, and prints the same way.
+    expect(coreParts("GnYe")).toEqual({ main: "GnYe", stripe: "" });
+    expect(coreCode("GnYe", "Wh")).toBe("GnYe");
+    expect(colourText("GnYe")).toBe("Gn/Ye");
+    expect(coreCode("", "Wh")).toBe("");
+    // Written with a slash, as Claude's tools might.
+    expect(colourCode("bu/wh")).toBe("BuWh");
+    expect(coreCss("WhBu")).toEqual(["#ffffff", "#1e5fd6"]);
+  });
+
+  test("a 3-core bus in and out: each core's label, its stripe passed on through a terminal, and its markers", async () => {
+    const { wireMarkers } = await import("./schedules");
+    const { p, pg, page } = sheet();
+    const cores = ["BuWh", "WhBu", "OgWh"];
+    const legs = cores.map((c, i) => {
+      const t = addElement(p, pg, "terminal", [40 + 3 * i, 40]);
+      const lamp = addElement(p, pg, "lamp", [40 + 3 * i, 20]);
+      const dev = addElement(p, pg, "lamp", [40 + 3 * i, 70]);
+      const a = connect(p, pg, [lamp.id, "-V"], [t.id, "1"]);
+      setWireColour(p, pg, [a.id], c);
+      const b = connect(p, pg, [t.id, "2"], [dev.id, "+V"]);
+      return [a, b] as const;
+    });
+    expect(legs.map(([, b]) => b.colour)).toEqual(cores);
+    renumber(p);
+    const labels = legLabels(p, page);
+    expect(legs.map(([a]) => labels.get(a.id)!.colour)).toEqual(["Bu/Wh", "Wh/Bu", "Og/Wh"]);
+    const marks = wireMarkers(p).filter((m) => m.colour);
+    expect(new Set(marks.map((m) => m.colour))).toEqual(new Set(["Bu/Wh", "Wh/Bu", "Og/Wh"]));
   });
 });

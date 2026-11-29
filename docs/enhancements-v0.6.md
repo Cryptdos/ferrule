@@ -531,7 +531,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Two, three and four wires on one terminal from above; two from above and one from below (only the two fan); a wire label on the last run; *Colour check* on.
 
-- [ ] **E47. A core can have a stripe.** *Missing. DR-24, DR-33. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 28. Goes with E46.*
+- [x] **E47. A core can have a stripe.** *Built: PR 155.* *Missing. DR-24, DR-33. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 28. Goes with E46.*
 
   **What's wrong.** A bus cable's cores are two colours (blue with a white stripe, white with a blue stripe, orange with white), and a wire's *Core colour* offers single colours and green-yellow only. Ferrule already draws a two-colour code striped in *Colour check*, as it does green-yellow; there's no way to pick one.
 

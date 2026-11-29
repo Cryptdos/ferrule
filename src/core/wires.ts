@@ -8,6 +8,7 @@ import { textUnits, type Vec } from "./geometry";
 import type { Element, Page, Project, Segment, TerminalRef } from "./model";
 import { isBar, terminalDir, terminalPoint } from "./symbols";
 import { textWidth } from "./textwidth";
+import { colourText } from "./wirecolours";
 
 const eq = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1];
 
@@ -372,7 +373,8 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     const own = !numbered.has(s.id) && labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor) && s.showNumber !== false;
-    const colour = s.showColour === false ? undefined : s.colour;
+    // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
+    const colour = s.showColour === false ? undefined : colourText(s.colour) || undefined;
     out.set(s.id, { ...((numbered.has(s.id) || own) && n ? { number: n } : {}), ...(colour ? { colour } : {}) });
   }
   return out;
