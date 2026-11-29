@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 870" width="960" height="870" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>Names in lists and the Check window: today and proposed (qa.md items 10, 12, 13, 15, 18)</title>
+<rect width="960" height="870" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600">Names in lists, and the Check window</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start">qa.md items 12, 13, 15, 18 and 10, on the Generic Fan Coil Unit project. Proposed follows each item's proposal. A sketch. 28 Nov 2026.</text>
+<text x="30" y="92" font-size="15" fill="#222" text-anchor="start" font-weight="600">12.  The Follows list</text>
+<text x="30" y="111" font-size="12.5" fill="#555" text-anchor="start">What a point or part is called wherever it's picked: Follows, interlocks, Expectations.</text>
+<text x="30" y="140" font-size="13" fill="#222" text-anchor="start" font-weight="600">Today</text>
+<rect x="30" y="150" width="420" height="124" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="42" y="172" font-size="12.5" fill="#222" text-anchor="start">U1-28 Speed (sh 1)</text>
+<text x="42" y="194" font-size="12.5" fill="#222" text-anchor="start">U1-42 Enable (sh 2)</text>
+<text x="42" y="216" font-size="12.5" fill="#222" text-anchor="start">U1-21 Safety Switch (sh 1)</text>
+<text x="42" y="238" font-size="12.5" fill="#222" text-anchor="start">K2-25</text>
+<text x="42" y="260" font-size="12.5" fill="#222" text-anchor="start">A3-23:DI2</text>
+<text x="500" y="140" font-size="13" fill="#222" text-anchor="start" font-weight="600">Proposed</text>
+<rect x="500" y="150" width="430" height="124" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="512" y="172" font-size="12.5" fill="#222" text-anchor="start">Fan Speed (U1-28)</text>
+<text x="920" y="172" font-size="11" fill="#777" text-anchor="end">E15, ruled</text>
+<text x="512" y="194" font-size="12.5" fill="#222" text-anchor="start">Fan PCB Enable (U1-42)</text>
+<text x="920" y="194" font-size="11" fill="#777" text-anchor="end">E15, ruled</text>
+<text x="512" y="216" font-size="12.5" fill="#222" text-anchor="start">Condense Pump Safety Switch (U1-21)</text>
+<text x="920" y="216" font-size="11" fill="#777" text-anchor="end">E15, ruled</text>
+<text x="512" y="238" font-size="12.5" fill="#222" text-anchor="start">Fan Run (K2-25)</text>
+<text x="920" y="238" font-size="11" fill="#777" text-anchor="end">12b</text>
+<text x="512" y="260" font-size="12.5" fill="#222" text-anchor="start">A3-23:DI2</text>
+<text x="920" y="260" font-size="11" fill="#777" text-anchor="end">12c: as it is</text>
+<text x="500" y="296" font-size="12" fill="#555" text-anchor="start">12a: plant with no description stays tag first: U1-30 Speed</text>
+<text x="30" y="340" font-size="15" fill="#222" text-anchor="start" font-weight="600">18, 13, 15, 12d.  The Check window on this project</text>
+<text x="30" y="386" font-size="13" fill="#222" text-anchor="start" font-weight="600">Today</text>
+<rect x="30" y="396" width="440" height="366" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="42" y="418" font-size="12" fill="#555" text-anchor="start">0 errors, 7 warnings</text>
+<text x="42" y="444" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="444" font-size="11.5" fill="#222" text-anchor="start">Module A? (Host) of A? Panel controller</text>
+<text x="116" y="459" font-size="11.5" fill="#222" text-anchor="start">isn't drawn on any sheet</text>
+<text x="42" y="484" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="484" font-size="11.5" fill="#222" text-anchor="start">Module A? (Host) has no pins: Generate… or</text>
+<text x="116" y="499" font-size="11.5" fill="#222" text-anchor="start">Pins and points…</text>
+<text x="460" y="484" font-size="10.5" fill="#777" text-anchor="end">15</text>
+<text x="42" y="524" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="524" font-size="11.5" fill="#222" text-anchor="start">U1-21 Safety Switch goes to a channel and</text>
+<text x="116" y="539" font-size="11.5" fill="#222" text-anchor="start">has none</text>
+<text x="460" y="524" font-size="10.5" fill="#777" text-anchor="end">12d</text>
+<text x="42" y="564" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="564" font-size="11.5" fill="#222" text-anchor="start">U1-42 Relay goes to a channel and has none</text>
+<text x="460" y="564" font-size="10.5" fill="#777" text-anchor="end">12d</text>
+<text x="42" y="604" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="604" font-size="11.5" fill="#222" text-anchor="start">U1-9 Line takes 230 V DC; it's fed from 230V</text>
+<text x="116" y="619" font-size="11.5" fill="#222" text-anchor="start">50Hz, 230 V AC</text>
+<text x="460" y="604" font-size="10.5" fill="#777" text-anchor="end">18</text>
+<text x="42" y="644" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="644" font-size="11.5" fill="#222" text-anchor="start">15 of 16 things have no device yet (K2-7,</text>
+<text x="116" y="659" font-size="11.5" fill="#222" text-anchor="start">K2-15, K2-25…)</text>
+<text x="460" y="644" font-size="10.5" fill="#777" text-anchor="end">18</text>
+<text x="42" y="684" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="116" y="684" font-size="11.5" fill="#222" text-anchor="start">Interlock U1-28 Running never on while U1-21</text>
+<text x="116" y="699" font-size="11.5" fill="#222" text-anchor="start">Safety Switch isn't proved yet</text>
+<text x="460" y="684" font-size="10.5" fill="#777" text-anchor="end">E19</text>
+<text x="42" y="724" font-size="10.5" fill="#1f3f7a" text-anchor="start" font-weight="600">INFO</text>
+<text x="116" y="724" font-size="11.5" fill="#222" text-anchor="start">11 loads don't say what supply they take</text>
+<text x="460" y="724" font-size="10.5" fill="#777" text-anchor="end">18</text>
+<text x="490" y="386" font-size="13" fill="#222" text-anchor="start" font-weight="600">Proposed</text>
+<rect x="490" y="396" width="440" height="366" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="502" y="418" font-size="12" fill="#555" text-anchor="start">0 errors, 4 warnings</text>
+<text x="502" y="444" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="576" y="444" font-size="11.5" fill="#222" text-anchor="start">Module A? (Host) of A? Panel controller</text>
+<text x="576" y="459" font-size="11.5" fill="#222" text-anchor="start">isn't drawn on any sheet</text>
+<text x="502" y="484" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="576" y="484" font-size="11.5" fill="#222" text-anchor="start">Module A? (Host) has no pins: Generate… or</text>
+<text x="576" y="499" font-size="11.5" fill="#222" text-anchor="start">Terminals…</text>
+<text x="920" y="484" font-size="10.5" fill="#777" text-anchor="end">15</text>
+<text x="502" y="524" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="576" y="524" font-size="11.5" fill="#222" text-anchor="start">Condense Pump Safety Switch (U1-21) goes to</text>
+<text x="576" y="539" font-size="11.5" fill="#222" text-anchor="start">a channel and has none</text>
+<text x="920" y="524" font-size="10.5" fill="#777" text-anchor="end">12d</text>
+<text x="502" y="564" font-size="10.5" fill="#b26a00" text-anchor="start" font-weight="600">WARNING</text>
+<text x="576" y="564" font-size="11.5" fill="#222" text-anchor="start">Fan PCB Relay (U1-42) goes to a channel and</text>
+<text x="576" y="579" font-size="11.5" fill="#222" text-anchor="start">has none</text>
+<text x="920" y="564" font-size="10.5" fill="#777" text-anchor="end">12d</text>
+<text x="502" y="604" font-size="10.5" fill="#aaa" text-anchor="start" font-weight="600">GONE</text>
+<text x="576" y="604" font-size="11.5" fill="#aaa" text-anchor="start" font-style="italic">takes 230 V DC; fed from 230 V AC: the</text>
+<text x="576" y="619" font-size="11.5" fill="#aaa" text-anchor="start" font-style="italic">comparing leaves Check</text>
+<text x="920" y="604" font-size="10.5" fill="#777" text-anchor="end">18 A</text>
+<text x="502" y="644" font-size="10.5" fill="#1f3f7a" text-anchor="start" font-weight="600">INFO</text>
+<text x="576" y="644" font-size="11.5" fill="#222" text-anchor="start">15 of 16 things have no device yet: a</text>
+<text x="576" y="659" font-size="11.5" fill="#222" text-anchor="start">supply's load leaves them out</text>
+<text x="920" y="644" font-size="10.5" fill="#777" text-anchor="end">18 B</text>
+<text x="502" y="684" font-size="10.5" fill="#aaa" text-anchor="start" font-weight="600">GONE</text>
+<text x="576" y="684" font-size="11.5" fill="#aaa" text-anchor="start" font-style="italic">isn't proved yet: Prove and Check logic go</text>
+<text x="920" y="684" font-size="10.5" fill="#777" text-anchor="end">E19</text>
+<text x="502" y="724" font-size="10.5" fill="#aaa" text-anchor="start" font-weight="600">GONE</text>
+<text x="576" y="724" font-size="11.5" fill="#aaa" text-anchor="start" font-style="italic">loads don't say what supply they take</text>
+<text x="920" y="724" font-size="10.5" fill="#777" text-anchor="end">18 A</text>
+<text x="30" y="792" font-size="12" fill="#555" text-anchor="start">13: an interlock naming a point that isn't drawn would still warn (not shown: this project has none).</text>
+<text x="30" y="811" font-size="12" fill="#555" text-anchor="start">10: with 18 A, a device's V DC no longer raises anything. Proposed anyway: AC or DC starts unpicked, so it isn't wrong by default.</text>
+<text x="30" y="830" font-size="12" fill="#555" text-anchor="start">Kept in Check (18 C): a dry input wired live, an analogue point joined to a digital one, a distribution with nothing supplying it, an overloaded supply.</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyNGZiNDk5Ni00ZTM0LTRjMDYtYjM1MS0wY2I5ZjIzZGY1MGYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMvAZPEwEzHrU/VzITCUFk0AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDplOGQ4MGQ4My01NDJiLTRiZWEtYTg1Ny1hODljMWZhZmEzMTBscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoKsQNjTdSj3so7MfKbTLsvgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggrC/Jh2UqX48YgfWcNacC0H1dzCjURLvvbNZJme6f6XmkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaAls2Vnn0BgAkso9mLX8clAAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIIaogGyeO3gWnIGv/CiUPwLXkdTmf/CgXexTVHJ3fC4oZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSf2Zmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjI0ZmI0OTk2LTRlMzQtNGMwNi1iMzUxLTBjYjlmMjNkZjUwZi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmQ0ODg3OWI4LTNhZDYtNDM5Ny05NTc2LTRhMjYxNWNhMDczZHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCsL8mHZSpfjxiB9Zw1pwLQfV3MKNREu+9s1kmZ7p/peaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg5CUlPIMmEVNlRXrhpl+/g1hBCWYY02s8sIAtZgfsvUGiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggh4mNN6/AJX+J+FPA9OLhL4RtL/qnhwhGJEvYhscI/at0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQFe5lObAbRQO6TmckISapv8ANhhlbI5DbZ4G3vTROvEpKdvRs4k1PQV5l5hkUXmSx5R39g3TVonq2ByDLD+ulfE=</c2pa:manifest></metadata></svg>

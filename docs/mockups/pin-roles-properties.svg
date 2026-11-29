@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1700" width="960" height="1700" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>Pin roles in a point's Properties: worked examples (qa.md item 8b, option C)</title>
+<rect width="960" height="1700" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600">Pin roles in a point's Properties: worked examples</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start">qa.md item 8b, option C. Four points as they'd be set up. The Terminals window is unchanged. A sketch. 28 Nov 2026.</text>
+<rect x="30" y="90" width="440" height="290" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="90" width="440" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="118" x2="470" y2="118" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="109" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="44" y="142" font-size="13" fill="#222" text-anchor="start" font-weight="600">Safety Switch</text>
+<text x="44" y="160" font-size="12" fill="#555" text-anchor="start">Condense Pump (U1-21)</text>
+<text x="44" y="190" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="140" y="176" width="316" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="146" y="191" font-size="12" fill="#222" text-anchor="start">Volt-free contact</text>
+<text x="447" y="191" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="222" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<circle cx="90" cy="218" r="7" fill="none" stroke="#1f3f7a"/>
+<text x="90" y="222" font-size="10" fill="#1f3f7a" text-anchor="middle" font-weight="600">?</text>
+<text x="140" y="223" font-size="12" fill="#222" text-anchor="start">3 · 11</text>
+<rect x="240" y="208" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="246" y="223" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="447" y="223" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="140" y="251" font-size="12" fill="#222" text-anchor="start">4 · 12</text>
+<rect x="240" y="236" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="246" y="251" font-size="12" fill="#222" text-anchor="start">Normally closed</text>
+<text x="447" y="251" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="140" y="279" font-size="12" fill="#222" text-anchor="start">5 · 14</text>
+<rect x="240" y="264" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="246" y="279" font-size="12" fill="#222" text-anchor="start">Normally open</text>
+<text x="447" y="279" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="307" font-size="12" fill="#777" text-anchor="start">In Simulate</text>
+<text x="140" y="307" font-size="12" fill="#222" text-anchor="start">Clicked, or follows…</text>
+<text x="44" y="334" font-size="12" fill="#777" text-anchor="start">A changeover: Common with both. On, 11–14 closes and 11–12 opens.</text>
+<text x="44" y="370" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<rect x="490" y="90" width="440" height="290" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="490" y="90" width="440" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="490" y1="118" x2="930" y2="118" stroke="#c9ccd4" stroke-width="1" />
+<text x="502" y="109" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="504" y="142" font-size="13" fill="#222" text-anchor="start" font-weight="600">Position</text>
+<text x="504" y="160" font-size="12" fill="#555" text-anchor="start">Valve actuator (U4-12)</text>
+<text x="504" y="190" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="600" y="176" width="316" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="606" y="191" font-size="12" fill="#222" text-anchor="start">Analogue input</text>
+<text x="907" y="191" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="504" y="222" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<circle cx="550" cy="218" r="7" fill="none" stroke="#1f3f7a"/>
+<text x="550" y="222" font-size="10" fill="#1f3f7a" text-anchor="middle" font-weight="600">?</text>
+<text x="600" y="223" font-size="12" fill="#222" text-anchor="start">1 · G</text>
+<rect x="700" y="208" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="706" y="223" font-size="12" fill="#222" text-anchor="start">Supply</text>
+<text x="907" y="223" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="600" y="251" font-size="12" fill="#222" text-anchor="start">3 · Y</text>
+<rect x="700" y="236" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="706" y="251" font-size="12" fill="#222" text-anchor="start">Signal</text>
+<text x="907" y="251" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="504" y="279" font-size="12" fill="#777" text-anchor="start">Return</text>
+<text x="600" y="279" font-size="12" fill="#222" text-anchor="start">G0, the plant common (E14)</text>
+<text x="504" y="306" font-size="12" fill="#777" text-anchor="start">On while Y has a signal against G0 and G is powered.</text>
+<text x="504" y="322" font-size="12" fill="#777" text-anchor="start">Its feedback U is a point of its own, also returning on G0.</text>
+<text x="504" y="358" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<rect x="30" y="410" width="440" height="240" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="410" width="440" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="438" x2="470" y2="438" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="429" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="44" y="462" font-size="13" fill="#222" text-anchor="start" font-weight="600">Enable</text>
+<text x="44" y="480" font-size="12" fill="#555" text-anchor="start">Supply fan drive (U2-40)</text>
+<text x="44" y="510" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="140" y="496" width="316" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="146" y="511" font-size="12" fill="#222" text-anchor="start">Dry input</text>
+<text x="447" y="511" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="542" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<circle cx="90" cy="538" r="7" fill="none" stroke="#1f3f7a"/>
+<text x="90" y="542" font-size="10" fill="#1f3f7a" text-anchor="middle" font-weight="600">?</text>
+<text x="140" y="543" font-size="12" fill="#222" text-anchor="start">5 · DI1</text>
+<rect x="240" y="528" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="246" y="543" font-size="12" fill="#222" text-anchor="start">Input</text>
+<text x="447" y="543" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="140" y="571" font-size="12" fill="#222" text-anchor="start">6 · COM</text>
+<rect x="240" y="556" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="246" y="571" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="447" y="571" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="602" font-size="12" fill="#777" text-anchor="start">On while the panel joins 5 and 6. The voltage is the drive's own.</text>
+<text x="44" y="638" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<rect x="490" y="410" width="440" height="290" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="490" y="410" width="440" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="490" y1="438" x2="930" y2="438" stroke="#c9ccd4" stroke-width="1" />
+<text x="502" y="429" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="504" y="462" font-size="13" fill="#222" text-anchor="start" font-weight="600">Signal</text>
+<text x="504" y="480" font-size="12" fill="#555" text-anchor="start">Fan PCB (U1-42)</text>
+<text x="504" y="510" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="600" y="496" width="316" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="606" y="511" font-size="12" fill="#222" text-anchor="start">Digital output (voltage)</text>
+<text x="907" y="511" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="504" y="542" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<circle cx="550" cy="538" r="7" fill="none" stroke="#1f3f7a"/>
+<text x="550" y="542" font-size="10" fill="#1f3f7a" text-anchor="middle" font-weight="600">?</text>
+<text x="600" y="543" font-size="12" fill="#222" text-anchor="start">CTRL</text>
+<rect x="700" y="528" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="706" y="543" font-size="12" fill="#222" text-anchor="start">Signal</text>
+<text x="907" y="543" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="600" y="571" font-size="12" fill="#222" text-anchor="start">+10V</text>
+<rect x="700" y="556" width="216" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="706" y="571" font-size="12" fill="#999" text-anchor="start" font-style="italic">– none –</text>
+<text x="907" y="571" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="504" y="599" font-size="12" fill="#777" text-anchor="start">Return</text>
+<text x="600" y="599" font-size="12" fill="#222" text-anchor="start">COM, the plant common (E14)</text>
+<text x="504" y="626" font-size="12" fill="#b26a00" text-anchor="start">+10V has no role: it does nothing in Simulate.</text>
+<text x="504" y="662" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<text x="30" y="730" font-size="15" fill="#222" text-anchor="start" font-weight="600">How it behaves</text>
+<text x="30" y="764" font-size="12.5" fill="#333" text-anchor="start">·  Roles are set per pin, in the point's Properties, beside the Form that decides what's offered. The Terminals window only lays out terminals and groups (A67).</text>
+<text x="30" y="786" font-size="12.5" fill="#333" text-anchor="start">·  The printed name (Id) stays the maker's: 11, 12, 14 or C, NO, NC. It isn't a role and the simulator no longer reads it.</text>
+<text x="30" y="808" font-size="12.5" fill="#333" text-anchor="start">·  Roles are set by hand: a point's pins start with none. Nothing is filled in from the name or the order, so whoever sets it up knows what each pin does.</text>
+<text x="30" y="830" font-size="12.5" fill="#333" text-anchor="start">·  Changing the form keeps the roles the new form also has. The rest are cleared, to be set again.</text>
+<text x="30" y="852" font-size="12.5" fill="#333" text-anchor="start">·  No Return pin: the device's plant common is the return (E14). No Signal pin, or none of Common and NO/NC on a contact: the point doesn't simulate.</text>
+<text x="30" y="874" font-size="12.5" fill="#333" text-anchor="start">·  What's missing is said here, in grey or amber under the pins, and not in Check.</text>
+<text x="30" y="896" font-size="12.5" fill="#333" text-anchor="start">·  Design templates and a module saved as a device keep the roles. Generate takes a role per terminal id of one channel, set once, for every channel it makes.</text>
+<text x="30" y="940" font-size="15" fill="#222" text-anchor="start" font-weight="600">Roles by form</text>
+<text x="30" y="964" font-size="12" fill="#222" text-anchor="start">Volt-free contact</text>
+<text x="300" y="964" font-size="12" fill="#555" text-anchor="start">Common · Normally open · Normally closed</text>
+<text x="30" y="984" font-size="12" fill="#222" text-anchor="start">Dry input</text>
+<text x="300" y="984" font-size="12" fill="#555" text-anchor="start">Input · Common</text>
+<text x="30" y="1004" font-size="12" fill="#222" text-anchor="start">Digital output or input (voltage)</text>
+<text x="300" y="1004" font-size="12" fill="#555" text-anchor="start">Signal · Return</text>
+<text x="30" y="1024" font-size="12" fill="#222" text-anchor="start">Analogue output or input</text>
+<text x="300" y="1024" font-size="12" fill="#555" text-anchor="start">Signal · Return · Supply</text>
+<text x="30" y="1044" font-size="12" fill="#222" text-anchor="start">Power input or output</text>
+<text x="300" y="1044" font-size="12" fill="#555" text-anchor="start">Line · Neutral · Earth, or + · 0 V</text>
+<text x="30" y="1100" font-size="15" fill="#222" text-anchor="start" font-weight="600">The quick reference in Properties</text>
+<text x="30" y="1119" font-size="12.5" fill="#555" text-anchor="start">The ? beside Pins opens a short reference in place, for the form picked: what each role does. All forms… shows the whole table. Click ? again to close it.</text>
+<rect x="30" y="1140" width="520" height="530" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="1140" width="520" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="1168" x2="550" y2="1168" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="1159" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="44" y="1192" font-size="13" fill="#222" text-anchor="start" font-weight="600">Safety Switch</text>
+<text x="44" y="1210" font-size="12" fill="#555" text-anchor="start">Condense Pump (U1-21)</text>
+<text x="44" y="1240" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="140" y="1226" width="396" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="146" y="1241" font-size="12" fill="#222" text-anchor="start">Volt-free contact</text>
+<text x="527" y="1241" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="1272" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<circle cx="90" cy="1268" r="7" fill="#1f3f7a" stroke="#1f3f7a"/>
+<text x="90" y="1272" font-size="10" fill="#fff" text-anchor="middle" font-weight="600">?</text>
+<rect x="44" y="1286" width="492" height="226" fill="#f4f7fc" stroke="#c8d6ee" stroke-width="1" rx="4" />
+<text x="56" y="1308" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Roles for a volt-free contact</text>
+<text x="56" y="1332" font-size="12" fill="#222" text-anchor="start" font-weight="600">Common</text>
+<text x="184" y="1332" font-size="12" fill="#222" text-anchor="start">The pin both ways switch from.</text>
+<text x="56" y="1352" font-size="12" fill="#222" text-anchor="start" font-weight="600">Normally open</text>
+<text x="184" y="1352" font-size="12" fill="#222" text-anchor="start">Joined to Common while the point is on.</text>
+<text x="56" y="1372" font-size="12" fill="#222" text-anchor="start" font-weight="600">Normally closed</text>
+<text x="184" y="1372" font-size="12" fill="#222" text-anchor="start">Joined to Common while the point is off.</text>
+<text x="56" y="1400" font-size="12" fill="#333" text-anchor="start">·  Set each pin by hand. A pin with no role does nothing in Simulate.</text>
+<text x="56" y="1419" font-size="12" fill="#333" text-anchor="start">·  Two pins make a plain contact; Common with both makes a changeover.</text>
+<text x="56" y="1438" font-size="12" fill="#333" text-anchor="start">·  The Id is what's printed on the device; the role is what the pin does.</text>
+<text x="56" y="1457" font-size="12" fill="#333" text-anchor="start">·  Nothing set up, nothing simulated.</text>
+<text x="56" y="1486" font-size="12" fill="#1f3f7a" text-anchor="start">All forms…</text>
+<text x="150" y="1532" font-size="12" fill="#222" text-anchor="start">3 · 11</text>
+<rect x="230" y="1517" width="306" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="236" y="1532" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="527" y="1532" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="150" y="1560" font-size="12" fill="#222" text-anchor="start">4 · 12</text>
+<rect x="230" y="1545" width="306" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="236" y="1560" font-size="12" fill="#222" text-anchor="start">Normally closed</text>
+<text x="527" y="1560" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="150" y="1588" font-size="12" fill="#222" text-anchor="start">5 · 14</text>
+<rect x="230" y="1573" width="306" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="236" y="1588" font-size="12" fill="#999" text-anchor="start" font-style="italic">– none –</text>
+<text x="527" y="1588" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="1620" font-size="12" fill="#b26a00" text-anchor="start">14 has no role: it does nothing in Simulate.</text>
+<text x="44" y="1654" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<rect x="580" y="1140" width="350" height="420" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="580" y="1140" width="350" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="580" y1="1168" x2="930" y2="1168" stroke="#c9ccd4" stroke-width="1" />
+<text x="592" y="1159" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Roles: all forms</text>
+<text x="916" y="1159" font-size="12" fill="#777" text-anchor="end">✕</text>
+<text x="594" y="1192" font-size="12" fill="#222" text-anchor="start" font-weight="600">Volt-free contact</text>
+<text x="608" y="1210" font-size="11.5" fill="#444" text-anchor="start">Common</text>
+<text x="608" y="1226" font-size="11.5" fill="#444" text-anchor="start">Normally open</text>
+<text x="608" y="1242" font-size="11.5" fill="#444" text-anchor="start">Normally closed</text>
+<text x="594" y="1266" font-size="12" fill="#222" text-anchor="start" font-weight="600">Dry input</text>
+<text x="608" y="1284" font-size="11.5" fill="#444" text-anchor="start">Input: joined to Common by the panel</text>
+<text x="608" y="1300" font-size="11.5" fill="#444" text-anchor="start">Common</text>
+<text x="594" y="1324" font-size="12" fill="#222" text-anchor="start" font-weight="600">Digital output or input (voltage)</text>
+<text x="608" y="1342" font-size="11.5" fill="#444" text-anchor="start">Signal: carries the voltage</text>
+<text x="608" y="1358" font-size="11.5" fill="#444" text-anchor="start">Return: its 0 V, or the plant common</text>
+<text x="594" y="1382" font-size="12" fill="#222" text-anchor="start" font-weight="600">Analogue output or input</text>
+<text x="608" y="1400" font-size="11.5" fill="#444" text-anchor="start">Signal</text>
+<text x="608" y="1416" font-size="11.5" fill="#444" text-anchor="start">Return, or the plant common</text>
+<text x="608" y="1432" font-size="11.5" fill="#444" text-anchor="start">Supply: powers it; no supply, no signal</text>
+<text x="594" y="1456" font-size="12" fill="#222" text-anchor="start" font-weight="600">Power input or output</text>
+<text x="608" y="1474" font-size="11.5" fill="#444" text-anchor="start">Line, Neutral, Earth</text>
+<text x="608" y="1490" font-size="11.5" fill="#444" text-anchor="start">or +, 0 V</text>
+<text x="594" y="1514" font-size="12" fill="#222" text-anchor="start" font-weight="600">Comms</text>
+<text x="608" y="1532" font-size="11.5" fill="#444" text-anchor="start">No roles: not simulated</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpiYzc3MjA0NS0yMDA1LTQxZGItOGFlMC1mNGUyMmI3YmUzYWQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaJJQjwOP3FPhMDgh2eyrNA4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo3ZDg5M2NhOC1hZTdlLTRhYTEtYjQwOC1kNzc1ZWJhZWE4MTFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoBaYCa56A+Gtb7NLktCOaIQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggLF/Q5Kk5oOQpwdtPfygxzqkGW4aemOthErEsPYFaB3qkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaJhZK5ryiQDWRReKjzWmdJEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIKhPQJh8t8J0C4O5pDCRgV/+rfcGVJ0TZ++oAIo8dSU1ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GU1mZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmJjNzcyMDQ1LTIwMDUtNDFkYi04YWUwLWY0ZTIyYjdiZTNhZC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjM3NGM3NmY5LTZhNjktNDZlZS1hOTRhLTk1MTliMjQ3YzMwOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAsX9DkqTmg5CnB209/KDHOqQZbhp6Y62ESsSw9gVoHeqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggJCX8OXf1YmhYDkl5skjAHXC6G9h02UPmBuXo7XjjLNeiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg14rUNA12oEdj1RtAQkBLlR8GLz5e4vG0pqYu4RPyTl10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQH0i9b1X8S0ASAY2wk2IlBHyVaGycTZHX+24RVVZYnOZDdzPiMMr/LUQVfLupjztVJQBh1+pMFxnuCI7gdBf4oM=</c2pa:manifest></metadata></svg>

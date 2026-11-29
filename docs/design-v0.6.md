@@ -1,0 +1,80 @@
+# Ferrule v0.6: the plan
+
+The v0.6 sprint builds the list in `enhancements-v0.6.md`: 48 entries, E1 to E48, less E9 (replaced by E29). They were found testing builds 0.5.28 and 0.5.29 and ruled between 27 and 29 November 2026. This plan says what to read, the rules, and the order to build in. What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 rewrites it for v0.6.
+2. `docs/enhancements-v0.6.md`: the list. Each entry has *What's wrong*, *The rule*, *For whoever builds it* (where it is in the code) and *To look at once built*. Every code name and specification ID in it was checked against `main` at 0.5.29 on 29 Nov 2026.
+3. `docs/functional-specification.md`: what build 0.5.28 does, as numbered statements. 0.5.29 added only fixes.
+4. The pictures in `docs/mockups/`, each named by the entry that uses it, read with that entry.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan. Where an entry and its picture disagree, the entry wins: the pictures are sketches.
+- **Build each entry as ruled,** not as it could be improved. A better idea goes in §6 for the user, not into the build.
+- **Struck-through entries aren't built** (E9). A *Looked at and decided against* list is never built.
+- **One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step.
+- **No backwards compatibility.** Every entry says *Nothing is owed to them* of existing drawings. A step that changes what a file holds moves `FORMAT_VERSION` on and rebuilds the examples.
+- **The specification moves with the code,** in the same PR: each statement an entry changes is rewritten to say what the build now does, keeping its ID. A new behaviour gets a new ID at the end of its section.
+- **Names in the interface** are the ones the entries give: *Supplies* (E29), the forms' names (E25), *terminals* not *pins* (E40), *Fuse* (E32), *Points schedule* (E45).
+
+## 3. The order of work
+
+Seven steps after step 0. The order puts what other entries build on first: the terminal spacing before ports, supplies before the checks and cables that read them, a point's roles before analogue simulation and signal checks.
+
+| Step | Entries | What it is |
+|---|---|---|
+| 0 | | Set up: the list, this plan and the pictures into the repo; `CLAUDE.md` rewritten for v0.6 |
+| 1 | E8, E10, E12, E21, E22, E32, E33, E34, E39, E40 | Small fixes and wording |
+| 2 | E35, E37, E36, E38, E31, E42, E20, E23 | Windows, bars and settings |
+| 3 | E1, E2, E5, E6, E7, E13, E26, E28, E46 | Drawing: spacing, parts, places |
+| 4 | E3, E4, E47, E29 | Wire colours and supplies |
+| 5 | E25, E27, E14, E24, E41, E15, E16 | Points and Design |
+| 6 | E19, E11, E17, E18 | Simulate |
+| 7 | E30, E43, E44, E45, E48 | Check and schedules |
+
+## 4. Each step
+
+**Step 0. Set up.**
+- Copy into the repo: `enhancements.md` as `docs/enhancements-v0.6.md`; this plan as `docs/design-v0.6.md`; the pictures in `mockups\` that the list names, into `docs/mockups/`.
+- Not into the repo: `qa.md`, `qa-closed.md`, `kickoff-v0.6.md`, `mockups\supply-by-others.svg` (dropped), and any copy named `…-1.svg` or `…-2.svg` (left from an earlier sync).
+- Rewrite `CLAUDE.md` for v0.6: the plan and list above, the folder `C:\Temp\eCAD\v0.6.0-pre Notes\`, versions `0.6.<n>`, and the settled points of v0.5 that still hold. The two file names differ between the folder and the repo: `enhancements.md` there is `docs/enhancements-v0.6.md` here.
+- The version moves to `0.6.0` in this PR.
+
+**Step 1. Small fixes and wording.** Each is a few lines. E40 changes the word in the interface now; E27's own heading (*Terminals* in a point's Properties) arrives with E27 in step 5.
+
+**Step 2. Windows, bars and settings.** E35 before E37: a window pulled out of a tile is handed to the drag that E35's guides read. E31 moves Check's findings out of its window into the editor, worked out after a pause; keep it cheap, as later steps add checks.
+
+**Step 3. Drawing.** E1 first: it moves every plant and module view's terminals, and E2, E28, E46 and E48 sit on it. Look at E1's results on both fixtures before going on. E46 is drawing only: no wire, end or number changes.
+
+**Step 4. Wire colours and supplies.** E3, then E4 (colour moves from the wire to each leg), then E47 (a stripe, held and drawn the same way), then E29. E29 is the largest entry: a supply becomes a container, the Distribution window becomes Supplies, blocks and rails pick a conductor, and the Incoming supply picks a supply. It moves the file format on. Every other entry that says *distribution* means a supply's conductor after E29.
+
+**Step 5. Points and Design.** E25 (the forms' names), then E27 (each terminal of a point has a role, set by hand), then E14 (plant commons, which E27's *no Return* reads). E24 lets a host have channels. E41 makes *Signal* and *Protocol* lists and adds their checks; its lists are drafted in the entry: build them as drafted. E15 and E16 change how points are named and how expectations are edited.
+
+**Step 6. Simulate.** E19 first: it takes Check logic and Prove out, and moves the one check that stays (an expectation naming a point that isn't drawn) into Check. Then E11 (analogue points as present or not, through E27's roles), E17 (current flow and the blue fill) and E18.
+
+**Step 7. Check and schedules.** E30 reads E29's supplies: load against supply, source against what it feeds, supplies joined, and a return to another supply (on trial). E43 lists cables, split by band from E29. E48 adds ports (a terminal shown as a symbol) and the *Cable* box, whose cables join E43's list. E44 and E45 change Plant points and add the Points tab.
+
+## 5. Built as ruled, to be judged in testing
+
+These are ruled. Build them; the user will look at them in use.
+
+- **E27:** *Generate*'s pattern gives each terminal id a role set once by hand, for every channel it makes.
+- **E30:** *Return to another supply* is on trial: kept or dropped on what it reports.
+- **E19:** the warning for an expectation naming a point that isn't drawn.
+- **E43:** cables split by band.
+- **E41:** the signal and protocol lists as drafted.
+
+## 6. Changed during build
+
+Judgement calls made while building, each with its step and PR.
+
+### Step 0 (PR 147)
+
+- **The specification is synced to the folder too** (asked at the start and ruled 29 Nov 2026): `functional-specification.md` sits beside `enhancements.md` in `v0.6.0-pre Notes` and is synced after each PR that changes it. Its header says so; revision 14, describing 0.5.28, stays in the v0.5 folder.
+- **Nothing is crossed through ahead of its entry** (ruled the same day). A statement says what 0.5.28 did until the PR that builds its entry rewrites it; the list's unticked entries say what's still to change.
+- **The Generic Fan Coil Unit's cases are rebuilt in tests and in scratch projects** outside the repo (ruled the same day). The BMS and LSP-01 examples change only where an entry forces it.
+- **An entry is ticked in the PR that builds it,** once the PR's number is known, so `main` never holds a built entry unticked.
+- **`CLAUDE.md` says a step ends with a notification and carries on,** as this sprint runs straight through; the stops for something costly, a contradiction or a CI failure stay.
+- **The pictures:** the 19 the list names, the options it judged against included. `mockups\point-pins-options.svg` isn't named by any entry, so it stays in the folder.

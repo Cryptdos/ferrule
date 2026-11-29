@@ -1,0 +1,293 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1690" width="1120" height="1690" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>The Distribution window: improvement concepts (draft)</title>
+<rect width="1120" height="1690" fill="#fff"/>
+<text x="30" y="36" font-size="19" fill="#222" text-anchor="start" font-weight="600" >The Distribution window: improvement concepts</text>
+<text x="30" y="57" font-size="12.5" fill="#555" text-anchor="start" >A draft for choosing between, not a screenshot. 29 Nov 2026. Shown with the Generic Fan Coil Unit project's four supplies.</text>
+<text x="30" y="96" font-size="16" fill="#222" text-anchor="start" font-weight="600" >Either way</text>
+<text x="138" y="96" font-size="16" fill="#222" text-anchor="start" font-weight="600" ></text>
+<text x="30" y="116" font-size="12.5" fill="#555" text-anchor="start" >These go whichever concept is picked.</text>
+<text x="46" y="136" font-size="12.5" fill="#b3261e" text-anchor="start" font-weight="600" >✕</text>
+<text x="66" y="136" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >Function</text>
+<text x="280" y="136" font-size="12.5" fill="#333" text-anchor="start" >on a distribution, a wire and a block or rail. Its only job was to look up the colour table below it (E3).</text>
+<text x="46" y="157" font-size="12.5" fill="#b3261e" text-anchor="start" font-weight="600" >✕</text>
+<text x="66" y="157" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >Wire colours by function</text>
+<text x="280" y="157" font-size="12.5" fill="#333" text-anchor="start" >the whole table (E3). A wire takes its colour from what it's joined to (E4).</text>
+<text x="46" y="178" font-size="12.5" fill="#b3261e" text-anchor="start" font-weight="600" >✕</text>
+<text x="66" y="178" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >Type-or-pick fields</text>
+<text x="280" y="178" font-size="12.5" fill="#333" text-anchor="start" >every box is either a list to pick from, or plain typing. Not both.</text>
+<text x="46" y="199" font-size="12.5" fill="#b3261e" text-anchor="start" font-weight="600" >✕</text>
+<text x="66" y="199" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >AC or DC typed into Voltage</text>
+<text x="280" y="199" font-size="12.5" fill="#333" text-anchor="start" >it's picked once, and Voltage is a number.</text>
+<text x="46" y="220" font-size="12.5" fill="#b3261e" text-anchor="start" font-weight="600" >✕</text>
+<text x="66" y="220" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >A different voltage on N or 0V</text>
+<text x="280" y="220" font-size="12.5" fill="#333" text-anchor="start" >a return has its circuit's voltage, so its rail is drawn at the right weight.</text>
+<text x="30" y="270" font-size="16" fill="#222" text-anchor="start" font-weight="600" >A.</text>
+<text x="58" y="270" font-size="16" fill="#222" text-anchor="start" font-weight="600" >One table, tidied</text>
+<text x="30" y="290" font-size="12.5" fill="#555" text-anchor="start" >The same table as today, with the voltage split from AC or DC, and Kind replaced by a role that reads for the type picked.</text>
+<rect x="30" y="312" width="1060" height="352" fill="#1f1f1f" stroke="#555" stroke-width="1" rx="6" />
+<rect x="30" y="312" width="1060" height="30" fill="#262626" stroke="none" stroke-width="1" rx="6" />
+<rect x="30" y="336" width="1060" height="6" fill="#262626" stroke="none" stroke-width="1" rx="0" />
+<text x="560.0" y="332" font-size="13" fill="#e6e6e6" text-anchor="middle" >Distribution</text>
+<text x="1072" y="332" font-size="13" fill="#a8a8a8" text-anchor="middle" >✕</text>
+<text x="48" y="366" font-size="12.5" fill="#a8a8a8" text-anchor="start" >The supplies on the drawings. Blocks and rails pick one: everything on it is joined on every sheet, and every wire on it carries its tag.</text>
+<text x="48" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Name</text>
+<text x="218" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Tag</text>
+<text x="288" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Voltage</text>
+<text x="408" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >AC / DC</text>
+<text x="504" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Role</text>
+<text x="664" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Colour</text>
+<text x="800" y="398" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Sheets</text>
+<rect x="48" y="410" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="56" y="427.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >L</text>
+<rect x="218" y="410" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="226" y="427.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >1</text>
+<rect x="288" y="410" width="76" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="296" y="427.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >230</text>
+<text x="372" y="428" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="408" y="410" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="427.0" y="427.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="446" y="410" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="465.0" y="427.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<rect x="504" y="410" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="512" y="427.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Line</text>
+<text x="642" y="427.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="664" y="410" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="672" y="418" width="10" height="10" fill="#8b5a2b" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="688" y="427.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Bn brown</text>
+<text x="778" y="427.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="800" y="428" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1</text>
+<rect x="1048" y="410" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1062" y="428.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<rect x="48" y="444" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="56" y="461.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >N</text>
+<rect x="218" y="444" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="226" y="461.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >2</text>
+<rect x="288" y="444" width="76" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="296" y="461.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >230</text>
+<text x="372" y="462" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="408" y="444" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="427.0" y="461.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="446" y="444" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="465.0" y="461.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<rect x="504" y="444" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="512" y="461.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Neutral</text>
+<text x="642" y="461.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="664" y="444" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="672" y="452" width="10" height="10" fill="#2f6fd0" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="688" y="461.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Bu blue</text>
+<text x="778" y="461.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="800" y="462" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1</text>
+<rect x="1048" y="444" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1062" y="462.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<rect x="48" y="478" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="56" y="495.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >CCT</text>
+<rect x="218" y="478" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="226" y="495.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >4</text>
+<rect x="288" y="478" width="76" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="296" y="495.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >24</text>
+<text x="372" y="496" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="408" y="478" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="427.0" y="495.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="446" y="478" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="465.0" y="495.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<rect x="504" y="478" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="512" y="495.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Line</text>
+<text x="642" y="495.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="664" y="478" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="672" y="486" width="10" height="10" fill="#ef8a17" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="688" y="495.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Og orange</text>
+<text x="778" y="495.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="800" y="496" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1, 2</text>
+<rect x="1048" y="478" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1062" y="496.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<rect x="48" y="512" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="56" y="529.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >0V</text>
+<rect x="218" y="512" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="226" y="529.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >0</text>
+<rect x="288" y="512" width="76" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="296" y="529.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >24</text>
+<text x="372" y="530" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="408" y="512" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="427.0" y="529.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="446" y="512" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="465.0" y="529.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<rect x="504" y="512" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="512" y="529.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Neutral</text>
+<text x="642" y="529.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="664" y="512" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="672" y="520" width="10" height="10" fill="#f2f2f2" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="688" y="529.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Wh white</text>
+<text x="778" y="529.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="800" y="530" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1, 2</text>
+<rect x="1048" y="512" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1062" y="530.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<rect x="48" y="556" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="56" y="573.5" font-size="12.5" fill="#a8a8a8" text-anchor="start" >Name, e.g. L1 or CCT</text>
+<rect x="218" y="556" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="226" y="573.5" font-size="12.5" fill="#a8a8a8" text-anchor="start" >5</text>
+<rect x="288" y="556" width="76" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="296" y="573.5" font-size="12.5" fill="#a8a8a8" text-anchor="start" >e.g. 24</text>
+<text x="372" y="574" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="408" y="556" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="427.0" y="573.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >AC</text>
+<rect x="446" y="556" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="465.0" y="573.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >DC</text>
+<rect x="504" y="556" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="512" y="573.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >+</text>
+<text x="642" y="573.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="664" y="556" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="672" y="564" width="10" height="10" fill="#f2f2f2" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="688" y="573.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Wh white</text>
+<text x="778" y="573.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="1006" y="556" width="70" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="1041.0" y="573.5" font-size="12.5" fill="#e6e6e6" text-anchor="middle" >Add</text>
+<rect x="504" y="588" width="150" height="78" fill="#262626" stroke="#777" stroke-width="1" rx="4" />
+<rect x="506" y="591" width="146" height="22" fill="#2f4f7a" stroke="none" stroke-width="1" rx="2" />
+<text x="516" y="607" font-size="12.5" fill="#e6e6e6" text-anchor="start" >+</text>
+<text x="516" y="631" font-size="12.5" fill="#e6e6e6" text-anchor="start" >0 V</text>
+<text x="516" y="655" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Earth</text>
+<text x="664" y="608" font-size="12" fill="#a8a8a8" text-anchor="start" >With DC picked, Role offers +, 0 V and Earth.</text>
+<text x="664" y="626" font-size="12" fill="#a8a8a8" text-anchor="start" >With AC: Line, Neutral and Earth. Earth has no voltage.</text>
+<circle cx="40" cy="704" r="9" fill="#2a64c4"/>
+<text x="40" y="708" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >1</text>
+<text x="58" y="708" font-size="12.5" fill="#222" text-anchor="start" >Voltage is a number in volts. AC or DC is picked beside it, so 24VAC on a DC + line can't happen.</text>
+<circle cx="40" cy="728" r="9" fill="#2a64c4"/>
+<text x="40" y="732" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >2</text>
+<text x="58" y="732" font-size="12.5" fill="#222" text-anchor="start" >Role says what the simulator already reads from Kind: Line or + feeds, Neutral or 0 V returns. It's named for the type picked, as pin roles are (E27).</text>
+<circle cx="40" cy="752" r="9" fill="#2a64c4"/>
+<text x="40" y="756" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >3</text>
+<text x="58" y="756" font-size="12.5" fill="#222" text-anchor="start" >N and 0V carry their circuit's voltage. A rail on N is drawn as low voltage, the same as L. Name still prints whatever's typed: 0V stays 0V.</text>
+<circle cx="40" cy="776" r="9" fill="#2a64c4"/>
+<text x="40" y="780" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >4</text>
+<text x="58" y="780" font-size="12.5" fill="#222" text-anchor="start" >A project from v0.5: 230VAC, 24 V DC and 230V 50Hz are read as they are. A Neutral or 0 V left at 0 V, or anything that can't be read, shows in amber to be given its circuit's voltage.</text>
+<text x="30" y="808" font-size="12.5" fill="#555" text-anchor="start" >Smallest change. Nothing stops L and N being given different voltages, or one AC and the other DC: they're still separate rows.</text>
+<text x="30" y="880" font-size="16" fill="#222" text-anchor="start" font-weight="600" >B.</text>
+<text x="58" y="880" font-size="16" fill="#222" text-anchor="start" font-weight="600" >Grouped by circuit</text>
+<text x="30" y="900" font-size="12.5" fill="#555" text-anchor="start" >Voltage and AC or DC belong to the circuit, set once. Its lines and returns sit under it. A new circuit can start from a common set.</text>
+<rect x="30" y="922" width="1060" height="610" fill="#1f1f1f" stroke="#555" stroke-width="1" rx="6" />
+<rect x="30" y="922" width="1060" height="30" fill="#262626" stroke="none" stroke-width="1" rx="6" />
+<rect x="30" y="946" width="1060" height="6" fill="#262626" stroke="none" stroke-width="1" rx="0" />
+<text x="560.0" y="942" font-size="13" fill="#e6e6e6" text-anchor="middle" >Distribution</text>
+<text x="1072" y="942" font-size="13" fill="#a8a8a8" text-anchor="middle" >✕</text>
+<text x="48" y="976" font-size="12.5" fill="#a8a8a8" text-anchor="start" >The supplies on the drawings, by circuit. Blocks and rails pick one line or return: everything on it is joined on every sheet, and every wire on it carries its tag.</text>
+<text x="60" y="1006" font-size="12" fill="#a8a8a8" text-anchor="start" >Circuit</text>
+<text x="270" y="1006" font-size="12" fill="#a8a8a8" text-anchor="start" >Voltage</text>
+<text x="366" y="1006" font-size="12" fill="#a8a8a8" text-anchor="start" >AC / DC</text>
+<rect x="48" y="1018" width="1024" height="146" fill="#232323" stroke="#3a3a3a" stroke-width="1" rx="5" />
+<rect x="60" y="1026" width="200" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="68" y="1043.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Mains</text>
+<rect x="270" y="1026" width="70" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="278" y="1043.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >230</text>
+<text x="348" y="1044" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="366" y="1026" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="385.0" y="1043.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="404" y="1026" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="423.0" y="1043.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<text x="460" y="1044" font-size="12.5" fill="#a8a8a8" text-anchor="start" >2 lines and returns · sheets 1</text>
+<rect x="918" y="1026" width="138" height="26" fill="#333" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="987.0" y="1043.5" font-size="12.5" fill="#e6e6e6" text-anchor="middle" >Delete circuit</text>
+<text x="70" y="1080" font-size="13" fill="#666" text-anchor="start" >├</text>
+<rect x="88" y="1062" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="96" y="1079.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >L</text>
+<rect x="258" y="1062" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="266" y="1079.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >1</text>
+<rect x="328" y="1062" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="336" y="1079.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Line</text>
+<text x="466" y="1079.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="488" y="1062" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="496" y="1070" width="10" height="10" fill="#8b5a2b" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="512" y="1079.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Bn brown</text>
+<text x="602" y="1079.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="628" y="1080" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1</text>
+<rect x="1028" y="1062" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1042" y="1080.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<text x="70" y="1114" font-size="13" fill="#666" text-anchor="start" >└</text>
+<rect x="88" y="1096" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="96" y="1113.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >N</text>
+<rect x="258" y="1096" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="266" y="1113.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >2</text>
+<rect x="328" y="1096" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="336" y="1113.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Neutral</text>
+<text x="466" y="1113.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="488" y="1096" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="496" y="1104" width="10" height="10" fill="#2f6fd0" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="512" y="1113.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Bu blue</text>
+<text x="602" y="1113.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="628" y="1114" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1</text>
+<rect x="1028" y="1096" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1042" y="1114.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<text x="88" y="1146" font-size="12.5" fill="#5aa0ff" text-anchor="start" >+ Add a line or return</text>
+<rect x="48" y="1178" width="1024" height="146" fill="#232323" stroke="#3a3a3a" stroke-width="1" rx="5" />
+<rect x="60" y="1186" width="200" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="68" y="1203.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Controls</text>
+<rect x="270" y="1186" width="70" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="278" y="1203.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >24</text>
+<text x="348" y="1204" font-size="12.5" fill="#a8a8a8" text-anchor="start" >V</text>
+<rect x="366" y="1186" width="38" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="385.0" y="1203.5" font-size="12" fill="#e6e6e6" text-anchor="middle" font-weight="600" >AC</text>
+<rect x="404" y="1186" width="38" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="423.0" y="1203.5" font-size="12" fill="#a8a8a8" text-anchor="middle" >DC</text>
+<text x="460" y="1204" font-size="12.5" fill="#a8a8a8" text-anchor="start" >2 lines and returns · sheets 1, 2</text>
+<rect x="918" y="1186" width="138" height="26" fill="#333" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="987.0" y="1203.5" font-size="12.5" fill="#e6e6e6" text-anchor="middle" >Delete circuit</text>
+<text x="70" y="1240" font-size="13" fill="#666" text-anchor="start" >├</text>
+<rect x="88" y="1222" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="96" y="1239.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >CCT</text>
+<rect x="258" y="1222" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="266" y="1239.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >4</text>
+<rect x="328" y="1222" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="336" y="1239.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Line</text>
+<text x="466" y="1239.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="488" y="1222" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="496" y="1230" width="10" height="10" fill="#ef8a17" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="512" y="1239.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Og orange</text>
+<text x="602" y="1239.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="628" y="1240" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1, 2</text>
+<rect x="1028" y="1222" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1042" y="1240.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<text x="70" y="1274" font-size="13" fill="#666" text-anchor="start" >└</text>
+<rect x="88" y="1256" width="160" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="96" y="1273.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >0V</text>
+<rect x="258" y="1256" width="60" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="266" y="1273.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >0</text>
+<rect x="328" y="1256" width="150" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="336" y="1273.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Neutral</text>
+<text x="466" y="1273.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="488" y="1256" width="126" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<rect x="496" y="1264" width="10" height="10" fill="#f2f2f2" stroke="#888" stroke-width="0.6" rx="0" />
+<text x="512" y="1273.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Wh white</text>
+<text x="602" y="1273.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<text x="628" y="1274" font-size="12.5" fill="#a8a8a8" text-anchor="start" >1, 2</text>
+<rect x="1028" y="1256" width="28" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="1042" y="1274.0" font-size="13" fill="#e05a5a" text-anchor="middle" >✕</text>
+<text x="88" y="1306" font-size="12.5" fill="#5aa0ff" text-anchor="start" >+ Add a line or return</text>
+<text x="48" y="1356" font-size="12.5" fill="#e6e6e6" text-anchor="start" font-weight="600" >New circuit</text>
+<rect x="138" y="1338" width="300" height="26" fill="#1a1a1a" stroke="#4d4d4d" stroke-width="1" rx="3" />
+<text x="146" y="1355.5" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Single phase, 230 V AC: L, N</text>
+<text x="426" y="1355.0" font-size="11" fill="#a8a8a8" text-anchor="middle" >▾</text>
+<rect x="448" y="1338" width="70" height="26" fill="#2f4f7a" stroke="#5aa0ff" stroke-width="1" rx="3" />
+<text x="483.0" y="1355.5" font-size="12.5" fill="#e6e6e6" text-anchor="middle" >Add</text>
+<rect x="138" y="1370" width="300" height="150" fill="#262626" stroke="#777" stroke-width="1" rx="4" />
+<rect x="140" y="1373" width="296" height="22" fill="#2f4f7a" stroke="none" stroke-width="1" rx="2" />
+<text x="150" y="1389" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Single phase, 230 V AC: L, N</text>
+<text x="150" y="1413" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Three phase, 400 V AC: L1, L2, L3, N</text>
+<text x="150" y="1437" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Controls, 24 V AC: CCT, 0V</text>
+<text x="150" y="1461" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Controls, 24 V DC: +24V, 0V</text>
+<text x="150" y="1485" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Earth: PE</text>
+<text x="150" y="1509" font-size="12.5" fill="#e6e6e6" text-anchor="start" >Empty</text>
+<text x="468" y="1392" font-size="12" fill="#a8a8a8" text-anchor="start" >Each set fills in names, roles and the usual colours, with the next free tags.</text>
+<text x="468" y="1410" font-size="12" fill="#a8a8a8" text-anchor="start" >Everything can be changed after. A project still starts with no circuits.</text>
+<circle cx="40" cy="1578" r="9" fill="#2a64c4"/>
+<text x="40" y="1582" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >1</text>
+<text x="58" y="1582" font-size="12.5" fill="#222" text-anchor="start" >Voltage and AC or DC are set once, on the circuit. L and N can't disagree, and N is 230 V because its circuit is.</text>
+<circle cx="40" cy="1602" r="9" fill="#2a64c4"/>
+<text x="40" y="1606" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >2</text>
+<text x="58" y="1606" font-size="12.5" fill="#222" text-anchor="start" >Role is per line: Line or Neutral on AC, + or 0 V on DC. Earth is a circuit with no voltage.</text>
+<circle cx="40" cy="1626" r="9" fill="#2a64c4"/>
+<text x="40" y="1630" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >3</text>
+<text x="58" y="1630" font-size="12.5" fill="#222" text-anchor="start" >Blocks and rails still pick one line or return, as now, and are listed as Controls: CCT. Tags, numbering and Sheets don't change.</text>
+<circle cx="40" cy="1650" r="9" fill="#2a64c4"/>
+<text x="40" y="1654" font-size="11" fill="#fff" text-anchor="middle" font-weight="600" >4</text>
+<text x="58" y="1654" font-size="12.5" fill="#222" text-anchor="start" >A project from v0.5: each line or + becomes a circuit, with its voltage read. Returns and anything that can't be read sit under Not in a circuit, in amber, to be moved into one.</text>
+<text x="30" y="1682" font-size="12.5" fill="#555" text-anchor="start" >Bigger change: a circuit is a new thing in the project. It's how a panel is thought about (mains in, a control transformer, a 24 V DC supply), and it can't be set up inconsistently.</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpiNmM3ZDExMy0zNWU4LTQ1YTgtYTNjMS0yZjM5ZDAxYzE2YmEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLN/dQKZSgECV14RjEWI19kAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0MTFmNDQ4Mi00ZDY5LTQ2NzEtOGZmNi00ZjgzMTZiMzc1NTlscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoSGRD4xaWq2pjIVhJLNiX0gAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggfjfbTdzEBo7T03BZTu/5ycR5jN79vGtBNP3ocabrOo+kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaGLmYMy1GW0V+MtK1rjzag0AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYICJNTAhOTcDgVifR3mksfLt7EEgiSdFm5RCrv4yDd258ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GXaWZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmI2YzdkMTEzLTM1ZTgtNDVhOC1hM2MxLTJmMzlkMDFjMTZiYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmUxZDNlNzk3LTBhYzItNGIwOC04ZTFhLTY1MjRhZWU3ZDg5OHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCB+N9tN3MQGjtPTcFlO7/nJxHmM3v28a0E0/ehxpus6j6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggyh1/OcMMtX3NDEGOIMAAR2QYzhnzXiexmbTTR0q9HlSiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg7ZfW/ptmHmEU9fd8E2Kb4LCeYz8snu1mGvYxXP7/ZZN0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQK1WwQra35VLZXnIEwuQzT6NvXuzmUCizru29pLPgK54ugl21/NaayVBbD2uu/kYRxWulmyk7gbVrgpTUFRmnA8=</c2pa:manifest></metadata></svg>

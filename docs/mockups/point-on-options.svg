@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 820" width="960" height="820" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>A point that's on, in Simulate: options (qa.md item 11)</title>
+<rect width="960" height="820" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600" >A point that's on, in Simulate: options</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start" >qa.md item 11. A sketch for choosing between, not a screenshot. 28 Nov 2026. Every option fills the whole box (E17).</text>
+<text x="250" y="92" font-size="12.5" fill="#555" text-anchor="middle" >Off</text>
+<text x="380" y="92" font-size="12.5" fill="#555" text-anchor="middle" >On</text>
+<text x="510" y="92" font-size="12.5" fill="#555" text-anchor="middle" >On, clicked</text>
+<text x="650" y="92" font-size="12.5" fill="#555" text-anchor="middle" >On, expectation met</text>
+<text x="800" y="92" font-size="12.5" fill="#555" text-anchor="middle" >On, expectation not met</text>
+<text x="30" y="154" font-size="14" fill="#222" text-anchor="start" font-weight="600" >Today</text>
+<text x="30" y="174" font-size="12" fill="#555" text-anchor="start" >Grey over half the box. Reads as</text>
+<text x="30" y="190" font-size="12" fill="#555" text-anchor="start" >shaded, not as on.</text>
+<line x1="250" y1="110" x2="250" y2="136" stroke="#222" stroke-width="1.2" />
+<rect x="239.0" y="136" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="254.5" y="195" font-size="12.5" fill="#222" transform="rotate(-90 254.5 195)">Ctrl</text>
+<line x1="380" y1="110" x2="380" y2="136" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="369.0" y="136" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="374.5" y="136" width="11" height="66" fill="rgba(90,100,120,0.45)" stroke="none" stroke-width="1" rx="0" />
+<text x="384.5" y="195" font-size="12.5" fill="#222" transform="rotate(-90 384.5 195)">Ctrl</text>
+<line x1="510" y1="110" x2="510" y2="136" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="499.0" y="136" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="504.5" y="136" width="11" height="66" fill="rgba(90,100,120,0.45)" stroke="none" stroke-width="1" rx="0" />
+<rect x="496.0" y="133" width="28" height="72" fill="none" stroke="#e08a00" stroke-width="2" rx="0" />
+<text x="514.5" y="195" font-size="12.5" fill="#222" transform="rotate(-90 514.5 195)">Ctrl</text>
+<line x1="650" y1="110" x2="650" y2="136" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="639.0" y="136" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="644.5" y="136" width="11" height="66" fill="rgba(26,143,58,0.7)" stroke="none" stroke-width="1" rx="0" />
+<text x="654.5" y="195" font-size="12.5" fill="#222" transform="rotate(-90 654.5 195)">Ctrl</text>
+<line x1="800" y1="110" x2="800" y2="136" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="789.0" y="136" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="794.5" y="136" width="11" height="66" fill="rgba(198,40,40,0.7)" stroke="none" stroke-width="1" rx="0" />
+<text x="804.5" y="195" font-size="12.5" fill="#222" transform="rotate(-90 804.5 195)">Ctrl</text>
+<text x="30" y="286" font-size="14" fill="#222" text-anchor="start" font-weight="600" >A. Black, name in white</text>
+<text x="30" y="306" font-size="12" fill="#555" text-anchor="start" >No new colour. An expectation</text>
+<text x="30" y="322" font-size="12" fill="#555" text-anchor="start" >shows as a green or red ring.</text>
+<line x1="250" y1="242" x2="250" y2="268" stroke="#222" stroke-width="1.2" />
+<rect x="239.0" y="268" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="254.5" y="327" font-size="12.5" fill="#222" transform="rotate(-90 254.5 327)">Ctrl</text>
+<line x1="380" y1="242" x2="380" y2="268" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="369.0" y="268" width="22" height="66" fill="#1c1c1c" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="384.5" y="327" font-size="12.5" fill="#fff" transform="rotate(-90 384.5 327)">Ctrl</text>
+<line x1="510" y1="242" x2="510" y2="268" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="499.0" y="268" width="22" height="66" fill="#1c1c1c" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="496.0" y="265" width="28" height="72" fill="none" stroke="#e08a00" stroke-width="2" rx="0" />
+<text x="514.5" y="327" font-size="12.5" fill="#fff" transform="rotate(-90 514.5 327)">Ctrl</text>
+<line x1="650" y1="242" x2="650" y2="268" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="639.0" y="268" width="22" height="66" fill="#1c1c1c" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="636.0" y="265" width="28" height="72" fill="none" stroke="#1a8f3a" stroke-width="3" rx="0" />
+<text x="654.5" y="327" font-size="12.5" fill="#fff" transform="rotate(-90 654.5 327)">Ctrl</text>
+<line x1="800" y1="242" x2="800" y2="268" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="789.0" y="268" width="22" height="66" fill="#1c1c1c" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="786.0" y="265" width="28" height="72" fill="none" stroke="#c62828" stroke-width="3" rx="0" />
+<text x="804.5" y="327" font-size="12.5" fill="#fff" transform="rotate(-90 804.5 327)">Ctrl</text>
+<text x="30" y="418" font-size="14" fill="#222" text-anchor="start" font-weight="600" >B. Heavy outline, bold name</text>
+<text x="30" y="438" font-size="12" fill="#555" text-anchor="start" >Quietest. The box stays empty.</text>
+<line x1="250" y1="374" x2="250" y2="400" stroke="#222" stroke-width="1.2" />
+<rect x="239.0" y="400" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="254.5" y="459" font-size="12.5" fill="#222" transform="rotate(-90 254.5 459)">Ctrl</text>
+<line x1="380" y1="374" x2="380" y2="400" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="369.0" y="400" width="22" height="66" fill="#fff" stroke="#222" stroke-width="3.4" rx="0" />
+<text x="384.5" y="459" font-size="12.5" fill="#222" transform="rotate(-90 384.5 459)" font-weight="600">Ctrl</text>
+<line x1="510" y1="374" x2="510" y2="400" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="499.0" y="400" width="22" height="66" fill="#fff" stroke="#222" stroke-width="3.4" rx="0" />
+<rect x="496.0" y="397" width="28" height="72" fill="none" stroke="#e08a00" stroke-width="2" rx="0" />
+<text x="514.5" y="459" font-size="12.5" fill="#222" transform="rotate(-90 514.5 459)" font-weight="600">Ctrl</text>
+<line x1="650" y1="374" x2="650" y2="400" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="639.0" y="400" width="22" height="66" fill="#fff" stroke="#222" stroke-width="3.4" rx="0" />
+<rect x="639.0" y="400" width="22" height="66" fill="rgba(26,143,58,0.28)" stroke="#1a8f3a" stroke-width="3.4" rx="0" />
+<text x="654.5" y="459" font-size="12.5" fill="#222" transform="rotate(-90 654.5 459)" font-weight="600">Ctrl</text>
+<line x1="800" y1="374" x2="800" y2="400" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="789.0" y="400" width="22" height="66" fill="#fff" stroke="#222" stroke-width="3.4" rx="0" />
+<rect x="789.0" y="400" width="22" height="66" fill="rgba(198,40,40,0.28)" stroke="#c62828" stroke-width="3.4" rx="0" />
+<text x="804.5" y="459" font-size="12.5" fill="#222" transform="rotate(-90 804.5 459)" font-weight="600">Ctrl</text>
+<text x="30" y="550" font-size="14" fill="#222" text-anchor="start" font-weight="600" >C. A dot under the box</text>
+<text x="30" y="570" font-size="12" fill="#555" text-anchor="start" >Like a lamp on the terminal. The</text>
+<text x="30" y="586" font-size="12" fill="#555" text-anchor="start" >box is untouched.</text>
+<line x1="250" y1="506" x2="250" y2="532" stroke="#222" stroke-width="1.2" />
+<rect x="239.0" y="532" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="254.5" y="591" font-size="12.5" fill="#222" transform="rotate(-90 254.5 591)">Ctrl</text>
+<line x1="380" y1="506" x2="380" y2="532" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="369.0" y="532" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<circle cx="380" cy="608" r="5" fill="#1c1c1c"/>
+<text x="384.5" y="591" font-size="12.5" fill="#222" transform="rotate(-90 384.5 591)">Ctrl</text>
+<line x1="510" y1="506" x2="510" y2="532" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="499.0" y="532" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="496.0" y="529" width="28" height="72" fill="none" stroke="#e08a00" stroke-width="2" rx="0" />
+<circle cx="510" cy="608" r="5" fill="#1c1c1c"/>
+<text x="514.5" y="591" font-size="12.5" fill="#222" transform="rotate(-90 514.5 591)">Ctrl</text>
+<line x1="650" y1="506" x2="650" y2="532" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="639.0" y="532" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="639.0" y="532" width="22" height="66" fill="rgba(26,143,58,0.28)" stroke="#1a8f3a" stroke-width="2" rx="0" />
+<circle cx="650" cy="608" r="5" fill="#1c1c1c"/>
+<text x="654.5" y="591" font-size="12.5" fill="#222" transform="rotate(-90 654.5 591)">Ctrl</text>
+<line x1="800" y1="506" x2="800" y2="532" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="789.0" y="532" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="789.0" y="532" width="22" height="66" fill="rgba(198,40,40,0.28)" stroke="#c62828" stroke-width="2" rx="0" />
+<circle cx="800" cy="608" r="5" fill="#1c1c1c"/>
+<text x="804.5" y="591" font-size="12.5" fill="#222" transform="rotate(-90 804.5 591)">Ctrl</text>
+<text x="30" y="682" font-size="14" fill="#222" text-anchor="start" font-weight="600" >D. Blue</text>
+<text x="30" y="702" font-size="12" fill="#555" text-anchor="start" >A colour of its own: red, green</text>
+<text x="30" y="718" font-size="12" fill="#555" text-anchor="start" >and amber are taken.</text>
+<line x1="250" y1="638" x2="250" y2="664" stroke="#222" stroke-width="1.2" />
+<rect x="239.0" y="664" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<text x="254.5" y="723" font-size="12.5" fill="#222" transform="rotate(-90 254.5 723)">Ctrl</text>
+<line x1="380" y1="638" x2="380" y2="664" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="369.0" y="664" width="22" height="66" fill="#cfe0f7" stroke="#1565c0" stroke-width="1.6" rx="0" />
+<text x="384.5" y="723" font-size="12.5" fill="#222" transform="rotate(-90 384.5 723)">Ctrl</text>
+<line x1="510" y1="638" x2="510" y2="664" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="499.0" y="664" width="22" height="66" fill="#cfe0f7" stroke="#1565c0" stroke-width="1.6" rx="0" />
+<rect x="496.0" y="661" width="28" height="72" fill="none" stroke="#e08a00" stroke-width="2" rx="0" />
+<text x="514.5" y="723" font-size="12.5" fill="#222" transform="rotate(-90 514.5 723)">Ctrl</text>
+<line x1="650" y1="638" x2="650" y2="664" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="639.0" y="664" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="639.0" y="664" width="22" height="66" fill="rgba(26,143,58,0.28)" stroke="#1a8f3a" stroke-width="2" rx="0" />
+<text x="654.5" y="723" font-size="12.5" fill="#222" transform="rotate(-90 654.5 723)">Ctrl</text>
+<line x1="800" y1="638" x2="800" y2="664" stroke="#d32f2f" stroke-width="1.6" />
+<rect x="789.0" y="664" width="22" height="66" fill="#fff" stroke="#222" stroke-width="1.2" rx="0" />
+<rect x="789.0" y="664" width="22" height="66" fill="rgba(198,40,40,0.28)" stroke="#c62828" stroke-width="2" rx="0" />
+<text x="804.5" y="723" font-size="12.5" fill="#222" transform="rotate(-90 804.5 723)">Ctrl</text>
+<text x="30" y="794" font-size="12" fill="#555" text-anchor="start" >In every row: a red wire is live (as now), and the amber ring is a point that has been clicked (as now).</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo2OTE1NTI1Ny01YmFhLTRmYWYtYWQ0Yy0xNDE2ZGY3NDA1ZGEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLq7XkFbZsrA04C2EUwY4Z4AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo3N2E0MGE4Ny1lYzA5LTQ0NjgtYTQwYi05MzgyMTM0ZjAyODlscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo3V7im3rzOqEx2yYUGXrpDgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggP+e8RDVllPUxNOpDikATopmUAQk42Pw7nhNs0skmIO+kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaAns0g1RCJvksDBTxWMW4GEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIH6ntfGg2H3mwsqKQfqVbc4zMnCNBFpwi79I0LqLcERoZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GS7qZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjY5MTU1MjU3LTViYWEtNGZhZi1hZDRjLTE0MTZkZjc0MDVkYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjM3MDRiMjk0LTE2YmYtNDZhNy1iZGU0LWZjYzVhZDk0YWI1MnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCA/57xENWWU9TE06kOKQBOimZQBCTjY/DueE2zSySYg76JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggYYn9HNoAy3qFI5UVF+21Ec51XcqwsFSc43YeNzEdeYmiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggDfRA6N9bdCForFiSc6Qm7RbQHL+SzTGEGHSSKA/3Vft0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQCWFXNFsD9XqetBs+Y9sX0fIyBUa+nlx9q8v5cV0/NwNi+mKb6fgNhBVytBpH00G3OD6TfhQEekoWt1vTOUaA5Y=</c2pa:manifest></metadata></svg>
