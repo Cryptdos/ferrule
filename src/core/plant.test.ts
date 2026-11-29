@@ -16,7 +16,7 @@ import {
 } from "./ops";
 import { checkProject } from "./checks";
 import { resolveFields } from "./fields";
-import { cableSchedule, terminalSchedule, toCsv } from "./schedules";
+import { cableCsvRows, cableSchedule, terminalSchedule, toCsv } from "./schedules";
 import { renumber } from "./renumber";
 import { elementTexts } from "./tags";
 import { localGeometry } from "./symbols";
@@ -139,7 +139,8 @@ describe("sections and schedules", () => {
     const t = terminalSchedule(p);
     expect(t).toEqual([{ strip: "X1", terminal: "1-21", where: "1-21", wire: "1-21", internal: "K1-21:14", external: "SF-01:1" }]);
     const c = cableSchedule(p);
-    expect(c).toEqual([{ plant: "SF-01", description: "Supply fan 1", plantTerminal: "1", wire: "1-21", panelTerminal: "X1:1-21", where: "1-21" }]);
-    expect(toCsv(c, [["plant", "Plant"], ["wire", "Wire"]])).toBe("Plant,Wire\nSF-01,1-21\n");
+    // One cable, its core landing on the terminal (v0.6 E43); on no supply, extra-low.
+    expect(c).toEqual([{ plant: "SF-01", description: "Supply fan 1", cable: "Extra-low voltage", cores: [{ core: "1", plantTerminal: "1", panelEnd: "X1:1-21", wire: "1-21" }] }]);
+    expect(toCsv(cableCsvRows(c), [["plant", "Plant"], ["wire", "Wire"]])).toBe("Plant,Wire\nSF-01,1-21\n");
   });
 });

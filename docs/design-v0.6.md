@@ -245,3 +245,12 @@ Judgement calls made while building, each with its step and PR.
 - **E30: *Either* is the drop-down's word,** as the entry has it; Check's messages still say *24 V AC or DC*, which reads better in a sentence.
 - **E30: the file format moves to 26** for a `Takes` or `Gives` with AC or DC unpicked.
 
+### Step 7, second PR (PR 165): E43, E44, E45
+
+- **E43: cores that go from one field device to another are a cable of their own** (a motor to its drive, both drawn in the field), *Extra-low voltage, to SF1-VSD*, listed once under the device first by tag. The entry doesn't say; without it the same cores were listed under both devices, and a drive's motor cores sat in its control cable.
+- **E43: a core's band is low voltage also where it's fed from a transformer or power output whose device gives a low voltage,** not only a low-voltage supply's conductor: what E30 fills in. A core fed only by plant that says nothing (BMS-01's motors from their drives) reads extra-low, as the entry has a core on no supply.
+- **E43: an earth core is one wired to an earth (the earth symbol or an earth terminal) or whose role on its point is Earth (E27),** and it's numbered *E*; the other cores are numbered 1 up in the device's own terminal order. The Sheet-col column goes, as the entry lists a core's columns; the cable has Plant, Description, Cable and Cores.
+- **E43: a core's panel end is the strip terminal on its wire, where there is one,** since that's where the field cable lands; with none, every end its wire reaches. An earth symbol reads *Earth*.
+- **E44: IO points keeps its one list,** with link ends and tees left out as Plant points now has them; the by-terminal form is Plant points' alone, since an IO row is one channel and its own terminal says nothing more. A controller's terminal reached by a wire no longer repeats its position after its tag (*P2-31:+V*).
+- **E45: the Points tab sits after Markers,** beside IO points and Plant points. The Schedules buttons open it as before, on Bill of materials in Layout and Terminals otherwise; Design's *Points schedule* turns an open Schedules to Points.
+

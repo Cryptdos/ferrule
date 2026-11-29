@@ -1025,7 +1025,7 @@ export const TOOLS: Tool[] = [
   {
     name: "schedules",
     description:
-      "Schedules generated from the drawing: terminals, field cables, io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what they're wired to), bom (bill of materials from the GA sheets), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
+      "Schedules generated from the drawing: terminals, cables (field cables: one per cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
     inputSchema: obj({ project, kind: { type: "string", enum: ["terminals", "cables", "io", "plant", "bom", "points"] } }, ["project", "kind"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));

@@ -21,7 +21,7 @@ import { moduleTitle, viewsOf } from "./modules";
 import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, addPlatesForDoors, joinDoorBelow, setPlateBehind, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
 import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTexts } from "./wires";
 import { routePage } from "./routing";
-import { billOfMaterials, coresPerDevice, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
+import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
 import { compile, initialState, toggle } from "./sim";
 import { addController, addModule, setModuleCommons } from "./controllers";
 import { pointRef } from "./points";
@@ -1022,16 +1022,18 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
 });
 
 describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", () => {
-  test("cores per field device: its wired terminals, earth included, in its own pin order", () => {
+  test("field cables: each field device's wired terminals as cores, earth included, in its own pin order (v0.6 E43)", () => {
     const { project: p, plant } = fresh();
-    const rows = coresPerDevice(p);
-    const row = (it: { tag: string }) => rows.find((r) => r.plant === it.tag);
-    expect(row(plant.DPS1!)).toMatchObject({ cores: 2, terminals: "C NO" });
-    expect(row(plant.SF!)).toMatchObject({ cores: 4, terminals: "U V W PE" });
-    expect(row(plant.VLV!)!.cores).toBe(3);
+    const rows = cableSchedule(p);
+    const of = (it: { tag: string }) => rows.filter((r) => r.plant === it.tag).map((c) => `${c.cable}: ${c.cores.map((k) => k.plantTerminal).join(" ")}`);
+    expect(of(plant.DPS1!)).toEqual(["Extra-low voltage: C NO"]);
+    // The motor's cable goes to its drive in the field: listed once, under the motor.
+    expect(of(plant.SF!)).toEqual(["Extra-low voltage, to AHU-01-SF-01-VSD: U V W PE"]);
+    expect(rows.filter((r) => r.plant === "AHU-01-SF-01-VSD").flatMap((c) => c.cores.map((k) => k.plantTerminal))).not.toContain("U");
+    expect(of(plant.VLV!)).toEqual(["Extra-low voltage: 24 0 Y"]);
     // Not a controller's module, and not comms-only plant with nothing drawn.
     expect(rows.some((r) => r.plant.startsWith("A5-"))).toBe(false);
-    expect(row(plant.M1!)).toBeUndefined();
+    expect(of(plant.M1!)).toEqual([]);
   });
 
   test("markers: two a wire; a terminal's number at a terminal, the device's tag at a core's field end; grouped counts", () => {

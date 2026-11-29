@@ -118,7 +118,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 
   | Workbench | Row two after undo/redo |
   |---|---|
-  | Design | Views *Plant, Controller, Devices, Network, To draw*; *Check*; *Export points schedule*; then the view's own buttons (§5) |
+  | Design | Views *Plant, Controller, Devices, Network, To draw*; *Check*; *Points schedule*; then the view's own buttons (§5) |
   | Draft | Fit, Split, Colour check; align/distribute; Select, Wire; *Check, Expectations…, Schedules, Renumber, Templates, Plant, Supplies, Table* |
   | Annotate | Fit, Split; align/distribute; Select |
   | Layout | Fit, Split; Select; align/distribute; *Check, Schedules, Place parts…* (*Place detail…* on a detail sheet). There's no *Device table…*: a device is picked and edited in Design (DE-86) |
@@ -368,9 +368,9 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-79** ~~*Prove* (Properties), *Prove all* (To draw) or *Check logic* (Simulate) tries every sequence that can affect it. Results: **Proved**; **fails** (Check logic shows how); **never on: is it powered?** (its point can't come on, so nothing is proved); **not drawn** (a point it names isn't on a sheet); **not proved: too many sequences**; or **not proved yet**.~~ *Withdrawn in v0.6 (E19): an interlock's expectation is judged live in Simulate as any is (SM-25 to SM-28); a point it names that isn't on a sheet is Check's (CK-59).*
 - **DE-80** ~~A proof is for the circuit as it was. An electrical change (a wire, a part, a link, a point, an interlock) and the interlock reads *not proved yet* until proved again; moving a part or its label, retagging it, a wire's route or a note doesn't. Entering Simulate proves those not proved yet, one at a time in the background, and the Simulation panel shows *Proving 1 of 2…* with *Cancel*, then how many are proved. It's never run on each edit.~~ *Withdrawn in v0.6 (E19).*
 
-### Export points schedule
+### Points schedule
 
-- **DE-81** *Export points schedule* downloads `<drawing ref., or the file name> points schedule.csv` and confirms the row count.
+- **DE-81** *Points schedule* opens Schedules on its *Points* tab (SC-1), or turns it to that tab when it's open; its CSV, `<drawing ref., or the file name> points schedule.csv`, is downloaded from the tab.
 - **DE-82** Columns: System, Tag, Description, Point, Form, Signal, Type, Goes to, Controller, Module, Channel, Via, Wired. Rows are by system, in table order.
 - **DE-83** Unallocated points are listed with the channel empty. Plant with no points is a row of its own.
 - **DE-84** *Via* names the relay when the check traced one. *Wired* is one of: direct, via, confirmed, to review, not drawn; it agrees with Properties.
@@ -799,18 +799,19 @@ Design's findings appear only once a project uses Design.
 
 ## 13. Schedules and output (SC)
 
-- **SC-1** *Schedules* has tabs, each with its row count and *Download CSV*: Terminals, Field cables, Markers, IO points, Plant points, Bill of materials.
+- **SC-1** *Schedules* has tabs, each with its row count and *Download CSV*: Terminals, Field cables, Markers, Points, IO points, Plant points, Bill of materials. It opens on Bill of materials in Layout, on Points from Design's *Points schedule*, and on Terminals otherwise. *Points* (by system), *IO points* (each controller's) and *Plant points* (each plant's) each give their own view of the points.
 - **SC-2** CSV files are named `<drawing ref., or the file name> <schedule>.csv`.
 - **SC-3** **Terminals:** Strip, Terminal, Sheet-col, Wire, Internal, External. A terminal is listed as `X1:3-13`.
-- **SC-4** **Field cables:** Plant, Description, Plant terminal, Wire, Panel terminal, Sheet-col; and below, **cores per device** (how many cores each field device needs and on which terminals), with its own CSV.
+- **SC-4** **Field cables:** one row a cable, field plant only (not plant in the panel, not a controller's module), with Plant, Description, Cable and Cores, and its cores under it: Core, Plant terminal, Panel end, Wire. The tab counts cables. A core is a terminal of the device with a wire on it, listed once however many wires make it up, numbered in the device's own terminal order, an earth core *E*. A device's cores are split by band (DR-49): its low-voltage cores in a *Low voltage* cable, its extra-low ones in an *Extra-low voltage* cable; a core's band is low voltage where it reaches a low-voltage supply's conductor, or the output of a transformer or power output whose device gives a low voltage, every switch closed, and extra-low otherwise, a core on no supply (a 0–10 V signal) included. Earth (a core wired to an earth, or whose role is Earth) goes with the low-voltage cable, or with the only cable when there's one. A core's panel end is its real end, followed through link ends: the terminal it lands on, else what it's wired to. Cores whose other end is another field device's terminal (a motor to its drive) are a cable of their own, *Extra-low voltage, to SF1-VSD*, listed once, under the device first by tag. The CSV is one line a core, the cable's columns on each.
 - **SC-5** **Markers:** one at each real end of a wire, where it lands on a terminal or a part; not at a tee or a link end, so a wire carried across two sheets has two. A panel wire on a supply says the supply's number; any other panel wire says the terminal it lands on, or its own number when it reaches none. A field core's say the terminal at the panel end and the device's tag at the field end. *Group duplicates* gives each marker once with a count, what's ordered from a marker supplier; it starts ticked, and unticked it's one row per wire end, for finding where a marker goes. The CSV follows the tick. Renumber first.
-- **SC-6** **IO points:** Controller, Module, Point, Form, Terminals, Label, Wired to (followed through link ends). With no controller it says *No controller yet (Design → Controller)*.
-- **SC-7** **Plant points:** Device, Description, Point, Form, Terminals, Wired to.
+- **SC-6** **IO points:** Controller, Module, Point, Form, Terminals, Label, Wired to (followed through link ends, which aren't listed). With no controller it says *No controller yet (Design → Controller)*.
+- **SC-7** **Plant points:** Device, Description, Point, Form, Terminals, Wired to. *Wired to* says what each of the point's terminals is wired to, as the wiring results, by terminal: *C → CCT 4 · NC → K2-7:A1*. Link ends and tees are left out, the wire followed through them; a common shared with another point is said by that point's own terminals.
 - **SC-8** **Bill of materials:** GA sheet, Item, Maker, Part number, Qty, Unit, Tags. It's counted from the GA sheets only: devices by the device picked (or their generic size), each distribution block on a line of its own saying the ways it needs (*needs at least 5 ways*), terminals each, label plates, and DIN rail and trunking by length. A schematic part never placed on a GA isn't on it (CK-41). The same rows can be placed on a sheet as a table (AN-19).
 - **SC-9** **Export PDF** saves first, then downloads every sheet as one A4 landscape PDF on white, with osifont embedded.
 - **SC-10** PDF export uses Edge, or Chrome, in the background (or the browser named by `FERRULE_BROWSER`). If it can't, it says why and offers *Print → Save as PDF*, which makes the same sheets.
 - **SC-11** **Print** opens the same sheets in a new tab and opens the print dialog.
 - **SC-12** Print and PDF show the drawing as drawn: no simulation state, no colour check, no selection, nothing greyed out. Highlights, pictures, the logo and lamp and earth colours on GA sheets keep their colour.
+- **SC-13** **Points:** the points schedule as DE-82 to DE-84 have it, by system, unallocated points too, with *Download CSV* named as DE-81.
 
 ---
 

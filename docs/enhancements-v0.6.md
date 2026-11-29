@@ -1030,7 +1030,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `grouped` in `src/web/components/SchedulesDialog.svelte` starts `true`.
 
-- [ ] **E43. Field cables lists cables.** *Fix. SC-4. Build 0.5.29. Ruled 29 Nov 2026, for review once built. From `qa.md` item 21.*
+- [x] **E43. Field cables lists cables.** *Built: PR 165.* *Fix. SC-4. Build 0.5.29. Ruled 29 Nov 2026, for review once built. From `qa.md` item 21.*
 
   **What's wrong.** Found on the Generic Fan Coil Unit project. The tab says 27 field cables: it's one row per wire landing on a plant view, so it counts cores, not cables. It counts plant in the panel (the EMI filter and the Fan PCB are 15 of the 27), lists the EMI filter's earth twice, and shows a core that ends at a link end as going to `link:1`. The project has two field devices: the condense pump with 4 cores and the fan with 8.
 
@@ -1045,7 +1045,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** The Generic Fan Coil Unit: four cables, as above. A field device with only extra-low cores: one cable. To be reviewed once it's in use.
 
-- [ ] **E44. Plant points says what the wiring does, not how it's drawn.** *Fix. SC-7. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 22.*
+- [x] **E44. Plant points says what the wiring does, not how it's drawn.** *Built: PR 165.* *Fix. SC-7. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 22.*
 
   **What's wrong.** *Wired to* lists link ends, from both sides: the condense pump's safety switch reads *via link 1-24 → 3-7, CCT 4, via link 3-7 → 1-24, via link 1-25 → 3-7, via link 3-7 → 1-25, K2-7:A1*. Link ends are for drafting; a panel has none. The schedule is printed for building and as a quick reference.
 
@@ -1055,7 +1055,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** The Generic Fan Coil Unit's safety switch, as above; the Fan PCB's relay: *C → CCT 4 · NO → P2-31:+V*.
 
-- [ ] **E45. The points schedule is a tab in Schedules.** *Tweak. DE-81, SC-1. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 27.*
+- [x] **E45. The points schedule is a tab in Schedules.** *Built: PR 165.* *Tweak. DE-81, SC-1. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 27.*
 
   **What's wrong.** Design's *Export points schedule* downloads a CSV straight away, with nothing seen first. Every other schedule is shown as a table, with *Download CSV* beside it.
 

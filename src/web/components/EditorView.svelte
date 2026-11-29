@@ -38,7 +38,7 @@
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
   import ChecksDialog from "./ChecksDialog.svelte";
   import RenumberDialog from "./RenumberDialog.svelte";
-  import SchedulesDialog from "./SchedulesDialog.svelte";
+  import SchedulesDialog, { type SchedulesTab } from "./SchedulesDialog.svelte";
   import StampLinks from "./StampLinks.svelte";
   import Ask from "./Ask.svelte";
   import TableView from "./TableView.svelte";
@@ -48,7 +48,6 @@
   import SuggestDialog from "./SuggestDialog.svelte";
   import { addDesignPlant, addDesignPoint, addSystem, allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
-  import { POINTS_COLS, pointsSchedule, toCsv } from "../../core/schedules";
   import Tiles from "./Tiles.svelte";
   import { canvases } from "../canvases";
   import Dockable from "./Dockable.svelte";
@@ -331,16 +330,17 @@
     editor.flash("The network is on its own sheet: it's redrawn as Design's networks change");
   }
 
-  /** The points schedule (design-v0.4 §9): Design's table as CSV, by system. */
-  function exportPoints() {
-    const rows = pointsSchedule($state.snapshot(editor.project) as typeof editor.project);
-    const text = toCsv(rows, POINTS_COLS);
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-    a.download = `${editor.project.project.drawingNo || editor.fileName || editor.project.id} points schedule.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    editor.flash(`Points schedule: ${rows.length} row${rows.length === 1 ? "" : "s"}`);
+  /** The tab Schedules opens on: Bill of materials in Layout, Terminals elsewhere, Points from Design (v0.6 E45). */
+  let schedulesTab: SchedulesTab = $state("terminals");
+  /** Schedules from a menu: opened on its usual tab, or closed again. */
+  function toggleSchedules() {
+    if (!open.schedules && !editor.windowTile("schedules")) schedulesTab = editor.mode === "ga" ? "bom" : "terminals";
+    toggle("schedules");
+  }
+  /** Design's *Points schedule* (v0.6 E45): Schedules on its Points tab, opened if it isn't. */
+  function pointsScheduleTab() {
+    schedulesTab = "points";
+    if (!open.schedules && !editor.windowTile("schedules")) toggle("schedules");
   }
 
   let exporting = $state(false);
@@ -619,7 +619,7 @@
           <button class:active={editor.designView === "todraw"} onclick={() => (editor.designView = "todraw")} title="What Design has that isn't on a sheet yet: place it from here">To draw</button>
         </div>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="schedules" label="Export points schedule" onclick={exportPoints} title="Every point, by system, with its channel and how it's wired, as a CSV for a spreadsheet" />
+        <LabelButton icon="schedules" label="Points schedule" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
         <span class="sep"></span>
         {#if editor.designView === "network"}
           <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
@@ -688,7 +688,7 @@
         <!-- The menus the workbenches share come first in their own group (D8): Check, Expectations…, Schedules. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={() => toggle("schedules")} title="Terminal, cable and IO schedules" />
+        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="plant" label="Plant" active={!!open.plant} onclick={() => toggle("plant")} title="Field equipment: define plant and place views" />
@@ -697,7 +697,7 @@
       {:else if editor.mode === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={() => toggle("schedules")} title="Terminal and cable schedules, and the bill of materials" />
+        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
       {/if}
     </div>
@@ -773,7 +773,7 @@
   {:else if name === "templates"}
     <TemplatesDialog {editor} onclose={() => toggle("templates")} />
   {:else if name === "schedules"}
-    <SchedulesDialog {editor} onclose={() => toggle("schedules")} />
+    <SchedulesDialog {editor} bind:tab={schedulesTab} onclose={() => toggle("schedules")} />
   {:else if name === "place"}
     <PlacePartsDialog {editor} onclose={() => (toggle("place"), (editor.gaPlace = null))} />
   {:else if name === "project"}
