@@ -9,6 +9,7 @@
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
+  import ProtocolSelect from "./ProtocolSelect.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -55,7 +56,7 @@
         <div class="sel">
           <label>Name <input value={net.name} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { name: e.currentTarget.value }))} /></label>
           <div class="pair">
-            <label>Protocol <input value={net.protocol} list="ferrule-net-protocols" onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { protocol: e.currentTarget.value }))} /></label>
+            <label>Protocol <ProtocolSelect value={net.protocol} onchange={(v) => editor.apply((p) => updateNetwork(p, net.id, { protocol: v }))} /></label>
             <label>Kind
               <select value={net.kind} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { kind: e.currentTarget.value as "lan" | "bus" }))}>
                 <option value="lan">LAN, off a switch</option>
@@ -110,7 +111,6 @@
       {/if}
     </div>
   </div>
-  <datalist id="ferrule-net-protocols"><option value="BACnet IP"></option><option value="BACnet MS/TP"></option><option value="Modbus RTU"></option><option value="Modbus TCP"></option><option value="M-Bus"></option></datalist>
 </div>
 
 <style>
@@ -197,7 +197,6 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 6px;
   }
-  .pair input,
   .pair select {
     width: 100%;
     min-width: 0;

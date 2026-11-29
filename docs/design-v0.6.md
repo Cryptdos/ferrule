@@ -199,3 +199,15 @@ Judgement calls made while building, each with its step and PR.
 - **E15: the schedules' *Wired to* and Claude's point references keep the tag-first name,** as the entry lists where a point is picked or named and the schedules aren't among them.
 - **E16: a point's Properties lists the expectations about it:** a *should* about this input, and a *never* that names it. *+ Expectation* makes an input's *should be on when* the first part in the list is, and any other point's *never this point and* that part, to be changed in place. *Expectations…* stays beside it for the whole list, as Design has no top-row button for it.
 
+### Step 5, fourth PR (PR 160): E41
+
+- **E41: the analogue lists go by the controller's side** (ruled 29 Nov 2026 in the chat, and written into the entry): the drafted *Analogue input* list is a plant's analogue output's and a controller AI's, the *Analogue output* list a plant's analogue input's and a controller AO's, so a sensor can be a PT1000 and both ends of its wire can match.
+- **E41: a controller's channel has a *Signal*** in its Properties (ruled the same day), from the lists for the types it takes; a universal channel's are all of them. A DI or DO channel takes Volt-free and the voltages, as either end of a contact's or a voltage's wire.
+- **E41: a power point has no *Signal* box** until E30 gives it *Takes* and *Gives* (ruled the same day); a comms point has none, its protocol being its plant's.
+- **E41: *Not set* is first on each list,** so a signal can be left empty, as the check needs both ends.
+- **E41: the check is by wiring:** a point that drives (a volt-free contact, a digital or analogue output) and one that receives (a dry input, a digital or analogue input), on different devices, whose signal terminals (by their roles, E27) are on one net. It says it once for each receiving point. Through a relay it says nothing, as the two ends aren't on one net.
+- **E41: *Other…* with nothing typed stores nothing,** and its box stays open until something is typed or another protocol is picked. Typing a listed name in it picks that one.
+- **E41: protocols compare without case,** so *Acme bus* and *Acme Bus* match; a network's default is now *BACnet/IP* as the list writes it.
+- **E41: the BMS example's sensors are *NTC 10k*** (they said *thermistor*, which isn't on the list), and its airflow switches *Volt-free*.
+- **E41: the file format moves to 24:** a signal off the lists isn't kept.
+

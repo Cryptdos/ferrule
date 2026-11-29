@@ -19,11 +19,12 @@
     pointType,
     renameSystem,
     setPlantDesign,
+    signalsFor,
     updateDesignPoint,
     type PlantDesign,
     type PointDesign,
   } from "../../core/design";
-  import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, SIGNAL_SUGGESTIONS, type PointForm } from "../../core/model";
+  import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
   import { deletePlant, plantLabel, setExpectation, updatePlant } from "../../core/ops";
   import { isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { updatePoint } from "../../core/ops";
@@ -35,6 +36,7 @@
   import ChannelSelect from "./ChannelSelect.svelte";
   import PointTerminals from "./PointTerminals.svelte";
   import ExpectationCard from "./ExpectationCard.svelte";
+  import ProtocolSelect from "./ProtocolSelect.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
   let { editor }: { editor: Editor } = $props();
@@ -161,9 +163,16 @@
       {:else}
         <p class="hint formhint unsetnote">No form yet: pick one, and the channel it needs follows.</p>
       {/if}
-      <label>Signal
-        <input value={pt.signal ?? ""} list="ferrule-signals" placeholder="e.g. volt-free, 24 V DC, 0–10 V" onchange={(e) => setPoint(pt.name, { signal: e.currentTarget.value })} />
-      </label>
+      {@const sigs = signalsFor(plant, pt)}
+      {#if sigs.length}
+        <!-- From the list for its form (v0.6 E41), never typed: Check compares the two ends of a signal. -->
+        <label>Signal
+          <select value={pt.signal ?? ""} onchange={(e) => setPoint(pt.name, { signal: e.currentTarget.value })}>
+            <option value="">Not set</option>
+            {#each sigs as s (s)}<option value={s}>{s}</option>{/each}
+          </select>
+        </label>
+      {/if}
       {#if t}
         <div class="pair">
           <label>Goes to
@@ -297,7 +306,7 @@
       </label>
       {#if comms}
         <label>Protocol
-          <input value={plant.protocol ?? ""} list="ferrule-protocols" placeholder="BACnet IP, Modbus RTU…" onchange={(e) => setPlant({ protocol: e.currentTarget.value })} />
+          <ProtocolSelect value={plant.protocol ?? ""} onchange={(v) => setPlant({ protocol: v })} />
         </label>
         <label>Network
           <select value={plant.network ?? ""} onchange={(e) => setPlant({ network: e.currentTarget.value })} disabled={!editor.project.networks?.length}>
@@ -365,8 +374,6 @@
     {/if}
   </div>
   <datalist id="ferrule-supplies">{#each SUPPLY_CHOICES as s (s)}<option value={s}></option>{/each}</datalist>
-  <datalist id="ferrule-signals">{#each SIGNAL_SUGGESTIONS as s (s)}<option value={s}></option>{/each}</datalist>
-  <datalist id="ferrule-protocols"><option value="BACnet IP"></option><option value="BACnet MS/TP"></option><option value="Modbus RTU"></option><option value="Modbus TCP"></option><option value="M-Bus"></option></datalist>
 </div>
 
 <style>

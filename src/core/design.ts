@@ -6,7 +6,7 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { moduleType } from "./modules";
-import { clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project } from "./model";
+import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, VOLT_FREE, clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { tidyRoles } from "./points";
@@ -72,6 +72,34 @@ export function channelTypes(module: PlantItem, channel: IoPoint): IoType[] {
   if (module.module.type === "uio" || channel.universal === "io") return ["DI", "DO", "AI", "AO"];
   if (channel.universal === "in") return ["DI", "AI"];
   return own;
+}
+
+/**
+ * The signals a point can have (v0.6 E41), by its form: a volt-free contact
+ * or dry input, Volt-free; a digital one, its voltage; an analogue one, the
+ * list for its side, what the controller reads (a plant's analogue output)
+ * or drives (a plant's analogue input). A controller's channel has the list
+ * for each type it takes. Power and comms points have none.
+ */
+export function signalsFor(item: PlantItem, p: IoPoint): string[] {
+  if (item.module) {
+    const out = channelTypes(item, p).flatMap((t) => (t === "AI" ? READ_SIGNALS : t === "AO" ? DRIVEN_SIGNALS : [VOLT_FREE, ...DIGITAL_SIGNALS]));
+    return [...new Set(out)];
+  }
+  switch (p.form) {
+    case "contact":
+    case "dry-in":
+      return [VOLT_FREE];
+    case "powered-in":
+    case "powered-out":
+      return DIGITAL_SIGNALS;
+    case "analogue-out":
+      return READ_SIGNALS;
+    case "analogue-in":
+      return DRIVEN_SIGNALS;
+    default:
+      return [];
+  }
 }
 
 /** A channel's kind, as its badge says: its one type, UI (a universal input) or UIO (v0.6 E24). */
@@ -397,7 +425,11 @@ export function addDesignPoint(project: Project, plantId: string, p: { name?: st
   let name = (p.name ?? "").trim();
   if (name && have.has(name)) throw new OpError(`${plantLabelOf(it)} already has a point "${name}"`);
   if (!name) for (let i = have.size + 1; ; i++) if (!have.has((name = `Point ${i}`))) break;
-  const point: IoPoint = { name, form: p.form ?? "none", pins: [], ...(p.signal?.trim() ? { signal: p.signal.trim() } : {}) };
+  const point: IoPoint = { name, form: p.form ?? "none", pins: [] };
+  if (p.signal?.trim()) {
+    if (!signalsFor(it, point).includes(p.signal.trim())) throw new OpError(`${p.signal.trim()} isn't a signal ${point.name} can have`);
+    point.signal = p.signal.trim();
+  }
   it.points = [...(it.points ?? []), point];
   return point;
 }
@@ -425,11 +457,19 @@ export function updateDesignPoint(project: Project, plantId: string, name: strin
     const kept = tidyRoles(p);
     if (kept.roles) p.roles = kept.roles;
     else delete p.roles;
+    // A signal the new form hasn't goes (v0.6 E41).
+    if (p.signal && !signalsFor(it, p).includes(p.signal)) delete p.signal;
     // A point that can't be on or off (analogue, comms) can't be interlocked.
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
   }
   if (patch.signal !== undefined) {
-    if (patch.signal.trim()) p.signal = patch.signal.trim();
+    // Picked from its form's list (v0.6 E41), never typed.
+    const sig = patch.signal.trim();
+    if (sig && !signalsFor(it, p).includes(sig)) {
+      const offered = signalsFor(it, p);
+      throw new OpError(offered.length ? `${sig} isn't a signal for ${p.name}: ${offered.join(", ")}` : `${p.name} has no signal: its form takes none`);
+    }
+    if (sig) p.signal = sig;
     else delete p.signal;
   }
   if (patch.goesTo !== undefined) {

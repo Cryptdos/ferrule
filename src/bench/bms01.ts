@@ -156,12 +156,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const DMP2 = damper("AHU-01-DMP-02", "Extract air shutoff damper actuator");
 
   // Sensors, a valve and the airflow switches. Long tags, on purpose.
-  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "thermistor" })] }), AHU);
+  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "NTC 10k" })] }), AHU);
   const TT1 = sensor("AHU-01-TT-01", "Supply air temperature sensor");
   const TT2 = sensor("AHU-01-TT-02", "Extract air temperature sensor");
   const TT3 = sensor("AHU-01-TT-03", "Outside air temperature sensor");
   const HT1 = sensor("AHU-01-HT-01", "Extract air humidity sensor");
-  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], ["common", "no"], { signal: "volt-free" })] }), AHU);
+  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], ["common", "no"], { signal: "Volt-free" })] }), AHU);
   const DPS1 = dps("AHU-01-DPS-25-44", "Supply fan airflow pressure switch");
   const DPS2 = dps("AHU-01-DPS-25-45", "Extract fan airflow pressure switch");
   const FLT = dps("AHU-01-DPS-25-46", "Supply filter dirty pressure switch");

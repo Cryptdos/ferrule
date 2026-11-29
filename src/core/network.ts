@@ -141,7 +141,7 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
   let i = 1;
   while (list.some((n) => n.name === `${base} ${i}`)) i++;
   const name = `${base} ${i}`;
-  const n: Network = { id: newId("net"), name, protocol: protocol || (kind === "lan" ? "BACnet IP" : "Modbus RTU"), kind };
+  const n: Network = { id: newId("net"), name, protocol: protocol || (kind === "lan" ? "BACnet/IP" : "Modbus RTU"), kind };
   project.networks = [...list, n];
   return n;
 }

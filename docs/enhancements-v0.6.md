@@ -819,6 +819,8 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** *Signal* is `ferrule-signals` in `src/web/components/DesignProps.svelte`; *Protocol* is `ferrule-protocols` there and `ferrule-net-protocols` in `src/web/components/NetworkView.svelte`. `Network.protocol` and a plant's `protocol` in `src/core/model.ts` are free text today. The checks go in `src/core/checks.ts`.
 
+  **Ruled 29 Nov 2026 (in the chat).** The analogue lists go by the controller's side, as they're drafted: the *Analogue input* list is what the controller reads (a plant's analogue output, a controller's AI), and the *Analogue output* list what it drives (a plant's analogue input, a controller's AO). A controller's channel has a *Signal* in its Properties, from the lists for the types it takes, so the check has both ends. A power point has no *Signal* until E30 gives it *Takes* and *Gives*.
+
   **To look at once built.** The Generic Fan Coil Unit's fan speed (0–10 V) on the PCB's 0–10 V output: nothing. One set to 4–20 mA: a warning. A Modbus RTU plant on a BACnet MS/TP network: a warning. *Other* with the same text on both: nothing.
 
 ## Simulate
