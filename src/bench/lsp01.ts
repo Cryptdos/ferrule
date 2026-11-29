@@ -17,7 +17,8 @@ import { refreshConductors } from "../core/conductors";
 import type { Vec } from "../core/geometry";
 import { type Distribution, type Element, type Page, type ParamValue, type Project, newProject } from "../core/model";
 import {
-  addDistribution,
+  addSupply,
+  conductorsOf,
   addCloud,
   addElement,
   addGaDim,
@@ -98,14 +99,17 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   const tag = (id: string) => `{plant:${id}.tag}`;
 
   // --- Distributions: what the busbars, arrows and the incoming supply carry ---
-  const D = {
-    L1: addDistribution(p, { name: "L1", kind: "line", voltage: "230 V", colour: "Bn" }),
-    L2: addDistribution(p, { name: "L2", kind: "line", voltage: "230 V", colour: "Bk" }),
-    L3: addDistribution(p, { name: "L3", kind: "line", voltage: "230 V", colour: "Gy" }),
-    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu" }),
-    CCT: addDistribution(p, { name: "CCT", kind: "line", voltage: "24 V AC", colour: "Rd" }),
-    OV: addDistribution(p, { name: "0V", kind: "neutral", voltage: "0 V", colour: "Wh" }),
-  };
+  // Supplies (v0.6 E29): the 400 V three-phase mains, and the 24 V AC controls.
+  const mains = addSupply(p, {
+    name: "Mains",
+    voltage: 400,
+    system: "3ph-n",
+    conductors: [{ colour: "Bn" }, { colour: "Bk" }, { colour: "Gy" }, { name: "N", colour: "Bu" }],
+  });
+  const ctlSupply = addSupply(p, { name: "Controls", voltage: 24, system: "1ph", conductors: [{ name: "CCT", colour: "Rd" }, { name: "0V", colour: "Wh" }] });
+  const [L1, L2, L3, N] = conductorsOf(p, mains.id);
+  const [CCT, OV] = conductorsOf(p, ctlSupply.id);
+  const D = { L1: L1!, L2: L2!, L3: L3!, N: N!, CCT: CCT!, OV: OV! };
 
   // --- Drawing helpers -----------------------------------------------------------
   let page: Page = p.pages[0]!;
@@ -165,7 +169,7 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   page = addPage(p, "Main incoming section");
   addSection(p, page.id, "MAIN INCOMING SECTION", [2, 2, 146, 70]);
   // Where the power comes in: the simulator's source, wired through the main isolator to the busbars.
-  const incoming = add("supply", 22, 11, { label: "415V 3PH+N 50Hz SUPPLY (BY OTHERS)", params: { system: "3ph-n" } });
+  const incoming = add("supply", 22, 11, { label: "415V 3PH+N 50Hz SUPPLY (BY OTHERS)", params: { supply: mains.id } });
   const x0 = [22, 25, 28, 31].map((x, i) => add("terminal", x, 14, { label: ["L1", "L2", "L3", "N"][i], params: { strip: "X0" } }));
   x0.forEach((t, i) => w([incoming, ["L1", "L2", "L3", "N"][i]!], [t, "1"]));
   const qMain = add("isolator", 22, 24, { label: "63A DOOR\nINTERLOCKED", params: { poles: 4, aux: 0, operator: "door" } });

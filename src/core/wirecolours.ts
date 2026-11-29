@@ -68,8 +68,8 @@ export function knownColour(s: string): string {
   return colourCode(s);
 }
 
-/** A busbar's core colour choices: from its distribution, or one of the listed colours (T4). */
-export const BUSBAR_COLOUR_OPTIONS = [{ value: "", label: "From its distribution" }, ...WIRE_COLOURS.map((c) => ({ value: c.code, label: `${c.code}, ${c.name}` }))];
+/** A local block's or rail's own core colour choices (T4): none, or one of the listed colours. On a supply it has the conductor's (v0.6 E29). */
+export const BUSBAR_COLOUR_OPTIONS = [{ value: "", label: "None" }, ...WIRE_COLOURS.map((c) => ({ value: c.code, label: `${c.code}, ${c.name}` }))];
 
 /** A lamp colour as we write it. Amber isn't an IEC colour: yellow is used for it; clear (or none) is white. */
 export function lampColour(s: string): string {
@@ -79,11 +79,10 @@ export function lampColour(s: string): string {
   return c;
 }
 
-/** The colour a block or rail gives its wires (v0.6 E4): its own, else its distribution's. None: "". */
+/** The colour a block or rail gives its wires (v0.6 E4): its conductor's on a supply (E29), else its own. None: "". */
 export function barColour(project: Project, el: Element): string {
-  const own = typeof el.params.colour === "string" ? el.params.colour : "";
   const d = typeof el.params.dist === "string" && el.params.dist ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
-  const c = own || d?.colour || "";
+  const c = d ? (d.colour ?? "") : typeof el.params.colour === "string" ? el.params.colour : "";
   return c ? colourCode(c) : "";
 }
 

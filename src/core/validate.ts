@@ -13,7 +13,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, DISTRIBUTION_KINDS, type DistributionKind, POINT_FORMS, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -77,7 +77,7 @@ export function parseProject(input: unknown): Project {
     assets: {},
     backups: parseBackups(input.backups),
     plant: parsePlant(input.plant),
-    distributions: parseDistributions(input.distributions),
+    ...parseSupplies(input.supplies, input.distributions),
     pages: [],
     conductors: [],
     revisions: arr(input.revisions)
@@ -187,7 +187,7 @@ export function parseTemplate(t: Record<string, unknown>, i = 0): Project["templ
     name: strOr(t.name, "Template"),
     kind: t.kind === "section" ? "section" : "sheet",
     plant: parsePlant(t.plant),
-    ...(Array.isArray(t.distributions) ? { distributions: parseDistributions(t.distributions) } : {}),
+    ...(Array.isArray(t.supplies) ? parseSupplies(t.supplies, t.distributions) : {}),
     ...(Array.isArray(t.devices) && parseProjectDevices(t.devices).length ? { devices: parseProjectDevices(t.devices) } : {}),
     title: strOr(t.title),
     boundaryY: body.boundaryY,
@@ -217,19 +217,38 @@ function parseAssets(v: unknown): Project["assets"] {
   return out;
 }
 
-export function parseDistributions(v: unknown): Project["distributions"] {
-  const kinds = new Set(DISTRIBUTION_KINDS.map((k) => k.value));
-  return arr(v)
+/**
+ * Supplies and their conductors (v0.6 E29). A conductor belongs to a supply
+ * and has one of its system's roles, each role once; one that doesn't is
+ * dropped, and a supply missing a role gets it, as a new supply would.
+ */
+export function parseSupplies(sv: unknown, dv: unknown): { supplies: Project["supplies"]; distributions: Project["distributions"] } {
+  const systems = new Set(SUPPLY_SYSTEMS.map((x) => x.value as string));
+  const supplies = arr(sv)
     .filter(isObj)
-    .filter((d) => typeof d.id === "string" && d.id)
-    .map((d) => ({
-      id: d.id as string,
+    .filter((x) => typeof x.id === "string" && x.id)
+    .map((x) => ({
+      id: x.id as string,
+      name: strOr(x.name),
+      voltage: typeof x.voltage === "number" && Number.isFinite(x.voltage) && x.voltage > 0 ? x.voltage : 0,
+      system: (systems.has(x.system as string) ? x.system : "1ph") as SupplySystem,
+    }));
+  const distributions: Project["distributions"] = [];
+  for (const d of arr(dv).filter(isObj)) {
+    const sup = supplies.find((x) => x.id === d.supply);
+    if (typeof d.id !== "string" || !d.id || !sup) continue;
+    const roles = SUPPLY_SYSTEMS.find((x) => x.value === sup.system)!.roles as string[];
+    if (!roles.includes(d.role as string) || distributions.some((x) => x.supply === sup.id && x.role === d.role)) continue;
+    distributions.push({
+      id: d.id,
+      supply: sup.id,
+      role: d.role as ConductorRole,
       name: strOr(d.name),
-      kind: kinds.has(d.kind as DistributionKind) ? (d.kind as DistributionKind) : "line",
-      voltage: strOr(d.voltage),
       ...(typeof d.colour === "string" && d.colour ? { colour: colourCode(d.colour) } : {}),
       ...(typeof d.tag === "number" && Number.isInteger(d.tag) && d.tag >= 0 ? { tag: d.tag } : {}),
-    }));
+    });
+  }
+  return { supplies, distributions };
 }
 
 export function parsePlant(v: unknown): Project["plant"] {

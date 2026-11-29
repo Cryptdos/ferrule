@@ -1,7 +1,7 @@
 /** v0.5 step 6: wire numbers by supply (design-wire-numbering.md). */
 import { describe, expect, test } from "bun:test";
 import { newProject, voltageBand } from "./model";
-import { addDistribution, addElement, addGaItem, addGaPage, addPlant, addProjectDevice, connect, placePlantView, setDevices, updateDistribution, updatePoint, updateProjectDevice } from "./ops";
+import { addElement, addSupply, conductorsOf, addGaItem, addGaPage, addPlant, addProjectDevice, connect, placePlantView, setDevices, updateDistribution, updatePoint, updateProjectDevice } from "./ops";
 import { compile, initialState, toggle } from "./sim";
 import { pointRef } from "./points";
 import { renumber } from "./renumber";
@@ -11,7 +11,7 @@ import { displayTag, elementTexts } from "./tags";
 import { localGeometry, requireSymbol } from "./symbols";
 import { UNIT_MM } from "./geometry";
 import { blockWays } from "./wires";
-import { controlBusbars } from "./testing";
+import { controlBusbars, conductor } from "./testing";
 
 const sheet = () => {
   const p = newProject("t");
@@ -20,16 +20,18 @@ const sheet = () => {
 const numberAt = (p: ReturnType<typeof newProject>, id: string, t: string) => p.conductors.find((c) => c.terminals.some(([e, n]) => e === id && n === t))!.number;
 
 describe("step 6a: a supply's tag", () => {
-  test("tags are given from 1 in the order supplies are added; they can be changed, 0 included; Check reports two alike", () => {
+  test("tags are given from 1 in the order conductors are made; they can be changed, 0 included; Check reports two alike (v0.6 E29)", () => {
     const { p } = sheet();
-    const l = addDistribution(p, { name: "L", kind: "line" });
-    const n = addDistribution(p, { name: "N", kind: "neutral" });
-    const ov = addDistribution(p, { name: "0V", kind: "dc0" });
-    expect([l.tag, n.tag, ov.tag]).toEqual([1, 2, 3]);
-    updateDistribution(p, ov.id, { tag: 0 });
-    expect(addDistribution(p, { name: "CCT" }).tag).toBe(3);
-    expect(() => updateDistribution(p, l.id, { tag: -1 })).toThrow("whole number");
-    updateDistribution(p, n.id, { tag: 1 });
+    const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L" }, { name: "N" }] });
+    const ctl = addSupply(p, { name: "Controls", voltage: 24, system: "dc" });
+    const [l, n] = conductorsOf(p, mains.id);
+    const [, ov] = conductorsOf(p, ctl.id);
+    expect(p.distributions.map((d) => d.tag)).toEqual([1, 2, 3, 4]);
+    updateDistribution(p, ov!.id, { tag: 0 });
+    const more = addSupply(p, { name: "Other", system: "dc" });
+    expect(conductorsOf(p, more.id).map((d) => d.tag)).toEqual([4, 5]);
+    expect(() => updateDistribution(p, l!.id, { tag: -1 })).toThrow("whole number");
+    updateDistribution(p, n!.id, { tag: 1 });
     expect(checkProject(p).filter((f) => /same tag/.test(f.message)).map((f) => [f.level, f.message])).toEqual([
       ["error", "Supplies L and N have the same tag, 1: every wire on either would be numbered 1"],
     ]);
@@ -92,24 +94,28 @@ describe("step 6b: blocks and rails", () => {
     return prim && prim.t === "line" ? Math.round((prim.w ?? 0) * UNIT_MM * 100) / 100 : 0;
   };
 
-  test("a supply's voltage band: extra-low up to 50 V AC or 120 V DC, low above; DC by its words or its kind", () => {
-    expect(voltageBand({ voltage: "24 V AC", kind: "line" })).toBe("elv");
-    expect(voltageBand({ voltage: "50 V", kind: "line" })).toBe("elv");
-    expect(voltageBand({ voltage: "110 V AC", kind: "line" })).toBe("lv");
-    expect(voltageBand({ voltage: "110 V DC", kind: "line" })).toBe("elv");
-    expect(voltageBand({ voltage: "110 V", kind: "dc+" })).toBe("elv");
-    expect(voltageBand({ voltage: "230 V", kind: "line" })).toBe("lv");
-    expect(voltageBand({ voltage: "0 V", kind: "dc0" })).toBe("elv");
-    expect(voltageBand({ voltage: "", kind: "neutral" })).toBeUndefined();
-    expect(voltageBand({ voltage: "mains", kind: "line" })).toBeUndefined();
+  test("a supply's voltage band: extra-low up to 50 V AC or 120 V DC, low above, from its voltage and system (v0.6 E29)", () => {
+    expect(voltageBand({ voltage: 24, system: "1ph" })).toBe("elv");
+    expect(voltageBand({ voltage: 50, system: "1ph" })).toBe("elv");
+    expect(voltageBand({ voltage: 110, system: "1ph" })).toBe("lv");
+    expect(voltageBand({ voltage: 110, system: "dc" })).toBe("elv");
+    expect(voltageBand({ voltage: 230, system: "1ph" })).toBe("lv");
+    expect(voltageBand({ voltage: 400, system: "3ph-n" })).toBe("lv");
+    // A DC split supply by +V to -V: ±60 V is 120 V.
+    expect(voltageBand({ voltage: 60, system: "dc-split" })).toBe("elv");
+    expect(voltageBand({ voltage: 61, system: "dc-split" })).toBe("lv");
+    expect(voltageBand({ voltage: 0, system: "1ph" })).toBeUndefined();
   });
 
   test("a power rail is drawn by its supply's voltage, a distribution block at 0.7 mm whatever it carries", () => {
     const { p, pg } = sheet();
-    const lv = addDistribution(p, { name: "L", kind: "line", voltage: "230 V" });
-    const elv = addDistribution(p, { name: "CCT", kind: "line", voltage: "24 V AC" });
-    const unset = addDistribution(p, { name: "N", kind: "neutral", voltage: "" });
+    const lv = conductor(p, "L", "line", { voltage: 230 });
+    const elv = conductor(p, "CCT", "line", { voltage: 24 });
+    const unset = conductor(p, "N", "neutral", { voltage: 0 });
+    // A return at its supply's weight: N on a 230 V supply is heavy.
+    const mainsN = conductor(p, "Mains N", "neutral", { voltage: 230 });
     const rail = (d: string) => addElement(p, pg, "rail", [10, 10], { params: { dist: d, length: 20 } });
+    expect(weight(p, rail(mainsN.id))).toBe(0.5);
     expect(requireSymbol("rail").name).toBe("Power rail");
     expect(weight(p, rail(lv.id))).toBe(0.5);
     expect(weight(p, rail(elv.id))).toBe(0.35);
@@ -121,7 +127,7 @@ describe("step 6b: blocks and rails", () => {
 
   test("a block's ways are counted from the wires drawn onto it; the bill of materials says so, and Check warns when its device has fewer", () => {
     const { p, pg } = sheet();
-    const l = addDistribution(p, { name: "L", kind: "line", voltage: "230 V" });
+    const l = conductor(p, "L", "line", { voltage: 230 });
     const blk = addElement(p, pg, "busbar", [10, 10], { params: { dist: l.id, length: 40 } });
     const loads = [20, 30, 40].map((x) => addElement(p, pg, "isolator", [x, 25], { params: { function: "breaker", poles: 1 } }));
     for (const q of loads) connect(p, pg, [blk.id, String(q.pos[0] - 10)], [q.id, "1"]);
@@ -152,9 +158,9 @@ describe("step 6b: blocks and rails", () => {
 
   test("Check reports a wire joining blocks or rails on different supplies, straight or through a terminal", () => {
     const { p, pg } = sheet();
-    const l = addDistribution(p, { name: "L", kind: "line", voltage: "230 V" });
-    const n = addDistribution(p, { name: "N", kind: "neutral", voltage: "230 V" });
-    const e = addDistribution(p, { name: "PE", kind: "earth" });
+    const l = conductor(p, "L", "line", { voltage: 230 });
+    const n = conductor(p, "N", "neutral", { voltage: 230 });
+    const e = conductor(p, "0V", "dc0", { voltage: 24 });
     const bl = addElement(p, pg, "busbar", [10, 10], { params: { dist: l.id, length: 20 } });
     const bn = addElement(p, pg, "busbar", [10, 20], { params: { dist: n.id, length: 20 } });
     const bl2 = addElement(p, pg, "busbar", [40, 10], { params: { dist: l.id, length: 20 } });
@@ -174,7 +180,7 @@ describe("step 6b: blocks and rails", () => {
     renumber(p);
     expect(joins().map((f) => [f.message.split(".")[0], [...f.ids].sort()]).sort()).toEqual([
       ["Sheet 1: a wire joins supplies L and N", [s.id]],
-      ["Sheet 1: a wire joins supplies N and PE", [a.id, b.id].sort()],
+      ["Sheet 1: a wire joins supplies N and 0V", [a.id, b.id].sort()],
     ]);
     // Through a part it's two wires, switched: not reported.
     const f = addElement(p, pg, "fuse", [70, 30]);
@@ -189,10 +195,10 @@ describe("step 6b: blocks and rails", () => {
 describe("step 6c: a supply is joined only by its wires (A57)", () => {
   test("with no Incoming supply, a distribution a plant's supply out reaches by wire is that plant's, not stood in for by its blocks", () => {
     const { p, pg } = sheet();
-    const L = addDistribution(p, { name: "L", kind: "line", voltage: "230 V" });
-    const N = addDistribution(p, { name: "N", kind: "neutral", voltage: "230 V" });
-    const V24 = addDistribution(p, { name: "24DC", kind: "dc+", voltage: "24 V DC" });
-    const V0 = addDistribution(p, { name: "0V", kind: "dc0", voltage: "0 V" });
+    const L = conductor(p, "L", "line", { voltage: 230 });
+    const N = conductor(p, "N", "neutral", { voltage: 230 });
+    const V24 = conductor(p, "24DC", "dc+", { voltage: 24 });
+    const V0 = conductor(p, "0V", "dc0", { voltage: 0 });
     const psu = addPlant(p, "", "Power supply", ["L", "N", "+", "-"], {
       prefix: "G",
       points: [

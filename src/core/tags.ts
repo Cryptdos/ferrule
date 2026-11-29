@@ -52,6 +52,9 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     if (views.length) t.views = views;
   }
   if (el.symbol === "callout" && el.params.auto !== false) t.name = String(calloutNumber(project, el));
+  // An Incoming supply prints its supply's conductors' names (v0.6 E29).
+  if (el.symbol === "supply" && typeof el.params.supply === "string")
+    t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply).map((d) => [d.role, d.name]));
   if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
   if (el.symbol === "netmap") t.network = networkData(project);
   if (el.symbol === "revtable") t.rows = revisionRows(project);
@@ -62,8 +65,10 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     const d = typeof el.params.dist === "string" && el.params.dist ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
     t.name = d ? [d.name, d.tag].filter((x) => x !== undefined && x !== "").join(" ") : String(el.params.name ?? "");
     // A power rail is drawn by its supply's voltage (design-wire-numbering §4b).
-    if (el.symbol === "rail" && d) {
-      const band = voltageBand(d);
+    // Worked out from its supply's voltage and system (v0.6 E29): a return at its supply's weight.
+    const sup = d ? project.supplies.find((x) => x.id === d.supply) : undefined;
+    if (el.symbol === "rail" && sup) {
+      const band = voltageBand(sup);
       if (band) t.band = band;
     }
   } else if (el.symbol === "link") {

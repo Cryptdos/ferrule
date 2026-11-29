@@ -1,9 +1,9 @@
 /** Second review: rails across sheets, plant tags, renumber preview, link arrows, field wires, parts. */
-import { controlBusbars } from "./testing";
+import { controlBusbars, conductor } from "./testing";
 import { netJoins } from "./conductors";
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addDistribution, addElement, addPage, addPlant, connect, linkContact, pairLinkEnds, placePlantView, updateElement } from "./ops";
+import { addElement, addPage, addPlant, connect, linkContact, pairLinkEnds, placePlantView, updateElement } from "./ops";
 import { renumber, renumberPreview } from "./renumber";
 import { slideRailTaps } from "./routing";
 import { localGeometry, terminalNames } from "./symbols";
@@ -21,7 +21,7 @@ describe("busbars across sheets", () => {
   test("busbars on the same distribution are one net; numbering stops at each, and there's no list of sheets", () => {
     const { p, pg } = project();
     const pg2 = addPage(p, "Two").id;
-    const ov = addDistribution(p, { name: "0V", kind: "dc0" });
+    const ov = conductor(p, "0V", "dc0");
     const a = addElement(p, pg, "rail", [0, 80], { params: { dist: ov.id, length: 100 } });
     const b = addElement(p, pg2, "rail", [0, 80], { params: { dist: ov.id, length: 100 } });
     const k1 = addElement(p, pg, "coil", [20, 60]);

@@ -111,7 +111,7 @@ export function circuitKey(project: Project): string {
   const s = JSON.stringify([
     project.pages.map((pg) => [pg.elements.map(part), pg.segments.map(wire)]),
     project.plant.map((p) => [p.id, p.terminals, (p.points ?? []).map(point), p.interlocks, p.module?.commons, p.powerByOthers]),
-    project.distributions.map((d) => [d.id, d.kind]),
+    project.distributions.map((d) => [d.id, d.role]),
   ]);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {

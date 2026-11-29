@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { conductor } from "./testing";
 import { newProject } from "./model";
-import { addDistribution, addElement, addPage, connect, deleteDistribution, distParamKeys } from "./ops";
+import { addElement, addPage, connect, deleteSupply, distParamKeys } from "./ops";
 import { renumber } from "./renumber";
 import { compile, initialState, toggle } from "./sim";
 import { localGeometry, requireSymbol } from "./symbols";
@@ -19,7 +20,7 @@ describe("distributions (design-v0.2 §2)", () => {
 
   test("a busbar shows its distribution's name; a local one its own; control busbars carry no tag", () => {
     const { p, pg } = project();
-    const l1 = addDistribution(p, { name: "L1", kind: "line", voltage: "230 V", colour: "bn" });
+    const l1 = conductor(p, "L1", "line", { voltage: 230, colour: "bn" });
     expect(l1.colour).toBe("Bn");
     const a = addElement(p, pg, "busbar", [10, 10], { params: { dist: l1.id, length: 30 } });
     const b = addElement(p, pg, "busbar", [10, 20], { params: { name: "La", length: 30 } });
@@ -33,14 +34,14 @@ describe("distributions (design-v0.2 §2)", () => {
     const texts = (el: typeof c) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""));
     expect(texts(c).filter((t) => t === "LT")).toHaveLength(2);
     // Deleting the distribution makes its busbars local.
-    deleteDistribution(p, l1.id);
+    deleteSupply(p, l1.supply);
     expect(a.params.dist).toBeUndefined();
   });
 
   test("busbars of the same name are no longer joined: only a distribution joins (testing note 73)", () => {
     const { p, pg } = project();
-    const L = addDistribution(p, { name: "L (grid)", kind: "line" });
-    const N = addDistribution(p, { name: "N (grid)", kind: "neutral" });
+    const L = conductor(p, "L (grid)", "line");
+    const N = conductor(p, "N (grid)", "neutral");
     const sup = addElement(p, pg, "supply", [10, 4], { params: { system: "1ph-n" } });
     const busL = addElement(p, pg, "busbar", [4, 20], { params: { dist: L.id, length: 60 } });
     const busN = addElement(p, pg, "busbar", [4, 80], { params: { dist: N.id, length: 60 } });
@@ -72,8 +73,8 @@ describe("distributions (design-v0.2 §2)", () => {
 
   test("two supplies feeding one conductor is a short", () => {
     const { p, pg } = project();
-    const L = addDistribution(p, { name: "L", kind: "line" });
-    const N = addDistribution(p, { name: "N", kind: "neutral" });
+    const L = conductor(p, "L", "line");
+    const N = conductor(p, "N", "neutral");
     const sup = addElement(p, pg, "supply", [10, 4], { params: { system: "1ph-n" } });
     const gen = addElement(p, pg, "supply", [40, 4], { params: { system: "1ph-n" } });
     const bus = addElement(p, pg, "busbar", [4, 20], { params: { dist: L.id, length: 60 } });
@@ -85,23 +86,24 @@ describe("distributions (design-v0.2 §2)", () => {
     expect(initialState(compile(p)).short).toBe(true);
   });
 
-  test("a template carries its distributions into another project, matched by name", () => {
+  test("a template carries its supplies, whole, into another project, matched by name (v0.6 E29)", () => {
     const { p, pg } = project();
-    const cct = addDistribution(p, { name: "CCT", kind: "dc+", voltage: "24 V DC" });
+    const cct = conductor(p, "CCT", "dc+", { voltage: 24 });
     addElement(p, pg, "rail", [0, 10], { params: { dist: cct.id, length: 100 } });
     const t = saveSheetTemplate(p, pg, "Controls");
-    expect(t.distributions?.map((d) => d.name)).toEqual(["CCT"]);
-    // Into a project that has no CCT: it's added.
+    expect(t.supplies?.map((s) => s.name)).toEqual(["CCT supply"]);
+    expect(t.distributions?.map((d) => d.name)).toEqual(["CCT", "0V"]);
+    // Into a project that hasn't the supply: it's added, with its conductors.
     const q = newProject("q");
     const t2 = importTemplate(q, t);
     const r = stampTemplate(q, t2.id);
-    expect(q.distributions.map((d) => d.name)).toEqual(["CCT"]);
+    expect(q.distributions.map((d) => d.name)).toEqual(["CCT", "0V"]);
     expect(r.page.elements[0]!.params.dist).toBe(q.distributions[0]!.id);
-    // Into one that has its own CCT: that one is used.
+    // Into one that has a supply of that name: its conductor of the same role is used.
     const z = newProject("z");
-    const own = addDistribution(z, { name: "CCT", kind: "dc+" });
+    const own = conductor(z, "CCT", "dc+");
     const r2 = stampTemplate(z, importTemplate(z, t).id);
-    expect(z.distributions).toHaveLength(1);
+    expect(z.distributions).toHaveLength(2);
     expect(r2.page.elements[0]!.params.dist).toBe(own.id);
   });
 });
@@ -110,20 +112,22 @@ describe("wire colour from the busbar", () => {
   test("a wire drawn from a busbar takes its colour, and keeps a colour set by hand (v0.6 E4)", async () => {
     const { setWireColour, updateElement } = await import("./ops");
     const { p, pg } = project();
-    const n = addDistribution(p, { name: "N", kind: "neutral", colour: "Bu" });
+    const n = conductor(p, "N", "neutral", { colour: "Bu" });
     const bus = addElement(p, pg, "busbar", [0, 10], { params: { dist: n.id, length: 60 } });
-    const own = addElement(p, pg, "busbar", [0, 20], { params: { colour: "Bk", dist: n.id, length: 60 } });
+    // On a supply, a block has its conductor's colour and none of its own (v0.6 E29); a local one has its own.
+    const own = addElement(p, pg, "busbar", [0, 20], { params: { colour: "Bk", length: 60 } });
+    expect(addElement(p, pg, "busbar", [0, 30], { params: { colour: "Bk", dist: n.id, length: 60 } }).params.colour).toBeUndefined();
     const h = addElement(p, pg, "lamp", [20, 40]);
     const k = addElement(p, pg, "coil", [40, 40]);
     const w1 = connect(p, pg, [bus.id, "20"], [h.id, "+V"]);
     const colourOf = (w: { colour?: string }) => w.colour;
     expect(colourOf(w1)).toBe("Bu");
-    // The busbar's own colour wins over its distribution's.
+    // A local busbar's own colour.
     const w2 = connect(p, pg, [own.id, "40"], [k.id, "A1"]);
     expect(colourOf(w2)).toBe("Bk");
     // Changed by hand, it stays changed; changing the busbar later doesn't touch it.
     setWireColour(p, pg, [w1.id], "Rd");
-    updateElement(p, pg, bus.id, { params: { colour: "Gy" } });
+    updateElement(p, pg, own.id, { params: { colour: "Gy" } });
     connect(p, pg, [h.id, "-V"], [k.id, "A2"]);
     expect(colourOf(w1)).toBe("Rd");
   });
@@ -150,8 +154,8 @@ describe("wire labels the drafter can hide", () => {
 describe("simulating without an Incoming supply", () => {
   test("CCT and 0V distributions are the supply; a transformer also feeding them isn't a short", () => {
     const { p, pg } = project();
-    const cct = addDistribution(p, { name: "CCT", kind: "line", voltage: "24 V AC" });
-    const ov = addDistribution(p, { name: "0V", kind: "neutral" });
+    const cct = conductor(p, "CCT", "line", { voltage: 24 });
+    const ov = conductor(p, "0V", "neutral");
     const c = addElement(p, pg, "rail", [0, 30], { params: { dist: cct.id, length: 100 } });
     const o = addElement(p, pg, "rail", [0, 80], { params: { dist: ov.id, length: 100 } });
     const t = addElement(p, pg, "transformer", [10, 15]);
@@ -169,8 +173,8 @@ describe("simulating without an Incoming supply", () => {
 describe("an incoming supply is joined only by its wires (v0.5 A57)", () => {
   test("it has no distribution to pick: an isolator between it and its blocks switches them", () => {
     const { p, pg } = project();
-    const L = addDistribution(p, { name: "L1", kind: "line" });
-    const N = addDistribution(p, { name: "N", kind: "neutral" });
+    const L = conductor(p, "L1", "line");
+    const N = conductor(p, "N", "neutral");
     const sup = addElement(p, pg, "supply", [10, 4], { params: { system: "1ph-n" } });
     const q = addElement(p, pg, "isolator", [10, 20], { params: { poles: 2, aux: 0 } });
     const busL = addElement(p, pg, "busbar", [4, 40], { params: { dist: L.id, length: 60 } });

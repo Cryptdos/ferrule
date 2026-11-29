@@ -11,7 +11,7 @@ import { proveInterlocks } from "../core/interlocks";
 import { refreshConductors } from "../core/conductors";
 import { resolveFields } from "../core/fields";
 import { AREA_UNITS, columnOf, type Vec } from "../core/geometry";
-import type { Element, Page, ParamValue, Project } from "../core/model";
+import type { Element, Page, ParamValue, Project, SupplySystem } from "../core/model";
 import * as op from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -1022,7 +1022,7 @@ export const TOOLS: Tool[] = [
   {
     name: "simulate",
     description:
-      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, busbars on a line or DC + distribution supply and those on a neutral or DC 0 V distribution return.",
+      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
     inputSchema: obj(
       {
         project,
@@ -1149,43 +1149,76 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_distribution",
+    name: "add_supply",
     description:
-      "Add a distribution (a supply the project distributes: L1, N, CCT, 0V…), or update one (give its name or id as 'distribution'). Each has a numerical tag, given from 1 if not set (0 is fine for the controls' 0 V): every wire on the supply carries it as its number. Distribution blocks and power rails pick one with params.dist, and everything on the same distribution is joined on every sheet. An incoming supply or a plant supply out is wired to its block or rail like anything else. With no incoming supply drawn, the blocks and rails stand in as the supply in simulation, except those a plant supply out reaches by wire. A block or rail with no distribution is local and gives no number. Returns the list.",
+      "Add a supply (v0.6 E29: one voltage system, e.g. Mains or Controls), or update one (give its name or id as 'supply'). A supply has a name, a voltage in volts (between lines: 400 on a three-phase supply; either side of M on a DC split one) and a system: 1ph (Line, Neutral), 3ph (L1 L2 L3), 3ph-n (L1 L2 L3 Neutral), dc (+V, 0V) or dc-split (+V, M, -V). Its conductors are made to suit, each named as its role and given the next free tag, unless 'conductors' names, colours or tags them in that order. Changing the system adds or takes away conductors: one whose place is still there (Line becomes L1, a return stays a return) keeps its name, tag and colour. Distribution blocks and power rails pick a conductor with params.dist (a conductor id), and everything on one conductor is joined on every sheet; every wire on it carries its tag. An Incoming supply part picks a supply with params.supply, and its arrows are the supply's conductors. A rail is drawn heavy on a low-voltage supply, light on an extra-low one (up to 50 V AC or 120 V DC). Earth isn't a supply. Returns the supplies with their conductors.",
     inputSchema: obj(
       {
         project,
-        distribution: { type: "string", description: "Existing distribution name or id, to update" },
+        supply: { type: "string", description: "Existing supply name or id, to update" },
         name: { type: "string" },
-        kind: { type: "string", enum: ["line", "neutral", "dc+", "dc0", "earth"] },
-        voltage: { type: "string", description: "As written, e.g. 230 V or 24 V DC" },
-        colour: { type: "string", description: "Core colour code, e.g. Bn, Bu, Wh: the wires on its blocks and rails with no colour take it" },
-        tag: { type: "number", description: "Its numerical tag, a whole number from 0: every wire on it carries this number" },
+        voltage: { type: "number", description: "Volts" },
+        system: { type: "string", enum: ["1ph", "3ph", "3ph-n", "dc", "dc-split"] },
+        conductors: {
+          type: "array",
+          description: "New supply only: each conductor's name, colour (a core colour code, e.g. Bn, BuWh) and tag, in the system's order",
+          items: { type: "object", properties: { name: { type: "string" }, colour: { type: "string" }, tag: { type: "number" } } },
+        },
       },
       ["project"],
     ),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
-        const s = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : undefined);
-        const kind = s("kind") as "line" | "neutral" | "dc+" | "dc0" | "earth" | undefined;
-        const patch = { name: s("name"), kind, voltage: s("voltage"), colour: s("colour"), ...(typeof a.tag === "number" ? { tag: a.tag } : {}) };
-        if (typeof a.distribution === "string") {
-          const d = p.distributions.find((x) => x.id === a.distribution || x.name === a.distribution);
-          if (!d) throw new ArgError(`No distribution "${a.distribution}"`);
-          op.updateDistribution(p, d.id, patch);
+        const patch = {
+          ...(typeof a.name === "string" ? { name: a.name } : {}),
+          ...(typeof a.voltage === "number" ? { voltage: a.voltage } : {}),
+          ...(typeof a.system === "string" ? { system: a.system as SupplySystem } : {}),
+        };
+        if (typeof a.supply === "string") {
+          const s = p.supplies.find((x) => x.id === a.supply || x.name === a.supply);
+          if (!s) throw new ArgError(`No supply "${a.supply}"`);
+          op.updateSupply(p, s.id, patch);
         } else {
-          op.addDistribution(p, { ...patch, name: str(a, "name") });
+          const conductors = Array.isArray(a.conductors) ? (a.conductors as { name?: string; colour?: string; tag?: number }[]) : undefined;
+          op.addSupply(p, { ...patch, name: str(a, "name"), ...(conductors ? { conductors } : {}) });
         }
-        return p.distributions;
+        return p.supplies.map((s) => ({ ...s, conductors: op.conductorsOf(p, s.id) }));
+      }),
+  },
+  {
+    name: "update_conductor",
+    description:
+      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) or its core colour (the wires on its blocks and rails with no colour take it). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'.",
+    inputSchema: obj(
+      {
+        project,
+        conductor: { type: "string", description: "Conductor id, or 'Supply: name'" },
+        name: { type: "string" },
+        tag: { type: "number" },
+        colour: { type: "string" },
+      },
+      ["project", "conductor"],
+    ),
+    run: async (a, ctx) =>
+      edit(ctx, str(a, "project"), (p) => {
+        const want = str(a, "conductor");
+        const d = p.distributions.find((x) => x.id === want || op.conductorLabel(p, x) === want);
+        if (!d) throw new ArgError(`No conductor "${want}"`);
+        op.updateDistribution(p, d.id, {
+          ...(typeof a.name === "string" ? { name: a.name } : {}),
+          ...(typeof a.tag === "number" ? { tag: a.tag } : {}),
+          ...(typeof a.colour === "string" ? { colour: a.colour } : {}),
+        });
+        return d;
       }),
   },
 ];
 
 export const INSTRUCTIONS = `Ferrule drafts control panel schematics on A4 landscape sheets.
 
-Coordinates are grid units: x 0–${AREA_UNITS.w} across (${AREA_UNITS.w / 2} columns, 2 units each), y 0–${AREA_UNITS.h} down. Every terminal sits on a whole unit. Symbols are vertical by default (current flows top to bottom), so a ladder rung is a column of symbols between a CCT power rail (symbol 'rail') at the top and a 0V rail at the bottom, each on its distribution: wire terminal to terminal down the column. Power busbars are distribution blocks (symbol 'busbar', tagged W, placed on the GA, needing a way for each wire drawn onto them); power rails are the common of a drawing, with no tag, drawn heavier on a low-voltage supply than an extra-low one.
+Coordinates are grid units: x 0–${AREA_UNITS.w} across (${AREA_UNITS.w / 2} columns, 2 units each), y 0–${AREA_UNITS.h} down. Every terminal sits on a whole unit. Symbols are vertical by default (current flows top to bottom), so a ladder rung is a column of symbols between a CCT power rail (symbol 'rail') at the top and a 0V rail at the bottom, each on its supply's conductor: wire terminal to terminal down the column. Power busbars are distribution blocks (symbol 'busbar', tagged W, placed on the GA, needing a way for each wire drawn onto them); power rails are the common of a drawing, with no tag, drawn heavier on a low-voltage supply than an extra-low one.
 
-Typical flow: create_project or pick one from list_projects → add_distribution (CCT, 0V…) → add_element (distribution blocks and power rails with params.dist, contacts, coils, lamps, terminals) → connect → link contacts to their coils → add_plant / place_plant_view for field equipment below a panel boundary (update_page boundaryY), with terminals on the boundary → controller / add_module for an outstation or PLC, its module views placed at the top of a sheet and every one of a module's connections wired there (outputs that switch panel circuits go out through link ends: a wire connected to bare paper {x, y}, paired with the link end where it carries on) → renumber → check → view_page to look at the result → export_pdf.
+Typical flow: create_project or pick one from list_projects → add_supply (Controls, 24 V DC: +V named CCT, 0V…) → add_element (distribution blocks and power rails with params.dist, contacts, coils, lamps, terminals) → connect → link contacts to their coils → add_plant / place_plant_view for field equipment below a panel boundary (update_page boundaryY), with terminals on the boundary → controller / add_module for an outstation or PLC, its module views placed at the top of a sheet and every one of a module's connections wired there (outputs that switch panel circuits go out through link ends: a wire connected to bare paper {x, y}, paired with the link end where it carries on) → renumber → check → view_page to look at the result → export_pdf.
 
 Never type tags or wire numbers: renumber generates them from position (e.g. K3-16 = sheet 3, column 16). Labels can use fields such as {plant:SF-01.tag} so they follow the plant. Use templates (save_template / apply_template) for repeated sheets such as one starter per fan.`;
 

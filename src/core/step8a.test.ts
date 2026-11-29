@@ -5,7 +5,6 @@ import { describe, expect, test } from "bun:test";
 import { checkProject } from "./checks";
 import { newProject, type Project } from "./model";
 import {
-  addDistribution,
   addElement,
   addPlant,
   connect,
@@ -20,7 +19,7 @@ import {
 import { describeExpectation, formatQuickEntry, parseQuickEntry, pointRef } from "./points";
 import { advance, compile, initialState, judge, search, toggle } from "./sim";
 import { localGeometry, plantViewLayout } from "./symbols";
-import { controlBusbars } from "./testing";
+import { controlBusbars, conductor } from "./testing";
 import { parseProject } from "./validate";
 
 function project() {
@@ -190,8 +189,8 @@ describe("simulating points", () => {
 
   test("a DC UPS: its output follows mains or battery; a fuse in BAT+ takes the backup away; battery and UPS share the bus", () => {
     const { p, pg } = project();
-    const dc = addDistribution(p, { name: "24V DC", kind: "dc+", voltage: "24 V DC" });
-    const ov = addDistribution(p, { name: "0V DC", kind: "dc0", voltage: "0 V" });
+    const dc = conductor(p, "24V DC", "dc+", { voltage: 24 });
+    const ov = conductor(p, "0V DC", "dc0", { voltage: 0 });
     // Mains from an incoming supply through an MCB, so it can be switched off.
     const sup = addElement(p, pg, "supply", [10, 6], { params: { system: "1ph-n" } });
     const q = addElement(p, pg, "isolator", [10, 14], { params: { poles: 2, function: "mcb" } });

@@ -21,9 +21,10 @@
  * No motors, analogue or power flow.
  */
 import type { Condition, Element, Expectation, Project } from "./model";
+import { roleFeeds } from "./model";
 import { contactPins, isAnalogueForm, pointRef, signalPins } from "./points";
 import { pointLabel, viewsOf } from "./modules";
-import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, selectorPoles, selectorPositions } from "./symbols";
+import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
 import { netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -383,8 +384,9 @@ export function compile(project: Project): Circuit {
     for (const [id, at] of barNode) {
       const d = project.distributions.find((x) => x.id === id)!;
       if (fedByPlant.has(id)) continue;
-      if (d.kind === "line" || d.kind === "dc+") supply.add(at);
-      if (d.kind === "neutral" || d.kind === "dc0") ret.add(at);
+      // By the conductor's role in its supply (v0.6 E29): Line, L1 to L3, +V and -V feed; Neutral, 0V and M return.
+      if (roleFeeds(d.role)) supply.add(at);
+      else ret.add(at);
     }
   }
   if (supply.size && ret.size) supplies.push({ el: "rails", phases: [...supply], ret: [...ret] });
@@ -945,17 +947,15 @@ export function describeAction(c: Circuit, a: Action, inputLabel = true): string
 // Helpers for supplies and plant
 
 /** Terminals of an Incoming supply part, by its system. */
+/**
+ * An Incoming supply's feeds and return, from the supply it picks (v0.6 E29):
+ * its arrows by role, Line, L1 to L3, +V and -V feeding, and Neutral, 0V or M
+ * the return.
+ */
 export function supplySystem(el: Element): { phases: string[]; ret: string | null } {
-  switch (String(el.params.system ?? "3ph-n")) {
-    case "1ph-n":
-      return { phases: ["L"], ret: "N" };
-    case "3ph":
-      return { phases: ["L1", "L2", "L3"], ret: null };
-    case "dc":
-      return { phases: ["+V"], ret: "-V" };
-    default:
-      return { phases: ["L1", "L2", "L3"], ret: "N" };
-  }
+  const roles = supplyRoles(el);
+  const ret = roles.find((r) => !roleFeeds(r));
+  return { phases: roles.filter(roleFeeds).map(roleTerminal), ret: ret ? roleTerminal(ret) : null };
 }
 
 /** Kept for callers of the old name: a point's ref. */

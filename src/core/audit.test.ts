@@ -147,9 +147,10 @@ describe("text", () => {
 });
 
 describe("terminal names (30, 44)", () => {
-  test("lamps have +V, -V and LT; a DC supply +V and -V", () => {
+  test("lamps have +V, -V and LT; a DC supply +V and 0V, a DC split one +V, M and -V (v0.6 E29)", () => {
     const { add } = ladder();
     expect(terminalNames(add("lamp", 20, 40, { testPin: true }))).toEqual(["LT", "+V", "-V"]);
-    expect(terminalNames(add("supply", 40, 4, { system: "dc" }))).toEqual(["+V", "-V"]);
+    expect(terminalNames(add("supply", 40, 4, { system: "dc" }))).toEqual(["+V", "0V"]);
+    expect(terminalNames(add("supply", 60, 4, { system: "dc-split" }))).toEqual(["+V", "M", "-V"]);
   });
 });

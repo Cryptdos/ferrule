@@ -57,9 +57,10 @@ An open editor tab follows changes Claude makes: it reloads the project and says
 | `add_page`, `update_page`, `delete_page` | Sheets, titles, order, panel boundary, spare sheets (annotations only) |
 | `add_element`, `update_element`, `move_element`, `delete_element` | Symbols, text, boxes, plates (and deleting wires or sections by id) |
 | `connect`, `disconnect` | Wires: terminal to terminal, or tee into a wire |
-| `label_wire` | A wire's number, core colour (IEC 60757, e.g. Bu) and function (e.g. 0V), printed along it |
+| `label_wire` | A wire's number (locked, so Renumber keeps it), and that leg's core colour (IEC 60757, e.g. Bu or BuWh for blue with a white stripe), printed along it; `connected` changes the connected wires that had its old colour too |
 | `link` | Contact → coil, or pair two link ends (a wire to bare paper in `connect` ends in one) |
-| `add_distribution` | The project's distributions (L1, N, CCT, 0V…), each with its tag, the number every wire on it carries: distribution blocks and power rails pick one with `params.dist`. An incoming supply or a plant's supply out is wired to its block or rail |
+| `add_supply` | The project's supplies (v0.6 E29), each one voltage system: a name, a voltage in volts and a system (`1ph`, `3ph`, `3ph-n`, `dc`, `dc-split`), with its conductors made to suit (named as their roles unless named, coloured or tagged as given). Distribution blocks and power rails pick a conductor with `params.dist`; an Incoming supply picks a supply with `params.supply`, and its arrows are the supply's conductors. Changing the system keeps a conductor whose place is still there (Line becomes L1). |
+| `update_conductor` | A supply's conductor's name, tag (the number every wire on it carries) or colour, by id or as `Controls: CCT`. |
 | `add_plant`, `place_plant_view` | Field equipment (prefix or fixed tag, pins and points by quick entry or in full: forms, what outputs follow, pin ids and groups; information lines, power by others) and its views |
 | `add_section` | Labelled section boxes |
 | `controller`, `add_module` | Controllers: list them (each module's tag, type, points as `A3-23:DI2` and where it's drawn), add, rename or delete one; add modules by type and channel count with their pins generated from a pattern (ids, first pin, names, shared commons), set each point's job label, add spare slots, move, readdress or delete modules. Module views are placed with `place_plant_view`; `saveModel` keeps a module as a model in the device table and `device` adds one from it |
