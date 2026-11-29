@@ -1,0 +1,200 @@
+/**
+ * Wire colours by leg (v0.6 E4). A leg is one drawn wire between two ends (a
+ * terminal, a tee or a link end), and each holds its own colour; the number
+ * still belongs to the whole wire.
+ *
+ * A leg with no colour takes the colour of what it's connected to: another
+ * leg, or a block or rail that has one. It happens when the leg is drawn, and
+ * when something it's connected to is given a colour; legs that take one pass
+ * it on in turn. A leg with a colour is never changed by it, and one with no
+ * colour connected to two different colours is left as it is.
+ *
+ * Connected: joined directly (at a tee, through a terminal, across a linked
+ * pair of link ends, on an earth block), or across the poles DR-27 lists (a
+ * contact, push button, selector, isolator or fuse, and the pins of a point
+ * that switches). A load ends it. A block or rail gives its colour to the
+ * legs on it but doesn't join them to each other.
+ */
+import type { Project, Segment } from "./model";
+import { isBar, poleMates, requireSymbol } from "./symbols";
+import { barColour } from "./wirecolours";
+
+const key = (el: string, t: string) => `${el}\u0000${t}`;
+
+interface ColourGraph {
+  legs: Map<string, Segment>;
+  /** Each leg's two ends, as end groups. */
+  ends: Map<string, [string, string]>;
+  /** The legs at each end group. */
+  legsAt: Map<string, string[]>;
+  /** The colour a block or rail gives at an end group. */
+  given: Map<string, string>;
+  /** The block or rail an end group is on. */
+  barAt: Map<string, string>;
+}
+
+/** The project's legs and what joins them. */
+function colourGraph(project: Project): ColourGraph {
+  const parent = new Map<string, string>();
+  const find = (x: string): string => {
+    let r = x;
+    while (parent.has(r) && parent.get(r) !== r) r = parent.get(r)!;
+    let c = x;
+    while (c !== r) {
+      const n = parent.get(c)!;
+      parent.set(c, r);
+      c = n;
+    }
+    return r;
+  };
+  const add = (x: string) => {
+    if (!parent.has(x)) parent.set(x, x);
+  };
+  const union = (a: string, b: string) => {
+    add(a);
+    add(b);
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  const given = new Map<string, string>();
+  const barOf = new Map<string, string>();
+  const legs = new Map<string, Segment>();
+  for (const page of project.pages) {
+    const byId = new Map(page.elements.map((e) => [e.id, e]));
+    const wired = new Map<string, Set<string>>();
+    for (const s of page.segments) {
+      legs.set(s.id, s);
+      for (const [el, t] of [s.from, s.to]) {
+        add(key(el, t));
+        if (!wired.has(el)) wired.set(el, new Set());
+        wired.get(el)!.add(t);
+      }
+    }
+    for (const [id, names] of wired) {
+      const el = byId.get(id);
+      if (!el) continue;
+      if (isBar(el)) {
+        // A block or rail gives its colour; it doesn't join its wires to each other.
+        const c = barColour(project, el);
+        for (const t of names) {
+          barOf.set(key(id, t), id);
+          if (c) given.set(key(id, t), c);
+        }
+        continue;
+      }
+      for (const g of requireSymbol(el.symbol).bridged?.(el) ?? []) {
+        const present = g.filter((n) => names.has(n));
+        for (let i = 1; i < present.length; i++) union(key(id, present[0]!), key(id, present[i]!));
+      }
+      for (const t of names) for (const m of poleMates(el, t, project)) if (names.has(m)) union(key(id, t), key(id, m));
+    }
+  }
+  // Linked link ends carry the wire on, from sheet to sheet.
+  for (const page of project.pages)
+    for (const el of page.elements)
+      if (el.symbol === "link") for (const other of el.links) if (parent.has(key(el.id, "1")) && parent.has(key(other, "1"))) union(key(el.id, "1"), key(other, "1"));
+  const ends = new Map<string, [string, string]>();
+  const legsAt = new Map<string, string[]>();
+  const givenAt = new Map<string, string>();
+  const barAt = new Map<string, string>();
+  for (const s of legs.values()) {
+    const e: [string, string] = [find(key(s.from[0], s.from[1])), find(key(s.to[0], s.to[1]))];
+    ends.set(s.id, e);
+    for (const g of new Set(e)) legsAt.set(g, [...(legsAt.get(g) ?? []), s.id]);
+  }
+  for (const [k, c] of given) givenAt.set(find(k), c);
+  for (const [k, b] of barOf) barAt.set(find(k), b);
+  return { legs, ends, legsAt, given: givenAt, barAt };
+}
+
+/** Where a fill or a search starts: legs, and blocks or rails. */
+export interface ColourSeed {
+  legs?: string[];
+  bars?: string[];
+}
+
+function seedGroups(g: ColourGraph, seed: ColourSeed): string[] {
+  const out: string[] = [];
+  for (const id of seed.legs ?? []) out.push(...(g.ends.get(id) ?? []));
+  const bars = new Set(seed.bars ?? []);
+  if (bars.size) for (const [grp, b] of g.barAt) if (bars.has(b)) out.push(grp);
+  return out;
+}
+
+/**
+ * Fill from what was just drawn or just given a colour (E4 rules 2 to 6):
+ * every leg with no colour reachable from it through legs with none takes the
+ * one colour it's connected to, a wave at a time, so a leg two colours reach
+ * stays as it is. Returns the legs coloured.
+ */
+export function fillColours(project: Project, seed: ColourSeed): string[] {
+  const g = colourGraph(project);
+  const region = new Set<string>();
+  const queue = seedGroups(g, seed);
+  for (const id of seed.legs ?? []) {
+    const s = g.legs.get(id);
+    if (s && !s.colour) region.add(id);
+  }
+  const seen = new Set<string>();
+  while (queue.length) {
+    const grp = queue.pop()!;
+    if (seen.has(grp)) continue;
+    seen.add(grp);
+    for (const id of g.legsAt.get(grp) ?? []) {
+      // A leg with a colour gives it; it isn't passed through.
+      if (g.legs.get(id)!.colour) continue;
+      region.add(id);
+      for (const e of g.ends.get(id)!) if (!seen.has(e)) queue.push(e);
+    }
+  }
+  const coloured: string[] = [];
+  for (;;) {
+    const take: [Segment, string][] = [];
+    for (const id of region) {
+      const s = g.legs.get(id)!;
+      if (s.colour) continue;
+      const cs = new Set<string>();
+      for (const e of new Set(g.ends.get(id)!)) {
+        const c = g.given.get(e);
+        if (c) cs.add(c);
+        for (const o of g.legsAt.get(e) ?? []) {
+          const oc = o === id ? "" : g.legs.get(o)!.colour;
+          if (oc) cs.add(oc);
+        }
+      }
+      if (cs.size === 1) take.push([s, [...cs][0]!]);
+    }
+    if (!take.length) break;
+    for (const [s, c] of take) {
+      s.colour = c;
+      coloured.push(s.id);
+    }
+  }
+  return coloured;
+}
+
+/**
+ * The legs connected to a leg, block or rail that are the given colour (E4's
+ * pop-up): reached through legs of that colour, so a leg set to something
+ * else, and what's beyond it, is left alone. The starting legs aren't counted.
+ */
+export function connectedOfColour(project: Project, seed: ColourSeed, colour: string): string[] {
+  if (!colour) return [];
+  const g = colourGraph(project);
+  const start = new Set(seed.legs ?? []);
+  const out = new Set<string>();
+  const queue = seedGroups(g, seed);
+  const seen = new Set<string>();
+  while (queue.length) {
+    const grp = queue.pop()!;
+    if (seen.has(grp)) continue;
+    seen.add(grp);
+    for (const id of g.legsAt.get(grp) ?? []) {
+      if (start.has(id) || out.has(id) || g.legs.get(id)!.colour !== colour) continue;
+      out.add(id);
+      for (const e of g.ends.get(id)!) if (!seen.has(e)) queue.push(e);
+    }
+  }
+  return [...out];
+}

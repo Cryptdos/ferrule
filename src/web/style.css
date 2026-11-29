@@ -71,7 +71,7 @@ html[data-theme="dark"] body {
 }
 /* Turned dark and toned down a little (14): white becomes a dark grey and
    black text a soft white, which reads more easily than white on black. */
-html[data-theme="dark"] :is(.editor > header, .browser, .browser-tab, .float, .window, .docked, .split > .bar, .tile > .bar, .divider, .picker, .atlas, .linkbar, .toast, .design) {
+html[data-theme="dark"] :is(.editor > header, .browser, .browser-tab, .float, .window, .docked, .split > .bar, .tile > .bar, .divider, .picker, .atlas, .linkbar, .toast, .design, .ask) {
   filter: invert(1) hue-rotate(180deg) contrast(0.82);
 }
 /* The Table is turned dark by itself where it's docked straight into a tile,

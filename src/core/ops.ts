@@ -35,13 +35,14 @@ import {
   clone,
   newId,
 } from "./model";
-import { canFlip, linkEndTurn, partName, usesSides, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, poleMates, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, usesSides, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin } from "./points";
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { isMaster, isSlave, locate } from "./xref";
-import { colourCode, knownColour, lampColour } from "./wirecolours";
+import { barColour, colourCode, knownColour, lampColour } from "./wirecolours";
+import { connectedOfColour, fillColours } from "./legcolours";
 import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, moduleGaSize, deviceSize, suitsKey } from "./ga";
 
 export class OpError extends Error {}
@@ -285,7 +286,12 @@ export function updateElement(project: Project, pageId: string, id: string, patc
     if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [Math.round(patch.labelAt[0] * 2) / 2, Math.round(patch.labelAt[1] * 2) / 2];
     else delete el.labelAt;
   }
+  const wasColour = isBar(el) ? barColour(project, el) : "";
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
+  // A block or rail given a colour, or a distribution with one: its wires with none take it (v0.6 E4).
+  if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) && barColour(project, el) !== wasColour) {
+    fillColours(project, { bars: [el.id] });
+  }
   // A strip set by hand wins over one Renumber gave it by section (v0.4.x T4).
   if (el.symbol === "terminal" && patch.params && "strip" in patch.params) delete el.params.stripAuto;
   // A terminal's number changed: the block fits its numbers at once, not at the next route (F8).
@@ -354,40 +360,9 @@ export function connect(project: Project, pageId: string, from: TerminalRef, to:
   const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
   page.segments.push(seg);
   refreshConductors(project);
-  inheritBusbarColour(project, page, seg);
+  // A new leg with no colour takes what it's connected to, and passes it on (v0.6 E4).
+  fillColours(project, { legs: [seg.id] });
   return seg;
-}
-
-/**
- * A new wire with no colour takes one, once, when it's drawn (a drafting
- * aid; it can be changed afterwards like any other wire's colour):
- * - from a busbar, the busbar's core colour;
- * - from one side of an in-line part (fuse, contact, isolator pole,
- *   terminal…), the colour of the wire on the other side of that pole (T5).
- */
-function inheritBusbarColour(project: Project, page: Page, seg: Segment): void {
-  const c = project.conductors.find((x) => x.id === seg.conductor);
-  if (!c || c.colour) return;
-  for (const ref of [seg.from, seg.to]) {
-    const el = page.elements.find((e) => e.id === ref[0]);
-    if (!el || !isBar(el)) continue;
-    const colour = String(el.params.colour || distributionOf(project, el)?.colour || "");
-    if (colour) {
-      c.colour = colourCode(colour);
-      return;
-    }
-  }
-  for (const ref of [seg.from, seg.to]) {
-    const el = page.elements.find((e) => e.id === ref[0]);
-    if (!el) continue;
-    for (const mate of poleMates(el, ref[1], project)) {
-      const other = project.conductors.find((x) => x.id !== c.id && x.colour && x.terminals.some((t) => t[0] === el.id && t[1] === mate));
-      if (other) {
-        c.colour = other.colour;
-        return;
-      }
-    }
-  }
 }
 
 export function deleteSegments(project: Project, pageId: string, ids: string[]): void {
@@ -543,6 +518,9 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     to: [junction.id, "j"],
     route: seg.route,
     points: seg.route === "manual" ? simplifyRoute([...pts.slice(0, leg + 1), p]) : [],
+    // A tee leaves both halves the colour the wire had (v0.6 E4).
+    ...(seg.colour ? { colour: seg.colour } : {}),
+    ...(seg.showColour === false ? { showColour: false } : {}),
   };
   const second: Segment = {
     id: newId("w"),
@@ -551,6 +529,8 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     to: seg.to,
     route: seg.route,
     points: seg.route === "manual" ? simplifyRoute([p, ...pts.slice(leg + 1)]) : [],
+    ...(seg.colour ? { colour: seg.colour } : {}),
+    ...(seg.showColour === false ? { showColour: false } : {}),
   };
   for (const s of [first, second]) if (s.route === "manual" && s.points.length < 3) s.route = "auto";
   page.segments.splice(page.segments.indexOf(seg), 1, first, second);
@@ -856,28 +836,55 @@ export function setConductorNumber(project: Project, conductorId: string, number
   else delete c.locked;
 }
 
-/** Core colour and what a conductor carries, shown after its number. Empty strings clear them. */
-export function setConductorInfo(project: Project, conductorId: string, info: { colour?: string; function?: string }): void {
-  const c = project.conductors.find((x) => x.id === conductorId);
-  if (!c) throw new OpError(`No conductor "${conductorId}"`);
-  for (const k of ["colour", "function"] as const) {
-    const v = info[k];
-    if (v === undefined) continue;
-    const t = v.trim();
-    if (t) c[k] = k === "colour" ? colourCode(t) : t;
-    else delete c[k];
+/**
+ * Set the colour of legs (v0.6 E4): a leg is one drawn wire, and holds its
+ * own. With `connected`, the legs connected to them that had the colour they
+ * had go with them (the pop-up's *All of them*). The legs with no colour
+ * connected to them then take it. An empty colour clears the legs given, and
+ * nothing fills them.
+ */
+export function setWireColour(project: Project, pageId: string, ids: string[], colour: string, opts: { connected?: boolean } = {}): string[] {
+  const page = getPage(project, pageId);
+  const legs = ids.map((id) => getSegment(page, id));
+  const c = colour.trim() ? colourCode(colour) : "";
+  const also = new Set<string>();
+  if (opts.connected) {
+    for (const leg of legs) if (leg.colour && leg.colour !== c) for (const id of connectedOfColour(project, { legs: [leg.id] }, leg.colour)) also.add(id);
   }
+  const all = [...legs, ...project.pages.flatMap((pg) => pg.segments).filter((s) => also.has(s.id))];
+  for (const s of all) {
+    if (c) s.colour = c;
+    else delete s.colour;
+  }
+  if (c) fillColours(project, { legs: all.map((s) => s.id) });
+  return all.map((s) => s.id);
 }
 
-/** A function's colour in the project's table (v0.4.x M3); empty clears it. */
-export function setFunctionColour(project: Project, func: string, colour: string): void {
-  const f = func.trim();
-  if (!f) throw new OpError("Name the function");
-  const table = { ...(project.wireColours ?? {}) };
-  for (const k of Object.keys(table)) if (k.replace(/\s+/g, "").toLowerCase() === f.replace(/\s+/g, "").toLowerCase()) delete table[k];
-  if (colour.trim()) table[f] = colourCode(colour);
-  if (Object.keys(table).length) project.wireColours = table;
-  else delete project.wireColours;
+/** The legs the pop-up would change with a leg's: connected to it, and the colour it has now (v0.6 E4). */
+export function wiresAlsoRecoloured(project: Project, pageId: string, id: string): string[] {
+  const leg = getSegment(getPage(project, pageId), id);
+  return leg.colour ? connectedOfColour(project, { legs: [id] }, leg.colour) : [];
+}
+
+/**
+ * Recolour the legs connected to blocks or rails that have a given colour
+ * (v0.6 E4): what *All of them* does when a distribution, block or rail
+ * changes colour. Call before the change, with the colour it had.
+ */
+export function recolourFromBars(project: Project, bars: string[], from: string, to: string): string[] {
+  const ids = new Set(connectedOfColour(project, { bars }, from));
+  const c = to.trim() ? colourCode(to) : "";
+  for (const s of project.pages.flatMap((pg) => pg.segments)) {
+    if (!ids.has(s.id)) continue;
+    if (c) s.colour = c;
+    else delete s.colour;
+  }
+  return [...ids];
+}
+
+/** The blocks and rails on a distribution, on every sheet. */
+export function barsOn(project: Project, distId: string): string[] {
+  return project.pages.flatMap((pg) => pg.elements).filter((e) => isBar(e) && e.params.dist === distId).map((e) => e.id);
 }
 
 
@@ -2328,7 +2335,6 @@ export function addDistribution(project: Project, d: Partial<Omit<Distribution, 
   // The next free tag from 1 (design-wire-numbering §2); changeable, and 0 is allowed.
   out.tag = d.tag !== undefined ? supplyTag(d.tag) : nextSupplyTag(project);
   if (d.colour?.trim()) out.colour = colourCode(d.colour);
-  if (d.function?.trim()) out.function = d.function.trim();
   project.distributions.push(out);
   return out;
 }
@@ -2346,12 +2352,11 @@ export function updateDistribution(project: Project, id: string, patch: Partial<
   if (patch.tag !== undefined) d.tag = supplyTag(patch.tag);
   if (patch.voltage !== undefined) d.voltage = patch.voltage.trim();
   if (patch.colour !== undefined) {
+    const was = d.colour ?? "";
     if (patch.colour.trim()) d.colour = colourCode(patch.colour);
     else delete d.colour;
-  }
-  if (patch.function !== undefined) {
-    if (patch.function.trim()) d.function = patch.function.trim();
-    else delete d.function;
+    // Its blocks and rails pass it on to their wires with none (v0.6 E4).
+    if (d.colour && d.colour !== was) fillColours(project, { bars: barsOn(project, d.id) });
   }
   return d;
 }

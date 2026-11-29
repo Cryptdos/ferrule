@@ -162,7 +162,6 @@ function describeElement(p: Project, page: Page, el: Element) {
 
 function describePage(p: Project, page: Page) {
   const wireNo = new Map(p.conductors.map((c) => [c.id, c.number]));
-  const cond = new Map(p.conductors.map((c) => [c.id, c]));
   const name = (ref: [string, string]) => {
     const el = page.elements.find((e) => e.id === ref[0]);
     return el ? `${displayTag(el, p) || el.symbol}:${ref[1]}` : ref.join(":");
@@ -180,8 +179,7 @@ function describePage(p: Project, page: Page) {
       to: s.to,
       between: `${name(s.from)} → ${name(s.to)}`,
       number: wireNo.get(s.conductor) || undefined,
-      colour: cond.get(s.conductor)?.colour,
-      function: cond.get(s.conductor)?.function,
+      colour: s.colour,
       route: s.route === "manual" ? "manual" : undefined,
     })),
   };
@@ -857,14 +855,14 @@ export const TOOLS: Tool[] = [
   {
     name: "label_wire",
     description:
-      "Set what's printed along a wire's conductor: its number (locked so Renumber keeps it), core colour (IEC 60757 code, e.g. Bu, Bn, GnYe) and function (e.g. 0V, 24V AC). Empty strings clear.",
+      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
     inputSchema: obj(
       {
         project,
         wire: { type: "string", description: "Wire (segment) id from get_page" },
         number: { type: "string" },
         colour: { type: "string" },
-        function: { type: "string" },
+        connected: { type: "boolean", description: "Change the connected wires that had this wire's colour too" },
       },
       ["project", "wire"],
     ),
@@ -873,12 +871,10 @@ export const TOOLS: Tool[] = [
         const seg = p.pages.flatMap((pg) => pg.segments).find((x) => x.id === a.wire);
         if (!seg) throw new ArgError(`No wire "${String(a.wire)}"`);
         if (typeof a.number === "string") op.setConductorNumber(p, seg.conductor, a.number, true);
-        op.setConductorInfo(p, seg.conductor, {
-          colour: typeof a.colour === "string" ? a.colour : undefined,
-          function: typeof a.function === "string" ? a.function : undefined,
-        });
+        const page = p.pages.find((pg) => pg.segments.includes(seg))!;
+        const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour, { connected: a.connected === true }) : [];
         const c = p.conductors.find((x) => x.id === seg.conductor)!;
-        return { conductor: c.id, number: c.number, colour: c.colour, function: c.function };
+        return { conductor: c.id, number: c.number, colour: seg.colour, recoloured: changed.length };
       }),
   },
   {
@@ -1163,8 +1159,7 @@ export const TOOLS: Tool[] = [
         name: { type: "string" },
         kind: { type: "string", enum: ["line", "neutral", "dc+", "dc0", "earth"] },
         voltage: { type: "string", description: "As written, e.g. 230 V or 24 V DC" },
-        colour: { type: "string", description: "Core colour code, e.g. Bn, Bu, Wh" },
-        function: { type: "string", description: "e.g. L, N, +24V, 0V" },
+        colour: { type: "string", description: "Core colour code, e.g. Bn, Bu, Wh: the wires on its blocks and rails with no colour take it" },
         tag: { type: "number", description: "Its numerical tag, a whole number from 0: every wire on it carries this number" },
       },
       ["project"],
@@ -1173,7 +1168,7 @@ export const TOOLS: Tool[] = [
       edit(ctx, str(a, "project"), (p) => {
         const s = (k: string) => (typeof a[k] === "string" ? (a[k] as string) : undefined);
         const kind = s("kind") as "line" | "neutral" | "dc+" | "dc0" | "earth" | undefined;
-        const patch = { name: s("name"), kind, voltage: s("voltage"), colour: s("colour"), function: s("function"), ...(typeof a.tag === "number" ? { tag: a.tag } : {}) };
+        const patch = { name: s("name"), kind, voltage: s("voltage"), colour: s("colour"), ...(typeof a.tag === "number" ? { tag: a.tag } : {}) };
         if (typeof a.distribution === "string") {
           const d = p.distributions.find((x) => x.id === a.distribution || x.name === a.distribution);
           if (!d) throw new ArgError(`No distribution "${a.distribution}"`);

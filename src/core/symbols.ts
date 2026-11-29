@@ -2257,9 +2257,8 @@ function barParams(): ParamDef[] {
     { key: "dist", label: "Distribution", type: "text", default: "", hidden: true },
     { key: "name", label: "Name", type: "text", default: "", when: (el) => !el.params.dist, fixed: "From its distribution", placeholder: "e.g. La" },
     { key: "bothEnds", label: "Name at both ends", type: "bool", default: false },
-    // The same colours as a wire (T4); its wires take it when they're drawn.
+    // The same colours as a wire (T4); its wires with none take it (v0.6 E4).
     { key: "colour", label: "Core colour", type: "select", default: "", options: BUSBAR_COLOUR_OPTIONS },
-    { key: "function", label: "Function", type: "text", default: "", placeholder: "from its distribution" },
   ];
 }
 

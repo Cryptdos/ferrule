@@ -164,11 +164,6 @@ export function parseProject(input: unknown): Project {
   }
   if (input.useDeviceLibrary === false) project.useDeviceLibrary = false;
   project.conductors = parseConductors(input.conductors);
-  if (isObj(input.wireColours)) {
-    const wc: Record<string, string> = {};
-    for (const [k, v] of Object.entries(input.wireColours)) if (k.trim() && typeof v === "string" && v.trim()) wc[k.trim()] = colourCode(v);
-    if (Object.keys(wc).length) project.wireColours = wc;
-  }
   return project;
 }
 
@@ -233,7 +228,6 @@ export function parseDistributions(v: unknown): Project["distributions"] {
       kind: kinds.has(d.kind as DistributionKind) ? (d.kind as DistributionKind) : "line",
       voltage: strOr(d.voltage),
       ...(typeof d.colour === "string" && d.colour ? { colour: colourCode(d.colour) } : {}),
-      ...(typeof d.function === "string" && d.function ? { function: d.function } : {}),
       ...(typeof d.tag === "number" && Number.isInteger(d.tag) && d.tag >= 0 ? { tag: d.tag } : {}),
     }));
 }
@@ -470,6 +464,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         points: arr(s.points).filter(isVec),
         ...(typeof s.field === "boolean" ? { field: s.field } : {}),
         ...(typeof s.showNumber === "boolean" ? { showNumber: s.showNumber } : {}),
+        ...(typeof s.colour === "string" && s.colour ? { colour: colourCode(s.colour) } : {}),
         ...(s.showColour === false ? { showColour: false } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
       };
@@ -612,8 +607,6 @@ function parseConductors(v: unknown): Project["conductors"] {
       id: c.id as string,
       number: strOr(c.number),
       ...(c.locked === true ? { locked: true } : {}),
-      ...(typeof c.colour === "string" && c.colour ? { colour: colourCode(c.colour) } : {}),
-      ...(typeof c.function === "string" && c.function ? { function: c.function } : {}),
       terminals: arr(c.terminals).filter(
         (t): t is [string, string] => Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === "string"),
       ),

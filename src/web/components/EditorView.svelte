@@ -40,6 +40,7 @@
   import RenumberDialog from "./RenumberDialog.svelte";
   import SchedulesDialog from "./SchedulesDialog.svelte";
   import StampLinks from "./StampLinks.svelte";
+  import Ask from "./Ask.svelte";
   import TableView from "./TableView.svelte";
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
@@ -746,6 +747,7 @@
     {#if editor.message}<div class="toast">{editor.message}</div>{/if}
     {#if editor.stampLinks}<StampLinks {editor} />{/if}
   </main>
+  {#if editor.ask}<Ask {editor} />{/if}
 </div>
 {#if savingAs}
   <FileBrowser

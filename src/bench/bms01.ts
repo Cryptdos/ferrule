@@ -253,10 +253,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
 
   // --- Distributions -------------------------------------------------------------
   const D = {
-    L: addDistribution(p, { name: "L", kind: "line", voltage: "230 V", colour: "Bn", function: "L" }),
-    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu", function: "N" }),
-    V24: addDistribution(p, { name: "24DC", kind: "dc+", voltage: "24 V DC", colour: "Rd", function: "24V DC" }),
-    V0: addDistribution(p, { name: "0V", kind: "dc0", voltage: "0 V", colour: "Wh", function: "0V" }),
+    L: addDistribution(p, { name: "L", kind: "line", voltage: "230 V", colour: "Bn" }),
+    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu" }),
+    V24: addDistribution(p, { name: "24DC", kind: "dc+", voltage: "24 V DC", colour: "Rd" }),
+    V0: addDistribution(p, { name: "0V", kind: "dc0", voltage: "0 V", colour: "Wh" }),
   };
   PSU.points![1]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
   PSU.points![2]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];

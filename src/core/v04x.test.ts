@@ -36,9 +36,7 @@ import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
 import { masterOf } from "./xref";
 import { loadText, supplyLoads } from "./supplyload";
-import { conductorLooks, distributionFunction, functionRows } from "./wirecolours";
 import { contactTable, slavesOf } from "./xref";
-import { setFunctionColour } from "./ops";
 import { stampSaved } from "../server/storage";
 import { parseProject } from "./validate";
 import { VERSION } from "./version";
@@ -1238,39 +1236,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
   });
 });
 
-describe("step 15: wire colour by function, relay pins from the part (M3, M4)", () => {
-  test("a wire with no colour takes its function's from the project's table; its function from its distribution, or set on the wire", () => {
-    const { project: p } = fresh();
-    // Empty table: every wire as before.
-    const before = conductorLooks(p);
-    for (const c of p.conductors) expect(before.get(c.id)?.colour).toBe(c.colour);
-    expect(p.distributions.map(distributionFunction)).toEqual(["phase", "neutral", "24 V +", "0 V"]);
-    expect(functionRows(p).slice(0, 8)).toEqual(["phase", "neutral", "earth", "24 V +", "0 V", "DC signal", "AC signal", "external supply"]);
-    // 0 V by function: a wire on the 0V distribution with no colour of its own takes it.
-    const zero = p.distributions.find((d) => d.kind === "dc0")!;
-    const onZero = p.conductors.filter((c) => p.pages.some((pg) => pg.elements.some((e) => e.params.dist === zero.id && c.terminals.some(([id]) => id === e.id))));
-    expect(onZero.length).toBeGreaterThan(0);
-    const bare = onZero.find((c) => !c.colour) ?? onZero[0]!;
-    delete bare.colour;
-    setFunctionColour(p, "0 V", "bk");
-    expect(p.wireColours).toEqual({ "0 V": "Bk" });
-    expect(conductorLooks(p).get(bare.id)).toEqual({ func: "0 V", colour: "Bk", fromTable: true });
-    // Its own colour wins.
-    bare.colour = "Wh";
-    expect(conductorLooks(p).get(bare.id)!.colour).toBe("Wh");
-    // A function set on a wire that's on no distribution, matched without regard to case or spaces.
-    const loose = p.conductors.find((c) => !onZero.includes(c) && !p.pages.some((pg) => pg.elements.some((e) => typeof e.params.dist === "string" && c.terminals.some(([id]) => id === e.id))))!;
-    delete loose.colour;
-    loose.function = "dc signal";
-    setFunctionColour(p, "DC signal", "Og");
-    expect(conductorLooks(p).get(loose.id)).toMatchObject({ func: "dc signal", colour: "Og", fromTable: true });
-    // Saved and read back; cleared.
-    expect(parseProject(JSON.parse(JSON.stringify(p))).wireColours).toEqual({ "0 V": "Bk", "DC signal": "Og" });
-    setFunctionColour(p, "0 v", "");
-    setFunctionColour(p, "DC signal", "");
-    expect(p.wireColours).toBeUndefined();
-  });
-
+describe("step 15: relay pins from the part (M4; wire colour by function went in v0.6 E3)", () => {
   test("Draft numbers a relay's terminals; its device's poles are read only by Check (v0.5 A70)", () => {
     const { project: p } = fresh();
     const coil = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && slavesOf(p, e).length === 4)!;

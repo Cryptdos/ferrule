@@ -99,12 +99,12 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
 
   // --- Distributions: what the busbars, arrows and the incoming supply carry ---
   const D = {
-    L1: addDistribution(p, { name: "L1", kind: "line", voltage: "230 V", colour: "Bn", function: "L1" }),
-    L2: addDistribution(p, { name: "L2", kind: "line", voltage: "230 V", colour: "Bk", function: "L2" }),
-    L3: addDistribution(p, { name: "L3", kind: "line", voltage: "230 V", colour: "Gy", function: "L3" }),
-    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu", function: "N" }),
-    CCT: addDistribution(p, { name: "CCT", kind: "line", voltage: "24 V AC", colour: "Rd", function: "24V AC" }),
-    OV: addDistribution(p, { name: "0V", kind: "neutral", voltage: "0 V", colour: "Wh", function: "0V" }),
+    L1: addDistribution(p, { name: "L1", kind: "line", voltage: "230 V", colour: "Bn" }),
+    L2: addDistribution(p, { name: "L2", kind: "line", voltage: "230 V", colour: "Bk" }),
+    L3: addDistribution(p, { name: "L3", kind: "line", voltage: "230 V", colour: "Gy" }),
+    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu" }),
+    CCT: addDistribution(p, { name: "CCT", kind: "line", voltage: "24 V AC", colour: "Rd" }),
+    OV: addDistribution(p, { name: "0V", kind: "neutral", voltage: "0 V", colour: "Wh" }),
   };
 
   // --- Drawing helpers -----------------------------------------------------------

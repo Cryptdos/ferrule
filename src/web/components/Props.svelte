@@ -19,7 +19,6 @@
     setFlip,
     rotateElements,
     setConductorNumber,
-    setConductorInfo,
     updateElement,
     setViewSpan,
     setViewSide,
@@ -33,8 +32,8 @@
   import { readImage } from "../images";
   import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, plantViewLayout, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
-  import { WIRE_FUNCTIONS, conductorLooks, functionRows } from "../../core/wirecolours";
   import ColourSelect from "./ColourSelect.svelte";
+  import { changeBar, changeWireColour } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
   import { voltageBand, type ParamValue } from "../../core/model";
   import { describeExpectation, formLabel, isInputForm, pointOfPin, pointRef, printedPin } from "../../core/points";
@@ -68,6 +67,8 @@
     if (!one) return;
     const id = one.id;
     const pageId = editor.pageId;
+    // A block's or rail's colour passed on to its wires: ask whether they follow (v0.6 E4).
+    if (isBar(one) && (key === "colour" || key === "dist")) return changeBar(editor, pageId, one, { [key]: value });
     editor.apply((p) => updateElement(p, pageId, id, { params: { [key]: value } }), merge ? { merge } : {});
   }
 
@@ -568,37 +569,11 @@
         />
         Lock number (Renumber keeps it)
       </label>
-      <div class="pair">
-        <label>
-          Core colour
-          <ColourSelect
-            value={cond.colour}
-            onchange={(v) => {
-              const id = cond.id;
-              editor.apply((p) => setConductorInfo(p, id, { colour: v }));
-            }}
-          />
-        </label>
-        <label>
-          Function
-          <input
-            value={cond.function ?? ""}
-            placeholder="e.g. 0V, 24V AC"
-            list="ferrule-wire-functions"
-            onchange={(e) => {
-              const v = e.currentTarget.value;
-              const id = cond.id;
-              editor.apply((p) => setConductorInfo(p, id, { function: v }));
-            }}
-          />
-        </label>
-      </div>
-      {@const look = conductorLooks(editor.project).get(cond.id)}
-      {#if look?.fromTable}<p class="hint">Colour {look.colour}, from the project's table for {look.func} (Project… → Wire colours).</p>
-      {:else if look?.func && !cond.function}<p class="hint">Function {look.func}, from its distribution.</p>{/if}
-      <datalist id="ferrule-wire-functions">
-        {#each [...functionRows(editor.project), ...WIRE_FUNCTIONS] as f (f)}<option value={f}></option>{/each}
-      </datalist>
+      <!-- Held by this leg (v0.6 E4); connected wires with none take it. -->
+      <label>
+        Core colour
+        <ColourSelect value={seg.colour} onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)} />
+      </label>
       {@const isField = isFieldWire(page, seg)}
       <label>
         Kind
@@ -641,7 +616,7 @@
               ? " (printed once per sheet, on its longest run)"
               : ""}
       </label>
-      {#if cond.colour}
+      {#if seg.colour}
         <label class="check">
           <input
             type="checkbox"
@@ -656,8 +631,8 @@
         </label>
       {/if}
       <p class="hint">
-        Number and colour print as one label, number first, above the wire (left of it on a vertical run). The function
-        doesn't print: it's how the wire takes its colour. Conductor joins {cond.terminals.length} terminals.
+        Number and colour print as one label, number first, above the wire (left of it on a vertical run). The colour is this
+        leg's, between its two ends; the number is the whole wire's. Conductor joins {cond.terminals.length} terminals.
       </p>
     {/if}
     <div class="row">Route: {seg.route === "manual" ? "adjusted by hand" : "automatic"}</div>
@@ -824,11 +799,6 @@
   }
   label.off {
     color: #99a;
-  }
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 6px;
   }
   /* Nothing in the panel may be wider than the panel. */
   .props :global(label > input:not([type="checkbox"])),
