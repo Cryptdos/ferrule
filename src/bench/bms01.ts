@@ -24,7 +24,7 @@ import { addController, addModule, placeModulesOnGa } from "../core/controllers"
 import { addInterlock, addInterlockCondition, addSystem, allocate, setPlantDesign, updateInterlock } from "../core/design";
 import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import type { Vec } from "../core/geometry";
-import { type Distribution, type Element, type IoPoint, type Page, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
+import { type Distribution, type Element, type IoPoint, type Page, type PinRole, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import {
   addSupply,
@@ -82,13 +82,24 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     setPlantDesign(p, it.id, { system: s });
     return it;
   };
-  const pt = (name: string, form: IoPoint["form"], pins: string[], more: Partial<IoPoint> = {}): IoPoint => ({ name, form, pins, ...more });
+  /** A point, each pin's role set by hand in the order of its pins (v0.6 E27). */
+  const pt = (name: string, form: IoPoint["form"], pins: string[], roles: PinRole[] = [], more: Partial<IoPoint> = {}): IoPoint => ({
+    name,
+    form,
+    pins,
+    ...(roles.length ? { roles: Object.fromEntries(pins.map((t, i) => [t, roles[i]!]).filter(([, r]) => r)) } : {}),
+    ...more,
+  });
 
   // Inside the panel: the power supply and its battery, drawn as plant (there's no supply symbol).
   const PSU = addPlant(p, "PSU-01", "24 V DC power supply unit", ["L", "N", "+", "-", "B+", "B-"], {
-    points: [pt("Mains", "supply-in", ["L", "N"]), pt("24V out", "supply-out", ["+", "-"]), pt("Battery", "powered-out", ["B+", "B-"])],
+    points: [
+      pt("Mains", "supply-in", ["L", "N"], ["line", "neutral"]),
+      pt("24V out", "supply-out", ["+", "-"], ["+v", "0v"]),
+      pt("Battery", "powered-out", ["B+", "B-"], ["signal", "return"]),
+    ],
   });
-  const BAT = addPlant(p, "BAT-01", "Sealed lead acid standby battery", ["+", "-"], { points: [pt("Charge", "supply-in", ["+", "-"])] });
+  const BAT = addPlant(p, "BAT-01", "Sealed lead acid standby battery", ["+", "-"], { points: [pt("Charge", "supply-in", ["+", "-"], ["+v", "0v"])] });
   // Both are in the panel (T3): not field plant.
   setPlantDesign(p, PSU.id, { inPanel: true });
   setPlantDesign(p, BAT.id, { inPanel: true });
@@ -96,12 +107,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // Fire alarm interface (by others) and the firemans override.
   const FA = sys(
     addPlant(p, "FA-IF-01", "Fire alarm interface unit by others", ["1", "2", "3", "4"], {
-      points: [pt("Healthy", "contact", ["1", "2"]), pt("Stage two", "contact", ["3", "4"])],
+      points: [pt("Healthy", "contact", ["1", "2"], ["common", "no"]), pt("Stage two", "contact", ["3", "4"], ["common", "no"])],
       powerByOthers: true,
     }),
     FIRE,
   );
-  const FOS = sys(addPlant(p, "FOS-01", "Firemans override key switch", ["1", "2"], { points: [pt("Override", "contact", ["1", "2"])] }), FIRE);
+  const FOS = sys(addPlant(p, "FOS-01", "Firemans override key switch", ["1", "2"], { points: [pt("Override", "contact", ["1", "2"], ["common", "no"])] }), FIRE);
 
   // Drives and fans.
   const driveTerms = ["DI1", "DCOM", "RO1C", "RO1A", "RO2C", "RO2A", "AI1", "AGND", "A+", "B-", "U", "V", "W", "PE"];
@@ -111,10 +122,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
         // Its comms terminals are a serial port (M7).
         pins: { "A+": { group: "Modbus", port: true }, "B-": { group: "Modbus", port: true } },
         points: [
-          pt("Enable", "powered-in", ["DI1", "DCOM"]),
-          pt("Run", "contact", ["RO1C", "RO1A"]),
-          pt("Fault", "contact", ["RO2C", "RO2A"]),
-          pt("Speed", "analogue-in", ["AI1", "AGND"]),
+          pt("Enable", "powered-in", ["DI1", "DCOM"], ["signal", "return"]),
+          pt("Run", "contact", ["RO1C", "RO1A"], ["common", "no"]),
+          pt("Fault", "contact", ["RO2C", "RO2A"], ["common", "no"]),
+          pt("Speed", "analogue-in", ["AI1", "AGND"], ["signal", "return"]),
           pt("Modbus", "comms", ["A+", "B-"]),
         ],
       }),
@@ -131,7 +142,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const damper = (tag: string, desc: string) => {
     const it = sys(
       addPlant(p, tag, desc, ["1", "2", "S1", "S2", "S4", "S5"], {
-        points: [pt("Power", "supply-in", ["1", "2"]), pt("Open", "contact", ["S1", "S2"]), pt("Closed", "contact", ["S4", "S5"])],
+        points: [pt("Power", "supply-in", ["1", "2"], ["line", "neutral"]), pt("Open", "contact", ["S1", "S2"], ["common", "no"]), pt("Closed", "contact", ["S4", "S5"], ["common", "no"])],
       }),
       AHU,
     );
@@ -145,18 +156,18 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const DMP2 = damper("AHU-01-DMP-02", "Extract air shutoff damper actuator");
 
   // Sensors, a valve and the airflow switches. Long tags, on purpose.
-  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], { signal: "thermistor" })] }), AHU);
+  const sensor = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["S", "C"], { points: [pt("Value", "analogue-out", ["S", "C"], ["signal", "return"], { signal: "thermistor" })] }), AHU);
   const TT1 = sensor("AHU-01-TT-01", "Supply air temperature sensor");
   const TT2 = sensor("AHU-01-TT-02", "Extract air temperature sensor");
   const TT3 = sensor("AHU-01-TT-03", "Outside air temperature sensor");
   const HT1 = sensor("AHU-01-HT-01", "Extract air humidity sensor");
-  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], { signal: "volt-free" })] }), AHU);
+  const dps = (tag: string, desc: string) => sys(addPlant(p, tag, desc, ["C", "NO"], { points: [pt("Proven", "contact", ["C", "NO"], ["common", "no"], { signal: "volt-free" })] }), AHU);
   const DPS1 = dps("AHU-01-DPS-25-44", "Supply fan airflow pressure switch");
   const DPS2 = dps("AHU-01-DPS-25-45", "Extract fan airflow pressure switch");
   const FLT = dps("AHU-01-DPS-25-46", "Supply filter dirty pressure switch");
   const VLV = sys(
     addPlant(p, "AHU-01-VLV-01", "Heating coil valve actuator", ["24", "0", "Y"], {
-      points: [pt("Power", "supply-in", ["24", "0"]), pt("Position", "analogue-in", ["Y", "0"], { signal: "0–10 V" })],
+      points: [pt("Power", "supply-in", ["24", "0"], ["line", "neutral"]), pt("Position", "analogue-in", ["Y", "0"], ["signal", "return"], { signal: "0–10 V" })],
     }),
     AHU,
   );
@@ -219,6 +230,19 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   for (const pin of Object.values(modules.host.pins)) pin.port = true;
   // The universal inputs taking sensors are analogue.
   for (const q of modules.uio.points!.slice(0, 4)) q.form = "analogue-in";
+  // Each channel's pins' roles (v0.6 E27), set by hand by their printed ids, as Generate's pattern would give them.
+  const rolesByIds = (it: PlantItem, byId: Record<string, PinRole>, analogue?: Record<string, PinRole>) => {
+    for (const q of it.points ?? []) {
+      const map = q.form === "analogue-in" && analogue ? analogue : byId;
+      const roles = Object.fromEntries(q.pins.map((t) => [t, map[it.pins?.[t]?.id ?? ""]]).filter(([, r]) => r));
+      if (Object.keys(roles).length) q.roles = roles;
+    }
+  };
+  rolesByIds(modules.psu, { L: "line", N: "neutral" });
+  rolesByIds(modules.di, { I: "input", C: "common" });
+  rolesByIds(modules.uio, { IO: "input", C: "common" }, { IO: "signal", C: "return" });
+  rolesByIds(modules.ao, { VO: "signal", RET: "return" });
+  rolesByIds(modules.do, { C: "common", NO: "no" });
   // Points used in the panel's own circuits, not on a channel.
   const panelOnly = (it: PlantItem, ...names: string[]) => {
     for (const q of it.points ?? []) if (names.includes(q.name)) q.goesTo = "panel";

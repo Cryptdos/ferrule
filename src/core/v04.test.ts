@@ -785,7 +785,7 @@ describe("points schedule (§9)", () => {
     refreshConductors(p);
     const rows = pointsSchedule(p);
     expect(rows[0]).toEqual({
-      system: "Supply air", tag: "DPS-SF-01", description: "Supply airflow proving, SF-01", point: "Airflow proven", form: "contact", signal: "volt-free",
+      system: "Supply air", tag: "DPS-SF-01", description: "Supply airflow proving, SF-01", point: "Airflow proven", form: "volt-free contact", signal: "volt-free",
       type: "DI", goesTo: "via relay", controller: rows[0]!.controller, module: "A?", channel: "DI1", via: "K8-37", wired: "via",
     });
     expect(rows[0]!.controller).toMatch(/Panel controller/);

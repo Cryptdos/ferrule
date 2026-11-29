@@ -19,7 +19,7 @@ import {
 import { describeExpectation, formatQuickEntry, parseQuickEntry, pointRef } from "./points";
 import { advance, compile, initialState, judge, search, toggle } from "./sim";
 import { localGeometry, plantViewLayout } from "./symbols";
-import { controlBusbars, conductor } from "./testing";
+import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 import { parseProject } from "./validate";
 
 function project() {
@@ -119,7 +119,7 @@ describe("simulating points", () => {
     connect(p, pg, [cct.id, "80"], [sw.id, "13"]);
     connect(p, pg, [sw.id, "14"], [v.id, "3"]);
     connect(p, pg, [v.id, "4"], [ov.id, "82"]);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     const dry = pointRef(item.id, "Fan running");
     const powered = pointRef(item.id, "Fan enable");
     let s = initialState(c);
@@ -157,13 +157,13 @@ describe("simulating points", () => {
     setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: k.id, on: true }] });
     const e = p.expectations[0]!;
     expect(describeExpectation(p, e)).toMatch(/^SF\? Run should be on when K.* energised$/);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect(judge(c, s, e)).toBe("ok");
     // One that depends on the DPS: it waits while the DPS catches up.
     setExpectation(p, { kind: "should", point: pointRef(fan.id, "Run"), when: [{ ref: pr.id, on: true }] });
     const e2 = p.expectations[1]!;
-    const c1 = compile(p);
+    const c1 = compile(rolesAsGuessed(p));
     s = toggle(c1, initialState(c1), sw.id);
     expect(c1.states.get(pointRef(fan.id, "Run"))!(s)).toBe(true);
     // The run input is judged at once (the DPS timing doesn't touch it)…
@@ -177,7 +177,7 @@ describe("simulating points", () => {
     deleteExpectation(p, e2.id);
     // Drafted wrong (it says off), so with the coil in the run input is red.
     setExpectation(p, { ...e, on: false });
-    const c2 = compile(p);
+    const c2 = compile(rolesAsGuessed(p));
     expect(judge(c2, s, p.expectations[0]!)).toBe("bad");
     // Check logic finds it straight away: "off when K is in" means on when it isn't, and at rest it isn't.
     const r = search(c2, initialState(c2), p.expectations);
@@ -229,7 +229,7 @@ describe("simulating points", () => {
     const h = addElement(p, pg, "lamp", [30, 50]);
     connect(p, pg, [plus.id, "30"], [h.id, "+V"]);
     connect(p, pg, [h.id, "-V"], [minus.id, "30"]);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     const charge = pointRef(bat.id, "Charge");
     let s = initialState(c);
     // Mains on: the UPS output feeds the bus; AC fail is off.
@@ -262,7 +262,7 @@ describe("simulating points", () => {
     const a = coil(20);
     const b = coil(40);
     setExpectation(p, { kind: "never", when: [{ ref: a.k.id, on: true }, { ref: b.k.id, on: true }], join: "and" });
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     const e = p.expectations[0]!;
     let s = toggle(c, initialState(c), a.sw.id);
     expect(judge(c, s, e)).toBe("ok");

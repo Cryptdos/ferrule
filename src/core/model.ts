@@ -27,8 +27,9 @@ export const FORMAT = "ferrule";
  * 19: v0.5 step 10c, a project says how often a backup copy is taken and how many are kept.
  * 20: v0.6 step 4a, a wire's colour is held by each leg; no functions and no table of colours by function.
  * 21: v0.6 step 4c, supplies hold their conductors (role, name, tag, colour); an incoming supply picks a supply.
+ * 22: v0.6 step 5a, each terminal of a point has a role, set by hand; a plant's terminal can be a plant common.
  */
-export const FORMAT_VERSION = 21;
+export const FORMAT_VERSION = 22;
 
 export type ParamValue = string | number | boolean;
 
@@ -427,6 +428,12 @@ export interface PinInfo {
   group?: string;
   /** Its group is a serial comms port (v0.4.x M7): RS485 and the like. Set on every pin of the group. */
   port?: true;
+  /**
+   * A plant common (v0.6 E14): the return for the device's points that have
+   * no Return of their own. Every plant common on a device is linked inside
+   * it, as one return.
+   */
+  common?: true;
 }
 
 /**
@@ -447,19 +454,101 @@ export type PointForm =
   | "none";
 
 /**
- * The nine forms, each saying in plain words what it is (v0.5 A69,
- * design-design-workbench §5). The channel it needs is `pointType`'s.
+ * The nine forms (v0.6 E25), named from IEC 61131-2 and IEC 61000-6-2 and
+ * read from the plant's side, the side its datasheet labels its terminals
+ * from. Grouped as the list shows them, each saying what it is, what it does
+ * in Simulate, and which controller channel it needs (`side`, the channel it
+ * needs; `pointType` in design.ts works it out). Stored values don't change.
  */
-export const POINT_FORMS: { value: PointForm; label: string; hint: string }[] = [
-  { value: "contact", label: "Contact", hint: "The device switches it: a fault, a status" },
-  { value: "powered-out", label: "Powered output", hint: "The device puts out a voltage" },
-  { value: "dry-in", label: "Dry input", hint: "On when the panel closes its loop: an enable" },
-  { value: "powered-in", label: "Powered input", hint: "On when the panel puts a voltage on it" },
-  { value: "analogue-out", label: "Analogue output", hint: "A signal from the device" },
-  { value: "analogue-in", label: "Analogue input", hint: "A signal to the device" },
-  { value: "supply-in", label: "Supply in", hint: "Power to the device" },
-  { value: "supply-out", label: "Supply out", hint: "Power from the device" },
-  { value: "comms", label: "Comms", hint: "RS485, Modbus…" },
+export const POINT_FORMS: {
+  value: PointForm;
+  label: string;
+  hint: string;
+  group: "from" | "to" | "power" | "other";
+  /** The controller's side: the channel a point of this form needs. */
+  side?: "DI" | "DO" | "AI" | "AO";
+  /** What it does in Simulate. */
+  simulate: string;
+}[] = [
+  { value: "contact", label: "Volt-free contact", hint: "It switches; no voltage of its own", group: "from", side: "DI", simulate: "You click it on and off, or it follows a condition" },
+  { value: "powered-out", label: "Digital output (voltage)", hint: "It puts out a voltage, on or off", group: "from", side: "DI", simulate: "You click it on and off, or it follows a condition" },
+  { value: "analogue-out", label: "Analogue output", hint: "It puts out a varying signal, 0–10 V or 4–20 mA", group: "from", side: "AI", simulate: "Not simulated yet" },
+  { value: "dry-in", label: "Dry input", hint: "It senses its terminals joined; the voltage is its own", group: "to", side: "DO", simulate: "It's on while the panel joins its Input and Common" },
+  { value: "powered-in", label: "Digital input (voltage)", hint: "It senses a voltage put on it", group: "to", side: "DO", simulate: "It's on while there's a voltage across it" },
+  { value: "analogue-in", label: "Analogue input", hint: "It takes a varying signal", group: "to", side: "AO", simulate: "Not simulated yet" },
+  { value: "supply-in", label: "Power input", hint: "Power to the plant", group: "power", simulate: "It's on while it's powered" },
+  { value: "supply-out", label: "Power output", hint: "Power from the plant, such as a PSU or a +10 V", group: "power", simulate: "You click it on and off, or it follows a condition" },
+  { value: "comms", label: "Comms", hint: "RS485, Modbus, BACnet and the like", group: "other", simulate: "Not simulated" },
+];
+
+/** The list's groups (v0.6 E25), in order. */
+export const FORM_GROUPS: { value: (typeof POINT_FORMS)[number]["group"]; label: string }[] = [
+  { value: "from", label: "From the plant" },
+  { value: "to", label: "To the plant" },
+  { value: "power", label: "Power" },
+  { value: "other", label: "Other" },
+];
+
+/**
+ * What a point's terminal does (v0.6 E27), picked by hand for each of its
+ * terminals from the roles its form offers. Nothing fills them in: a
+ * terminal with no role does nothing in Simulate.
+ */
+export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "supply" | "line" | "neutral" | "earth" | "+v" | "0v";
+
+/** The roles each form offers, and what each does: for the list, the quick reference and the spec alike. */
+export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does: string }[]> = {
+  contact: [
+    { role: "common", label: "Common", does: "Joined to Normally open while the point is on, to Normally closed while it's off" },
+    { role: "no", label: "Normally open", does: "Joined to Common while the point is on" },
+    { role: "nc", label: "Normally closed", does: "Joined to Common while the point is off" },
+  ],
+  "dry-in": [
+    { role: "input", label: "Input", does: "On while the panel joins it to Common" },
+    { role: "common", label: "Common", does: "The other side of the loop the panel closes" },
+  ],
+  "powered-out": [
+    { role: "signal", label: "Signal", does: "Puts out a voltage against Return while the point is on; with no Return, against the plant common" },
+    { role: "return", label: "Return", does: "Where Signal's voltage returns" },
+  ],
+  "powered-in": [
+    { role: "signal", label: "Signal", does: "On while there's a voltage between it and Return; with no Return, the plant common" },
+    { role: "return", label: "Return", does: "The other side of what Signal measures" },
+  ],
+  "analogue-out": [
+    { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
+    { role: "return", label: "Return", does: "The signal's return" },
+    { role: "supply", label: "Supply", does: "Powers the plant: with one, the signal is there only while it's powered, Supply against Return" },
+  ],
+  "analogue-in": [
+    { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
+    { role: "return", label: "Return", does: "The signal's return" },
+    { role: "supply", label: "Supply", does: "Powers the plant: with one, it takes the signal only while it's powered, Supply against Return" },
+  ],
+  "supply-in": [
+    { role: "line", label: "Line", does: "Powered against Neutral" },
+    { role: "neutral", label: "Neutral", does: "Line's return" },
+    { role: "+v", label: "+V", does: "Powered against 0V" },
+    { role: "0v", label: "0V", does: "+V's return" },
+    { role: "earth", label: "Earth", does: "Drawn only" },
+  ],
+  "supply-out": [
+    { role: "line", label: "Line", does: "Gives a voltage against Neutral while the point is on" },
+    { role: "neutral", label: "Neutral", does: "Line's return" },
+    { role: "+v", label: "+V", does: "Gives a voltage against 0V while the point is on" },
+    { role: "0v", label: "0V", does: "+V's return" },
+    { role: "earth", label: "Earth", does: "Drawn only" },
+  ],
+  comms: [],
+  none: [],
+};
+
+/** How to set a point up, for the quick reference (v0.6 E27). */
+export const ROLE_NOTES = [
+  "Set each terminal's role by hand: nothing is filled in for you.",
+  "A terminal with no role does nothing in Simulate.",
+  "The Id is what's printed on the drawing; the role is what the terminal does.",
+  "Nothing set up, nothing simulated.",
 ];
 
 /** Forms the device senses. */
@@ -499,6 +588,8 @@ export interface IoPoint {
   form: PointForm;
   /** Pin numbers, in the device's order. */
   pins: string[];
+  /** What each pin does (v0.6 E27), by pin, set by hand; a pin with none does nothing in Simulate. */
+  roles?: Record<string, PinRole>;
   /** Outputs: what it follows (up to two conditions). Unset: clicked by hand in simulation. */
   follows?: Condition[];
   /** How two conditions join. */

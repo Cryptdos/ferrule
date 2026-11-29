@@ -7,13 +7,14 @@
    */
   import { allocate, channelLabel, channelTypes, pointOnChannel } from "../../core/design";
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
-  import { isOutputForm, pointRef, printedPin, things } from "../../core/points";
+  import { isOutputForm, pointRef, things } from "../../core/points";
   import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, slotAddress, viewsOf } from "../../core/modules";
-  import { POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
+  import { FORM_GROUPS, POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
   import { plantLabel, updatePoint } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Conditions from "./Conditions.svelte";
   import TypeBadge from "./TypeBadge.svelte";
+  import PointTerminals from "./PointTerminals.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -72,15 +73,15 @@
     <label>Form
       <select value={point.form} onchange={(e) => setPoint(point.name, { form: e.currentTarget.value as PointForm })}>
         {#if point.form === "none"}<option value="none" disabled>Choose its form…</option>{/if}
-        {#each POINT_FORMS as f (f.value)}<option value={f.value}>{f.label}: {f.hint.toLowerCase()}</option>{/each}
+        {#each FORM_GROUPS as g (g.value)}
+          <optgroup label={g.label}>
+            {#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}<option value={f.value}>{f.label}: {f.hint.charAt(0).toLowerCase() + f.hint.slice(1)}{f.side ? `  → ${f.side}` : ""}</option>{/each}
+          </optgroup>
+        {/each}
       </select>
     </label>
   {/if}
-  <div class="section">Terminals</div>
-  <div class="line">
-    <span class="grow">{point.pins.length ? point.pins.map((x) => printedPin(x, point.name)).join("  ") : "None yet"}</span>
-    <button onclick={() => editor.openTerminals(module.id)}>Terminals…</button>
-  </div>
+  <PointTerminals {editor} item={module} {point} />
   {#if !types.length && isOutputForm(point.form)}
     <div class="section">In Simulate</div>
     <label class="tick"><input type="radio" checked={!point.follows?.length} onchange={() => setPoint(point.name, { follows: null })} /> Clicked</label>
@@ -231,9 +232,6 @@
     gap: 6px;
     align-items: center;
     font-size: 13px;
-  }
-  .grow {
-    flex: 1;
   }
   .section {
     margin-top: 6px;

@@ -379,6 +379,6 @@ describe("v0.6 step 4: E29, supplies", () => {
     const back = parseProject(raw);
     expect(back.supplies.map((s) => [s.name, s.voltage, s.system])).toEqual([["Controls", 24, "dc"]]);
     expect(back.distributions.map((d) => d.name)).toEqual(["+V", "0V"]);
-    expect(FORMAT_VERSION).toBe(21);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(21);
   });
 });

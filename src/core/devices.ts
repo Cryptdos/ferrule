@@ -4,8 +4,8 @@
  * uses one, so a project file always has the sizes it needs.
  */
 
-import type { IoPoint, ModuleType, PinInfo, SupplyType } from "./model";
-import { clone } from "./model";
+import type { IoPoint, ModuleType, PinInfo, PinRole, SupplyType } from "./model";
+import { POINT_ROLES, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 
 /**
@@ -46,7 +46,16 @@ export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
   if (Array.isArray(o.points)) {
     const points = o.points
       .filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && typeof (p as Record<string, unknown>).name === "string")
-      .map((p) => ({ name: p.name as string, form: (FORM_SET.has(p.form as string) ? p.form : "dry-in") as IoPoint["form"], pins: strs(p.pins).filter((t) => terminals.includes(t)) }))
+      .map((p) => {
+        const q: IoPoint = { name: p.name as string, form: (FORM_SET.has(p.form as string) ? p.form : "dry-in") as IoPoint["form"], pins: strs(p.pins).filter((t) => terminals.includes(t)) };
+        // Each terminal's role (v0.6 E27), kept to the point's terminals and the roles its form offers.
+        if (typeof p.roles === "object" && p.roles !== null) {
+          const offered = new Set<string>(POINT_ROLES[q.form].map((r) => r.role));
+          const roles = Object.fromEntries(Object.entries(p.roles as Record<string, unknown>).filter(([t, r]) => q.pins.includes(t) && typeof r === "string" && offered.has(r))) as Record<string, PinRole>;
+          if (Object.keys(roles).length) q.roles = roles;
+        }
+        return q;
+      })
       .filter((p) => p.name && p.pins.length);
     if (points.length) out.points = points;
   }

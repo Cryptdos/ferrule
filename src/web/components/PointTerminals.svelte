@@ -1,0 +1,192 @@
+<script lang="ts">
+  /**
+   * A point's terminals in its Properties (v0.6 E27, E14): each terminal's
+   * role, picked by hand from those its form offers; the plant common it
+   * returns on when it has no Return; what's missing to simulate, in amber;
+   * and a quick reference the ? opens in place. Shared by a plant's point
+   * (Design) and a module's (Controller), so a point is set up one way.
+   */
+  import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
+  import { updatePoint } from "../../core/ops";
+  import { formLabel, plantCommons, printedPin, roleProblems, signalPins } from "../../core/points";
+  import type { Editor } from "../editor.svelte";
+
+  let { editor, item, point }: { editor: Editor; item: PlantItem; point: IoPoint } = $props();
+
+  const offered = $derived(POINT_ROLES[point.form]);
+  const setRole = (pin: string, role: PinRole | "") => editor.apply((p) => updatePoint(p, item.id, point.name, { roles: { [pin]: role } }));
+
+  /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */
+  let roleRef: "" | "form" | "all" = $state("");
+
+  /** A terminal as Properties shows it: its number, then the maker's id when it has one (3 · 11). */
+  function terminalName(t: string, name: string): string {
+    const id = item.pins?.[t]?.id;
+    const printed = printedPin(t, name);
+    return id && id !== printed ? `${printed} · ${id}` : printed;
+  }
+
+  /** "a volt-free contact", "an analogue input". */
+  const aForm = (f: PointForm) => {
+    const l = formLabel(f).toLowerCase();
+    return `${"aeiou".includes(l[0]) ? "an" : "a"} ${l}`;
+  };
+
+  /** The forms the reference's All forms puts together, as the spec's table does. */
+  const REF_FORMS: { label: string; form: PointForm }[] = [
+    { label: "Volt-free contact", form: "contact" },
+    { label: "Dry input", form: "dry-in" },
+    { label: "Digital output or input (voltage)", form: "powered-in" },
+    { label: "Analogue output or input", form: "analogue-in" },
+    { label: "Power input or output", form: "supply-in" },
+    { label: "Comms", form: "comms" },
+  ];
+</script>
+
+<div class="section">Terminals
+  {#if point.form !== "none"}<button class="q" class:on={!!roleRef} aria-pressed={!!roleRef} title="What each role does, and how to set a point up" onclick={() => (roleRef = roleRef ? "" : "form")}>?</button>{/if}
+</div>
+{#if roleRef && point.form !== "none"}
+  <!-- The quick reference (v0.6 E27): its words sit with the roles, so the list, this and the spec agree. -->
+  <div class="roleref">
+    {#if roleRef === "all"}
+      <div class="refhead"><strong>Roles: all forms</strong><button class="x" title="Back to this form's roles" onclick={() => (roleRef = "form")}>×</button></div>
+      {#each REF_FORMS as rf (rf.form)}
+        <div class="refform">{rf.label}</div>
+        {#if POINT_ROLES[rf.form].length}
+          {#each POINT_ROLES[rf.form] as r (r.role)}<div class="refrole"><span>{r.label}</span><span>{r.does}</span></div>{/each}
+        {:else}<div class="refrole"><span>No roles: not simulated</span></div>{/if}
+      {/each}
+    {:else}
+      <div class="refhead"><strong>Roles for {aForm(point.form)}</strong></div>
+      {#if offered.length}
+        {#each offered as r (r.role)}<div class="refrole"><span>{r.label}</span><span>{r.does}.</span></div>{/each}
+      {:else}<div class="refrole"><span>No roles: not simulated</span></div>{/if}
+      <ul>{#each ROLE_NOTES as n (n)}<li>{n}</li>{/each}</ul>
+      <button class="link" onclick={() => (roleRef = "all")}>All forms…</button>
+    {/if}
+  </div>
+{/if}
+{#if !point.pins.length}
+  <p class="hint">None yet.</p>
+{:else if offered.length}
+  {#each point.pins as x (x)}
+    <label class="pinrole">
+      <span>{terminalName(x, point.name)}</span>
+      <select value={point.roles?.[x] ?? ""} class:none={!point.roles?.[x]} onchange={(e) => setRole(x, e.currentTarget.value as PinRole | "")}>
+        <option value="">– none –</option>
+        {#each offered as r (r.role)}<option value={r.role}>{r.label}</option>{/each}
+      </select>
+    </label>
+  {/each}
+  {@const sp = signalPins(point)}
+  {@const commons = plantCommons(item)}
+  {#if sp.sig && !sp.ret && commons.length && point.form !== "contact" && point.form !== "dry-in" && point.form !== "supply-in" && point.form !== "supply-out"}
+    <div class="pinrole ret"><span>Return</span><span>{commons.map((c) => terminalName(c, point.name)).join(", ")}, the plant common</span></div>
+  {/if}
+{:else}
+  <p class="hint">{point.pins.map((x) => terminalName(x, point.name)).join("  ")}</p>
+{/if}
+{#each roleProblems(item, point) as m (m)}<p class="amber">{m}.</p>{/each}
+<div class="line terms">
+  <span></span>
+  <button onclick={() => editor.openTerminals(item.id)} title="Where a terminal is given to a point">Terminals…</button>
+</div>
+
+<style>
+  .section {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #556;
+    border-top: 1px solid #eef0f2;
+    padding-top: 8px;
+  }
+  .hint {
+    margin: 0;
+    font-size: 12px;
+    color: #778;
+  }
+  .line {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .terms span {
+    flex: 1;
+  }
+  .section .q {
+    margin-left: 6px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid #1e4a8a;
+    background: #fff;
+    color: #1e4a8a;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    cursor: pointer;
+  }
+  .section .q.on {
+    background: #1e4a8a;
+    color: #fff;
+  }
+  .roleref {
+    border: 1px solid #d7e2f2;
+    background: #f4f7fc;
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: #334;
+  }
+  .roleref .refhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .roleref .refhead .x {
+    border: none;
+    background: none;
+    color: #667;
+    cursor: pointer;
+  }
+  .roleref .refform {
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .roleref .refrole {
+    display: grid;
+    grid-template-columns: 8.4em 1fr;
+    gap: 6px;
+    padding-left: 2px;
+  }
+  .roleref .refrole span:first-child {
+    font-weight: 500;
+  }
+  .roleref ul {
+    margin: 6px 0 4px;
+    padding-left: 14px;
+  }
+  .pinrole {
+    display: grid;
+    grid-template-columns: 6em 1fr;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .pinrole.ret {
+    font-size: 12px;
+    color: #556;
+  }
+  .pinrole select.none {
+    color: #99a;
+    font-style: italic;
+  }
+  .amber {
+    margin: 0;
+    font-size: 12px;
+    color: #b36b00;
+  }
+</style>

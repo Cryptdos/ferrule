@@ -77,7 +77,7 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   // panel's volt-free running contacts, with expectations to say what they should see.
   const dpsTerms = ["C", "NO"];
   const dps = (tag: string, desc: string) =>
-    addPlant(p, tag, desc, dpsTerms, { points: [{ name: "Airflow proven", form: "contact", pins: ["C", "NO"] }] });
+    addPlant(p, tag, desc, dpsTerms, { points: [{ name: "Airflow proven", form: "contact", pins: ["C", "NO"], roles: { C: "common", NO: "no" } }] });
   const DPS = {
     SF1: dps("DPS-SF-01", "Supply airflow proving, SF-01"),
     SF2: dps("DPS-SF-02", "Supply airflow proving, SF-02"),
@@ -85,13 +85,13 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
     EF2: dps("DPS-EF-02", "Extract airflow proving, EF-02"),
   };
   const FA = addPlant(p, "FA", "Fire alarm system interlock (by others)", ["1", "2"], {
-    points: [{ name: "Fire alarm", form: "contact", pins: ["1", "2"] }],
+    points: [{ name: "Fire alarm", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }],
   });
   const monitoring = (tag: string, desc: string, a: string, b: string) =>
     addPlant(p, tag, desc, ["1", "2", "3", "4"], {
       points: [
-        { name: `${a} running`, form: "dry-in", pins: ["1", "2"] },
-        { name: `${b} running`, form: "dry-in", pins: ["3", "4"] },
+        { name: `${a} running`, form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" } },
+        { name: `${b} running`, form: "dry-in", pins: ["3", "4"], roles: { "3": "input", "4": "common" } },
       ],
     });
   const FAM_SF = monitoring("FA-SF", "Fire alarm monitoring, supply fans (by others)", "SF-01", "SF-02");

@@ -22,7 +22,7 @@ import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMappin
 import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
 import { advance, compile, describeAction, initialState, judge, press, search, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
-import { POINT_FORMS, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
+import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
 import { addModuleFromDevice, placeModulesOnGa, saveModuleDevice, addController, addModule, addSpareSlot, deleteController, generateModule, moveSlot, removeSlot, updateController, updateModule } from "../core/controllers";
 import { MODULE_TYPES, modulesOf, controllerById, controllerTag, defaultPattern, moduleTypeName, pointLabel, slotAddress, viewsOf, type ModulePattern } from "../core/modules";
 import type { Library, Storage } from "./storage";
@@ -94,7 +94,28 @@ function conditionsArg(p: Project, v: unknown): Condition[] {
   });
 }
 
-/** Points given to add_plant: [{name, form, pins, follows?, join?, delay?}]. */
+/** The forms, stored value and name, for tool descriptions (v0.6 E25): "contact (Volt-free contact → DI)". */
+const FORMS_TEXT = POINT_FORMS.map((f) => `${f.value} (${f.label}${f.side ? ` → ${f.side}` : ""})`).join(", ");
+/** The roles each form offers (v0.6 E27), for tool descriptions. */
+const ROLES_TEXT = POINT_FORMS.filter((f) => POINT_ROLES[f.value].length)
+  .map((f) => `${f.value}: ${POINT_ROLES[f.value].map((r) => r.role).join("/")}`)
+  .join("; ");
+
+/** Terminal roles given to a point or a pattern (v0.6 E27): {key: role}, each a role its form offers. */
+function rolesArg(v: unknown, form: PointForm, keys: string[], what: string): Record<string, PinRole> | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== "object") throw new ArgError(`${what}'s roles are an object: {terminal: role}`);
+  const offered = POINT_ROLES[form].map((r) => r.role as string);
+  const out: Record<string, PinRole> = {};
+  for (const [k, r] of Object.entries(v as Record<string, unknown>)) {
+    if (!keys.includes(k)) throw new ArgError(`${what} has no terminal ${k}`);
+    if (typeof r !== "string" || !offered.includes(r)) throw new ArgError(`${what}: ${String(r)} isn't a role of ${form}${offered.length ? ` (${offered.join(", ")})` : " (it has none)"}`);
+    out[k] = r as PinRole;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Points given to add_plant: [{name, form, pins, roles?, follows?, join?, delay?}]. */
 function pointsArg(p: Project, v: unknown, own?: { id: string; points: IoPoint[] }): IoPoint[] {
   const forms = new Set(POINT_FORMS.map((f) => f.value));
   return (Array.isArray(v) ? v : []).map((raw) => {
@@ -102,6 +123,8 @@ function pointsArg(p: Project, v: unknown, own?: { id: string; points: IoPoint[]
     const form = String(o.form ?? "contact") as PointForm;
     if (!forms.has(form)) throw new ArgError(`Point form must be one of ${[...forms].join(", ")}`);
     const pt: IoPoint = { name: String(o.name ?? ""), form, pins: Array.isArray(o.pins) ? o.pins.map(String) : [] };
+    const roles = rolesArg(o.roles, form, pt.pins, `Point ${pt.name}`);
+    if (roles) pt.roles = roles;
     if (typeof o.label === "string" && o.label.trim()) pt.label = o.label.trim();
     if (Array.isArray(o.follows) && o.follows.length) {
       // A point of the same device can be named by its name alone.
@@ -256,6 +279,9 @@ function patternArg(type: ModuleType, channels: number | undefined, v: unknown):
     ...(typeof o.shared === "string" ? { shared: o.shared } : {}),
     ...(n("shareBy") !== undefined ? { shareBy: n("shareBy")! } : {}),
     ...(o.form !== undefined ? { form: o.form as PointForm } : {}),
+    ...(o.roles !== undefined
+      ? { roles: rolesArg(o.roles, (o.form as PointForm | undefined) ?? base.form, (typeof o.ids === "string" ? o.ids : base.ids).split(/\s+/).filter((x) => x && x !== "-"), "The pattern") }
+      : {}),
   };
 }
 
@@ -623,15 +649,15 @@ export const TOOLS: Tool[] = [
         quick: {
           type: "string",
           description:
-            "Pins and points in one line, as in the Plant window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. Forms are guessed (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. Replaces terminals",
+            "Pins and points in one line, as in the Plant window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. Forms are guessed (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It gives no roles: set each terminal's with points. Replaces terminals",
         },
         points: {
           type: "array",
           items: { type: "object" },
           description:
-            "Its signals (controller.md §3), replacing any it had: [{name, form, pins, follows?, join?, delay?}]. form: contact, powered-out, dry-in, powered-in, analogue-in, analogue-out, supply-in, supply-out, comms. An output (contact, powered-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds. A supply out is wired to the blocks or rails it feeds, like anything else.",
+            `Its signals (controller.md §3), replacing any it had: [{name, form, pins, roles?, follows?, join?, delay?}]. form, named from the plant's side with the controller channel it needs: ${FORMS_TEXT}. roles says what each of its pins does, {pin: role}, set by hand (nothing is guessed; a pin with no role does nothing in Simulate): ${ROLES_TEXT}. A point with no return pin returns on its device's plant common (pins {pin: {common: true}}). An output (contact, powered-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds. A supply out is wired to the blocks or rails it feeds, like anything else.`,
         },
-        pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}" },
+        pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it" },
         info: { type: "string", description: "More lines under the box: model, rating, supply…" },
       },
       ["project"],
@@ -707,7 +733,7 @@ export const TOOLS: Tool[] = [
   {
     name: "add_module",
     description:
-      "Add a module to a controller's rail, or change one (give 'module': its tag or id). type: psu, host, adapter, di, do, uio, ai, ao (an adapter carries the bus and power on to further modules: no channels, its terminals entered by hand); channels is its count (a DI-8 is type di, channels 8). Its pins are generated from pattern {channels, ids, first, group, start, shared, shareBy, form} (default: the type's usual one): ids are each channel's pin ids in order ('VO RET CO', 'IO C', 'Y ⊥'), first the first pin number, group the name pattern ('DI#' → DI1, DI2…), start the first channel's number (for numbering across a controller), shared ids shared by shareBy channels (a common), form each channel's point form. Giving pattern to an existing module regenerates its pins (points that keep their name keep their form and label). labels sets what each point does on this job: {DI1: 'SF-01 running'}, printed along its wire. spare: true adds a spare slot instead. Fine-tune pins with add_plant (plant: the module's tag) and its pins/points. Place its views with place_plant_view, near the top of a sheet: a module view's terminals are along its bottom edge.",
+      "Add a module to a controller's rail, or change one (give 'module': its tag or id). type: psu, host, adapter, di, do, uio, ai, ao (an adapter carries the bus and power on to further modules: no channels, its terminals entered by hand); channels is its count (a DI-8 is type di, channels 8). Its pins are generated from pattern {channels, ids, first, group, start, shared, shareBy, form, roles} (default: the type's usual one, with no roles): ids are each channel's pin ids in order ('VO RET CO', 'IO C', 'Y ⊥'), first the first pin number, group the name pattern ('DI#' → DI1, DI2…), start the first channel's number (for numbering across a controller), shared ids shared by shareBy channels (a common), form each channel's point form, roles each id's role, given to every channel ({I: 'input', C: 'common'}: set by hand, nothing is guessed; without them a channel does nothing in Simulate). Giving pattern to an existing module regenerates its pins (points that keep their name keep their form and label, and take the pattern's roles). labels sets what each point does on this job: {DI1: 'SF-01 running'}, printed along its wire. spare: true adds a spare slot instead. Fine-tune pins with add_plant (plant: the module's tag) and its pins/points. Place its views with place_plant_view, near the top of a sheet: a module view's terminals are along its bottom edge.",
     inputSchema: obj(
       {
         project,

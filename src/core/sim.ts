@@ -22,7 +22,7 @@
  */
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds } from "./model";
-import { contactPins, isAnalogueForm, pointRef, signalPins } from "./points";
+import { contactPins, isAnalogueForm, plantCommons, pointRef, signalPins } from "./points";
 import { pointLabel, viewsOf } from "./modules";
 import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
@@ -320,6 +320,9 @@ export function compile(project: Project): Circuit {
     const tag = item.tag || `${item.prefix || "U"}?`;
     const pn = (t: string) => pinNode(item.id, t);
     const views = viewsOf(project, item.id);
+    // Its plant commons (v0.6 E14): the return of its digital points that have no Return of their own.
+    const commons = plantCommons(item);
+    const common = commons[0] ? pn(commons[0]) : undefined;
     for (const pt of item.points ?? []) {
       const key = pointRef(item.id, pt.name);
       const said = pointLabel(project, item, pt, views);
@@ -327,9 +330,12 @@ export function compile(project: Project): Circuit {
       points.set(key, { form: pt.form, plant: item.id, name: pt.name });
       if (isAnalogueForm(pt.form) || pt.form === "comms" || pt.form === "none") continue;
       if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in") {
-        // Sensed: a dry input when its loop is closed, the others when there's a voltage across them.
-        const { sig, com } = signalPins(pt);
-        if (sig && com) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: pn(com) });
+        // Sensed, by the roles set on its pins (v0.6 E27): a dry input when its Input and Common are
+        // joined, the others when there's a voltage across Signal and Return, or Line and Neutral.
+        // A digital input with no Return is measured against the plant common (E14).
+        const { sig, ret } = signalPins(pt);
+        const back = ret ? pn(ret) : pt.form === "powered-in" ? common : undefined;
+        if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
         states.set(key, (s) => !!s.energised[key]);
         continue;
       }
@@ -344,21 +350,25 @@ export function compile(project: Project): Circuit {
         inputs.push({ el: key, kind: "toggle", label: said, initial: 0 });
       }
       if (pt.form === "contact") {
-        const { c, no, nc } = contactPins(pt, item.pins);
+        const { c, no, nc } = contactPins(pt);
         if (c && no) links.push({ a: pn(c), b: pn(no), el: key, src: key, closed: on });
         if (c && nc) links.push({ a: pn(c), b: pn(nc), el: key, src: key, closed: (s) => !on(s) });
       } else {
-        // A powered output or supply out is a source while it's on: its first pin against its second.
-        const { sig, com } = signalPins(pt);
-        if (sig) {
-          plantOuts.push({ i: supplies.length, sig: pn(sig), ...(com ? { com: pn(com) } : {}) });
-          supplies.push({ el: key, phases: [pn(sig)], ret: com ? [pn(com)] : [], when: key });
+        // A digital output or power output is a source while it's on: Signal against Return, or Line
+        // against Neutral, +V against 0V (v0.6 E27); a digital output with no Return, against the plant common.
+        const { sig, ret } = signalPins(pt);
+        const back = ret ? pn(ret) : pt.form === "powered-out" ? common : undefined;
+        if (sig && (back || pt.form === "powered-out")) {
+          plantOuts.push({ i: supplies.length, sig: pn(sig), ...(back ? { com: back } : {}) });
+          supplies.push({ el: key, phases: [pn(sig)], ret: back ? [back] : [], when: key });
         }
       }
     }
   }
-  // A module's commons linked inside it (v0.4.x M6) are one node.
+  // A module's commons linked inside it (v0.4.x M6) are one node, as are a device's plant commons (v0.6 E14).
   for (const item of project.plant) {
+    const commons = plantCommons(item);
+    for (let i = 1; i < commons.length; i++) links.push({ a: pinNode(item.id, commons[0]!), b: pinNode(item.id, commons[i]!), el: item.id, src: item.id, closed: () => true, fixed: true });
     for (const list of item.module?.commons ?? []) {
       for (let i = 1; i < list.length; i++) links.push({ a: pinNode(item.id, list[0]!), b: pinNode(item.id, list[i]!), el: item.id, src: item.id, closed: () => true, fixed: true });
     }

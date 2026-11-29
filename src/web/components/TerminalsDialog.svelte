@@ -5,7 +5,7 @@
    * them into points; nothing about a point is edited here. Numbers never
    * change by themselves. On an IO module, Generate sits above the list.
    */
-  import { POINT_FORMS, type PointForm } from "../../core/model";
+  import { FORM_GROUPS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm } from "../../core/model";
   import { addPin, deletePin, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin } from "../../core/ops";
   import { formatQuickEntry, pointOfPin, printedPin } from "../../core/points";
   import { generateModule } from "../../core/controllers";
@@ -55,12 +55,34 @@
     if (first) {
       p.ids = first.pins.map((t) => item.pins?.[t]?.id ?? "").filter(Boolean).join(" ") || p.ids;
       if (first.form !== "none") p.form = first.form;
+      // Its roles as they were set on the first channel (v0.6 E27): kept, never guessed.
+      const roles: Record<string, PinRole> = {};
+      for (const t of first.pins) {
+        const id = item.pins?.[t]?.id;
+        const r = first.roles?.[t];
+        if (id && r) roles[id] = r;
+      }
+      if (Object.keys(roles).length) p.roles = roles;
     }
     const n = Number(item.terminals[0]);
     if (Number.isFinite(n) && item.terminals.length) p.first = n;
     pattern = p;
   });
   const summary = $derived(pattern ? patternSummary(pattern) : "");
+  /** One channel's terminal ids, each once, for their roles. */
+  const patternIds: string[] = $derived.by(() => {
+    const p = pattern as ModulePattern | null;
+    return p ? [...new Set(p.ids.split(/\s+/).filter((id) => id && id !== "-"))] : [];
+  });
+  function setPatternRole(id: string, role: string) {
+    if (!pattern) return;
+    const roles = { ...(pattern.roles ?? {}) };
+    if (role) roles[id] = role as PinRole;
+    else delete roles[id];
+    pattern.roles = Object.keys(roles).length ? roles : undefined;
+  }
+  /** A plant item, not a module, can have plant commons (v0.6 E14): a module's commons are linked as they were. */
+  const plantItem = $derived(!!item && !item.module);
 
   /** Is any of its terminals wired on a sheet? */
   function wired(): boolean {
@@ -92,7 +114,11 @@
           <label>
             Form
             <select bind:value={pattern.form}>
-              {#each POINT_FORMS as f (f.value)}<option value={f.value as PointForm}>{f.label}</option>{/each}
+              {#each FORM_GROUPS as g (g.value)}
+                <optgroup label={g.label}>
+                  {#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}<option value={f.value as PointForm}>{f.label}{f.side ? `  → ${f.side}` : ""}</option>{/each}
+                </optgroup>
+              {/each}
             </select>
           </label>
           <label title="Group and point names, # for the channel number">Names <input bind:value={pattern.group} placeholder="DI#" /></label>
@@ -100,11 +126,25 @@
           <label title="The id of a terminal shared by several channels, e.g. a common ⊥">Shared terminal <input bind:value={pattern.shared} placeholder="e.g. C" /></label>
           <label title="How many channels share each shared terminal">serving <input type="number" min="1" bind:value={pattern.shareBy} placeholder="1" /> channels</label>
         </div>
+        {#if patternIds.length && POINT_ROLES[pattern.form].length}
+          <!-- A role for each terminal id of one channel, set by hand once and given to every channel (v0.6 E27). -->
+          <div class="roles" title="What each terminal of a channel does in Simulate: set by hand, given to every channel Generate makes">
+            <span class="rl">Roles</span>
+            {#each patternIds as id (id)}
+              <label>{id}
+                <select value={pattern.roles?.[id] ?? ""} class:none={!pattern.roles?.[id]} onchange={(e) => setPatternRole(id, e.currentTarget.value)}>
+                  <option value="">– none –</option>
+                  {#each POINT_ROLES[pattern.form] as r (r.role)}<option value={r.role}>{r.label}</option>{/each}
+                </select>
+              </label>
+            {/each}
+          </div>
+        {/if}
         <div class="line"><span class="says">{summary}</span><button onclick={generate} title="Replaces the list below">Generate</button></div>
       </section>
     {/if}
     <table>
-      <thead><tr><th></th><th>Number</th><th>Id</th><th>Group</th><th>Point</th><th></th></tr></thead>
+      <thead><tr><th></th><th>Number</th><th>Id</th><th>Group</th><th>Point</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
       <tbody>
         {#each item.terminals as t, i (t)}
           {@const pt = pointOf.get(t) ?? ""}
@@ -126,6 +166,7 @@
             <td><input value={item.pins?.[t]?.id ?? ""} onchange={(e) => pin(t, { id: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.group ?? ""} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
             <td><input value={pt} list={`pts-${item.id}`} placeholder="–" onchange={(e) => pin(t, { point: e.currentTarget.value })} /></td>
+            {#if plantItem}<td class="common"><input type="checkbox" checked={item.pins?.[t]?.common === true} aria-label={`${t} is a plant common`} onchange={(e) => pin(t, { common: e.currentTarget.checked })} /></td>{/if}
             <td><button class="x" title="Delete this terminal: the others keep their numbers" onclick={() => editor.apply((p) => deletePin(p, item.id, t))}>✕</button></td>
           </tr>
         {/each}
@@ -142,7 +183,7 @@
             e.preventDefault();
             drop(item.terminals.length);
           }}
-        ><td colspan="6"></td></tr>
+        ><td colspan={plantItem ? 7 : 6}></td></tr>
       </tbody>
     </table>
     <datalist id={`pts-${item.id}`}>{#each item.points ?? [] as p (p.name)}<option value={p.name}></option>{/each}</datalist>
@@ -204,6 +245,33 @@
     gap: 8px;
     align-items: center;
     margin-top: 6px;
+  }
+  .roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: center;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #556;
+  }
+  .roles label {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .roles .rl {
+    font-weight: 500;
+  }
+  .roles select.none {
+    color: #99a;
+    font-style: italic;
+  }
+  td.common {
+    text-align: center;
+  }
+  td.common input {
+    width: auto;
   }
   .says {
     flex: 1;

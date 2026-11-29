@@ -24,6 +24,8 @@ import {
   type PlantItem,
   type IoPoint,
   type PinInfo,
+  type PinRole,
+  POINT_ROLES,
   type Expectation,
   type Condition,
   type Asset,
@@ -43,7 +45,7 @@ import {
 import { canFlip, linkEndTurn, partName, usesSides, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
-import { cleanPoints, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin } from "./points";
+import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour } from "./wirecolours";
@@ -967,7 +969,8 @@ function cleanPins(pins: Record<string, PinInfo> | undefined, terminals: string[
     if (!p) continue;
     const id = p.id?.trim();
     const group = p.group?.trim();
-    if (id || group) out[t] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && p.port ? { port: true as const } : {}) };
+    if (id || group || p.common)
+      out[t] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && p.port ? { port: true as const } : {}), ...(p.common ? { common: true as const } : {}) };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -1138,6 +1141,8 @@ export function updatePoint(
     delay?: number;
     /** What it does on this job, printed along its wire under a module's terminals. */
     label?: string;
+    /** What each pin does (v0.6 E27), set by hand; an empty one clears it. */
+    roles?: Record<string, PinRole | "">;
   },
 ): void {
   const item = getPlant(project, plantId);
@@ -1152,7 +1157,26 @@ export function updatePoint(
       p.name = n;
     }
   }
-  if (patch.form) p.form = patch.form;
+  if (patch.form && patch.form !== p.form) {
+    // A new form keeps the roles it also has and clears the rest (v0.6 E27).
+    p.form = patch.form;
+    const tidy = tidyRoles(p);
+    if (tidy.roles) p.roles = tidy.roles;
+    else delete p.roles;
+  }
+  if (patch.roles !== undefined) {
+    // Each terminal's role, set by hand (v0.6 E27): the ones named change, an empty one clears.
+    const offered = POINT_ROLES[p.form];
+    const roles: Record<string, PinRole> = { ...(p.roles ?? {}) };
+    for (const [t, r] of Object.entries(patch.roles)) {
+      if (!p.pins.includes(t)) throw new OpError(`${point} has no terminal ${t}`);
+      if (!r) delete roles[t];
+      else if (!offered.some((o) => o.role === r)) throw new OpError(`${r} isn't a role ${/^[aeiou]/i.test(formLabel(p.form)) ? "an" : "a"} ${formLabel(p.form).toLowerCase()} has${offered.length ? `: ${offered.map((o) => o.label).join(", ")}` : ""}`);
+      else roles[t] = r;
+    }
+    if (Object.keys(roles).length) p.roles = roles;
+    else delete p.roles;
+  }
   if (patch.follows !== undefined) {
     const list = (patch.follows ?? []).filter((c) => c.ref).slice(0, 2);
     if (list.length) p.follows = list;
@@ -1175,7 +1199,7 @@ export function updatePin(
   project: Project,
   plantId: string,
   pin: string,
-  patch: { number?: string; id?: string; group?: string; point?: string },
+  patch: { number?: string; id?: string; group?: string; point?: string; common?: boolean },
 ): void {
   const item = getPlant(project, plantId);
   if (!item.terminals.includes(pin)) throw new OpError(`No terminal ${pin}`);
@@ -1189,11 +1213,14 @@ export function updatePin(
       key = n;
     }
   }
-  if (patch.id !== undefined || patch.group !== undefined) {
+  if (patch.id !== undefined || patch.group !== undefined || patch.common !== undefined) {
     const pins = { ...(item.pins ?? {}) };
     const cur = { ...(pins[key] ?? {}) };
     if (patch.id !== undefined) cur.id = patch.id;
     if (patch.group !== undefined) cur.group = patch.group;
+    // A plant common (v0.6 E14): the return of the device's points with none of their own.
+    if (patch.common === true) cur.common = true;
+    else if (patch.common === false) delete cur.common;
     pins[key] = cur;
     item.pins = pins;
   }
@@ -1252,6 +1279,10 @@ function renamePin(project: Project, item: PlantItem, from: string, to: string):
   item.terminals = item.terminals.map((t) => (t === from ? to : t));
   for (const p of item.points ?? []) {
     p.pins = p.pins.map((t) => (t === from ? to : t));
+    if (p.roles?.[from]) {
+      p.roles[to] = p.roles[from]!;
+      delete p.roles[from];
+    }
   }
   if (item.pins?.[from]) {
     item.pins[to] = item.pins[from]!;

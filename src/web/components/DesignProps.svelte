@@ -23,9 +23,9 @@
     type PlantDesign,
     type PointDesign,
   } from "../../core/design";
-  import { CONNECTS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, SIGNAL_SUGGESTIONS, type PointForm } from "../../core/model";
+  import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, SIGNAL_SUGGESTIONS, type PointForm } from "../../core/model";
   import { deletePlant, plantLabel, updatePlant } from "../../core/ops";
-  import { describeExpectation, isOutputForm, pointRef, printedPin, things } from "../../core/points";
+  import { describeExpectation, isOutputForm, pointRef, things } from "../../core/points";
   import { updatePoint } from "../../core/ops";
   import Conditions from "./Conditions.svelte";
   import type { Editor } from "../editor.svelte";
@@ -33,6 +33,7 @@
   import { confirmWiring, wiringOf } from "../../core/wiring";
   import { MAX_CONDITIONS, interlockStatus } from "../../core/interlocks";
   import ChannelSelect from "./ChannelSelect.svelte";
+  import PointTerminals from "./PointTerminals.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
   let { editor }: { editor: Editor } = $props();
@@ -76,8 +77,8 @@
     if (other) editor.apply((p) => addInterlockCondition(p, plant.id, id, { ref: other.ref, on: true }));
   }
 
-  /** What a form says in plain words, and the channel it needs (A69). */
-  const formHint = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.hint ?? "";
+  /** What a form is, what it does in Simulate and the channel it needs (v0.6 E25). */
+  const formOf = (f: PointForm) => POINT_FORMS.find((x) => x.value === f);
 
   const setPlant = (patch: PlantDesign) => plant && editor.apply((p) => setPlantDesign(p, plant.id, patch));
   const setPoint = (name: string, patch: PointDesign) => {
@@ -124,14 +125,22 @@
       <label>Form
         <select value={pt.form} onchange={(e) => setPoint(pt.name, { form: e.currentTarget.value as PointForm })} class:unset={pt.form === "none"}>
           {#if pt.form === "none"}<option value="none" disabled>Choose its form…</option>{/if}
-          {#each POINT_FORMS as f (f.value)}
-            {@const ft = pointType(f.value)}
-            <option value={f.value}>{f.label}: {f.hint.toLowerCase()}{ft ? ` (${ft})` : ""}</option>
+          {#each FORM_GROUPS as g (g.value)}
+            <optgroup label={g.label}>
+              {#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}
+                <option value={f.value}>{f.label}: {f.hint.charAt(0).toLowerCase() + f.hint.slice(1)}{f.side ? `  → ${f.side}` : ""}</option>
+              {/each}
+            </optgroup>
           {/each}
         </select>
       </label>
       {#if pt.form !== "none"}
-        <p class="hint formhint">{formHint(pt.form)}.{#if t} The controller {t === "DI" || t === "AI" ? "reads" : "drives"} it on a <TypeBadge type={t} />{/if}</p>
+        {@const fo = formOf(pt.form)}
+        <div class="hint formhint">
+          <div>{fo?.hint}.</div>
+          <div>In Simulate: {fo ? fo.simulate.charAt(0).toLowerCase() + fo.simulate.slice(1) : ""}.</div>
+          <div>Controller: {#if t}needs a <TypeBadge type={t} />, unless it goes to the panel only.{:else}needs no channel.{/if}</div>
+        </div>
       {:else}
         <p class="hint formhint unsetnote">No form yet: pick one, and the channel it needs follows.</p>
       {/if}
@@ -164,11 +173,7 @@
         {@const out = pt.form === "supply-out" || pt.form === "powered-out"}
         <p class="hint">What it {out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. <button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)}>Devices →</button></p>
       {/if}
-      <div class="section">Terminals</div>
-      <div class="line terms">
-        <span>{pt.pins.length ? pt.pins.map((x) => printedPin(x, pt.name)).join("  ") : "None yet"}</span>
-        <button onclick={() => editor.openTerminals(plant.id)} title="Where a terminal is given to a point">Terminals…</button>
-      </div>
+      <PointTerminals {editor} item={plant} point={pt} />
       {#if isOutputForm(pt.form)}
         <div class="section">In Simulate</div>
         <label class="tick"><input type="radio" checked={!pt.follows?.length} onchange={() => simPoint(pt.name, { follows: null })} /> Clicked</label>
@@ -524,17 +529,13 @@
   .formhint {
     margin: -4px 0 0;
     display: flex;
-    gap: 4px;
-    align-items: center;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 1px;
   }
+
   .unsetnote,
   select.unset {
     color: #b00;
-  }
-  .terms span {
-    font-size: 13px;
-    flex: 1;
   }
   .actions.end {
     border-top: 1px solid #eef0f2;

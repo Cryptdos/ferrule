@@ -13,7 +13,7 @@
   import DesignProps from "./DesignProps.svelte";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
-  import { printedPin } from "../../core/points";
+  import { formLabel, printedPin } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
@@ -182,12 +182,12 @@
         {#each mods as m (m.id)}
           {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
           {#if !chans.length}
-            <!-- A module with no channels lists its points: supply in, a serial port. -->
+            <!-- A module with no channels lists its points: a power input, a serial port. -->
             <div class="mod">
               <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{(m.points ?? []).length} point{(m.points ?? []).length === 1 ? "" : "s"}</span></div>
               {#each m.points ?? [] as q (q.name)}
                 <div class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [m.id], point: q.name })} onkeydown={() => {}}>
-                  <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : q.form.replace("-", " ")}{q.pins.length ? ` · ${q.pins.map((t) => printedPin(t, q.name)).join(" ")}` : ""}</span>
+                  <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => printedPin(t, q.name)).join(" ")}` : ""}</span>
                 </div>
               {:else}
                 <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Properties groups them.` : "No terminals yet: Terminals… in its Properties."}</p>

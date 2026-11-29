@@ -58,7 +58,7 @@
   <div class="scroll">
     <table>
       <thead>
-        <tr><th>Tag</th><th>Description</th><th>By</th><th>Point</th><th>Form</th><th>Signal</th><th>Type</th><th>Channel</th></tr>
+        <tr><th>Tag</th><th>Description</th><th>By</th><th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th></tr>
       </thead>
       <tbody>
         {#each groups as g (g.panel ? "\u0000panel" : g.name)}
@@ -94,7 +94,7 @@
                   <td class:ptpick={pointPicked}>{#if pt?.form === "none"}<span class="new" title="No form yet: pick one in Properties">●</span>{/if}{pt?.name ?? ""}{#if pt && !pt.pins.length && pt.form !== "none"}<span class="nopins" title="No terminals yet: they come when the plant is specified or drawn">○</span>{/if}</td>
                   <td class="dim" class:ptpick={pointPicked}>{pt ? (pt.form === "none" ? "–" : formLabel(pt.form)) : ""}</td>
                   <td class="dim" class:ptpick={pointPicked}>{pt?.signal ?? ""}</td>
-                  <td class:ptpick={pointPicked}>{#if t}<TypeBadge type={t} />{/if}</td>
+                  <td class:ptpick={pointPicked} title={t ? `The controller's side: it needs a ${t}` : ""}>{#if t}<span class="side">→</span> <TypeBadge type={t} />{/if}</td>
                   <td class:ptpick={pointPicked}>
                     {#if pt && t}
                       {#if goesTo(pt) === "panel"}<span class="dim">panel only</span>
@@ -115,6 +115,10 @@
 </div>
 
 <style>
+  .side {
+    color: #1e4a8a;
+    font-size: 12px;
+  }
   .dtable {
     display: flex;
     flex-direction: column;

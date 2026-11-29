@@ -13,7 +13,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -394,6 +394,12 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(isObj(p.channel) && text(p.channel.module) && text(p.channel.point) ? { channel: { module: text(p.channel.module), point: text(p.channel.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
       };
+      // What each pin does (v0.6 E27), as the form offers.
+      if (isObj(p.roles)) {
+        const offered = new Set<string>(POINT_ROLES[q.form].map((r) => r.role));
+        const roles = Object.fromEntries(Object.entries(p.roles).filter(([t, r]) => q.pins.includes(t) && typeof r === "string" && offered.has(r))) as Record<string, PinRole>;
+        if (Object.keys(roles).length) q.roles = roles;
+      }
       return q;
     })
     // A point may have no pins yet (design-v0.4 §2); names are unique on a device.
@@ -405,7 +411,8 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
       if (!isObj(v)) continue;
       const id = strOr(v.id);
       const group = strOr(v.group);
-      if (id || group) m[k] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && v.port === true ? { port: true as const } : {}) };
+      if (id || group || v.common === true)
+        m[k] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && v.port === true ? { port: true as const } : {}), ...(v.common === true ? { common: true as const } : {}) };
     }
     if (Object.keys(m).length) out.pins = m;
   }

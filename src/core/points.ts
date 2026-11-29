@@ -8,10 +8,12 @@ import {
   INPUT_FORMS,
   OUTPUT_FORMS,
   POINT_FORMS,
+  POINT_ROLES,
   type Condition,
   type Expectation,
   type IoPoint,
   type PinInfo,
+  type PinRole,
   type PlantItem,
   type PointForm,
   type Project,
@@ -59,24 +61,68 @@ export function guessForm(name: string, pins: string[]): PointForm {
   return "contact";
 }
 
-/**
- * A contact point's common, NO and NC pins: by name (C, COM, NO, NC; the
- * pin's id where it has one, else its number), else in order C, NO, NC.
- */
-export function contactPins(p: IoPoint, pinInfo?: Record<string, PinInfo>): { c?: string; no?: string; nc?: string } {
-  const nameOf = (t: string) => (pinInfo?.[t]?.id ? pinInfo[t]!.id!.toUpperCase() : bare(t));
-  const find = (...names: string[]) => p.pins.find((t) => names.includes(nameOf(t)));
-  const c = find("C", "COM");
-  const no = find("NO");
-  const nc = find("NC");
-  if (c || no || nc) return { c: c ?? p.pins.find((t) => t !== no && t !== nc), no, nc };
-  // Two unnamed pins: a volt-free NO pair. Three: C, NO, NC.
-  return { c: p.pins[0], no: p.pins[1], nc: p.pins[2] };
+/** The pin of a point with a role, if any (v0.6 E27): roles are set by hand, never guessed. */
+export function pinWithRole(p: IoPoint, ...roles: PinRole[]): string | undefined {
+  return p.pins.find((t) => roles.includes(p.roles?.[t] as PinRole));
 }
 
-/** An input's or powered output's signal and common pins (the first two). */
-export function signalPins(p: IoPoint): { sig?: string; com?: string } {
-  return { sig: p.pins[0], com: p.pins[1] };
+/** A volt-free contact's Common, Normally open and Normally closed pins, by their roles (v0.6 E27). */
+export function contactPins(p: IoPoint): { c?: string; no?: string; nc?: string } {
+  return { c: pinWithRole(p, "common"), no: pinWithRole(p, "no"), nc: pinWithRole(p, "nc") };
+}
+
+/**
+ * A point's signal and its return, by their roles (v0.6 E27): Signal (a dry
+ * input's Input) against Return (its Common); power, Line against Neutral or
+ * +V against 0V. No return pin: `ret` is unset, and the device's plant common
+ * stands in (E14) where the form allows.
+ */
+export function signalPins(p: IoPoint): { sig?: string; ret?: string } {
+  if (p.form === "dry-in") return { sig: pinWithRole(p, "input"), ret: pinWithRole(p, "common") };
+  if (p.form === "supply-in" || p.form === "supply-out") {
+    const line = pinWithRole(p, "line");
+    return line ? { sig: line, ret: pinWithRole(p, "neutral") } : { sig: pinWithRole(p, "+v"), ret: pinWithRole(p, "0v") };
+  }
+  return { sig: pinWithRole(p, "signal"), ret: pinWithRole(p, "return") };
+}
+
+/** A device's plant commons (v0.6 E14): the terminals ticked as one return for its points with none of their own. */
+export function plantCommons(item: PlantItem): string[] {
+  return (item.terminals ?? []).filter((t) => item.pins?.[t]?.common);
+}
+
+/** The pins of a point that carry it, filled in Simulate while it's on (v0.6 E27): those with a role, Earth aside. */
+export function carryingPins(p: IoPoint): string[] {
+  return p.pins.filter((t) => p.roles?.[t] && p.roles[t] !== "earth");
+}
+
+/**
+ * What a point is missing to simulate, said under its terminals in its
+ * Properties (v0.6 E27): a terminal with no role, or no Signal, Line or +V,
+ * or a contact without Common and one of NO or NC. Not in Check.
+ */
+export function roleProblems(item: PlantItem, p: IoPoint): string[] {
+  if (p.form === "comms" || p.form === "none") return [];
+  const out: string[] = [];
+  const offered = new Set(POINT_ROLES[p.form].map((r) => r.role));
+  for (const t of p.pins) {
+    const r = p.roles?.[t];
+    const name = item.pins?.[t]?.id || printedPin(t, p.name);
+    if (!r) out.push(`${name} has no role: it does nothing in Simulate`);
+    else if (!offered.has(r)) out.push(`${name} has a role a ${formLabel(p.form).toLowerCase()} doesn't have: it does nothing in Simulate`);
+  }
+  if (p.form === "contact") {
+    const c = contactPins(p);
+    if (!c.c || !(c.no || c.nc)) out.push("It needs a Common, and a Normally open or a Normally closed, to simulate");
+  } else {
+    const { sig, ret } = signalPins(p);
+    const what = p.form === "dry-in" ? "an Input" : p.form === "supply-in" || p.form === "supply-out" ? "a Line or a +V" : "a Signal";
+    if (!sig) out.push(`It needs ${what} to simulate`);
+    else if (!ret && (p.form === "dry-in" || p.form === "supply-in" || p.form === "supply-out")) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
+    // A module's channels return on its linked commons, as they always have: no plant common is asked of it.
+    else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
+  }
+  return out;
 }
 
 /**
@@ -140,6 +186,21 @@ export function mergePoints(before: IoPoint[], after: IoPoint[]): IoPoint[] {
 }
 
 /**
+ * A point's roles kept to its own pins and to the roles its form offers
+ * (v0.6 E27): changing its form keeps the roles the new form also has and
+ * clears the rest, to be set again.
+ */
+export function tidyRoles(p: IoPoint): IoPoint {
+  if (!p.roles) return p;
+  const offered = new Set(POINT_ROLES[p.form].map((r) => r.role));
+  const roles = Object.fromEntries(Object.entries(p.roles).filter(([t, r]) => p.pins.includes(t) && offered.has(r)));
+  const out = { ...p };
+  if (Object.keys(roles).length) out.roles = roles;
+  else delete out.roles;
+  return out;
+}
+
+/**
  * Points that only mention pins the device has, named once each. A point
  * made with no pins (in Design, design-v0.4 §2) is kept; one whose pins
  * have all gone from the device goes with them.
@@ -154,7 +215,7 @@ export function cleanPoints(points: IoPoint[], terminals: string[]): IoPoint[] {
     const pins = [...new Set(p.pins)].filter((t) => have.has(t));
     if (!name || seen.has(name) || (p.pins.length && !pins.length)) continue;
     seen.add(name);
-    const q: IoPoint = { ...p, name, pins };
+    const q: IoPoint = tidyRoles({ ...p, name, pins });
     if (q.label !== undefined) {
       const l = q.label.trim();
       if (l) q.label = l;

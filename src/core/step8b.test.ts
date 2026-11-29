@@ -15,7 +15,7 @@ import { compile, initialState, judge, toggle } from "./sim";
 import { localGeometry, moduleViewLayout } from "./symbols";
 import { elementTexts } from "./tags";
 import { saveSheetTemplate } from "./templates";
-import { controlBusbars } from "./testing";
+import { controlBusbars, rolesAsGuessed } from "./testing";
 import { parseProject } from "./validate";
 
 const roundTrip = (p: Project) => parseProject(JSON.parse(JSON.stringify(p)));
@@ -151,7 +151,7 @@ describe("controllers and modules", () => {
     setExpectation(p, { kind: "should", point: pointRef(di.id, "DI1"), when: [{ ref: k.id, on: true }] });
     const e = p.expectations[0]!;
     expect(describeExpectation(p, e)).toBe(`A1-31:DI1 should be on when ${k.tag} energised`);
-    const cc = compile(p);
+    const cc = compile(rolesAsGuessed(p));
     let s = initialState(cc);
     expect(judge(cc, s, e)).toBe("ok");
     s = toggle(cc, s, sw.id);
@@ -283,7 +283,7 @@ describe("8b2: controller map, schedules, GA, library models, checks", () => {
     expect(do5.point).toBe("DO5 (2-10)");
     expect(do5.wiredTo).toBe("via link 2-10 → 1-41");
     const plant = plantPointsSchedule(p);
-    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", form: "Contact", pins: "C, NO", wiredTo: "A1-23:DI1" }]);
+    expect(plant).toEqual([{ device: "SF-1-23", description: "Supply fan", point: "Running", form: "Volt-free contact", pins: "C, NO", wiredTo: "A1-23:DI1" }]);
   });
 
   test("on the GA a controller is one item: its modules side by side on a rail, sized by type or model", () => {

@@ -7,7 +7,7 @@ import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
-import { contactPins, isAnalogueForm, isInputForm, missingRefs, describeExpectation, things } from "./points";
+import { contactPins, isAnalogueForm, isInputForm, missingRefs, describeExpectation, signalPins, things } from "./points";
 import type { Element, Page, Project } from "./model";
 import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
@@ -354,7 +354,7 @@ export function pointChecks(project: Project): Finding[] {
       }
       // Signal pins only: commons are often shared (an analogue 0 V with a DI common) and that's fine.
       if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "none") continue;
-      const signals = pt.form === "contact" ? [contactPins(pt, item.pins).no, contactPins(pt, item.pins).nc].filter((x): x is string => !!x) : pt.pins.slice(0, 1);
+      const signals = pt.form === "contact" ? [contactPins(pt).no, contactPins(pt).nc].filter((x): x is string => !!x) : [signalPins(pt).sig].filter((x): x is string => !!x);
       for (const t of signals) {
         if (!pinWired(item.id, t)) continue;
         const r = find(pinNode(item.id, t));
