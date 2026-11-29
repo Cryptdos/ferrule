@@ -21,8 +21,12 @@ export function cellHalfFor(numbers: string[], earth: boolean[] = []): number {
   return Math.max(BLOCK_HALF, Math.ceil(longest + 0.4) / 2);
 }
 
-/** Terminals in the block are at least this far apart: a cell is a column wide, so each has its own (v0.3 §2). */
-export const CELL_PITCH = 2;
+/**
+ * Terminals in the block are at least this far apart: 3 units, as poles are,
+ * so there's a unit between cells and a part wires straight down (v0.6 E1). A
+ * cell is still a column wide, so each has its own column (v0.3 §2).
+ */
+export const CELL_PITCH = 3;
 
 /**
  * Terminals in the block at least a column apart (v0.3 §2): one closer than

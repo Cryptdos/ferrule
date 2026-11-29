@@ -572,9 +572,9 @@ describe("step 7b: terminal groups on any side (T15)", () => {
       const edge = side === "bottom" ? g.body.y + g.body.h : side === "left" ? g.body.x : g.body.x + g.body.w;
       for (const t of g.terminals) expect(side === "bottom" ? t.at[1] : t.at[0]).toBe(edge);
       if (side !== "bottom") {
-        // Stacked 2 apart down the side, numbers reading across.
+        // Stacked 3 apart down the side (v0.6 E1), numbers reading across.
         const ys = g.terminals.map((t) => t.at[1]);
-        expect(ys[1]! - ys[0]!).toBe(2);
+        expect(ys[1]! - ys[0]!).toBe(3);
         expect(g.body.h).toBeGreaterThanOrEqual(ys[ys.length - 1]! - ys[0]!);
         expect(g.prims.some((x) => x.t === "text" && x.role === "term" && !x.vertical)).toBe(true);
       }

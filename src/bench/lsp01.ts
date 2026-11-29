@@ -39,6 +39,7 @@ import {
 import { renumber } from "../core/renumber";
 import { ENCL, fitScale, gaCandidates, gaFrame, gaToSheet, type GaCandidate } from "../core/ga";
 import { routePage } from "../core/routing";
+import { terminalPoint } from "../core/symbols";
 import { saveSheetTemplate, stampTemplate } from "../core/templates";
 import { flipElements, placePlantView, setExpectation } from "../core/ops";
 import { pointRef } from "../core/points";
@@ -274,7 +275,7 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   w(tap(cct, 48), [hHealthy, "+V"]);
   w([hHealthy, "-V"], tap(ov, 48));
   const faView = placePlantView(p, page.id, FA.id, [56, 76]);
-  const xFa = [56, 58].map((x) => add("terminal", x, 70));
+  const xFa = [56, 59].map((x) => add("terminal", x, 70));
   const fr = add("coil", 70, 58, { label: "FIRE ALARM\nRELAY" });
   w(tap(cct, 56), [xFa[0]!, "1"]);
   w([xFa[0]!, "2"], [faView, "1"]);
@@ -348,7 +349,8 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   const rr2 = runRelay(55, tag(SF2.id));
   // Volt-free running signals to the fire alarm system, below the enable loops.
   const fam = placePlantView(p, page.id, FAM_SF.id, [31, 74]);
-  const xm = [31, 33, 35, 37].map((x) => add("terminal", x, 70));
+  // Straight down onto the view's terminals, 3 apart (v0.6 E1).
+  const xm = ["1", "2", "3", "4"].map((t) => add("terminal", terminalPoint(fam, t)![0], 70));
   xm.forEach((t, i) => w([t, "2"], [fam, String(i + 1)]));
   const monitor = (x: number, rr: Element, xa: Element, xb: Element) => {
     const k = add("contact", x, 56);
@@ -362,7 +364,7 @@ export function buildLsp01(avoid: Avoid | null): Lsp01 {
   const proving = (x: number, er: Element, dps: string, fanTag: string) => {
     const k1 = add("contact", x, 13);
     const xa = add("terminal", x, 70);
-    const xb = add("terminal", x + 2, 70);
+    const xb = add("terminal", x + 3, 70);
     const view = placePlantView(p, page.id, dps, [x, 74]);
     const pr = add("coil", x + 7, 56, { label: `${fanTag}\nPROVEN` });
     w(tap(c, x), [k1, "13"]);
