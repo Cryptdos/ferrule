@@ -41,7 +41,7 @@
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
   import { benchOf, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, type Geometry } from "../../core/symbols";
-  import { isInputForm, parsePointRef, pointRef } from "../../core/points";
+  import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import {
     GA_ORIGIN,
     CAPTION_MM,
@@ -1125,6 +1125,7 @@
         const p = item.points?.find((x) => x.pins.includes(t.name));
         if (!p) continue;
         const ref = pointRef(item.id, p.name);
+        const carries = carryingPins(p).includes(t.name);
         // The box runs inwards from the terminal, against the way its wire leaves.
         const inward: Vec = t.dir === "up" ? [0, 1] : t.dir === "down" ? [0, -1] : t.dir === "left" ? [1, 0] : [-1, 0];
         const cx = el.pos[0] + t.at[0] + (inward[0] * termH) / 2;
@@ -1137,8 +1138,9 @@
           y: cy - h / 2,
           w,
           h,
-          on: sim.isOn(ref),
-          colour: isInputForm(p.form) ? sim.inputColour(ref, exps, judged) : null,
+          // Only the terminals that carry the point fill (v0.6 E27): one with no role, or Earth, does nothing.
+          on: carries && sim.isOn(ref),
+          colour: carries && isInputForm(p.form) ? sim.inputColour(ref, exps, judged) : null,
           clicked: sim.isInput(ref),
         });
       }

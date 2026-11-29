@@ -9,6 +9,7 @@ import { moduleType } from "./modules";
 import { clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
+import { tidyRoles } from "./points";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -403,6 +404,10 @@ export function updateDesignPoint(project: Project, plantId: string, name: strin
   }
   if (patch.form !== undefined) {
     p.form = patch.form;
+    // The roles the new form also has stay; the rest are cleared, to be set again (v0.6 E27).
+    const kept = tidyRoles(p);
+    if (kept.roles) p.roles = kept.roles;
+    else delete p.roles;
     // A point that can't be on or off (analogue, comms) can't be interlocked.
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
   }

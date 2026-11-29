@@ -163,3 +163,19 @@ Judgement calls made while building, each with its step and PR.
 - **E29: a template carries the supplies it uses whole,** every conductor, so one stamped into a project without them adds the supply as it was. Into a project with a supply of the same name, each conductor maps to the conductor of the same role.
 - **E29: the LSP-01 fixture's Incoming supply now picks the 400 V Mains,** so Check notes that its loads don't say what they take (CK-16, info), as any project whose supply says what it gives.
 - **E29: the window's key in the tiles stays `distribution`** inside, so a layout saved before still docks it; its name everywhere it shows is *Supplies*.
+
+### Step 5, first PR (PR 157): E25, E27, E14
+
+- **Step 5 is split:** the points (E25, E27, E14) in this PR, E24's channels next, then E41, E15 and E16.
+- **E25: a form's few words follow the picture** (*It switches; no voltage of its own*) where the entry gives none, and a list item reads *Name: what it is → DI*, as a native list can't hold the picture's columns. Two hints lose a colon so the line doesn't carry two: *It puts out a varying signal, 0–10 V or 4–20 mA*; *RS485, Modbus, BACnet and the like*.
+- **E25: Design's table shows the side as an arrow before its type badge** (*→ DI*) in the *Type* column, rather than a second column beside *Form* saying the same.
+- **E25: every list of forms is grouped,** the Controller's and Generate's too, not only Design's.
+- **E27: a module's point is set up the same way:** a channel or a module's other point shows its terminals' roles in the Controller's Properties, with the reference, from the same section as a plant's point (`PointTerminals.svelte`).
+- **E27: a terminal reads as its number, then the maker's id** (`3 · 11`), as the picture has it; with no id, its number alone.
+- **E27: Generate starts from the first channel's roles** as it starts from its ids and form, so a module regenerated keeps what was set by hand; a new module's default pattern has none. A point that keeps its name takes the pattern's roles, its old ones being for the old terminals.
+- **E27: the reference's *All forms…* shows in the same place,** its *×* going back to the form's own; the picture draws it as a box beside Properties.
+- **E27: Claude's tools refuse a role the form hasn't** or a terminal the point hasn't, as Properties offers only those.
+- **E27: the file format moves to 22,** though the fields are new and optional: an older build opening a file would drop its roles and plant commons on saving.
+- **E14: a module isn't told it has no plant common:** its channels return on its linked commons, as they did, so a one-terminal output on a module is measured as before.
+- **E14: the *Plant common* tick is a column of the Terminals window on plant,** not on a module, which has *Commons linked inside*.
+- **E14: a point with no Return shows its return under its terminals** (*Return: COM, the plant common*), as the picture does.

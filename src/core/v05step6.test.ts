@@ -11,7 +11,7 @@ import { displayTag, elementTexts } from "./tags";
 import { localGeometry, requireSymbol } from "./symbols";
 import { UNIT_MM } from "./geometry";
 import { blockWays } from "./wires";
-import { controlBusbars, conductor } from "./testing";
+import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 
 const sheet = () => {
   const p = newProject("t");
@@ -226,7 +226,7 @@ describe("step 6c: a supply is joined only by its wires (A57)", () => {
     connect(p, pg, [r24.id, "86"], [h.id, "+V"]);
     connect(p, pg, [h.id, "-V"], [r0.id, "86"]);
     expect(requireSymbol("supply").params.some((x) => x.key.startsWith("dist"))).toBe(false);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     expect(c.supplies.find((x) => x.el === pointRef(psu.id, "Output"))?.dist).toBe(V24.id);
     let s = initialState(c);
     expect(s.lamps[h.id]).toBe(true);

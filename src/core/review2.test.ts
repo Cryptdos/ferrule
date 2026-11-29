@@ -1,5 +1,5 @@
 /** Second review: rails across sheets, plant tags, renumber preview, link arrows, field wires, parts. */
-import { controlBusbars, conductor } from "./testing";
+import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 import { netJoins } from "./conductors";
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
@@ -166,7 +166,7 @@ describe("simulation: supplies", () => {
     const k = addElement(p, pg, "coil", [60, 50]);
     connect(p, pg, [t.id, "S1"], [k.id, "A1"]);
     connect(p, pg, [k.id, "A2"], [t.id, "S2"]);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect(s.lamps[h.id]).toBe(true);
     expect(s.energised[t.id]).toBe(true);
@@ -197,7 +197,7 @@ describe("simulation: plant points", () => {
     connect(p, pg, [v.id, "NC"], [stop.id, "+V"]);
     connect(p, pg, [run.id, "-V"], [ov.id, "20"]);
     connect(p, pg, [stop.id, "-V"], [ov.id, "40"]);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect([s.lamps[run.id], s.lamps[stop.id]]).toEqual([false, true]);
     s = toggle(c, s, plantInputId(item.id, "R1"));
@@ -222,7 +222,7 @@ describe("simulation: plant points", () => {
     const enable = { ref: plantInputId(item.id, "ENABLE"), on: true };
     updatePoint(p, item.id, "RUNNING", { follows: [enable], delay: 3 });
     updatePoint(p, item.id, "FAULT", { follows: [{ ...enable, on: false }] });
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     let s = initialState(c);
     expect([s.lamps[run.id], s.lamps[fault.id]]).toEqual([false, true]);
     s = toggle(c, s, sw.id);
@@ -244,7 +244,7 @@ describe("simulation: push buttons", () => {
     connect(p, pg, [cct.id, "20"], [b.id, "13"]);
     connect(p, pg, [b.id, "14"], [h.id, "+V"]);
     connect(p, pg, [h.id, "-V"], [ov.id, "20"]);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     let s = hold(c, initialState(c), b.id, true);
     expect(s.lamps[h.id]).toBe(true);
     expect(operatedNow(c, s)[b.id]).toBe(true);

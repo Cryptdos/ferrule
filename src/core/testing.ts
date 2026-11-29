@@ -3,7 +3,7 @@
  * distribution, as most simulation tests need. With no Incoming supply drawn
  * they're the supply and return.
  */
-import type { Distribution, Element, Project } from "./model";
+import type { Distribution, Element, PinRole, Project } from "./model";
 import { addElement, addSupply, conductorsOf, updateDistribution } from "./ops";
 
 /** A 24 V DC Controls supply, its +V named CCT and its 0V 0V, made once. */
@@ -31,4 +31,40 @@ export function conductor(project: Project, name: string, kind: "line" | "neutra
   const d = conductorsOf(project, s.id).find((x) => x.role === kind)!;
   updateDistribution(project, d.id, { name, ...(opts.colour ? { colour: opts.colour } : {}) });
   return d;
+}
+
+/**
+ * For tests written before v0.6 E27: give each point with no roles the roles
+ * the simulator used to guess from its pins (C, COM, NO, NC by name, else in
+ * order). In Ferrule itself roles are set by hand and nothing is guessed;
+ * this only spares the older tests from setting each one.
+ */
+export function rolesAsGuessed(project: Project): Project {
+  for (const item of project.plant) {
+    for (const q of item.points ?? []) {
+      if (q.roles || !q.pins.length) continue;
+      const name = (t: string) => (item.pins?.[t]?.id ?? t.split(".").pop()!).toUpperCase();
+      const byName = (...n: string[]) => q.pins.find((t) => n.includes(name(t)));
+      const roles: Record<string, PinRole> = {};
+      if (q.form === "contact") {
+        const c = byName("C", "COM");
+        const no = byName("NO");
+        const nc = byName("NC");
+        if (c || no || nc) {
+          const cc = c ?? q.pins.find((t) => t !== no && t !== nc);
+          if (cc) roles[cc] = "common";
+          if (no) roles[no] = "no";
+          if (nc) roles[nc] = "nc";
+        } else {
+          (["common", "no", "nc"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
+        }
+      } else if (q.form === "dry-in") (["input", "common"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
+      else if (q.form === "supply-in" || q.form === "supply-out") {
+        const dc = q.pins.some((t) => /^\+|^-|0V|\+V/.test(name(t)));
+        (dc ? (["+v", "0v"] as PinRole[]) : (["line", "neutral"] as PinRole[])).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
+      } else if (q.form !== "comms" && q.form !== "none") (["signal", "return"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
+      if (Object.keys(roles).length) q.roles = roles;
+    }
+  }
+  return project;
 }

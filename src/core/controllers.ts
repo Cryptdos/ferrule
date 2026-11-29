@@ -4,7 +4,7 @@
  * `module` set, so it's tagged by where its first view is (A3-23), wired,
  * scheduled and simulated like plant.
  */
-import type { Controller, ModuleInfo, ModuleType, PlantItem, Project } from "./model";
+import type { Controller, IoPoint, ModuleInfo, ModuleType, PlantItem, Project } from "./model";
 import { clone, newId } from "./model";
 import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, setDevices, syncPlantViews, useLibraryDevice } from "./ops";
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
@@ -139,7 +139,12 @@ export function generateModule(project: Project, plantId: string, pattern: Modul
   const before = item.points ?? [];
   const points = g.points.map((p) => {
     const old = before.find((b) => b.name === p.name);
-    return old ? { ...old, pins: p.pins, form: old.form } : p;
+    if (!old) return p;
+    // The pattern's roles go to every channel it makes (v0.6 E27); the old ones were for the old pins.
+    const kept: IoPoint = { ...old, pins: p.pins, form: old.form };
+    if (p.roles) kept.roles = p.roles;
+    else delete kept.roles;
+    return kept;
   });
   // Views that showed every pin go on showing every pin.
   for (const page of project.pages) {
@@ -214,7 +219,8 @@ export function moduleTemplate(item: PlantItem): ModuleTemplate {
     ...(m.channels ? { channels: m.channels } : {}),
     terminals: [...item.terminals],
     ...(item.pins ? { pins: clone(item.pins) } : {}),
-    ...(item.points?.length ? { points: item.points.map((p) => ({ name: p.name, form: p.form, pins: [...p.pins] })) } : {}),
+    // Roles go with the points (v0.6 E27): set by hand once, they're the model's.
+    ...(item.points?.length ? { points: item.points.map((p) => ({ name: p.name, form: p.form, pins: [...p.pins], ...(p.roles ? { roles: { ...p.roles } } : {}) })) } : {}),
   };
 }
 

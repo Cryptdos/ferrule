@@ -1,0 +1,322 @@
+/** v0.6 step 5: points and Design (design-v0.6.md §4). E25 the forms' names, E27 terminal roles, E14 plant commons. */
+import { describe, expect, test } from "bun:test";
+import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
+import { addElement, addPlant, connect, placePlantView, updatePin, updatePoint } from "./ops";
+import { pointType, updateDesignPoint } from "./design";
+import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointRef, roleProblems, signalPins } from "./points";
+import { compile, initialState, toggle } from "./sim";
+import { controlBusbars } from "./testing";
+import { parseDesignTemplate, parseProject } from "./validate";
+import { addController, addModule, generateModule, moduleTemplate } from "./controllers";
+import { parseModuleTemplate } from "./devices";
+import { generatePins } from "./modules";
+
+const sheet = () => {
+  const p = newProject("t");
+  return { p, pg: p.pages[0]!.id };
+};
+const roundTrip = (p: ReturnType<typeof newProject>) => parseProject(JSON.parse(JSON.stringify(p)));
+
+describe("v0.6 step 5: E25, the forms' names", () => {
+  test("named from the standards, grouped from the plant's side, with the controller's side beside each", () => {
+    expect(POINT_FORMS.map((f) => [f.value, f.label])).toEqual([
+      ["contact", "Volt-free contact"],
+      ["powered-out", "Digital output (voltage)"],
+      ["analogue-out", "Analogue output"],
+      ["dry-in", "Dry input"],
+      ["powered-in", "Digital input (voltage)"],
+      ["analogue-in", "Analogue input"],
+      ["supply-in", "Power input"],
+      ["supply-out", "Power output"],
+      ["comms", "Comms"],
+    ]);
+    expect(FORM_GROUPS.map((g) => [g.label, POINT_FORMS.filter((f) => f.group === g.value).map((f) => f.value)])).toEqual([
+      ["From the plant", ["contact", "powered-out", "analogue-out"]],
+      ["To the plant", ["dry-in", "powered-in", "analogue-in"]],
+      ["Power", ["supply-in", "supply-out"]],
+      ["Other", ["comms"]],
+    ]);
+    // The side shown is the channel it needs: none for power and comms.
+    for (const f of POINT_FORMS) expect(f.side).toBe(pointType(f.value));
+    for (const f of POINT_FORMS) expect(f.hint.length && f.simulate.length).toBeTruthy();
+  });
+});
+
+describe("v0.6 step 5: E27, each terminal's role is set by hand", () => {
+  test("the roles each form offers", () => {
+    const roles = (f: PointForm) => POINT_ROLES[f].map((r) => r.label);
+    expect(roles("contact")).toEqual(["Common", "Normally open", "Normally closed"]);
+    expect(roles("dry-in")).toEqual(["Input", "Common"]);
+    expect(roles("powered-out")).toEqual(["Signal", "Return"]);
+    expect(roles("powered-in")).toEqual(["Signal", "Return"]);
+    expect(roles("analogue-in")).toEqual(["Signal", "Return", "Supply"]);
+    expect(roles("analogue-out")).toEqual(["Signal", "Return", "Supply"]);
+    expect(roles("supply-in")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
+    expect(roles("supply-out")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
+    expect(roles("comms")).toEqual([]);
+    expect(ROLE_NOTES).toHaveLength(4);
+  });
+
+  /** A device with a contact on 11, 12, 14, wired from the control supply to a coil on each of 12 and 14. */
+  function pump(roles?: IoPoint["roles"]) {
+    const { p, pg } = sheet();
+    const { cct, ov } = controlBusbars(p, pg);
+    const item = addPlant(p, "", "Condense pump", ["11", "12", "14"], { prefix: "U", points: [{ name: "Safety", form: "contact", pins: ["11", "12", "14"], ...(roles ? { roles } : {}) }] });
+    const v = placePlantView(p, pg, item.id, [60, 90]);
+    const k12 = addElement(p, pg, "coil", [20, 50]);
+    const k14 = addElement(p, pg, "coil", [100, 50]);
+    connect(p, pg, [cct.id, "60"], [v.id, "11"]);
+    connect(p, pg, [v.id, "12"], [k12.id, "A1"]);
+    connect(p, pg, [v.id, "14"], [k14.id, "A1"]);
+    connect(p, pg, [k12.id, "A2"], [ov.id, "20"]);
+    connect(p, pg, [k14.id, "A2"], [ov.id, "100"]);
+    return { p, item, k12, k14, ref: pointRef(item.id, "Safety") };
+  }
+
+  test("a normally closed contact on 11 and 12, as makers label them: closed at rest", () => {
+    const { p, item, k12, k14, ref } = pump({ "11": "common", "12": "nc" });
+    expect(roleProblems(item, item.points![0]!)).toEqual(["14 has no role: it does nothing in Simulate"]);
+    const c = compile(p);
+    let s = initialState(c);
+    expect([s.energised[k12.id], s.energised[k14.id]]).toEqual([true, false]);
+    s = toggle(c, s, ref);
+    expect([s.energised[k12.id], s.energised[k14.id]]).toEqual([false, false]);
+  });
+
+  test("a changeover on 11, 12, 14: on, 11–14 closes and 11–12 opens", () => {
+    const { p, item, k12, k14, ref } = pump({ "11": "common", "12": "nc", "14": "no" });
+    expect(roleProblems(item, item.points![0]!)).toEqual([]);
+    const c = compile(p);
+    let s = initialState(c);
+    expect([s.energised[k12.id], s.energised[k14.id]]).toEqual([true, false]);
+    s = toggle(c, s, ref);
+    expect([s.energised[k12.id], s.energised[k14.id]]).toEqual([false, true]);
+  });
+
+  test("nothing set up, nothing simulated: no roles, whatever the terminals are called", () => {
+    const { p, item, k12, k14, ref } = pump();
+    // Printed C, NC and NO: the simulator no longer reads them.
+    updatePin(p, item.id, "11", { id: "C" });
+    updatePin(p, item.id, "12", { id: "NC" });
+    updatePin(p, item.id, "14", { id: "NO" });
+    expect(contactPins(item.points![0]!)).toEqual({ c: undefined, no: undefined, nc: undefined });
+    expect(roleProblems(item, item.points![0]!)).toEqual([
+      "C has no role: it does nothing in Simulate",
+      "NC has no role: it does nothing in Simulate",
+      "NO has no role: it does nothing in Simulate",
+      "It needs a Common, and a Normally open or a Normally closed, to simulate",
+    ]);
+    const c = compile(p);
+    let s = initialState(c);
+    s = toggle(c, s, ref);
+    expect([s.energised[k12.id], s.energised[k14.id]]).toEqual([false, false]);
+  });
+
+  test("only the terminals that carry a point fill: one with no role, or Earth, doesn't", () => {
+    const pcb: IoPoint = { name: "Signal", form: "powered-out", pins: ["CTRL", "+10V"], roles: { CTRL: "signal" } };
+    expect(carryingPins(pcb)).toEqual(["CTRL"]);
+    const mains: IoPoint = { name: "Mains", form: "supply-in", pins: ["L", "N", "E"], roles: { L: "line", N: "neutral", E: "earth" } };
+    expect(carryingPins(mains)).toEqual(["L", "N"]);
+    expect(signalPins(mains)).toEqual({ sig: "L", ret: "N" });
+    const dc: IoPoint = { name: "24 V", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } };
+    expect(signalPins(dc)).toEqual({ sig: "1", ret: "2" });
+  });
+
+  test("set by hand, one terminal at a time; a role the form hasn't, or a terminal the point hasn't, is refused", () => {
+    const { p } = sheet();
+    const item = addPlant(p, "", "Fan", ["1", "2", "3"], { prefix: "SF", points: [{ name: "Run", form: "powered-in", pins: ["1", "2"] }] });
+    expect(item.points![0]!.roles).toBeUndefined();
+    updatePoint(p, item.id, "Run", { roles: { "1": "signal" } });
+    updatePoint(p, item.id, "Run", { roles: { "2": "return" } });
+    expect(item.points![0]!.roles).toEqual({ "1": "signal", "2": "return" });
+    updatePoint(p, item.id, "Run", { roles: { "1": "" } });
+    expect(item.points![0]!.roles).toEqual({ "2": "return" });
+    expect(() => updatePoint(p, item.id, "Run", { roles: { "1": "no" } })).toThrow(/isn't a role a digital input \(voltage\) has: Signal, Return/);
+    expect(() => updatePoint(p, item.id, "Run", { roles: { "3": "signal" } })).toThrow(/no terminal 3/);
+  });
+
+  test("changing a point's form keeps the roles the new form also has and clears the rest", () => {
+    const { p } = sheet();
+    const item = addPlant(p, "", "Damper", ["1", "2"], { prefix: "D", points: [{ name: "Drive", form: "powered-in", pins: ["1", "2"], roles: { "1": "signal", "2": "return" } }] });
+    updateDesignPoint(p, item.id, "Drive", { form: "analogue-in" });
+    expect(item.points![0]!.roles).toEqual({ "1": "signal", "2": "return" });
+    updatePoint(p, item.id, "Drive", { form: "contact" });
+    expect(item.points![0]!.roles).toBeUndefined();
+    expect(item.points![0]!.form).toBe("contact");
+  });
+
+  test("quick entry gives terminals and no roles", () => {
+    const q = parseQuickEntry("Mains: L N E | Run: 1 2 | Running: C NO NC");
+    expect(q.points.every((x) => !x.roles)).toBe(true);
+  });
+
+  test("roles are kept by a file, by a Design template and by a module saved as a device; ones the form hasn't are dropped", () => {
+    const { p } = sheet();
+    const item = addPlant(p, "", "Fan", ["1", "2", "3"], { prefix: "SF", points: [{ name: "Run", form: "dry-in", pins: ["1", "2"], roles: { "1": "input", "2": "common" } }] });
+    expect(roundTrip(p).plant[0]!.points![0]!.roles).toEqual({ "1": "input", "2": "common" });
+    // A build from before roles can't open the file and drop them.
+    expect(FORMAT_VERSION).toBe(22);
+    const old = JSON.parse(JSON.stringify(p));
+    old.version = 21;
+    expect(() => parseProject(old)).toThrow(/Not opened/);
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.plant[0].points[0].roles = { "1": "input", "2": "nc", "3": "common" };
+    expect(parseProject(raw).plant[0]!.points![0]!.roles).toEqual({ "1": "input" });
+    const t = parseDesignTemplate({ name: "Fan", plant: [JSON.parse(JSON.stringify(item))] });
+    expect(t.plant[0]!.points![0]!.roles).toEqual({ "1": "input", "2": "common" });
+
+    const ctrl = addController(p, "Controller");
+    const m = addModule(p, ctrl.id, { type: "di", channels: 2, pattern: { channels: 2, ids: "I C", first: 1, group: "DI#", form: "dry-in", shared: "C", shareBy: 2, roles: { I: "input", C: "common" } } });
+    const tpl = moduleTemplate(m);
+    expect(tpl.points!.map((x) => x.roles)).toEqual([
+      { "1": "input", "2": "common" },
+      { "3": "input", "2": "common" },
+    ]);
+    expect(parseModuleTemplate(JSON.parse(JSON.stringify(tpl)))!.points!.map((x) => x.roles)).toEqual(tpl.points!.map((x) => x.roles));
+  });
+
+  test("Generate's pattern takes a role for each terminal id and gives it to every channel, shared ones too", () => {
+    const g = generatePins({ channels: 4, ids: "I C", first: 1, group: "DI#", form: "dry-in", shared: "C", shareBy: 2, roles: { I: "input", C: "common" } });
+    expect(g.points.map((x) => [x.name, x.pins, x.roles])).toEqual([
+      ["DI1", ["1", "2"], { "1": "input", "2": "common" }],
+      ["DI2", ["3", "2"], { "3": "input", "2": "common" }],
+      ["DI3", ["4", "5"], { "4": "input", "5": "common" }],
+      ["DI4", ["6", "5"], { "6": "input", "5": "common" }],
+    ]);
+    // None given, none made: the roles are still picked by hand, once for the pattern.
+    expect(generatePins({ channels: 2, ids: "I C", first: 1, group: "DI#", form: "dry-in" }).points.every((x) => !x.roles)).toBe(true);
+    // Regenerating a module gives its channels the new pattern's roles, the old ones being for the old terminals.
+    const { p } = sheet();
+    const ctrl = addController(p, "Controller");
+    const m = addModule(p, ctrl.id, { type: "do", channels: 2, pattern: { channels: 2, ids: "C NO", first: 1, group: "DO#", form: "contact", roles: { C: "common", NO: "no" } } });
+    generateModule(p, m.id, { channels: 2, ids: "C NC NO", first: 11, group: "DO#", form: "contact", roles: { C: "common", NC: "nc", NO: "no" } });
+    expect(m.points!.map((x) => x.roles)).toEqual([
+      { "11": "common", "12": "nc", "13": "no" },
+      { "14": "common", "15": "nc", "16": "no" },
+    ]);
+  });
+});
+
+describe("v0.6 step 5: E14, plant commons", () => {
+  /** The fan and its PCB: every signal on one terminal, COM and 0V the plant commons, wired to each other. */
+  function fanAndPcb(tick = true) {
+    const { p, pg } = sheet();
+    const pcb = addPlant(p, "", "Fan PCB", ["CTRL", "+10V", "COM"], { prefix: "U", points: [{ name: "Signal", form: "powered-out", pins: ["CTRL", "+10V"], roles: { CTRL: "signal" } }] });
+    const fan = addPlant(p, "", "Fan", ["Ctrl", "0V"], { prefix: "SF", points: [{ name: "Speed", form: "powered-in", pins: ["Ctrl"], roles: { Ctrl: "signal" } }] });
+    if (tick) {
+      updatePin(p, pcb.id, "COM", { common: true });
+      updatePin(p, fan.id, "0V", { common: true });
+    }
+    const pv = placePlantView(p, pg, pcb.id, [30, 90]);
+    const fv = placePlantView(p, pg, fan.id, [100, 90]);
+    connect(p, pg, [pv.id, "CTRL"], [fv.id, "Ctrl"]);
+    connect(p, pg, [pv.id, "COM"], [fv.id, "0V"]);
+    return { p, pcb, fan, signal: pointRef(pcb.id, "Signal"), speed: pointRef(fan.id, "Speed") };
+  }
+
+  test("a point with no Return is measured against its device's plant common", () => {
+    const { p, pcb, fan, signal, speed } = fanAndPcb();
+    expect(plantCommons(pcb)).toEqual(["COM"]);
+    // +10V has no role: it does nothing, and Properties says so; there's no complaint about a return.
+    expect(roleProblems(pcb, pcb.points![0]!)).toEqual(["+10V has no role: it does nothing in Simulate"]);
+    expect(roleProblems(fan, fan.points![0]!)).toEqual([]);
+    const c = compile(p);
+    let s = initialState(c);
+    expect(c.states.get(speed)!(s)).toBe(false);
+    s = toggle(c, s, signal);
+    expect(c.states.get(speed)!(s)).toBe(true);
+    s = toggle(c, s, signal);
+    expect(c.states.get(speed)!(s)).toBe(false);
+  });
+
+  test("with no plant common, a point with no Return does nothing, and says so", () => {
+    const { p, pcb, fan, signal, speed } = fanAndPcb(false);
+    expect(roleProblems(fan, fan.points![0]!)).toEqual(["It has no Return and its device no plant common: it does nothing in Simulate"]);
+    expect(roleProblems(pcb, pcb.points![0]!)).toContain("It has no Return and its device no plant common: it does nothing in Simulate");
+    const c = compile(p);
+    const s = toggle(c, initialState(c), signal);
+    expect(c.states.get(speed)!(s)).toBe(false);
+  });
+
+  test("every plant common on a device is linked inside it: two, only one of them wired", () => {
+    const { p, pg } = sheet();
+    const pcb = addPlant(p, "", "Fan PCB", ["CTRL", "COM"], { prefix: "U", points: [{ name: "Signal", form: "powered-out", pins: ["CTRL"], roles: { CTRL: "signal" } }] });
+    // The first common isn't wired; the second is.
+    const fan = addPlant(p, "", "Fan", ["Ctrl", "C2", "C1"], { prefix: "SF", points: [{ name: "Speed", form: "powered-in", pins: ["Ctrl"], roles: { Ctrl: "signal" } }] });
+    updatePin(p, pcb.id, "COM", { common: true });
+    updatePin(p, fan.id, "C2", { common: true });
+    updatePin(p, fan.id, "C1", { common: true });
+    expect(plantCommons(fan)).toEqual(["C2", "C1"]);
+    const pv = placePlantView(p, pg, pcb.id, [30, 90]);
+    const fv = placePlantView(p, pg, fan.id, [100, 90]);
+    connect(p, pg, [pv.id, "CTRL"], [fv.id, "Ctrl"]);
+    connect(p, pg, [pv.id, "COM"], [fv.id, "C1"]);
+    const c = compile(p);
+    const s = toggle(c, initialState(c), pointRef(pcb.id, "Signal"));
+    expect(c.states.get(pointRef(fan.id, "Speed"))!(s)).toBe(true);
+  });
+
+  test("a point with a Return returns on it, and that terminal can be a plant common too", () => {
+    const { p, pg } = sheet();
+    const { cct, ov } = controlBusbars(p, pg);
+    const fan = addPlant(p, "", "Fan", ["1", "COM"], { prefix: "SF", points: [{ name: "Run", form: "powered-in", pins: ["1", "COM"], roles: { "1": "signal", COM: "return" } }] });
+    updatePin(p, fan.id, "COM", { common: true });
+    const v = placePlantView(p, pg, fan.id, [60, 90]);
+    const sw = addElement(p, pg, "contact", [60, 40]);
+    connect(p, pg, [cct.id, "60"], [sw.id, "13"]);
+    connect(p, pg, [sw.id, "14"], [v.id, "1"]);
+    connect(p, pg, [v.id, "COM"], [ov.id, "62"]);
+    const c = compile(p);
+    expect(c.states.get(pointRef(fan.id, "Run"))!(toggle(c, initialState(c), sw.id))).toBe(true);
+  });
+
+  test("a relay contact on the same device as a plant common: the two stay apart", () => {
+    const { p, pg } = sheet();
+    const { cct, ov } = controlBusbars(p, pg);
+    const dev = addPlant(p, "", "Controller", ["11", "14", "COM"], { prefix: "U", points: [{ name: "Relay", form: "contact", pins: ["11", "14"], roles: { "11": "common", "14": "no" } }] });
+    updatePin(p, dev.id, "COM", { common: true });
+    const v = placePlantView(p, pg, dev.id, [60, 90]);
+    const k = addElement(p, pg, "coil", [100, 50]);
+    // 11 on the control supply and COM on 0 V: linked, they'd short it.
+    connect(p, pg, [cct.id, "60"], [v.id, "11"]);
+    connect(p, pg, [v.id, "COM"], [ov.id, "70"]);
+    connect(p, pg, [v.id, "14"], [k.id, "A1"]);
+    connect(p, pg, [k.id, "A2"], [ov.id, "100"]);
+    const c = compile(p);
+    let s = initialState(c);
+    expect(s.short).toBe(false);
+    expect(s.energised[k.id]).toBe(false);
+    s = toggle(c, s, pointRef(dev.id, "Relay"));
+    expect(s.short).toBe(false);
+    expect(s.energised[k.id]).toBe(true);
+  });
+
+  test("an actuator: G as Supply, Y as Signal, G0 the plant common, U a point of its own", () => {
+    const { p } = sheet();
+    const act = addPlant(p, "", "Valve actuator", ["G", "G0", "Y", "U"], {
+      prefix: "U",
+      points: [
+        { name: "Position", form: "analogue-in", pins: ["G", "Y"], roles: { G: "supply", Y: "signal" } },
+        { name: "Feedback", form: "analogue-out", pins: ["U"], roles: { U: "signal" } },
+      ],
+    });
+    updatePin(p, act.id, "G0", { common: true });
+    for (const pt of act.points!) expect(roleProblems(act, pt)).toEqual([]);
+    expect(signalPins(act.points![0]!)).toEqual({ sig: "Y", ret: undefined });
+    expect(carryingPins(act.points![0]!)).toEqual(["G", "Y"]);
+  });
+
+  test("the tick is kept per terminal, in the file; a module's commons are its own", () => {
+    const { p } = sheet();
+    const fan = addPlant(p, "", "Fan", ["1", "0V"], { prefix: "SF" });
+    updatePin(p, fan.id, "0V", { common: true });
+    expect(roundTrip(p).plant[0]!.pins).toEqual({ "0V": { common: true } });
+    updatePin(p, fan.id, "0V", { common: false });
+    expect(fan.pins).toBeUndefined();
+    // A module's one-terminal output keeps returning on its linked commons: no plant common is asked of it.
+    const ctrl = addController(p, "Controller");
+    const m = addModule(p, ctrl.id, { type: "ao", channels: 1, pattern: { channels: 1, ids: "Y", first: 1, group: "AO#", form: "powered-out", roles: { Y: "signal" } } });
+    expect(roleProblems(m, m.points![0]!)).toEqual([]);
+    expect(formLabel("powered-out")).toBe("Digital output (voltage)");
+  });
+});

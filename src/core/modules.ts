@@ -9,7 +9,7 @@
  */
 import { columnOf } from "./geometry";
 import { POINT_FORMS } from "./model";
-import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, Page, PinInfo, PlantItem, PointForm, Project } from "./model";
+import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
 
 export const MODULE_TYPES: {
   value: ModuleType;
@@ -64,6 +64,11 @@ export interface ModulePattern {
   shareBy?: number;
   /** Each channel's form. */
   form: PointForm;
+  /**
+   * What each pin id does (v0.6 E27), set by hand once for the pattern and
+   * given to every channel it makes: "I C" as Input, Common. Unset: none.
+   */
+  roles?: Record<string, PinRole>;
 }
 
 /** What a type usually looks like, as a starting point: always edited to match the datasheet. */
@@ -102,6 +107,7 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
     const ch = start + i;
     const group = p.group.includes("#") ? p.group.replace("#", String(ch)) : `${p.group}${ch}`;
     const mine: string[] = [];
+    const roles: Record<string, PinRole> = {};
     for (const id of ids) {
       if (id === "-") {
         next++;
@@ -109,6 +115,7 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       }
       if (shared.has(id) && i % by !== 0 && sharedPin.has(id)) {
         mine.push(sharedPin.get(id)!);
+        if (p.roles?.[id]) roles[sharedPin.get(id)!] = p.roles[id]!;
         continue;
       }
       const num = String(next++);
@@ -116,19 +123,22 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       pins[num] = { ...(id ? { id } : {}), ...(group ? { group } : {}) };
       if (shared.has(id)) sharedPin.set(id, num);
       mine.push(num);
+      if (p.roles?.[id]) roles[num] = p.roles[id]!;
     }
-    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine });
+    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}) });
   }
   // No channels (a power supply or host): one point of the ids, if any.
   if (!n && ids.length) {
+    const roles: Record<string, PinRole> = {};
     const mine = ids.flatMap((id) => {
       const num = String(next++);
       if (id === "-") return [];
       terminals.push(num);
       pins[num] = { id };
+      if (p.roles?.[id]) roles[num] = p.roles[id]!;
       return [num];
     });
-    points.push({ name: p.group || POINT_FORMS.find((f) => f.value === p.form)?.label || "Pins", form: p.form, pins: mine });
+    points.push({ name: p.group || POINT_FORMS.find((f) => f.value === p.form)?.label || "Pins", form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}) });
   }
   return { terminals, pins, points };
 }

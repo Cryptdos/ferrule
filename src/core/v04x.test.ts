@@ -2,6 +2,7 @@
  * The v0.4.x revision sprint (docs/design-v0.4.x.md): each step's rules,
  * mostly on the BMS-01 fixture.
  */
+import { rolesAsGuessed } from "./testing";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { buildBms01 } from "../bench/bms01";
@@ -778,7 +779,7 @@ describe("step 9b: RCD, connector, plant marks (M1); door devices with no schema
     connect(p, pg, [v.id, "+"], [lamp.id, "+V"]);
     connect(p, pg, [lamp.id, "-V"], [v.id, "-"]);
     refreshConductors(p);
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     expect(initialState(c).lamps[lamp.id]).toBe(true);
   });
 
@@ -795,7 +796,7 @@ describe("step 9b: RCD, connector, plant marks (M1); door devices with no schema
     renumber(p);
     expect(r.tag[0]).toBe(b.tag[0]);
     expect(sizeKey(p, r)?.key).toBe("mcb");
-    expect(compile(p).inputs.some((i) => i.el === r.id && i.initial === 1)).toBe(true);
+    expect(compile(rolesAsGuessed(p)).inputs.some((i) => i.el === r.id && i.initial === 1)).toBe(true);
   });
 
   test("M1: a plug and socket connector of n ways passes each way straight through", () => {
@@ -863,7 +864,7 @@ describe("step 10a: module commons and tags (M6, T9)", () => {
       const { p, di, sw } = rig(linked);
       expect(!!di.module!.commons?.length).toBe(linked);
       if (linked) expect(di.module!.commons![0]!.length).toBe(2);
-      const c = compile(p);
+      const c = compile(rolesAsGuessed(p));
       const s = toggle(c, initialState(c), pointRef(sw.id, "Closed"));
       expect(!!s.energised[pointRef(di.id, "DI1")]).toBe(linked);
     }
@@ -1169,7 +1170,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
   };
   const deviceOf = (p: Project, id: string | undefined) => p.devices!.find((d) => d.id === id)!;
   const fig = (p: Project, state?: ReturnType<typeof initialState>) => {
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     const r = supplyLoads(p, c, state ?? initialState(c));
     return { ...r, by: (name: RegExp) => r.supplies.find((x) => name.test(x.name))! };
   };
@@ -1198,7 +1199,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
 
   test("live follows the simulation; a part draws what its device does", () => {
     const { project: p, loads } = setup();
-    const c = compile(p);
+    const c = compile(rolesAsGuessed(p));
     const s = initialState(c);
     const before = supplyLoads(p, c, s).supplies.find((x) => /24V out/.test(x.name))!.liveVa!;
     // Switch something on: live goes up by what it energises, never past worst case.
