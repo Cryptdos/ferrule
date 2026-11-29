@@ -19,6 +19,7 @@
     setFlip,
     rotateElements,
     setConductorNumber,
+    setConductorCable,
     updateElement,
     setViewSpan,
     setViewSide,
@@ -589,6 +590,19 @@
           }}
         />
         Lock number (Renumber keeps it)
+      </label>
+      <!-- The whole wire's (v0.6 E48): printed beside its label, and listed in Schedules as a cable. -->
+      <label>
+        Cable
+        <input
+          value={cond.cable ?? ""}
+          placeholder="e.g. Cat6, USB"
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            const id = cond.id;
+            editor.apply((p) => setConductorCable(p, id, v));
+          }}
+        />
       </label>
       <!-- Held by this leg (v0.6 E4); connected wires with none take it. -->
       <label>

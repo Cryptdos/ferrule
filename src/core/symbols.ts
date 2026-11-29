@@ -26,8 +26,8 @@ import {
   textUnits,
   unionRect,
 } from "./geometry";
-import type { ConductorRole, Element, ParamValue, Project, SupplySystem } from "./model";
-import { ROLE_NAMES, systemOf } from "./model";
+import type { ConductorRole, Element, ParamValue, PortKind, Project, SupplySystem } from "./model";
+import { PORT_KINDS, ROLE_NAMES, systemOf } from "./model";
 import type { SymbolKind } from "./designations";
 
 // ---------------------------------------------------------------------------
@@ -1634,16 +1634,20 @@ const SYMBOLS: SymbolDef[] = [
       // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3):
       // above a horizontal end, left of a vertical one, reading left to right.
       const wl = t?.wireLabel;
-      if (wl && (wl.number || wl.colour)) {
+      if (wl && (wl.number || wl.colour || wl.cable)) {
         const nw = wl.number ? textWidth(wl.number, TAG) : 0;
         const cw = wl.colour ? textWidth(wl.colour, DETAIL) : 0;
+        // The cable it's in (v0.6 E48), after the colour.
+        const kw = wl.cable ? textWidth(wl.cable, DETAIL) : 0;
         const both = nw && cw ? 0.8 : 0;
-        const total = nw + both + cw;
+        const third = (nw || cw) && kw ? 0.8 : 0;
+        const total = nw + both + cw + third + kw;
         const across = rot === 90 || rot === 270;
         const y = across ? -w - 0.5 : rot === 0 ? h - 0.2 : -h + 0.2 + cap;
         const x0 = across ? (rot === 270 ? h / 2 : -h / 2) - total / 2 : -w - 0.5 - total;
         if (wl.number) texts.push(placed([x0, y], wl.number, TAG, "start", "note"));
         if (wl.colour) texts.push(placed([x0 + nw + both, y], wl.colour, DETAIL, "start", "note"));
+        if (wl.cable) texts.push(placed([x0 + nw + both + cw + third, y], wl.cable, DETAIL, "start", "note"));
       }
       return {
         prims: [shape, ...strike, ...texts],
@@ -1682,6 +1686,8 @@ const SYMBOLS: SymbolDef[] = [
     params: [
       { key: "span", label: "Width across the cores (units)", type: "number", min: 1, max: 60, default: 3 },
       { key: "dashed", label: "Dashed", type: "bool", default: false },
+      // The cable its cores are in (v0.6 E48): printed beside it, and Schedules lists it with them.
+      { key: "cable", label: "Cable", type: "text", default: "", placeholder: "e.g. 2-pair screened" },
     ],
     // Not a part of its own: no tag (v0.2.1 note 25).
     kind: () => null,
@@ -1713,6 +1719,8 @@ const SYMBOLS: SymbolDef[] = [
         { name: "E2", at: [x0, 0], dir: "left" },
       ];
       if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", TAG, "end", "label"));
+      const cable = str(el, "cable", "");
+      if (cable) prims.push(text(x0 - 0.5, el.label ? 0.45 + TAG * LINE : 0.45, cable, DETAIL, "end", "note"));
       // No body: the wires pass through the screen.
       return { prims, terminals, body: { x: cx, y: 0, w: 0, h: 0 } };
     },
@@ -1756,15 +1764,18 @@ const SYMBOLS: SymbolDef[] = [
       // them (v0.6 E1), each name written up its box like a terminal block cell.
       const half = PLANT.box / 2;
       for (const t of lay.terms) {
-        prims.push(rect(t.x - half, 0, PLANT.box, lay.termH), {
-          t: "text",
-          at: [t.x + TAG * CAP_HEIGHT * 0.5, lay.termH / 2],
-          text: t.name,
-          size: TAG,
-          anchor: "middle",
-          role: "term",
-          vertical: true,
-        });
+        // A port's symbol takes its box and number (v0.6 E48).
+        if (t.port) prims.push(...portPrims(t.port, [t.x, 0], "up"));
+        else
+          prims.push(rect(t.x - half, 0, PLANT.box, lay.termH), {
+            t: "text",
+            at: [t.x + TAG * CAP_HEIGHT * 0.5, lay.termH / 2],
+            text: t.name,
+            size: TAG,
+            anchor: "middle",
+            role: "term",
+            vertical: true,
+          });
         // A pin's id (C, Y1, VO) in its own box under its number.
         if (lay.idH && t.pinId) {
           prims.push(rect(t.x - half, lay.termH, PLANT.box, lay.idH), {
@@ -2311,7 +2322,7 @@ export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[
  * number, as printed, id, label under its run; a module's also its point
  * and that point's job label.
  */
-export function parsePlantPins(s: string): { pin: string; printed: string; id: string; label: string; point: string; job: string }[] {
+export function parsePlantPins(s: string): { pin: string; printed: string; id: string; label: string; point: string; job: string; shownAs: PortKind | "" }[] {
   try {
     const v = JSON.parse(s || "[]");
     if (!Array.isArray(v)) return [];
@@ -2324,6 +2335,7 @@ export function parsePlantPins(s: string): { pin: string; printed: string; id: s
         label: String(r[3] ?? ""),
         point: String(r[4] ?? ""),
         job: String(r[5] ?? ""),
+        shownAs: (PORT_KINDS.find((k) => k.value === r[6])?.value ?? "") as PortKind | "",
       }));
   } catch {
     return [];
@@ -2482,15 +2494,18 @@ function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; termina
   // Terminal boxes along the bottom inside edge: numbers at the bottom, ids above them.
   const half = PLANT.box / 2;
   for (const tm of lay.terms) {
-    prims.push(rect(tm.x - half, -lay.termH, PLANT.box, lay.termH), {
-      t: "text",
-      at: [tm.x + TAG * CAP_HEIGHT * 0.5, -lay.termH / 2],
-      text: tm.name,
-      size: TAG,
-      anchor: "middle",
-      role: "term",
-      vertical: true,
-    });
+    // A port's symbol takes its box and number (v0.6 E48).
+    if (tm.port) prims.push(...portPrims(tm.port, [tm.x, 0], "down"));
+    else
+      prims.push(rect(tm.x - half, -lay.termH, PLANT.box, lay.termH), {
+        t: "text",
+        at: [tm.x + TAG * CAP_HEIGHT * 0.5, -lay.termH / 2],
+        text: tm.name,
+        size: TAG,
+        anchor: "middle",
+        role: "term",
+        vertical: true,
+      });
     if (lay.idH && tm.pinId) {
       prims.push(rect(tm.x - half, top, PLANT.box, lay.idH), {
         t: "text",
@@ -2527,6 +2542,51 @@ function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; termina
   void t;
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: [tm.x, 0], dir: "down" as Dir }));
   return { prims, terminals, body: { x: left, y: -h, w: right - left, h } };
+}
+
+/**
+ * A port's symbol (v0.6 E48), in the place of a terminal's box and number:
+ * `c` is the middle of the box's edge on the view's edge, `out` the way out
+ * of the view. Drawn face on, 1.8 across, its connector's lip toward the edge.
+ */
+export function portPrims(kind: PortKind, c: Vec, out: Dir): Prim[] {
+  // Local: u across the edge, v into the view from the edge.
+  const map = ([u, v]: Vec): Vec => {
+    switch (out) {
+      case "up":
+        return [c[0] + u, c[1] + v];
+      case "down":
+        return [c[0] + u, c[1] - v];
+      case "left":
+        return [c[0] + v, c[1] + u];
+      default:
+        return [c[0] - v, c[1] + u];
+    }
+  };
+  const shape = (...pts: Vec[]): Prim => ({ t: "line", pts: [...pts, pts[0]!].map(map) });
+  const solid = (...pts: Vec[]): Prim => ({ t: "poly", pts: pts.map(map), fill: true });
+  switch (kind) {
+    case "ethernet":
+      // RJ45: a square, its latch's slot at the edge.
+      return [shape([-0.8, 0.3], [-0.35, 0.3], [-0.35, 0.75], [0.35, 0.75], [0.35, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9])];
+    case "usb-a":
+      // Wide and flat, its tongue a bar inside.
+      return [shape([-0.9, 0.7], [0.9, 0.7], [0.9, 1.5], [-0.9, 1.5]), solid([-0.6, 0.95], [0.6, 0.95], [0.6, 1.2], [-0.6, 1.2])];
+    case "usb-b":
+      // Square, its far corners cut, a square tongue inside.
+      return [shape([-0.75, 0.3], [0.75, 0.3], [0.75, 1.5], [0.4, 1.9], [-0.4, 1.9], [-0.75, 1.5]), solid([-0.3, 0.75], [0.3, 0.75], [0.3, 1.35], [-0.3, 1.35])];
+    case "usb-micro-b":
+      // A flat trapezoid, wide at the edge.
+      return [shape([-0.9, 0.85], [0.9, 0.85], [0.6, 1.4], [-0.6, 1.4])];
+    default: {
+      // USB-C: a rounded slot, its tongue a line along it.
+      const r = 0.3;
+      const pts: Vec[] = [];
+      for (let i = 0; i <= 6; i++) pts.push([0.9 - r + r * Math.sin((i * Math.PI) / 6), 1.1 - r * Math.cos((i * Math.PI) / 6)]);
+      for (let i = 0; i <= 6; i++) pts.push([-0.9 + r - r * Math.sin((i * Math.PI) / 6), 1.1 + r * Math.cos((i * Math.PI) / 6)]);
+      return [shape(...pts), { t: "line", pts: [map([-0.5, 1.1]), map([0.5, 1.1])] }];
+    }
+  }
 }
 
 /** Plant view sizes, grid units. */
@@ -2682,7 +2742,7 @@ export const PLANT = {
  * terminals need.
  */
 export function plantViewLayout(el: Element): {
-  terms: { id: string; name: string; pinId: string; x: number }[];
+  terms: { id: string; name: string; pinId: string; x: number; port: PortKind | "" }[];
   /** Each group's name, wrapped to its width (v0.4.x F4), and where its terminals run. */
   groups: { name: string; lines: string[]; x0: number; x1: number }[];
   left: number;
@@ -2711,7 +2771,7 @@ export function plantViewLayout(el: Element): {
   // A group's name wraps to its group's width plus a unit each side, never less than 8 (v0.4.x F4).
   const wrapName = (name: string, span: number) => (name ? wrapText(name.toUpperCase(), PLANT.group, Math.max(span + 2, GROUP_MIN)) : []);
   const linesW = (lines: string[]) => Math.max(0, ...lines.map((l) => textWidth(l, PLANT.group)));
-  const terms: { id: string; name: string; pinId: string; x: number }[] = [];
+  const terms: { id: string; name: string; pinId: string; x: number; port: PortKind | "" }[] = [];
   const groups: { name: string; lines: string[]; x0: number; x1: number }[] = [];
   let prevRight = -Infinity; // right edge of whatever the previous run drew (boxes or name)
   const B = PLANT.box;
@@ -2723,7 +2783,7 @@ export function plantViewLayout(el: Element): {
     let x0 = 0;
     if (i > 0) x0 = Math.ceil(prevRight + 1.5 + half - span / 2);
     const centre = x0 + span / 2;
-    r.terms.forEach((t, j) => terms.push({ id: t, name: info.get(t)?.printed ?? t, pinId: info.get(t)?.id ?? "", x: x0 + j * P }));
+    r.terms.forEach((t, j) => terms.push({ id: t, name: info.get(t)?.printed ?? t, pinId: info.get(t)?.id ?? "", x: x0 + j * P, port: info.get(t)?.shownAs ?? "" }));
     if (r.name) groups.push({ name: r.name.toUpperCase(), lines, x0, x1: x0 + span });
     prevRight = centre + half;
   }
@@ -2769,7 +2829,7 @@ export function plantViewLayout(el: Element): {
   const tall = (names: string[], min: number, size: number) => Math.max(min, Math.ceil((Math.max(0, ...names.map((n) => textWidth(n, size))) + 0.4) * 2) / 2);
   // Every plant's boxes are at least tall enough for a 5-character name, so plant views line up (v0.2.1 note 36).
   // Pin numbers are at the tag size (v0.3 §2); ids stay at the detail size.
-  const termH = tall([...terms.map((t) => t.name), PLANT.minName], PLANT.termH, TAG);
+  const termH = tall([...terms.filter((t) => !t.port).map((t) => t.name), PLANT.minName], PLANT.termH, TAG);
   const ids = terms.map((t) => t.pinId).filter(Boolean);
   const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
   right += markRoom;
@@ -3008,7 +3068,7 @@ export interface GeometryText {
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
-  wireLabel?: { number?: string; colour?: string };
+  wireLabel?: { number?: string; colour?: string; cable?: string };
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */
@@ -3435,7 +3495,9 @@ function drawSideView(el: Element, t?: GeometryText): { prims: Prim[]; terminals
         const top = r.side === "top";
         const y0 = top ? 0 : H - termH;
         const yi = top ? termH : H - termH - idH;
-        prims.push(rect(a - half, y0, B, termH), { t: "text", at: [a + TAG * CAP_HEIGHT * 0.5, y0 + termH / 2], text: num, size: TAG, anchor: "middle", role: "term", vertical: true });
+        const port = L.info.get(tm)?.shownAs;
+        if (port) prims.push(...portPrims(port, [a, top ? 0 : H], top ? "up" : "down"));
+        else prims.push(rect(a - half, y0, B, termH), { t: "text", at: [a + TAG * CAP_HEIGHT * 0.5, y0 + termH / 2], text: num, size: TAG, anchor: "middle", role: "term", vertical: true });
         if (idH && id) prims.push(rect(a - half, yi, B, idH), { t: "text", at: [a + DETAIL * CAP_HEIGHT * 0.5, yi + idH / 2], text: id, size: DETAIL, anchor: "middle", role: "note", vertical: true });
         at = [a, top ? 0 : H];
         dir = top ? "up" : "down";
@@ -3443,7 +3505,9 @@ function drawSideView(el: Element, t?: GeometryText): { prims: Prim[]; terminals
         const left = r.side === "left";
         const x0 = left ? 0 : W - tw;
         const xi = left ? tw : W - tw - iw;
-        prims.push(rect(x0, a - half, tw, B), text(x0 + tw / 2, a + (TAG * CAP_HEIGHT) / 2, num, TAG, "middle", "term"));
+        const port = L.info.get(tm)?.shownAs;
+        if (port) prims.push(...portPrims(port, [left ? 0 : W, a], left ? "left" : "right"));
+        else prims.push(rect(x0, a - half, tw, B), text(x0 + tw / 2, a + (TAG * CAP_HEIGHT) / 2, num, TAG, "middle", "term"));
         if (iw && id) prims.push(rect(xi, a - half, iw, B), text(xi + iw / 2, a + (DETAIL * CAP_HEIGHT) / 2, id, DETAIL, "middle", "note"));
         at = [left ? 0 : W, a];
         dir = left ? "left" : "right";

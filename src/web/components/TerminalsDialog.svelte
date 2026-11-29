@@ -5,8 +5,8 @@
    * them into points; nothing about a point is edited here. Numbers never
    * change by themselves. On an IO module, Generate sits above the list.
    */
-  import { FORM_GROUPS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm } from "../../core/model";
-  import { addPin, deletePin, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin } from "../../core/ops";
+  import { FORM_GROUPS, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
+  import { addPin, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin } from "../../core/ops";
   import { formatQuickEntry, pointOfPin, printedPin } from "../../core/points";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
@@ -165,7 +165,7 @@
       </section>
     {/if}
     <table>
-      <thead><tr><th></th><th>Number</th><th>Id</th><th>Group</th><th>Point</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
+      <thead><tr><th></th><th>Number</th><th>Id</th><th>Group</th><th>Point</th><th title="A terminal, or a port drawn as its symbol in the box's place: Ethernet, USB">Shown as</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
       <tbody>
         {#each item.terminals as t, i (t)}
           {@const pt = pointOf.get(t) ?? ""}
@@ -183,10 +183,17 @@
             }}
           >
             <td class="grip" draggable="true" ondragstart={() => (dragging = t)} ondragend={() => ((dragging = null), (overAt = null))} title="Drag to reorder: the list is the order they're drawn along a view">⠿</td>
-            <td><input value={t} title={printedPin(t, pt) !== t ? `Printed ${printedPin(t, pt)}` : ""} onchange={(e) => pin(t, { number: e.currentTarget.value })} /></td>
+            <!-- A port needs no number (v0.6 E48): one without shows a dash. -->
+            <td><input value={isUnnumbered(t) ? "" : t} placeholder={isUnnumbered(t) ? "–" : ""} title={isUnnumbered(t) ? "A port needs no number; it can have one" : printedPin(t, pt) !== t ? `Printed ${printedPin(t, pt)}` : ""} onchange={(e) => pin(t, { number: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.id ?? ""} onchange={(e) => pin(t, { id: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.group ?? ""} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
             <td><input value={pt} list={`pts-${item.id}`} placeholder="–" onchange={(e) => pin(t, { point: e.currentTarget.value })} /></td>
+            <td>
+              <select value={item.pins?.[t]?.shownAs ?? ""} aria-label={`${printedPin(t)} shown as`} onchange={(e) => pin(t, { shownAs: (e.currentTarget.value || null) as PortKind | null })}>
+                <option value="">Terminal</option>
+                {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+              </select>
+            </td>
             {#if plantItem}<td class="common"><input type="checkbox" checked={item.pins?.[t]?.common === true} aria-label={`${t} is a plant common`} onchange={(e) => pin(t, { common: e.currentTarget.checked })} /></td>{/if}
             <td><button class="x" title="Delete this terminal: the others keep their numbers" onclick={() => editor.apply((p) => deletePin(p, item.id, t))}>✕</button></td>
           </tr>
@@ -204,7 +211,7 @@
             e.preventDefault();
             drop(item.terminals.length);
           }}
-        ><td colspan={plantItem ? 7 : 6}></td></tr>
+        ><td colspan={plantItem ? 8 : 7}></td></tr>
       </tbody>
     </table>
     <datalist id={`pts-${item.id}`}>{#each item.points ?? [] as p (p.name)}<option value={p.name}></option>{/each}</datalist>

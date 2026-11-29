@@ -3,6 +3,7 @@
  */
 import { colourText } from "./wirecolours";
 import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./model";
+import { rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts } from "./tags";
@@ -11,7 +12,7 @@ import { gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { isBar } from "./symbols";
-import { blockWays, earthConductors, isFieldWire } from "./wires";
+import { blockWays, earthConductors, isFieldWire, routeOf } from "./wires";
 import { supplyOf } from "./conductors";
 import { conductorBand } from "./supplies";
 
@@ -73,7 +74,7 @@ function endName(project: Project, el: Element | undefined, term: string): strin
   const tag = displayTag(el, project);
   if (el.symbol === "terminal") return `${el.params.strip ?? "X1"}:${tag}`;
   if (isBar(el)) return elementTexts(el, project).name || tag || (el.symbol === "rail" ? "rail" : "busbar");
-  return `${tag || el.symbol}:${term}`;
+  return `${tag || el.symbol}:${printedPin(term)}`;
 }
 
 function wireNumber(project: Project, seg: Segment): string {
@@ -162,7 +163,8 @@ export function cableSchedule(project: Project): FieldCable[] {
       const strip = ends.filter((x) => x.terminal);
       return {
         core: n,
-        plantTerminal: pin,
+        // A port by its name (v0.6 E48); a terminal by its number.
+        plantTerminal: (item.pins?.[pin]?.shownAs && item.pins[pin]!.id) || printedPin(pin),
         panelEnd: [...new Set((strip.length ? strip : ends).map((x) => x.name))].join(", "),
         wire: [...new Set(conds.map((c) => project.conductors.find((x) => x.id === c)?.number ?? "").filter(Boolean))].join(", "),
       };
@@ -188,6 +190,97 @@ export function cableSchedule(project: Project): FieldCable[] {
 }
 
 const tagOf = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
+
+/** A cable named on a wire or a cable screen (v0.6 E48): a patch lead, a bus cable. */
+export interface NamedCable {
+  cable: string;
+  where: string;
+  cores: { core: string; from: string; to: string; wire: string }[];
+}
+
+/** A named cable's rows for a CSV: one a core. */
+export interface NamedCableCsvRow {
+  cable: string;
+  where: string;
+  cores: number;
+  core: string;
+  from: string;
+  to: string;
+  wire: string;
+}
+
+export const NAMED_CABLE_COLS: [keyof NamedCableCsvRow, string][] = [
+  ["cable", "Cable"],
+  ["where", "Sheet-col"],
+  ["cores", "Cores"],
+  ["core", "Core"],
+  ["from", "From"],
+  ["to", "To"],
+  ["wire", "Wire"],
+];
+
+export const namedCableCsvRows = (cables: NamedCable[]): NamedCableCsvRow[] => cables.flatMap((c) => c.cores.map((k) => ({ cable: c.cable, where: c.where, cores: c.cores.length, ...k })));
+
+/**
+ * Cables named on the drawing (v0.6 E48), beside the field cables: every
+ * wire with a *Cable*, a cable of one core, and every cable screen with one,
+ * a cable of the cores it crosses. A core's two ends are where its wire ends,
+ * link ends and tees followed.
+ */
+export function namedCables(project: Project): NamedCable[] {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }] as const)));
+  const none = new Set<string>();
+  const coreOf = (conductor: string, n: number) => {
+    const c = project.conductors.find((x) => x.id === conductor);
+    const ends = [...new Set(conductorEnds(project, els, none, conductor).map((x) => x.name))];
+    return { core: String(n), from: ends[0] ?? "", to: ends.slice(1).join(", "), wire: c?.number ?? "" };
+  };
+  const out: NamedCable[] = [];
+  for (const c of project.conductors) {
+    if (!c.cable) continue;
+    const page = project.pages.find((pg) => !pg.ga && pg.segments.some((x) => x.conductor === c.id));
+    const seg = page?.segments.find((x) => x.conductor === c.id);
+    out.push({ cable: c.cable, where: page && seg ? address(page, seg.points[0] ?? [0, 0]) : "", cores: [coreOf(c.id, 1)] });
+  }
+  for (const page of project.pages) {
+    if (page.ga) continue;
+    for (const el of page.elements) {
+      if (el.symbol !== "screen" || typeof el.params.cable !== "string" || !el.params.cable.trim()) continue;
+      const crossed = screenCores(page, el);
+      out.push({ cable: el.params.cable.trim(), where: address(page, el.pos), cores: crossed.map((c, i) => coreOf(c, i + 1)) });
+    }
+  }
+  return out.sort((a, b) => natural(a.where, b.where) || natural(a.cores[0]?.from ?? "", b.cores[0]?.from ?? ""));
+}
+
+/**
+ * The conductors a cable screen is drawn across (v0.6 E48): wires whose
+ * route crosses its line, in order along it. Its own drain wires aren't cores.
+ */
+export function screenCores(page: Page, el: Element): string[] {
+  const span = typeof el.params.span === "number" ? el.params.span : 3;
+  const [a, b] = [rotate([-1, 0], el.rot), rotate([span + 1, 0], el.rot)].map(([x, y]) => [x + el.pos[0], y + el.pos[1]] as Vec);
+  const across = a![1] === b![1];
+  const lo = across ? Math.min(a![0], b![0]) : Math.min(a![1], b![1]);
+  const hi = across ? Math.max(a![0], b![0]) : Math.max(a![1], b![1]);
+  const at = across ? a![1] : a![0];
+  const hits: { conductor: string; along: number }[] = [];
+  for (const seg of page.segments) {
+    if (seg.from[0] === el.id || seg.to[0] === el.id) continue;
+    const pts = routeOf(page, seg);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [p, q] = [pts[i]!, pts[i + 1]!];
+      // A run square to the screen, through its line within its length.
+      const [u, v1, v2] = across ? [p[0], p[1], q[1]] : [p[1], p[0], q[0]];
+      const square = across ? p[0] === q[0] : p[1] === q[1];
+      if (square && u > lo && u < hi && Math.min(v1, v2) <= at && Math.max(v1, v2) >= at) {
+        if (!hits.some((h) => h.conductor === seg.conductor)) hits.push({ conductor: seg.conductor, along: u });
+        break;
+      }
+    }
+  }
+  return hits.sort((x, y) => x.along - y.along).map((h) => h.conductor);
+}
 
 export interface MarkerRow {
   /** What the marker says. */
@@ -412,7 +505,7 @@ function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page
       const other = project.plant.find((p) => p.id === e.params.plant);
       const pt = other?.points?.find((q) => q.pins.includes(t));
       const where = address(pg, e.pos);
-      out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${t}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
+      out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${(other?.pins?.[t]?.shownAs && other.pins[t]!.id) || printedPin(t)}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
     } else if (e.symbol === "earth") out.push({ name: "Earth" });
     else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
     else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });

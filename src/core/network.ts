@@ -6,7 +6,7 @@
  * runs shortened with a count. Addresses aren't held in v0.4.
  */
 import { newId, type Network, type Page, type PlantItem, type Project } from "./model";
-import { OpError, addElement, addPage, getPlant, portGroups } from "./ops";
+import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData } from "./networkdraw";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
@@ -36,7 +36,13 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
   const owner = net.port && project.plant.find((p) => p.id === net.port!.plant);
   if (!owner || !net.port) return none;
   const group = net.port.group;
-  const startPins = owner.terminals.filter((t) => owner.pins?.[t]?.group === group && owner.pins[t]!.port);
+  // A LAN's ports are its Ethernet ports too (v0.6 E48): Ethernet wires to a switch put a device on that LAN.
+  const lan = net.kind === "lan";
+  const isPortPin = (it: PlantItem | undefined, pin: string) => {
+    const g = it?.pins?.[pin];
+    return !!g && (!!g.port || (lan && g.shownAs === "ethernet"));
+  };
+  const startPins = owner.terminals.filter((t) => owner.pins?.[t]?.group === group && isPortPin(owner, t));
   if (!startPins.length) return none;
 
   const pinKey = (plant: string, pin: string) => `p\u0000${plant}\u0000${pin}`;
@@ -85,11 +91,11 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
       devOf.set(pinKey(it.id, t), { plant: it.id, pin: t });
       // A serial port's pins are one way through the device, on to the next.
       const g = it.pins?.[t];
-      if (g?.port && g.group) for (const u of it.terminals) if (u !== t && it.pins?.[u]?.group === g.group && it.pins[u]!.port) join(pinKey(it.id, t), pinKey(it.id, u));
+      if (g?.group && isPortPin(it, t)) for (const u of it.terminals) if (u !== t && it.pins?.[u]?.group === g.group && isPortPin(it, u)) join(pinKey(it.id, t), pinKey(it.id, u));
     }
   }
 
-  const isPort = (d: { plant: string; pin: string }) => !!plantById.get(d.plant)?.pins?.[d.pin]?.port;
+  const isPort = (d: { plant: string; pin: string }) => isPortPin(plantById.get(d.plant), d.pin);
   const PASS = 1e6;
   const cost = new Map<string, number>();
   const found = new Map<string, number>();
@@ -161,7 +167,10 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     if (!patch.port) delete n.port;
     else {
       const it = project.plant.find((p) => p.id === patch.port!.plant);
-      if (!it || !portGroups(it).includes(patch.port.group)) throw new OpError("Pick a group of terminals marked as a serial port");
+      // A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48).
+      const lan = (patch.kind ?? n.kind) === "lan";
+      if (!it || !(portGroups(it).includes(patch.port.group) || (lan && ethernetGroups(it).includes(patch.port.group))))
+        throw new OpError(lan ? "Pick a group of Ethernet ports, or of terminals marked as a serial port" : "Pick a group of terminals marked as a serial port");
       n.port = { plant: it.id, group: patch.port.group };
     }
   }
