@@ -10,6 +10,7 @@ import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
 import { markGaSeen, syncDetailFrames, syncGaStrips } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
+import { benchOf } from "../core/symbols";
 import { api, ConflictError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
@@ -395,11 +396,20 @@ export class Editor {
   /**
    * Show an element: switch the active tile to its sheet and select it.
    */
-  goTo(id: string): void {
+  /**
+   * Go to an item on the drawing, in the workbench it belongs to (v0.6 E21):
+   * a GA item in Layout, an annotation in Annotate, a part or wire in Draft.
+   * Simulate shows the schematic, so a part or wire gone to from there stays
+   * in Simulate, unless `workbench` asks for its own (Check's *Show* does).
+   */
+  goTo(id: string, opts: { workbench?: boolean } = {}): void {
     const page = this.project.pages.find(
       (p) => p.elements.some((e) => e.id === id) || p.segments.some((s) => s.id === id) || (p.gaItems ?? []).some((i) => i.id === id),
     );
     if (!page) return;
+    const el = page.elements.find((e) => e.id === id);
+    const bench = (page.gaItems ?? []).some((i) => i.id === id) ? "ga" : el && benchOf(el) === "annotate" ? "annotate" : "draft";
+    if (opts.workbench || this.mode !== "simulate" || bench === "ga") this.mode = bench;
     this.setPage(page.id);
     this.selection = [id];
     this.tool = "select";

@@ -71,10 +71,19 @@ html[data-theme="dark"] body {
 }
 /* Turned dark and toned down a little (14): white becomes a dark grey and
    black text a soft white, which reads more easily than white on black. */
-html[data-theme="dark"] :is(.editor > header, .browser, .float, .window, .split > .bar, .divider, .picker, .table-view, .atlas, .linkbar, .toast, .design) {
+html[data-theme="dark"] :is(.editor > header, .browser, .browser-tab, .float, .window, .docked, .split > .bar, .tile > .bar, .divider, .picker, .atlas, .linkbar, .toast, .design) {
+  filter: invert(1) hue-rotate(180deg) contrast(0.82);
+}
+/* The Table is turned dark by itself where it's docked straight into a tile,
+   and left alone inside a window, which is turned already (v0.6 E34). */
+html[data-theme="dark"] .table-view:not(:is(.window, .float, .docked) .table-view) {
   filter: invert(1) hue-rotate(180deg) contrast(0.82);
 }
 /* …and pictures inside turned back as they were (undoing the contrast too). */
-html[data-theme="dark"] :is(.editor > header, .browser, .float, .window, .split > .bar, .picker, .table-view, .atlas) :is(img, .atlas svg, .preview) {
+html[data-theme="dark"] :is(.editor > header, .browser, .float, .window, .docked, .split > .bar, .tile > .bar, .picker, .table-view, .atlas) :is(img, .atlas svg, .preview) {
   filter: contrast(1.22) invert(1) hue-rotate(180deg);
+}
+/* A shadow turned over glows: the Browser and its tab go without (v0.6 E34, E22). */
+html[data-theme="dark"] :is(.browser, .browser-tab) {
+  box-shadow: none;
 }

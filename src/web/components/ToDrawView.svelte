@@ -57,7 +57,7 @@
     const item = editor.project.plant.find((p) => p.id === id);
     if (!item) return;
     if (needsPins(item)) {
-      editor.flash("Every point needs a pin: give the ones left out their pins");
+      editor.flash("Every point needs a terminal: give the ones left out their terminals");
       pinning = { id, spec: suggestPins(item) };
       return;
     }
@@ -86,16 +86,16 @@
         <span class="dot" title="Not drawn yet">●</span>
         <strong>{plantLabel(t.item)}</strong>
         <span class="what">{t.item.description || "—"}{#if channels(t)}<span class="dim"> → {channels(t)}</span>{/if}{#if unallocated(t)}<span class="dim"> · not all allocated</span>{/if}</span>
-        <button onclick={() => place(t)} title={needsPins(t.item) ? "Give it pins, then place it on a sheet in Draft" : "Place it on the open sheet in Draft"}>Place on sheet</button>
+        <button onclick={() => place(t)} title={needsPins(t.item) ? "Give it terminals, then place it on a sheet in Draft" : "Place it on the open sheet in Draft"}>Place on sheet</button>
       </div>
       {#if pinning?.id === t.item.id}
         <form class="pins" onsubmit={pinAndPlace}>
-          <label>Pins for {plantLabel(t.item)}, from its datasheet
+          <label>Terminals for {plantLabel(t.item)}, from its datasheet
             <!-- svelte-ignore a11y_autofocus -->
             <input bind:value={pinning.spec} autofocus />
           </label>
-          <p class="hint">Each point and its pin numbers, <code>|</code> between: <code>enable: 1 2 | fault: 11 14</code>. These are numbered for you only as a start; the same number can be in two points (a shared common).</p>
-          <div class="buttons"><button type="submit" class="primary">Give pins, then place</button><button type="button" onclick={() => (pinning = null)}>Cancel</button></div>
+          <p class="hint">Each point and its terminal numbers, <code>|</code> between: <code>enable: 1 2 | fault: 11 14</code>. These are numbered for you only as a start; the same number can be in two points (a shared common).</p>
+          <div class="buttons"><button type="submit" class="primary">Give terminals, then place</button><button type="button" onclick={() => (pinning = null)}>Cancel</button></div>
         </form>
       {/if}
     {/each}

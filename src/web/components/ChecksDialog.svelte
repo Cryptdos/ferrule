@@ -51,7 +51,7 @@
         {:else if f.ids.length}
           <button
             onclick={() => {
-              editor.goTo(f.ids[0]!);
+              editor.goTo(f.ids[0]!, { workbench: true });
               editor.selection = f.ids.filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
               onclose();
             }}>Show</button

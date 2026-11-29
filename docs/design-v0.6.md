@@ -78,3 +78,12 @@ Judgement calls made while building, each with its step and PR.
 - **An entry is ticked in the PR that builds it,** once the PR's number is known, so `main` never holds a built entry unticked.
 - **`CLAUDE.md` says a step ends with a notification and carries on,** as this sprint runs straight through; the stops for something costly, a contradiction or a CI failure stay.
 - **The pictures:** the 19 the list names, the options it judged against included. `mockups\point-pins-options.svg` isn't named by any entry, so it stays in the folder.
+
+### Step 1 (PR 148)
+
+- **E21: Check's *Show* always goes to the item's own workbench;** other *Go to* links do too, except from Simulate, where a part or wire gone to from the Simulation panel stays in Simulate (it shows the schematic). Check is offered in Design, Draft and Layout, so *Show* is pressed from one of those.
+- **E10: *ΔP* sits after *Battery* in the list,** before *Other*.
+- **E40 reaches past Check and Properties:** the refusals when adding or editing a terminal, To draw's prompt for a point with none, the *Terminals* column in *IO points* and *Plant points*, and the Network view's hint say *terminal(s)* too. Two things stay: the descriptions of Claude's tools (they aren't the interface), and the name a generated point falls back to when it has no group or form (*Pins*), as a point's name is what's drawn and E40 leaves points as they are.
+- **E22, E34: the Browser's tab is `.browser-tab`,** so the dark rule can name it without catching every tab in a window; the Browser and its tab lose their shadow in the dark interface rather than having it reversed.
+- **E8: the white edge is a class on the edge line** (`.white`), 0.79 round a wire and 1.2 round a block or rail, where white is the main colour.
+

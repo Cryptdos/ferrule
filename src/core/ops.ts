@@ -1143,13 +1143,13 @@ export function updatePin(
   patch: { number?: string; id?: string; group?: string; point?: string },
 ): void {
   const item = getPlant(project, plantId);
-  if (!item.terminals.includes(pin)) throw new OpError(`No pin ${pin}`);
+  if (!item.terminals.includes(pin)) throw new OpError(`No terminal ${pin}`);
   let key = pin;
   if (patch.number !== undefined) {
     const n = patch.number.trim();
-    if (!n) throw new OpError("A pin needs a number");
+    if (!n) throw new OpError("A terminal needs a number");
     if (n !== pin) {
-      if (item.terminals.includes(n)) throw new OpError(`There's already a pin ${n}`);
+      if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
       renamePin(project, item, pin, n);
       key = n;
     }
@@ -1181,8 +1181,8 @@ export function updatePin(
 export function addPin(project: Project, plantId: string, number: string, after?: string): void {
   const item = getPlant(project, plantId);
   const n = number.trim();
-  if (!n) throw new OpError("A pin needs a number");
-  if (item.terminals.includes(n)) throw new OpError(`There's already a pin ${n}`);
+  if (!n) throw new OpError("A terminal needs a number");
+  if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
   const terms = [...item.terminals];
   const i = after ? terms.indexOf(after) : -1;
   terms.splice(i >= 0 ? i + 1 : terms.length, 0, n);

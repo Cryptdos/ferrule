@@ -148,12 +148,12 @@ describe("step 10c: rolling backups (A12, D1)", () => {
   });
   afterAll(() => rm(d, { recursive: true, force: true }));
 
-  test("a new project starts at a copy every 30 minutes, 10 kept; the settings are kept within limits", async () => {
+  test("a new project starts at a copy every 30 minutes, 3 kept (v0.6 E12); the settings are kept within limits", async () => {
     const p = await s.create("AHU 1");
-    expect(p.backups).toEqual({ every: 30, keep: 10 });
+    expect(p.backups).toEqual({ every: 30, keep: 3 });
     const { parseProject } = await import("../core/validate");
     expect(parseProject({ ...p, backups: { every: 0, keep: 500 } }).backups).toEqual({ every: 1, keep: 100 });
-    expect(parseProject({ ...p, backups: undefined }).backups).toEqual({ every: 30, keep: 10 });
+    expect(parseProject({ ...p, backups: undefined }).backups).toEqual({ every: 30, keep: 3 });
   });
 
   test("a copy is taken on a save when the last is old enough and the project has changed since", async () => {

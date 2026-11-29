@@ -161,7 +161,7 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     if (!patch.port) delete n.port;
     else {
       const it = project.plant.find((p) => p.id === patch.port!.plant);
-      if (!it || !portGroups(it).includes(patch.port.group)) throw new OpError("Pick a group of pins marked as a serial port");
+      if (!it || !portGroups(it).includes(patch.port.group)) throw new OpError("Pick a group of terminals marked as a serial port");
       n.port = { plant: it.id, group: patch.port.group };
     }
   }

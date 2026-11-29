@@ -925,7 +925,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "fuse",
-    name: "Fuse / fuse carrier",
+    name: "Fuse",
     group: "Protection",
     palette: true,
     noRotate: true,
@@ -2866,6 +2866,7 @@ const MARK_R = 1.1;
 
 /** How wide a mark is drawn: a circle, or for three or four letters a lozenge of the same height (v0.5 A66). */
 export function markWidth(mark: string, letters = ""): number {
+  if (mark === "delta-p") return 2 * MARK_R;
   if (mark !== "other" || [...letters].length < 3) return 2 * MARK_R;
   return Math.max(2 * MARK_R, textWidth(letters, DETAIL) + 1.1);
 }
@@ -2894,6 +2895,9 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
         label,
       ];
     }
+    case "delta-p":
+      // A pressure switch's mark (v0.6 E10): drawn as *Other* draws two letters.
+      return markPrims("other", cx, cy, "ΔP");
     case "fan":
       // The motor part's fan: two small blades across the circle and the hub.
       return [circle(cx, cy, r), { t: "ellipse", c: [cx - 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, { t: "ellipse", c: [cx + 1.4 * k, cy], rx: 1.3 * k, ry: 0.55 * k }, circle(cx, cy, 0.3 * k, true)];

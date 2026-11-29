@@ -130,7 +130,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 
 ### Panels over the drawing
 
-- **WN-6** **Browser** (left): *Sheets*, and the parts or tools of the workbench in use. Each section folds (▸/▾); `«` folds the whole browser away and a button brings it back.
+- **WN-6** **Browser** (left): *Sheets*, and the parts or tools of the workbench in use. Each section folds (▸/▾); `«` folds the whole browser away and a button brings it back. It's as tall as what it holds, so folding a section shortens it, and never runs past the bottom of the tile: beyond that its lists scroll inside it.
 - **WN-7** **Properties** (right) shows when something is selected, or a sheet's settings are opened. Dragged by its title bar it stays where it's put; `–` folds it to its title. It scrolls up and down only: a row of buttons too long for it wraps onto another row. Design has its own Properties beside its table.
 - **WN-8** **Overview** (top right of the active tile) shows the whole sheet with the visible part outlined, and the sheet number. Dragging the outline, or clicking anywhere on it, moves the view. `–` hides it.
 - **WN-9** On screen the sheet is a warm off-white; print and PDF are white.
@@ -154,7 +154,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 ### Settings and help
 
 - **WN-20** *Keep placing until Esc*: off (default), a part is placed once and the tool returns to Select; on, the same part is placed at each click until `Esc`. With it off, each click made with `Ctrl` held places the part and keeps it for the next; the first click without `Ctrl` places one and ends it.
-- **WN-21** *Dark interface*: the interface goes to dark greys; the sheet stays paper-coloured and the drawing black.
+- **WN-21** *Dark interface*: the interface goes to dark greys, every window, bar and panel with it: a window docked in a tile as dark as the same window floating, each tile's bar (the active one marked as active things are), the Table floating or docked, and the tab that brings the Browser back; the Browser casts no shadow. The sheet stays paper-coloured and the drawing black.
 - **WN-22** *Buttons*: *Labels* (default), *Labels and icons*, or *Icons* (name on hover). The align icons are always icons.
 - **WN-23** Theme, button style and *Keep placing until Esc* are kept for this browser, not in the project.
 - **WN-24** *Status* shows the version, the projects folder, the address, whether Claude is connected (and its last tool), the settings to paste into Claude Desktop and Claude Code with *Copy* buttons, and *Quit Ferrule*; opened from another computer, as MC-9 says.
@@ -208,7 +208,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-2** Deleting a system leaves its plant in the table under *No system*. Renaming one keeps its plant with it.
 - **DE-3** *+ Plant* adds an empty plant row in the picked system, after the picked plant.
 - **DE-4** *+ Point* is available with one plant, or one of its points, picked. It adds an empty point under that plant, named *Point n* and picked, ready to fill in from Properties; there's no prompt. Until its form is chosen it's marked ● with *–* for its form, and it needs no channel and doesn't simulate.
-- **DE-5** A point with no pins is marked ○. It gets pins when the plant's pins are given or it's placed.
+- **DE-5** A point with no terminals is marked ○. It gets terminals when the plant's terminals are given or it's placed.
 - **DE-6** Columns: Tag, Description, Point, Form, Signal, Type, Channel. A plant item with several points takes one line per point, its tag and description on the first.
 - **DE-7** Systems fold (▸) and show a count when folded.
 - **DE-8** `Ctrl`+click and `Shift`+click pick several plant rows. With several picked, Properties offers *Move to system*, *Duplicate ×n…*, *Save as template…* and *Delete*.
@@ -223,7 +223,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-13** With the tag left empty, Renumber tags the plant from its prefix and where its first view is drawn (prefix `P` at sheet 3, column 12: `P3-12`; default prefix `U`). A typed tag is kept.
 - **DE-14** Choosing *Comms* or *Hardwired and comms* adds *Protocol* (free text) and *Network*.
 - **DE-15** *In the panel* (a power supply, UPS or battery) lists the plant under Panel, draws it above the boundary with solid, numbered wiring, and lets it be placed on a GA sheet like any panel part.
-- **DE-16** *Mark* puts a small picture in its view, at the right-hand end of its box: None, Fan, Pump, Valve, Damper, Meter (kWh in a box), Power supply, Battery, or *Other*. *Other* shows a box for up to four letters (T, RH, ΔP, CO2, IAQ): one or two sit in a circle 4 mm across, three or four in a lozenge of the same height, so a row of marks lines up. A picture chosen after *Other* clears its letters.
+- **DE-16** *Mark* puts a small picture in its view, at the right-hand end of its box: None, Fan, Pump, Valve, Damper, Meter (kWh in a box), Power supply, Battery, ΔP (a pressure switch, drawn as two letters in the circle), or *Other*. *Other* shows a box for up to four letters (T, RH, CO2, IAQ): one or two sit in a circle 4 mm across, three or four in a lozenge of the same height, so a row of marks lines up. A picture chosen after *Other* clears its letters.
 - **DE-17** *Power by others* draws a break on the left of its view.
 - **DE-18** The one line (`Enable: 1 2 | Run: 11 14`) is at the foot of the Terminals window (DR-67): it follows the list, and typing or pasting into it changes the list. Points not named in the line keep the terminals they have. The same number in two points makes two terminals printed alike (`Run: 11 14 | Fault: 11 14`). A terminal two points share is shown under the first only, so a module's shared commons are changed in the list or by Generate, not in the line.
 - **DE-19** A point is edited in one place, its own Properties, by picking its row: its **name**, **form**, **signal** (free text; suggested: volt-free, 24 V, 230 V, 0–10 V, 4–20 mA, thermistor, pulse), **goes to** and **channel**, with how it's wired to its channel (DE-23). Shown, not set there: its terminals, with *Terminals…*. For an output, *In Simulate*: clicked, or follows (what, on or off, after how long). Its interlocks and expectations, with *+ Interlock* and *Expectations…*. *Delete point*.
@@ -324,7 +324,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-68** *To draw* lists what Design has that isn't on a sheet: **Panel** plant, **Field plant** and **Modules**, each with a red dot until drawn. What's drawn is ticked, with its sheets. The header counts *n left of m*.
 - **DE-69** Comms-only plant with no wired points isn't listed as to draw; it's shown under **On the network**, with *Show* opening the Network view.
 - **DE-70** *Place on sheet* opens Draft with the item ready to drop on the open sheet, or the nearest schematic sheet, with its tag, pins and channel labels from the data.
-- **DE-71** A point with no pins gets them first: Ferrule suggests numbered pins (`enable: 1 2 | fault: 3 4`) to correct to the datasheet's, then *Give pins, then place*.
+- **DE-71** A point with no terminals gets them first: Ferrule suggests numbered terminals (`enable: 1 2 | fault: 3 4`) to correct to the datasheet's, then *Give terminals, then place*.
 - **DE-72** Drawn plant and modules offer *Place another view*, to split them across sheets.
 - **DE-73** Plant not fully allocated can still be placed; the line reads *not all allocated*.
 - **DE-74** **Interlocks** are listed with their state, and *Prove all* proves them one at a time, showing progress (*Proving 2 of 4…*) with *Cancel*.
@@ -391,7 +391,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-30** *Kind*: **Automatic** (by the panel boundary), **Panel wiring**, or **Field wire** (dashed).
 - **DR-31** A wire is field wiring automatically only when it's below the panel boundary. Plant drawn above the boundary, or on a sheet with no boundary, has solid, numbered panel wiring.
 - **DR-32** Wires from a cable screen are dashed.
-- **DR-33** *Colour check* (beside Split) draws every wire, block and rail in its core colour with a dark edge, and grey dashes where no colour is set. Print and PDF stay black.
+- **DR-33** *Colour check* (beside Split) draws every wire, block and rail in its core colour with a dark edge, twice as wide on a white core so it shows on the paper, and grey dashes where no colour is set. Print and PDF stay black.
 
 ### Links and cross-references
 
@@ -471,7 +471,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-85** It filters by type, by plant, and by text in tag, type or label, and shows the row count.
 - **DR-86** Tags and labels are edited in place. A linked contact's tag can't be edited (it takes its coil's).
 - **DR-87** Ticked rows can be find-and-replaced in tags or labels, and have their tags fixed or unfixed in bulk.
-- **DR-88** *Show* goes to the element on its sheet.
+- **DR-88** *Show* goes to the element on its sheet, in the workbench it belongs to.
 - **DR-89** The table is for Draft; opened elsewhere it says so.
 
 ---
@@ -486,7 +486,7 @@ Tag prefixes follow IEC 81346-2 as applied in `docs/designations.md`. Untagged p
 | **PT-2** | Push button | S | Poles 1–4; each pole NO or NC | One head. Pole *n* is numbered *n*3/*n*4 when NO and *n*1/*n*2 when NC (13/14 or 11/12, 23/24 or 21/22…) |
 | **PT-3** | Selector | S | *Positions*: 2 (0–I), 3 (I–0–II) or 4 (1–2–3–4, no off); poles 1–4; *Changeover* (2 or 3 position): every pole a changeover; otherwise each pole picks from the choices its positions have: on 2, NO closed in I or NC opened in I; on 3, NO closed in I, in II or in both, NC opened in I or II; on 4, closed in one position, 1 to 4; *Key operated*; a name per position | Position names print under the head as `SUPPLY 1 – OFF – SUPPLY 2`. A pole is numbered *n*3/*n*4 when NO and *n*1/*n*2 when NC; a changeover *n*1 common, *n*2, *n*4 on a 2-position switch, and as makers do on a 3 (common 2, to 3 in I, to 1 in II; the next pole 7, 6, 5). Changing the positions puts a pole on a choice they don't have back to its default |
 | **PT-4** | Isolator / MCB / contactor | Q or F | *Function*: Isolator (Q), Contactor main contacts (Q), Circuit breaker / MCB (F), RCD / RCBO (F); main poles 1–4; aux NO 0–3; aux NC 0–3; *Operator* (an isolator only): rotary handle, door handle or key; every isolator has one | Contactor poles are worked by the coil picked under *Driven by coil*. A breaker draws no operator. An RCD carries the residual current mark |
-| **PT-5** | Fuse / fuse carrier | F | Poles 1–4; *Rating* | Rating prints beside it |
+| **PT-5** | Fuse | F | Poles 1–4; *Rating* | Rating prints beside it |
 | **PT-6** | Coil | K for a relay or timer, Q for a contactor | *Type*: Relay, Contactor or Timer. What it takes and draws is its device's (DE-89) | One part: the symbol changes with the type. Terminals A1, A2; contact table once contacts are linked. Its contacts follow the type: set to Timer, they're timed |
 | **PT-7** | Coil set to Timer | K | Shown only when the type is Timer: *Function*: TON, TOF, TON+TOF, TP, Flasher ON first, Flasher OFF first; *Time* (`500ms`, `5s`, `1.5s`, `2min`); *Maker's function code*. What it takes and draws is its device's | Function, time and code print by the coil; the simulator runs it |
 | **PT-8** | Indicator lamp | P | *Colour*: Rd, Ye, Gn, Bu, Wh; *Lamp test terminal (LT)*. What it takes and draws is its device's | Terminals +V and −V; with lamp test, a third, LT. Every lamp has a colour (white covers a clear lens) |
@@ -670,7 +670,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 
 ## 12. Check (CK)
 
-*Check* opens a list of findings, each marked error, warning or info, with *Show* to go to it. A Design finding's *Show* opens the row in the table. The header reads *No problems found* or counts errors and warnings. Layout's Check adds rail fill.
+*Check* opens a list of findings, each marked error, warning or info, with *Show* to go to it. *Show* opens the workbench the finding belongs to, whichever it's pressed from: a part or wire in Draft, an annotation in Annotate, a GA item in Layout, plant or a point in Design's table, a device in Design's Devices view. A Design finding's *Show* opens the row in the table. The header reads *No problems found* or counts errors and warnings. Layout's Check adds rail fill.
 
 ### Drawing
 
@@ -718,7 +718,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-26** | info | The controller has no modules yet |
 | **CK-27** | error | Two slots are at one bus address |
 | **CK-28** | warning | A module isn't drawn on any sheet (reported once, not also terminal by terminal) |
-| **CK-29** | warning | A module has no pins |
+| **CK-29** | warning | A module has no terminals: *Generate…* or *Terminals…* |
 | **CK-30** | info | Plant in Design's table isn't drawn yet (comms-only plant excepted) |
 | **CK-31** | warning | A point goes to a channel and has none (once there's a controller) |
 | **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand* |
@@ -760,9 +760,9 @@ Design's findings appear only once a project uses Design.
 - **SC-2** CSV files are named `<drawing ref., or the file name> <schedule>.csv`.
 - **SC-3** **Terminals:** Strip, Terminal, Sheet-col, Wire, Internal, External. A terminal is listed as `X1:3-13`.
 - **SC-4** **Field cables:** Plant, Description, Plant terminal, Wire, Panel terminal, Sheet-col; and below, **cores per device** (how many cores each field device needs and on which terminals), with its own CSV.
-- **SC-5** **Markers:** one at each real end of a wire, where it lands on a terminal or a part; not at a tee or a link end, so a wire carried across two sheets has two. A panel wire on a supply says the supply's number; any other panel wire says the terminal it lands on, or its own number when it reaches none. A field core's say the terminal at the panel end and the device's tag at the field end. *Group duplicates* gives each marker once with a count. Renumber first.
-- **SC-6** **IO points:** Controller, Module, Point, Form, Pins, Label, Wired to (followed through link ends). With no controller it says *No controller yet (Design → Controller)*.
-- **SC-7** **Plant points:** Device, Description, Point, Form, Pins, Wired to.
+- **SC-5** **Markers:** one at each real end of a wire, where it lands on a terminal or a part; not at a tee or a link end, so a wire carried across two sheets has two. A panel wire on a supply says the supply's number; any other panel wire says the terminal it lands on, or its own number when it reaches none. A field core's say the terminal at the panel end and the device's tag at the field end. *Group duplicates* gives each marker once with a count, what's ordered from a marker supplier; it starts ticked, and unticked it's one row per wire end, for finding where a marker goes. The CSV follows the tick. Renumber first.
+- **SC-6** **IO points:** Controller, Module, Point, Form, Terminals, Label, Wired to (followed through link ends). With no controller it says *No controller yet (Design → Controller)*.
+- **SC-7** **Plant points:** Device, Description, Point, Form, Terminals, Wired to.
 - **SC-8** **Bill of materials:** GA sheet, Item, Maker, Part number, Qty, Unit, Tags. It's counted from the GA sheets only: devices by the device picked (or their generic size), each distribution block on a line of its own saying the ways it needs (*needs at least 5 ways*), terminals each, label plates, and DIN rail and trunking by length. A schematic part never placed on a GA isn't on it (CK-41). The same rows can be placed on a sheet as a table (AN-19).
 - **SC-9** **Export PDF** saves first, then downloads every sheet as one A4 landscape PDF on white, with osifont embedded.
 - **SC-10** PDF export uses Edge, or Chrome, in the background (or the browser named by `FERRULE_BROWSER`). If it can't, it says why and offers *Print → Save as PDF*, which makes the same sheets.
@@ -780,7 +780,7 @@ Design's findings appear only once a project uses Design.
 - **PR-5** *Wire colours by function* isn't under *Project…*: it's in the Distribution window, with all wire colour (DR-48).
 - **PR-6** **GA devices:** *Use the shared device library* (LA-39).
 - **PR-7** **Revisions:** Issue, Date, Drawn, Description; *Add revision*; remove. The latest four show in the title block, newest at the bottom.
-- **PR-8** **Backups:** *A copy at most every* so many minutes (1 to 1440), *keeping the latest* so many (0 to 100; 0 takes none). A new project starts at every 30 minutes, 10 kept. They're kept in the project, so a copy made by *Save as…* or *Duplicate…* has the same settings (ST-25).
+- **PR-8** **Backups:** *A copy at most every* so many minutes (1 to 1440), *keeping the latest* so many (0 to 100; 0 takes none). A new project starts at every 30 minutes, the latest 3 kept; a project that exists keeps what it has. They're kept in the project, so a copy made by *Save as…* or *Duplicate…* has the same settings (ST-25).
 
 ---
 

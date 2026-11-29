@@ -65,7 +65,7 @@
     {/if}
   </div>
 {:else}
-  <button class="tab" title="Show the browser: sheets and parts" onclick={() => ((st.shown = true), save())}>
+  <button class="browser-tab" title="Show the browser: sheets and parts" onclick={() => ((st.shown = true), save())}>
     <Icon name="expand" size={14} /> Browser
   </button>
 {/if}
@@ -75,7 +75,8 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    bottom: 8px;
+    /* As tall as what it holds, never past the tile (v0.6 E39): beyond that its lists scroll. */
+    max-height: calc(100% - 16px);
     width: 236px;
     z-index: 18;
     display: flex;
@@ -144,7 +145,7 @@
   .scroll :global(.palette) {
     background: transparent;
   }
-  .tab {
+  .browser-tab {
     position: absolute;
     top: 8px;
     left: 8px;

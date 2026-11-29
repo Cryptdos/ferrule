@@ -466,7 +466,7 @@ export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out"
 export const ANALOGUE_FORMS: PointForm[] = ["analogue-in", "analogue-out"];
 
 /** Field device marks drawn inside a plant view (v0.4.x M1): pictures, or *Other* with letters typed (v0.5 A66). */
-export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "power-supply" | "battery" | "other";
+export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "power-supply" | "battery" | "delta-p" | "other";
 export const PLANT_MARKS: { value: PlantMark; label: string }[] = [
   { value: "fan", label: "Fan" },
   { value: "pump", label: "Pump" },
@@ -475,6 +475,7 @@ export const PLANT_MARKS: { value: PlantMark; label: string }[] = [
   { value: "meter", label: "Meter" },
   { value: "power-supply", label: "Power supply" },
   { value: "battery", label: "Battery" },
+  { value: "delta-p", label: "ΔP" },
   { value: "other", label: "Other" },
 ];
 /** The most letters a mark can have (v0.5 A66). */
@@ -706,8 +707,8 @@ export interface Backups {
   keep: number;
 }
 
-/** What a new project starts with (§5 D1): a copy every 30 minutes while it changes, 10 kept. */
-export const DEFAULT_BACKUPS: Backups = { every: 30, keep: 10 };
+/** What a new project starts with (§5 D1): a copy every 30 minutes while it changes, the latest 3 kept (v0.6 E12). */
+export const DEFAULT_BACKUPS: Backups = { every: 30, keep: 3 };
 /** The limits the settings are kept within. */
 export const BACKUP_LIMITS = { every: { min: 1, max: 1440 }, keep: { min: 0, max: 100 } } as const;
 

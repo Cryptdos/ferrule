@@ -940,7 +940,7 @@ describe("step 10b: serial ports (M7, T5)", () => {
     // Cut the link on to the second drive: Check says the chain doesn't reach it.
     page.segments = page.segments.filter((s) => !(s.from[0] === comms[0]!.id && s.to[0] === comms[1]!.id) && !(s.to[0] === comms[0]!.id && s.from[0] === comms[1]!.id));
     expect(networkChain(p, drives).devices).toEqual([EFD]);
-    expect(msgs()).toEqual([`${SFD.tag} is on Drives bus in Design, but the wiring from COM A doesn't reach it (at a pin of a serial port)`]);
+    expect(msgs()).toEqual([`${SFD.tag} is on Drives bus in Design, but the wiring from COM A doesn't reach it (at a terminal of a serial port)`]);
     // A device wired on the bus but not on the network in Design.
     putOnNetwork(p, [EFD.id], "");
     expect(msgs()).toContain(`${EFD.tag} is wired on Drives bus from COM A, but isn't on it in Design`);

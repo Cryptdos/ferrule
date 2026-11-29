@@ -137,7 +137,7 @@
       {#if !css.length}
         <polyline class="cc-none bar" points={line} />
       {:else}
-        <polyline class="cc-edge bar" points={line} />
+        <polyline class="cc-edge bar" class:white={css[0] === "#ffffff"} points={line} />
         <polyline class="cc bar" points={line} style:stroke={css[0]} />
         {#if css[1]}<polyline class="cc cc-second bar" points={line} style:stroke={css[1]} />{/if}
       {/if}
@@ -156,7 +156,7 @@
           <!-- No colour set: drawn hatched grey, so it stands out. -->
           <polyline class="cc-none" points={line} />
         {:else}
-          <polyline class="cc-edge" points={line} />
+          <polyline class="cc-edge" class:white={css[0] === "#ffffff"} points={line} />
           <polyline class="cc" points={line} style:stroke={css[0]} />
           {#if css[1]}<polyline class="cc cc-second" points={line} style:stroke={css[1]} />{/if}
         {/if}
@@ -243,6 +243,13 @@
   }
   polyline.cc-edge.bar {
     stroke-width: 1;
+  }
+  /* A white core (v0.6 E8): twice the edge, so it shows on the paper. */
+  polyline.cc-edge.white {
+    stroke-width: 0.79;
+  }
+  polyline.cc-edge.bar.white {
+    stroke-width: 1.2;
   }
 
   .paper {

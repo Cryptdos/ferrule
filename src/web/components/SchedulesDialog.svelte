@@ -12,13 +12,13 @@
   const cables = $derived(cableSchedule(editor.project));
   const cores = $derived(coresPerDevice(editor.project));
   const markers = $derived(wireMarkers(editor.project));
-  /** Markers grouped into text and count, for ordering (v0.4.x M10). */
-  let grouped = $state(false);
+  /** Markers grouped into text and count, for ordering (v0.4.x M10); it opens grouped (v0.6 E33). */
+  let grouped = $state(true);
   const groups = $derived(groupMarkers(markers));
   const io = $derived(ioSchedule(editor.project));
   const plantPts = $derived(plantPointsSchedule(editor.project));
-  const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Pins"], ["label", "Label"], ["wiredTo", "Wired to"]];
-  const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Pins"], ["wiredTo", "Wired to"]];
+  const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
+  const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
 
   function download(name: string, text: string) {
     const a = document.createElement("a");
