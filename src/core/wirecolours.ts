@@ -47,7 +47,8 @@ export function coreCss(code: string | undefined): string[] {
  * two-letter colour codes is kept as typed.
  */
 export function colourCode(s: string): string {
-  const t = s.trim();
+  // A core with a stripe may come written with a slash, as it prints (Bu/Wh, v0.6 E47).
+  const t = s.trim().replace(/^([a-z]{2})\s*\/\s*([a-z]{2})$/i, "$1$2");
   const known = new Set([...WIRE_COLOURS.map((c) => c.code.toLowerCase()), "am", "cl"]);
   const pairs = /^([a-z]{2})+$/i.test(t) ? t.toLowerCase().match(/../g)! : [];
   if (!pairs.length || !pairs.every((p) => known.has(p))) return t;
@@ -84,4 +85,34 @@ export function barColour(project: Project, el: Element): string {
   const d = typeof el.params.dist === "string" && el.params.dist ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
   const c = own || d?.colour || "";
   return c ? colourCode(c) : "";
+}
+
+/**
+ * A core colour as printed (v0.6 E47): each colour after the first after a
+ * slash, the main colour first, so blue with a white stripe is `Bu/Wh` and
+ * green-yellow `Gn/Ye`. A colour not made of colour codes prints as it is.
+ */
+export function colourText(code: string | undefined): string {
+  if (!code) return "";
+  const pairs = /^([A-Z][a-z])+$/.test(code) ? code.match(/[A-Z][a-z]/g)! : [];
+  return pairs.length > 1 ? pairs.join("/") : code;
+}
+
+/**
+ * A core colour as picked (v0.6 E47): its main colour, from the list, and its
+ * stripe, none or a listed colour. Green-yellow is one pick, as the one
+ * two-colour core the standard names.
+ */
+export function coreParts(code: string | undefined): { main: string; stripe: string } {
+  if (!code) return { main: "", stripe: "" };
+  if (WIRE_COLOURS.some((c) => c.code === code)) return { main: code, stripe: "" };
+  const m = /^([A-Z][a-z])([A-Z][a-z])$/.exec(code);
+  if (m && WIRE_COLOURS.some((c) => c.code === m[1]) && WIRE_COLOURS.some((c) => c.code === m[2])) return { main: m[1]!, stripe: m[2]! };
+  return { main: code, stripe: "" };
+}
+
+/** A main colour and its stripe as one code: Bu and Wh, BuWh. No main colour, no stripe. */
+export function coreCode(main: string, stripe: string): string {
+  if (!main) return "";
+  return stripe && main !== "GnYe" && stripe !== main ? main + stripe : main;
 }

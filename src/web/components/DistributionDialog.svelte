@@ -116,7 +116,7 @@
     width: 100%;
   }
   td.narrow {
-    width: 120px;
+    width: 190px;
   }
   td :global(select) {
     width: 100%;
