@@ -370,11 +370,35 @@ export function labelFits(points: Vec[], label: { number?: string; colour?: stri
  * leg's prints its own label, number and colour, so a green-yellow tee off a
  * white 0 V says what it is.
  */
-export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, { number?: string; colour?: string; cable?: string }> {
-  const numbered = numberedSegments(page, earthConductors(project), route);
-  const number = new Map(project.conductors.map((c) => [c.id, c.number]));
+/**
+ * The legs on a sheet that print their wire's number by the rules (DR-25),
+ * whether or not it's numbered yet: the leg its label sits on, and a leg of
+ * another colour, but a field or earth leg only when *Show number* is ticked.
+ */
+export function legsShowingNumber(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Set<string> {
+  const earth = earthConductors(project);
+  const numbered = numberedSegments(page, earth, route);
   const labelColour = new Map<string, string>();
   for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
+  const out = new Set(numbered);
+  for (const s of page.segments) {
+    if (numbered.has(s.id) || s.showNumber === false || !numberByDefault(page, s, earth)) continue;
+    if (labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor)) out.add(s.id);
+  }
+  return out;
+}
+
+/** Does a leg print its number with *Show number* left to the rules? What its tick shows. */
+export function showsNumberByDefault(project: Project, page: Page, segId: string): boolean {
+  const bare = { ...page, segments: page.segments.map((s) => (s.id === segId ? { ...s, showNumber: undefined } : s)) };
+  return legsShowingNumber(project, bare, (s) => routeOf(page, s)).has(segId);
+}
+
+export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, { number?: string; colour?: string; cable?: string }> {
+  const earth = earthConductors(project);
+  const numbered = numberedSegments(page, earth, route);
+  const shows = legsShowingNumber(project, page, route);
+  const number = new Map(project.conductors.map((c) => [c.id, c.number]));
   // A wire's cable (v0.6 E48) prints once a sheet, beside its label: on the leg its number is on, else its longest.
   const cable = new Map(project.conductors.filter((c) => c.cable).map((c) => [c.id, c.cable!]));
   const cableLeg = new Map<string, { id: string; len: number }>();
@@ -387,11 +411,10 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   const out = new Map<string, { number?: string; colour?: string; cable?: string }>();
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
-    const own = !numbered.has(s.id) && labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor) && s.showNumber !== false;
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
     const colour = s.showColour === false ? undefined : colourText(s.colour) || undefined;
     const cab = cableLeg.get(s.conductor)?.id === s.id ? cable.get(s.conductor) : undefined;
-    out.set(s.id, { ...((numbered.has(s.id) || own) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(cab ? { cable: cab } : {}) });
+    out.set(s.id, { ...(shows.has(s.id) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;
 }
