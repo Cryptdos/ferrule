@@ -2228,11 +2228,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     dev[k] = k === "poles" || k === "ways" ? Math.floor(v) : v;
   }
   if ("takes" in patch) {
-    if (patch.takes && patch.takes.v > 0) dev.takes = { v: patch.takes.v, kind: patch.takes.kind };
+    if (patch.takes && patch.takes.v > 0) dev.takes = { v: patch.takes.v, ...(patch.takes.kind ? { kind: patch.takes.kind } : {}) };
     else delete dev.takes;
   }
   if ("gives" in patch) {
-    if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ac: patch.gives.ac };
+    if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ...(typeof patch.gives.ac === "boolean" ? { ac: patch.gives.ac } : {}) };
     else delete dev.gives;
   }
   if (old.w !== dev.w || old.h !== dev.h) resizeDeviceItems(project, id, old, dev);

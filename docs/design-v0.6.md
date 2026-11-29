@@ -236,3 +236,12 @@ Judgement calls made while building, each with its step and PR.
 - **E18: the choice is a drop-down after the seconds** (*after 0.5 s Coming on*), for a plant's point and a module's other point alike (`FollowDelay.svelte`); Claude's `add_plant` takes `delayFor`.
 - **E18: the file format moves to 25** for `delayFor`, as for every new field this sprint; a follow with a delay and nothing else set is *Coming on*, as the entry has existing drawings become.
 
+### Step 7, first PR (PR 164): E30
+
+- **E30: a load's supply is read from the conductors its two ends are on** (a block or rail on a conductor, an Incoming supply's terminal by its role), every switch closed, so a drawing with no Incoming supply is checked. Where neither end is on any supply's conductor, it's compared with a transformer or power supply wired straight to it, as before; an end on a conductor that isn't fed by one supply is left alone rather than guessed.
+- **E30: *Supplies joined* also reports a line joined to its own supply's return** (*Mains L is joined to Mains N*): it's a short, and the entry's *a feed of one supply joined to any conductor of another* doesn't exclude it. It's named from the higher voltage's side, and its *Show* lights the wires that make the join, or every wire of the joined group where the join is through a fuse.
+- **E30: a plant's powered digital input is no longer a supply load,** only its power input (E25's *Power input*), as the entry lists: a 24 V AC input's voltage is its *Signal*, which CK-57 compares, not its device's *Takes*. BMS-01's count of loads that don't say goes from 11 to 9; LSP-01's goes from 34 to 35, its transformer primary now counted.
+- **E30: Simulate's figures keep a *Gives* with AC or DC still to pick:** its amps need only the voltage, so SM-22 reads as before. Only the checks wait for the pick.
+- **E30: *Either* is the drop-down's word,** as the entry has it; Check's messages still say *24 V AC or DC*, which reads better in a sentence.
+- **E30: the file format moves to 26** for a `Takes` or `Gives` with AC or DC unpicked.
+

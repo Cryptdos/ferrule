@@ -15,7 +15,8 @@
  * in VA; shown as amps at the supply's own voltage when it says what it
  * gives. Parts with no draw count as nothing, and are counted.
  */
-import type { Element, IoPoint, PlantItem, Project, SupplyType } from "./model";
+import type { Element, IoPoint, PlantItem, Project } from "./model";
+import type { Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 
@@ -26,7 +27,8 @@ export interface SupplyLoad {
   /** The circuit's supply id: an element, a plant point's ref, or "rails". */
   id: string;
   name: string;
-  gives?: SupplyType;
+  /** What it gives: its voltage, for the amps, whether or not AC or DC is picked yet (v0.6 E30). */
+  gives?: Gives;
   ratingVa?: number;
   /** What's energised now; undefined without a simulated state. */
   liveVa?: number;
@@ -160,7 +162,8 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     seen.add(s.el);
     const el = els.get(s.el);
     const p = pointOf(s.el);
-    const gives = el ? elementGives(project, el) : plantGives(project, p?.item);
+    // Simulate's figures need only the voltage: a device's Gives with AC or DC still to pick counts (v0.6 E30).
+    const gives = (el ? elementGives(project, el) : plantGives(project, p?.item)) ?? (el ? (el.symbol === "transformer" ? deviceOf(project, el.device)?.gives : undefined) : deviceOf(project, p?.item.device)?.gives);
     // An Incoming supply is the site's: it has no rating (v0.5 A72).
     const ratingVa = el ? (el.symbol === "transformer" ? positive(deviceOf(project, el.device)?.ratingVa) : undefined) : positive(deviceOf(project, p?.item.device)?.ratingVa);
     out.push({
@@ -176,7 +179,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
 }
 
 /** "1.2 A" at a supply's voltage, or "45 VA" when it doesn't say. */
-export function loadText(va: number, gives?: SupplyType): string {
+export function loadText(va: number, gives?: Gives): string {
   if (!gives) return `${Math.round(va * 10) / 10} VA`;
   const a = va / gives.v;
   return `${a >= 10 ? a.toFixed(1) : a.toFixed(2)} A`;

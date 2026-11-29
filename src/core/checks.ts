@@ -2,7 +2,7 @@
  * Rule checks (DESIGN.md §6, §7, §10). Each finding names the elements
  * involved so the UI can jump to them.
  */
-import { distributionChecks, supplyChecks } from "./supplies";
+import { distributionChecks, supplyChecks, supplyJoins } from "./supplies";
 import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
@@ -445,33 +445,22 @@ export function supplyTagChecks(project: Project): Finding[] {
 }
 
 /**
- * Blocks and rails joined by a wire are one potential, so they're on one
- * supply (v0.5 A23, design-wire-numbering §3). A wire between blocks or rails
- * of different supplies, straight or through terminals, is reported where it's
- * drawn. A block is a joint, so a wire through a part (a fuse, a contact) is two
- * wires and isn't one of these.
+ * Supplies joined (CK-53, v0.6 E30): a feed of one supply joined to any
+ * conductor of another, by wires, terminals, blocks, links, fuses or MCBs, is an
+ * error, named from the higher voltage's side: *Mains L is joined to Controls
+ * CCT*. Two returns joined (0V to 0V, N to 0V) is bonding and says nothing. A
+ * join through a contact, button, selector or isolator is Simulate's, as a short.
  */
 export function supplyJoinChecks(project: Project): Finding[] {
-  const out: Finding[] = [];
-  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
-  for (const c of project.conductors) {
-    const on = new Map<string, string>();
-    for (const [id] of c.terminals) {
-      const el = byId.get(id);
-      if (!el || !isBar(el) || typeof el.params.dist !== "string" || !el.params.dist) continue;
-      const d = project.distributions.find((x) => x.id === el.params.dist);
-      if (d) on.set(d.id, d.name);
-    }
-    if (on.size < 2) continue;
-    const page = project.pages.find((pg) => !pg.ga && pg.segments.some((s) => s.conductor === c.id));
-    out.push({
-      level: "warning",
-      message: `${page ? `Sheet ${page.number}: a` : "A"} wire joins supplies ${[...on.values()].join(" and ")}. Blocks and rails joined by a wire are one supply: put them on the same one`,
+  return supplyJoins(project).map((j) => {
+    const page = project.pages.find((pg) => !pg.ga && pg.segments.some((s) => j.conductors.includes(s.conductor)));
+    return {
+      level: "error" as const,
+      message: `${page ? `Sheet ${page.number}: ` : ""}${j.message}`,
       ...(page ? { pageId: page.id } : {}),
-      ids: page ? page.segments.filter((s) => s.conductor === c.id).map((s) => s.id) : [],
-    });
-  }
-  return out;
+      ids: page ? page.segments.filter((s) => j.conductors.includes(s.conductor)).map((s) => s.id) : [],
+    };
+  });
 }
 
 /**
