@@ -29,7 +29,7 @@
     addAsset,
     updatePoint,
     conductorLabel,
-    conductorsOf,
+    supplyTree,
   } from "../../core/ops";
   import { controllerName, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
@@ -289,7 +289,7 @@
           <option value="">None (local: joins nothing, gives no number)</option>
           {#each editor.project.supplies as s (s.id)}
             <optgroup label={s.name}>
-              {#each conductorsOf(editor.project, s.id) as d (d.id)}
+              {#each supplyTree(editor.project, s.id) as { d } (d.id)}
                 <option value={d.id}>{conductorLabel(editor.project, d)}{d.tag !== undefined ? ` ${d.tag}` : ""}</option>
               {/each}
             </optgroup>

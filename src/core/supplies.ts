@@ -202,9 +202,20 @@ function conductorsOnWires(project: Project): Map<string, On[]> {
       const picked = pickedSupply(project, el);
       if (picked) {
         const role = supplyRoles(el).find((r) => roleTerminal(r) === t);
-        if (role) add(c.id, project.distributions.find((d) => d.supply === picked.id && d.role === role));
+        if (role) add(c.id, project.distributions.find((d) => d.supply === picked.id && d.role === role && !d.from));
       }
     }
+  }
+  return out;
+}
+
+/** A switched line's ids back to its supply's own line: its line, that line's line… (E49). */
+function switchedFromChain(project: Project, d: Distribution): string[] {
+  const out: string[] = [];
+  let at = d.from;
+  while (at && !out.includes(at)) {
+    out.push(at);
+    at = project.distributions.find((x) => x.id === at)?.from;
   }
   return out;
 }
@@ -371,7 +382,7 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
  * (0V to 0V, N to 0V) is bonding and says nothing. A join through a contact,
  * button, selector or isolator is Simulate's, as a short.
  */
-export function supplyJoins(project: Project): { message: string; conductors: string[] }[] {
+export function supplyJoins(project: Project): { message: string; conductors: string[]; level?: "warning" }[] {
   const wires = conductorsOnWires(project);
   const uf = new UF();
   const condOf = new Map<string, string>();
@@ -399,7 +410,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     for (const o of wires.get(c.id) ?? []) if (!g.on.some((x) => x.dist.id === o.dist.id)) g.on.push(o);
     groups.set(root, g);
   }
-  const out: { message: string; conductors: string[] }[] = [];
+  const out: { message: string; conductors: string[]; level?: "warning" }[] = [];
   for (const g of groups.values()) {
     // Named from the higher voltage's side: *Mains L is joined to Controls CCT*.
     const feed = g.on.filter(feeds).sort((a, b) => b.supply.voltage - a.supply.voltage)[0];
@@ -407,6 +418,15 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     // Another supply's conductor, or another of this supply's (a line on Neutral is a short).
     const other = g.on.find((o) => o.supply.id !== feed.supply.id) ?? g.on.find((o) => o !== feed);
     if (!other) continue;
+    // A switched line (E49) joined straight to the line it's switched from, and nothing else: CK-64, not a join of supplies.
+    const chain = (o: On) => [o.dist.id, ...switchedFromChain(project, o.dist)];
+    const top = g.on.find((o) => g.on.every((x) => chain(x).includes(o.dist.id)));
+    if (top && g.on.length > 1) {
+      const lower = g.on.filter((o) => o !== top).sort((a, b) => chain(b).length - chain(a).length)[0]!;
+      const both = g.conductors.filter((cd) => (wires.get(cd) ?? []).some((o) => o.dist.id === lower.dist.id));
+      out.push({ message: `${named(lower)} is wired straight to ${top.dist.name}: nothing switches it`, conductors: both.length ? both : g.conductors, level: "warning" });
+      continue;
+    }
     // The wires that make the join: those on both, else every wire of the joined group (a join through a fuse).
     const both = g.conductors.filter((c) => (wires.get(c) ?? []).some((o) => o.dist.id === feed.dist.id) && (wires.get(c) ?? []).some((o) => o.dist.id === other.dist.id));
     out.push({ message: `${named(feed)} is joined to ${named(other)}`, conductors: both.length ? both : g.conductors });
@@ -425,6 +445,8 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
   const r = reach(project, c);
   const fed = new Set(r.supplies.flatMap((s) => [...s.phases, ...s.rets]));
   for (const d of project.distributions) {
+    // A switched line (E49) is fed through its switch: what CK-63 says if nothing switches it.
+    if (d.from) continue;
     // Its conductors: those on a busbar, rail or arrow on it.
     const comps = new Set<string>();
     for (const pg of project.pages)
@@ -436,6 +458,98 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
     const loads = new Set(c.loads.filter((l) => comps.has(r.uf.find(l.a)) || comps.has(r.uf.find(l.b))).map((l) => l.el));
     if (!loads.size) continue;
     out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it`, ids: [...loads].filter((x) => !/^plant:/.test(x)) });
+  }
+  return out;
+}
+
+/** How a switched line (E49) is switched from its line, read from the drawing, every switch closed. */
+export interface Switching {
+  /** A block or rail is on it. */
+  drawn: boolean;
+  /** Joined to its line at all, every switch closed. */
+  reached: boolean;
+  /** Joined to its line by wires, terminals, fuses and breakers only: nothing switches it. */
+  straight: boolean;
+  /** What switches it: the switches on the shortest way from its line, element ids or plant points, in order. */
+  switches: string[];
+}
+
+/**
+ * A switch between two conductors: a contact, button, selector, isolator or
+ * contactor, or a plant's contact; not a fuse, breaker or plain join.
+ */
+function isSwitch(project: Project, link: Circuit["links"][number], els: Map<string, Element>): boolean {
+  if (link.fixed) return false;
+  const el = els.get(link.el);
+  if (!el) return /^plant:/.test(link.el);
+  if (el.symbol === "fuse") return false;
+  if (el.symbol === "isolator" && (el.params.function === "breaker" || el.params.function === "rcd")) return false;
+  return ["contact", "pushbutton", "selector", "isolator"].includes(el.symbol);
+}
+
+/**
+ * What switches each switched line (E49), from the drawing: the parts
+ * between a block or rail on it and one on its line (or its supply's Incoming
+ * supply's arrow), every switch closed. By switched line id.
+ */
+export function switchings(project: Project, c = compile(project)): Map<string, Switching> {
+  const out = new Map<string, Switching>();
+  const lines = project.distributions.filter((d) => d.from);
+  if (!lines.length) return out;
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const wires = conductorsOnWires(project);
+  const nodesOn = (dist: string) => [...wires].filter(([, list]) => list.some((o) => o.dist.id === dist)).map(([cond]) => cond);
+  const adj = new Map<string, { to: string; link: Circuit["links"][number] }[]>();
+  const edge = (a: string, b: string, link: Circuit["links"][number]) => adj.set(a, [...(adj.get(a) ?? []), { to: b, link }]);
+  for (const l of c.links) {
+    edge(l.a, l.b, l);
+    edge(l.b, l.a, l);
+  }
+  /** The shortest way from any of `from` to any of `to`, through links `ok` lets by: its links, or null. */
+  const way = (from: string[], to: Set<string>, ok: (l: Circuit["links"][number]) => boolean) => {
+    const prev = new Map<string, { at: string; link: Circuit["links"][number] } | null>(from.map((n) => [n, null]));
+    const queue = [...from];
+    while (queue.length) {
+      const at = queue.shift()!;
+      if (to.has(at)) {
+        const path: Circuit["links"][number][] = [];
+        for (let p = prev.get(at); p; p = prev.get(p.at)) path.unshift(p.link);
+        return path;
+      }
+      for (const { to: next, link } of adj.get(at) ?? []) {
+        if (prev.has(next) || !ok(link)) continue;
+        prev.set(next, { at, link });
+        queue.push(next);
+      }
+    }
+    return null;
+  };
+  for (const d of lines) {
+    const mine = nodesOn(d.id);
+    const theirs = nodesOn(d.from!);
+    const drawn = mine.length > 0;
+    const target = new Set(mine);
+    const any = drawn && theirs.length ? way(theirs, target, () => true) : null;
+    const plain = any ? way(theirs, target, (l) => !isSwitch(project, l, els)) : null;
+    const switches = [...new Set((any ?? []).filter((l) => isSwitch(project, l, els)).map((l) => l.el))];
+    out.set(d.id, { drawn, reached: !!any, straight: !!plain, switches });
+  }
+  return out;
+}
+
+/**
+ * Switched lines against the drawing (E49): one drawn that nothing on the
+ * drawing switches from its line (CK-63), every switch closed.
+ */
+export function switchedLineChecks(project: Project, c = compile(project)): SupplyFinding[] {
+  const out: SupplyFinding[] = [];
+  for (const [id, s] of switchings(project, c)) {
+    const d = project.distributions.find((x) => x.id === id)!;
+    const from = project.distributions.find((x) => x.id === d.from);
+    const sup = project.supplies.find((x) => x.id === d.supply);
+    if (!s.drawn || s.reached || !from || !sup) continue;
+    const bars = project.pages.flatMap((pg) => pg.elements).filter((e) => isBar(e) && e.params.dist === id).map((e) => e.id);
+    out.push({ level: "warning", message: `${sup.name} ${d.name} is switched from ${from.name}, but nothing on the drawing switches it`, ids: bars });
   }
   return out;
 }

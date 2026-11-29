@@ -2,7 +2,7 @@
  * Rule checks (DESIGN.md §6, §7, §10). Each finding names the elements
  * involved so the UI can jump to them.
  */
-import { distributionChecks, supplyChecks, supplyJoins } from "./supplies";
+import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
@@ -188,7 +188,7 @@ export function checkProject(project: Project): Finding[] {
   // What supplies give and loads take (v0.4.x M11), and distributions nothing supplies (F2).
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
-    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit));
+    out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit));
     // Supply load (v0.4.x M12): a supply its worst case is over.
     if (usesLoads(project)) {
       const sl = supplyLoads(project, circuit);
@@ -492,7 +492,7 @@ export function supplyJoinChecks(project: Project): Finding[] {
   return supplyJoins(project).map((j) => {
     const page = project.pages.find((pg) => !pg.ga && pg.segments.some((s) => j.conductors.includes(s.conductor)));
     return {
-      level: "error" as const,
+      level: j.level ?? ("error" as const),
       message: `${page ? `Sheet ${page.number}: ` : ""}${j.message}`,
       ...(page ? { pageId: page.id } : {}),
       ids: page ? page.segments.filter((s) => j.conductors.includes(s.conductor)).map((s) => s.id) : [],

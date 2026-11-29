@@ -54,7 +54,7 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   if (el.symbol === "callout" && el.params.auto !== false) t.name = String(calloutNumber(project, el));
   // An Incoming supply prints its supply's conductors' names (v0.6 E29).
   if (el.symbol === "supply" && typeof el.params.supply === "string")
-    t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply).map((d) => [d.role, d.name]));
+    t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply && !d.from).map((d) => [d.role, d.name]));
   if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
   if (el.symbol === "netmap") t.network = networkData(project);
   if (el.symbol === "revtable") t.rows = revisionRows(project);

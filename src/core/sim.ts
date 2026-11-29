@@ -407,6 +407,8 @@ export function compile(project: Project): Circuit {
     for (const [id, at] of barNode) {
       const d = project.distributions.find((x) => x.id === id)!;
       if (fedByPlant.has(id)) continue;
+      // A switched line (E49) isn't a source: it's live only while something switches it from its line.
+      if (d.from) continue;
       // By the conductor's role in its supply (v0.6 E29): Line, L1 to L3, +V and -V feed; Neutral, 0V and M return.
       if (roleFeeds(d.role)) supply.add(at);
       else ret.add(at);

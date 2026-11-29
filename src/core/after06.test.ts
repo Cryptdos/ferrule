@@ -80,3 +80,117 @@ describe("after v0.6: markers", () => {
     expect(wireMarkers(p).some((r) => r.text === "AHU-01-SF")).toBe(false);
   });
 });
+
+describe("after v0.6: switched lines (E49)", () => {
+  /**
+   * The lamp test: Controls 24 V AC, CCT and 0V; LT switched from CCT through
+   * a push button, a lamp from LT to 0V. Drawn with an Incoming supply, so the
+   * rails aren't sources of their own.
+   */
+  async function lampTest(wire: "button" | "straight" | "none" = "button") {
+    const { addSupply, addSwitchedLine, conductorsOf, connect } = await import("./ops");
+    const { refreshConductors } = await import("./conductors");
+    const p = newProject("lt");
+    const s = addSupply(p, { name: "Controls", voltage: 24, system: "1ph", conductors: [{ name: "CCT", colour: "Rd", tag: 5 }, { name: "0V", colour: "Wh", tag: 6 }] });
+    const [cct, ov] = conductorsOf(p, s.id);
+    const lt = addSwitchedLine(p, cct!.id, { name: "LT", tag: 7 });
+    const pg = p.pages[0]!;
+    const inc = addElement(p, pg.id, "supply", [10, 4], { params: { supply: s.id } });
+    const rc = addElement(p, pg.id, "rail", [6, 10], { params: { dist: cct!.id, length: 60 } });
+    const r0 = addElement(p, pg.id, "rail", [6, 60], { params: { dist: ov!.id, length: 60 } });
+    connect(p, pg.id, [inc.id, "L"], [rc.id, "4"]);
+    connect(p, pg.id, [inc.id, "N"], [r0.id, "7"]);
+    const rl = addElement(p, pg.id, "rail", [30, 30], { params: { dist: lt.id, length: 20 } });
+    const sw = addElement(p, pg.id, "pushbutton", [30, 20], { label: "LAMP TEST" });
+    if (wire === "button") {
+      connect(p, pg.id, [rc.id, "24"], [sw.id, "13"]);
+      connect(p, pg.id, [sw.id, "14"], [rl.id, "0"]);
+    } else if (wire === "straight") connect(p, pg.id, [rc.id, "24"], [rl.id, "0"]);
+    const lamp = addElement(p, pg.id, "lamp", [40, 45]);
+    connect(p, pg.id, [rl.id, "10"], [lamp.id, "+V"]);
+    connect(p, pg.id, [lamp.id, "-V"], [r0.id, "34"]);
+    refreshConductors(p);
+    return { p, s, cct: cct!, ov: ov!, lt, sw, lamp, rl };
+  }
+
+  test("a switched line is its supply's, under the line it's switched from, with its own name, tag and colour", async () => {
+    const { supplyTree, conductorLabel, switchableFrom, addSwitchedLine, setSwitchedFrom } = await import("./ops");
+    const { p, s, cct, ov, lt } = await lampTest();
+    expect([lt.supply, lt.role, lt.from, lt.name, lt.tag, lt.colour]).toEqual([s.id, cct.role, cct.id, "LT", 7, "Rd"]);
+    expect(conductorLabel(p, lt)).toBe("Controls: LT (switched from CCT)");
+    // Switched from a switched line too (PCCT from FCCT): listed as a tree.
+    const fcct = addSwitchedLine(p, cct.id, { name: "FCCT" });
+    const pcct = addSwitchedLine(p, fcct.id, { name: "PCCT" });
+    expect(supplyTree(p, s.id).map((x) => `${"  ".repeat(x.depth)}${x.d.name}`)).toEqual(["CCT", "  LT", "  FCCT", "    PCCT", "0V"]);
+    // Never a return, itself or something switched from it.
+    expect(switchableFrom(p, s.id, fcct.id).map((d) => d.name)).toEqual(["CCT", "LT"]);
+    expect(() => addSwitchedLine(p, ov.id)).toThrow(/a return/);
+    expect(() => setSwitchedFrom(p, fcct.id, pcct.id)).toThrow();
+    setSwitchedFrom(p, pcct.id, lt.id);
+    expect(supplyTree(p, s.id).map((x) => x.d.name)).toEqual(["CCT", "LT", "PCCT", "FCCT", "0V"]);
+  });
+
+  test("what switches it is read from the drawing; Simulate feeds it only while the button's held", async () => {
+    const { switchings } = await import("./supplies");
+    const { compile, initialState, hold } = await import("./sim");
+    const { checkProject } = await import("./checks");
+    const { p, lt, sw, lamp } = await lampTest();
+    expect(switchings(p).get(lt.id)).toEqual({ drawn: true, reached: true, straight: false, switches: [sw.id] });
+    const c = compile(p);
+    expect(initialState(c).lamps[lamp.id]).toBeFalsy();
+    expect(hold(c, initialState(c), sw.id, true).lamps[lamp.id]).toBe(true);
+    // Every wire on LT carries its tag: the lamp's feed is wire 7.
+    renumber(p);
+    expect(p.conductors.find((x) => x.terminals.some(([id, t]) => id === lamp.id && t === "+V"))?.number).toBe("7");
+    const msgs = checkProject(p).map((m) => m.message);
+    expect(msgs.filter((m) => /switched|straight|joined/.test(m))).toEqual([]);
+  });
+
+  test("Check: nothing switches it (CK-63), or it's wired straight to its line (CK-64), not as supplies joined", async () => {
+    const { checkProject } = await import("./checks");
+    const none = (await lampTest("none")).p;
+    expect(checkProject(none).filter((m) => /LT/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["warning", "Controls LT is switched from CCT, but nothing on the drawing switches it"]]);
+    const straight = (await lampTest("straight")).p;
+    expect(checkProject(straight).filter((m) => /LT|joined/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["warning", "Sheet 1: Controls LT is wired straight to CCT: nothing switches it"]]);
+  });
+
+  test("not a source with no Incoming supply drawn; deleted, its rails go local; a system change keeps it on its line", async () => {
+    const { deleteSwitchedLine, deleteElements, updateSupply, supplyTree, addSwitchedLine } = await import("./ops");
+    const { compile, initialState, hold } = await import("./sim");
+    const { p, s, lt, sw, lamp, rl, cct } = await lampTest();
+    const inc = p.pages[0]!.elements.find((e) => e.symbol === "supply")!;
+    deleteElements(p, p.pages[0]!.id, [inc.id]);
+    const c = compile(p);
+    expect(initialState(c).lamps[lamp.id]).toBeFalsy();
+    expect(hold(c, initialState(c), sw.id, true).lamps[lamp.id]).toBe(true);
+    // Single phase to three phase + N: LT stays switched from L1, CCT's place; a line switched from L2 goes with L2 to single phase.
+    updateSupply(p, s.id, { system: "3ph-n" });
+    expect(supplyTree(p, s.id).map((x) => x.d.name)).toEqual(["CCT", "LT", "L2", "L3", "0V"]);
+    expect(lt.role).toBe("l1");
+    const l2 = p.distributions.find((d) => d.supply === s.id && d.name === "L2")!;
+    const x2 = addSwitchedLine(p, l2.id, { name: "X2" });
+    updateSupply(p, s.id, { system: "1ph" });
+    expect(supplyTree(p, s.id).map((x) => x.d.name)).toEqual(["CCT", "LT", "0V"]);
+    expect(p.distributions.some((d) => d.id === x2.id)).toBe(false);
+    expect(lt.role).toBe("line");
+    deleteSwitchedLine(p, lt.id);
+    expect(rl.params.dist).toBeUndefined();
+    expect(() => deleteSwitchedLine(p, cct.id)).toThrow();
+  });
+
+  test("saved and opened again, a switched line keeps its line; a template brings it to a project without it", async () => {
+    const { parseProject } = await import("./validate");
+    const { saveSheetTemplate, stampTemplate } = await import("./templates");
+    const { p, lt } = await lampTest();
+    const back = parseProject(JSON.parse(JSON.stringify(p)));
+    expect(back.distributions).toEqual(p.distributions);
+    const t = saveSheetTemplate(p, p.pages[0]!.id, "Lamp test");
+    const q = newProject("q");
+    q.templates.push(t);
+    stampTemplate(q, t.id);
+    const ltq = q.distributions.find((d) => d.name === "LT")!;
+    expect(ltq.from).toBe(q.distributions.find((d) => d.name === "CCT")!.id);
+    expect(q.pages.flatMap((pg) => pg.elements).some((e) => e.params.dist === ltq.id)).toBe(true);
+    void lt;
+  });
+});
