@@ -18,6 +18,7 @@ import {
   ROLE_NAMES,
   ROLE_SLOT,
   systemOf,
+  roleFeeds,
   type Element,
   type Page,
   type ParamValue,
@@ -2442,18 +2443,102 @@ export function supplyOfConductor(project: Project, d: Distribution): Supply | u
   return project.supplies.find((x) => x.id === d.supply);
 }
 
-/** A conductor as listed for a block or rail to pick: its supply's name and its own (v0.6 E29): *Controls: CCT*. */
+/**
+ * A conductor as listed for a block or rail to pick: its supply's name and its
+ * own (v0.6 E29): *Controls: CCT*; a switched line says its line (E49):
+ * *Controls: LT (switched from CCT)*.
+ */
 export function conductorLabel(project: Project, d: Distribution): string {
   const s = supplyOfConductor(project, d);
-  return s ? `${s.name}: ${d.name}` : d.name;
+  const from = d.from ? project.distributions.find((x) => x.id === d.from) : undefined;
+  return `${s ? `${s.name}: ` : ""}${d.name}${from ? ` (switched from ${from.name})` : ""}`;
 }
 
-/** A supply's conductors, in its system's order. */
+/** A supply's own conductors, in its system's order: not its switched lines (E49). */
 export function conductorsOf(project: Project, supplyId: string): Distribution[] {
   const s = project.supplies.find((x) => x.id === supplyId);
   if (!s) return [];
   const roles = systemOf(s.system).roles;
-  return project.distributions.filter((d) => d.supply === supplyId).sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
+  return project.distributions.filter((d) => d.supply === supplyId && !d.from).sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
+}
+
+/** The switched lines switched straight from a line, in the order they were made (E49). */
+export const switchedFrom = (project: Project, lineId: string): Distribution[] => project.distributions.filter((d) => d.from === lineId);
+
+/**
+ * A supply's conductors as the Supplies window lists them (E49): its own in
+ * its system's order, each switched line under the line it's switched from,
+ * a level deeper.
+ */
+export function supplyTree(project: Project, supplyId: string): { d: Distribution; depth: number }[] {
+  const out: { d: Distribution; depth: number }[] = [];
+  const walk = (d: Distribution, depth: number) => {
+    out.push({ d, depth });
+    for (const x of switchedFrom(project, d.id)) walk(x, depth + 1);
+  };
+  for (const d of conductorsOf(project, supplyId)) walk(d, 0);
+  return out;
+}
+
+/** A switched line's chain back to its supply's own line: its line, that line's line… (E49). */
+export function switchedChain(project: Project, d: Distribution): Distribution[] {
+  const out: Distribution[] = [];
+  let at = d.from ? project.distributions.find((x) => x.id === d.from) : undefined;
+  while (at && !out.includes(at)) {
+    out.push(at);
+    at = at.from ? project.distributions.find((x) => x.id === at!.from) : undefined;
+  }
+  return out;
+}
+
+/**
+ * The lines a switched line can be switched from (E49): any line of its supply,
+ * its own or switched, but no return, not itself and nothing switched from it.
+ */
+export function switchableFrom(project: Project, supplyId: string, line?: string): Distribution[] {
+  const below = (d: Distribution): boolean => !!line && (d.id === line || switchedChain(project, d).some((x) => x.id === line));
+  return supplyTree(project, supplyId)
+    .map((x) => x.d)
+    .filter((d) => roleFeeds(d.role) && !below(d));
+}
+
+/**
+ * Add a switched line (E49): fed from one of its supply's lines through a
+ * switch the drawing has, with its own name, tag and colour (the line's to
+ * start with), sharing the supply's voltage, band and return.
+ */
+export function addSwitchedLine(project: Project, fromId: string, given: { name?: string; tag?: number; colour?: string } = {}): Distribution {
+  const from = project.distributions.find((x) => x.id === fromId);
+  if (!from) throw new OpError(`No conductor "${fromId}"`);
+  if (!roleFeeds(from.role)) throw new OpError(`${from.name} is a return: only a line is switched`);
+  const taken = new Set(project.distributions.filter((x) => x.supply === from.supply).map((x) => x.name));
+  let n = 1;
+  while (taken.has(`${from.name}${n}`)) n++;
+  const d: Distribution = { id: newId("d"), supply: from.supply, role: from.role, name: `${from.name}${n}`, tag: nextSupplyTag(project), from: from.id, ...(from.colour ? { colour: from.colour } : {}) };
+  project.distributions.push(d);
+  if (given.name || given.colour || given.tag !== undefined)
+    updateDistribution(project, d.id, { ...(given.name ? { name: given.name } : {}), ...(given.colour ? { colour: given.colour } : {}), ...(given.tag !== undefined ? { tag: given.tag } : {}) });
+  return d;
+}
+
+/** Switch a switched line from another of its supply's lines (E49). */
+export function setSwitchedFrom(project: Project, id: string, fromId: string): Distribution {
+  const d = project.distributions.find((x) => x.id === id);
+  if (!d?.from) throw new OpError("Only a switched line is switched from another line");
+  const from = switchableFrom(project, d.supply, d.id).find((x) => x.id === fromId);
+  if (!from) throw new OpError("Pick a line of the same supply, not this one or one switched from it");
+  d.from = from.id;
+  d.role = from.role;
+  for (const x of supplyTree(project, d.supply)) if (x.d.from) x.d.role = switchedChain(project, x.d).at(-1)!.role;
+  return d;
+}
+
+/** Delete a switched line (E49): its blocks and rails become local, and lines switched from it are switched from its line. */
+export function deleteSwitchedLine(project: Project, id: string): void {
+  const d = project.distributions.find((x) => x.id === id);
+  if (!d?.from) throw new OpError("Only a switched line is deleted on its own: a supply's own conductors are its system's");
+  for (const x of switchedFrom(project, id)) x.from = d.from;
+  deleteConductor(project, id);
 }
 
 function supplyVoltage(v: unknown): number {
@@ -2513,7 +2598,11 @@ export function updateSupply(project: Project, id: string, patch: { name?: strin
         kept.add(same.id);
       } else project.distributions.push({ id: newId("d"), supply: id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) });
     }
-    for (const d of had) if (!kept.has(d.id)) deleteConductor(project, d.id);
+    // A conductor that goes takes the lines switched from it (E49); those that stay keep theirs, with their line's role.
+    const gone = had.filter((d) => !kept.has(d.id));
+    const switchedOff = project.distributions.filter((x) => x.supply === id && x.from && switchedChain(project, x).some((y) => gone.includes(y)));
+    for (const d of [...gone, ...switchedOff]) deleteConductor(project, d.id);
+    for (const d of project.distributions) if (d.supply === id && d.from) d.role = switchedChain(project, d).at(-1)?.role ?? d.role;
     s.system = patch.system;
     // The Incoming supply parts that pick it draw its conductors.
     for (const pg of project.pages) for (const el of pg.elements) if (el.symbol === "supply" && el.params.supply === id) el.params.system = s.system;

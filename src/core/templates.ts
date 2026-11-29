@@ -24,7 +24,7 @@ import {
   newId,
 } from "./model";
 import type { ProjectDevice } from "./devices";
-import { OpError, addPage, addPlant, distParamKeys, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
+import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
 import { isMaster, isSlave, locate } from "./xref";
 
 /** Plant ids an area of drawing refers to: plant views and {plant:…} fields. */
@@ -232,9 +232,21 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
       for (const d of mine) project.distributions.push(clone(d));
     }
     supplyMap.set(sup.id, target.id);
-    for (const d of mine) {
-      const there = project.distributions.find((x) => x.supply === target!.id && x.role === d.role);
+    // Its own conductors by role; a switched line (E49) by name, added under the line it's switched from if it isn't there.
+    for (const d of mine.filter((x) => !x.from)) {
+      const there = project.distributions.find((x) => x.supply === target!.id && x.role === d.role && !x.from);
       if (there) distMap.set(d.id, there.id);
+    }
+    for (let more = true; more; ) {
+      more = false;
+      for (const d of mine.filter((x) => x.from && !distMap.has(x.id) && distMap.has(x.from))) {
+        const from = distMap.get(d.from!)!;
+        const there =
+          project.distributions.find((x) => x.supply === target!.id && x.from && x.name === d.name) ??
+          addSwitchedLine(project, from, { name: d.name, ...(d.colour ? { colour: d.colour } : {}) });
+        distMap.set(d.id, there.id);
+        more = true;
+      }
     }
   }
 

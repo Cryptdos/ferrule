@@ -13,7 +13,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -234,19 +234,41 @@ export function parseSupplies(sv: unknown, dv: unknown): { supplies: Project["su
       system: (systems.has(x.system as string) ? x.system : "1ph") as SupplySystem,
     }));
   const distributions: Project["distributions"] = [];
-  for (const d of arr(dv).filter(isObj)) {
-    const sup = supplies.find((x) => x.id === d.supply);
-    if (typeof d.id !== "string" || !d.id || !sup) continue;
-    const roles = SUPPLY_SYSTEMS.find((x) => x.value === sup.system)!.roles as string[];
-    if (!roles.includes(d.role as string) || distributions.some((x) => x.supply === sup.id && x.role === d.role)) continue;
-    distributions.push({
-      id: d.id,
-      supply: sup.id,
+  const own = (d: Record<string, unknown>) => {
+    const out: Project["distributions"][number] = {
+      id: d.id as string,
+      supply: d.supply as string,
       role: d.role as ConductorRole,
       name: strOr(d.name),
       ...(typeof d.colour === "string" && d.colour ? { colour: colourCode(d.colour) } : {}),
       ...(typeof d.tag === "number" && Number.isInteger(d.tag) && d.tag >= 0 ? { tag: d.tag } : {}),
-    });
+    };
+    return out;
+  };
+  const given = arr(dv).filter(isObj).filter((d) => typeof d.id === "string" && d.id && supplies.some((x) => x.id === d.supply));
+  const ok = new Map<string, Project["distributions"][number]>();
+  for (const d of given) {
+    if (typeof d.from === "string" && d.from) continue;
+    const sup = supplies.find((x) => x.id === d.supply)!;
+    const roles = SUPPLY_SYSTEMS.find((x) => x.value === sup.system)!.roles as string[];
+    if (!roles.includes(d.role as string) || [...ok.values()].some((x) => x.supply === sup.id && x.role === d.role) || ok.has(d.id as string)) continue;
+    ok.set(d.id as string, own(d));
+  }
+  // Switched lines (E49), each once the line it's switched from is in: its role is that line's.
+  for (let more = true; more; ) {
+    more = false;
+    for (const d of given) {
+      if (typeof d.from !== "string" || !d.from || ok.has(d.id as string)) continue;
+      const from = ok.get(d.from);
+      if (!from || from.supply !== d.supply || !roleFeeds(from.role)) continue;
+      ok.set(d.id as string, { ...own(d), role: from.role, from: from.id });
+      more = true;
+    }
+  }
+  // In the file's order.
+  for (const d of given) {
+    const x = ok.get(d.id as string);
+    if (x && !distributions.includes(x)) distributions.push(x);
   }
   return { supplies, distributions };
 }

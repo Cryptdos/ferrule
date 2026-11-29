@@ -1172,13 +1172,13 @@ export const TOOLS: Tool[] = [
           const conductors = Array.isArray(a.conductors) ? (a.conductors as { name?: string; colour?: string; tag?: number }[]) : undefined;
           op.addSupply(p, { ...patch, name: str(a, "name"), ...(conductors ? { conductors } : {}) });
         }
-        return p.supplies.map((s) => ({ ...s, conductors: op.conductorsOf(p, s.id) }));
+        return p.supplies.map((s) => ({ ...s, conductors: op.supplyTree(p, s.id).map((x) => x.d) }));
       }),
   },
   {
     name: "update_conductor",
     description:
-      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) or its core colour (the wires on its blocks and rails with no colour take it). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'.",
+      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) or its core colour (the wires on its blocks and rails with no colour take it). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A return is never switched.",
     inputSchema: obj(
       {
         project,
@@ -1186,14 +1186,27 @@ export const TOOLS: Tool[] = [
         name: { type: "string" },
         tag: { type: "number" },
         colour: { type: "string" },
+        switchedFrom: { type: "string", description: "A switched line: the line it's switched from, id or 'Supply: name'" },
+        delete: { type: "boolean", description: "Delete this switched line" },
       },
-      ["project", "conductor"],
+      ["project"],
     ),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
-        const want = str(a, "conductor");
-        const d = p.distributions.find((x) => x.id === want || op.conductorLabel(p, x) === want);
+        const find = (want: string) => p.distributions.find((x) => x.id === want || op.conductorLabel(p, x) === want || `${p.supplies.find((s) => s.id === x.supply)?.name}: ${x.name}` === want);
+        const want = typeof a.conductor === "string" ? a.conductor : "";
+        let d = want ? find(want) : undefined;
+        const from = typeof a.switchedFrom === "string" ? find(a.switchedFrom) : undefined;
+        if (typeof a.switchedFrom === "string" && !from) throw new ArgError(`No line "${a.switchedFrom}"`);
+        if (!d && from) {
+          const name = want.includes(": ") ? want.slice(want.indexOf(": ") + 2) : undefined;
+          d = op.addSwitchedLine(p, from.id, { ...(name ? { name } : {}) });
+        } else if (d && from) op.setSwitchedFrom(p, d.id, from.id);
         if (!d) throw new ArgError(`No conductor "${want}"`);
+        if (a.delete === true) {
+          op.deleteSwitchedLine(p, d.id);
+          return { deleted: d.id };
+        }
         op.updateDistribution(p, d.id, {
           ...(typeof a.name === "string" ? { name: a.name } : {}),
           ...(typeof a.tag === "number" ? { tag: a.tag } : {}),

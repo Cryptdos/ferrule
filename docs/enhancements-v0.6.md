@@ -565,6 +565,25 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** A compact controller with KNX terminals, two Ethernet ports among them and a USB service port: wired to a switch and on to the next controller by a link end. Cat6 printed on both wires. The cables list with both. A USB port wired to an Ethernet port: a warning.
 
+- [x] **E49. A supply's switched lines.** *Built: PR 174.* *Missing. DR-48, DR-50, DR-51, SM-15, CK-17, CK-53. Build 0.6.20. Ruled 29 Nov 2026. Goes with E29.*
+
+  **What's missing.** A supply has only its system's conductors. A panel's 24 V control supply often carries more lines than CCT, each fed from it through a switch and returning on the same 0V: a lamp test line through the lamp test button, a fire switched line through the fire alarm healthy relay, a pressure switched line fed from that. Today each is a local rail, with no tag for its wires and nothing to check it.
+
+  **The rule.** `mockups\switched-lines-draft.svg`, as drafted.
+
+  - **In Supplies,** under a supply's own conductors, *+ Switched line* adds a line switched from one of that supply's lines, as many as the panel has. It's listed under the line it's switched from, indented, with its own *Name*, *Tag* and *Colour*, and a ✕ that deletes it (its blocks and rails become local). The supply's own lines stay as its system makes them.
+  - **Lines only:** a return (Neutral, 0V, M) is never switched.
+  - **From any line of the supply,** a switched one too (PCCT from FCCT), never itself or one switched from it; the list shows them as a tree.
+  - **What switches it is read from the drawing, never typed:** the parts between it and its line, every switch closed. The window says *Switched by S7-49 LAMP TEST, from the drawing*; with nothing drawn, *On no sheet yet*.
+  - **On the drawing,** a block or rail picks it like any conductor, *Controls: LT (switched from CCT)*: everything on it is joined on every sheet, and its wires carry its tag.
+  - **Same supply:** its voltage, band and return are the supply's, so a lamp from LT to 0V is fed 24 V and its draw is the supply's.
+  - **Simulate:** it isn't a source. It's live only while something switches it from its line.
+  - **Check:** drawn, but nothing on the drawing switches it from its line, every switch closed: a warning. Joined to its line by wires, terminals, fuses or breakers only: a warning that it's wired straight to its line. Joined to another supply, or to another line of its own other than through a switch, is *Supplies joined* (CK-53), as now.
+  - **A system change** keeps it on its line: from single phase to three phase + N, a line switched from Line stays switched from L1. A line that goes takes the lines switched from it.
+  - **Local rails stay as they are,** for a one-off with no tag and no check.
+
+  **To look at once built.** The lamp test: LT switched from CCT by a push button, four lamps' test terminals on the LT rail; Supplies saying what switches it; FCCT and PCCT under it as a tree; the lamps lit in Simulate only while the button is held; LT wired straight to CCT, and not wired at all.
+
 ## Design
 
 - [x] **E10. ΔP comes back as a plant mark.** *Built: PR 148.* *Missing. DE-16. Build 0.5.28. Ruled 28 Nov 2026.*

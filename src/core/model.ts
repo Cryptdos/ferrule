@@ -33,8 +33,9 @@ export const FORMAT = "ferrule";
  * 25: v0.6 step 6c, a follow's delay says what it holds back.
  * 26: v0.6 step 7a, a device's Takes and Gives say AC or DC, and may say neither yet.
  * 27: v0.6 step 7c, a terminal can be shown as a port; a wire can be in a cable.
+ * 28: after v0.6 step 7, E49, a supply's switched lines: a conductor switched from another.
  */
-export const FORMAT_VERSION = 27;
+export const FORMAT_VERSION = 28;
 
 export type ParamValue = string | number | boolean;
 
@@ -825,6 +826,13 @@ export interface Distribution {
    * allowed (the controls' 0 V). Unique, or Check says so.
    */
   tag?: number;
+  /**
+   * A switched line (E49): the line of the same supply it's switched from, its
+   * own or another switched line, never a return. Its role is that line's: it
+   * shares the supply's voltage, band and return. What switches it is read
+   * from the drawing. Unset: one of the supply's own conductors.
+   */
+  from?: string;
 }
 
 /**

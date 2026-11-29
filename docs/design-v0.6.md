@@ -319,3 +319,12 @@ The user's ruling of 29 Nov 2026: LSP-01 no longer serves as the test case; each
   - Markers: the supply fan's enable through its boundary terminal.
 - **README pictures are retaken from CP-01.**
 
+### After step 7 (PR 174): switched lines (E49)
+
+Drafted in `mockups/switched-lines-draft.svg` and ruled as drafted: lines only (a neutral is never switched), from any line of the supply (a switched one too), what switches it read from the drawing, and local rails left as they are.
+
+- **Deleting a switched line moves the lines switched from it onto its line,** rather than deleting them too: the mockup left it open, and keeping them loses nothing that can't be deleted after.
+- **A new switched line is named after its line with a number (CCT1)** and takes its line's colour and the next free tag, to be renamed: names are unique in a supply.
+- **What switches it, when there's more than one way,** is the switches on the shortest way, every switch closed; several in series read *S1, then K2*.
+- **Wired straight to its line** (CK-64) is a warning, as the mockup's Check had it, not the error *Supplies joined* is: it's one supply's line under two names, not two supplies joined.
+

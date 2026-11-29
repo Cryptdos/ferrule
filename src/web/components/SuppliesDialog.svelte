@@ -1,10 +1,28 @@
 <script lang="ts">
   /**
    * Supplies (v0.6 E29): each one voltage system, its voltage and system set
-   * once, its conductors under it. Blocks and rails pick a conductor.
+   * once, its conductors under it. Blocks and rails pick a conductor. A
+   * switched line (E49) is listed under the line it's switched from, with
+   * what switches it read from the drawing.
    */
-  import { addSupply, conductorsOf, deleteSupply, distParamKeys, updateDistribution, updateSupply } from "../../core/ops";
-  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, systemOf, voltageBand, type Supply, type SupplySystem } from "../../core/model";
+  import {
+    addSupply,
+    addSwitchedLine,
+    conductorsOf,
+    deleteSupply,
+    deleteSwitchedLine,
+    distParamKeys,
+    setSwitchedFrom,
+    supplyTree,
+    switchableFrom,
+    switchedChain,
+    updateDistribution,
+    updateSupply,
+  } from "../../core/ops";
+  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, roleFeeds, systemOf, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
+  import { switchings } from "../../core/supplies";
+  import { resolveFields } from "../../core/fields";
+  import { displayTag } from "../../core/tags";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeDistributionColour } from "../colourask";
   import type { Editor } from "../editor.svelte";
@@ -35,13 +53,45 @@
 
   function changeSystem(s: Supply, to: SupplySystem, el: HTMLSelectElement) {
     const keep = new Set(systemOf(to).roles.map((r) => ROLE_SLOT[r]));
-    const going = conductorsOf(editor.project, s.id).filter((d) => !keep.has(ROLE_SLOT[d.role]));
+    const own = conductorsOf(editor.project, s.id).filter((d) => !keep.has(ROLE_SLOT[d.role]));
+    // A conductor that goes takes the lines switched from it (E49).
+    const going = supplyTree(editor.project, s.id)
+      .map((x) => x.d)
+      .filter((d) => own.includes(d) || switchedChain(editor.project, d).some((x) => own.includes(x)));
     const used = going.reduce((n, d) => n + onConductor(d.id).length, 0);
     if (used && !confirm(`${going.map((d) => d.name).join(" and ")} go${going.length === 1 ? "es" : ""} with the change: ${used} block${used === 1 ? "" : "s"} and rail${used === 1 ? "" : "s"} on ${going.length === 1 ? "it" : "them"} become local.`)) {
       el.value = s.system;
       return;
     }
     editor.apply((p) => updateSupply(p, s.id, { system: to }));
+  }
+
+  // What switches each switched line, read from the drawing (E49).
+  const switching = $derived(switchings(editor.project));
+  /** A switch as the window names it: its tag and label, or a plant's tag and point. */
+  function switchName(id: string): string {
+    const m = /^plant:([^:]+):(.+)$/.exec(id);
+    if (m) {
+      const it = editor.project.plant.find((x) => x.id === m[1]);
+      return `${it?.tag || "Plant"} ${m[2]}`;
+    }
+    const el = editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
+    if (!el) return id;
+    return [displayTag(el, editor.project), resolveFields(el.label, editor.project).replace(/\s+/g, " ").trim()].filter(Boolean).join(" ");
+  }
+  /** What the window says under a switched line. */
+  function switchedText(d: Distribution): { text: string; warn: boolean } {
+    const from = editor.project.distributions.find((x) => x.id === d.from)?.name ?? "its line";
+    const s = switching.get(d.id);
+    if (!s?.drawn) return { text: "On no sheet yet", warn: false };
+    if (s.straight) return { text: `Wired straight to ${from}: nothing switches it`, warn: true };
+    if (!s.reached) return { text: `Nothing on the drawing switches it from ${from}`, warn: true };
+    return { text: `Switched by ${s.switches.map(switchName).join(", then ")}, from the drawing`, warn: false };
+  }
+  /** A new switched line, from the supply's first line. */
+  function addSwitched(s: Supply) {
+    const from = conductorsOf(editor.project, s.id).find((d) => roleFeeds(d.role));
+    if (from) editor.apply((p) => addSwitchedLine(p, from.id));
   }
 
   const bandText = (s: Supply) => {
@@ -91,12 +141,28 @@
       </div>
       <table>
         <thead>
-          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th>Colour</th><th>Sheets</th></tr>
+          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th>Colour</th><th>Sheets</th><th></th></tr>
         </thead>
         <tbody>
-          {#each conductorsOf(editor.project, s.id) as d (d.id)}
+          {#each supplyTree(editor.project, s.id) as { d, depth } (d.id)}
             <tr>
-              <td class="role">{ROLE_NAMES[d.role]}</td>
+              {#if d.from}
+                <td class="role from" style:padding-left={`${(depth - 1) * 1.2}em`}>
+                  ↳ from
+                  <select
+                    title="The line it's switched from: any line of this supply, a switched one too"
+                    value={d.from}
+                    onchange={(e) => {
+                      const el = e.currentTarget;
+                      if (!editor.apply((p) => setSwitchedFrom(p, d.id, el.value))) el.value = d.from ?? "";
+                    }}
+                  >
+                    {#each switchableFrom(editor.project, s.id, d.id) as x (x.id)}<option value={x.id}>{x.name}</option>{/each}
+                  </select>
+                </td>
+              {:else}
+                <td class="role">{ROLE_NAMES[d.role]}</td>
+              {/if}
               <td><input value={d.name} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { name: e.currentTarget.value }))} /></td>
               <td class="tag">
                 <input
@@ -112,10 +178,29 @@
               </td>
               <td class="colour"><ColourSelect value={d.colour} onchange={(v) => changeDistributionColour(editor, d.id, v)} /></td>
               <td class="sheets">{usedOn(d.id).join(", ") || "–"}</td>
+              <td class="del">
+                {#if d.from}
+                  <button
+                    class="x"
+                    title="Delete this switched line: its blocks and rails become local"
+                    onclick={() => {
+                      const n = onConductor(d.id).length;
+                      if (!n || confirm(`Delete ${d.name}? ${n} block${n === 1 ? "" : "s"} and rail${n === 1 ? "" : "s"} on it become local.`)) editor.apply((p) => deleteSwitchedLine(p, d.id));
+                    }}>✕</button
+                  >
+                {/if}
+              </td>
             </tr>
+            {#if d.from}
+              {@const t = switchedText(d)}
+              <tr class="by"><td></td><td colspan="5" class:warn={t.warn}>{t.text}</td></tr>
+            {/if}
           {/each}
         </tbody>
       </table>
+      <button class="switched" title="A line fed from one of this supply's lines through a switch on the drawing: its own name, tag and colour, the supply's voltage and return" onclick={() => addSwitched(s)}
+        >+ Switched line</button
+      >
     </section>
   {:else}
     <p class="hint">No supplies yet. Projects start bare: keep a preferred set in a template or a project you duplicate.</p>
@@ -176,7 +261,7 @@
     width: 100%;
   }
   th:nth-child(1) {
-    width: 6em;
+    width: 10em;
   }
   th:nth-child(3) {
     width: 5.5em;
@@ -186,6 +271,29 @@
   }
   th:nth-child(5) {
     width: 9em;
+  }
+  th:nth-child(6) {
+    width: 2em;
+  }
+  td.role.from {
+    white-space: nowrap;
+  }
+  td.role.from select {
+    max-width: 6em;
+  }
+  tr.by td {
+    font-size: 12px;
+    color: #667;
+    padding-bottom: 4px;
+  }
+  tr.by td.warn {
+    color: #a25b00;
+  }
+  button.x {
+    padding: 0 6px;
+  }
+  button.switched {
+    margin-top: 6px;
   }
   td.role {
     color: #445;
