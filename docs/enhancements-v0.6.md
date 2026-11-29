@@ -795,7 +795,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The finding is in `src/core/checks.ts`. The rest is a search of `src/web/components/*.svelte` and `src/core/checks.ts` for *pin* in text shown to the user; names in the code can stay.
 
-- [ ] **E41. Signals and protocols are picked from a list, and checked.** *Tweak and Missing. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 19. Goes with E25 and E30.*
+- [x] **E41. Signals and protocols are picked from a list, and checked.** *Built: PR 160.* *Tweak and Missing. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 19. Goes with E25 and E30.*
 
   **What's wrong.** A point's *Signal* and a plant's or network's *Protocol* are type-or-pick boxes, so the same thing is written several ways (`0-10V`, `0–10 V`, `0..10 VDC`) and nothing can be compared.
 
