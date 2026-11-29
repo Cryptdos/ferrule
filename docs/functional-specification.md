@@ -235,10 +235,10 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
   |---|---|---|---|---|
   | From the plant | Volt-free contact | It switches; no voltage of its own | Clicked, or follows a condition | → DI |
   | | Digital output (voltage) | It puts out a voltage, on or off | Clicked, or follows a condition | → DI |
-  | | Analogue output | It puts out a varying signal, 0–10 V or 4–20 mA | Not simulated yet | → AI |
+  | | Analogue output | It puts out a varying signal, 0–10 V or 4–20 mA | Clicked, or follows a condition: its signal is there or it isn't | → AI |
   | To the plant | Dry input | It senses its terminals joined; the voltage is its own | On while the panel joins its Input and Common | → DO |
   | | Digital input (voltage) | It senses a voltage put on it | On while there's a voltage across it | → DO |
-  | | Analogue input | It takes a varying signal | Not simulated yet | → AO |
+  | | Analogue input | It takes a varying signal | On while a signal reaches it | → AO |
   | Power | Power input | Power to the plant | On while it's powered | none |
   | | Power output | Power from the plant, such as a PSU or a +10 V | Clicked, or follows a condition | none |
   | Other | Comms | RS485, Modbus, BACnet and the like | Not simulated | none |
@@ -675,11 +675,12 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 
 ### Plant
 
-- **SM-17** A plant **output** (volt-free contact, digital output (voltage), power output) is clicked, or *follows* up to two conditions joined with and/or, after a delay (*Airflow proven follows Supply fan Run (SF-01) on, after 5 s*). By its terminals' roles (DE-92): a volt-free contact joins Common to Normally open while it's on and to Normally closed while it's off (with all three, a changeover); a digital output puts a voltage on Signal against Return, or with no Return against its device's plant common (SM-34); a power output on Line against Neutral, or +V against 0V.
-- **SM-18** A plant **input** senses its terminals by their roles (DE-92): a dry input is on while its Input and Common are joined; a digital input (voltage) while there's a voltage across Signal and Return, or with no Return between Signal and its device's plant common (SM-34); a power input while there's one across Line and Neutral, or +V and 0V.
-- **SM-19** A view's terminal boxes are filled when the point is on, only those of terminals that carry it: a terminal with no role, or Earth, doesn't fill; green or red when the point has an expectation and does or doesn't see it. Analogue and comms points are drawn and scheduled, not simulated.
+- **SM-17** A plant **output** (volt-free contact, digital output (voltage), analogue output, power output) is clicked, or *follows* up to two conditions joined with and/or, after a delay (*Airflow proven follows Supply fan Run (SF-01) on, after 5 s*). By its terminals' roles (DE-92): a volt-free contact joins Common to Normally open while it's on and to Normally closed while it's off (with all three, a changeover); a digital or analogue output puts a voltage on Signal against Return, or with no Return against its device's plant common (SM-34), an analogue one with a Supply only while it's powered, Supply against Return (SM-36); a power output on Line against Neutral, or +V against 0V.
+- **SM-18** A plant **input** senses its terminals by their roles (DE-92): a dry input is on while its Input and Common are joined; a digital input (voltage) or an analogue input while there's a voltage across Signal and Return, or with no Return between Signal and its device's plant common (SM-34), an analogue one with a Supply only while it's powered too (SM-36); a power input while there's one across Line and Neutral, or +V and 0V.
+- **SM-19** A view's terminal boxes are filled when the point is on, only those of terminals that carry it: a terminal with no role, or Earth, doesn't fill; green or red when the point has an expectation and does or doesn't see it. Comms points are drawn and scheduled, not simulated.
 - **SM-33** Nothing set up, nothing simulated: a point with no Signal (an Input, a Line or a +V, as its form has), or a volt-free contact without a Common and one of Normally open or Normally closed, does nothing; a terminal with no role does nothing. A terminal's printed name (C, NO, NC) isn't read, nor its order.
 - **SM-34** A terminal of a plant item can be ticked **Plant common** in its Terminals window (DR-67): the return for the device's points that have no *Return* of their own. Every plant common on a device is linked inside it, as one return. A point with a Return returns on it, and that terminal can be a plant common too. A volt-free contact isn't touched by any of this: it's a switch between its own terminals, and a relay's common is that relay's alone. A module's channels return on its linked commons (DE-51), as before.
+- **SM-36** An analogue point is simulated as present or not, never as a value (v0.6 E11): an analogue output (a signal from the device) as a digital output, clicked or following its conditions; an analogue input (a signal to the device) as a digital input, on when the signal reaches it. With a *Supply* terminal (DE-92) it works only while the plant is powered, Supply against Return. A controller's AO channel is switched on in Simulate to prove its wiring, and its AI shows what reaches it. Analogue points are offered wherever a point is picked (*Follows*, interlocks, Expectations), and their boxes fill as any point's do. Simulate doesn't read the *Signal* (0–10 V, 4–20 mA): Check compares the two ends (CK-57). An analogue signal never feeds a block or rail, though its return is on 0 V.
 
 ### Supply load
 
@@ -896,7 +897,7 @@ So a missing feature isn't logged as a fault:
 
 - Importing a points schedule; device addresses on networks.
 - Cables as objects (cable types stay as notes or plant information).
-- Analogue values, motors and power flow in Simulate (analogue and comms points are drawn and scheduled only).
+- Analogue values, motors and power flow in Simulate (an analogue signal is there or it isn't; comms points are drawn and scheduled only).
 - A 3D layout; A3 or other page sizes; fonts other than osifont.
 - A Generate tool, recipes or built-in plant types; a door view in Design; automatic allocation.
 - More than one controller per panel.

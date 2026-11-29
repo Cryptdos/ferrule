@@ -123,7 +123,7 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
     if (!sig) out.push(`It needs ${what} to simulate`);
     else if (!ret && (p.form === "dry-in" || p.form === "supply-in" || p.form === "supply-out")) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
     // A module's channels return on its linked commons, as they always have: no plant common is asked of it.
-    else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
+    else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out" || p.form === "analogue-in" || p.form === "analogue-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
   }
   return out;
 }
@@ -306,7 +306,8 @@ export function things(project: Project): Thing[] {
   for (const item of project.plant) {
     const views = viewsOf(project, item.id);
     for (const p of item.points ?? []) {
-      if (isAnalogueForm(p.form) || p.form === "comms" || p.form === "none") continue;
+      // An analogue point is on or off as any is (v0.6 E11): its signal there or not.
+      if (p.form === "comms" || p.form === "none") continue;
       const shown = views.find((v) => String(v.el.params.show ?? "").split(",").includes(p.pins[0] ?? "")) ?? views[0];
       out.push({
         ref: pointRef(item.id, p.name),

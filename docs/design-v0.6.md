@@ -219,3 +219,10 @@ Judgement calls made while building, each with its step and PR.
 - **E19: the withdrawn statements are struck through and marked *withdrawn*** (DE-74, DE-79, DE-80, SM-29 to SM-32, CK-35), as the specification's *IDs* says; the not-drawn warning is CK-59.
 - **E19: Claude's `simulate` stays,** reporting the expectations broken after each action, as live judging does; only `check_logic` goes.
 
+### Step 6, second PR (PR 162): E11
+
+- **E11: an analogue point can have an interlock and be in one's conditions,** as it's on or off now and an interlock is the quick way to write a *never*; the entry's *wherever a point can be picked* is read to take them in. A point turned to comms still loses its interlocks.
+- **E11: an analogue output's signal never feeds a block or rail.** A plant output reaching a rail by wire was its source (SM-15), so a controller's AO with its return on 0 V took the 0 V rail away from everything else; an analogue output is only ever a signal.
+- **E11: an analogue point with a Supply is on only while powered:** an input while the signal reaches it and it's powered, an output while it's asked and powered, each Supply against Return (or the plant common).
+- **E11: Check counts an unwired analogue input as an input not wired, and an unwired analogue output as spare,** as for the digital forms: on BMS-01 the AO module's five spare channels are now listed as spare (info).
+

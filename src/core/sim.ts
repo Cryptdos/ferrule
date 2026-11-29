@@ -22,7 +22,7 @@
  */
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds } from "./model";
-import { contactPins, isAnalogueForm, plantCommons, pointName, pointRef, signalPins } from "./points";
+import { contactPins, isAnalogueForm, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { viewsOf } from "./modules";
 import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
@@ -328,19 +328,29 @@ export function compile(project: Project): Circuit {
       const said = pointName(project, item, pt, views);
       names.set(key, said);
       points.set(key, { form: pt.form, plant: item.id, name: pt.name });
-      if (isAnalogueForm(pt.form) || pt.form === "comms" || pt.form === "none") continue;
-      if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in") {
+      if (pt.form === "comms" || pt.form === "none") continue;
+      // An analogue point's Supply (v0.6 E11, E27): with one, its signal is there only while the plant is powered, Supply against Return.
+      const supplyPin = isAnalogueForm(pt.form) ? pinWithRole(pt, "supply") : undefined;
+      if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in" || pt.form === "analogue-in") {
         // Sensed, by the roles set on its pins (v0.6 E27): a dry input when its Input and Common are
         // joined, the others when there's a voltage across Signal and Return, or Line and Neutral.
-        // A digital input with no Return is measured against the plant common (E14).
+        // A digital or analogue input with no Return is measured against the plant common (E14).
+        // An analogue signal is there or it isn't (E11): no values.
         const { sig, ret } = signalPins(pt);
-        const back = ret ? pn(ret) : pt.form === "powered-in" ? common : undefined;
+        const back = ret ? pn(ret) : pt.form === "powered-in" || pt.form === "analogue-in" ? common : undefined;
         if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
-        states.set(key, (s) => !!s.energised[key]);
+        if (supplyPin && back) {
+          loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back });
+          states.set(key, (s) => !!s.energised[key] && !!s.energised[`${key}:supply`]);
+        } else states.set(key, (s) => !!s.energised[key]);
         continue;
       }
       // Outputs: clicked, or following their conditions (through a timer for the delay).
-      const on: (s: SimState) => boolean = pt.follows?.length ? (s) => !!s.timed[`${key}:f`] : (s) => (s.inputs[key] ?? 0) === 1;
+      const asked: (s: SimState) => boolean = pt.follows?.length ? (s) => !!s.timed[`${key}:f`] : (s) => (s.inputs[key] ?? 0) === 1;
+      // An analogue output with a Supply puts out its signal only while the plant is powered (E11).
+      const back0 = signalPins(pt).ret ? pn(signalPins(pt).ret!) : common;
+      if (supplyPin && back0) loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back0 });
+      const on: (s: SimState) => boolean = supplyPin && back0 ? (s) => asked(s) && !!s.energised[`${key}:supply`] : asked;
       outputs.set(key, on);
       states.set(key, on);
       if (pt.follows?.length) {
@@ -354,12 +364,14 @@ export function compile(project: Project): Circuit {
         if (c && no) links.push({ a: pn(c), b: pn(no), el: key, src: key, closed: on });
         if (c && nc) links.push({ a: pn(c), b: pn(nc), el: key, src: key, closed: (s) => !on(s) });
       } else {
-        // A digital output or power output is a source while it's on: Signal against Return, or Line
-        // against Neutral, +V against 0V (v0.6 E27); a digital output with no Return, against the plant common.
+        // A digital, analogue or power output is a source while it's on: Signal against Return, or Line
+        // against Neutral, +V against 0V (v0.6 E27); a digital or analogue output with no Return, against
+        // the plant common.
         const { sig, ret } = signalPins(pt);
-        const back = ret ? pn(ret) : pt.form === "powered-out" ? common : undefined;
-        if (sig && (back || pt.form === "powered-out")) {
-          plantOuts.push({ i: supplies.length, sig: pn(sig), ...(back ? { com: back } : {}) });
+        const back = ret ? pn(ret) : pt.form === "powered-out" || pt.form === "analogue-out" ? common : undefined;
+        if (sig && (back || pt.form === "powered-out" || pt.form === "analogue-out")) {
+          // An analogue signal never feeds a block or rail, though its return is often on 0 V (E11).
+          if (pt.form !== "analogue-out") plantOuts.push({ i: supplies.length, sig: pn(sig), ...(back ? { com: back } : {}) });
           supplies.push({ el: key, phases: [pn(sig)], ret: back ? [back] : [], when: key });
         }
       }
