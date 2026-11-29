@@ -3,16 +3,19 @@
  * built on it: a load fed from a supply it can't take (M11), a distribution
  * with loads and nothing supplying it (F2).
  *
- * Gives (one value): the Incoming supply part (params `gives`, a voltage,
- * and `givesKind`, AC or DC), and the device of a transformer or of a plant
+ * Gives (one value): the Incoming supply part, from the supply it picks (its
+ * voltage, AC or DC by its system, v0.6 E29), and the device of a transformer or of a plant
  * item with a supply out or powered out (v0.5 A38). Takes (24 V AC or DC is
  * two): the device of a coil, timer coil or lamp, or of a plant item with a
  * supply in or powered in, a controller's power supply module included.
  * Unset means not stated.
- * A distribution's voltage is its printed label: only its band is read from it
- * (voltageBand, model.ts), for how heavy a power rail is drawn.
+ * A load across two of an Incoming supply's conductors is fed what's between
+ * them: 230 V between a line and Neutral of a 400 V three-phase supply, 30 V
+ * between +V and -V of a ±15 V one.
  */
-import type { Element, PlantItem, Project, SupplyType } from "./model";
+import type { ConductorRole, Element, PlantItem, Project, Supply, SupplyType } from "./model";
+import { roleFeeds, systemOf } from "./model";
+import { supplyRoles } from "./symbols";
 import { takesList } from "./devices";
 import { compile, type Circuit } from "./sim";
 
@@ -40,7 +43,26 @@ export function parseSupplies(text: string): SupplyType[] {
 
 export const formatSupply = (s: SupplyType) => `${s.v} V ${s.ac ? "AC" : "DC"}`;
 export const formatSupplies = (s: SupplyType[]) => s.map(formatSupply).join(", ");
-const same = (a: SupplyType, b: SupplyType) => a.v === b.v && a.ac === b.ac;
+/** The same supply: AC or DC alike, and the voltage within 3% (400 V's 230.9 V to a line and Neutral is 230 V). */
+const same = (a: SupplyType, b: SupplyType) => a.ac === b.ac && Math.abs(a.v - b.v) <= 0.03 * Math.max(a.v, b.v);
+
+/** The supply an Incoming supply part picks (v0.6 E29). */
+export function pickedSupply(project: Project, el: Element): Supply | undefined {
+  return el.symbol === "supply" && typeof el.params.supply === "string" ? project.supplies.find((x) => x.id === el.params.supply) : undefined;
+}
+
+/**
+ * What's between two of a supply's conductors (v0.6 E29): the voltage is
+ * between lines, so a line to Neutral of a three-phase supply is it over √3;
+ * on a DC split supply it's either side of M, so +V to -V is twice it.
+ */
+export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: ConductorRole, b: ConductorRole): number {
+  if (a === b) return 0;
+  const feeds = [a, b].filter(roleFeeds).length;
+  if (feeds === 2) return s.system === "dc-split" ? 2 * s.voltage : s.voltage;
+  if (feeds === 1 && (s.system === "3ph" || s.system === "3ph-n")) return s.voltage / Math.sqrt(3);
+  return feeds === 1 ? s.voltage : 0;
+}
 
 /** Parts whose device says what they take (v0.5 A38). */
 const TAKERS = new Set(["coil", "lamp"]);
@@ -50,8 +72,8 @@ const deviceOf = (project: Project, id: string | undefined) => (id ? project.dev
 /** What a placed part gives, if it's a supply and says: an incoming supply its own, a transformer its device's. */
 export function elementGives(project: Project, el: Element): SupplyType | undefined {
   if (el.symbol === "supply") {
-    const v = typeof el.params.gives === "number" ? el.params.gives : 0;
-    return v > 0 ? { v, ac: el.params.givesKind !== "dc" } : undefined;
+    const s = pickedSupply(project, el);
+    return s && s.voltage > 0 ? { v: s.voltage, ac: systemOf(s.system).ac } : undefined;
   }
   if (el.symbol === "transformer") return deviceOf(project, el.device)?.gives;
   return undefined;
@@ -92,7 +114,7 @@ interface Reach {
   c: Circuit;
   uf: UF;
   /** Each supply: what it is, its name, what it gives, the component of each phase. */
-  supplies: { el: string; name: string; gives?: SupplyType; phases: Set<string>; rets: Set<string> }[];
+  supplies: { el: string; name: string; gives?: SupplyType; phases: Set<string>; rets: Set<string>; picked?: Supply; roles?: Map<string, ConductorRole> }[];
 }
 
 /**
@@ -107,6 +129,16 @@ function reach(project: Project, c = compile(project)): Reach {
   const supplies = c.supplies.map((s) => {
     let gives: SupplyType | undefined;
     const el = els.get(s.el);
+    // An Incoming supply's conductors by role, for what a load between two of them is fed.
+    const picked = el ? pickedSupply(project, el) : undefined;
+    const roles = new Map<string, ConductorRole>();
+    if (el && picked) {
+      const order = supplyRoles(el);
+      const feeds = order.filter(roleFeeds);
+      const ret = order.find((r) => !roleFeeds(r));
+      s.phases.forEach((n, i) => feeds[i] && roles.set(uf.find(n), feeds[i]!));
+      if (ret) s.ret.forEach((n) => roles.set(uf.find(n), ret));
+    }
     if (el) gives = elementGives(project, el);
     else {
       const m = /^plant:([^:]+):(.+)$/.exec(s.el);
@@ -118,6 +150,7 @@ function reach(project: Project, c = compile(project)): Reach {
       ...(gives ? { gives } : {}),
       phases: new Set(s.phases.map((n) => uf.find(n))),
       rets: new Set(s.ret.map((n) => uf.find(n))),
+      ...(picked ? { picked, roles } : {}),
     };
   });
   return { c, uf, supplies };
@@ -158,10 +191,14 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
       continue;
     }
     for (const s of from) {
-      if (!s.gives || takes.some((t) => same(t, s.gives!))) continue;
+      // Across two of an Incoming supply's conductors: what's between them (v0.6 E29).
+      const ra = s.roles?.get(ends[0]!);
+      const rb = s.roles?.get(ends[1]!);
+      const gives = s.picked && s.gives && ra && rb && ra !== rb ? { v: voltageAcross(s.picked, ra, rb), ac: s.gives.ac } : s.gives;
+      if (!gives || takes.some((t) => same(t, gives))) continue;
       const who = c.names.get(l.el) ?? l.el;
       const ids = /^plant:/.test(l.el) ? [] : [l.el];
-      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply(s.gives)}`, ids });
+      out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
     }
   }
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.

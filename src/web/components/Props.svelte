@@ -27,6 +27,8 @@
     plantLabel,
     addAsset,
     updatePoint,
+    conductorLabel,
+    conductorsOf,
   } from "../../core/ops";
   import { controllerName, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
@@ -279,35 +281,54 @@
       <p class="hint">Its modules in rail order: tag, bus address, maker, model, type and where each is drawn; spare slots dashed. It keeps up by itself.</p>
     {/if}
     {#if isBar(one)}
+      <!-- Picks a supply's conductor, listed by supply (v0.6 E29): Controls: CCT. -->
       <label>
-        Distribution
+        Supply
         <select value={String(one.params.dist ?? "")} onchange={(e) => setParam("dist", e.currentTarget.value)}>
           <option value="">None (local: joins nothing, gives no number)</option>
-          {#each editor.project.distributions as d (d.id)}
-            <option value={d.id}>{d.name}{d.tag !== undefined ? ` ${d.tag}` : ""}{d.voltage ? ` (${d.voltage})` : ""}</option>
+          {#each editor.project.supplies as s (s.id)}
+            <optgroup label={s.name}>
+              {#each conductorsOf(editor.project, s.id) as d (d.id)}
+                <option value={d.id}>{conductorLabel(editor.project, d)}{d.tag !== undefined ? ` ${d.tag}` : ""}</option>
+              {/each}
+            </optgroup>
           {/each}
         </select>
       </label>
-      {#if !editor.project.distributions.length}
-        <p class="hint">The project's distributions are set up under Distribution… in the top bar.</p>
+      {#if !editor.project.supplies.length}
+        <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
       {/if}
       {#if one.symbol === "busbar"}
         {@const n = blockWays(editor.project, one)}
         <p class="hint">{n} wire{n === 1 ? "" : "s"}: needs at least {n} way{n === 1 ? "" : "s"}</p>
       {:else}
         {@const d = editor.project.distributions.find((x) => x.id === one.params.dist)}
-        {@const band = d ? voltageBand(d) : undefined}
+        {@const sup = d ? editor.project.supplies.find((x) => x.id === d.supply) : undefined}
+        {@const band = sup ? voltageBand(sup) : undefined}
         <p class="hint">
           {band === "lv"
-            ? `Drawn heavier: its supply is low voltage (${d?.voltage})`
+            ? `Drawn heavier: ${sup?.name} is low voltage (${sup?.voltage} V)`
             : band === "elv"
-              ? `Drawn lighter: its supply is extra-low voltage (${d?.voltage})`
-              : d?.voltage
-                ? `Drawn as extra-low voltage: its supply's voltage (${d.voltage}) has no number in it`
-                : d
-                  ? "Drawn as extra-low voltage: its supply's voltage isn't set"
-                  : "Drawn as extra-low voltage until it's on a supply"}.
+              ? `Drawn lighter: ${sup?.name} is extra-low voltage (${sup?.voltage} V)`
+              : sup
+                ? `Drawn as extra-low voltage: ${sup.name}'s voltage isn't set`
+                : "Drawn as extra-low voltage until it's on a supply"}.
         </p>
+      {/if}
+    {/if}
+    {#if one.symbol === "supply"}
+      <!-- An Incoming supply picks a supply, as a rail does (v0.6 E29): its arrows are its conductors. -->
+      <label>
+        Supply
+        <select value={String(one.params.supply ?? "")} onchange={(e) => setParam("supply", e.currentTarget.value)}>
+          <option value="">None yet</option>
+          {#each editor.project.supplies as s (s.id)}
+            <option value={s.id}>{s.name}{s.voltage ? ` (${s.voltage} V)` : ""}</option>
+          {/each}
+        </select>
+      </label>
+      {#if !one.params.supply}
+        <p class="hint">Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.</p>
       {/if}
     {/if}
     {#each def.params.filter((x) => !x.hidden && (!x.hideOff || paramApplies(x, one, editor.project))) as p (p.key)}

@@ -448,7 +448,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** A plant on three sheets; one with two views on the same sheet; five views wrapping. A module split in two, and in three.
 
-- [ ] **E29. Supplies: one container for each voltage system.** *Tweak and Fix. Build 0.5.29. Ruled 29 Nov 2026. Replaces E9. Goes with E3.*
+- [x] **E29. Supplies: one container for each voltage system.** *Built: PR 156.* *Tweak and Fix. Build 0.5.29. Ruled 29 Nov 2026. Replaces E9. Goes with E3.*
 
   **What's wrong.** Found on the Generic Fan Coil Unit project.
 

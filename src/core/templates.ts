@@ -65,8 +65,14 @@ function capture(
   const refs = plantRefs(els, secs);
   // Plant named in fields by tag (rather than id) is captured too.
   const plant = project.plant.filter((p) => refs.has(p.id) || refs.has(p.tag));
+  // The supplies its blocks, rails and Incoming supplies are on, whole (v0.6 E29).
   const distIds = new Set(els.flatMap((e) => distParamKeys(e).map((k) => e.params[k])));
-  const distributions = project.distributions.filter((d) => distIds.has(d.id));
+  const supplyIds = new Set([
+    ...project.distributions.filter((d) => distIds.has(d.id)).map((d) => d.supply),
+    ...els.filter((e) => e.symbol === "supply" && typeof e.params.supply === "string").map((e) => e.params.supply as string),
+  ]);
+  const supplies = project.supplies.filter((x) => supplyIds.has(x.id));
+  const distributions = project.distributions.filter((d) => supplyIds.has(d.supply));
   return {
     id: newId("tpl"),
     name: name.trim() || page.title || "Template",
@@ -79,7 +85,7 @@ function capture(
     elements: els,
     segments: segs,
     size,
-    ...(distributions.length ? { distributions: clone(distributions) } : {}),
+    ...(supplies.length ? { supplies: clone(supplies), distributions: clone(distributions) } : {}),
     ...devicesFor(project, [...els.map((e) => e.device), ...plant.map((p) => p.device)]),
   };
 }
@@ -213,15 +219,23 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
   }
 
   bringDevices(project, t.devices);
-  // Resolve distributions: the same one if it's in this project, else one of the same name, else a copy.
+  // Resolve supplies (v0.6 E29): the same one if it's in this project, else one of the same name,
+  // else a copy with its conductors. A conductor maps to the conductor of the same role.
   const distMap = new Map<string, string>();
-  for (const d of t.distributions ?? []) {
-    let target = project.distributions.find((x) => x.id === d.id) ?? project.distributions.find((x) => x.name === d.name);
+  const supplyMap = new Map<string, string>();
+  for (const sup of t.supplies ?? []) {
+    let target = project.supplies.find((x) => x.id === sup.id) ?? project.supplies.find((x) => x.name === sup.name);
+    const mine = (t.distributions ?? []).filter((d) => d.supply === sup.id);
     if (!target) {
-      target = clone(d);
-      project.distributions.push(target);
+      target = clone(sup);
+      project.supplies.push(target);
+      for (const d of mine) project.distributions.push(clone(d));
     }
-    distMap.set(d.id, target.id);
+    supplyMap.set(sup.id, target.id);
+    for (const d of mine) {
+      const there = project.distributions.find((x) => x.supply === target!.id && x.role === d.role);
+      if (there) distMap.set(d.id, there.id);
+    }
   }
 
   // Coils outside the stamp that its contacts are on (v0.4.x T6), found before
@@ -281,6 +295,14 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     for (const k of distParamKeys(el)) {
       const v = el.params[k];
       if (typeof v === "string" && distMap.has(v)) el.params[k] = distMap.get(v)!;
+    }
+    // An Incoming supply picks the supply it maps to, and draws its system.
+    if (el.symbol === "supply" && typeof el.params.supply === "string" && supplyMap.has(el.params.supply)) {
+      const sup = project.supplies.find((x) => x.id === supplyMap.get(el.params.supply as string));
+      if (sup) {
+        el.params.supply = sup.id;
+        el.params.system = sup.system;
+      }
     }
     return el;
   });

@@ -26,7 +26,8 @@ import {
   textUnits,
   unionRect,
 } from "./geometry";
-import type { Element, ParamValue, Project } from "./model";
+import type { ConductorRole, Element, ParamValue, Project, SupplySystem } from "./model";
+import { ROLE_NAMES, systemOf } from "./model";
 import type { SymbolKind } from "./designations";
 
 // ---------------------------------------------------------------------------
@@ -104,19 +105,6 @@ export interface ParamDef {
 }
 
 /** What an Incoming supply gives (v0.4.x M11, v0.5 A72): a voltage, and AC or DC beside it. It's the site's supply, not a device. */
-const GIVES_PARAMS: ParamDef[] = [
-  { key: "gives", label: "Gives (V)", type: "number", min: 0, max: 100000, default: 0, help: "What the site supplies, a voltage with AC or DC beside it. Check compares it with what the devices it feeds take. 0: not stated." },
-  {
-    key: "givesKind",
-    label: "AC or DC",
-    type: "select",
-    default: "ac",
-    options: [
-      { value: "ac", label: "V AC" },
-      { value: "dc", label: "V DC" },
-    ],
-  },
-];
 
 export interface SymbolDef {
   id: string;
@@ -2152,26 +2140,33 @@ const SYMBOLS: SymbolDef[] = [
     group: "Connection",
     palette: true,
     params: [
+      // Picked from the project's supplies in Properties (v0.6 E29); its system is the supply's,
+      // kept here so the arrows are drawn and wired without the project.
+      { key: "supply", label: "Supply", type: "text", default: "", hidden: true },
       {
         key: "system",
         label: "System",
         type: "select",
         default: "3ph-n",
+        hidden: true,
+        // Short, as the symbol legend names it.
         options: [
-          { value: "3ph-n", label: "3-phase + neutral (L1 L2 L3 N)" },
-          { value: "3ph", label: "3-phase (L1 L2 L3)" },
-          { value: "1ph-n", label: "Single phase (L N)" },
-          { value: "dc", label: "DC (+ -)" },
+          { value: "1ph", label: "single phase" },
+          { value: "3ph", label: "3-phase" },
+          { value: "3ph-n", label: "3-phase + neutral" },
+          { value: "dc", label: "DC" },
+          { value: "dc-split", label: "DC split" },
         ],
       },
-      ...GIVES_PARAMS,
     ],
     kind: () => null,
-    draw(el) {
-      // Where power comes in from outside: an arrow down into each conductor,
-      // 3 units apart like switch poles. The label says what it is (415V 3PH+N 50Hz).
-      const sys = str(el, "system", "3ph-n");
-      const names = sys === "1ph-n" ? ["L", "N"] : sys === "3ph" ? ["L1", "L2", "L3"] : sys === "dc" ? ["+V", "-V"] : ["L1", "L2", "L3", "N"];
+    draw(el, t) {
+      // Where power comes in from outside: an arrow down into each conductor of its supply,
+      // 3 units apart like switch poles, each terminal named by its role and printed with the
+      // conductor's name (v0.6 E29). The label says what it is (415V 3PH+N 50Hz).
+      const roles = supplyRoles(el);
+      const names = roles.map((r) => t?.names?.[r] ?? ROLE_NAMES[r]);
+      const terms = roles.map(roleTerminal);
       const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
       // Text stays upright, so the names and label are placed for the way the
@@ -2203,7 +2198,7 @@ const SYMBOLS: SymbolDef[] = [
                 ? placed([tx + gap, mid], name, DETAIL, "start", "term")
                 : placed([tx - gap, mid], name, DETAIL, "end", "term"),
         );
-        terminals.push({ name, at: [x, 0], dir: "down" });
+        terminals.push({ name: terms[i]!, at: [x, 0], dir: "down" });
       });
       if (el.label) {
         // Centred on the arrows (65); with a width it wraps, growing away from the names.
@@ -2254,11 +2249,12 @@ function barParams(): ParamDef[] {
   return [
     { key: "length", label: "Length (units)", type: "number", min: 2, max: 150, default: 20 },
     // Picked from the project's distribution list (Props); empty: Local, this bar alone.
-    { key: "dist", label: "Distribution", type: "text", default: "", hidden: true },
-    { key: "name", label: "Name", type: "text", default: "", when: (el) => !el.params.dist, fixed: "From its distribution", placeholder: "e.g. La" },
+    { key: "dist", label: "Supply", type: "text", default: "", hidden: true },
+    // On a supply's conductor, its name and colour are the conductor's (v0.6 E29); a local one has its own.
+    { key: "name", label: "Name", type: "text", default: "", when: (el) => !el.params.dist, hideOff: true, placeholder: "e.g. La" },
     { key: "bothEnds", label: "Name at both ends", type: "bool", default: false },
     // The same colours as a wire (T4); its wires with none take it (v0.6 E4).
-    { key: "colour", label: "Core colour", type: "select", default: "", options: BUSBAR_COLOUR_OPTIONS },
+    { key: "colour", label: "Core colour", type: "select", default: "", options: BUSBAR_COLOUR_OPTIONS, when: (el) => !el.params.dist, hideOff: true },
   ];
 }
 
@@ -3015,6 +3011,8 @@ export interface GeometryText {
   wireLabel?: { number?: string; colour?: string };
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
+  /** An Incoming supply's conductors' names, by role (v0.6 E29). */
+  names?: Partial<Record<ConductorRole, string>>;
   /** A power rail's supply's voltage band, which sets how heavy it's drawn (v0.5 A23). */
   band?: "elv" | "lv";
   /** A contact timed by its timer coil: the coil's function (on, off, on-off…), so the delay mark is drawn. */
@@ -3203,6 +3201,16 @@ export function labelBlockRect(el: Element, g: Geometry): Rect | null {
     if (b) r = r ? unionRect(r, b) : b;
   }
   return r ? { x: r.x + el.pos[0], y: r.y + el.pos[1], w: r.w, h: r.h } : null;
+}
+
+/** The roles an Incoming supply's arrows are, from the system of the supply it picks (v0.6 E29). */
+export function supplyRoles(el: Element): ConductorRole[] {
+  return systemOf(str(el, "system", "3ph-n") as SupplySystem).roles;
+}
+
+/** The terminal an Incoming supply's conductor is wired to, by its role: L, N, L1 to L3, +V, 0V, M, -V. */
+export function roleTerminal(role: ConductorRole): string {
+  return role === "line" ? "L" : role === "neutral" ? "N" : ROLE_NAMES[role];
 }
 
 /** Terminal names of an element, in drawing order. */

@@ -62,9 +62,10 @@ describe("MCP tools", () => {
     const project = created.id;
     const add = async (symbol: string, x: number, y: number, extra: Record<string, unknown> = {}) =>
       (await call("add_element", { project, sheet: 1, symbol, x, y, ...extra })).data;
-    const dists = (await call("add_distribution", { project, name: "CCT", kind: "dc+", voltage: "24 V DC" })).data;
-    const ovd = (await call("add_distribution", { project, name: "0V", kind: "dc0" })).data.find((d: { name: string }) => d.name === "0V");
-    const cct = await add("rail", 0, 10, { params: { dist: dists[0].id, length: 140 } });
+    const sups = (await call("add_supply", { project, name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "CCT" }, { name: "0V" }] })).data;
+    const [cctd, ovd] = sups[0].conductors;
+    expect(sups[0].conductors.map((d: { name: string; role: string }) => [d.role, d.name])).toEqual([["dc+", "CCT"], ["dc0", "0V"]]);
+    const cct = await add("rail", 0, 10, { params: { dist: cctd.id, length: 140 } });
     const ov = await add("rail", 0, 60, { params: { dist: ovd.id, length: 140 } });
     const s1 = await add("pushbutton", 30, 30, { label: "START" });
     const k1 = await add("coil", 30, 57);
@@ -163,8 +164,7 @@ describe("MCP simulation", () => {
     const project = (await call("create_project", { name: "Sim Panel" })).data.id;
     const add = async (symbol: string, x: number, y: number, params = {}) =>
       (await call("add_element", { project, sheet: 1, symbol, x, y, params })).data;
-    const cd = (await call("add_distribution", { project, name: "CCT", kind: "dc+" })).data[0];
-    const od = (await call("add_distribution", { project, name: "0V", kind: "dc0" })).data[1];
+    const [cd, od] = (await call("add_supply", { project, name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "CCT" }, { name: "0V" }] })).data[0].conductors;
     const cct = await add("rail", 0, 10, { dist: cd.id, length: 140 });
     const ov = await add("rail", 0, 80, { dist: od.id, length: 140 });
     const s1 = await add("selector", 20, 30);

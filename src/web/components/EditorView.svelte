@@ -34,7 +34,7 @@
   import TerminalsDialog from "./TerminalsDialog.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
-  import DistributionDialog from "./DistributionDialog.svelte";
+  import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
   import ChecksDialog from "./ChecksDialog.svelte";
   import RenumberDialog from "./RenumberDialog.svelte";
@@ -694,7 +694,7 @@
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="plant" label="Plant" active={!!open.plant} onclick={() => toggle("plant")} title="Field equipment: define plant and place views" />
-        <LabelButton icon="distribution" label="Distribution" active={!!open.distribution} onclick={() => toggle("distribution")} title="The supplies blocks and rails pick from" />
+        <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
       {:else if editor.mode === "ga"}
         <span class="sep"></span>
@@ -759,7 +759,7 @@
 {/if}
 {#snippet windowBody(name: string)}
   {#if name === "distribution"}
-    <DistributionDialog {editor} onclose={() => toggle("distribution")} />
+    <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "plant"}
     <PlantDialog {editor} onclose={() => toggle("plant")} />
   {:else if name === "terminals"}

@@ -13,6 +13,11 @@ import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, sn
 import { refreshConductors } from "./conductors";
 import {
   type Distribution,
+  type Supply,
+  type SupplySystem,
+  ROLE_NAMES,
+  ROLE_SLOT,
+  systemOf,
   type Element,
   type Page,
   type ParamValue,
@@ -124,6 +129,7 @@ export function addElement(
   if (symbol !== "text" && opts.label?.includes("\n") && opts.params?.labelWidth === undefined) el.params.labelWidth = labelWidthFor(opts.label, project);
   // A terminal placed with no strip typed follows the one before it (A51), at the next Renumber.
   if (symbol === "terminal" && opts.params?.strip === undefined) el.params.stripAuto = true;
+  pickedSupply(project, el);
   // Call-outs are numbered 1, 2, 3… on each sheet, the next one after the highest there.
   if (symbol === "callout" && opts.params?.n === undefined) {
     el.params.n = 1 + Math.max(0, ...page.elements.filter((e) => e.symbol === "callout").map((e) => Number(e.params.n) || 0));
@@ -288,6 +294,7 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   }
   const wasColour = isBar(el) ? barColour(project, el) : "";
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
+  if (patch.params) pickedSupply(project, el);
   // A block or rail given a colour, or a distribution with one: its wires with none take it (v0.6 E4).
   if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) && barColour(project, el) !== wasColour) {
     fillColours(project, { bars: [el.id] });
@@ -302,6 +309,23 @@ export function updateElement(project: Project, pageId: string, id: string, patc
       const o = project.pages.flatMap((p) => p.elements).find((e) => e.id === other);
       if (o) o.params.source = el.params.source === false;
     }
+  }
+}
+
+/**
+ * What a part's supply says, it doesn't say again (v0.6 E29): a block or rail
+ * on a conductor has no name or colour of its own, and an Incoming supply
+ * draws the system of the supply it picks.
+ */
+function pickedSupply(project: Project, el: Element): void {
+  if (isBar(el) && typeof el.params.dist === "string" && el.params.dist) {
+    delete el.params.name;
+    delete el.params.colour;
+  }
+  if (el.symbol === "supply") {
+    const s = typeof el.params.supply === "string" ? project.supplies.find((x) => x.id === el.params.supply) : undefined;
+    if (s) el.params.system = s.system;
+    else delete el.params.supply;
   }
 }
 
@@ -2327,30 +2351,108 @@ export function distributionOf(project: Project, el: Element): Distribution | un
   return typeof id === "string" && id ? project.distributions.find((d) => d.id === id) : undefined;
 }
 
-export function addDistribution(project: Project, d: Partial<Omit<Distribution, "id">> & { name: string }): Distribution {
-  const name = d.name.trim();
-  if (!name) throw new OpError("A distribution needs a name");
-  if (project.distributions.some((x) => x.name === name)) throw new OpError(`There's already a distribution called ${name}`);
-  const out: Distribution = { id: newId("d"), name, kind: d.kind ?? "line", voltage: (d.voltage ?? "").trim() };
-  // The next free tag from 1 (design-wire-numbering §2); changeable, and 0 is allowed.
-  out.tag = d.tag !== undefined ? supplyTag(d.tag) : nextSupplyTag(project);
-  if (d.colour?.trim()) out.colour = colourCode(d.colour);
-  project.distributions.push(out);
+/** A conductor's supply. */
+export function supplyOfConductor(project: Project, d: Distribution): Supply | undefined {
+  return project.supplies.find((x) => x.id === d.supply);
+}
+
+/** A conductor as listed for a block or rail to pick: its supply's name and its own (v0.6 E29): *Controls: CCT*. */
+export function conductorLabel(project: Project, d: Distribution): string {
+  const s = supplyOfConductor(project, d);
+  return s ? `${s.name}: ${d.name}` : d.name;
+}
+
+/** A supply's conductors, in its system's order. */
+export function conductorsOf(project: Project, supplyId: string): Distribution[] {
+  const s = project.supplies.find((x) => x.id === supplyId);
+  if (!s) return [];
+  const roles = systemOf(s.system).roles;
+  return project.distributions.filter((d) => d.supply === supplyId).sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role));
+}
+
+function supplyVoltage(v: unknown): number {
+  const n = typeof v === "string" ? Number(v.trim() || 0) : v;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 100000) throw new OpError("A supply's voltage is a number of volts");
+  return n;
+}
+
+/**
+ * A new supply (v0.6 E29): a name, a voltage and a system, and its conductors
+ * made to suit, each named as its role and given the next free tag, to be
+ * renamed.
+ */
+export function addSupply(
+  project: Project,
+  s: { name: string; voltage?: number | string; system?: SupplySystem; conductors?: { name?: string; colour?: string; tag?: number }[] },
+): Supply {
+  const name = s.name.trim();
+  if (!name) throw new OpError("A supply needs a name");
+  if (project.supplies.some((x) => x.name === name)) throw new OpError(`There's already a supply called ${name}`);
+  const out: Supply = { id: newId("s"), name, voltage: supplyVoltage(s.voltage ?? 0), system: s.system ?? "1ph" };
+  project.supplies.push(out);
+  systemOf(out.system).roles.forEach((role, i) => {
+    const d: Distribution = { id: newId("d"), supply: out.id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) };
+    project.distributions.push(d);
+    // Named, coloured or tagged as given, in the system's order (for Claude's tools and the examples).
+    const given = s.conductors?.[i];
+    if (given) updateDistribution(project, d.id, { ...(given.name ? { name: given.name } : {}), ...(given.colour ? { colour: given.colour } : {}), ...(given.tag !== undefined ? { tag: given.tag } : {}) });
+  });
   return out;
 }
 
-export function updateDistribution(project: Project, id: string, patch: Partial<Omit<Distribution, "id">>): Distribution {
-  const d = project.distributions.find((x) => x.id === id);
-  if (!d) throw new OpError(`No distribution "${id}"`);
+/**
+ * Change a supply's name, voltage or system. A system change adds or takes
+ * away conductors: one whose place is still there (Line becomes L1, a return
+ * stays a return) keeps its name, tag and colour; one whose place has gone
+ * goes, and its blocks and rails become local.
+ */
+export function updateSupply(project: Project, id: string, patch: { name?: string; voltage?: number | string; system?: SupplySystem }): Supply {
+  const s = project.supplies.find((x) => x.id === id);
+  if (!s) throw new OpError(`No supply "${id}"`);
   if (patch.name !== undefined) {
     const name = patch.name.trim();
-    if (!name) throw new OpError("A distribution needs a name");
-    if (project.distributions.some((x) => x.id !== id && x.name === name)) throw new OpError(`There's already a distribution called ${name}`);
+    if (!name) throw new OpError("A supply needs a name");
+    if (project.supplies.some((x) => x.id !== id && x.name === name)) throw new OpError(`There's already a supply called ${name}`);
+    s.name = name;
+  }
+  if (patch.voltage !== undefined) s.voltage = supplyVoltage(patch.voltage);
+  if (patch.system && patch.system !== s.system) {
+    const roles = systemOf(patch.system).roles;
+    const had = conductorsOf(project, id);
+    const kept = new Set<string>();
+    for (const role of roles) {
+      const same = had.find((d) => !kept.has(d.id) && ROLE_SLOT[d.role] === ROLE_SLOT[role]);
+      if (same) {
+        same.role = role;
+        kept.add(same.id);
+      } else project.distributions.push({ id: newId("d"), supply: id, role, name: ROLE_NAMES[role], tag: nextSupplyTag(project) });
+    }
+    for (const d of had) if (!kept.has(d.id)) deleteConductor(project, d.id);
+    s.system = patch.system;
+    // The Incoming supply parts that pick it draw its conductors.
+    for (const pg of project.pages) for (const el of pg.elements) if (el.symbol === "supply" && el.params.supply === id) el.params.system = s.system;
+  }
+  return s;
+}
+
+/** Delete a supply: its blocks and rails become local, and an Incoming supply that picked it picks none. */
+export function deleteSupply(project: Project, id: string): void {
+  for (const d of project.distributions.filter((x) => x.supply === id)) deleteConductor(project, d.id);
+  project.supplies = project.supplies.filter((x) => x.id !== id);
+  for (const pg of project.pages) for (const el of pg.elements) if (el.symbol === "supply" && el.params.supply === id) delete el.params.supply;
+}
+
+/** A conductor's name, tag or colour; its role is its supply's. */
+export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string }): Distribution {
+  const d = project.distributions.find((x) => x.id === id);
+  if (!d) throw new OpError(`No conductor "${id}"`);
+  if (patch.name !== undefined) {
+    const name = patch.name.trim();
+    if (!name) throw new OpError("A conductor needs a name");
+    if (project.distributions.some((x) => x.id !== id && x.supply === d.supply && x.name === name)) throw new OpError(`This supply already has a conductor called ${name}`);
     d.name = name;
   }
-  if (patch.kind) d.kind = patch.kind;
   if (patch.tag !== undefined) d.tag = supplyTag(patch.tag);
-  if (patch.voltage !== undefined) d.voltage = patch.voltage.trim();
   if (patch.colour !== undefined) {
     const was = d.colour ?? "";
     if (patch.colour.trim()) d.colour = colourCode(patch.colour);
@@ -2376,8 +2478,8 @@ export function nextSupplyTag(project: Project): number {
   return n;
 }
 
-/** Delete a distribution: busbars on it become local, supply terminals stop feeding it. */
-export function deleteDistribution(project: Project, id: string): void {
+/** A conductor gone with its supply or its place in it: its blocks and rails become local. */
+function deleteConductor(project: Project, id: string): void {
   project.distributions = project.distributions.filter((d) => d.id !== id);
   for (const pg of project.pages) for (const el of pg.elements) for (const k of distParamKeys(el)) if (el.params[k] === id) delete el.params[k];
 }

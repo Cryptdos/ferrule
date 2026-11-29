@@ -31,7 +31,7 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   schedules: "Schedules",
   table: "Table",
   terminals: "Terminals",
-  distribution: "Distribution",
+  distribution: "Supplies",
   expectations: "Expectations",
   checks: "Check",
   place: "Place parts",

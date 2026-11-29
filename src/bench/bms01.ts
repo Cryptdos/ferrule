@@ -27,7 +27,8 @@ import type { Vec } from "../core/geometry";
 import { type Distribution, type Element, type IoPoint, type Page, type ParamValue, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import {
-  addDistribution,
+  addSupply,
+  conductorsOf,
   addElement,
   addProjectDevice,
   setDevices,
@@ -252,12 +253,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   al(VLV, "Position", modules.ao, "AO3");
 
   // --- Distributions -------------------------------------------------------------
-  const D = {
-    L: addDistribution(p, { name: "L", kind: "line", voltage: "230 V", colour: "Bn" }),
-    N: addDistribution(p, { name: "N", kind: "neutral", voltage: "", colour: "Bu" }),
-    V24: addDistribution(p, { name: "24DC", kind: "dc+", voltage: "24 V DC", colour: "Rd" }),
-    V0: addDistribution(p, { name: "0V", kind: "dc0", voltage: "0 V", colour: "Wh" }),
-  };
+  // Supplies (v0.6 E29): mains, and the 24 V DC controls, each with its conductors.
+  const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
+  const controls = addSupply(p, { name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "24DC", colour: "Rd" }, { name: "0V", colour: "Wh" }] });
+  const [mL, mN] = conductorsOf(p, mains.id);
+  const [cPlus, cZero] = conductorsOf(p, controls.id);
+  const D = { L: mL!, N: mN!, V24: cPlus!, V0: cZero! };
   PSU.points![1]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
   PSU.points![2]!.follows = [{ ref: pointRef(PSU.id, "Mains"), on: true }];
   // What the supplies give and the loads take (M11): their devices' (v0.5 A38).
@@ -299,7 +300,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // battery are inside the panel.
   page.title = "Incoming supply and 24 V DC";
   addSection(p, page.id, "INCOMING SUPPLY AND 24 V DC", [2, 2, 146, 84]);
-  const inc = add("supply", 14, 8, { label: "230V 1PH+N 50Hz SUPPLY", params: { system: "1ph-n", gives: 230, givesKind: "ac" } });
+  const inc = add("supply", 14, 8, { label: "230V 1PH+N 50Hz SUPPLY", params: { supply: mains.id } });
   const qMain = add("isolator", 14, 18, { label: "32A MAIN ISOLATOR", params: { poles: 2, aux: 0, operator: "door" } });
   w([inc, "L"], [qMain, "1"]);
   w([inc, "N"], [qMain, "3"]);

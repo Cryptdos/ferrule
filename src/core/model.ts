@@ -26,8 +26,9 @@ export const FORMAT = "ferrule";
  * 18: v0.5 step 9, a backplate sheet's size is its enclosure's, its plate inside, positions measured from the plate.
  * 19: v0.5 step 10c, a project says how often a backup copy is taken and how many are kept.
  * 20: v0.6 step 4a, a wire's colour is held by each leg; no functions and no table of colours by function.
+ * 21: v0.6 step 4c, supplies hold their conductors (role, name, tag, colour); an incoming supply picks a supply.
  */
-export const FORMAT_VERSION = 20;
+export const FORMAT_VERSION = 21;
 
 export type ParamValue = string | number | boolean;
 
@@ -604,57 +605,92 @@ export interface Template {
   segments: Segment[];
   /** Size of the stamped area, for section templates. */
   size: [number, number];
-  /** Distributions referred to, as they were when the template was saved. */
+  /** Supplies referred to, whole, as they were when the template was saved (v0.6 E29). */
+  supplies?: Supply[];
+  /** Their conductors. */
   distributions?: Distribution[];
   /** The devices its parts and plant are (v0.5 A70), so it brings them with it. */
   devices?: ProjectDevice[];
 }
 
 /**
- * A supply the project distributes (design-v0.2 §2): distribution blocks
- * and power rails pick one by identity, and those on the same distribution
- * are one net on every sheet.
+ * A supply (v0.6 E29): one voltage system, its voltage and system set once,
+ * its conductors under it (`Distribution`). Separate systems at one voltage
+ * are separate supplies. Earth isn't a supply.
+ */
+export interface Supply {
+  id: string;
+  /** Typed: "Mains", "Controls". */
+  name: string;
+  /**
+   * In volts: between lines (400 on a three-phase supply); on a DC split
+   * supply, either side of M (15 for ±15 V). 0: not set.
+   */
+  voltage: number;
+  system: SupplySystem;
+}
+
+export type SupplySystem = "1ph" | "3ph" | "3ph-n" | "dc" | "dc-split";
+
+/** What a conductor is in its supply: set by the system, shown and not picked. */
+export type ConductorRole = "line" | "l1" | "l2" | "l3" | "neutral" | "dc+" | "dc0" | "m" | "dc-";
+
+/** Each system, the conductors it has by role, in order. */
+export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: ConductorRole[]; ac: boolean }[] = [
+  { value: "1ph", label: "Single phase AC", roles: ["line", "neutral"], ac: true },
+  { value: "3ph", label: "Three phase AC", roles: ["l1", "l2", "l3"], ac: true },
+  { value: "3ph-n", label: "Three phase AC + N", roles: ["l1", "l2", "l3", "neutral"], ac: true },
+  { value: "dc", label: "DC", roles: ["dc+", "dc0"], ac: false },
+  { value: "dc-split", label: "DC split", roles: ["dc+", "m", "dc-"], ac: false },
+];
+
+/** A role as shown, and a new conductor's name. */
+export const ROLE_NAMES: Record<ConductorRole, string> = { line: "Line", l1: "L1", l2: "L2", l3: "L3", neutral: "Neutral", "dc+": "+V", dc0: "0V", m: "M", "dc-": "-V" };
+
+/**
+ * Where a role's conductor goes when the system changes (v0.6 E29): Line
+ * becomes L1 and keeps its name, tag and colour, as a return stays a return.
+ */
+export const ROLE_SLOT: Record<ConductorRole, string> = { line: "feed", l1: "feed", "dc+": "feed", l2: "feed2", l3: "feed3", neutral: "return", dc0: "return", m: "return", "dc-": "minus" };
+
+/** A role that feeds (Line, L1 to L3, +V; -V feeds against M), or returns (Neutral, 0V, M). */
+export const roleFeeds = (r: ConductorRole) => ROLE_SLOT[r] !== "return";
+
+export const systemOf = (s: SupplySystem) => SUPPLY_SYSTEMS.find((x) => x.value === s) ?? SUPPLY_SYSTEMS[0]!;
+
+/**
+ * A supply's conductor (design-v0.2 §2, v0.6 E29): what distribution blocks
+ * and power rails pick, by identity; those on the same one are one net on
+ * every sheet. Its role is its supply's; its name, tag and colour its own.
  */
 export interface Distribution {
   id: string;
-  /** As printed beside a busbar: "L1", "N (grid)", "CCT", "0V". */
+  /** The supply it's a conductor of. */
+  supply: string;
+  role: ConductorRole;
+  /** As printed beside a block or rail: "L1", "N", "CCT", "0V". */
   name: string;
-  kind: DistributionKind;
-  /** As written, e.g. "230 V", "24 V DC". */
-  voltage: string;
-  /** Core colour code (Bn, Bu, Wh…), for busbars on it unless they say otherwise. */
+  /** Core colour code (Bn, Bu, Wh…), for the blocks and rails on it and the wires they colour. */
   colour?: string;
   /**
    * Its numerical tag (v0.5 A23, design-wire-numbering §2): every wire on it
-   * carries this number. Given from 1 in the order supplies are added; 0 is
+   * carries this number. Given from 1 in the order conductors are made; 0 is
    * allowed (the controls' 0 V). Unique, or Check says so.
    */
   tag?: number;
 }
 
-/** What a distribution is: a line or neutral, a DC + or 0 V, or earth. */
-export type DistributionKind = "line" | "neutral" | "dc+" | "dc0" | "earth";
-
-export const DISTRIBUTION_KINDS: { value: DistributionKind; label: string }[] = [
-  { value: "line", label: "AC line" },
-  { value: "neutral", label: "AC neutral" },
-  { value: "dc+", label: "DC +" },
-  { value: "dc0", label: "DC 0 V" },
-  { value: "earth", label: "Earth" },
-];
-
 /**
- * A supply's voltage band, as BS 7671 has it (v0.5 A23, design-wire-numbering
- * §4b): extra-low up to 50 V AC or 120 V DC, low above that. Read from the
- * first number in its voltage; DC when the voltage says so or the supply is a
- * DC kind. A voltage with no number in it gives no band.
+ * A supply's voltage band, as BS 7671 has it (v0.5 A23, v0.6 E29): extra-low
+ * up to 50 V AC or 120 V DC, low above, worked out from its voltage and
+ * system. A DC split supply's band is by +V to -V, twice its voltage. A
+ * voltage not set gives no band. A return is drawn at its supply's.
  */
-export function voltageBand(d: Pick<Distribution, "voltage" | "kind">): "elv" | "lv" | undefined {
-  const m = /(\d+(?:[.,]\d+)?)/.exec(d.voltage);
-  if (!m) return undefined;
-  const v = Number(m[1]!.replace(",", "."));
-  const dc = /dc/i.test(d.voltage) || d.kind === "dc+" || d.kind === "dc0";
-  return v <= (dc ? 120 : 50) ? "elv" : "lv";
+export function voltageBand(s: Pick<Supply, "voltage" | "system">): "elv" | "lv" | undefined {
+  if (!(s.voltage > 0)) return undefined;
+  const sys = systemOf(s.system);
+  const v = s.system === "dc-split" ? 2 * s.voltage : s.voltage;
+  return v <= (sys.ac ? 50 : 120) ? "elv" : "lv";
 }
 
 export interface Project {
@@ -671,7 +707,9 @@ export interface Project {
   systems?: string[];
   /** Networks comms plant is on (design-v0.4 §7). */
   networks?: Network[];
-  /** Supplies distribution blocks and power rails pick from. Starts empty. */
+  /** Supplies (v0.6 E29), each a voltage system. Starts empty. */
+  supplies: Supply[];
+  /** The supplies' conductors, which distribution blocks and power rails pick. */
   distributions: Distribution[];
   pages: Page[];
   conductors: Conductor[];
@@ -767,6 +805,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     designation: { standard: "iec-81346-2-2019", overrides: {} },
     titleBlock: "default-a4",
     plant: [],
+    supplies: [],
     distributions: [],
     pages: [newPage(1, "Sheet 1")],
     conductors: [],

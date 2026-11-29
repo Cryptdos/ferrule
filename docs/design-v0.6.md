@@ -151,3 +151,15 @@ Judgement calls made while building, each with its step and PR.
 - **E47: the markers carry the colour in a column of their own** (*Colour*, in the table and the CSV), as the marker text says the terminal or number; grouped markers are counted by their text as before.
 - **E47: a block's or rail's own *Core colour* has no stripe.** The entry names a wire and a supply's conductor; a local block or rail keeps the single list until E29 says otherwise.
 - **E47: green-yellow takes no stripe:** its *Stripe* is greyed, as with no colour.
+
+### Step 4, third PR (PR 156): E29
+
+- **E29: a new conductor's name is its role's, as the entry says:** *Line* and *Neutral*, *L1* to *L3*, *+V* and *0V*, *+V*, *M* and *-V*. The picture's *Single phase AC: L, N* reads as the roles' short names; the window offers the systems with their roles in full (*Single phase AC: Line, Neutral*).
+- **E29: what has a place when the system changes:** Line, L1 and +V are one place, and L2, L3, -V each their own; Neutral, 0V and M are the return. So single phase to three phase + N keeps L as L1 and N as Neutral, as the entry's look-at has it, and AC to DC keeps the line as +V and the neutral as 0V. A conductor taken away that blocks or rails are on is asked about first (they become local), as it can't be put back by changing back.
+- **E29: a DC split supply's band is by +V to -V,** twice its voltage, so ±60 V is extra-low and ±61 V low.
+- **E29: conductor names are unique within a supply,** not across them, since each supply has its own 0V and new ones are named by role.
+- **E29: Check's comparison allows 3%,** so 400 V's 230.9 V between a line and Neutral matches a 230 V device; the finding prints the voltage rounded (*231 V AC*).
+- **E29: the Incoming supply part keeps its supply's system in a hidden setting,** so its arrows can be drawn and wired from the part alone; it follows the supply when the system changes. Picking no supply draws it three phase + N as before, and Properties asks for one.
+- **E29: a template carries the supplies it uses whole,** every conductor, so one stamped into a project without them adds the supply as it was. Into a project with a supply of the same name, each conductor maps to the conductor of the same role.
+- **E29: the LSP-01 fixture's Incoming supply now picks the 400 V Mains,** so Check notes that its loads don't say what they take (CK-16, info), as any project whose supply says what it gives.
+- **E29: the window's key in the tiles stays `distribution`** inside, so a layout saved before still docks it; its name everywhere it shows is *Supplies*.

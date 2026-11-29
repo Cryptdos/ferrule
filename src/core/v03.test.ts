@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { conductor } from "./testing";
 import { newProject } from "./model";
-import { addDistribution, addElement, connect } from "./ops";
+import { addElement, connect } from "./ops";
 import { renumber } from "./renumber";
 import { gaCandidates, sizeKey } from "./ga";
 import { netJoins } from "./conductors";
@@ -48,7 +49,7 @@ describe("busbars split in two (v0.3 §1)", () => {
 
   test("both join everything on the same distribution", () => {
     const { p, pg } = project();
-    const cct = addDistribution(p, { name: "CCT", kind: "dc+" });
+    const cct = conductor(p, "CCT", "dc+");
     const a = addElement(p, pg, "busbar", [0, 10], { params: { dist: cct.id, length: 40 } });
     const b = addElement(p, pg, "rail", [0, 30], { params: { dist: cct.id, length: 40 } });
     const t1 = addElement(p, pg, "terminal", [10, 20]);

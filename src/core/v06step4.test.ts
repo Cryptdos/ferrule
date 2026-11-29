@@ -1,7 +1,8 @@
 /** v0.6 step 4: wire colours and supplies (design-v0.6.md §4). */
 import { describe, expect, test } from "bun:test";
+import { conductor } from "./testing";
 import { FORMAT_VERSION, newProject, type Segment } from "./model";
-import { addDistribution, addElement, addPage, connect, pairLinkEnds, recolourFromBars, setWireColour, splitSegment, updateDistribution, updateElement, wire, wiresAlsoRecoloured } from "./ops";
+import { addElement, addPage, connect, pairLinkEnds, recolourFromBars, setWireColour, splitSegment, updateDistribution, updateElement, wire, wiresAlsoRecoloured } from "./ops";
 import { connectedOfColour } from "./legcolours";
 import { legLabels, routeOf } from "./wires";
 import { parseProject } from "./validate";
@@ -19,7 +20,7 @@ describe("v0.6 step 4: E3, wire colours by function goes", () => {
     const { p, pg } = sheet();
     expect("wireColours" in p).toBe(false);
     for (const k of ["FUNCTION_ROWS", "WIRE_FUNCTIONS", "distributionFunction", "functionColour", "functionRows", "conductorLooks"]) expect(k in wirecolours).toBe(false);
-    const d = addDistribution(p, { name: "0V", kind: "dc0", colour: "Wh" });
+    const d = conductor(p, "0V", "dc0", { colour: "Wh" });
     expect("function" in d).toBe(false);
     expect(requireSymbol("rail").params.some((x) => x.key === "function")).toBe(false);
     expect(requireSymbol("busbar").params.some((x) => x.key === "function")).toBe(false);
@@ -41,7 +42,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
   /** A 0 V rail with a wire to a terminal, and a tee off it to an earth. */
   const earthTee = () => {
     const { p, pg, page } = sheet();
-    const zero = addDistribution(p, { name: "0V", kind: "dc0", colour: "Wh" });
+    const zero = conductor(p, "0V", "dc0", { colour: "Wh" });
     const rail = addElement(p, pg, "rail", [4, 60], { params: { dist: zero.id, length: 60 } });
     const t = addElement(p, pg, "terminal", [30, 40]);
     const w = connect(p, pg, [rail.id, "26"], [t.id, "2"]);
@@ -90,7 +91,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
 
   test("a rung drawn before its rail had a distribution fills down to the coil when the rail is assigned, through the contact", () => {
     const { p, pg } = sheet();
-    const cct = addDistribution(p, { name: "CCT", kind: "line", colour: "Rd" });
+    const cct = conductor(p, "CCT", "line", { colour: "Rd" });
     const rail = addElement(p, pg, "rail", [4, 6], { params: { length: 60 } });
     const k = addElement(p, pg, "contact", [20, 20]);
     const coil = addElement(p, pg, "coil", [20, 40]);
@@ -104,7 +105,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     // A load ends it.
     expect(c.colour).toBeUndefined();
     // A distribution given a colour later fills the same way.
-    const zero = addDistribution(p, { name: "0V", kind: "dc0" });
+    const zero = conductor(p, "0V", "dc0");
     const r0 = addElement(p, pg, "rail", [4, 70], { params: { length: 60, dist: zero.id } });
     const d = connect(p, pg, [lamp.id, "-V"], [r0.id, "36"]);
     expect(d.colour).toBeUndefined();
@@ -227,5 +228,157 @@ describe("v0.6 step 4: E47, a core can have a stripe", () => {
     expect(legs.map(([a]) => labels.get(a.id)!.colour)).toEqual(["Bu/Wh", "Wh/Bu", "Og/Wh"]);
     const marks = wireMarkers(p).filter((m) => m.colour);
     expect(new Set(marks.map((m) => m.colour))).toEqual(new Set(["Bu/Wh", "Wh/Bu", "Og/Wh"]));
+  });
+});
+
+describe("v0.6 step 4: E29, supplies", () => {
+  test("a new supply makes its conductors to suit, each named as its role, with the next tags", async () => {
+    const { addSupply, conductorsOf } = await import("./ops");
+    const { p } = sheet();
+    const systems = [
+      ["1ph", ["Line", "Neutral"]],
+      ["3ph", ["L1", "L2", "L3"]],
+      ["3ph-n", ["L1", "L2", "L3", "Neutral"]],
+      ["dc", ["+V", "0V"]],
+      ["dc-split", ["+V", "M", "-V"]],
+    ] as const;
+    for (const [system, names] of systems) {
+      const s = addSupply(p, { name: system, voltage: 24, system });
+      expect(conductorsOf(p, s.id).map((d) => d.name)).toEqual([...names]);
+    }
+    expect(p.distributions.map((d) => d.tag)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+    // Earth isn't a supply.
+    expect(p.distributions.some((d) => /earth/i.test(d.role))).toBe(false);
+  });
+
+  test("single phase to three phase + N: L becomes L1 and keeps its name, tag and colour; L2 and L3 are added", async () => {
+    const { addSupply, conductorsOf, updateSupply } = await import("./ops");
+    const { p, pg } = sheet();
+    const s = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
+    const [l, n] = conductorsOf(p, s.id);
+    const rail = addElement(p, pg, "rail", [4, 10], { params: { dist: n!.id, length: 40 } });
+    updateSupply(p, s.id, { system: "3ph-n", voltage: 400 });
+    const after = conductorsOf(p, s.id);
+    expect(after.map((d) => [d.role, d.name, d.tag, d.colour])).toEqual([
+      ["l1", "L", 1, "Bn"],
+      ["l2", "L2", 3, undefined],
+      ["l3", "L3", 4, undefined],
+      ["neutral", "N", 2, "Bu"],
+    ]);
+    expect(after[0]!.id).toBe(l!.id);
+    expect(rail.params.dist).toBe(n!.id);
+    // To DC: the lines' places go but one, and the rail on the return stays on it.
+    updateSupply(p, s.id, { system: "dc" });
+    expect(conductorsOf(p, s.id).map((d) => [d.role, d.name])).toEqual([["dc+", "L"], ["dc0", "N"]]);
+    expect(rail.params.dist).toBe(n!.id);
+  });
+
+  test("a rail's weight is worked out from its supply: N on a 230 V supply heavy, the controls' CCT and 0V light; 110 V AC heavy, 110 V DC light", async () => {
+    const { addSupply, conductorsOf } = await import("./ops");
+    const { localGeometry } = await import("./symbols");
+    const { elementTexts } = await import("./tags");
+    const { p, pg } = sheet();
+    const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph" });
+    const controls = addSupply(p, { name: "Controls", voltage: 24, system: "1ph" });
+    const ac110 = addSupply(p, { name: "Tools", voltage: 110, system: "1ph" });
+    const dc110 = addSupply(p, { name: "Battery", voltage: 110, system: "dc" });
+    const band = (d: { id: string }) => elementTexts(addElement(p, pg, "rail", [4, 10], { params: { dist: d.id, length: 20 } }), p).band;
+    expect(band(conductorsOf(p, mains.id)[1]!)).toBe("lv");
+    expect(conductorsOf(p, controls.id).map(band)).toEqual(["elv", "elv"]);
+    expect(band(conductorsOf(p, ac110.id)[0]!)).toBe("lv");
+    expect(band(conductorsOf(p, dc110.id)[0]!)).toBe("elv");
+    void localGeometry;
+  });
+
+  test("a block or rail picks a conductor listed by supply; on one it has no name or colour of its own, moved to local they come back empty", async () => {
+    const { addSupply, conductorLabel, conductorsOf } = await import("./ops");
+    const { requireSymbol } = await import("./symbols");
+    const { p, pg } = sheet();
+    const s = addSupply(p, { name: "Controls", voltage: 24, system: "1ph", conductors: [{ name: "CCT" }, { name: "0V" }] });
+    const [cct] = conductorsOf(p, s.id);
+    expect(conductorLabel(p, cct!)).toBe("Controls: CCT");
+    const rail = addElement(p, pg, "rail", [4, 10], { params: { name: "LT", colour: "Og", length: 40 } });
+    updateElement(p, pg, rail.id, { params: { dist: cct!.id } });
+    expect(["name" in rail.params, "colour" in rail.params]).toEqual([false, false]);
+    const shown = (key: string) => requireSymbol("rail").params.find((x) => x.key === key)!;
+    expect(shown("name").when!(rail, p) || false).toBe(false);
+    expect(shown("colour").hideOff).toBe(true);
+    updateElement(p, pg, rail.id, { params: { dist: "" } });
+    expect(shown("name").when!(rail, p)).toBe(true);
+    expect([rail.params.name ?? "", rail.params.colour ?? ""]).toEqual(["", ""]);
+  });
+
+  test("an Incoming supply picks a supply: its arrows are counted and named from the conductors", async () => {
+    const { addSupply, updateSupply } = await import("./ops");
+    const { localGeometry, terminalNames } = await import("./symbols");
+    const { elementTexts } = await import("./tags");
+    const { requireSymbol } = await import("./symbols");
+    const { p, pg } = sheet();
+    const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L" }, { name: "N" }] });
+    const inc = addElement(p, pg, "supply", [20, 10], { params: { supply: mains.id } });
+    expect(terminalNames(inc)).toEqual(["L", "N"]);
+    const names = () => localGeometry(inc, elementTexts(inc, p)).prims.flatMap((q) => (q.t === "text" && q.role === "term" ? [q.text] : []));
+    expect(names()).toEqual(["L", "N"]);
+    // No System, Gives or AC or DC of its own to set.
+    expect(requireSymbol("supply").params.filter((x) => !x.hidden).map((x) => x.key)).toEqual([]);
+    updateSupply(p, mains.id, { system: "3ph-n" });
+    expect(terminalNames(inc)).toEqual(["L1", "L2", "L3", "N"]);
+    expect(names()).toEqual(["L", "L2", "L3", "N"]);
+  });
+
+  test("Check reads the supply: 230 V from L1 and N of a 400 V supply, 400 V across L1 and L2, no warning; 24 V across them, one", async () => {
+    const { addSupply, conductorsOf } = await import("./ops");
+    const { checkProject } = await import("./checks");
+    const { p, pg } = sheet();
+    const mains = addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n" });
+    const inc = addElement(p, pg, "supply", [20, 4], { params: { supply: mains.id } });
+    const dev = (id: string, v: number) => (p.devices ??= []).push({ id, name: `${v} V`, maker: "", part: "", kind: "", w: 10, h: 10, d: 0, library: false, takes: { v, kind: "ac" } });
+    dev("d230", 230);
+    dev("d400", 400);
+    dev("d24", 24);
+    const k1 = addElement(p, pg, "coil", [20, 40]);
+    const k2 = addElement(p, pg, "coil", [40, 40]);
+    const k3 = addElement(p, pg, "coil", [60, 40]);
+    k1.device = "d230";
+    k2.device = "d400";
+    k3.device = "d24";
+    connect(p, pg, [inc.id, "L1"], [k1.id, "A1"]);
+    connect(p, pg, [k1.id, "A2"], [inc.id, "N"]);
+    connect(p, pg, [inc.id, "L1"], [k2.id, "A1"]);
+    connect(p, pg, [k2.id, "A2"], [inc.id, "L2"]);
+    connect(p, pg, [inc.id, "L3"], [k3.id, "A1"]);
+    connect(p, pg, [k3.id, "A2"], [inc.id, "N"]);
+    const warn = checkProject(p).filter((f) => /takes .*; it's fed from/.test(f.message));
+    expect(warn.map((f) => f.ids)).toEqual([[k3.id]]);
+    expect(warn[0]!.message).toMatch(/takes 24 V AC; it's fed from .*, 231 V AC/);
+    void conductorsOf;
+  });
+
+  test("Simulate feeds from the supply's conductors: a DC split supply's +V and -V against M", async () => {
+    const { addSupply } = await import("./ops");
+    const { compile, initialState } = await import("./sim");
+    const { p, pg } = sheet();
+    const s = addSupply(p, { name: "Analogue", voltage: 15, system: "dc-split" });
+    const inc = addElement(p, pg, "supply", [20, 4], { params: { supply: s.id } });
+    const a = addElement(p, pg, "lamp", [20, 40]);
+    const b = addElement(p, pg, "lamp", [40, 40]);
+    connect(p, pg, [inc.id, "+V"], [a.id, "+V"]);
+    connect(p, pg, [a.id, "-V"], [inc.id, "M"]);
+    connect(p, pg, [inc.id, "-V"], [b.id, "+V"]);
+    connect(p, pg, [b.id, "-V"], [inc.id, "M"]);
+    const st = initialState(compile(p));
+    expect([st.lamps[a.id], st.lamps[b.id]]).toEqual([true, true]);
+  });
+
+  test("the file holds supplies and their conductors; a conductor of no supply, or a role its system hasn't, isn't kept", async () => {
+    const { addSupply } = await import("./ops");
+    const { p } = sheet();
+    addSupply(p, { name: "Controls", voltage: 24, system: "dc" });
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.distributions.push({ id: "dx", supply: "nope", role: "dc+", name: "X" }, { id: "dy", supply: raw.supplies[0].id, role: "l2", name: "Y" });
+    const back = parseProject(raw);
+    expect(back.supplies.map((s) => [s.name, s.voltage, s.system])).toEqual([["Controls", 24, "dc"]]);
+    expect(back.distributions.map((d) => d.name)).toEqual(["+V", "0V"]);
+    expect(FORMAT_VERSION).toBe(21);
   });
 });
