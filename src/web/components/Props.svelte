@@ -2,7 +2,7 @@
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
-  import { blockWays, earthConductors, isFieldWire, numberedSegments, routeOf } from "../../core/wires";
+  import { blockWays, earthConductors, isFieldWire, routeOf, showsNumberByDefault } from "../../core/wires";
   import {
     deleteElements,
     deleteSegments,
@@ -627,11 +627,8 @@
       </label>
       <!-- Shown by the usual rules; the drafter can hide either to cut clutter. -->
       {@const earth = earthConductors(editor.project)}
-      {@const usual = numberedSegments(
-        { ...page, segments: page.segments.map((s) => (s.id === seg.id ? { ...s, showNumber: undefined } : s)) },
-        earth,
-        (s) => routeOf(page, s),
-      ).has(seg.id)}
+      <!-- What prints with Show number left to the rules (DR-25): the tick says what's on the sheet. -->
+      {@const usual = showsNumberByDefault(editor.project, page, seg.id)}
       <label class="check">
         <input
           type="checkbox"

@@ -267,3 +267,7 @@ Judgement calls made while building, each with its step and PR.
 ### After step 7 (PR 167): README screenshots
 
 - **The README's screenshots were retaken once, at the end of the sprint,** rather than in each step's PR: Design, Controller, Network, Draft, Simulate, Layout and Annotate on the fixtures, and the printed sheet and its terminal block, as they stand after step 7.
+
+### After step 7 (PR 168): a field leg's number
+
+- **A field or earth leg of another colour no longer prints its wire's number** unless *Show number* is ticked, as DR-25 says: the rule that a leg of another colour prints its own label had let a field leg with no colour (beside a red one) print its number with the tick showing clear. The tick now shows what the leg prints, so it can be cleared on a panel leg of another colour too.

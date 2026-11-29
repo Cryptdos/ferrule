@@ -7,7 +7,8 @@ import { parseProject } from "./validate";
 import { formatQuickEntry, printedPin } from "./points";
 import { localGeometry, portPrims } from "./symbols";
 import { elementTexts } from "./tags";
-import { legLabels, wireTexts } from "./wires";
+import { isFieldWire, legLabels, showsNumberByDefault, wireTexts } from "./wires";
+import { buildLsp01 } from "../bench/lsp01";
 import { renumber } from "./renumber";
 import { cableCsvRows, cableSchedule, namedCables, plantPointsSchedule, pointsSchedule } from "./schedules";
 import { checkProject } from "./checks";
@@ -368,5 +369,29 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     expect(chain.drawn).toBe(true);
     expect(chain.devices.map((d) => d.tag).sort()).toEqual(["A1", "A2"]);
     expect(networkData(p).lans[0]!.devices.sort()).toEqual(["A1", "A2"]);
+  });
+});
+
+describe("after v0.6: a field leg of another colour", () => {
+  test("doesn't print its wire's number unless Show number is ticked, and the tick says what prints (DR-25)", () => {
+    const p = buildLsp01(null).project;
+    const page = p.pages[8]!;
+    const c = p.conductors.find((x) => x.number === "9-49")!;
+    const field = page.segments.find((x) => x.conductor === c.id && isFieldWire(page, x))!;
+    const panel = page.segments.find((x) => x.conductor === c.id && x.id !== field.id)!;
+    // The field leg's colour cleared: it differs from the leg the number sits on, but it's a field wire.
+    delete field.colour;
+    expect(legLabels(p, page).get(field.id)?.number).toBeUndefined();
+    expect(showsNumberByDefault(p, page, field.id)).toBe(false);
+    field.showNumber = true;
+    expect(legLabels(p, page).get(field.id)?.number).toBe("9-49");
+    // A panel leg of another colour still prints its own, and its tick says so; unticked, it doesn't.
+    delete field.showNumber;
+    field.field = false;
+    expect(legLabels(p, page).get(field.id)?.number).toBe("9-49");
+    expect(showsNumberByDefault(p, page, field.id)).toBe(true);
+    field.showNumber = false;
+    expect(legLabels(p, page).get(field.id)?.number).toBeUndefined();
+    expect(legLabels(p, page).get(panel.id)?.number).toBe("9-49");
   });
 });
