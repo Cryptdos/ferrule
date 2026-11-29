@@ -395,7 +395,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **Replaced by E29.** The Incoming supply part no longer has *System*, *Gives* or AC or DC: it picks a supply, and takes all three from it.
 
-- [ ] **E13. A link end's place and label move as one block.** *Fix. DR-44. Build 0.5.28. Ruled 28 Nov 2026.*
+- [x] **E13. A link end's place and label move as one block.** *Built: PR 153.* *Fix. DR-44. Build 0.5.28. Ruled 28 Nov 2026.*
 
   **What's wrong.** A link end's label can be dragged, but its partner's place in brackets, `(2-19)`, stays where it was. It's left on its own, away from its label, and can't be moved.
 
@@ -408,7 +408,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** In the `link` symbol's `draw()` (`src/core/symbols.ts`) the label has the role `label` and the place the role `xref`. Only the first is in the label block (`inLabelBlock()`), which is what the drag moves (`labelblock` in `src/web/components/Canvas.svelte`).
 
-- [ ] **E26. A link end's place carries a letter when it shares a column.** *Tweak. DR-44, NU-4. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 5.*
+- [x] **E26. A link end's place carries a letter when it shares a column.** *Built: PR 153.* *Tweak. DR-44, NU-4. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 5.*
 
   **What's wrong.** A link end prints its partner's place in brackets, sheet and column only. A wire that goes out at the top of a column and comes back in lower down, on the same sheet, gives two link ends in one column, and both read `(1-24)` from their partners. There's no telling which to look for.
 
@@ -429,7 +429,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Out and back in on one column; three link ends in one column; a link end moved up past another, and both partners' brackets swapping.
 
-- [ ] **E28. A plant drawn more than once says where else it's drawn.** *Missing. DE-72, DR-76. Build 0.5.28. Ruled 28 Nov 2026; modules 29 Nov 2026. From `qa.md` item 16.*
+- [x] **E28. A plant drawn more than once says where else it's drawn.** *Built: PR 153.* *Missing. DE-72, DR-76. Build 0.5.28. Ruled 28 Nov 2026; modules 29 Nov 2026. From `qa.md` item 16.*
 
   **What's wrong.** A plant with views on several sheets prints its tag on each and nothing more. A fan drawn on sheets 1, 2 and 3 reads `U1-30` on all three, so the other places can't be found from the drawing.
 
@@ -516,7 +516,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `name` in `src/core/symbols.ts` (the fuse symbol) and the `fuse` kind's `label` in `src/core/ga.ts`. PT-5 in the specification.
 
-- [ ] **E46. Wires that share a terminal fan in.** *Tweak. DR-29. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 26.*
+- [x] **E46. Wires that share a terminal fan in.** *Built: PR 153.* *Tweak. DR-29. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 26.*
 
   **What's wrong.** Two wires landing on one terminal from the same side are drawn down the same line, so each reads as one wire passing over the terminal with a tee: a bus in and out of a controller's RS485 terminals (+, -, G) is drawn so on every terminal.
 
