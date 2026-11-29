@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1240" width="960" height="1240" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>A point's pins: the printed name and what each pin does (qa.md item 8b)</title>
+<rect width="960" height="1240" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600">A point's pins: the printed name, and what each pin does</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start">qa.md item 8b, with the volt-free contact asked about. The Condense Pump's Safety Switch: a volt-free contact on terminals 3 and 4. A sketch. 28 Nov 2026.</text>
+<text x="30" y="96" font-size="15" fill="#222" text-anchor="start" font-weight="600">Today  </text>
+<text x="30" y="115" font-size="12.5" fill="#555" text-anchor="start">The Id is free text. Simulate works out which pin is the common, NO or NC from what's typed:</text>
+<text x="30" y="134" font-size="12.5" fill="#555" text-anchor="start">C or COM, NO, NC. Anything else, such as a maker's 11, 12, 14, falls back to the order: two pins are read as common and NO.</text>
+<text x="30" y="152" font-size="12.5" fill="#b3261e" text-anchor="start">So a normally closed contact labelled 11 and 12 simulates as normally open, and nothing says so.</text>
+<rect x="30" y="166" width="560" height="172" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="166" width="560" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="194" x2="590" y2="194" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="185" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Terminals: Condense Pump (U1-21)</text>
+<text x="576" y="185" font-size="12" fill="#777" text-anchor="end">✕</text>
+<text x="44" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="62" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Number</text>
+<text x="132" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Id</text>
+<text x="222" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Group</text>
+<text x="332" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Point</text>
+<text x="492" y="214" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="44" y="239" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="224" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="239" font-size="12" fill="#222" text-anchor="start">1</text>
+<rect x="128" y="224" width="82" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="239" font-size="12" fill="#222" text-anchor="start">L</text>
+<rect x="218" y="224" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="224" y="239" font-size="12" fill="#222" text-anchor="start">Line</text>
+<rect x="328" y="224" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="334" y="239" font-size="12" fill="#222" text-anchor="start">Supply</text>
+<text x="492" y="239" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="267" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="252" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="267" font-size="12" fill="#222" text-anchor="start">2</text>
+<rect x="128" y="252" width="82" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="267" font-size="12" fill="#222" text-anchor="start">N</text>
+<rect x="218" y="252" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="224" y="267" font-size="12" fill="#222" text-anchor="start">Line</text>
+<rect x="328" y="252" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="334" y="267" font-size="12" fill="#222" text-anchor="start">Supply</text>
+<text x="492" y="267" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="295" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="280" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="295" font-size="12" fill="#222" text-anchor="start">3</text>
+<rect x="128" y="280" width="82" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="295" font-size="12" fill="#222" text-anchor="start">11</text>
+<rect x="218" y="280" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="224" y="295" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="328" y="280" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="334" y="295" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<text x="492" y="295" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="323" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="308" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="323" font-size="12" fill="#222" text-anchor="start">4</text>
+<rect x="128" y="308" width="82" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="323" font-size="12" fill="#222" text-anchor="start">12</text>
+<rect x="218" y="308" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="224" y="323" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="328" y="308" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="334" y="323" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<text x="492" y="323" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="30" y="368" font-size="15" fill="#222" text-anchor="start" font-weight="600">A.  A Role column in the Terminals window</text>
+<text x="30" y="387" font-size="12.5" fill="#555" text-anchor="start">Id stays the maker's printed name, typed. Role is a drop-down, its choices set by the point's form.</text>
+<rect x="30" y="404" width="700" height="190" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="404" width="700" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="432" x2="730" y2="432" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="423" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Terminals: Condense Pump (U1-21)</text>
+<text x="716" y="423" font-size="12" fill="#777" text-anchor="end">✕</text>
+<text x="44" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="62" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Number</text>
+<text x="132" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Id</text>
+<text x="212" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Group</text>
+<text x="312" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Point</text>
+<text x="452" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Role</text>
+<text x="602" y="452" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="44" y="477" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="462" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="477" font-size="12" fill="#222" text-anchor="start">1</text>
+<rect x="128" y="462" width="72" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="477" font-size="12" fill="#222" text-anchor="start">L</text>
+<rect x="208" y="462" width="92" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="214" y="477" font-size="12" fill="#222" text-anchor="start">Line</text>
+<rect x="308" y="462" width="132" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="314" y="477" font-size="12" fill="#222" text-anchor="start">Supply</text>
+<rect x="448" y="462" width="142" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="454" y="477" font-size="12" fill="#222" text-anchor="start">Line</text>
+<text x="581" y="477" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="602" y="477" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="505" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="490" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="505" font-size="12" fill="#222" text-anchor="start">2</text>
+<rect x="128" y="490" width="72" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="505" font-size="12" fill="#222" text-anchor="start">N</text>
+<rect x="208" y="490" width="92" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="214" y="505" font-size="12" fill="#222" text-anchor="start">Line</text>
+<rect x="308" y="490" width="132" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="314" y="505" font-size="12" fill="#222" text-anchor="start">Supply</text>
+<rect x="448" y="490" width="142" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="454" y="505" font-size="12" fill="#222" text-anchor="start">Neutral</text>
+<text x="581" y="505" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="602" y="505" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="533" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="518" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="533" font-size="12" fill="#222" text-anchor="start">3</text>
+<rect x="128" y="518" width="72" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="533" font-size="12" fill="#222" text-anchor="start">11</text>
+<rect x="208" y="518" width="92" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="214" y="533" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="308" y="518" width="132" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="314" y="533" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<rect x="448" y="518" width="142" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="454" y="533" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="581" y="533" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="602" y="533" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="561" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="546" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="561" font-size="12" fill="#222" text-anchor="start">4</text>
+<rect x="128" y="546" width="72" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="561" font-size="12" fill="#222" text-anchor="start">12</text>
+<rect x="208" y="546" width="92" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="214" y="561" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="308" y="546" width="132" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="314" y="561" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<rect x="448" y="546" width="142" height="22" fill="#e3e6ee" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="454" y="561" font-size="12" fill="#222" text-anchor="start">Normally closed</text>
+<text x="581" y="561" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="602" y="561" font-size="12" fill="#222" text-anchor="start">✕</text>
+<rect x="598" y="568" width="142" height="82" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="608" y="588" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="608" y="613" font-size="12" fill="#222" text-anchor="start">Normally open</text>
+<rect x="600" y="622" width="138" height="23" fill="#e3e6ee" stroke="none" stroke-width="1" rx="0" />
+<text x="608" y="638" font-size="12" fill="#222" text-anchor="start">Normally closed</text>
+<text x="760" y="452" font-size="12" fill="#555" text-anchor="start">Cost: a point's set-up is in two</text>
+<text x="760" y="469" font-size="12" fill="#555" text-anchor="start">places, its form in Properties and</text>
+<text x="760" y="486" font-size="12" fill="#555" text-anchor="start">its pins' roles here. v0.5 ruled</text>
+<text x="760" y="503" font-size="12" fill="#555" text-anchor="start">the Terminals window lays out</text>
+<text x="760" y="520" font-size="12" fill="#555" text-anchor="start">only (A67).</text>
+<text x="30" y="690" font-size="15" fill="#222" text-anchor="start" font-weight="600">B.  The Id itself is a drop-down</text>
+<text x="30" y="709" font-size="12.5" fill="#555" text-anchor="start">Picking C, NO or NC names the pin and sets what it does in one. Other… lets the maker's own name be typed, then asks for the role.</text>
+<rect x="30" y="726" width="560" height="130" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="726" width="560" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="754" x2="590" y2="754" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="745" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Terminals: Condense Pump (U1-21)</text>
+<text x="576" y="745" font-size="12" fill="#777" text-anchor="end">✕</text>
+<text x="44" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="62" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Number</text>
+<text x="132" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Id</text>
+<text x="262" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Group</text>
+<text x="372" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600">Point</text>
+<text x="532" y="774" font-size="11.5" fill="#777" text-anchor="start" font-weight="600"></text>
+<text x="44" y="799" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="784" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="799" font-size="12" fill="#222" text-anchor="start">3</text>
+<rect x="128" y="784" width="122" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="799" font-size="12" fill="#222" text-anchor="start">C</text>
+<text x="241" y="799" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<rect x="258" y="784" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="264" y="799" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="368" y="784" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="374" y="799" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<text x="532" y="799" font-size="12" fill="#222" text-anchor="start">✕</text>
+<text x="44" y="827" font-size="12" fill="#222" text-anchor="start">⋮⋮</text>
+<rect x="58" y="812" width="62" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="64" y="827" font-size="12" fill="#222" text-anchor="start">4</text>
+<rect x="128" y="812" width="122" height="22" fill="#e3e6ee" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="134" y="827" font-size="12" fill="#222" text-anchor="start">NC</text>
+<text x="241" y="827" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<rect x="258" y="812" width="102" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="264" y="827" font-size="12" fill="#222" text-anchor="start">Relay</text>
+<rect x="368" y="812" width="152" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="374" y="827" font-size="12" fill="#222" text-anchor="start">Safety Switch</text>
+<text x="532" y="827" font-size="12" fill="#222" text-anchor="start">✕</text>
+<rect x="176" y="830" width="122" height="106" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="186" y="850" font-size="12" fill="#222" text-anchor="start">C</text>
+<text x="186" y="875" font-size="12" fill="#222" text-anchor="start">NO</text>
+<rect x="178" y="884" width="118" height="23" fill="#e3e6ee" stroke="none" stroke-width="1" rx="0" />
+<text x="186" y="900" font-size="12" fill="#222" text-anchor="start">NC</text>
+<text x="186" y="925" font-size="12" fill="#222" text-anchor="start">Other…</text>
+<text x="620" y="774" font-size="12" fill="#555" text-anchor="start">Cost: the drawing then prints C and NC,</text>
+<text x="620" y="791" font-size="12" fill="#555" text-anchor="start">not 11 and 12 as on the device, unless</text>
+<text x="620" y="808" font-size="12" fill="#555" text-anchor="start">Other… is used, and then it's A again.</text>
+<text x="30" y="982" font-size="15" fill="#222" text-anchor="start" font-weight="600">C.  Roles in the point's Properties; the Terminals window unchanged</text>
+<text x="30" y="1001" font-size="12.5" fill="#555" text-anchor="start">A point is set up where its form is. Each pin is listed with its printed name and a Role drop-down.</text>
+<rect x="30" y="1018" width="330" height="190" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="30" y="1018" width="330" height="28" fill="#eef0f4" stroke="none" stroke-width="1" rx="6" />
+<line x1="30" y1="1046" x2="360" y2="1046" stroke="#c9ccd4" stroke-width="1" />
+<text x="42" y="1037" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Properties</text>
+<text x="346" y="1037" font-size="12" fill="#777" text-anchor="end">✕</text>
+<text x="44" y="1066" font-size="13" fill="#222" text-anchor="start" font-weight="600">Safety Switch</text>
+<text x="44" y="1084" font-size="12" fill="#555" text-anchor="start">Condense Pump (U1-21)</text>
+<text x="44" y="1112" font-size="12" fill="#777" text-anchor="start">Form</text>
+<rect x="120" y="1098" width="224" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="126" y="1113" font-size="12" fill="#222" text-anchor="start">Volt-free contact</text>
+<text x="335" y="1113" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="44" y="1144" font-size="12" fill="#777" text-anchor="start">Pins</text>
+<text x="120" y="1144" font-size="12" fill="#222" text-anchor="start">3 · 11</text>
+<rect x="190" y="1130" width="154" height="22" fill="#fff" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="196" y="1145" font-size="12" fill="#222" text-anchor="start">Common</text>
+<text x="335" y="1145" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="120" y="1172" font-size="12" fill="#222" text-anchor="start">4 · 12</text>
+<rect x="190" y="1158" width="154" height="22" fill="#e3e6ee" stroke="#b9bcc6" stroke-width="1" rx="3" />
+<text x="196" y="1173" font-size="12" fill="#222" text-anchor="start">Normally closed</text>
+<text x="335" y="1173" font-size="11" fill="#555" text-anchor="middle">▾</text>
+<text x="120" y="1198" font-size="12" fill="#1f3f7a" text-anchor="start">Terminals…</text>
+<text x="390" y="1060" font-size="12" fill="#555" text-anchor="start">Roles fill in when pins are given, in the form's order (here Common,</text>
+<text x="390" y="1077" font-size="12" fill="#555" text-anchor="start">Normally open), and are changed here. The printed name stays the</text>
+<text x="390" y="1094" font-size="12" fill="#555" text-anchor="start">maker's. Nothing is set in two places.</text>
+<text x="390" y="1124" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">Roles by form</text>
+<text x="390" y="1144" font-size="12" fill="#222" text-anchor="start">Volt-free contact</text>
+<text x="610" y="1144" font-size="12" fill="#555" text-anchor="start">Common · Normally open · Normally closed</text>
+<text x="390" y="1161" font-size="12" fill="#222" text-anchor="start">Dry input</text>
+<text x="610" y="1161" font-size="12" fill="#555" text-anchor="start">Input · Common</text>
+<text x="390" y="1178" font-size="12" fill="#222" text-anchor="start">Digital output or input (voltage)</text>
+<text x="610" y="1178" font-size="12" fill="#555" text-anchor="start">Signal · Return</text>
+<text x="390" y="1195" font-size="12" fill="#222" text-anchor="start">Analogue output or input</text>
+<text x="610" y="1195" font-size="12" fill="#555" text-anchor="start">Signal · Return · Supply</text>
+<text x="390" y="1212" font-size="12" fill="#222" text-anchor="start">Power input or output</text>
+<text x="610" y="1212" font-size="12" fill="#555" text-anchor="start">Line · Neutral · Earth, or + · 0 V</text>
+<text x="390" y="1229" font-size="12" fill="#222" text-anchor="start">Comms</text>
+<text x="610" y="1229" font-size="12" fill="#555" text-anchor="start">none: not simulated</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTphZDJjZjFiZC04MzM5LTQyM2UtYjAwOS03NTVhMTQyNDFhOGIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaGzH8oF7yDv4Z/1X8TFLatwAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo2NTI2NmQ5Ny0wNmIyLTQ4ZTktYTg0MC1kOWMxYzAxZGE0NWNscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoOFZt+JpGusgQzH8jcaJ4vwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggqdCpLH+o+aoPkxPxZ6e+HipTV5KSWqaLjJJ7fqzasv6kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaF1y2eDLyPCX83Hh5XjSz3oAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYILDDbShbxfkfSo99c0D+2jTuxC2mbcDXay2CemMzikwEZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GVOCZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmFkMmNmMWJkLTgzMzktNDIzZS1iMDA5LTc1NWExNDI0MWE4Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjRlOWI2ZjE4LTFmNmMtNGZjZS04YTRiLWM2YzViZmVjODg0YXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCp0Kksf6j5qg+TE/Fnp74eKlNXkpJapouMknt+rNqy/qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggtLET7AgCTzOpCUM35na5urswNEvCHtLx6FXD5qeiHuqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggY21hV0w+mXuRNQaJnCe2Ra38jPwO5d20wsX/5XE/JY10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGIyyuJWvpp7zHQwjRZL1NH1M1umlxCavgzXzpvlDdrcsLJDIuH369jtx5mCQwliDXbf8Zx9yKh6Z4u6ycpA/6Y=</c2pa:manifest></metadata></svg>

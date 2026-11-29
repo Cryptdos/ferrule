@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1230" width="960" height="1230" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>A point's Form: options (qa.md item 7)</title>
+<rect width="960" height="1230" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600" >A point's Form: options</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start" >qa.md item 7. A sketch for choosing between, not a screenshot. 28 Nov 2026. The nine forms themselves don't change.</text>
+<text x="30" y="92" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Today</text>
+<text x="83" y="92" font-size="15" fill="#222" text-anchor="start" font-weight="600" ></text>
+<text x="30" y="111" font-size="12.5" fill="#555" text-anchor="start" >One list of nine, in no groups. The words under the box don't say whether it's clicked, follows or receives.</text>
+<rect x="30" y="122" width="250" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="42" y="141" font-size="13" fill="#222" text-anchor="start" >Contact</text>
+<text x="262" y="141" font-size="13" fill="#222" text-anchor="middle" >▾</text>
+<text x="30" y="170" font-size="12.5" fill="#555" text-anchor="start" >The device switches it: a fault, a status. Needs a DI.</text>
+<rect x="330" y="122" width="190" height="192" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="342" y="142" font-size="12.5" fill="#222" text-anchor="start" >Contact</text>
+<text x="342" y="162" font-size="12.5" fill="#222" text-anchor="start" >Powered output</text>
+<text x="342" y="182" font-size="12.5" fill="#222" text-anchor="start" >Dry input</text>
+<text x="342" y="202" font-size="12.5" fill="#222" text-anchor="start" >Powered input</text>
+<text x="342" y="222" font-size="12.5" fill="#222" text-anchor="start" >Analogue output</text>
+<text x="342" y="242" font-size="12.5" fill="#222" text-anchor="start" >Analogue input</text>
+<text x="342" y="262" font-size="12.5" fill="#222" text-anchor="start" >Supply in</text>
+<text x="342" y="282" font-size="12.5" fill="#222" text-anchor="start" >Supply out</text>
+<text x="342" y="302" font-size="12.5" fill="#222" text-anchor="start" >Comms</text>
+<text x="30" y="358" font-size="15" fill="#222" text-anchor="start" font-weight="600" >A.</text>
+<text x="56" y="358" font-size="15" fill="#222" text-anchor="start" font-weight="600" >The same drop-down, in groups, with two lines under it</text>
+<text x="30" y="377" font-size="12.5" fill="#555" text-anchor="start" >Signals are divided from power. Under the box: what it does in Simulate, and what it needs of the controller.</text>
+<rect x="30" y="396" width="250" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="42" y="415" font-size="13" fill="#222" text-anchor="start" >Powered output</text>
+<text x="262" y="415" font-size="13" fill="#222" text-anchor="middle" >▾</text>
+<text x="30" y="444" font-size="12.5" fill="#333" text-anchor="start" >The device puts out a voltage.</text>
+<text x="30" y="464" font-size="12.5" fill="#333" text-anchor="start" >In Simulate: you click it on and off, or it follows a condition.</text>
+<text x="30" y="484" font-size="12.5" fill="#333" text-anchor="start" >Controller: needs a DI, unless it goes to the panel only.</text>
+<rect x="470" y="396" width="440" height="318" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="482" y="418" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Signals from the device</text>
+<line x1="480" y1="424" x2="900" y2="424" stroke="#dcdfe6" stroke-width="1" />
+<text x="492" y="441" font-size="12.5" fill="#222" text-anchor="start" >Contact</text>
+<text x="620" y="441" font-size="12" fill="#666" text-anchor="start" >The device switches it: a fault, a status</text>
+<rect x="474" y="447" width="432" height="21" fill="#e3e6ee" stroke="none" stroke-width="1" rx="0" />
+<text x="492" y="462" font-size="12.5" fill="#222" text-anchor="start" >Powered output</text>
+<text x="620" y="462" font-size="12" fill="#666" text-anchor="start" >The device puts out a voltage</text>
+<text x="492" y="483" font-size="12.5" fill="#222" text-anchor="start" >Analogue output</text>
+<text x="620" y="483" font-size="12" fill="#666" text-anchor="start" >A signal from the device</text>
+<text x="482" y="512" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Signals to the device</text>
+<line x1="480" y1="518" x2="900" y2="518" stroke="#dcdfe6" stroke-width="1" />
+<text x="492" y="535" font-size="12.5" fill="#222" text-anchor="start" >Dry input</text>
+<text x="620" y="535" font-size="12" fill="#666" text-anchor="start" >On when the panel closes its loop: an enable</text>
+<text x="492" y="556" font-size="12.5" fill="#222" text-anchor="start" >Powered input</text>
+<text x="620" y="556" font-size="12" fill="#666" text-anchor="start" >On when the panel puts a voltage on it</text>
+<text x="492" y="577" font-size="12.5" fill="#222" text-anchor="start" >Analogue input</text>
+<text x="620" y="577" font-size="12" fill="#666" text-anchor="start" >A signal to the device</text>
+<text x="482" y="606" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Power</text>
+<line x1="480" y1="612" x2="900" y2="612" stroke="#dcdfe6" stroke-width="1" />
+<text x="492" y="629" font-size="12.5" fill="#222" text-anchor="start" >Supply in</text>
+<text x="620" y="629" font-size="12" fill="#666" text-anchor="start" >Power to the device</text>
+<text x="492" y="650" font-size="12.5" fill="#222" text-anchor="start" >Supply out</text>
+<text x="620" y="650" font-size="12" fill="#666" text-anchor="start" >Power from the device</text>
+<text x="482" y="679" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Other</text>
+<line x1="480" y1="685" x2="900" y2="685" stroke="#dcdfe6" stroke-width="1" />
+<text x="492" y="702" font-size="12.5" fill="#222" text-anchor="start" >Comms</text>
+<text x="620" y="702" font-size="12" fill="#666" text-anchor="start" >RS485, Modbus…</text>
+<text x="30" y="758" font-size="15" fill="#222" text-anchor="start" font-weight="600" >B.</text>
+<text x="56" y="758" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Two questions in place of one</text>
+<text x="30" y="777" font-size="12.5" fill="#555" text-anchor="start" >Which way it goes, then what it is. The form's name is worked out from the two.</text>
+<text x="30" y="806" font-size="12.5" fill="#555" text-anchor="start" >Which way</text>
+<rect x="120" y="788" width="131" height="28" fill="#e3e6ee" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="185.5" y="807" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600" >From the device</text>
+<rect x="257" y="788" width="117" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="315.5" y="807" font-size="12.5" fill="#222" text-anchor="middle" >To the device</text>
+<rect x="380" y="788" width="61" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="410.5" y="807" font-size="12.5" fill="#222" text-anchor="middle" >Power</text>
+<rect x="447" y="788" width="61" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="477.5" y="807" font-size="12.5" fill="#222" text-anchor="middle" >Comms</text>
+<text x="30" y="848" font-size="12.5" fill="#555" text-anchor="start" >What it is</text>
+<rect x="120" y="830" width="159" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="199.5" y="849" font-size="12.5" fill="#222" text-anchor="middle" >A volt-free contact</text>
+<rect x="285" y="830" width="89" height="28" fill="#e3e6ee" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="329.5" y="849" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600" >A voltage</text>
+<rect x="380" y="830" width="152" height="28" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="456.0" y="849" font-size="12.5" fill="#222" text-anchor="middle" >An analogue signal</text>
+<text x="30" y="886" font-size="12.5" fill="#333" text-anchor="start" >Powered output. In Simulate: you click it on and off, or it follows a condition. Controller: needs a DI.</text>
+<text x="30" y="930" font-size="15" fill="#222" text-anchor="start" font-weight="600" >C.</text>
+<text x="56" y="930" font-size="15" fill="#222" text-anchor="start" font-weight="600" >A table to pick from</text>
+<text x="30" y="949" font-size="12.5" fill="#555" text-anchor="start" >Everything about every form on show at once, opened from the Form box. One more window for one setting.</text>
+<rect x="30" y="966" width="900" height="244" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="4" />
+<text x="42" y="984" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Form</text>
+<text x="192" y="984" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >What it is</text>
+<text x="512" y="984" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >In Simulate</text>
+<text x="732" y="984" font-size="11.5" fill="#777" text-anchor="start" font-weight="600" >Controller</text>
+<line x1="30" y1="992" x2="930" y2="992" stroke="#dcdfe6" stroke-width="1" />
+<text x="42" y="1008" font-size="12.5" fill="#222" text-anchor="start" >Contact</text>
+<text x="192" y="1008" font-size="12" fill="#444" text-anchor="start" >The device switches it: a fault, a status</text>
+<text x="512" y="1008" font-size="12" fill="#444" text-anchor="start" >Clicked, or follows</text>
+<text x="732" y="1008" font-size="12" fill="#444" text-anchor="start" >Needs a DI</text>
+<rect x="31" y="1013" width="898" height="18" fill="#e3e6ee" stroke="none" stroke-width="1" rx="0" />
+<text x="42" y="1026" font-size="12.5" fill="#222" text-anchor="start" font-weight="600" >Powered output</text>
+<text x="192" y="1026" font-size="12" fill="#444" text-anchor="start" >The device puts out a voltage</text>
+<text x="512" y="1026" font-size="12" fill="#444" text-anchor="start" >Clicked, or follows</text>
+<text x="732" y="1026" font-size="12" fill="#444" text-anchor="start" >Needs a DI</text>
+<text x="42" y="1044" font-size="12.5" fill="#222" text-anchor="start" >Analogue output</text>
+<text x="192" y="1044" font-size="12" fill="#444" text-anchor="start" >A signal from the device</text>
+<text x="512" y="1044" font-size="12" fill="#444" text-anchor="start" >Clicked, or follows (E11)</text>
+<text x="732" y="1044" font-size="12" fill="#444" text-anchor="start" >Needs an AI</text>
+<line x1="30" y1="1062" x2="930" y2="1062" stroke="#9aa0ad" stroke-width="1.2" />
+<text x="42" y="1078" font-size="12.5" fill="#222" text-anchor="start" >Dry input</text>
+<text x="192" y="1078" font-size="12" fill="#444" text-anchor="start" >On when the panel closes its loop: an enable</text>
+<text x="512" y="1078" font-size="12" fill="#444" text-anchor="start" >Receives</text>
+<text x="732" y="1078" font-size="12" fill="#444" text-anchor="start" >Needs a DO</text>
+<text x="42" y="1096" font-size="12.5" fill="#222" text-anchor="start" >Powered input</text>
+<text x="192" y="1096" font-size="12" fill="#444" text-anchor="start" >On when the panel puts a voltage on it</text>
+<text x="512" y="1096" font-size="12" fill="#444" text-anchor="start" >Receives</text>
+<text x="732" y="1096" font-size="12" fill="#444" text-anchor="start" >Needs a DO</text>
+<text x="42" y="1114" font-size="12.5" fill="#222" text-anchor="start" >Analogue input</text>
+<text x="192" y="1114" font-size="12" fill="#444" text-anchor="start" >A signal to the device</text>
+<text x="512" y="1114" font-size="12" fill="#444" text-anchor="start" >Receives (E11)</text>
+<text x="732" y="1114" font-size="12" fill="#444" text-anchor="start" >Needs an AO</text>
+<line x1="30" y1="1132" x2="930" y2="1132" stroke="#9aa0ad" stroke-width="1.2" />
+<text x="42" y="1148" font-size="12.5" fill="#222" text-anchor="start" >Supply in</text>
+<text x="192" y="1148" font-size="12" fill="#444" text-anchor="start" >Power to the device</text>
+<text x="512" y="1148" font-size="12" fill="#444" text-anchor="start" >Receives</text>
+<text x="732" y="1148" font-size="12" fill="#444" text-anchor="start" >None</text>
+<text x="42" y="1166" font-size="12.5" fill="#222" text-anchor="start" >Supply out</text>
+<text x="192" y="1166" font-size="12" fill="#444" text-anchor="start" >Power from the device</text>
+<text x="512" y="1166" font-size="12" fill="#444" text-anchor="start" >Clicked, or follows</text>
+<text x="732" y="1166" font-size="12" fill="#444" text-anchor="start" >None</text>
+<line x1="30" y1="1184" x2="930" y2="1184" stroke="#9aa0ad" stroke-width="1.2" />
+<text x="42" y="1200" font-size="12.5" fill="#222" text-anchor="start" >Comms</text>
+<text x="192" y="1200" font-size="12" fill="#444" text-anchor="start" >RS485, Modbus…</text>
+<text x="512" y="1200" font-size="12" fill="#444" text-anchor="start" >Not simulated</text>
+<text x="732" y="1200" font-size="12" fill="#444" text-anchor="start" >None</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyZTUzZDMwNi0yYjUzLTQ5NzgtYTkxZC1lYWU5NWVjNWVmNTkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLilaupanSYztFpJzQzk5eAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphNTQ5MmQwZC1hZTJjLTQzNGEtYjE4Mi00ZTcwMTVlZjhlZWFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoFISidSWgGrGawdSm5Zaf4gAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggsx1cOcCOzSxkSwfzcl/ojrgOB82Qqtp67/oslpH+JNikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaGR6/ISXgOM4q1MP+97V1kkAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIJyUlTAWVsJoHT1FzyfDHVbK8meee4tcagYluDuHjmrQZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTMfZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjJlNTNkMzA2LTJiNTMtNDk3OC1hOTFkLWVhZTk1ZWM1ZWY1OS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjU5MTVlYTgwLTM0MGUtNDFhZi1hNzM0LWQ3NjZhZTc0YTdlZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCzHVw5wI7NLGRLB/NyX+iOuA4HzZCq2nrv+iyWkf4k2KJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggS72Nh1p371hZkh+JxAL5PMj7nYzi6zq+r9RRqwYvzV+iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgggU7sUlTLoOxR+4/03dlNr9+/UHJQfNe9B59/+GVGG4h0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQIRQmTA0ZrDKQ5L60+yUIjasuTixfYt7s9TU6VM5eWJcqxBP7L5vUxUI7qhvmvC85UMzifQAl5ZG10g8p47w7wE=</c2pa:manifest></metadata></svg>

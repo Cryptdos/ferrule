@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1090" width="960" height="1090" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>Project list rows: options (qa.md item 6)</title>
+<rect width="960" height="1090" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600" >Project list rows: options</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start" >qa.md item 6. A sketch for choosing between, not a screenshot. 28 Nov 2026.</text>
+<text x="30" y="92" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Today</text>
+<text x="83" y="92" font-size="15" fill="#222" text-anchor="start" font-weight="600" ></text>
+<text x="30" y="111" font-size="12.5" fill="#555" text-anchor="start" >Five buttons down the side make the row taller than its text.</text>
+<rect x="30" y="122" width="900" height="150" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<text x="46" y="150" font-size="14" fill="#222" text-anchor="start" font-weight="600" >Generic Fan Coil Unit</text>
+<text x="46" y="170" font-size="12.5" fill="#555" text-anchor="start" >3 sheets · saved 28/11/2026, 15:40:12</text>
+<text x="46" y="188" font-size="11.5" fill="#888" text-anchor="start" >C:\Projects\Generic Fan Coil Unit.ferrule</text>
+<rect x="790" y="132" width="126" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="853.0" y="148.5" font-size="12" fill="#222" text-anchor="middle" >Duplicate…</text>
+<rect x="790" y="159" width="126" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="853.0" y="175.5" font-size="12" fill="#222" text-anchor="middle" >Rename…</text>
+<rect x="790" y="186" width="126" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="853.0" y="202.5" font-size="12" fill="#222" text-anchor="middle" >Backups…</text>
+<rect x="790" y="213" width="126" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="853.0" y="229.5" font-size="12" fill="#222" text-anchor="middle" >Remove from list</text>
+<rect x="790" y="240" width="126" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="853.0" y="256.5" font-size="12" fill="#b3261e" text-anchor="middle" >Delete</text>
+<text x="30" y="312" font-size="15" fill="#222" text-anchor="start" font-weight="600" >A.</text>
+<text x="56" y="312" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Preview, details, and one menu button</text>
+<text x="30" y="331" font-size="12.5" fill="#555" text-anchor="start" >The five actions sit behind one button that's always there. Shown here with the menu open on the first row.</text>
+<rect x="30" y="348" width="900" height="88" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="40" y="355" width="104" height="74" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="43" y="358" width="98" height="68" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="105.64" y="411.2" width="35.36" height="14.8" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="48" y1="369.8" x2="134" y2="369.8" stroke="#333" stroke-width="1.2" />
+<line x1="48" y1="405.32" x2="102.4" y2="405.32" stroke="#333" stroke-width="0.7" />
+<line x1="54.0" y1="369.8" x2="54.0" y2="405.32" stroke="#333" stroke-width="0.6" />
+<rect x="51.5" y="384.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="68.8" y1="369.8" x2="68.8" y2="405.32" stroke="#333" stroke-width="0.6" />
+<rect x="66.3" y="384.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="83.6" y1="369.8" x2="83.6" y2="405.32" stroke="#333" stroke-width="0.6" />
+<rect x="81.1" y="384.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="98.4" y1="369.8" x2="98.4" y2="405.32" stroke="#333" stroke-width="0.6" />
+<rect x="95.9" y="384.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="113.2" y1="369.8" x2="113.2" y2="405.32" stroke="#333" stroke-width="0.6" />
+<rect x="110.7" y="384.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="160" y="379" font-size="17" fill="#222" text-anchor="start" font-weight="600" >Generic Fan Coil Unit</text>
+<text x="160" y="400" font-size="12.5" fill="#444" text-anchor="start" >FCU/XX/XX · Example Client Ltd.</text>
+<text x="160" y="419" font-size="12.5" fill="#666" text-anchor="start" >Rev A · 3 sheets · saved 28 Nov 2026, 15:40</text>
+<rect x="888" y="378" width="30" height="28" fill="#e3e6ee" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="903" y="397" font-size="18" fill="#222" text-anchor="middle" >⋯</text>
+<rect x="30" y="446" width="900" height="88" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="40" y="453" width="104" height="74" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="43" y="456" width="98" height="68" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="105.64" y="509.2" width="35.36" height="14.8" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="48" y1="467.8" x2="134" y2="467.8" stroke="#333" stroke-width="1.2" />
+<line x1="48" y1="503.32" x2="102.4" y2="503.32" stroke="#333" stroke-width="0.7" />
+<line x1="54.0" y1="467.8" x2="54.0" y2="503.32" stroke="#333" stroke-width="0.6" />
+<rect x="51.5" y="482.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="68.8" y1="467.8" x2="68.8" y2="503.32" stroke="#333" stroke-width="0.6" />
+<rect x="66.3" y="482.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="83.6" y1="467.8" x2="83.6" y2="503.32" stroke="#333" stroke-width="0.6" />
+<rect x="81.1" y="482.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="98.4" y1="467.8" x2="98.4" y2="503.32" stroke="#333" stroke-width="0.6" />
+<rect x="95.9" y="482.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="113.2" y1="467.8" x2="113.2" y2="503.32" stroke="#333" stroke-width="0.6" />
+<rect x="110.7" y="482.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="160" y="477" font-size="17" fill="#222" text-anchor="start" font-weight="600" >AHU-03 Control Panel</text>
+<text x="160" y="498" font-size="12.5" fill="#444" text-anchor="start" >CP/XX/XX · Example Client Ltd.</text>
+<text x="160" y="517" font-size="12.5" fill="#666" text-anchor="start" >Rev C · 14 sheets · saved 21 Nov 2026, 09:12</text>
+<rect x="888" y="476" width="30" height="28" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="903" y="495" font-size="18" fill="#222" text-anchor="middle" >⋯</text>
+<rect x="768" y="410" width="150" height="138" fill="#fff" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<text x="782" y="434" font-size="12.5" fill="#222" text-anchor="start" >Duplicate…</text>
+<text x="782" y="459" font-size="12.5" fill="#222" text-anchor="start" >Rename…</text>
+<text x="782" y="484" font-size="12.5" fill="#222" text-anchor="start" >Backups…</text>
+<text x="782" y="509" font-size="12.5" fill="#222" text-anchor="start" >Remove from list</text>
+<text x="782" y="534" font-size="12.5" fill="#b3261e" text-anchor="start" >Delete</text>
+<text x="30" y="580" font-size="15" fill="#222" text-anchor="start" font-weight="600" >B.</text>
+<text x="56" y="580" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Preview, details, and buttons that show on the row the pointer is over</text>
+<text x="30" y="599" font-size="12.5" fill="#555" text-anchor="start" >Nothing to click first, but the actions can't be seen until the pointer is there, and not at all on a touch screen.</text>
+<rect x="30" y="616" width="900" height="88" fill="#eef1f7" stroke="#9aa0ad" stroke-width="1" rx="6" />
+<rect x="40" y="623" width="104" height="74" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="43" y="626" width="98" height="68" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="105.64" y="679.2" width="35.36" height="14.8" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="48" y1="637.8" x2="134" y2="637.8" stroke="#333" stroke-width="1.2" />
+<line x1="48" y1="673.32" x2="102.4" y2="673.32" stroke="#333" stroke-width="0.7" />
+<line x1="54.0" y1="637.8" x2="54.0" y2="673.32" stroke="#333" stroke-width="0.6" />
+<rect x="51.5" y="652.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="68.8" y1="637.8" x2="68.8" y2="673.32" stroke="#333" stroke-width="0.6" />
+<rect x="66.3" y="652.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="83.6" y1="637.8" x2="83.6" y2="673.32" stroke="#333" stroke-width="0.6" />
+<rect x="81.1" y="652.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="98.4" y1="637.8" x2="98.4" y2="673.32" stroke="#333" stroke-width="0.6" />
+<rect x="95.9" y="652.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="113.2" y1="637.8" x2="113.2" y2="673.32" stroke="#333" stroke-width="0.6" />
+<rect x="110.7" y="652.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="160" y="647" font-size="17" fill="#222" text-anchor="start" font-weight="600" >Generic Fan Coil Unit</text>
+<text x="160" y="668" font-size="12.5" fill="#444" text-anchor="start" >FCU/XX/XX · Example Client Ltd.</text>
+<text x="160" y="687" font-size="12.5" fill="#666" text-anchor="start" >Rev A · 3 sheets · saved 28 Nov 2026, 15:40</text>
+<rect x="556" y="648" width="88" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="600.0" y="664.5" font-size="12" fill="#222" text-anchor="middle" >Duplicate…</text>
+<rect x="652" y="648" width="67" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="685.5" y="664.5" font-size="12" fill="#222" text-anchor="middle" >Rename…</text>
+<rect x="727" y="648" width="74" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="764.0" y="664.5" font-size="12" fill="#222" text-anchor="middle" >Backups…</text>
+<rect x="809" y="648" width="60" height="24" fill="#f4f4f6" stroke="#b9bcc6" stroke-width="1" rx="4" />
+<text x="839.0" y="664.5" font-size="12" fill="#b3261e" text-anchor="middle" >Delete</text>
+<text x="540" y="638" font-size="11.5" fill="#888" text-anchor="start" >pointer here</text>
+<rect x="30" y="714" width="900" height="88" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="40" y="721" width="104" height="74" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="43" y="724" width="98" height="68" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="105.64" y="777.2" width="35.36" height="14.8" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="48" y1="735.8" x2="134" y2="735.8" stroke="#333" stroke-width="1.2" />
+<line x1="48" y1="771.32" x2="102.4" y2="771.32" stroke="#333" stroke-width="0.7" />
+<line x1="54.0" y1="735.8" x2="54.0" y2="771.32" stroke="#333" stroke-width="0.6" />
+<rect x="51.5" y="750.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="68.8" y1="735.8" x2="68.8" y2="771.32" stroke="#333" stroke-width="0.6" />
+<rect x="66.3" y="750.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="83.6" y1="735.8" x2="83.6" y2="771.32" stroke="#333" stroke-width="0.6" />
+<rect x="81.1" y="750.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="98.4" y1="735.8" x2="98.4" y2="771.32" stroke="#333" stroke-width="0.6" />
+<rect x="95.9" y="750.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="113.2" y1="735.8" x2="113.2" y2="771.32" stroke="#333" stroke-width="0.6" />
+<rect x="110.7" y="750.6" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="160" y="745" font-size="17" fill="#222" text-anchor="start" font-weight="600" >AHU-03 Control Panel</text>
+<text x="160" y="766" font-size="12.5" fill="#444" text-anchor="start" >CP/XX/XX · Example Client Ltd.</text>
+<text x="160" y="785" font-size="12.5" fill="#666" text-anchor="start" >Rev C · 14 sheets · saved 21 Nov 2026, 09:12</text>
+<text x="30" y="848" font-size="15" fill="#222" text-anchor="start" font-weight="600" >C.</text>
+<text x="56" y="848" font-size="15" fill="#222" text-anchor="start" font-weight="600" >Tiles</text>
+<text x="30" y="867" font-size="12.5" fill="#555" text-anchor="start" >The sheet is the main thing shown; details are cut to one line. Fewer projects fit on a screen.</text>
+<rect x="30" y="884" width="210" height="196" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="38" y="892" width="194" height="137" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="41" y="895" width="188" height="131" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="163.04" y="998.6" width="65.96000000000001" height="27.400000000000002" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="46" y1="919.4" x2="222" y2="919.4" stroke="#333" stroke-width="1.2" />
+<line x1="46" y1="985.16" x2="154.39999999999998" y2="985.16" stroke="#333" stroke-width="0.7" />
+<line x1="52.0" y1="919.4" x2="52.0" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="49.5" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="84.8" y1="919.4" x2="84.8" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="82.3" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="117.6" y1="919.4" x2="117.6" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="115.1" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="150.4" y1="919.4" x2="150.4" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="147.9" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="183.2" y1="919.4" x2="183.2" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="180.7" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="40" y="1050" font-size="14" fill="#222" text-anchor="start" font-weight="600" >Generic Fan Coil Unit</text>
+<text x="40" y="1069" font-size="12" fill="#666" text-anchor="start" >Rev A · 3 sheets · 28 Nov</text>
+<text x="222" y="1052" font-size="18" fill="#222" text-anchor="middle" >⋯</text>
+<rect x="256" y="884" width="210" height="196" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="264" y="892" width="194" height="137" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="267" y="895" width="188" height="131" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="389.03999999999996" y="998.6" width="65.96000000000001" height="27.400000000000002" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="272" y1="919.4" x2="448" y2="919.4" stroke="#333" stroke-width="1.2" />
+<line x1="272" y1="985.16" x2="380.4" y2="985.16" stroke="#333" stroke-width="0.7" />
+<line x1="278.0" y1="919.4" x2="278.0" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="275.5" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="310.8" y1="919.4" x2="310.8" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="308.3" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="343.6" y1="919.4" x2="343.6" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="341.1" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="376.4" y1="919.4" x2="376.4" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="373.9" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="409.2" y1="919.4" x2="409.2" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="406.7" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="266" y="1050" font-size="14" fill="#222" text-anchor="start" font-weight="600" >AHU-03 Control Panel</text>
+<text x="266" y="1069" font-size="12" fill="#666" text-anchor="start" >Rev C · 14 sheets · 21 Nov</text>
+<text x="448" y="1052" font-size="18" fill="#222" text-anchor="middle" >⋯</text>
+<rect x="482" y="884" width="210" height="196" fill="#fff" stroke="#c9ccd4" stroke-width="1" rx="6" />
+<rect x="490" y="892" width="194" height="137" fill="#fbfaf6" stroke="#888" stroke-width="1" rx="0" />
+<rect x="493" y="895" width="188" height="131" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<rect x="615.04" y="998.6" width="65.96000000000001" height="27.400000000000002" fill="none" stroke="#555" stroke-width="0.6" rx="0" />
+<line x1="498" y1="919.4" x2="674" y2="919.4" stroke="#333" stroke-width="1.2" />
+<line x1="498" y1="985.16" x2="606.4" y2="985.16" stroke="#333" stroke-width="0.7" />
+<line x1="504.0" y1="919.4" x2="504.0" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="501.5" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="536.8" y1="919.4" x2="536.8" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="534.3" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="569.6" y1="919.4" x2="569.6" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="567.1" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="602.4" y1="919.4" x2="602.4" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="599.9" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<line x1="635.2" y1="919.4" x2="635.2" y2="985.16" stroke="#333" stroke-width="0.6" />
+<rect x="632.7" y="946.8" width="5" height="7" fill="#fbfaf6" stroke="#333" stroke-width="0.6" rx="0" />
+<text x="492" y="1050" font-size="14" fill="#222" text-anchor="start" font-weight="600" >Boiler House MCC</text>
+<text x="492" y="1069" font-size="12" fill="#666" text-anchor="start" >Rev B · 22 sheets · 3 Nov</text>
+<text x="674" y="1052" font-size="18" fill="#222" text-anchor="middle" >⋯</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo5YWZiYTE4MC0yMDdiLTRiYjAtODVkZS1iYWJmMTIwYWE5ZmEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaPThuUMV4qPArU+KZuRNvPIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDphMWI0ZmQxMS1mMDk0LTQxYTUtOTQ5Mi01ZDBhZjRjZGMwZWZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoQcL26XJ194kZ4NBrRxbORQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg4YcHMVdwi/C1tK/OYWcOlLWSShj3PtI5xnKWcIlC/Q2kZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaL4K1j5crAM13q2iYwpGuBQAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIAyLG5yBImccjcAOWFQVAMVxTCXNwJoUN5k6gYxN8Pt0ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GUiYZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjlhZmJhMTgwLTIwN2ItNGJiMC04NWRlLWJhYmYxMjBhYTlmYS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmQwM2QyYjVkLWRhZjQtNGVmNi1iNmEzLTkyZWYxMGMxNGNmNXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDhhwcxV3CL8LW0r85hZw6UtZJKGPc+0jnGcpZwiUL9DaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggJs7FFjD+TssOSOqHfnQyqhlGpRQM4rmA5YsNFDcNS0+iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggv9SAQWq/bftyx8jDGSsSJDnrx9sM4vlZHl6Unjc53Zl0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQNRY1S/5PoyfM6nXKA+f8vf5zNRY29tegz95+QXVAjOApl9V90vebd3gnVHUpMzeYMjPmCV+wnUvVh6lg5cEpWE=</c2pa:manifest></metadata></svg>

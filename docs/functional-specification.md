@@ -1,8 +1,8 @@
 # Ferrule functional specification
 
-**Operations reference for QA. Build 0.5.28** (repo `main`, 27 Nov 2026, the end of the v0.5 sprint). Revision 14: every entry on `advancements-v0.5.md` is built, each statement it changed is rewritten to say what this build does, and nothing is crossed through.
+**Operations reference for QA. v0.6 under way** (repo `main`, from build 0.6.0, 29 Nov 2026). Revision 15: the v0.6 sprint is building `enhancements-v0.6.md`. Each statement an entry changes is rewritten in the PR that builds it, keeping its ID; until then it says what build 0.5.28 did. The entries still to build are the unticked ones on the list.
 
-Kept in `v0.5.0-pre Notes` beside `advancements-v0.5.md`, the list that findings and changes go on.
+Kept in `v0.6.0-pre Notes` beside `enhancements.md` (`docs/enhancements-v0.6.md` in the repo), the list that findings and changes go on, and synced there after each PR. Revision 14, the copy in `v0.5.0-pre Notes`, describes build 0.5.28.
 
 ## 1. About this document
 
@@ -17,7 +17,7 @@ This says what every part of Ferrule is meant to do, as numbered statements you 
 
 A finding falls into one of three kinds, and it helps to say which:
 
-| Kind | Meaning | In `advancements-v0.5.md` |
+| Kind | Meaning | In `enhancements-v0.6.md` |
 |---|---|---|
 | Doesn't operate as specified | The build doesn't do what the statement says | a **fix** |
 | Operates as specified, wrong result | It does what's written, but what's written isn't what's wanted | a **tweak**, and this document changes when it's built |
@@ -25,12 +25,12 @@ A finding falls into one of three kinds, and it helps to say which:
 
 ### What's crossed through
 
-Nothing is crossed through in this revision: v0.5 is built, and every statement says what 0.5.28 does. While a sprint is under way, ~~crossed through~~ with an entry's number after it, *(v0.5: A26)*, means that entry in the advancements list changes it. **Don't test such a statement on the build.**
+Nothing is crossed through in this revision. In v0.6 a statement isn't crossed through ahead of its entry (ruled 29 Nov 2026): it says what 0.5.28 did until the PR that builds the entry rewrites it, and the list's unticked entries name what's still to change. In the v0.5 sprint, ~~crossed through~~ with an entry's number after it, *(v0.5: A26)*, meant that entry changed it, and the notes below are how that worked.
 
 - A whole statement crossed through is replaced. Where only a clause is, the rest stands and is tested as written.
 - A note in the same brackets with nothing crossed through names the one case not to test.
 - An entry that only adds something (Upload, backups, a Linux build) crosses nothing through: what's there today is still tested.
-- A statement with a check waiting isn't crossed through. The checks are in the advancements list, under *Checks waiting*, and are done with this document open.
+- A statement with a check waiting isn't crossed through. The checks are in the list, under *Checks waiting* where it has one, and are done with this document open.
 - When the entry is built, the statement is rewritten in the same PR and the crossing-through goes.
 
 Suggested note format: `DR-31, 0.5.28: wire kept its old number after Renumber` (ID, build, what happened instead).

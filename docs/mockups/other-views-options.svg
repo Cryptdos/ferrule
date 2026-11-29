@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" width="960" height="600" font-family="Segoe UI, Arial, sans-serif" font-size="13" xmlns:c2pa="http://c2pa.org/manifest">
+<title>A plant drawn more than once: options (qa.md item 16)</title>
+<rect width="960" height="600" fill="#fff"/>
+<text x="30" y="34" font-size="18" fill="#222" text-anchor="start" font-weight="600">A plant drawn more than once: options</text>
+<text x="30" y="54" font-size="12.5" fill="#555" text-anchor="start">qa.md item 16. The fan U1-30 is drawn on sheets 1, 2 and 3. Shown here: its view on sheet 1. A sketch. 28 Nov 2026.</text>
+<text x="40" y="96" font-size="15" fill="#222" text-anchor="start" font-weight="600">Today</text>
+<line x1="80" y1="112" x2="80" y2="130" stroke="#222" stroke-width="1" />
+<rect x="73" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="84" y="155" font-size="11" fill="#222" text-anchor="start">L</text>
+<line x1="110" y1="112" x2="110" y2="130" stroke="#222" stroke-width="1" />
+<rect x="103" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="114" y="155" font-size="11" fill="#222" text-anchor="start">N</text>
+<line x1="140" y1="112" x2="140" y2="130" stroke="#222" stroke-width="1" />
+<rect x="133" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="144" y="155" font-size="11" fill="#222" text-anchor="start">E</text>
+<line x1="170" y1="112" x2="170" y2="130" stroke="#222" stroke-width="1" />
+<rect x="163" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="174" y="155" font-size="11" fill="#222" text-anchor="start"></text>
+<rect x="60" y="160" width="150" height="44" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<circle cx="188" cy="182" r="13" fill="none" stroke="#222"/>
+<text x="188" y="186" font-size="9" fill="#222" text-anchor="middle">FAN</text>
+<text x="135.0" y="224" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600">U1-30</text>
+<text x="135.0" y="241" font-size="12.5" fill="#222" text-anchor="middle">Fan</text>
+<text x="135.0" y="258" font-size="12.5" fill="#222" text-anchor="middle">Generic 400W Blower Fan</text>
+<text x="40" y="330" font-size="12" fill="#555" text-anchor="start">Nothing says it's drawn</text>
+<text x="40" y="346" font-size="12" fill="#555" text-anchor="start">anywhere else.</text>
+<text x="268" y="96" font-size="15" fill="#222" text-anchor="start" font-weight="600">A.</text>
+<line x1="308" y1="112" x2="308" y2="130" stroke="#222" stroke-width="1" />
+<rect x="301" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="312" y="155" font-size="11" fill="#222" text-anchor="start">L</text>
+<line x1="338" y1="112" x2="338" y2="130" stroke="#222" stroke-width="1" />
+<rect x="331" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="342" y="155" font-size="11" fill="#222" text-anchor="start">N</text>
+<line x1="368" y1="112" x2="368" y2="130" stroke="#222" stroke-width="1" />
+<rect x="361" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="372" y="155" font-size="11" fill="#222" text-anchor="start">E</text>
+<line x1="398" y1="112" x2="398" y2="130" stroke="#222" stroke-width="1" />
+<rect x="391" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="402" y="155" font-size="11" fill="#222" text-anchor="start"></text>
+<rect x="288" y="160" width="150" height="44" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<circle cx="416" cy="182" r="13" fill="none" stroke="#222"/>
+<text x="416" y="186" font-size="9" fill="#222" text-anchor="middle">FAN</text>
+<text x="363.0" y="224" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600">U1-30 (2-25, 3-40)</text>
+<text x="363.0" y="241" font-size="12.5" fill="#222" text-anchor="middle">Fan</text>
+<text x="363.0" y="258" font-size="12.5" fill="#222" text-anchor="middle">Generic 400W Blower Fan</text>
+<text x="268" y="330" font-size="12" fill="#555" text-anchor="start">Brackets after the tag.</text>
+<text x="268" y="346" font-size="12" fill="#555" text-anchor="start">Brackets already mean a place.</text>
+<text x="496" y="96" font-size="15" fill="#222" text-anchor="start" font-weight="600">B.</text>
+<line x1="536" y1="112" x2="536" y2="130" stroke="#222" stroke-width="1" />
+<rect x="529" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="540" y="155" font-size="11" fill="#222" text-anchor="start">L</text>
+<line x1="566" y1="112" x2="566" y2="130" stroke="#222" stroke-width="1" />
+<rect x="559" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="570" y="155" font-size="11" fill="#222" text-anchor="start">N</text>
+<line x1="596" y1="112" x2="596" y2="130" stroke="#222" stroke-width="1" />
+<rect x="589" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="600" y="155" font-size="11" fill="#222" text-anchor="start">E</text>
+<line x1="626" y1="112" x2="626" y2="130" stroke="#222" stroke-width="1" />
+<rect x="619" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="630" y="155" font-size="11" fill="#222" text-anchor="start"></text>
+<rect x="516" y="160" width="150" height="44" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<circle cx="644" cy="182" r="13" fill="none" stroke="#222"/>
+<text x="644" y="186" font-size="9" fill="#222" text-anchor="middle">FAN</text>
+<text x="591.0" y="224" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600">U1-30</text>
+<text x="591.0" y="241" font-size="12.5" fill="#1f3f7a" text-anchor="middle">Also on 2-25, 3-40</text>
+<text x="591.0" y="258" font-size="12.5" fill="#222" text-anchor="middle">Fan</text>
+<text x="591.0" y="275" font-size="12.5" fill="#222" text-anchor="middle">Generic 400W Blower Fan</text>
+<text x="496" y="330" font-size="12" fill="#555" text-anchor="start">A line of its own under the</text>
+<text x="496" y="346" font-size="12" fill="#555" text-anchor="start">tag, in words.</text>
+<text x="724" y="96" font-size="15" fill="#222" text-anchor="start" font-weight="600">C.</text>
+<line x1="764" y1="112" x2="764" y2="130" stroke="#222" stroke-width="1" />
+<rect x="757" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="768" y="155" font-size="11" fill="#222" text-anchor="start">L</text>
+<line x1="794" y1="112" x2="794" y2="130" stroke="#222" stroke-width="1" />
+<rect x="787" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="798" y="155" font-size="11" fill="#222" text-anchor="start">N</text>
+<line x1="824" y1="112" x2="824" y2="130" stroke="#222" stroke-width="1" />
+<rect x="817" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="828" y="155" font-size="11" fill="#222" text-anchor="start">E</text>
+<line x1="854" y1="112" x2="854" y2="130" stroke="#222" stroke-width="1" />
+<rect x="847" y="130" width="14" height="30" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<text x="858" y="155" font-size="11" fill="#222" text-anchor="start"></text>
+<rect x="744" y="160" width="150" height="44" fill="#fff" stroke="#222" stroke-width="1" rx="0" />
+<circle cx="872" cy="182" r="13" fill="none" stroke="#222"/>
+<text x="872" y="186" font-size="9" fill="#222" text-anchor="middle">FAN</text>
+<text x="819.0" y="224" font-size="12.5" fill="#222" text-anchor="middle" font-weight="600">U1-30</text>
+<text x="819.0" y="241" font-size="12.5" fill="#222" text-anchor="middle">(2-25)</text>
+<text x="819.0" y="258" font-size="12.5" fill="#222" text-anchor="middle">(3-40)</text>
+<text x="819.0" y="275" font-size="12.5" fill="#222" text-anchor="middle">Fan</text>
+<text x="819.0" y="292" font-size="12.5" fill="#222" text-anchor="middle">Generic 400W Blower Fan</text>
+<text x="724" y="330" font-size="12" fill="#555" text-anchor="start">One place per line. Grows</text>
+<text x="724" y="346" font-size="12" fill="#555" text-anchor="start">taller with each view.</text>
+<text x="30" y="400" font-size="15" fill="#222" text-anchor="start" font-weight="600">With many views</text>
+<text x="30" y="419" font-size="12.5" fill="#555" text-anchor="start">A (brackets) with five views wraps at a hyphen or comma, within the view's width plus 1.5 units each side, as a long tag does now:</text>
+<text x="60" y="452" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">U1-30 (1-12, 2-25,</text>
+<text x="60" y="469" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">3-40, 4-08, 5-33)</text>
+<text x="30" y="510" font-size="15" fill="#222" text-anchor="start" font-weight="600">Modules</text>
+<text x="30" y="529" font-size="12.5" fill="#555" text-anchor="start">Today a split module's continuation says where it carries on from (DR-76). With A, every view of a module would list its other views the same way:</text>
+<text x="60" y="562" font-size="12.5" fill="#222" text-anchor="start" font-weight="600">A3-23 (3-60, 4-10)</text>
+<text x="220" y="562" font-size="12.5" fill="#555" text-anchor="start">on its first view, and on each continuation its own place-list of the others.</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpkOGY5N2ZlYy0wNzQ0LTQ1Y2MtODIxMi04YTI2NTg5NTg5MzkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMM2zyG54KNGmx+ioct/oYUAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDozNWMxYmIzNS1kNzBjLTRhMDMtYjJlZi02NDQxNDk3YzUyOWVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoiw/TCDg2dHbu5sftXHVpgAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggIEHEOmeq1Sl4rnFCV7JjMCNO9HgbSrzTWvjeN/lscGakZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaNYvWndz5Vv7JCwi2cS4HbEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIK31+RYP6x96iY614AXlMFcWKWtFI2cXrAIjy9Xpq/EZZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSTIZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmQ4Zjk3ZmVjLTA3NDQtNDVjYy04MjEyLThhMjY1ODk1ODkzOS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjYzODdlNmM0LTU4ZjUtNDVjMi04MDhlLTE4NmMzNDAzMTk4N3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAgQcQ6Z6rVKXiucUJXsmMwI070eBtKvNNa+N43+WxwZqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggjn8rReLujGNo6jGAMoGIoogLhh6lvMWdbS/XEBpim2miY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggRvMNQ3Jvb70XKxk6Bf7vW7l6OEt5X9RSnu1nbr0ENxl0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJqelB2QF4bTtXHbTXQ28/FK3/KTU99yS/o3F7gXcgIiUjrx+NWmjBPTl07lI4pbt0Epn9dagP6oo6gRy7mx95M=</c2pa:manifest></metadata></svg>
