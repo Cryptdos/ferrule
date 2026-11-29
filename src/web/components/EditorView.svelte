@@ -144,6 +144,13 @@
     }
   }
   $effect(() => () => sim?.stop());
+  // Leaving Simulate some other way (Check's Show goes to the item's own workbench, v0.6 E21) stops it too.
+  $effect(() => {
+    if (editor.mode !== "simulate" && sim) {
+      sim.stop();
+      sim = null;
+    }
+  });
   // Place parts… has nothing to place onto off a GA sheet: it closes when the sheet in view stops being one (A59).
   $effect(() => {
     if (open.place && !editor.page.ga) {

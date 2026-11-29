@@ -436,7 +436,7 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "timer", label: "Timer coil (timer relay)" },
   { key: "mcb", label: "Circuit breaker / MCB" },
   { key: "isolator", label: "Isolator / switch-disconnector" },
-  { key: "fuse", label: "Fuse / fuse carrier" },
+  { key: "fuse", label: "Fuse" },
   { key: "terminal", label: "Terminal" },
   { key: "fuseTerminal", label: "Fused terminal" },
   { key: "disconnectTerminal", label: "Disconnect terminal" },

@@ -9,7 +9,7 @@ import type { Editor } from "./editor.svelte";
 
 export function startPlacing(editor: Editor, item: PlantItem): boolean {
   if (!item.terminals.length) {
-    editor.flash(`${item.tag || "It"} has no pins yet: give it pins first`);
+    editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
     return false;
   }
   if (editor.mode !== "draft") editor.mode = "draft";

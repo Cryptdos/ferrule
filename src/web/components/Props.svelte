@@ -491,7 +491,7 @@
             </label>
           {/each}
         </div>
-        <p class="hint">Hidden terminals give the box a break line. The plant itself is edited in Design; its pins under Plant….</p>
+        <p class="hint">Hidden terminals give the box a break line. The plant itself is edited in Design; its terminals under Terminals….</p>
         {#if item.points?.length}
           <div class="sub">Points</div>
           {#each item.points as pt (pt.name)}

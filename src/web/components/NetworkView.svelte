@@ -65,7 +65,7 @@
           </div>
           <label>Port
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
-              title="The controller's (or a device's) serial port it's on: a group of pins marked as a serial port in Pins and points">
+              title="The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…">
               <option value="">Not set</option>
               {#each editor.project.plant.flatMap((it) => portGroups(it).map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
             </select>

@@ -396,7 +396,7 @@ export function controllerChecks(project: Project): Finding[] {
       const views = viewsOf(project, m.id);
       const tag = m.tag || `${m.prefix || "A"}?`;
       if (!views.length) out.push({ level: "warning", message: `Module ${tag} (${moduleTypeName(m.module)}) of ${name} isn't drawn on any sheet`, ids: [] });
-      if (!m.terminals.length) out.push({ level: "warning", message: `Module ${tag} (${moduleTypeName(m.module)}) has no pins: Generate… or Pins and points…`, ids: views.map((v) => v.el.id) });
+      if (!m.terminals.length) out.push({ level: "warning", message: `Module ${tag} (${moduleTypeName(m.module)}) has no terminals: Generate… or Terminals…`, ids: views.map((v) => v.el.id) });
     }
   }
   return out;
@@ -664,7 +664,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?
     const port = portName(project, n);
     for (const d of devicesOn(project, n.id))
       if (!ch.devices.includes(d))
-        out.push({ level: "warning", message: `${tagOf(d)} is on ${n.name} in Design, but the wiring from ${port} doesn't reach it (at a pin of a serial port)`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
+        out.push({ level: "warning", message: `${tagOf(d)} is on ${n.name} in Design, but the wiring from ${port} doesn't reach it (at a terminal of a serial port)`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
     for (const d of ch.devices)
       if (d.network !== n.id)
         out.push({ level: "warning", message: `${tagOf(d)} is wired on ${n.name} from ${port}, but isn't on it in Design`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });

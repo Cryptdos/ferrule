@@ -323,7 +323,7 @@ describe("8b2: controller map, schedules, GA, library models, checks", () => {
     const msgs = checkProject(p).map((f) => `${f.level}: ${f.message}`);
     expect(msgs).toContain("error: Controller A1-5 AHU-1 outstation: slots 1 and 2 are both at bus address 1");
     expect(msgs.some((m) => m.startsWith("warning: Module A? (Host) of A1-5 AHU-1 outstation isn't drawn"))).toBe(true);
-    expect(msgs.some((m) => m.startsWith("warning: Module A? (Host) has no pins"))).toBe(true);
+    expect(msgs.some((m) => m.startsWith("warning: Module A? (Host) has no terminals"))).toBe(true);
     void host2;
     const empty = addController(p, "Spare outstation");
     expect(checkProject(p).some((f) => f.message === `Controller ${controllerTag(p, empty)} Spare outstation has no modules yet`)).toBe(true);
