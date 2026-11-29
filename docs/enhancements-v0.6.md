@@ -151,7 +151,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A horizontal double under a row of parts 3 apart, wired straight down.
   - An earth symbol drawn off each end point.
 
-- [ ] **E3. Wire colours by function goes.** *Tweak. DR-23, DR-24, DR-28, DR-48, DR-53, PR-5. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 2.*
+- [x] **E3. Wire colours by function goes.** *Built: PR 154.* *Tweak. DR-23, DR-24, DR-28, DR-48, DR-53, PR-5. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 2.*
 
   **What's wrong.**
 
@@ -179,7 +179,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - `function` on a conductor and on a distribution, and the `function` setting in `barParams()`.
   - `DistributionDialog.svelte`, and the wire tools in `src/server/mcp-tools.ts` that list and set a function.
 
-- [ ] **E4. A wire's colour is held by each leg, and taken from what it's connected to.** *Tweak and Fix. DR-19, DR-25, DR-27, DR-33, DR-45, DR-48. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` items 2 and 3. Goes with E3.*
+- [x] **E4. A wire's colour is held by each leg, and taken from what it's connected to.** *Built: PR 154.* *Tweak and Fix. DR-19, DR-25, DR-27, DR-33, DR-45, DR-48. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` items 2 and 3. Goes with E3.*
 
   **What's wrong.**
 
