@@ -13,7 +13,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -413,8 +413,15 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
       if (!isObj(v)) continue;
       const id = strOr(v.id);
       const group = strOr(v.group);
-      if (id || group || v.common === true)
-        m[k] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && v.port === true ? { port: true as const } : {}), ...(v.common === true ? { common: true as const } : {}) };
+      const shownAs = PORT_KINDS.find((x) => x.value === v.shownAs)?.value;
+      if (id || group || v.common === true || shownAs)
+        m[k] = {
+          ...(id ? { id } : {}),
+          ...(group ? { group } : {}),
+          ...(group && v.port === true ? { port: true as const } : {}),
+          ...(v.common === true ? { common: true as const } : {}),
+          ...(shownAs ? { shownAs } : {}),
+        };
     }
     if (Object.keys(m).length) out.pins = m;
   }
@@ -635,6 +642,7 @@ function parseConductors(v: unknown): Project["conductors"] {
       id: c.id as string,
       number: strOr(c.number),
       ...(c.locked === true ? { locked: true } : {}),
+      ...(text(c.cable) ? { cable: text(c.cable) } : {}),
       terminals: arr(c.terminals).filter(
         (t): t is [string, string] => Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === "string"),
       ),

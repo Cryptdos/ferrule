@@ -4,7 +4,7 @@
    * table, as the network sheet prints it. Networks at the side: name,
    * protocol and kind, and each one's devices in order (the row order).
    */
-  import { portGroups } from "../../core/ops";
+  import { ethernetGroups, portGroups } from "../../core/ops";
   import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, putOnNetwork, updateNetwork } from "../../core/network";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -66,9 +66,10 @@
           </div>
           <label>Port
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
-              title="The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…">
+              title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
               <option value="">Not set</option>
-              {#each editor.project.plant.flatMap((it) => portGroups(it).map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
+              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
+              {#each editor.project.plant.flatMap((it) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])].map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
             </select>
           </label>
           <div class="sub">Devices, in order {#if order.drawn}<span class="hint">(from the drawing)</span>{:else if net.kind === "bus"}<span class="hint">(along the bus)</span>{/if}</div>
@@ -103,7 +104,7 @@
               {#each candidates as c (c.id)}<option value={c.id}>{plantLabel(c)} {c.description}{c.connects ? "" : " (hardwired now)"}</option>{/each}
             </select>
           {/if}
-          <p class="hint">{#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's serial port and on.{:else}Order is the row order in the table: moving a device here moves its row.{/if} Addresses aren't kept.</p>
+          <p class="hint">{#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's {net.kind === "lan" ? "Ethernet or serial" : "serial"} port and on.{:else}Order is the row order in the table: moving a device here moves its row.{/if} Addresses aren't kept.</p>
           <button class="danger" onclick={() => {
             if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id));
           }}>Delete network</button>

@@ -24,6 +24,7 @@ import {
   type PlantItem,
   type IoPoint,
   type PinInfo,
+  type PortKind,
   type PinRole,
   POINT_ROLES,
   type Expectation,
@@ -862,6 +863,15 @@ export function setConductorNumber(project: Project, conductorId: string, number
   else delete c.locked;
 }
 
+/** A wire's cable (v0.6 E48), free text: Cat6, USB, 2-pair screened. Empty clears it. */
+export function setConductorCable(project: Project, conductorId: string, cable: string): void {
+  const c = project.conductors.find((x) => x.id === conductorId);
+  if (!c) throw new OpError(`No conductor "${conductorId}"`);
+  const v = cable.trim();
+  if (v) c.cable = v;
+  else delete c.cable;
+}
+
 /**
  * Set the colour of legs (v0.6 E4): a leg is one drawn wire, and holds its
  * own. With `connected`, the legs connected to them that had the colour they
@@ -941,6 +951,11 @@ export function plantPinsParam(item: PlantItem, project?: Project): string {
       const row = [t, printedPin(t, point), info?.id ?? "", info?.group || point];
       // A module also prints each point's job label along its wire: [.., point, label].
       if (item.module) row.push(point, labelOf.get(point) ?? "");
+      // A port (v0.6 E48): what it's shown as, after the module's two.
+      if (info?.shownAs) {
+        while (row.length < 6) row.push("");
+        row.push(info.shownAs);
+      }
       return row;
     }),
   );
@@ -969,8 +984,14 @@ function cleanPins(pins: Record<string, PinInfo> | undefined, terminals: string[
     if (!p) continue;
     const id = p.id?.trim();
     const group = p.group?.trim();
-    if (id || group || p.common)
-      out[t] = { ...(id ? { id } : {}), ...(group ? { group } : {}), ...(group && p.port ? { port: true as const } : {}), ...(p.common ? { common: true as const } : {}) };
+    if (id || group || p.common || p.shownAs)
+      out[t] = {
+        ...(id ? { id } : {}),
+        ...(group ? { group } : {}),
+        ...(group && p.port ? { port: true as const } : {}),
+        ...(p.common ? { common: true as const } : {}),
+        ...(p.shownAs ? { shownAs: p.shownAs } : {}),
+      };
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -978,6 +999,11 @@ function cleanPins(pins: Record<string, PinInfo> | undefined, terminals: string[
 /** A plant item's or module's groups of pins that are serial ports (v0.4.x M7). */
 export function portGroups(item: PlantItem): string[] {
   return [...new Set(Object.values(item.pins ?? {}).filter((p) => p.port && p.group).map((p) => p.group!))];
+}
+
+/** The groups of a device's pins that hold an Ethernet port (v0.6 E48): a LAN can be on one, as on a switch. */
+export function ethernetGroups(item: PlantItem): string[] {
+  return [...new Set(item.terminals.map((t) => item.pins?.[t]).filter((p) => p?.shownAs === "ethernet" && p.group).map((p) => p!.group!))];
 }
 
 /** Every group of pins (in pin order) on a plant item or module. */
@@ -1205,21 +1231,33 @@ export function updatePin(
   project: Project,
   plantId: string,
   pin: string,
-  patch: { number?: string; id?: string; group?: string; point?: string; common?: boolean },
+  patch: { number?: string; id?: string; group?: string; point?: string; common?: boolean; shownAs?: PortKind | null },
 ): void {
   const item = getPlant(project, plantId);
   if (!item.terminals.includes(pin)) throw new OpError(`No terminal ${pin}`);
   let key = pin;
+  // A port needs no number (v0.6 E48): one without is kept under its name, `~ETHERNET1`, printed without the `~`.
+  const port = patch.shownAs !== undefined ? patch.shownAs : item.pins?.[pin]?.shownAs;
+  const id = patch.id !== undefined ? patch.id.trim() : (item.pins?.[pin]?.id ?? "");
+  // One word, so the quick-entry line keeps it.
+  const portKey = `~${id.replace(/\s+/g, "") || "port"}`;
+  const rename = (to: string) => {
+    if (to === key) return;
+    renamePin(project, item, key, to);
+    key = to;
+  };
   if (patch.number !== undefined) {
     const n = patch.number.trim();
-    if (!n) throw new OpError("A terminal needs a number");
-    if (n !== pin) {
+    if (!n && !port) throw new OpError("A terminal needs a number");
+    if (n && n !== pin) {
       if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
-      renamePin(project, item, pin, n);
-      key = n;
-    }
+      rename(n);
+    } else if (!n && !isUnnumbered(pin)) rename(freePinKey(item, portKey));
   }
-  if (patch.id !== undefined || patch.group !== undefined || patch.common !== undefined) {
+  // An unnumbered port keeps its name as its key; made a terminal again, it takes the next number.
+  if (isUnnumbered(key) && !port) rename(nextPinNumber(item));
+  else if (isUnnumbered(key) && patch.id !== undefined && key !== portKey) rename(freePinKey(item, portKey, key));
+  if (patch.id !== undefined || patch.group !== undefined || patch.common !== undefined || patch.shownAs !== undefined) {
     const pins = { ...(item.pins ?? {}) };
     const cur = { ...(pins[key] ?? {}) };
     if (patch.id !== undefined) cur.id = patch.id;
@@ -1227,6 +1265,8 @@ export function updatePin(
     // A plant common (v0.6 E14): the return of the device's points with none of their own.
     if (patch.common === true) cur.common = true;
     else if (patch.common === false) delete cur.common;
+    if (patch.shownAs) cur.shownAs = patch.shownAs;
+    else if (patch.shownAs === null) delete cur.shownAs;
     pins[key] = cur;
     item.pins = pins;
   }
@@ -1264,6 +1304,15 @@ export function deletePin(project: Project, plantId: string, pin: string): void 
 }
 
 /** The next terminal number (A67): one more than the highest number it has, or 1. */
+/** A port's key with no number (v0.6 E48): its name after a `~`. */
+export const isUnnumbered = (pin: string) => pin.startsWith("~");
+/** A key not yet used on the item: the base, else with -2, -3… after it. */
+function freePinKey(item: PlantItem, base: string, mine?: string): string {
+  const taken = (k: string) => k !== mine && item.terminals.includes(k);
+  if (!taken(base)) return base;
+  for (let i = 2; ; i++) if (!taken(`${base}-${i}`)) return `${base}-${i}`;
+}
+
 export function nextPinNumber(item: PlantItem): string {
   const nums = item.terminals.map((t) => Number(t)).filter((n) => Number.isInteger(n));
   return String(nums.length ? Math.max(...nums) + 1 : item.terminals.length + 1);

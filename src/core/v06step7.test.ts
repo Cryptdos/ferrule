@@ -1,9 +1,15 @@
 /** v0.6 step 7: Check and schedules (design-v0.6.md §4). */
 import { describe, expect, test } from "bun:test";
-import { FORMAT_VERSION, newProject, type Project } from "./model";
-import { addElement, addPage, addPlant, addProjectDevice, addSupply, connect, conductorsOf, pairLinkEnds, placePlantView, setBoundary, updateDistribution, updateProjectDevice } from "./ops";
+import { FORMAT_VERSION, newProject, portsMate, type Project } from "./model";
+import { addElement, addPage, addPlant, addProjectDevice, addSupply, connect, conductorsOf, ethernetGroups, pairLinkEnds, placePlantView, setBoundary, setConductorCable, updateDistribution, updatePin, updateProjectDevice } from "./ops";
+import { addNetwork, networkChain, networkData, updateNetwork } from "./network";
+import { parseProject } from "./validate";
+import { formatQuickEntry, printedPin } from "./points";
+import { localGeometry, portPrims } from "./symbols";
+import { elementTexts } from "./tags";
+import { legLabels, wireTexts } from "./wires";
 import { renumber } from "./renumber";
-import { cableCsvRows, cableSchedule, plantPointsSchedule, pointsSchedule } from "./schedules";
+import { cableCsvRows, cableSchedule, namedCables, plantPointsSchedule, pointsSchedule } from "./schedules";
 import { checkProject } from "./checks";
 import { compile } from "./sim";
 import { loadText, supplyLoads } from "./supplyload";
@@ -235,5 +241,132 @@ describe("v0.6 step 7: E43 field cables, E44 plant points, E45 the points tab", 
   test("the points schedule is unchanged, for the Points tab", () => {
     const { p } = fanCoil();
     expect(pointsSchedule(p).some((r) => r.tag === "SF1" && r.point === "Speed")).toBe(true);
+  });
+});
+
+/**
+ * A compact controller with KNX terminals, two Ethernet ports among them and a
+ * USB service port (v0.6 E48): wired to a switch, and on to the next
+ * controller by a link end.
+ */
+function ports() {
+  const p = newProject("t");
+  const pg = p.pages[0]!.id;
+  const pg2 = addPage(p, "Next").id;
+  const a1 = addPlant(p, "A1", "Compact controller", ["11", "12", "E1", "E2", "31", "SV"]);
+  for (const [t, id, group] of [["11", "+", "KNX"], ["12", "-", "KNX"], ["E1", "ETHERNET 1", "LAN"], ["E2", "ETHERNET 2", "LAN"], ["31", "D1", "IN"], ["SV", "USB SERVICE", "SERVICE"]] as const) updatePin(p, a1.id, t, { id, group });
+  updatePin(p, a1.id, "E1", { shownAs: "ethernet", number: "" });
+  updatePin(p, a1.id, "E2", { shownAs: "ethernet", number: "" });
+  updatePin(p, a1.id, "SV", { shownAs: "usb-b", number: "" });
+  const sw = addPlant(p, "U2", "Network switch", ["P1", "P2", "P3", "P4"]);
+  for (const t of ["P1", "P2", "P3", "P4"]) updatePin(p, sw.id, t, { group: "LAN", shownAs: "ethernet" });
+  const a2 = addPlant(p, "A2", "Compact controller", ["E1"]);
+  updatePin(p, a2.id, "E1", { id: "ETHERNET 1", group: "LAN", shownAs: "ethernet" });
+  const v1 = placePlantView(p, pg, a1.id, [20, 60]);
+  const vs = placePlantView(p, pg, sw.id, [20, 20]);
+  const v2 = placePlantView(p, pg2, a2.id, [20, 60]);
+  return { p, pg, pg2, a1, sw, a2, v1, vs, v2 };
+}
+
+describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () => {
+  test("a port needs no number: kept under its name, printed without the ~; a terminal still needs one", () => {
+    const { p, a1 } = ports();
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(27);
+    expect(a1.terminals).toEqual(["11", "12", "~ETHERNET1", "~ETHERNET2", "31", "~USBSERVICE"]);
+    expect(printedPin("~ETHERNET1")).toBe("ETHERNET1");
+    // The quick-entry line keeps it, ~ and all.
+    expect(formatQuickEntry(a1)).toBe("11 12 ~ETHERNET1 ~ETHERNET2 31 ~USBSERVICE");
+    expect(() => updatePin(p, a1.id, "31", { number: "" })).toThrow(/needs a number/);
+    // Given a number, it keeps it; made a terminal again with none, it takes the next.
+    updatePin(p, a1.id, "~USBSERVICE", { number: "40" });
+    expect(a1.terminals).toContain("40");
+    updatePin(p, a1.id, "~ETHERNET2", { shownAs: null });
+    expect(a1.terminals).toContain("41");
+    expect(a1.pins?.["41"]?.shownAs).toBeUndefined();
+    // Kept in the file.
+    const back = parseProject(JSON.parse(JSON.stringify(p)));
+    expect(back.plant.find((x) => x.tag === "A1")!.pins?.["~ETHERNET1"]).toEqual({ id: "ETHERNET 1", group: "LAN", shownAs: "ethernet" });
+  });
+
+  test("the port's symbol takes the box and number, in the terminal's own place: the view's layout doesn't change", () => {
+    const { p, a1, v1 } = ports();
+    const before = localGeometry(v1, elementTexts(v1, p));
+    const boxes = (g: typeof before) => g.prims.filter((x) => x.t === "text" && x.role === "term").map((x) => (x as { text: string }).text);
+    expect(boxes(before)).toEqual(["11", "12", "31"]);
+    expect(before.terminals.map((t) => t.name)).toEqual(a1.terminals);
+    // Shown as a terminal again, every one has its box: the places are the same.
+    for (const t of a1.terminals.filter((x) => a1.pins?.[x]?.shownAs)) updatePin(p, a1.id, t, { shownAs: null });
+    const after = localGeometry(v1, elementTexts(v1, p));
+    expect(after.terminals.map((t) => t.at)).toEqual(before.terminals.map((t) => t.at));
+    expect(portPrims("ethernet", [0, 0], "up").length).toBeGreaterThan(0);
+  });
+
+  test("Cat6 on both wires: printed beside the label, once a sheet; the cables list has both", () => {
+    const { p, pg, pg2, v1, vs, v2 } = ports();
+    connect(p, pg, [v1.id, "~ETHERNET1"], [vs.id, "P1"]);
+    const la = addElement(p, pg, "link", [60, 10]);
+    const lb = addElement(p, pg2, "link", [20, 30]);
+    pairLinkEnds(p, la.id, lb.id);
+    connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "E1"]);
+    renumber(p);
+    const page = p.pages[0]!;
+    for (const s of page.segments) setConductorCable(p, s.conductor, "Cat6");
+    const labels = legLabels(p, page);
+    expect([...labels.values()].filter((l) => l.cable === "Cat6")).toHaveLength(2);
+    expect(wireTexts([[0, 0], [20, 0]], { number: "1-21", cable: "Cat6" }).map((t) => t.role)).toEqual(["number", "cable"]);
+    const named = namedCables(p);
+    // The far end through the link end: A2's port on the next sheet, by its name.
+    expect(named.map((c) => `${c.cable}: ${c.cores.map((k) => `${k.from} → ${k.to}`).join("; ")}`)).toEqual(["Cat6: A1:ETHERNET 1 (1-11) → U2:P1 (1-11)", "Cat6: U2:P2 (1-11) → A2:ETHERNET 1 (2-11)"]);
+    // The cable is the whole wire's: renumbering and redrawing keep it.
+    renumber(p);
+    expect(p.conductors.filter((c) => c.cable === "Cat6")).toHaveLength(2);
+  });
+
+  test("a cable screen's Cable: a cable of the cores it crosses", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const a = addElement(p, pg, "terminal", [20, 20]);
+    const b = addElement(p, pg, "terminal", [23, 20]);
+    const c = addElement(p, pg, "terminal", [20, 60]);
+    const d = addElement(p, pg, "terminal", [23, 60]);
+    connect(p, pg, [a.id, "2"], [c.id, "1"]);
+    connect(p, pg, [b.id, "2"], [d.id, "1"]);
+    addElement(p, pg, "screen", [20, 40], { params: { span: 3, cable: "2-pair screened" } });
+    const named = namedCables(p);
+    expect(named).toHaveLength(1);
+    expect(named[0]!.cable).toBe("2-pair screened");
+    expect(named[0]!.cores.map((k) => k.core)).toEqual(["1", "2"]);
+  });
+
+  test("ports that can't take one lead: a USB port wired to an Ethernet port warns; Ethernet to Ethernet doesn't", () => {
+    expect(portsMate("ethernet", "ethernet")).toBe(true);
+    expect(portsMate("usb-a", "usb-b")).toBe(true);
+    expect(portsMate("usb-a", "usb-a")).toBe(false);
+    expect(portsMate("usb-c", "usb-micro-b")).toBe(true);
+    expect(portsMate("usb-b", "ethernet")).toBe(false);
+    const { p, pg, v1, vs } = ports();
+    connect(p, pg, [v1.id, "~ETHERNET1"], [vs.id, "P1"]);
+    const msgs = () => checkProject(p).filter((f) => /no one lead/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
+    expect(msgs()).toEqual([]);
+    connect(p, pg, [v1.id, "~USBSERVICE"], [vs.id, "P3"]);
+    expect(msgs()).toEqual(["warning: Sheet 1: a wire joins A1:USB SERVICE, a USB-B port, to U2:P3, an Ethernet port: no one lead fits both"]);
+  });
+
+  test("Ethernet wires to a switch put a device on that LAN: the Network view reads them", () => {
+    const { p, pg, pg2, sw, v1, vs, v2 } = ports();
+    const lan = addNetwork(p, "lan", "BACnet/IP");
+    updateNetwork(p, lan.id, { port: { plant: sw.id, group: "LAN" } });
+    expect(ethernetGroups(sw)).toEqual(["LAN"]);
+    connect(p, pg, [v1.id, "~ETHERNET1"], [vs.id, "P1"]);
+    const la = addElement(p, pg, "link", [60, 10]);
+    const lb = addElement(p, pg2, "link", [20, 30]);
+    pairLinkEnds(p, la.id, lb.id);
+    connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "E1"]);
+    const chain = networkChain(p, lan);
+    expect(chain.drawn).toBe(true);
+    expect(chain.devices.map((d) => d.tag).sort()).toEqual(["A1", "A2"]);
+    expect(networkData(p).lans[0]!.devices.sort()).toEqual(["A1", "A2"]);
   });
 });

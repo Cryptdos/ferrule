@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, groupMarkers, ioSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
@@ -14,6 +14,8 @@
   const terms = $derived(terminalSchedule(editor.project));
   /** Field cables, one row a cable with its cores under it (v0.6 E43). */
   const cables = $derived(cableSchedule(editor.project));
+  /** Cables named on wires and screens (v0.6 E48): patch leads and bus cables, beside the field cables. */
+  const named = $derived(namedCables(editor.project));
   /** Design's points, by system (v0.6 E45): what *Export points schedule* downloaded straight away. */
   const points = $derived(pointsSchedule(editor.project));
   const markers = $derived(wireMarkers(editor.project));
@@ -38,7 +40,7 @@
 <Modal title="Schedules" {onclose} wide>
   <div class="tabs">
     <button class:active={tab === "terminals"} onclick={() => (tab = "terminals")}>Terminals ({terms.length})</button>
-    <button class:active={tab === "cables"} onclick={() => (tab = "cables")} title="One row a cable, field plant only, with its cores under it">Field cables ({cables.length})</button>
+    <button class:active={tab === "cables"} onclick={() => (tab = "cables")} title="Field cables, one row a cable with its cores under it, and the cables named on wires and screens">Cables ({cables.length + named.length})</button>
     <button class:active={tab === "markers"} onclick={() => (tab = "markers")} title="Wire and core markers, one per wire end, for a marker supplier">Markers ({markers.length})</button>
     <button class:active={tab === "points"} onclick={() => (tab = "points")} title="Design's points, by system, with their channel and how they're wired">Points ({points.length})</button>
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
@@ -178,6 +180,30 @@
         <tbody><tr><td colspan="4" class="hint">No field plant wired yet.</td></tr></tbody>
       {/each}
     </table>
+    <!-- Cables named on wires and screens (v0.6 E48): patch leads and bus cables. -->
+    {#if named.length}
+      <div class="tabs second">
+        <h3>Patch leads and bus cables</h3>
+        <span class="grow"></span>
+        <button onclick={() => download(`${base} named cables.csv`, toCsv(namedCableCsvRows(named), NAMED_CABLE_COLS))}>Download CSV</button>
+      </div>
+      <table class="cables">
+        <thead><tr><th>Cable</th><th>Sheet-col</th><th>Cores</th></tr></thead>
+        {#each named as c, i (i)}
+          <tbody>
+            <tr class="cable"><td>{c.cable}</td><td>{c.where}</td><td>{c.cores.length}</td></tr>
+            <tr class="sub"><td colspan="3">
+              <table>
+                <thead><tr><th>Core</th><th>From</th><th>To</th><th>Wire</th></tr></thead>
+                <tbody>
+                  {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.from}</td><td>{k.to}</td><td>{k.wire}</td></tr>{/each}
+                </tbody>
+              </table>
+            </td></tr>
+          </tbody>
+        {/each}
+      </table>
+    {/if}
   {/if}
 </Modal>
 
@@ -189,6 +215,14 @@
   }
   .grow {
     flex: 1;
+  }
+  .second {
+    margin-top: 14px;
+    align-items: center;
+  }
+  .second h3 {
+    margin: 0;
+    font-size: 14px;
   }
   .cables tr.cable td {
     font-weight: 600;

@@ -14,7 +14,7 @@ import type { Element, Page, ParamValue, Project, SupplySystem } from "../core/m
 import * as op from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
-import { billOfMaterials, cableSchedule, ioSchedule, plantPointsSchedule, terminalSchedule, pointsSchedule } from "../core/schedules";
+import { billOfMaterials, cableSchedule, namedCables, ioSchedule, plantPointsSchedule, terminalSchedule, pointsSchedule } from "../core/schedules";
 import { listSymbols, localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
@@ -658,7 +658,7 @@ export const TOOLS: Tool[] = [
           description:
             `Its signals (controller.md §3), replacing any it had: [{name, form, pins, roles?, follows?, join?, delay?, delayFor?}]. form, named from the plant's side with the controller channel it needs: ${FORMS_TEXT}. roles says what each of its pins does, {pin: role}, set by hand (nothing is guessed; a pin with no role does nothing in Simulate): ${ROLES_TEXT}. A point with no return pin returns on its device's plant common (pins {pin: {common: true}}). An output (contact, powered-out, analogue-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds; the delay holds back its coming on, or delayFor 'off' its going off, or 'both'. An analogue point is simulated as present or not. A supply out is wired to the blocks or rails it feeds, like anything else.`,
         },
-        pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it" },
+        pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it. shownAs ('ethernet', 'usb-a', 'usb-b', 'usb-micro-b', 'usb-c') draws the pin as that port's symbol in place of its box and number; its wires are ordinary wires" },
         info: { type: "string", description: "More lines under the box: model, rating, supply…" },
       },
       ["project"],
@@ -882,12 +882,13 @@ export const TOOLS: Tool[] = [
   {
     name: "label_wire",
     description:
-      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
+      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
     inputSchema: obj(
       {
         project,
         wire: { type: "string", description: "Wire (segment) id from get_page" },
         number: { type: "string" },
+        cable: { type: "string", description: "The cable the whole wire is in: Cat6, USB, 2-pair screened" },
         colour: { type: "string" },
         connected: { type: "boolean", description: "Change the connected wires that had this wire's colour too" },
       },
@@ -898,10 +899,11 @@ export const TOOLS: Tool[] = [
         const seg = p.pages.flatMap((pg) => pg.segments).find((x) => x.id === a.wire);
         if (!seg) throw new ArgError(`No wire "${String(a.wire)}"`);
         if (typeof a.number === "string") op.setConductorNumber(p, seg.conductor, a.number, true);
+        if (typeof a.cable === "string") op.setConductorCable(p, seg.conductor, a.cable);
         const page = p.pages.find((pg) => pg.segments.includes(seg))!;
         const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour, { connected: a.connected === true }) : [];
         const c = p.conductors.find((x) => x.id === seg.conductor)!;
-        return { conductor: c.id, number: c.number, colour: seg.colour, recoloured: changed.length };
+        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), colour: seg.colour, recoloured: changed.length };
       }),
   },
   {
@@ -1025,13 +1027,13 @@ export const TOOLS: Tool[] = [
   {
     name: "schedules",
     description:
-      "Schedules generated from the drawing: terminals, cables (field cables: one per cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
+      "Schedules generated from the drawing: terminals, cables (field: one per field cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire; named: every wire and cable screen given a Cable, with its cores: from, to, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
     inputSchema: obj({ project, kind: { type: "string", enum: ["terminals", "cables", "io", "plant", "bom", "points"] } }, ["project", "kind"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));
       switch (a.kind) {
         case "cables":
-          return cableSchedule(p);
+          return { field: cableSchedule(p), named: namedCables(p) };
         case "io":
           return ioSchedule(p);
         case "plant":

@@ -43,6 +43,8 @@ export const formLabel = (f: PointForm) => POINT_FORMS.find((x) => x.value === f
 
 /** A pin number as printed: without the point it was told apart by (R2.C → C). */
 export function printedPin(pin: string, point?: string): string {
+  // A port with no number (v0.6 E48) is kept under its name: `~ETHERNET1` prints ETHERNET1.
+  if (pin.startsWith("~")) return pin.slice(1);
   return point && pin.startsWith(`${point}.`) ? pin.slice(point.length + 1) : pin;
 }
 
@@ -162,8 +164,10 @@ export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points">):
   for (const t of item.terminals) {
     const name = pointOf.get(t) ?? "";
     const last = runs[runs.length - 1];
-    if (last && last.name === name) last.terms.push(printedPin(t, name));
-    else runs.push({ name, terms: [printedPin(t, name)] });
+    // A port with no number (v0.6 E48) keeps its `~`, so the line gives it back.
+    const shown = t.startsWith("~") ? t : printedPin(t, name);
+    if (last && last.name === name) last.terms.push(shown);
+    else runs.push({ name, terms: [shown] });
   }
   return runs.map((r) => (r.name ? `${r.name}: ${r.terms.join(" ")}` : r.terms.join(" "))).join(" | ");
 }

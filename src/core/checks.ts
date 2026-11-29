@@ -7,8 +7,9 @@ import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
-import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, signalPins, things } from "./points";
-import type { Element, IoPoint, Page, PlantItem, PointForm, Project } from "./model";
+import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
+import type { Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
+import { portLabel, portsMate } from "./model";
 import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
@@ -167,7 +168,7 @@ export function checkProject(project: Project): Finding[] {
   }
 
   if (unnumbered) out.push({ level: "info", message: `${unnumbered} items not numbered yet: press Renumber`, ids: [] });
-  out.push(...terminalNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project));
+  out.push(...terminalNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
   for (const d of allDetails(project))
     if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `Sheet ${d.page.number}: detail ${d.it.letter ?? "?"} isn't shown on a detail sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
@@ -440,6 +441,40 @@ export function supplyTagChecks(project: Project): Finding[] {
       // Info, not a warning: a local rail after a switch carries switched power, numbered by position as it should be.
       out.push({ level: "info", message: `Sheet ${page.number}: ${what} is on no supply, so its wires are numbered by position, not by a supply`, pageId: page.id, ids: [el.id] });
     }
+  }
+  return out;
+}
+
+/**
+ * Ports that can't take one lead (CK-62, v0.6 E48): a wire whose two ends
+ * (link ends and tees followed) are ports, Ethernet to USB or USB-A to USB-A.
+ */
+export function portChecks(project: Project): Finding[] {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const out: Finding[] = [];
+  for (const c of project.conductors) {
+    const ends = c.terminals.filter(([id]) => {
+      const e = els.get(id);
+      return e && e.symbol !== "junction" && e.symbol !== "link";
+    });
+    if (ends.length !== 2) continue;
+    const ports = ends.map(([id, t]) => {
+      const e = els.get(id)!;
+      const item = e.symbol === "plant-view" ? project.plant.find((p) => p.id === e.params.plant) : undefined;
+      const kind = item?.pins?.[t]?.shownAs;
+      return kind && item ? { kind, name: `${item.tag || `${item.prefix || "U"}?`}:${item.pins?.[t]?.id || printedPin(t)}` } : null;
+    });
+    const [a, b] = ports;
+    if (!a || !b || portsMate(a.kind, b.kind)) continue;
+    const page = project.pages.find((pg) => !pg.ga && pg.segments.some((s) => s.conductor === c.id));
+    // "an Ethernet port", "a USB-A port".
+    const an = (k: PortKind) => (k === "ethernet" ? "an" : "a");
+    out.push({
+      level: "warning",
+      message: `${page ? `Sheet ${page.number}: ` : ""}a wire joins ${a.name}, ${an(a.kind)} ${portLabel(a.kind)} port, to ${b.name}, ${an(b.kind)} ${portLabel(b.kind)} port: no one lead fits both`,
+      ...(page ? { pageId: page.id } : {}),
+      ids: page ? page.segments.filter((s) => s.conductor === c.id).map((s) => s.id) : [],
+    });
   }
   return out;
 }

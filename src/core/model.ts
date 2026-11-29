@@ -32,8 +32,9 @@ export const FORMAT = "ferrule";
  * 24: v0.6 step 5d, a point's signal is one of the lists, a channel's too.
  * 25: v0.6 step 6c, a follow's delay says what it holds back.
  * 26: v0.6 step 7a, a device's Takes and Gives say AC or DC, and may say neither yet.
+ * 27: v0.6 step 7c, a terminal can be shown as a port; a wire can be in a cable.
  */
-export const FORMAT_VERSION = 26;
+export const FORMAT_VERSION = 27;
 
 export type ParamValue = string | number | boolean;
 
@@ -114,6 +115,8 @@ export interface Conductor {
   number: string;
   /** Keep this number when renumbering. */
   locked?: boolean;
+  /** The cable it's in (v0.6 E48), free text: Cat6, USB, 2-pair screened. Printed beside its label; Schedules lists it. */
+  cable?: string;
   terminals: TerminalRef[];
 }
 
@@ -438,6 +441,28 @@ export interface PinInfo {
    * it, as one return.
    */
   common?: true;
+  /** Shown as a port's symbol in place of its box and number (v0.6 E48). Unset: a terminal. */
+  shownAs?: PortKind;
+}
+
+/** A port a terminal can be shown as (v0.6 E48). */
+export type PortKind = "ethernet" | "usb-a" | "usb-b" | "usb-micro-b" | "usb-c";
+export const PORT_KINDS: { value: PortKind; label: string }[] = [
+  { value: "ethernet", label: "Ethernet" },
+  { value: "usb-a", label: "USB-A" },
+  { value: "usb-b", label: "USB-B" },
+  { value: "usb-micro-b", label: "USB Micro-B" },
+  { value: "usb-c", label: "USB-C" },
+];
+export const portLabel = (k: PortKind) => PORT_KINDS.find((x) => x.value === k)?.label ?? k;
+/**
+ * Can two ports take one lead (v0.6 E48)? Ethernet only to Ethernet; USB-A to
+ * USB-B, Micro-B or C; USB-C to anything USB.
+ */
+export function portsMate(a: PortKind, b: PortKind): boolean {
+  if (a === "ethernet" || b === "ethernet") return a === b;
+  if (a === "usb-c" || b === "usb-c") return true;
+  return (a === "usb-a") !== (b === "usb-a");
 }
 
 /**

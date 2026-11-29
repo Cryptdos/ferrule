@@ -249,14 +249,16 @@ export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): b
  * conductor, on its longest run, not on every branch at a junction (15).
  * A wire set to show its number always does; one set not to never does.
  */
+/** A route's longest straight run. */
+function longestLeg(pts: Vec[]): number {
+  let m = 0;
+  for (let i = 0; i < pts.length - 1; i++) m = Math.max(m, Math.abs(pts[i]![0] - pts[i + 1]![0]) + Math.abs(pts[i]![1] - pts[i + 1]![1]));
+  return m;
+}
+
 export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Segment) => Vec[]): Set<string> {
   const out = new Set<string>();
   const best = new Map<string, { id: string; len: number }>();
-  const longestLeg = (pts: Vec[]) => {
-    let m = 0;
-    for (let i = 0; i < pts.length - 1; i++) m = Math.max(m, Math.abs(pts[i]![0] - pts[i + 1]![0]) + Math.abs(pts[i]![1] - pts[i + 1]![1]));
-    return m;
-  };
   for (const seg of page.segments) {
     if (seg.showNumber === true) out.add(seg.id);
     if (seg.showNumber !== undefined || !numberByDefault(page, seg, earth)) continue;
@@ -276,8 +278,8 @@ export interface WireText {
   /** Reads up the page, beside a vertical leg. */
   vertical: boolean;
   anchor: "start" | "middle" | "end";
-  role: "number" | "colour";
-  /** The number is at the tag size (2.5 mm, v0.3 §2); the colour at the detail size. */
+  role: "number" | "colour" | "cable";
+  /** The number is at the tag size (2.5 mm, v0.3 §2); the colour and cable at the detail size. */
   size: "tag" | "detail";
 }
 
@@ -305,6 +307,8 @@ export function wireTexts(
   info: {
     number?: string;
     colour?: string;
+    /** The cable it's in (v0.6 E48), after the colour. */
+    cable?: string;
     /** Ends on a busbar: text too long for a short wire runs away from the bar instead of across it. */
     railFrom?: boolean;
     railTo?: boolean;
@@ -316,6 +320,7 @@ export function wireTexts(
   const parts: { text: string; role: WireText["role"] }[] = [];
   if (info.number) parts.push({ text: info.number, role: "number" });
   if (info.colour) parts.push({ text: info.colour, role: "colour" });
+  if (info.cable) parts.push({ text: info.cable, role: "cable" });
   if (!parts.length) return [];
   if (info.labelAt !== undefined) {
     const { at, leg } = pointAlong(points, info.labelAt);
@@ -347,10 +352,11 @@ const labelLength = (parts: { text: string; role: WireText["role"] }[]) =>
   parts.reduce((s, p) => s + textLen(p.text, p.role), 0) + TEXT_GAP * (parts.length - 1);
 
 /** Does a label fit its wire: no longer than the wire's longest run? */
-export function labelFits(points: Vec[], label: { number?: string; colour?: string }): boolean {
+export function labelFits(points: Vec[], label: { number?: string; colour?: string; cable?: string }): boolean {
   const parts: { text: string; role: WireText["role"] }[] = [];
   if (label.number) parts.push({ text: label.number, role: "number" });
   if (label.colour) parts.push({ text: label.colour, role: "colour" });
+  if (label.cable) parts.push({ text: label.cable, role: "cable" });
   if (!parts.length) return true;
   let longest = 0;
   for (let i = 0; i < points.length - 1; i++) longest = Math.max(longest, Math.abs(points[i]![0] - points[i + 1]![0]) + Math.abs(points[i]![1] - points[i + 1]![1]));
@@ -364,24 +370,34 @@ export function labelFits(points: Vec[], label: { number?: string; colour?: stri
  * leg's prints its own label, number and colour, so a green-yellow tee off a
  * white 0 V says what it is.
  */
-export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, { number?: string; colour?: string }> {
+export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, { number?: string; colour?: string; cable?: string }> {
   const numbered = numberedSegments(page, earthConductors(project), route);
   const number = new Map(project.conductors.map((c) => [c.id, c.number]));
   const labelColour = new Map<string, string>();
   for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
-  const out = new Map<string, { number?: string; colour?: string }>();
+  // A wire's cable (v0.6 E48) prints once a sheet, beside its label: on the leg its number is on, else its longest.
+  const cable = new Map(project.conductors.filter((c) => c.cable).map((c) => [c.id, c.cable!]));
+  const cableLeg = new Map<string, { id: string; len: number }>();
+  for (const s of page.segments) {
+    if (!cable.has(s.conductor)) continue;
+    const len = numbered.has(s.id) ? Infinity : longestLeg(route(s));
+    const b = cableLeg.get(s.conductor);
+    if (!b || len > b.len) cableLeg.set(s.conductor, { id: s.id, len });
+  }
+  const out = new Map<string, { number?: string; colour?: string; cable?: string }>();
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     const own = !numbered.has(s.id) && labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor) && s.showNumber !== false;
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
     const colour = s.showColour === false ? undefined : colourText(s.colour) || undefined;
-    out.set(s.id, { ...((numbered.has(s.id) || own) && n ? { number: n } : {}), ...(colour ? { colour } : {}) });
+    const cab = cableLeg.get(s.conductor)?.id === s.id ? cable.get(s.conductor) : undefined;
+    out.set(s.id, { ...((numbered.has(s.id) || own) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;
 }
 
 /** The label a wire prints by the usual rules: see `legLabels`. */
-export function wireLabelOf(project: Project, page: Page, seg: Segment): { number?: string; colour?: string } {
+export function wireLabelOf(project: Project, page: Page, seg: Segment): { number?: string; colour?: string; cable?: string } {
   if (!project.conductors.some((x) => x.id === seg.conductor)) return {};
   return legLabels(project, page).get(seg.id) ?? {};
 }
@@ -391,7 +407,7 @@ export function wireLabelOf(project: Project, page: Page, seg: Segment): { numbe
  * its own: the link end prints it (A27, design-wire-labels-and-links §6, 3).
  * Not once the label has been dragged along the wire by hand.
  */
-export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: { number?: string; colour?: string }): boolean {
+export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: { number?: string; colour?: string; cable?: string }): boolean {
   if (seg.labelAt !== undefined) return false;
   const atLink = [seg.from, seg.to].some((r) => findElement(page, r[0])?.symbol === "link");
   return atLink && !labelFits(points, label);
