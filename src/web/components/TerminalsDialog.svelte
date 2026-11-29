@@ -10,7 +10,7 @@
   import { formatQuickEntry, pointOfPin, printedPin } from "../../core/points";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
-  import { defaultPattern, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
+  import { defaultPattern, generateAdds, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
@@ -20,8 +20,10 @@
   /** The groups that can be a serial port: not a channel's (an input or output point of the same name). */
   const ports = $derived(item ? pinGroups(item).filter((g) => portGroups(item).includes(g) || !(item.points ?? []).some((q) => q.name === g && pointType(q.form))) : []);
   const pointOf = $derived(item ? pointOfPin(item) : new Map<string, string>());
-  /** Generate is on IO modules only: not plant, a host, a power supply or an adapter. */
-  const io = $derived(!!item?.module && moduleType(item.module.type).channels);
+  /** Generate is on IO modules and a host (v0.6 E24): not plant, a power supply or an adapter. */
+  const io = $derived(!!item?.module && moduleType(item.module.type).io);
+  /** On a host it adds a run of one kind of channel to the list; on an IO module it replaces the list. */
+  const adds = $derived(!!item?.module && generateAdds(item.module.type));
 
   const pin = (t: string, patch: Parameters<typeof updatePin>[3]) => item && editor.apply((p) => updatePin(p, item.id, t, patch));
 
@@ -50,6 +52,11 @@
     if (!item?.module || patternFor === item.id) return;
     patternFor = item.id;
     const m = item.module;
+    // A host starts from a run of digital inputs numbered on from what it has (v0.6 E24).
+    if (generateAdds(m.type)) {
+      pattern = { ...defaultPattern("di", 2), first: Number(nextPinNumber(item)) || 1 };
+      return;
+    }
     const p = defaultPattern(m.type, m.channels ?? 8);
     const first = item.points?.[0];
     if (first) {
@@ -68,7 +75,7 @@
     if (Number.isFinite(n) && item.terminals.length) p.first = n;
     pattern = p;
   });
-  const summary = $derived(pattern ? patternSummary(pattern) : "");
+  const summary = $derived(pattern ? patternSummary(pattern, adds) : "");
   /** One channel's terminal ids, each once, for their roles. */
   const patternIds: string[] = $derived.by(() => {
     const p = pattern as ModulePattern | null;
@@ -95,8 +102,13 @@
   function generate() {
     if (!item || !pattern) return;
     const g = { ...pattern };
-    if (wired() && !confirm(`${plantLabel(item)} has terminals wired on the drawing. Generate replaces its list: wires on terminals that go are removed. Go on?`)) return;
-    editor.apply((p) => generateModule(p, item.id, g));
+    if (!adds && wired() && !confirm(`${plantLabel(item)} has terminals wired on the drawing. Generate replaces its list: wires on terminals that go are removed. Go on?`)) return;
+    const id = item.id;
+    // A host's next run is numbered on from this one.
+    if (editor.apply((p) => generateModule(p, id, g)) && adds && pattern) {
+      const it = editor.project.plant.find((x) => x.id === id);
+      if (it) pattern.first = Number(nextPinNumber(it)) || pattern.first;
+    }
   }
 </script>
 
@@ -125,6 +137,15 @@
           <label title="The first channel's number: later than 1 where the maker numbers channels across the controller">Counting from <input type="number" min="0" bind:value={pattern.start} placeholder="1" /></label>
           <label title="The id of a terminal shared by several channels, e.g. a common ⊥">Shared terminal <input bind:value={pattern.shared} placeholder="e.g. C" /></label>
           <label title="How many channels share each shared terminal">serving <input type="number" min="1" bind:value={pattern.shareBy} placeholder="1" /> channels</label>
+          {#if adds}
+            <label title="A universal input takes a DI or an AI; a universal IO any of the four">Channels are
+              <select value={pattern.universal ?? ""} onchange={(e) => pattern && (pattern.universal = (e.currentTarget.value || undefined) as ModulePattern["universal"])}>
+                <option value="">As their form</option>
+                <option value="in">Universal inputs: DI or AI</option>
+                <option value="io">Universal IO: any</option>
+              </select>
+            </label>
+          {/if}
         </div>
         {#if patternIds.length && POINT_ROLES[pattern.form].length}
           <!-- A role for each terminal id of one channel, set by hand once and given to every channel (v0.6 E27). -->
@@ -140,7 +161,7 @@
             {/each}
           </div>
         {/if}
-        <div class="line"><span class="says">{summary}</span><button onclick={generate} title="Replaces the list below">Generate</button></div>
+        <div class="line"><span class="says">{summary}</span><button onclick={generate} title={adds ? "Adds these channels to the list below; run it again for each kind" : "Replaces the list below"}>Generate</button></div>
       </section>
     {/if}
     <table>

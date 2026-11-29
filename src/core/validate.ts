@@ -393,6 +393,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(p.goesTo === "relay" || p.goesTo === "panel" ? { goesTo: p.goesTo } : {}),
         ...(isObj(p.channel) && text(p.channel.module) && text(p.channel.point) ? { channel: { module: text(p.channel.module), point: text(p.channel.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
+        ...(p.universal === "in" || p.universal === "io" ? { universal: p.universal } : {}),
       };
       // What each pin does (v0.6 E27), as the form offers.
       if (isObj(p.roles)) {

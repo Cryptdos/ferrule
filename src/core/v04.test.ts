@@ -161,9 +161,9 @@ describe("type, Needs and allocation (§2, §4)", () => {
       { name: "Mains", form: "supply-in" },
     ]);
     const n = needsLine(p);
-    expect(n.needs).toEqual({ DI: 2, DO: 1, AI: 0, AO: 1, UIO: 0 });
-    expect(n.have).toEqual({ DI: 4, DO: 2, AI: 0, AO: 0, UIO: 2 });
-    expect(n.spare).toEqual({ DI: 2, DO: 1, AI: 0, AO: 0, UIO: 1 });
+    expect(n.needs).toEqual({ DI: 2, DO: 1, AI: 0, AO: 1, UI: 0, UIO: 0 });
+    expect(n.have).toEqual({ DI: 4, DO: 2, AI: 0, AO: 0, UI: 0, UIO: 2 });
+    expect(n.spare).toEqual({ DI: 2, DO: 1, AI: 0, AO: 0, UI: 0, UIO: 1 });
     // Before a controller exists, Needs alone answers how many modules.
     const q = newProject("u");
     pump(q, "P1", Array.from({ length: 3 }, (_, i) => ({ name: `F${i}`, form: "contact" as const })));
@@ -353,7 +353,7 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     const t = designTemplateOf(p, [f1.id, p1.id], "Pump, flow proved");
     expect(t.plant.map((x) => x.tag)).toEqual(["P1", "FS1"]);
     expect(t.plant.every((x) => !x.system && !x.module && (x.points ?? []).every((q) => !q.channel))).toBe(true);
-    expect(templateCounts(t).total).toEqual({ DI: 2, DO: 1, AI: 0, AO: 0, UIO: 0 });
+    expect(templateCounts(t).total).toEqual({ DI: 2, DO: 1, AI: 0, AO: 0, UI: 0, UIO: 0 });
     // Into another project: the first copy has the template's tags, the next steps on.
     const q = newProject("u");
     addSystem(q, "Secondary");

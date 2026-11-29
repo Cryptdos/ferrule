@@ -11,7 +11,7 @@
   let { editor }: { editor: Editor } = $props();
   const TYPES = ["DI", "DO", "AI", "AO"] as const;
   const n = $derived(needsLine(editor.project));
-  const hasChannels = $derived(TYPES.some((t) => n.have[t]) || n.have.UIO > 0);
+  const hasChannels = $derived(TYPES.some((t) => n.have[t]) || n.have.UI > 0 || n.have.UIO > 0);
   const comms = $derived(editor.project.plant.filter((p) => !p.module && (p.connects === "comms" || p.connects === "both")));
   const nets = $derived(new Set(comms.map((p) => p.network).filter(Boolean)).size);
 </script>
@@ -21,7 +21,7 @@
   <span>{TYPES.map((t) => `${t} ${n.needs[t]}`).join(" · ")}</span>
   {#if hasChannels}
     <span class="k">Have</span>
-    <span>{TYPES.map((t) => `${t} ${n.have[t]}`).join(" · ")}{n.have.UIO ? ` · UIO ${n.have.UIO}` : ""}</span>
+    <span>{TYPES.map((t) => `${t} ${n.have[t]}`).join(" · ")}{n.have.UI ? ` · UI ${n.have.UI}` : ""}{n.have.UIO ? ` · UIO ${n.have.UIO}` : ""}</span>
     <span class="k">Spare</span>
     {#each TYPES as t (t)}
       {#if n.spare[t] < 0}
@@ -30,6 +30,7 @@
         <span class="pill">{t} {n.spare[t]}</span>
       {/if}
     {/each}
+    {#if n.have.UI}<span class="pill" title="Universal inputs left after covering a shortfall of DI or AI">UI {n.spare.UI}</span>{/if}
     {#if n.have.UIO}<span class="pill" title="Universal channels left after covering any shortfall">UIO {n.spare.UIO}</span>{/if}
   {:else}
     <span class="hint">No controller yet: these are the channels the panel needs.</span>

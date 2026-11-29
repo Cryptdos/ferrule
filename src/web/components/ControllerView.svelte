@@ -6,7 +6,7 @@
    * there (or pick the channel in the table); nothing is allocated for you,
    * and a channel only takes a point of a type it serves.
    */
-  import { allocate, channelTypes, noChannelReason, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
+  import { allocate, channelKind, channelTypes, noChannelReason, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
   import { addController, moveSlot } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
@@ -181,66 +181,62 @@
       <div class="mods">
         {#each mods as m (m.id)}
           {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
-          {#if !chans.length}
-            <!-- A module with no channels lists its points: a power input, a serial port. -->
-            <div class="mod">
-              <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{(m.points ?? []).length} point{(m.points ?? []).length === 1 ? "" : "s"}</span></div>
-              {#each m.points ?? [] as q (q.name)}
-                <div class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [m.id], point: q.name })} onkeydown={() => {}}>
-                  <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => printedPin(t, q.name)).join(" ")}` : ""}</span>
-                </div>
-              {:else}
-                <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Properties groups them.` : "No terminals yet: Terminals… in its Properties."}</p>
-              {/each}
-            </div>
-          {:else}
-            {@const used = chans.filter((q) => pointOnChannel(editor.project, { module: m.id, point: q.name })).length}
-            <div class="mod">
-              <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{used} of {chans.length} used</span></div>
-              {#each chans as ch (ch.name)}
-                {@const on = pointOnChannel(editor.project, { module: m.id, point: ch.name })}
-                {@const types = channelTypes(m, ch)}
-                {@const k = key(m.id, ch.name)}
-                <div
-                  class="ch"
-                  role="button"
-                  tabindex="-1"
-                  class:ok={dragging && canTake(m, ch.name)}
-                  class:no={dragging && !canTake(m, ch.name)}
-                  class:over={over === k}
-                  class:picked={(!!on && picked?.point === on.point) || (editor.designPick.plant[0] === m.id && editor.designPick.point === ch.name)}
-                  ondragover={(e) => {
-                    if (canTake(m, ch.name)) {
-                      e.preventDefault();
-                      over = k;
-                    }
-                  }}
-                  ondragleave={() => over === k && (over = null)}
-                  ondrop={(e) => {
+          <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
+          {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
+          {@const used = chans.filter((q) => pointOnChannel(editor.project, { module: m.id, point: q.name })).length}
+          <div class="mod">
+            <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{chans.length ? `${used} of ${chans.length} used` : `${others.length} point${others.length === 1 ? "" : "s"}`}</span></div>
+            {#each chans as ch (ch.name)}
+              {@const on = pointOnChannel(editor.project, { module: m.id, point: ch.name })}
+              {@const kind = channelKind(m, ch)}
+              {@const k = key(m.id, ch.name)}
+              <div
+                class="ch"
+                role="button"
+                tabindex="-1"
+                class:ok={dragging && canTake(m, ch.name)}
+                class:no={dragging && !canTake(m, ch.name)}
+                class:over={over === k}
+                class:picked={(!!on && picked?.point === on.point) || (editor.designPick.plant[0] === m.id && editor.designPick.point === ch.name)}
+                ondragover={(e) => {
+                  if (canTake(m, ch.name)) {
                     e.preventDefault();
-                    e.stopPropagation();
-                    drop(m, ch.name);
-                  }}
-                  onclick={() => (editor.designPick = { plant: [m.id], point: ch.name })}
-                  onkeydown={() => {}}
-                >
-                  <span class="cname">{ch.name}</span>
-                  <span class="badges">{#if types.length === 1}<TypeBadge type={types[0]!} />{:else}<span class="uio">UIO</span>{/if}</span>
-                  {#if on}
-                    <span
-                      class="on"
-                      role="listitem"
-                      draggable="true"
-                      ondragstart={(e) => startDrag(e, on.plant, on.point.name)}
-                      ondragend={() => ((dragging = null), (over = null))}
-                      title="Drag it to another channel, or back to Unallocated">{plantLabel(on.plant)} {on.point.name}</span>
-                  {:else}
-                    <span class="spare">{ch.label ? `spare · ${ch.label}` : "spare"}</span>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          {/if}
+                    over = k;
+                  }
+                }}
+                ondragleave={() => over === k && (over = null)}
+                ondrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  drop(m, ch.name);
+                }}
+                onclick={() => (editor.designPick = { plant: [m.id], point: ch.name })}
+                onkeydown={() => {}}
+              >
+                <span class="cname">{ch.name}</span>
+                <span class="badges">{#if kind === "UI" || kind === "UIO"}<span class="uio" title={kind === "UI" ? "A universal input: takes a DI or an AI" : "A universal channel: takes any of the four"}>{kind}</span>{:else if kind}<TypeBadge type={kind} />{/if}</span>
+                {#if on}
+                  <span
+                    class="on"
+                    role="listitem"
+                    draggable="true"
+                    ondragstart={(e) => startDrag(e, on.plant, on.point.name)}
+                    ondragend={() => ((dragging = null), (over = null))}
+                    title="Drag it to another channel, or back to Unallocated">{plantLabel(on.plant)} {on.point.name}</span>
+                {:else}
+                  <span class="spare">{ch.label ? `spare · ${ch.label}` : "spare"}</span>
+                {/if}
+              </div>
+            {/each}
+            {#each others as q (q.name)}
+              <div class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [m.id], point: q.name })} onkeydown={() => {}}>
+                <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => printedPin(t, q.name)).join(" ")}` : ""}</span>
+              </div>
+            {/each}
+            {#if !chans.length && !others.length}
+              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Properties groups them.` : "No terminals yet: Terminals… in its Properties."}</p>
+            {/if}
+          </div>
         {/each}
         {#if !mods.length}<p class="hint pad">No modules yet: add them in rail order with <strong>+ Module</strong>.</p>{/if}
       </div>

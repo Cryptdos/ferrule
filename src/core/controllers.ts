@@ -6,11 +6,11 @@
  */
 import type { Controller, IoPoint, ModuleInfo, ModuleType, PlantItem, Project } from "./model";
 import { clone, newId } from "./model";
-import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, setDevices, syncPlantViews, useLibraryDevice } from "./ops";
+import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, nextPinNumber, setDevices, syncPlantViews, useLibraryDevice } from "./ops";
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
 import type { GaItem } from "./model";
-import { moduleTypeName, defaultPattern, generatePins, moduleType, type ModulePattern } from "./modules";
+import { moduleTypeName, defaultPattern, generateAdds, generatePins, moduleType, type ModulePattern } from "./modules";
 import { cleanPoints } from "./points";
 import { tidyDesign } from "./design";
 
@@ -135,6 +135,7 @@ export function updateModule(
 export function generateModule(project: Project, plantId: string, pattern: ModulePattern): void {
   const item = getPlant(project, plantId);
   if (!item.module) throw new OpError(`${item.tag || "That"} isn't a controller's module`);
+  if (generateAdds(item.module.type)) return addChannels(project, item, pattern);
   const g = generatePins(pattern);
   const before = item.points ?? [];
   const points = g.points.map((p) => {
@@ -170,6 +171,40 @@ export function generateModule(project: Project, plantId: string, pattern: Modul
   // Points allocated to channels the module no longer has let them go.
   tidyDesign(project);
   syncPlantViews(project);
+}
+
+/**
+ * A host's channels (v0.6 E24): Generate adds a run of one kind of channel
+ * to its list, numbered on from the pattern's first terminal; nothing it
+ * has is changed. Terminal numbers and point names already used are refused.
+ */
+function addChannels(project: Project, item: PlantItem, pattern: ModulePattern): void {
+  const g = generatePins(pattern);
+  // A host is added with nothing (DE-47): a pattern that makes nothing adds nothing.
+  if (!g.terminals.length) return;
+  const taken = g.terminals.find((t) => item.terminals.includes(t));
+  if (taken) throw new OpError(`${item.tag || "It"} already has a terminal ${taken}: start the numbering at ${nextPinNumber(item)}`);
+  const named = g.points.find((p) => item.points?.some((q) => q.name === p.name));
+  if (named) throw new OpError(`${item.tag || "It"} already has a point ${named.name}: give these channels other names`);
+  item.terminals = [...item.terminals, ...g.terminals];
+  const pins = { ...(item.pins ?? {}), ...g.pins };
+  if (Object.keys(pins).length) item.pins = pins;
+  item.points = cleanPoints([...(item.points ?? []), ...g.points], item.terminals);
+  // Views that showed every terminal go on showing every terminal.
+  for (const page of project.pages) {
+    for (const el of page.elements) {
+      if (el.symbol !== "plant-view" || el.params.plant !== item.id) continue;
+      const shown = String(el.params.show ?? "").split(",").filter(Boolean);
+      if (shown.length && item.terminals.every((t) => shown.includes(t) || g.terminals.includes(t))) el.params.show = item.terminals.join(",");
+    }
+  }
+  // Linked commons follow the new terminals (v0.4.x M6).
+  if (item.module?.commons) {
+    const shared = sharedPins(item);
+    if (shared.length > 1) item.module.commons = [shared];
+  }
+  syncPlantViews(project);
+  tidyDesign(project);
 }
 
 /** Add a spare slot (Spare I/O) to a controller's rail. */
@@ -220,7 +255,7 @@ export function moduleTemplate(item: PlantItem): ModuleTemplate {
     terminals: [...item.terminals],
     ...(item.pins ? { pins: clone(item.pins) } : {}),
     // Roles go with the points (v0.6 E27): set by hand once, they're the model's.
-    ...(item.points?.length ? { points: item.points.map((p) => ({ name: p.name, form: p.form, pins: [...p.pins], ...(p.roles ? { roles: { ...p.roles } } : {}) })) } : {}),
+    ...(item.points?.length ? { points: item.points.map((p) => ({ name: p.name, form: p.form, pins: [...p.pins], ...(p.roles ? { roles: { ...p.roles } } : {}), ...(p.universal ? { universal: p.universal } : {}) })) } : {}),
   };
 }
 

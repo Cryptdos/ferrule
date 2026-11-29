@@ -179,3 +179,13 @@ Judgement calls made while building, each with its step and PR.
 - **E14: a module isn't told it has no plant common:** its channels return on its linked commons, as they did, so a one-terminal output on a module is measured as before.
 - **E14: the *Plant common* tick is a column of the Terminals window on plant,** not on a module, which has *Commons linked inside*.
 - **E14: a point with no Return shows its return under its terminals** (*Return: COM, the plant common*), as the picture does.
+
+### Step 5, second PR (PR 158): E24
+
+- **E24: *Channels are* (as their form, universal inputs, universal IO) is in Generate on a host only,** where the entry needs it; an IO module's channels are its type's, and a UIO module's all universal IO, as before. A channel's universal is set by the run that makes it, as its form is, and shown in its Properties (*Takes DI AI (a universal input)*).
+- **E24: a host's Generate starts from a run of two DI numbered on from its last terminal,** and after each run the next number moves on; it asks nothing about wired terminals, as it removes none.
+- **E24: a run that reuses a terminal number or a point name is refused,** saying the next free number, rather than renumbering or renaming for you.
+- **E24: a power or comms point on a UIO module is no longer a channel.** A UIO module took any point as universal, whatever its form; the entry's *a Comms point takes no channel* is read as true of every module.
+- **E24: the Needs line counts universal inputs as *UI*,** beside *UIO*: a UI covers a shortfall of DI before one of AI, and the UIO what's left, in order DI, DO, AI, AO.
+- **E24: Suggest goes by how many types a channel takes,** its own type first, then a universal input, then a universal channel, in rail order within each.
+- **E24: the file format moves to 23** for a channel's universal.

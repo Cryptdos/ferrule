@@ -55,7 +55,7 @@
     <span class="hint">{types.length ? "Channel" : "Point"} of {plantLabel(module)} · {moduleTypeName(module.module!)}</span>
   </div>
   {#if types.length}
-    <div class="line">Takes {#each types as t (t)}<TypeBadge type={t} />{/each}</div>
+    <div class="line">Takes {#each types as t (t)}<TypeBadge type={t} />{/each}{#if types.length === 2}<span class="hint">(a universal input)</span>{:else if types.length === 4}<span class="hint">(a universal channel)</span>{/if}</div>
     {#if on}
       <div class="line">
         <span>{plantLabel(on.plant)} {on.point.name}</span>

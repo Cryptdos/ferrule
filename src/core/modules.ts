@@ -18,17 +18,19 @@ export const MODULE_TYPES: {
   short: string;
   /** Heading over its channels on the drawing. */
   heading: string;
-  /** Has a channel count. */
+  /** Has a channel count: an IO module, written DI-8. */
   channels: boolean;
+  /** Can have channels (v0.6 E24): an IO module, and a host with IO of its own; not a power supply or an adapter. */
+  io: boolean;
 }[] = [
-  { value: "psu", label: "Power supply", short: "PSU", heading: "Power supply", channels: false },
-  { value: "host", label: "Host", short: "Host", heading: "Host", channels: false },
-  { value: "adapter", label: "Adapter", short: "Adapter", heading: "Adapter", channels: false },
-  { value: "di", label: "Digital inputs", short: "DI", heading: "Digital inputs", channels: true },
-  { value: "do", label: "Digital outputs", short: "DO", heading: "Digital outputs", channels: true },
-  { value: "uio", label: "Universal IO", short: "UIO", heading: "Universal IO", channels: true },
-  { value: "ai", label: "Analogue inputs", short: "AI", heading: "Analogue inputs", channels: true },
-  { value: "ao", label: "Analogue outputs", short: "AO", heading: "Analogue outputs", channels: true },
+  { value: "psu", label: "Power supply", short: "PSU", heading: "Power supply", channels: false, io: false },
+  { value: "host", label: "Host", short: "Host", heading: "Host", channels: false, io: true },
+  { value: "adapter", label: "Adapter", short: "Adapter", heading: "Adapter", channels: false, io: false },
+  { value: "di", label: "Digital inputs", short: "DI", heading: "Digital inputs", channels: true, io: true },
+  { value: "do", label: "Digital outputs", short: "DO", heading: "Digital outputs", channels: true, io: true },
+  { value: "uio", label: "Universal IO", short: "UIO", heading: "Universal IO", channels: true, io: true },
+  { value: "ai", label: "Analogue inputs", short: "AI", heading: "Analogue inputs", channels: true, io: true },
+  { value: "ao", label: "Analogue outputs", short: "AO", heading: "Analogue outputs", channels: true, io: true },
 ];
 
 export const moduleType = (t: ModuleType) => MODULE_TYPES.find((m) => m.value === t) ?? MODULE_TYPES[1]!;
@@ -69,7 +71,15 @@ export interface ModulePattern {
    * given to every channel it makes: "I C" as Input, Common. Unset: none.
    */
   roles?: Record<string, PinRole>;
+  /** Each channel is a universal input or a universal IO (v0.6 E24), on a host. */
+  universal?: "in" | "io";
 }
+
+/**
+ * Generate adds to a host's list, a run for each kind of channel it has
+ * (v0.6 E24), and replaces an IO module's.
+ */
+export const generateAdds = (type: ModuleType) => type === "host";
 
 /** What a type usually looks like, as a starting point: always edited to match the datasheet. */
 export function defaultPattern(type: ModuleType, channels = 8): ModulePattern {
@@ -125,7 +135,7 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       mine.push(num);
       if (p.roles?.[id]) roles[num] = p.roles[id]!;
     }
-    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}) });
+    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...(p.universal ? { universal: p.universal } : {}) });
   }
   // No channels (a power supply or host): one point of the ids, if any.
   if (!n && ids.length) {
@@ -144,9 +154,9 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
 }
 
 /** What a pattern will make, said before anything changes (A67): "Makes 16 channels and 4 shared terminals, numbered 1 to 36". */
-export function patternSummary(p: ModulePattern): string {
+export function patternSummary(p: ModulePattern, adds = false): string {
   const g = generatePins(p);
-  if (!g.terminals.length) return "Makes nothing: give it terminal ids";
+  if (!g.terminals.length) return `${adds ? "Adds" : "Makes"} nothing: give it terminal ids`;
   const count = new Map<string, number>();
   for (const pt of g.points) for (const t of pt.pins) count.set(t, (count.get(t) ?? 0) + 1);
   const shared = [...count.values()].filter((n) => n > 1).length;
@@ -154,7 +164,9 @@ export function patternSummary(p: ModulePattern): string {
   const span = nums.length === g.terminals.length ? `, numbered ${Math.min(...nums)} to ${Math.max(...nums)}` : "";
   const ch = Math.max(0, Math.floor(p.channels));
   const what = ch ? `${ch} channel${ch === 1 ? "" : "s"}` : `${g.terminals.length} terminal${g.terminals.length === 1 ? "" : "s"}`;
-  return `Makes ${what}${shared ? ` and ${shared} shared terminal${shared === 1 ? "" : "s"}` : ""}${span}`;
+  const kind = p.universal === "in" ? " universal input" : p.universal === "io" ? " universal IO" : "";
+  const named = kind && ch ? what.replace("channel", `${kind.trim()} channel`) : what;
+  return `${adds ? "Adds" : "Makes"} ${named}${shared ? ` and ${shared} shared terminal${shared === 1 ? "" : "s"}` : ""}${span}`;
 }
 
 // ---------------------------------------------------------------------------
