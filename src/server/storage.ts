@@ -40,6 +40,10 @@ export interface ProjectSummary {
   name: string;
   /** Its title block's title, once there is one. */
   title: string;
+  /** Its panel name and client, and its latest revision, for the project list (v0.6 E23). */
+  panelName?: string;
+  client?: string;
+  revision?: string;
   pages: number;
   modified: string;
   /** Where the file is. */
@@ -281,7 +285,20 @@ export class Storage {
       try {
         const p = await this.load(id);
         const st = await stat(file);
-        out.push({ id, name: stem(basename(file)), title: p.project.title, pages: p.pages.length, modified: st.mtime.toISOString(), path: file, where, ...(opened ? { opened } : {}) });
+        const rev = p.revisions.at(-1)?.rev ?? "";
+        out.push({
+          id,
+          name: stem(basename(file)),
+          title: p.project.title,
+          panelName: p.project.panelName,
+          client: p.project.client,
+          revision: rev,
+          pages: p.pages.length,
+          modified: st.mtime.toISOString(),
+          path: file,
+          where,
+          ...(opened ? { opened } : {}),
+        });
       } catch (e) {
         // A project this version can't open is listed with the reason, so it doesn't just vanish.
         if (e instanceof ProjectFormatError) {

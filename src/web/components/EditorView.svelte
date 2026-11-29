@@ -18,6 +18,8 @@
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
   import { settings } from "../settings.svelte";
+  import { checkBadge, countFindings } from "../checkcount";
+  import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
   import LibraryDialog from "./LibraryDialog.svelte";
   import GaProps from "./GaProps.svelte";
@@ -124,6 +126,10 @@
     if (editor.selection.length) editor.sheetSettings = false;
   });
   let sim: Simulator | null = $state(null);
+
+  /** Check's count on its button, and its hover (v0.6 E31). */
+  const checkCount = $derived(checkBadge(editor.findings));
+  const checkHover = $derived(countFindings(editor.findings));
 
   /** The bar shows the project's title, or its file's name until it has one (v0.6 E36). */
   const barTitle = $derived(editor.project.project.title || editor.fileName);
@@ -387,6 +393,17 @@
     // Windows don't block the drawing: keys work on it unless a window has the focus.
     if (isTyping(e.target) || inWindow(e.target)) return;
     const ctrl = e.ctrlKey || e.metaKey;
+    // Keys 1 to 6 pick a part from the workbench's list (v0.6 E20).
+    const n = /^[1-6]$/.test(e.key) && !ctrl && !e.altKey ? Number(e.key) : 0;
+    const keyBench = editor.mode === "draft" ? "draft" : editor.mode === "annotate" ? "annotate" : editor.mode === "ga" ? "layout" : null;
+    if (n && keyBench) {
+      const key = partKeys(keyBench, settings.partKeys)[n - 1];
+      if (key) {
+        e.preventDefault();
+        pickItem(editor, keyBench, key);
+      }
+      return;
+    }
     // Design: a table, not a sheet. Undo, redo and save; Esc lets go of what's picked.
     if (editor.mode === "design") {
       if (ctrl && e.key.toLowerCase() === "z") {
@@ -605,7 +622,7 @@
           <button class:active={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
           <button class:active={editor.designView === "todraw"} onclick={() => (editor.designView = "todraw")} title="What Design has that isn't on a sheet yet: place it from here">To draw</button>
         </div>
-        <LabelButton icon="check" label="Check" active={!!open.checks} onclick={() => toggle("checks")} title="Check the design and the drawing: points with no channel, plant not drawn, points not wired to their channel" />
+        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Export points schedule" onclick={exportPoints} title="Every point, by system, with its channel and how it's wired, as a CSV for a spreadsheet" />
         <span class="sep"></span>
         {#if editor.designView === "network"}
@@ -673,7 +690,7 @@
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
         <!-- The menus the workbenches share come first in their own group (D8): Check, Expectations…, Schedules. -->
-        <LabelButton icon="check" label="Check" active={!!open.checks} onclick={() => toggle("checks")} title="Check the drawing for problems" />
+        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: checked live in Simulate, and by Check logic" />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={() => toggle("schedules")} title="Terminal, cable and IO schedules" />
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
@@ -683,7 +700,7 @@
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
       {:else if editor.mode === "ga"}
         <span class="sep"></span>
-        <LabelButton icon="check" label="Check" active={!!open.checks} onclick={() => toggle("checks")} title="Check the drawing for problems, with how full each DIN rail is" />
+        <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={() => toggle("schedules")} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
       {/if}

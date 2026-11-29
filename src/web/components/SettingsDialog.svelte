@@ -1,6 +1,15 @@
 <script lang="ts">
   import { api, type Status } from "../api";
-  import { saveSettings, settings } from "../settings.svelte";
+  import { PAPERS, paperColour, saveSettings, settings } from "../settings.svelte";
+  import { benchList, KEY_BENCHES, PART_KEYS, partKeys, type KeyBench } from "../partkeys";
+
+  /** Set what a number key picks on a workbench (v0.6 E20); kept for this browser. */
+  function setKey(bench: KeyBench, i: number, key: string) {
+    const keys = [...partKeys(bench, settings.partKeys)];
+    keys[i] = key;
+    settings.partKeys = { ...settings.partKeys, [bench]: keys };
+    saveSettings();
+  }
   import Modal from "./Modal.svelte";
 
   /**
@@ -85,6 +94,38 @@
       <option value="icons">Icons (the name shows on hover)</option>
     </select>
   </label>
+  <label class="row">
+    Paper
+    <select bind:value={settings.paper} onchange={saveSettings} title="The sheet's colour on screen, in either interface; print and PDF stay white">
+      {#each PAPERS as p (p.value)}<option value={p.value}>{p.label}{p.value === "warm" ? " (the default)" : ""}</option>{/each}
+      <option value="custom">Custom</option>
+    </select>
+    {#if settings.paper === "custom"}
+      <input class="hex" placeholder="#e8e4da" bind:value={settings.paperCustom} oninput={saveSettings} title="A colour as #rrggbb" />
+    {/if}
+    <span class="swatch" style:background={paperColour(settings)}></span>
+  </label>
+
+  <h3>Part keys</h3>
+  <p class="note">Keys 1 to 6 pick a part or tool from the list of the workbench that's open, ready to place. Each shows its number beside it in the list.</p>
+  <table class="keys">
+    <thead><tr><th>Key</th>{#each KEY_BENCHES as b (b.bench)}<th>{b.name}</th>{/each}</tr></thead>
+    <tbody>
+      {#each Array.from({ length: PART_KEYS }, (_, i) => i) as i (i)}
+        <tr>
+          <td class="k">{i + 1}</td>
+          {#each KEY_BENCHES as b (b.bench)}
+            <td>
+              <select value={partKeys(b.bench, settings.partKeys)[i]} onchange={(e) => setKey(b.bench, i, e.currentTarget.value)}>
+                {#each benchList(b.bench) as it (it.key)}<option value={it.key}>{it.name}</option>{/each}
+              </select>
+            </td>
+          {/each}
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+  <button class="reset" onclick={() => ((settings.partKeys = {}), saveSettings())}>Back to the first six in each list</button>
 
   <h3>Status</h3>
   {#if stopped}
@@ -218,5 +259,45 @@
   .stopped {
     font-size: 13px;
     color: #a22;
+  }
+  .hex {
+    width: 90px;
+    font-family: monospace;
+  }
+  .swatch {
+    display: inline-block;
+    width: 22px;
+    height: 16px;
+    border: 1px solid #889;
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+  .keys {
+    border-collapse: collapse;
+    margin: 4px 0 6px;
+    font-size: 12px;
+  }
+  .keys th {
+    text-align: left;
+    font-weight: 600;
+    padding: 2px 6px;
+  }
+  .keys td {
+    padding: 2px 6px;
+  }
+  .keys td.k {
+    font-weight: 600;
+    text-align: center;
+  }
+  .keys select {
+    width: 160px;
+  }
+  .note {
+    font-size: 12px;
+    color: #667;
+    margin: 0 0 4px;
+  }
+  .reset {
+    font-size: 12px;
   }
 </style>

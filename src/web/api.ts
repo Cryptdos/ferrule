@@ -13,6 +13,10 @@ export interface ProjectSummary {
   /** Its file's name, as typed (v0.5 A17). */
   name: string;
   title: string;
+  /** Its panel name, client and latest revision (v0.6 E23). */
+  panelName?: string;
+  client?: string;
+  revision?: string;
   pages: number;
   modified: string;
   path: string;
@@ -92,6 +96,8 @@ export const api = {
   libraryLoad: (file: string) => call<Template>(`/api/library/${encodeURIComponent(file)}`),
   librarySave: (t: Template) => call<{ file: string }>("/api/library", { method: "POST", body: JSON.stringify(t) }),
   list: () => call<ProjectSummary[]>("/api/projects"),
+  /** A project with its first sheet only, for its picture on the project list (v0.6 E23). */
+  firstSheet: (id: string) => call<Project>(`/api/projects/${encodeURIComponent(id)}/first-sheet`),
   browse: (path?: string) => call<FolderListing>(`/api/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`),
   open: (path: string) => call<{ id: string }>("/api/projects/open", { method: "POST", body: JSON.stringify({ path }) }),
   saveAs: (id: string, path: string, overwrite = false) =>

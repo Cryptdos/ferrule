@@ -1,76 +1,36 @@
 <script lang="ts">
-  import { listSymbols } from "../../core/symbols";
   import type { Editor } from "../editor.svelte";
   import Icon from "./Icon.svelte";
-  import type { IconName } from "../icons";
   import SymbolIcon from "./SymbolIcon.svelte";
+  import { paletteItems, partKeys, pickItem, type PaletteItem } from "../partkeys";
+  import { settings } from "../settings.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
   let filter = $state("");
 
-  /** One entry in the list: a part to place, or (in Annotate) a drawing tool. */
-  interface Item {
-    key: string;
-    name: string;
-    group: string;
-    symbol?: string;
-    icon?: IconName;
-    params?: Record<string, string>;
-    tool?: "section" | "cloud" | "polygon";
-  }
-
-  /**
-   * Each workbench shows only its own parts: electrics in Draft; in Annotate,
-   * text, boxes and plates with the section, cloud, picture and logo (T2).
-   */
-  const all = $derived.by((): Item[] => {
-    const annotate = editor.mode === "annotate";
-    const parts: Item[] = listSymbols()
-      .filter((s) => s.palette && (s.bench ?? "draft") === (annotate ? "annotate" : "draft"))
-      .map((s): Item =>
-        // A polygon is drawn corner by corner with its own tool, not placed in one click.
-        s.id === "polygon"
-          ? { key: "tool:polygon", name: s.name, group: s.group, symbol: s.id, tool: "polygon" }
-          : { key: s.id, name: s.name, group: s.group, symbol: s.id, icon: s.id === "image" ? "picture" : undefined },
-      );
-    if (!annotate) return parts;
-    return [
-      { key: "tool:section", name: "Section", group: "Drawing", icon: "section", tool: "section" },
-      { key: "tool:cloud", name: "Revision cloud", group: "Drawing", icon: "cloud", tool: "cloud" },
-      ...parts,
-    ];
-  });
+  const bench = $derived(editor.mode === "annotate" ? "annotate" : "draft");
+  const all = $derived(paletteItems(bench));
   /** Shown by name first: the name says what a part is; the small picture is a reminder. */
   const groups = $derived.by(() => {
     const q = filter.trim().toLowerCase();
-    const out = new Map<string, Item[]>();
+    const out = new Map<string, PaletteItem[]>();
     for (const s of all) {
       if (q && !`${s.name} ${s.group} ${s.key}`.toLowerCase().includes(q)) continue;
       out.set(s.group, [...(out.get(s.group) ?? []), s]);
     }
     return [...out];
   });
+  /** The number key that picks each part (v0.6 E20), shown beside it. */
+  const keys = $derived(partKeys(bench, settings.partKeys));
 
-  function isActive(it: Item): boolean {
+  function isActive(it: PaletteItem): boolean {
     if (it.tool) return editor.tool === it.tool;
     return editor.tool === "place" && editor.placeSymbol === it.symbol;
   }
 
-  function pick(it: Item) {
-    if (isActive(it)) {
-      editor.tool = "select";
-      editor.placeSymbol = null;
-    } else if (it.tool) {
-      editor.tool = it.tool;
-      editor.placeSymbol = null;
-      if (it.tool === "polygon") editor.flash("Click each corner. Click the first corner again, double-click or press Enter to close it.");
-    } else {
-      editor.tool = "place";
-      editor.placeSymbol = it.symbol!;
-      // Start clean: nothing carried over from the last thing placed (e.g. a plant view).
-      editor.placeParams = { ...(it.params ?? {}) };
-    }
+  function pick(it: PaletteItem) {
+    pickItem(editor, bench, it.key, { toggle: true });
   }
 </script>
 
@@ -96,6 +56,7 @@
       <button class="sym" class:active={isActive(s)} title={s.tool ? `Draw: ${s.name}` : `Place: ${s.name}`} onclick={() => pick(s)}>
         <span class="icon">{#if s.icon}<Icon name={s.icon} size={16} />{:else}<SymbolIcon symbol={s.symbol!} size={18} />{/if}</span>
         <span class="name">{s.name}</span>
+        {#if keys.includes(s.key)}<span class="key" title="Press {keys.indexOf(s.key) + 1} to pick it">{keys.indexOf(s.key) + 1}</span>{/if}
       </button>
     {/each}
   {/each}
@@ -159,5 +120,16 @@
   .none {
     font-size: 12px;
     color: #778;
+  }
+  .key {
+    margin-left: auto;
+    min-width: 14px;
+    padding: 0 3px;
+    border: 1px solid #c4c9d0;
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 14px;
+    text-align: center;
+    color: #667;
   }
 </style>

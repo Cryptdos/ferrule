@@ -41,7 +41,7 @@
     linkFromSource,
     type WireEnd,
   } from "../../core/ops";
-  import { settings } from "../settings.svelte";
+  import { paperColour, settings } from "../settings.svelte";
   import { benchOf, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, type Geometry } from "../../core/symbols";
   import { isInputForm, parsePointRef, pointRef } from "../../core/points";
   import {
@@ -1662,7 +1662,7 @@
   }}
 />
 
-<div class="wrap">
+<div class="wrap" style:--paper={paperColour(settings)}>
 <svg
   bind:this={svg}
   class="canvas {cursorClass}"
@@ -1983,8 +1983,7 @@
     height: 100%;
   }
   .canvas {
-    /* On screen the sheet is a warm off-white (note 63); print and PDF stay white. */
-    --paper: #faf8f3;
+    /* On screen the sheet is the paper chosen in Settings (v0.6 E42; warm off-white to start, note 63) on .wrap, for the overview too; print and PDF stay white. */
     width: 100%;
     height: 100%;
     display: block;
