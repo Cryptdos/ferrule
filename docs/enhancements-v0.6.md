@@ -575,7 +575,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `PLANT_MARKS` in `src/core/model.ts`, and `markPrims()` and `markWidth()` in `src/core/symbols.ts`.
 
-- [ ] **E14. Plant commons: one terminal is the return for a device's signals.** *Missing and Fix. DR-67, SM-17, SM-18. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 8.*
+- [x] **E14. Plant commons: one terminal is the return for a device's signals.** *Built: PR 157.* *Missing and Fix. DR-67, SM-17, SM-18. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 8.*
 
   **What's wrong.**
 
@@ -684,7 +684,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - A compact controller drawn as one host: 2 DI, 4 universal inputs, 4 AO, 8 DO and a KNX comms point, with points allocated to each kind.
   - A universal input offered a plant's analogue output, and refused a plant's dry input.
 
-- [ ] **E25. A point's forms: their names, grouped, with the controller's side shown.** *Tweak. DE-20. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 7.*
+- [x] **E25. A point's forms: their names, grouped, with the controller's side shown.** *Built: PR 157.* *Tweak. DE-20. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` item 7.*
 
   **What's wrong.**
 
@@ -723,7 +723,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `POINT_FORMS` in `src/core/model.ts` holds the names and hints. The stored values (`contact`, `powered-out`, `supply-in`…) don't change, only what's shown. The list is a `<select>` in `DesignProps.svelte`; groups are `<optgroup>`s. The channel each needs is `pointType()` in `src/core/design.ts`. The spec's DE-20 table changes with it, and every place that names a form (Design's table, the points schedule, Claude's tools).
 
-- [ ] **E27. What each pin of a point does is set, in the point's Properties.** *Fix and Missing. DE-19, DE-20, SM-17, SM-18. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` items 8b to 8e.*
+- [x] **E27. What each pin of a point does is set, in the point's Properties.** *Built: PR 157.* *Fix and Missing. DE-19, DE-20, SM-17, SM-18. Build 0.5.28. Ruled 28 Nov 2026. From `qa.md` items 8b to 8e.*
 
   **What's wrong.**
 
