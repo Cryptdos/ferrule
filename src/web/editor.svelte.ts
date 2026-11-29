@@ -11,6 +11,7 @@ import { routesStale } from "../core/wires";
 import { markGaSeen, syncDetailFrames, syncGaStrips } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
+import { checkProject, type Finding } from "../core/checks";
 import { api, ConflictError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
@@ -20,6 +21,8 @@ export type SaveState = "saved" | "pending" | "saving" | "error";
 
 const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
+/** How long editing has to pause before Check is worked out again (v0.6 E31). */
+const CHECK_DELAY_MS = 700;
 
 export class Editor {
   project: Project = $state()!;
@@ -86,6 +89,7 @@ export class Editor {
         if (this.stopProving) break;
         const result = step.run();
         this.proofs = mergeProofs(this.proofs, { key: job.key, results: { [step.id]: result } });
+        this.scheduleCheck();
         this.proving = { done: this.proving!.done + 1, total: job.steps.length };
       }
     } finally {
@@ -175,6 +179,25 @@ export class Editor {
     }
     syncGaStrips(this.project);
     this.markSeen();
+    this.runCheck();
+  }
+
+  /**
+   * Check's findings (v0.6 E31), read by the Check button's count and by the
+   * Checks window. Worked out a moment after editing pauses, not on every
+   * change, so drawing on a large project doesn't slow down.
+   */
+  findings: Finding[] = $state([]);
+  private checkTimer: ReturnType<typeof setTimeout> | null = null;
+  scheduleCheck(): void {
+    if (this.checkTimer) clearTimeout(this.checkTimer);
+    this.checkTimer = setTimeout(() => {
+      this.checkTimer = null;
+      this.runCheck();
+    }, CHECK_DELAY_MS);
+  }
+  runCheck(): void {
+    this.findings = checkProject($state.snapshot(this.project) as Project, { proofs: $state.snapshot(this.proofs) as typeof this.proofs });
   }
 
   /**
@@ -427,6 +450,7 @@ export class Editor {
   }
 
   scheduleSave(): void {
+    this.scheduleCheck();
     this.saveState = "pending";
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => void this.saveNow(), SAVE_DELAY_MS);
@@ -493,6 +517,7 @@ export class Editor {
       const { project, version } = await api.load(this.project.id);
       this.project = project;
       this.version = version;
+      this.scheduleCheck();
       if (!project.pages.some((p) => p.id === this.pageId)) this.pageId = project.pages[0]!.id;
       const ids = new Set(this.page.elements.map((e) => e.id).concat(this.page.segments.map((s) => s.id)));
       this.selection = this.selection.filter((id) => ids.has(id));

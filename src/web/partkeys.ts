@@ -1,0 +1,124 @@
+/**
+ * Keys 1 to 6 pick a part (v0.6 E20): each workbench with a list (Draft,
+ * Annotate, Layout) has six, set in Settings and kept for this browser. They
+ * start as the first six in its list, top down. The lists themselves are
+ * here, in the order they're drawn, so the Browser, Settings and the keys
+ * read one place.
+ */
+import { listSymbols } from "../core/symbols";
+import type { GaItem } from "../core/model";
+import type { IconName } from "./icons";
+import type { Editor } from "./editor.svelte";
+import { sheetTakes } from "../core/ga";
+
+/** One entry in Draft's or Annotate's list: a part to place, or a drawing tool. */
+export interface PaletteItem {
+  key: string;
+  name: string;
+  group: string;
+  symbol?: string;
+  icon?: IconName;
+  params?: Record<string, string>;
+  tool?: "section" | "cloud" | "polygon";
+}
+
+/**
+ * Draft's or Annotate's list, in the order it's drawn: by group, each group
+ * where its first part comes. Each workbench shows only its own parts:
+ * electrics in Draft; in Annotate, text, boxes and plates with the section,
+ * cloud, picture and logo (T2).
+ */
+export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
+  const parts: PaletteItem[] = listSymbols()
+    .filter((s) => s.palette && (s.bench ?? "draft") === bench)
+    .map((s): PaletteItem =>
+      // A polygon is drawn corner by corner with its own tool, not placed in one click.
+      s.id === "polygon"
+        ? { key: "tool:polygon", name: s.name, group: s.group, symbol: s.id, tool: "polygon" }
+        : { key: s.id, name: s.name, group: s.group, symbol: s.id, icon: s.id === "image" ? "picture" : undefined },
+    );
+  const all =
+    bench === "annotate"
+      ? [{ key: "tool:section", name: "Section", group: "Drawing", icon: "section" as const, tool: "section" as const }, { key: "tool:cloud", name: "Revision cloud", group: "Drawing", icon: "cloud" as const, tool: "cloud" as const }, ...parts]
+      : parts;
+  const groups = new Map<string, PaletteItem[]>();
+  for (const it of all) groups.set(it.group, [...(groups.get(it.group) ?? []), it]);
+  return [...groups.values()].flat();
+}
+
+export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device";
+/** Layout's tools, in the order they're listed. */
+export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail"; how: string }[] = [
+  { tool: "ga-rail", kind: "rail", name: "DIN rail", icon: "rail", how: "Drag along where it goes (35 mm)." },
+  { tool: "ga-trunking", kind: "trunking", name: "Trunking", icon: "trunking", how: "Drag out its size." },
+  { tool: "ga-dim", kind: "dim", name: "Dimension", icon: "dimension", how: "Click each point (it snaps to edges and middles), then double-click where the line goes." },
+  { tool: "ga-label", kind: "label", name: "Label plate", icon: "plate", how: "Click where it goes on the door; set its text and size in its properties." },
+  { tool: "ga-device", kind: "device", name: "Device (no schematic part)", icon: "plate", how: "Click where it goes: an operator screen and the like, on no schematic. Set its name, tag, size and cut-out in its properties." },
+  { tool: "ga-detail", kind: "detail", name: "Detail", icon: "detail", how: "Drag a box round an area to show it larger on a detail sheet; give it a title in its properties." },
+];
+
+export type KeyBench = "draft" | "annotate" | "layout";
+export const KEY_BENCHES: { bench: KeyBench; name: string }[] = [
+  { bench: "draft", name: "Draft" },
+  { bench: "annotate", name: "Annotate" },
+  { bench: "layout", name: "Layout" },
+];
+/** How many number keys pick a part. */
+export const PART_KEYS = 6;
+
+/** A workbench's list as key and name, for Settings. */
+export function benchList(bench: KeyBench): { key: string; name: string }[] {
+  return bench === "layout" ? GA_TOOLS.map((t) => ({ key: t.tool, name: t.name })) : paletteItems(bench).map((i) => ({ key: i.key, name: i.name }));
+}
+
+/**
+ * What keys 1 to 6 pick on a workbench: what's set in Settings, or the first
+ * six in its list. A setting naming something no longer in the list falls
+ * back to the default for that key.
+ */
+export function partKeys(bench: KeyBench, set?: Partial<Record<KeyBench, string[]>>): string[] {
+  const list = benchList(bench).map((x) => x.key);
+  const mine = set?.[bench] ?? [];
+  return Array.from({ length: PART_KEYS }, (_, i) => (mine[i] && list.includes(mine[i]!) ? mine[i]! : (list[i] ?? "")));
+}
+
+/** The number key (1 to 6) for an item on a workbench, if it has one. */
+export function keyFor(bench: KeyBench, key: string, set?: Partial<Record<KeyBench, string[]>>): number | null {
+  const i = partKeys(bench, set).indexOf(key);
+  return i >= 0 ? i + 1 : null;
+}
+
+/**
+ * Pick an item from a workbench's list, ready to place, as clicking it does.
+ * Clicked when it's already picked, the list puts it down again; a key
+ * always picks.
+ */
+export function pickItem(editor: Editor, bench: KeyBench, key: string, opts: { toggle?: boolean } = {}): void {
+  if (bench === "layout") {
+    const t = GA_TOOLS.find((x) => x.tool === key);
+    if (!t) return;
+    if (!editor.page.ga || !sheetTakes(editor.project, editor.page, t.kind)) {
+      editor.flash(`${t.name} doesn't go on this sheet`);
+      return;
+    }
+    editor.gaPlace = null;
+    editor.tool = opts.toggle && editor.tool === t.tool ? "select" : t.tool;
+    return;
+  }
+  const it = paletteItems(bench).find((x) => x.key === key);
+  if (!it) return;
+  const active = it.tool ? editor.tool === it.tool : editor.tool === "place" && editor.placeSymbol === it.symbol;
+  if (opts.toggle && active) {
+    editor.tool = "select";
+    editor.placeSymbol = null;
+  } else if (it.tool) {
+    editor.tool = it.tool;
+    editor.placeSymbol = null;
+    if (it.tool === "polygon") editor.flash("Click each corner. Click the first corner again, double-click or press Enter to close it.");
+  } else {
+    editor.tool = "place";
+    editor.placeSymbol = it.symbol!;
+    // Start clean: nothing carried over from the last thing placed (e.g. a plant view).
+    editor.placeParams = { ...(it.params ?? {}) };
+  }
+}

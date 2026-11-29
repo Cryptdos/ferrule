@@ -9,12 +9,37 @@ export interface Settings {
   dark: boolean;
   /** Workbench and menu buttons: their names (the default), names with icons, or icons only (design-v0.3 §8). */
   buttons: "labels" | "both" | "icons";
+  /** The paper's colour on screen (v0.6 E42), one for both interfaces; print and PDF stay white. */
+  paper: PaperName;
+  /** The colour for *Custom*, as typed (`#rrggbb`). */
+  paperCustom: string;
+  /** What keys 1 to 6 pick on each workbench with a list (v0.6 E20); unset, the first six in the list. */
+  partKeys: Partial<Record<"draft" | "annotate" | "layout", string[]>>;
+}
+
+/**
+ * The paper's presets (v0.6 E42), lightest first: chosen so black lines and
+ * dark cores stay easy to read on each. *Warm* is the default.
+ */
+export const PAPERS = [
+  { value: "white", label: "White", colour: "#ffffff" },
+  { value: "warm", label: "Warm", colour: "#faf8f3" },
+  { value: "soft", label: "Soft", colour: "#efece4" },
+  { value: "grey", label: "Grey", colour: "#dededd" },
+  { value: "dim", label: "Dim", colour: "#bcbcb7" },
+] as const;
+export type PaperName = (typeof PAPERS)[number]["value"] | "custom";
+
+/** The paper's colour on screen: a preset's, or the custom one as typed (nothing refuses it); a custom colour that isn't one is Warm's. */
+export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string {
+  if (s.paper === "custom") return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(s.paperCustom.trim()) ? s.paperCustom.trim() : PAPERS[1].colour;
+  return PAPERS.find((p) => p.value === s.paper)?.colour ?? PAPERS[1].colour;
 }
 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels" };
+  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {} };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {

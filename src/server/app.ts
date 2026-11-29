@@ -146,6 +146,11 @@ export function createApp({ storage, library, designs, devices, assets, version 
       headers: { "content-type": "application/json", "content-disposition": `attachment; filename="${name}"`, "cache-control": "no-store" },
     });
   });
+  // The project with its first sheet only: the picture on its row in the project list (v0.6 E23).
+  app.get("/api/projects/:id/first-sheet", async (c) => {
+    const project = await storage.load(c.req.param("id"));
+    return c.json({ ...project, pages: project.pages.slice(0, 1) });
+  });
   app.get("/api/browse", async (c) => c.json(await storage.browse(c.req.query("path") || undefined)));
 
   app.get("/api/projects/:id", async (c) => {

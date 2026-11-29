@@ -4,6 +4,7 @@
   import DeletedDialog from "./DeletedDialog.svelte";
   import BackupsDialog from "./BackupsDialog.svelte";
   import logo from "../logo/ferrule.svg";
+  import SheetThumb from "./SheetThumb.svelte";
 
   let { onopen }: { onopen: (id: string) => void } = $props();
 
@@ -19,6 +20,13 @@
   /** The project whose backups are open (A12). */
   let backupsOf: ProjectSummary | null = $state(null);
   let uploader: HTMLInputElement | undefined = $state();
+  /** The row whose ⋯ menu is open (v0.6 E23). */
+  let menuOf: string | null = $state(null);
+  /** When it was saved, as the row says it: 28 Nov 2026, 15:40. */
+  const savedText = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  };
 
   /** A .ferrule file from this computer into the projects folder (A9). */
   async function upload() {
@@ -124,6 +132,14 @@
   }
 </script>
 
+<svelte:window
+  onclick={(e) => {
+    if (menuOf && !(e.target as HTMLElement).closest(".more")) menuOf = null;
+  }}
+  onkeydown={(e) => {
+    if (e.key === "Escape") menuOf = null;
+  }}
+/>
 <div class="picker">
   <h1><img src={logo} alt="" width="40" height="40" /> Ferrule</h1>
   <form onsubmit={create}>
@@ -148,20 +164,43 @@
   {:else}
     <ul>
       {#each projects as p (p.id)}
+        <!-- A project's row (v0.6 E23): sheet 1, its name, two lines of details, and one ⋯ menu. The path is the tooltip. -->
         <li>
           {#if p.error}
             <div class="open refused" title={p.path}>
-              <strong>{p.name}</strong>
-              <span>{p.error}</span>
-              <span class="path">{p.path}</span>
+              <SheetThumb id={p.id} modified={p.modified} />
+              <div class="text">
+                <strong>{p.name}</strong>
+                <span>{p.error}</span>
+              </div>
             </div>
           {:else}
             <button class="open" onclick={() => onopen(p.id)} title={p.path}>
-              <strong>{p.name}{#if p.title}<span class="ttl">{p.title}</span>{/if}</strong>
-              <span>{p.pages} {p.pages === 1 ? "sheet" : "sheets"} · saved {new Date(p.modified).toLocaleString()}</span>
-              <span class="path">{p.path}</span>
+              <SheetThumb id={p.id} modified={p.modified} />
+              <div class="text">
+                <strong>{p.name}{#if p.title && p.title !== p.name}<span class="ttl">{p.title}</span>{/if}</strong>
+                <span>{[p.panelName, p.client].filter(Boolean).join(" · ") || "\u00a0"}</span>
+                <span>{[p.revision ? `Rev ${p.revision}` : "", `${p.pages} ${p.pages === 1 ? "sheet" : "sheets"}`, `saved ${savedText(p.modified)}`].filter(Boolean).join(" · ")}</span>
+              </div>
             </button>
           {/if}
+          <div class="more">
+            <button class="dots" class:on={menuOf === p.id} title="Duplicate, rename, download, backups, delete" aria-haspopup="menu" aria-expanded={menuOf === p.id} onclick={() => (menuOf = menuOf === p.id ? null : p.id)}>⋯</button>
+            {#if menuOf === p.id}
+              <div class="menu" role="menu">
+                {#if !p.error}
+                  <button role="menuitem" onclick={() => ((menuOf = null), duplicate(p))} title="A copy in the projects folder, under a name you give it">Duplicate…</button>
+                  <button role="menuitem" onclick={() => ((menuOf = null), rename(p))} title="Rename the project's file where it is">Rename…</button>
+                  <a role="menuitem" class="button" href={`/api/projects/${encodeURIComponent(p.id)}/file`} download title="Download the .ferrule file" onclick={() => (menuOf = null)}>Download</a>
+                  <button role="menuitem" onclick={() => ((menuOf = null), (backupsOf = p))} title="The dated copies taken as it's worked on, to restore one into a new project">Backups…</button>
+                {/if}
+                {#if p.where === "elsewhere"}
+                  <button role="menuitem" onclick={() => ((menuOf = null), forget(p))} title="Take it off this list; the file stays where it is">Remove from list</button>
+                {/if}
+                <button role="menuitem" class="danger" onclick={() => ((menuOf = null), del(p))} title="Delete the project file (it moves to the Deleted folder)">Delete</button>
+              </div>
+            {/if}
+          </div>
           {#if asking?.id === p.id}
             <form class="ask" onsubmit={answer}>
               <input bind:value={asking.value} aria-label={asking.kind === "duplicate" ? "The copy's file name" : "The new file name"} />
@@ -169,18 +208,6 @@
               <button type="button" onclick={() => (asking = null)}>Cancel</button>
             </form>
           {/if}
-          <div class="actions">
-            {#if !p.error}
-              <button onclick={() => duplicate(p)} title="A copy in the projects folder, under a name you give it">Duplicate…</button>
-              <button onclick={() => rename(p)} title="Rename the project's file where it is">Rename…</button>
-              <a class="button" href={`/api/projects/${encodeURIComponent(p.id)}/file`} download title="Download the .ferrule file">Download</a>
-              <button onclick={() => (backupsOf = p)} title="The dated copies taken as it's worked on, to restore one into a new project">Backups…</button>
-            {/if}
-            {#if p.where === "elsewhere"}
-              <button onclick={() => forget(p)} title="Take it off this list; the file stays where it is">Remove from list</button>
-            {/if}
-            <button class="danger" onclick={() => del(p)} title="Delete the project file (it moves to the Deleted folder)">Delete</button>
-          </div>
         </li>
       {/each}
     </ul>
@@ -204,6 +231,7 @@
   .ttl {
     margin-left: 0.6em;
     font-weight: normal;
+    font-size: 13px;
     color: #667;
   }
   .ask {
@@ -263,18 +291,28 @@
     width: 100%;
     text-align: left;
     display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    /* Every row the same height. */
+    height: 84px;
+    box-sizing: border-box;
+  }
+  .text {
+    display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 10px 12px;
+    min-width: 0;
   }
-  .open span {
+  .text strong {
+    font-size: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .text span {
     font-size: 12px;
     color: #667;
-  }
-  .open .path {
-    font-family: ui-monospace, monospace;
-    font-size: 11px;
-    color: #889;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -284,21 +322,53 @@
     flex-wrap: wrap;
     gap: 6px;
     align-items: stretch;
+    position: relative;
   }
   li .open {
     flex: 1;
     min-width: 0;
   }
-  .actions {
+  .more {
+    position: relative;
+    display: flex;
+  }
+  .dots {
+    width: 34px;
+    font-size: 18px;
+    line-height: 1;
+    padding: 0;
+  }
+  .dots.on {
+    background: #e2ecfc;
+    border-color: #1e6ee6;
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 2px;
+    z-index: 10;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
+    min-width: 160px;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid #c4c9d0;
+    border-radius: 5px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
   }
-  .actions button,
-  .actions .button {
-    font-size: 11px;
-    padding: 2px 6px;
+  .menu button,
+  .menu .button {
+    text-align: left;
+    border: none;
+    background: none;
+    padding: 5px 10px;
+    font-size: 13px;
+    border-radius: 3px;
+  }
+  .menu button:hover,
+  .menu .button:hover {
+    background: #eef2f7;
   }
   .button {
     border: 1px solid #c8ccd2;

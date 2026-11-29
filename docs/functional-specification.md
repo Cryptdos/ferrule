@@ -88,7 +88,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 - **ST-5** *Create project* asks for the project's **file name**, and nothing else, makes the project and opens it. The name is kept exactly as typed, capitals and spaces included, as the file `<name>.ferrule` in the projects folder. A name that isn't legal is refused with the reason, not changed: Windows' rules apply on every machine, so none of `\ / : * ? " < > |`, no ending in a space or full stop, and not a name Windows keeps (CON, NUL, COM1…). A name already in the projects folder is refused: *A file by that name already exists*. Names are compared as file names, by letters and digits whatever their case, so `LSP 01` and `lsp-01` are the same. A new project is bare: one empty schematic sheet titled *Sheet 1*, revision A *First issue*, position numbering, no distributions, plant, controller or templates. It's dated the day it's made: its *Drawn date* and revision A's date. It has no title: that, with the rest of its details, is entered under *Project…*, and the title block's *Project* cell is empty until then.
 - **ST-6** *Use the shared device library for GA sheets* (ticked by default) decides whether the new project's device table offers library devices. It can be changed later under *Project…*.
 - **ST-7** *Open file…* browses the folders of the machine Ferrule runs on and lists `.ferrule` files; clicking one opens it. The file stays where it is and is remembered on the project list, shown with its path.
-- **ST-8** Each project on the list shows its file name, with its title beside it once there is one, its sheet count and when it was saved, with *Duplicate…* (asks for the copy's file name, taken and illegal names refused as in ST-5, and makes the copy in the projects folder), *Rename…* (asks for a new file name, starting from the one it has, and renames the file where it is, its `.bak` and backups with it; taken and illegal names are refused as in ST-5, a change of capitals alone is allowed, and a project open in an editor is refused until it's closed there), *Download* (the `.ferrule` file, under its own name), *Backups…* (ST-25) and *Delete* (the file moves to `projects/Deleted`, its `.bak` with it, named with the date and time it was deleted). A file opened from elsewhere also has *Remove from list*, which leaves the file alone.
+- **ST-8** Each project on the list is a row of one height: a small picture of its sheet 1; its file name, larger, with its title beside it once there is one; a line with its panel name and client; a line with its latest revision, its sheet count and when it was saved. The file's path is the row's tooltip. Clicking the row opens it. One `⋯` button at the right opens a menu of what can be done with it: *Duplicate…* (asks for the copy's file name, taken and illegal names refused as in ST-5, and makes the copy in the projects folder), *Rename…* (asks for a new file name, starting from the one it has, and renames the file where it is, its `.bak` and backups with it; taken and illegal names are refused as in ST-5, a change of capitals alone is allowed, and a project open in an editor is refused until it's closed there), *Download* (the `.ferrule` file, under its own name), *Backups…* (ST-25) and *Delete* (the file moves to `projects/Deleted`, its `.bak` with it, named with the date and time it was deleted). A file opened from elsewhere also has *Remove from list*, which leaves the file alone. *Delete* is in red. A file that can't be opened says why on its row.
 - **ST-9** A project file that can't be read is listed with its error; the rest of the list still loads.
 - **ST-10** *add the LSP-01 example* adds a life safety panel, drawn with Ferrule's own tools, to the list, as `LSP-01.ferrule`. Adding it again is refused as a taken name is.
 - **ST-11** A project opens in Draft, on one tile.
@@ -133,7 +133,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 - **WN-6** **Browser** (left): *Sheets*, and the parts or tools of the workbench in use. Each section folds (▸/▾); `«` folds the whole browser away and a button brings it back. It's as tall as what it holds, so folding a section shortens it, and never runs past the bottom of the tile: beyond that its lists scroll inside it.
 - **WN-7** **Properties** (right) shows when something is selected, or a sheet's settings are opened. Dragged by its title bar it stays where it's put; `–` folds it to its title. It scrolls up and down only: a row of buttons too long for it wraps onto another row. Design has its own Properties beside its table.
 - **WN-8** **Overview** (top right of the active tile) shows the whole sheet with the visible part outlined, and the sheet number. Dragging the outline, or clicking anywhere on it, moves the view. `–` hides it.
-- **WN-9** On screen the sheet is a warm off-white; print and PDF are white.
+- **WN-9** On screen the sheet is the colour of *Paper* in Settings (WN-28), a warm off-white to start; print and PDF are white.
 
 ### Windows
 
@@ -156,11 +156,13 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 - **WN-20** *Keep placing until Esc*: off (default), a part is placed once and the tool returns to Select; on, the same part is placed at each click until `Esc`. With it off, each click made with `Ctrl` held places the part and keeps it for the next; the first click without `Ctrl` places one and ends it.
 - **WN-21** *Dark interface*: the interface goes to dark greys, every window, bar and panel with it: a window docked in a tile as dark as the same window floating, each tile's bar (the active one marked as active things are), the Table floating or docked, and the tab that brings the Browser back; the Browser casts no shadow. The sheet stays paper-coloured and the drawing black.
 - **WN-22** *Buttons*: *Labels* (default), *Labels and icons*, or *Icons* (name on hover). The align icons are always icons.
-- **WN-23** Theme, button style and *Keep placing until Esc* are kept for this browser, not in the project.
+- **WN-23** Theme, button style, *Keep placing until Esc*, *Paper* and the part keys are kept for this browser, not in the project.
 - **WN-24** *Status* shows the version, the projects folder, the address, whether Claude is connected (and its last tool), the settings to paste into Claude Desktop and Claude Code with *Copy* buttons, and *Quit Ferrule*; opened from another computer, as MC-9 says.
 - **WN-25** The help button opens a floating summary of keyboard and mouse use.
 - **WN-26** In any number box, scrolling steps the value; `Shift`+scroll steps by ten.
 - **WN-27** Align (Draft, Annotate and Layout): one thing picked lines up with the sheet's usable space (inside the border, above the title block); two or more line up with the last one clicked, which stays put; picked with a box, they have no click order and line up with the outline around them all. Distribute (three or more) keeps the outer two and makes the gaps between them equal.
+- **WN-28** *Paper*: the sheet's colour on screen, *White*, *Warm* (the default), *Soft*, *Grey* or *Dim*, or *Custom* with a box for a colour as `#rrggbb`, used as it's typed. One setting for both interfaces. Print and PDF stay white.
+- **WN-29** Keys `1` to `6` pick a part or tool from the list of the workbench that's open (Draft, Annotate, Layout), ready to place, and each shows its number beside it in the list. They start as the first six in each list, top down (Draft: Contact, Push button, Selector, Isolator / MCB / contactor, Fuse, Coil; Annotate: Section, Revision cloud, Text, Box, Arrow, Highlight; Layout: DIN rail, Trunking, Dimension, Label plate, Device, Detail), and are set under *Part keys* in Settings, with *Back to the first six in each list*. They don't act while typing or in a window.
 
 ---
 
@@ -670,7 +672,9 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 
 ## 12. Check (CK)
 
-*Check* opens a list of findings, each marked error, warning or info, with *Show* to go to it. *Show* opens the workbench the finding belongs to, whichever it's pressed from: a part or wire in Draft, an annotation in Annotate, a GA item in Layout, plant or a point in Design's table, a device in Design's Devices view. A Design finding's *Show* opens the row in the table. The header reads *No problems found* or counts errors and warnings. Layout's Check adds rail fill.
+*Check* opens a list of findings, each marked error, warning or info, with *Show* to go to it. *Show* opens the workbench the finding belongs to, whichever it's pressed from: a part or wire in Draft, an annotation in Annotate, a GA item in Layout, plant or a point in Design's table, a device in Design's Devices view. A Design finding's *Show* opens the row in the table. The window opens with a row of counts, *All*, *Errors*, *Warnings* and *Info*, each with its number, which is also the filter: clicking one shows only that kind, with *Showing 4 of 9* beside it, and *All* shows everything. One kind at a time; a kind with none is greyed at 0 and can't be picked; it starts on *All* each time the window opens. With nothing found it says *No problems found*. Layout's Check adds rail fill.
+
+- **CK-56** The *Check* button carries a count on its corner, worked out a moment after editing pauses: errors and warnings together, not info. Red with an error, amber with only warnings; no count with only info or nothing; over 99 it's *99+*. Hovering it says *2 errors, 1 warning, 3 info*. Nothing else is shown until Check is opened.
 
 ### Drawing
 
@@ -814,6 +818,7 @@ Design's findings appear only once a project uses Design.
 | `W` | Wire tool (Draft) | – | – | – |
 | `B` | Section tool (Annotate) | – | – | – |
 | `S` | Select tool | – | – | – |
+| `1`–`6` | Pick a part from the list (WN-29) | Pick a tool (WN-29) | – | – |
 | `Enter` | Close a polygon | Finish a dimension | – | – |
 | `Esc` | Cancel, then close the top window, then clear the selection | The same | Close the top window | Close the top window, then let go of what's picked |
 | `PgUp` / `PgDn` | Previous / next sheet | The same | The same | – |
