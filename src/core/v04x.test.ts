@@ -1037,7 +1037,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     expect(of(plant.M1!)).toEqual([]);
   });
 
-  test("markers: two a wire; a terminal's number at a terminal, the device's tag at a core's field end; grouped counts", () => {
+  test("markers: two a wire; a terminal's number at a terminal, and at both ends of a field core (after v0.6); grouped by text", () => {
     const { project: p, plant } = fresh();
     const m = wireMarkers(p);
     const ends = p.pages.reduce((a, pg) => a + pg.segments.length * 2, 0);
@@ -1049,10 +1049,10 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const core = di.segments.find((s) => s.to[0] === view.id || s.from[0] === view.id)!;
     const term = di.elements.find((e) => e.id === (core.to[0] === view.id ? core.from[0] : core.to[0]))!;
     expect(term.symbol).toBe("terminal");
-    const mine = m.filter((r) => r.what.startsWith("core") && (r.text === term.tag || r.text === plant.DPS1!.tag) && r.where.startsWith(`${di.number}-`));
-    expect(mine.map((r) => r.what)).toContain("core, field end");
-    expect(m).toContainEqual(expect.objectContaining({ text: plant.DPS1!.tag, what: "core, field end" }));
+    // Both ends of the core say the terminal: no device tag at the field end.
+    expect(m).toContainEqual(expect.objectContaining({ text: term.tag, what: "core, field end" }));
     expect(m).toContainEqual(expect.objectContaining({ text: term.tag, what: "core, panel end" }));
+    expect(m.some((r) => r.text === plant.DPS1!.tag)).toBe(false);
     // A wire numbered by hand still gets its terminal's number, and Check says so.
     const c = p.conductors.find((x) => x.id === core.conductor)!;
     c.number = "999";
@@ -1060,10 +1060,12 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     expect(checkProject(p).map((f) => f.message)).toContain(`Sheet ${di.number}: wire 999 lands on terminal ${term.params.strip ?? "X1"}:${term.tag}, so its markers say ${term.tag}: Renumber to match`);
     renumber(p);
     expect(checkProject(p).some((f) => /so its markers say/.test(f.message))).toBe(false);
-    // Grouped: each text and kind once, the counts adding up.
+    // Grouped: each text once, the counts adding up; a wire to the terminal and the core from it are one line.
     const g = groupMarkers(wireMarkers(p));
     expect(g.reduce((a, x) => a + x.count, 0)).toBe(m.length);
-    expect(g.find((x) => x.text === plant.DPS1!.tag && x.what === "core, field end")!.count).toBe(2);
+    const line = g.find((x) => x.text === term.tag)!;
+    expect(line.count).toBe(wireMarkers(p).filter((r) => r.text === term.tag).length);
+    expect(line.what).toContain("core");
   });
 
   test("Check: GA items outside the backplate or the door, or across a door's two leaves; schematic parts not on a layout sheet", () => {
