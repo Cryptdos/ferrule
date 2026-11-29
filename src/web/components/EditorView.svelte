@@ -7,7 +7,6 @@
     deleteSegments,
     duplicateElements,
     moveElements,
-    flipElements,
     rotateElements,
   } from "../../core/ops";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
@@ -514,11 +513,11 @@
       });
       editor.selection = [];
     } else if ((e.key === "r" || e.key === "R") && editor.tool === "place" && editor.placeSymbol && editor.placeSymbol !== "plant-view") {
-      // Turn the part before it's placed (35), if it turns at all (A39).
-      if (canRotate({ symbol: editor.placeSymbol })) editor.placeRot = nextRotation(editor.placeSymbol, editor.placeRot);
-      else editor.flash("This part doesn't turn: F flips it");
-    } else if ((e.key === "f" || e.key === "F") && editor.tool === "place" && editor.placeSymbol && editor.placeSymbol !== "plant-view") {
-      editor.placeFlip = !editor.placeFlip;
+      // Turn the part before it's placed (35), if it turns at all (A39, v0.6 E5); an earth block switches
+      // between vertical and horizontal (E2).
+      if (editor.placeSymbol === "connector-block") editor.placeParams = { ...editor.placeParams, horizontal: !editor.placeParams.horizontal };
+      else if (canRotate({ symbol: editor.placeSymbol })) editor.placeRot = nextRotation(editor.placeSymbol, editor.placeRot);
+      else editor.flash("This part doesn't turn: current runs from the top of the sheet to the bottom");
     } else if (e.key === "r" || e.key === "R") {
       if (ids.length) editor.apply((p) => rotateElements(p, pageId, ids));
     } else if (e.key === "Escape") {
@@ -553,8 +552,6 @@
       const pages = editor.project.pages;
       const i = editor.pageIndex + (e.key === "PageDown" ? 1 : -1);
       if (pages[i]) editor.setPage(pages[i].id);
-    } else if (e.key === "f" || e.key === "F") {
-      if (ids.length) editor.apply((p) => flipElements(p, pageId, ids));
     }
   }
 </script>

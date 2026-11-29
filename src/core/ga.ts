@@ -363,7 +363,7 @@ export const GA_SIZES: Record<string, GaSize> = {
   ctrlAdapter: { w: 22.5, h: 90, label: "Controller adapter" },
   ctrlIo: { w: 9, h: 100, label: "Controller IO module, per 2 channels", perPole: true },
   panelPlant: { w: 50, h: 90, label: "Panel device (power supply, UPS, battery)" },
-  connBlock: { w: 6, h: 45, label: "Connector block, per 2 terminals", perPole: true },
+  connBlock: { w: 6, h: 45, label: "Earth block, per row of terminals", perPole: true },
   plugSocket: { w: 20, h: 40, label: "Connector (plug and socket)" },
 };
 
@@ -413,7 +413,8 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return { key: "plugSocket", poles: 1 };
     case "connector-block":
       // Its length follows its terminal count (v0.4.x M9).
-      return { key: "connBlock", poles: Math.ceil((Number(el.params.terminals) || 2) / 2) };
+      // Its length from its rows (v0.6 E2): half its terminals on a double strip, all of them on a single.
+      return { key: "connBlock", poles: el.params.strip === "single" ? Number(el.params.terminals) || 2 : Math.ceil((Number(el.params.terminals) || 2) / 2) };
     case "busbar":
       return { key: "block", poles: 1 };
     case "lamp":
@@ -443,7 +444,7 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "earthTerminal", label: "Earth terminal" },
   { key: "transformer", label: "Transformer" },
   { key: "socket", label: "Socket outlet" },
-  { key: "connBlock", label: "Connector block" },
+  { key: "connBlock", label: "Earth block" },
   { key: "plugSocket", label: "Connector (plug and socket)" },
   { key: "block", label: "Distribution block" },
   { key: "lamp", label: "Indicator lamp" },

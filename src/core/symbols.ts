@@ -36,7 +36,7 @@ export type Anchor = "start" | "middle" | "end";
 
 export type Prim =
   | { t: "line"; pts: Vec[]; w?: number; dash?: boolean }
-  | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string }
+  | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
   | { t: "arc"; from: Vec; to: Vec; r: number; sweep: 0 | 1 }
   | { t: "ellipse"; c: Vec; rx: number; ry: number; dash?: boolean }
@@ -58,6 +58,8 @@ export type Prim =
       placed?: boolean;
       /** A label on several lines grows upwards from here (it sits above something). */
       up?: boolean;
+      /** Left where it is when the part is flipped (v0.6 E5): a selector's position names. */
+      stay?: boolean;
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -139,10 +141,18 @@ export interface SymbolDef {
   /** Its name as set, where a setting changes what it is (v0.5 A56: a motor set to Pump is a Pump). */
   nameFor?(el: Element): string;
   /**
-   * It doesn't turn (v0.5 A39): a part that sits in a drop (contacts, coils,
-   * switches, protection, lamps…) is drawn the way the sheet runs. Flip still works.
+   * It doesn't turn (v0.5 A39, v0.6 E5): current flows from the top of the sheet
+   * to the bottom, and a part is turned only where it still reads as easily.
    */
   noRotate?: boolean;
+  /**
+   * It can be flipped, as it's set now (v0.6 E5): a changeover, to put its
+   * common at the bottom; a plant view, to get at its terminals; the incoming
+   * supply. Only the symbol turns over. Nothing else flips.
+   */
+  flips?: (el: Element) => boolean;
+  /** It points along its wire (v0.6 E5): its turn comes from the wire, never from R. */
+  followsWire?: boolean;
   /**
    * Its text turns with it (v0.5 A29): turned, it reads up the page. It has two
    * ways, level and turned (stored as 270), and R swaps them.
@@ -564,6 +574,7 @@ export function partPoints(el: Pick<Element, "symbol" | "pos" | "params">): Vec[
 const SYMBOLS: SymbolDef[] = [
   {
     id: "contact",
+    flips: (el) => contactKind(el) === "co",
     name: "Contact",
     group: "Contacts",
     palette: true,
@@ -683,6 +694,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "selector",
+    flips: (el) => selectorChangeover(el),
     name: "Selector",
     group: "Operators",
     palette: true,
@@ -827,12 +839,12 @@ const SYMBOLS: SymbolDef[] = [
       names.forEach((n, i) => {
         if (i) {
           const gap = textWidth(dash, DETAIL);
-          prims.push(text(lx + gap / 2, ly, "–", DETAIL, "middle", "note"));
+          prims.push({ ...text(lx + gap / 2, ly, "–", DETAIL, "middle", "note"), stay: true } as Prim);
           lx += gap;
         }
-        const tp: Prim = { ...text(lx, ly, n.name, DETAIL, "start", "note"), ...(at === n.pos ? { bold: true } : {}) } as Prim;
+        const tp: Prim = { ...text(lx, ly, n.name, DETAIL, "start", "note"), stay: true, ...(at === n.pos ? { bold: true } : {}) } as Prim;
         prims.push(tp);
-        if (at === n.pos) prims.push(rect(lx - 0.25, ly - DETAIL * CAP_HEIGHT - 0.3, widths[i]! + 0.5, DETAIL * CAP_HEIGHT + 0.6));
+        if (at === n.pos) prims.push({ ...rect(lx - 0.25, ly - DETAIL * CAP_HEIGHT - 0.3, widths[i]! + 0.5, DETAIL * CAP_HEIGHT + 0.6), stay: true } as Prim);
         lx += widths[i]!;
       });
       prims.push(...tagAndLabel(hx - 1.6, el));
@@ -1091,6 +1103,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "terminal",
+    noRotate: true,
     name: "Terminal",
     group: "Connection",
     palette: true,
@@ -1209,6 +1222,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "socket",
+    noRotate: true,
     name: "Socket outlet",
     group: "Loads",
     palette: true,
@@ -1244,59 +1258,97 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "connector-block",
-    name: "Connector block",
+    name: "Earth block",
     group: "Connection",
     palette: true,
     noRotate: true,
     params: [
-      { key: "terminals", label: "Terminals", type: "number", min: 2, max: 12, default: 2 },
-      // v0.5 A48: how many across; the rows follow. Two (the default) is a column of in-and-out pairs.
-      { key: "columns", label: "Columns", type: "number", min: 1, max: 12, default: 2 },
+      // 2 to 24 (v0.6 E2); a double strip has an even count and goes up in twos.
+      { key: "terminals", label: "Terminals", type: "number", min: 2, max: 24, default: 2 },
+      {
+        key: "strip",
+        label: "Strip",
+        type: "select",
+        default: "double",
+        options: [
+          { value: "single", label: "Single" },
+          { value: "double", label: "Double" },
+        ],
+      },
+      // R switches it between vertical and horizontal (v0.6 E2): kept on the block, not a setting to pick.
+      { key: "horizontal", label: "Horizontal", type: "bool", default: false, hidden: true },
     ],
-    // One potential throughout (v0.4.x M9): an earth block, a 0 V or 24 V block, a screen connector.
+    // An earth block (v0.6 E2): a solid, uninsulated bar, one potential throughout, for earths and screens.
     kind: () => "terminal",
     bridged: (el) => [[...connectorNames(el), "E1", "E2"]],
     draw(el) {
-      // Terminals laid out in `columns` across, row after row (A48), 2 units a cell.
-      // Two columns: a pair to a row, the odd one in on the left and the even one out
-      // on the right, in line, so a conductor passes straight through; E1 and E2 at
-      // the middle top and bottom. One column: every terminal on the left. Three or
-      // more: a wide block of two rows, the top row's terminals up and the bottom's
-      // down, with E1 and E2 at its ends.
+      // Four layouts (v0.6 E2): a single or double strip, vertical or horizontal. Numbers run along
+      // the strip from 1; on a double, 1 and 2 are opposite each other, then 3 and 4, odd on the
+      // left (or along the top) and even on the right (or along the bottom). Rows are 2 units tall;
+      // across the sheet terminals are 3 apart, as poles are (E1). An unnumbered end point at each
+      // end of the strip, where an earth symbol is drawn off by hand.
       const names = connectorNames(el);
-      const cols = connectorColumns(el);
-      const rows = Math.ceil(names.length / cols);
-      const W = cols === 1 ? 2 : cols;
-      const H = rows * 2;
-      const wide = cols >= 3;
-      const prims: Prim[] = [rect(-W, -1, 2 * W, H)];
+      const dbl = earthStrip(el) === "double";
+      const horizontal = bool(el, "horizontal", false);
+      const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
-      const label = (at: Vec, s: string, anchor: Anchor): Prim => ({ t: "text", at, text: s, size: DETAIL, anchor, role: "term", placed: true });
-      names.forEach((n, i) => {
-        const row = Math.floor(i / cols);
-        const col = i % cols;
-        const y = row * 2;
-        const lift = DETAIL * CAP_HEIGHT * 0.5;
-        if (!wide) {
-          const left = cols === 1 || col === 0;
-          terminals.push({ name: n, at: [left ? -W : W, y], dir: left ? "left" : "right" });
-          prims.push(label([left ? -W + 0.4 : W - 0.4, y + lift], n, left ? "start" : "end"));
-          return;
-        }
-        const x = -W + 1 + col * 2;
-        const up = row === 0;
-        terminals.push({ name: n, at: [x, up ? -1 : H - 1], dir: up ? "up" : "down" });
-        prims.push(label([x, up ? -1 + 0.4 + DETAIL * CAP_HEIGHT : H - 1 - 0.4], n, "middle"));
-      });
-      if (wide) terminals.push({ name: "E1", at: [-W, H / 2 - 1], dir: "left" }, { name: "E2", at: [W, H / 2 - 1], dir: "right" });
-      else terminals.push({ name: "E1", at: [0, -1], dir: "up" }, { name: "E2", at: [0, H - 1], dir: "down" });
-      prims.push({ t: "text", at: [-W - 0.5, 0.5], text: "{tag}", size: TAG, anchor: "end", role: "tag", placed: true });
-      if (el.label) prims.push({ t: "text", at: [-W - 0.5, 1.75], text: "{label}", size: TAG, anchor: "end", role: "label", placed: true });
-      return { prims, terminals, body: { x: -W, y: -1, w: 2 * W, h: H } };
+      const lift = DETAIL * CAP_HEIGHT * 0.5;
+      const number = (at: Vec, s: string): Prim => ({ t: "text", at: [at[0], at[1] + lift], text: s, size: DETAIL, anchor: "middle", role: "term", placed: true });
+      const end = (from: Vec, to: Vec, name: string, dir: Dir) => {
+        prims.push(line(from, to), circle(to[0], to[1], 0.25, true));
+        terminals.push({ name, at: to, dir });
+      };
+      let body: Rect;
+      if (!horizontal) {
+        const rows = dbl ? Math.ceil(names.length / 2) : names.length;
+        const half = dbl ? 2 : 1;
+        const H = rows * 2;
+        body = { x: -half, y: -1, w: 2 * half, h: H };
+        prims.push(rect(-half, -1, 2 * half, H));
+        for (let r = 1; r < rows; r++) prims.push(line([-half, 2 * r - 1], [half, 2 * r - 1]));
+        if (dbl) prims.push(line([0, -1], [0, H - 1]));
+        names.forEach((n, i) => {
+          const right = dbl && i % 2 === 1;
+          const y = (dbl ? Math.floor(i / 2) : i) * 2;
+          const edge = right ? half : -half;
+          const tip = right ? half + 1 : -half - 1;
+          prims.push(line([edge, y], [tip, y]), number([dbl ? (right ? 1 : -1) : 0, y], n));
+          terminals.push({ name: n, at: [tip, y], dir: right ? "right" : "left" });
+        });
+        end([0, -1], [0, -2], "E1", "up");
+        end([0, H - 1], [0, H], "E2", "down");
+      } else {
+        const cols = dbl ? Math.ceil(names.length / 2) : names.length;
+        const left = -1.5;
+        const right = cols * 3 - 1.5;
+        const top = dbl ? -2 : -1;
+        const bottom = dbl ? 2 : 1;
+        body = { x: left, y: top, w: right - left, h: bottom - top };
+        prims.push(rect(left, top, right - left, bottom - top));
+        for (let c = 1; c < cols; c++) prims.push(line([c * 3 - 1.5, top], [c * 3 - 1.5, bottom]));
+        if (dbl) prims.push(line([left, 0], [right, 0]));
+        names.forEach((n, i) => {
+          const onTop = !dbl || i % 2 === 0;
+          const x = (dbl ? Math.floor(i / 2) : i) * 3;
+          const edge = onTop ? top : bottom;
+          const tip = onTop ? top - 1 : bottom + 1;
+          prims.push(line([x, edge], [x, tip]), number([x, dbl ? (onTop ? -1 : 1) : 0], n));
+          terminals.push({ name: n, at: [x, tip], dir: onTop ? "up" : "down" });
+        });
+        end([left, 0], [-3, 0], "E1", "left");
+        end([right, 0], [cols * 3, 0], "E2", "right");
+      }
+      // Its tag and label at the block's top left, clear of its terminals and end points.
+      const tx = body.x - 0.5;
+      const ty = body.y - 0.4;
+      if (el.label) prims.push({ t: "text", at: [tx, ty], text: "{label}", size: TAG, anchor: "end", role: "label", placed: true });
+      prims.push({ t: "text", at: [tx, el.label ? ty - TAG * 1.25 : ty], text: "{tag}", size: TAG, anchor: "end", role: "tag", placed: true });
+      return { prims, terminals, body };
     },
   },
   {
     id: "plug-socket",
+    noRotate: true,
     name: "Connector (plug and socket)",
     group: "Connection",
     palette: true,
@@ -1331,41 +1383,61 @@ const SYMBOLS: SymbolDef[] = [
     palette: true,
     noRotate: true,
     params: [
-      { key: "screen", label: "Earthed screen", type: "bool", default: false },
+      // A check for whoever buys and fits it (v0.6 E7): the mark for a safety isolating transformer, IEC 60417-5222.
+      { key: "safety", label: "Safety isolating transformer", type: "bool", default: false },
       { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA" },
     ],
     kind: () => "transformer",
     draw(el) {
-      // Windings 3 units apart, the same as switch poles, so it wires straight from an isolator or MCB.
-      const r = 2.2;
-      const cy = 1.4;
-      const cx = 1.5;
-      const edge = cy + Math.sqrt(r * r - 0.36); // circle edge at x = cx ± 0.6
+      // IEC 60617 form 2 (v0.6 E7): two windings of three half-circles, bulging towards the
+      // core's two lines between them. 8 units tall; P1 and P2 4 above the centre, S1 and S2 4
+      // below, each pair 3 apart as switch poles are, so it wires straight from an isolator or MCB.
+      // Its body is metal and always earthed: an earth terminal on a line off the core's right,
+      // 5 units right of P1, unnamed. An earth symbol of whichever type is drawn off it.
       const rating = str(el, "rating", "");
+      const arcs = (y: number, sweep: 0 | 1): Prim[] =>
+        [0, 1, 2].map((k) => ({ t: "arc", from: [k, y] as Vec, to: [k + 1, y] as Vec, r: 0.5, sweep }) as Prim);
       const prims: Prim[] = [
-        circle(cx, -cy, r),
-        circle(cx, cy, r),
-        line([0, -6], [0, -5], [cx - 0.6, -edge]),
-        line([3, -6], [3, -5], [cx + 0.6, -edge]),
-        line([0, 6], [0, 5], [cx - 0.6, edge]),
-        line([3, 6], [3, 5], [cx + 0.6, edge]),
-        term(-0.45, -5.2, "P1", "end"),
-        term(3.45, -5.2, "P2"),
-        term(-0.45, 5.9, "S1", "end"),
-        term(3.45, 5.9, "S2"),
+        line([0, -4], [0, -1]),
+        line([3, -4], [3, -1]),
+        line([0, 4], [0, 1]),
+        line([3, 4], [3, 1]),
+        ...arcs(-1, 0),
+        ...arcs(1, 1),
+        line([-0.3, -0.2], [3.3, -0.2]),
+        line([-0.3, 0.2], [3.3, 0.2]),
+        line([3.3, 0], [5, 0]),
+        circle(5, 0, 0.16, true),
+        term(-0.45, -3.2, "P1", "end"),
+        term(3.45, -3.2, "P2"),
+        term(-0.45, 3.9, "S1", "end"),
+        term(3.45, 3.9, "S2"),
         ...tagAndLabel(-1.2, el),
       ];
-      if (bool(el, "screen", false)) prims.push(dashed([cx - 3, 0], [cx + 3, 0]), line([cx + 3, 0], [cx + 3.6, 0]));
-      if (rating) prims.push({ ...text(cx + 3, 2.6, rating, DETAIL, "start", "note"), block: true } as Prim);
+      // The safety isolating mark at the lower right, only when ticked: two circles in a shield.
+      if (bool(el, "safety", false)) {
+        const [x0, x1, y0, y1] = [4.85, 6.3, 1.85, 3.85];
+        const mid = (x0 + x1) / 2;
+        prims.push(
+          line([x0, y0], [x1, y0], [x1, y1 - 0.7]),
+          { t: "arc", from: [x1, y1 - 0.7], to: [mid, y1], r: 1.1, sweep: 1 },
+          { t: "arc", from: [mid, y1], to: [x0, y1 - 0.7], r: 1.1, sweep: 1 },
+          line([x0, y1 - 0.7], [x0, y0]),
+          circle(mid, 2.45, 0.32),
+          circle(mid, 2.85, 0.32),
+        );
+      }
+      if (rating) prims.push({ ...text(5.6, -1.2, rating, DETAIL, "start", "note"), block: true } as Prim);
       return {
         prims,
         terminals: [
-          { name: "P1", at: [0, -6], dir: "up" },
-          { name: "P2", at: [3, -6], dir: "up" },
-          { name: "S1", at: [0, 6], dir: "down" },
-          { name: "S2", at: [3, 6], dir: "down" },
+          { name: "P1", at: [0, -4], dir: "up" },
+          { name: "P2", at: [3, -4], dir: "up" },
+          { name: "S1", at: [0, 4], dir: "down" },
+          { name: "S2", at: [3, 4], dir: "down" },
+          { name: "E", at: [5, 0], dir: "right" },
         ],
-        body: { x: cx - r, y: -cy - r, w: 2 * r, h: 2 * (cy + r) },
+        body: { x: -0.3, y: -1.5, w: 3.6, h: 3 },
       };
     },
   },
@@ -1436,6 +1508,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "busbar",
+    noRotate: true,
     name: "Distribution block",
     group: "Connection",
     palette: true,
@@ -1446,6 +1519,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "rail",
+    noRotate: true,
     name: "Power rail",
     group: "Connection",
     palette: true,
@@ -1458,6 +1532,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "earth",
+    noRotate: true,
     name: "Earth",
     group: "Connection",
     palette: true,
@@ -1511,6 +1586,7 @@ const SYMBOLS: SymbolDef[] = [
     // carries on to another sheet. It isn't a part: it's made by drawing a wire to or from
     // bare paper, never placed from the list, and goes with its wire.
     id: "link",
+    followsWire: true,
     name: "Link end",
     group: "Connection",
     palette: false,
@@ -1655,6 +1731,8 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "plant-view",
+    flips: (el) => !str(el, "pmod", ""),
+    noRotate: true,
     name: "Plant view",
     group: "Drawing",
     // Placed from the Plant list, which says which plant item it shows.
@@ -1795,6 +1873,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "revtable",
+    turnsText: true,
     bench: "annotate",
     name: "Revision list",
     group: "Tables",
@@ -1818,6 +1897,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "ctrlmap",
+    turnsText: true,
     bench: "annotate",
     name: "Controller map",
     group: "Tables",
@@ -1835,6 +1915,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "netmap",
+    turnsText: true,
     bench: "annotate",
     name: "Network diagram",
     group: "Tables",
@@ -1849,6 +1930,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "bomtable",
+    turnsText: true,
     bench: "annotate",
     name: "Bill of materials",
     group: "Tables",
@@ -1872,6 +1954,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "legend",
+    turnsText: true,
     bench: "annotate",
     name: "Symbol legend",
     group: "Tables",
@@ -1899,6 +1982,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "box",
+    noRotate: true,
     bench: "annotate",
     name: "Box",
     group: "Drawing",
@@ -1924,6 +2008,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "arrow",
+    noRotate: true,
     bench: "annotate",
     name: "Arrow",
     group: "Drawing",
@@ -1970,6 +2055,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "highlight",
+    noRotate: true,
     bench: "annotate",
     name: "Highlight",
     group: "Drawing",
@@ -1996,6 +2082,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "callout",
+    noRotate: true,
     bench: "annotate",
     name: "Call-out",
     group: "Drawing",
@@ -2018,6 +2105,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "polygon",
+    noRotate: true,
     bench: "annotate",
     name: "Polygon",
     group: "Drawing",
@@ -2066,6 +2154,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "supply",
+    flips: () => true,
     name: "Incoming supply",
     group: "Connection",
     palette: true,
@@ -2097,7 +2186,7 @@ const SYMBOLS: SymbolDef[] = [
       // tail, the label clear of the names (above them, or below when the arrows
       // point up). Placed where they'll be drawn, so a flip doesn't move them
       // onto the arrows (v0.2.1 note 30).
-      const tf = (v: Vec): Vec => rotate(el.flip ? [v[0], -v[1]] : v, el.rot);
+      const tf = (v: Vec): Vec => rotate(drawnFlip(el) ? [v[0], -v[1]] : v, el.rot);
       const d = tf([0, 1]);
       const way = d[1] > 0 ? "down" : d[1] < 0 ? "up" : d[0] < 0 ? "left" : "right";
       const gap = 0.4;
@@ -2125,18 +2214,26 @@ const SYMBOLS: SymbolDef[] = [
       });
       if (el.label) {
         // Centred on the arrows (65); with a width it wraps, growing away from the names.
-        const xs = tails.map((t) => t[0]);
+        // Flipped, only the symbol turns over (v0.6 E5): the label stays where it was, placed
+        // for the arrows as they are turned but not flipped.
+        const tl = (v: Vec): Vec => rotate(v, el.rot);
+        const dl = tl([0, 1]);
+        const lway = dl[1] > 0 ? "down" : dl[1] < 0 ? "up" : dl[0] < 0 ? "left" : "right";
+        const ltails = names.map((_, i) => tl([i * 3, -2.6]));
+        const lheads = names.map((_, i) => tl([i * 3, 0]));
+        const xs = ltails.map((t) => t[0]);
         const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-        const top = Math.min(...heads.map((h) => h[1]));
-        const tailY = tails[0]![1];
+        const top = Math.min(...lheads.map((h) => h[1]));
+        const tailY = ltails[0]![1];
+        const heads0 = lheads[0]!;
         const label =
-          way === "down"
+          lway === "down"
             ? { ...placed([cx, tailY - 1.8], "{label}", TAG, "middle", "label"), up: true }
-            : way === "up"
+            : lway === "up"
               ? placed([cx, tailY + 2 * gap + cap(DETAIL) + cap(TAG)], "{label}", TAG, "middle", "label")
-              : way === "left"
-                ? placed([heads[0]![0] - 0.6, top - 0.9], "{label}", TAG, "start", "label")
-                : placed([heads[0]![0] + 0.6, top - 0.9], "{label}", TAG, "end", "label");
+              : lway === "left"
+                ? placed([heads0[0] - 0.6, top - 0.9], "{label}", TAG, "start", "label")
+                : placed([heads0[0] + 0.6, top - 0.9], "{label}", TAG, "end", "label");
         prims.push(label);
       }
       return { prims, terminals, body: { x: -0.5, y: -2.6, w: (names.length - 1) * 3 + 1, h: 2.6 } };
@@ -2558,12 +2655,15 @@ export function plantViewLayout(el: Element): {
     prevRight = centre + half;
   }
   let lastX = terms.length ? terms[terms.length - 1]!.x : 0;
+  // Room at the right end for a mark (v0.4.x M1), wider for a lozenge of letters (v0.5 A66). It's
+  // inside the view's width: a typed width is the width drawn, mark included (v0.6 E6).
+  const markRoom = str(el, "pmark", "") && !str(el, "pmod", "") ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2 : 0;
   const nameEdge = (g: { lines: string[]; x0: number; x1: number }, side: -1 | 1) => (g.x0 + g.x1) / 2 + (side * linesW(g.lines)) / 2;
   const left = Math.min(-1.5, ...groups.map((g) => nameEdge(g, -1) - 1));
   let right = Math.max(lastX + 1.5, left + 6, ...groups.map((g) => nameEdge(g, 1) + 1));
   // A chosen width (v0.4.x T2): wider than it needs, its groups spread with equal gaps between
   // them, the first and last a margin in from the ends; within a group the pitch stays 3 (v0.6 E1).
-  const span = num(el, "span", 0, 0, 150);
+  const span = num(el, "span", 0, 0, 150) - markRoom;
   if (span > right - left && runs.length) {
     const extents = runs.map((r) => {
       const sp = (r.terms.length - 1) * P;
@@ -2599,13 +2699,33 @@ export function plantViewLayout(el: Element): {
   const termH = tall([...terms.map((t) => t.name), PLANT.minName], PLANT.termH, TAG);
   const ids = terms.map((t) => t.pinId).filter(Boolean);
   const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
-  // Room at the right end for a mark (v0.4.x M1), wider for a lozenge of letters (v0.5 A66).
-  if (str(el, "pmark", "") && !str(el, "pmod", "")) right += markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2;
+  right += markRoom;
+  // A whole number of units wide, so the width in Properties is the width drawn (v0.6 E6).
+  right = left + Math.ceil(right - left - 1e-9);
   // Room under the boxes for the tallest wrapped group name, and for the brackets over the names (v0.6 E1).
   const nameLines = Math.max(1, ...groups.map((g) => g.lines.length));
   const bracket = groups.length ? PLANT.bracketRoom : 0;
   const below = Math.max(PLANT.below, Math.ceil((1.9 + (nameLines - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracket;
   return { terms, groups, left, right, h: termH + idH + below, termH, idH, bracket, partial: shown.length < all.length };
+}
+
+/**
+ * A view's least width (v0.6 E6): as wide as its terminals, names and mark
+ * need, edge to edge, before any width is typed. A typed width is the width
+ * drawn, and only one wider than this is kept.
+ */
+export function viewLeastWidth(el: Element): number {
+  const bare = { ...el, params: { ...el.params, span: 0 } };
+  if (usesSides(bare)) return sideViewLayout(bare).W;
+  const lay = plantViewLayout(bare);
+  return lay.right - lay.left;
+}
+
+/** A view's width as drawn (v0.6 E6): its typed width, or its least. */
+export function viewWidth(el: Element): number {
+  if (usesSides(el)) return sideViewLayout(el).W;
+  const lay = plantViewLayout(el);
+  return lay.right - lay.left;
 }
 
 /**
@@ -2634,9 +2754,29 @@ export function paramApplies(def: ParamDef, el: Element, project?: Project): boo
   return !def.when || def.when(el, project);
 }
 
+/** Can this part be flipped as it's set now (v0.6 E5)? */
+export function canFlip(el: Element): boolean {
+  return !!getSymbol(el.symbol)?.flips?.(el);
+}
+
+/** Is it drawn flipped: flipped, and a part that flips as it's set now (v0.6 E5)? */
+export function drawnFlip(el: Element): boolean {
+  return !!el.flip && canFlip(el);
+}
+
 /** Does this part turn with `R` (v0.5 A39)? */
 export function canRotate(el: Pick<Element, "symbol">): boolean {
-  return !getSymbol(el.symbol)?.noRotate;
+  const def = getSymbol(el.symbol);
+  return !def?.noRotate && !def?.followsWire;
+}
+
+/** Which way a link end at `at` points: away from its wire, which comes from `other` (v0.6 E5: always from its wire). */
+export function linkEndTurn(at: Vec, other: Vec): Rotation {
+  const dx = other[0] - at[0];
+  const dy = other[1] - at[1];
+  // Its shape runs along +y when level, with its wire arriving from above.
+  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 270 : 90;
+  return dy > 0 ? 180 : 0;
 }
 
 /** What R does to a part's turn: a quarter turn, or for text level and turned in turn (A29). */
@@ -2685,8 +2825,9 @@ export function defaultParams(symbolId: string): Record<string, ParamValue> {
 // Geometry
 
 /** Flip top to bottom (y → -y), before rotating. Text stays upright and reads the same way. */
-function flipPrim(p: Prim): Prim {
-  const f = (v: Vec): Vec => [v[0], -v[1]];
+/** Flip top to bottom about the line y = a (0: the part's origin). */
+function flipPrim(p: Prim, a = 0): Prim {
+  const f = (v: Vec): Vec => [v[0], 2 * a - v[1]];
   switch (p.t) {
     case "line":
     case "poly":
@@ -2701,13 +2842,22 @@ function flipPrim(p: Prim): Prim {
       // Text is placed by its baseline: keep it on the same side of what it labels.
       if (p.vertical) return { ...p, at: f(p.at) };
       const lift = p.size * CAP_HEIGHT;
-      return { ...p, at: [p.at[0], -p.at[1] + lift] };
+      return { ...p, at: [p.at[0], 2 * a - p.at[1] + lift] };
     }
   }
 }
 const flipDir = (d: Dir): Dir => (d === "up" ? "down" : d === "down" ? "up" : d);
-const flipVec = (v: Vec): Vec => [v[0], -v[1]];
-const flipRect = (r: Rect): Rect => ({ x: r.x, y: -r.y - r.h, w: r.w, h: r.h });
+const flipVec = (v: Vec, a = 0): Vec => [v[0], 2 * a - v[1]];
+const flipRect = (r: Rect, a = 0): Rect => ({ x: r.x, y: 2 * a - r.y - r.h, w: r.w, h: r.h });
+
+/**
+ * The line a part flips about (v0.6 E5): its origin, or for a plant view the
+ * middle of its box, so the box stays where it is and its terminals go to the
+ * other edge, the label left where it was.
+ */
+function flipAxis(el: Element, body: Rect): number {
+  return el.symbol === "plant-view" ? body.y + body.h / 2 : 0;
+}
 
 function rotatePrim(p: Prim, rot: Rotation): Prim {
   if (rot === 0) return p;
@@ -2835,17 +2985,12 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
     if (m) return labelLines[Number(m[1])] ?? "";
     return s;
   };
-  // Flipped, the symbol turns over but its tag stays above its label (A40): the label block
-  // moves to where flipping would put it, in its own order.
-  const keep = (p: Prim): p is Extract<Prim, { t: "text" }> => p.t === "text" && !p.placed && !p.vertical && inLabelBlock(p);
-  let shift = 0;
-  if (el.flip) {
-    const block = raw.filter(keep);
-    if (block.length) {
-      const flipped = Math.min(...block.map((p) => -p.at[1] + p.size * CAP_HEIGHT));
-      shift = flipped - Math.min(...block.map((p) => p.at[1]));
-    }
-  }
+  // Flipped, only the symbol turns over (v0.6 E5): the tag, the label and what's marked to stay
+  // (a selector's position names) are left exactly where they were. Terminal numbers go with
+  // their terminals and still read the right way up.
+  const flipped = drawnFlip(el);
+  const axis = flipped ? flipAxis(el, d.body) : 0;
+  const keep = (p: Prim): boolean => (p.t === "text" && !p.placed && !p.vertical && inLabelBlock(p)) || ((p.t === "text" || p.t === "poly") && !!p.stay);
   // Text that turns reads up the page, its first line on the left (A29).
   const turned = !!def.turnsText && el.rot !== 0;
   const rotated = raw.map((p) =>
@@ -2853,7 +2998,7 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
       ? p.t === "text"
         ? { ...p, at: rotate(p.at, 270), vertical: true }
         : rotatePrim(p, 270)
-      : rotatePrim(el.flip ? (keep(p) ? { ...p, at: [p.at[0], p.at[1] + shift] as Vec } : flipPrim(p)) : p, el.rot),
+      : rotatePrim(flipped && !keep(p) ? flipPrim(p, axis) : p, el.rot),
   );
   const tagAt = rotated.find((p) => p.t === "text" && p.text === "{tag}");
   const prims = rotated.flatMap((q): Prim[] => {
@@ -2881,10 +3026,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   }
   const terminals = d.terminals.map((t) => ({
     ...t,
-    at: rotate(el.flip ? flipVec(t.at) : t.at, el.rot),
-    dir: rotateDir(el.flip ? flipDir(t.dir) : t.dir, el.rot),
+    at: rotate(flipped ? flipVec(t.at, axis) : t.at, el.rot),
+    dir: rotateDir(flipped ? flipDir(t.dir) : t.dir, el.rot),
   }));
-  const body = rotateRect(el.flip && !turned ? flipRect(d.body) : d.body, turned ? 270 : el.rot);
+  const body = rotateRect(flipped && !turned ? flipRect(d.body, axis) : d.body, turned ? 270 : el.rot);
   let bbox = body;
   for (const p of prims) {
     const b = primBounds(p);
@@ -2955,10 +3100,16 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
   }
 }
 
-/** A connector block's terminals, 1 to n (2–12). */
+/** An earth block's strip (v0.6 E2): single or double. */
+export function earthStrip(el: Element): "single" | "double" {
+  return str(el, "strip", "double") === "single" ? "single" : "double";
+}
+
+/** An earth block's terminals, 1 to n (2–24, v0.6 E2); a double strip's count is even. */
 export function connectorNames(el: Element): string[] {
-  const n = num(el, "terminals", 2, 2, 12);
-  return Array.from({ length: Math.round(n) }, (_, i) => String(i + 1));
+  let n = Math.round(num(el, "terminals", 2, 2, 24));
+  if (earthStrip(el) === "double" && n % 2) n = Math.min(24, n + 1);
+  return Array.from({ length: n }, (_, i) => String(i + 1));
 }
 
 /** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked. */
@@ -2980,24 +3131,12 @@ export function terminalNames(el: Element): string[] {
   return requireSymbol(el.symbol).draw(el).terminals.map((t) => t.name);
 }
 
-/**
- * A connector block's columns (A48), as drawn: one or two, or three or more
- * for a wide block. A wide block has two rows, its terminals along the top
- * and the bottom, so it's at least half its terminals across.
- */
-export function connectorColumns(el: Element): number {
-  const n = connectorNames(el).length;
-  const c = Math.max(1, Math.min(n, num(el, "columns", 2, 1, 12)));
-  return c >= 3 ? Math.max(c, Math.ceil(n / 2)) : c;
-}
-
 /** World position of a terminal, or null if the element has no such terminal. */
 export function terminalPoint(el: Element, name: string): Vec | null {
-  const t = requireSymbol(el.symbol)
-    .draw(el)
-    .terminals.find((x) => x.name === name);
+  const d = requireSymbol(el.symbol).draw(el);
+  const t = d.terminals.find((x) => x.name === name);
   if (!t) return null;
-  const [x, y] = rotate(el.flip ? flipVec(t.at) : t.at, el.rot);
+  const [x, y] = rotate(drawnFlip(el) ? flipVec(t.at, flipAxis(el, d.body)) : t.at, el.rot);
   return [el.pos[0] + x, el.pos[1] + y];
 }
 
@@ -3005,7 +3144,7 @@ export function terminalDir(el: Element, name: string): Dir {
   const t = requireSymbol(el.symbol)
     .draw(el)
     .terminals.find((x) => x.name === name);
-  return t ? rotateDir(el.flip ? flipDir(t.dir) : t.dir, el.rot) : "any";
+  return t ? rotateDir(drawnFlip(el) ? flipDir(t.dir) : t.dir, el.rot) : "any";
 }
 
 /**

@@ -702,9 +702,12 @@ describe("step 9a: connector block, socket, motors (M9, T17, M8)", () => {
     expect(at("3").at[1] - at("1").at[1]).toBe(2);
     const g2 = localGeometry(addElement(p, pg, "connector-block", [60, 30], { params: { terminals: 2 } }), "");
     expect(g.body.h).toBeGreaterThan(g2.body.h);
-    // It doesn't turn (v0.5 A39): a block is drawn the way the sheet runs.
-    expect(() => rotateElements(p, pg, [b.id])).toThrow("doesn't turn");
+    // R switches it between vertical and horizontal, and doesn't turn it (v0.6 E2).
+    rotateElements(p, pg, [b.id]);
     expect(b.rot).toBe(0);
+    expect(b.params.horizontal).toBe(true);
+    rotateElements(p, pg, [b.id]);
+    expect(b.params.horizontal).toBeUndefined();
     // One conductor through every terminal.
     const k = addElement(p, pg, "coil", [20, 20]);
     const e = addElement(p, pg, "earth", [80, 40]);

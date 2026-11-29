@@ -11,7 +11,7 @@ import { AREA_UNITS } from "./geometry";
 import type { Avoid, ConnRef } from "libavoid-js";
 import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
-import { benchOf, isBar, localGeometry, type Prim } from "./symbols";
+import { benchOf, isBar, linkEndTurn, localGeometry, type Prim } from "./symbols";
 import { endDir, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
 /** How far a wire runs straight out of a terminal before it may turn. */
@@ -305,11 +305,27 @@ export interface RouteOptions {
 }
 
 /**
+ * Each link end points along the wire it ends (v0.6 E5): away from the far
+ * end of its wire, so it stays right when the wire is moved or redrawn.
+ */
+export function turnLinkEnds(page: Page): void {
+  for (const el of page.elements) {
+    if (el.symbol !== "link") continue;
+    const seg = page.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
+    if (!seg) continue;
+    const other = endPoint(page, seg.from[0] === el.id ? seg.to : seg.from);
+    if (!other || (other[0] === el.pos[0] && other[1] === el.pos[1])) continue;
+    el.rot = linkEndTurn(el.pos, other);
+  }
+}
+
+/**
  * Updates the points of every wire on a page: auto wires are routed,
  * manual wires are refitted to their terminals (and fall back to auto if
  * they can't be kept square).
  */
 export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = {}): void {
+  turnLinkEnds(page);
   applyStripLines(page);
   fitBlock(page);
   slideRailTaps(page);

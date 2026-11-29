@@ -16,7 +16,7 @@
     resetRoute,
     setWireKind,
     setWireLabelAt,
-    flipElements,
+    setFlip,
     rotateElements,
     setConductorNumber,
     setConductorInfo,
@@ -32,7 +32,7 @@
   import { controllerName, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarks, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
-  import { canRotate, isBar, paramApplies, partName, parsePlantPins, plantViewLayout, requireSymbol, viewSides, type ViewSide } from "../../core/symbols";
+  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, plantViewLayout, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import { WIRE_FUNCTIONS, conductorLooks, functionRows } from "../../core/wirecolours";
   import ColourSelect from "./ColourSelect.svelte";
   import { displayTag, tagPrefix } from "../../core/tags";
@@ -391,12 +391,13 @@
       {@const item = editor.project.plant.find((x) => x.id === one.params.plant)}
       {@const shown = new Set(String(one.params.show ?? "").split(",").filter(Boolean))}
       <div class="sub">{item ? (item.module ? moduleTitle(editor.project, one) : `${plantLabel(item)} ${item.description}`) : "Plant item missing"}</div>
-      {@const natural = plantViewLayout({ ...one, params: { ...one.params, span: 0 } })}
-      <!-- A chosen width (v0.4.x T2): its groups spread with equal gaps, so each drops straight to what it wires to. -->
+      {@const least = viewLeastWidth(one)}
+      <!-- A chosen width (v0.4.x T2): its groups spread with equal gaps, so each drops straight to what it wires to.
+           The box holds the width drawn, edge to edge, and starts at its least (v0.6 E6). -->
       <div class="grid">
         <label>Width (units)
-          <input type="number" min="0" max="150" step="1" value={typeof one.params.span === "number" ? one.params.span : ""} placeholder={String(Math.ceil(natural.right - natural.left))}
-            onchange={(e) => { const id = one.id; const v = Number(e.currentTarget.value); editor.apply((p) => setViewSpan(p, editor.pageId, id, v > 0 ? v : null)); }} />
+          <input type="number" min={least} max="150" step="1" value={viewWidth(one)}
+            onchange={(e) => { const id = one.id; const v = Number(e.currentTarget.value); editor.apply((p) => setViewSpan(p, editor.pageId, id, v > least ? v : null)); }} />
         </label>
         <button title="As wide as the usable sheet from where it stands" onclick={() => { const id = one.id; editor.apply((p) => setViewSpan(p, editor.pageId, id, "fit")); }}>Fit to sheet</button>
       </div>
@@ -765,12 +766,12 @@
           }}>{sel.length === 1 && sel[0]!.symbol === "text" ? (sel[0]!.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}</button
         >
       {/if}
-      <button
-        onclick={() => {
-          const ids = sel.map((e) => e.id);
-          editor.apply((p) => flipElements(p, editor.pageId, ids));
-        }}>Flip (F)</button
-      >
+      {#if sel.every((e) => canFlip(e))}
+        <!-- Flip: only on the parts that flip (v0.6 E5), and only the symbol turns over. -->
+        <label class="check" title="Turn the symbol over: its tag, label and position names stay where they are">
+          <input type="checkbox" checked={sel.every((e) => !!e.flip)} onchange={(e) => { const ids = sel.map((x) => x.id); const on = e.currentTarget.checked; editor.apply((p) => setFlip(p, editor.pageId, ids, on)); }} /> Flip
+        </label>
+      {/if}
       <button
         class="danger"
         onclick={() => {

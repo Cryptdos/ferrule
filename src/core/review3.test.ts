@@ -196,8 +196,8 @@ describe("terminal block on the panel boundary", () => {
     expect(t.params.onBlock).toBeUndefined();
     moveElements(p, pg, [t.id], [0, 10]);
     expect(t.params.onBlock).toBe(true);
-    rotateElements(p, pg, [t.id]);
-    expect(t.params.onBlock).toBeUndefined(); // on its side: a circle again
+    // A terminal doesn't turn (v0.6 E5).
+    expect(() => rotateElements(p, pg, [t.id])).toThrow("doesn't turn");
   });
 
   test("strip names at the left end and where the strip changes", () => {

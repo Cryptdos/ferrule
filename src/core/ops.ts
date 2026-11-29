@@ -35,7 +35,7 @@ import {
   clone,
   newId,
 } from "./model";
-import { allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, poleMates, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, usesSides, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, poleMates, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin } from "./points";
@@ -68,6 +68,17 @@ export interface AddElementOptions {
 
 /** Lamp colours written the usual way whatever the case they came in ("GN" → "Gn"). */
 function normaliseParams(symbol: string, params: Record<string, ParamValue>): Record<string, ParamValue> {
+  // An earth block (v0.6 E2): a double strip has an even count, a terminal with a wire never dropped
+  // (5 made double becomes 6). Columns went: one column was a single strip, three or more a horizontal double.
+  if (symbol === "connector-block") {
+    if (typeof params.columns === "number") {
+      if (params.strip === undefined) params.strip = params.columns === 1 ? "single" : "double";
+      if (params.columns >= 3 && params.horizontal === undefined) params.horizontal = true;
+      delete params.columns;
+    }
+    const n = typeof params.terminals === "number" ? Math.round(params.terminals) : 2;
+    if (params.strip !== "single" && n % 2) params.terminals = Math.min(24, n + 1);
+  }
   if (symbol === "lamp" && typeof params.colour === "string") params.colour = lampColour(params.colour);
   if ((symbol === "busbar" || symbol === "rail") && typeof params.colour === "string") params.colour = knownColour(params.colour);
   // A selector's legend as it was written before its positions had names (v0.2.1 note 23).
@@ -140,19 +151,20 @@ export function moveElements(project: Project, pageId: string, ids: string[], de
 export function rotateElements(project: Project, pageId: string, ids: string[]): void {
   const page = getPage(project, pageId);
   const els = ids.map((id) => getElement(page, id));
-  if (els.length && els.every((el) => !canRotate(el))) {
-    throw new OpError(`${els.length === 1 ? `A ${requireSymbol(els[0]!.symbol).name.toLowerCase()} doesn't` : "These don't"} turn: it's drawn the way the sheet runs. F flips it`);
+  // R turns only what still reads as easily turned (v0.6 E5); an earth block it switches between
+  // vertical and horizontal, two ways round and no more (E2).
+  const turns = (el: Element) => canRotate(el) || el.symbol === "connector-block";
+  if (els.length && !els.some(turns)) {
+    const name = els.length === 1 ? partName(els[0]!).toLowerCase() : "";
+    throw new OpError(`${els.length === 1 ? `${/^[aeiou]/.test(name) ? "An" : "A"} ${name} doesn't` : "These don't"} turn: current runs from the top of the sheet to the bottom`);
   }
-  for (const id of ids) {
-    const el = getElement(page, id);
-    // A part that sits in a drop doesn't turn (A39): flip it instead.
-    if (!canRotate(el)) continue;
-    // Arrows and polygons turn their points, so their handles stay where they're drawn.
-    const pts = partPoints(el);
-    if (pts) {
-      el.params.pts = formatPoints(pts.slice(1).map((q) => rotate([q[0] - el.pos[0], q[1] - el.pos[1]], 90)));
+  for (const el of els) {
+    if (el.symbol === "connector-block") {
+      if (el.params.horizontal === true) delete el.params.horizontal;
+      else el.params.horizontal = true;
       continue;
     }
+    if (!canRotate(el)) continue;
     el.rot = nextRotation(el.symbol, el.rot);
   }
   updateZones(page);
@@ -171,18 +183,18 @@ export function setPartPoints(project: Project, pageId: string, id: string, poin
   el.params.pts = formatPoints(rest.map((q) => [q[0] - o![0], q[1] - o![1]]));
 }
 
-/** Flip parts top to bottom (F). Flipping twice puts them back. */
-export function flipElements(project: Project, pageId: string, ids: string[]): void {
+/**
+ * Flip parts, or put them back (v0.6 E5): only the parts that flip as they're
+ * set now (a changeover contact or selector, a plant view, the incoming
+ * supply), from the *Flip* tick in Properties. Only the symbol turns over.
+ */
+export function setFlip(project: Project, pageId: string, ids: string[], on: boolean): void {
   const page = getPage(project, pageId);
-  for (const id of ids) {
-    const el = getElement(page, id);
-    const pts = partPoints(el);
-    if (pts) {
-      el.params.pts = formatPoints(pts.slice(1).map((q) => [q[0] - el.pos[0], el.pos[1] - q[1]]));
-      continue;
-    }
-    if (el.flip) delete el.flip;
-    else el.flip = true;
+  const els = ids.map((id) => getElement(page, id)).filter(canFlip);
+  if (!els.length) throw new OpError("Only a changeover, a plant view or the incoming supply flips");
+  for (const el of els) {
+    if (on) el.flip = true;
+    else delete el.flip;
   }
   updateZones(page);
 }
@@ -267,7 +279,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   // A label is one line, wrapped by its width (v0.2.1 note 18); Text keeps its lines.
   if (patch.label !== undefined) el.label = el.symbol === "text" ? patch.label : patch.label.replace(/\s*\n\s*/g, " ");
   if (patch.zone !== undefined) el.zone = patch.zone;
-  if (patch.rot !== undefined) el.rot = patch.rot;
+  // Only as a part turns (v0.6 E5): one that doesn't stays as it's drawn.
+  if (patch.rot !== undefined) el.rot = allowedRotation(el.symbol, patch.rot);
   if (patch.labelAt !== undefined) {
     if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [Math.round(patch.labelAt[0] * 2) / 2, Math.round(patch.labelAt[1] * 2) / 2];
     else delete el.labelAt;
@@ -633,15 +646,6 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
     linkFromSource(project, m.end.linkTo, m.el.id);
   }
   return seg;
-}
-
-/** Which way a link end at `at` points: away from its wire, which comes from `other`. */
-function linkEndTurn(at: Vec, other: Vec): Rotation {
-  const dx = other[0] - at[0];
-  const dy = other[1] - at[1];
-  // Its shape runs along +y when level, with its wire arriving from above.
-  if (Math.abs(dx) > Math.abs(dy)) return dx < 0 ? 270 : 90;
-  return dy > 0 ? 180 : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1296,9 +1300,12 @@ export function setViewSpan(project: Project, pageId: string, id: string, span: 
     delete el.params.span;
     return;
   }
-  const lay = plantViewLayout({ ...el, params: { ...el.params, span: 0 } });
-  const w = span === "fit" ? Math.floor(AREA_UNITS.w - 2 - (el.pos[0] + lay.left)) : Math.round(span);
-  if (w <= lay.right - lay.left) delete el.params.span;
+  const bare = { ...el, params: { ...el.params, span: 0 } };
+  const least = viewLeastWidth(bare);
+  const left = usesSides(bare) ? 0 : plantViewLayout(bare).left;
+  const w = span === "fit" ? Math.floor(AREA_UNITS.w - 2 - (el.pos[0] + left)) : Math.round(span);
+  // At or under its least it follows its least (v0.6 E6): typing the least changes nothing.
+  if (w <= least) delete el.params.span;
   else el.params.span = Math.min(150, w);
 }
 

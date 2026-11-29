@@ -1,7 +1,7 @@
 /** The parts audit (design-v0.2 §3, §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, connect, flipElements, linkContact } from "./ops";
+import { addElement, connect, linkContact, setFlip } from "./ops";
 import { advance, compile, initialState, toggle } from "./sim";
 import { listSymbols, localGeometry, terminalNames, terminalPoint } from "./symbols";
 import { elementTexts } from "./tags";
@@ -117,16 +117,19 @@ describe("selector (33, 35, 75)", () => {
   });
 });
 
-describe("flip (31, 39)", () => {
-  test("F flips a part top to bottom: its terminals swap ends; twice puts it back", () => {
+describe("flip (31, 39, v0.6 E5)", () => {
+  test("Flip turns a changeover over: its terminals swap ends; unticked puts it back. A normally open contact doesn't flip", () => {
     const { p, pg, add } = ladder();
     const k = add("contact", 20, 30);
-    expect(terminalPoint(k, "13")).toEqual([20, 27]);
-    flipElements(p, pg, [k.id]);
-    expect(terminalPoint(k, "13")).toEqual([20, 33]);
-    expect(localGeometry(k, "K1").terminals.find((t) => t.name === "13")!.dir).toBe("down");
-    flipElements(p, pg, [k.id]);
+    k.params.contact = "co";
+    const before = terminalPoint(k, "11")!;
+    setFlip(p, pg, [k.id], true);
+    expect(terminalPoint(k, "11")).toEqual([before[0], 60 - before[1]]);
+    expect(localGeometry(k, "K1").terminals.find((t) => t.name === "11")!.dir).toBe("up");
+    setFlip(p, pg, [k.id], false);
     expect(k.flip).toBeUndefined();
+    const no = add("contact", 40, 30);
+    expect(() => setFlip(p, pg, [no.id], true)).toThrow();
   });
 });
 

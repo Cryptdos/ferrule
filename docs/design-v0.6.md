@@ -110,3 +110,16 @@ Judgement calls made while building, each with its step and PR.
 - **The fixtures were redrawn to wire straight down:** a field device's two boundary terminals are 3 apart; on BMS-01 sheet 2 the stage two pair is under the view's second group, and sheet 3's extract drive, its motor and the dampers moved right so the views' texts don't overlap; on LSP-01 the fire alarm monitoring's four terminals are under its view's, and each airflow switch's pair 3 apart. BMS-01's other two label overlaps are as they were.
 - **README pictures:** the terminal block and the finished sheet are retaken from LSP-01 sheet 9. The interface pictures are retaken once, at the end of the sprint, as nearly every step changes the interface.
 
+### Step 3, second PR (PR 152): E2, E5, E6, E7
+
+- **E5: a plant view flips about the middle of its box,** not its top edge, so the box stays where it is, its terminals go to the other edge and its label stays where it was, to be dragged (*To look at*: terminals on the bottom, label dragged to the top). Every other part flips about its origin.
+- **E5: the incoming supply's label stays put when it's flipped,** placed for the arrows as turned but not flipped, as only the symbol turns over; its names still follow the arrows' tails.
+- **E5: the controller map and the network diagram turn as the tables do,** level or up the page. The entry's table names *Table*; these two are generated blocks of the same kind and weren't named, and text in them would read upside down turned further.
+- **E5: a link end's turn is worked out each time the sheet is routed,** away from the far end of its wire, so moving either end of the wire turns it. `R` is never offered on it. Setting a turn by hand (Claude's tools) is kept only for a part that turns.
+- **E5: the *Flip* tick** shows when every selected part flips, ticked when every one of them is flipped; it sets them all. A part flipped and no longer able to (a changeover set back to normally open) loses its flip when the file is opened, and is drawn unflipped until then.
+- **E2: each terminal and end point has a 1 unit stub off the block,** so wires meet it on the grid, and each end point a small dot, as in the approved drawing. The tag and label sit at the block's top left, above its first terminal: where they sat before, the first terminal's wire or an end point's ran through them.
+- **E2: the number of terminals is kept as typed for a single strip;** on a double an odd count is drawn and kept as the next even one. The GA sizes a single strip by all its terminals and a double by its rows; its size entry is *Earth block, per row of terminals*.
+- **E6: a view's least width is a whole number of units,** rounded up, so the box shows the width drawn. A side view's width was already whole.
+- **E7: the safety isolating mark is drawn from the approved sketch** (two circles in a shield). The standard's own sheet for 60417-5222 couldn't be read from here (it's sold, not public), so it's worth a look against the standard: one public listing names 5222 *Isolating transformer, general*, against the entry's 5221.
+- **E7: the earth terminal is named `E`** in the data, for wiring and Claude's tools; nothing is printed beside it.
+

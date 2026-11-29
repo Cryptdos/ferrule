@@ -15,24 +15,15 @@ const sheet = () => {
 };
 
 describe("v0.5 step 4c", () => {
-  test("A48: a connector block's Columns: Terminals is the total, the rows follow; two columns by default", () => {
+  test("A48, v0.6 E2: the connector block is the earth block: Terminals is the total, a double strip by default", () => {
     const { p, pg } = sheet();
-    const geo = (params: Record<string, number>) => localGeometry(addElement(p, pg, "connector-block", [40, 40], { params }), "X1");
+    const geo = (params: Record<string, number | string>) => localGeometry(addElement(p, pg, "connector-block", [40, 40], { params }), "X1");
     const two = geo({ terminals: 4 });
     expect(two.body.h).toBe(4);
     expect(two.terminals.filter((t) => /^\d+$/.test(t.name)).map((t) => t.dir)).toEqual(["left", "right", "left", "right"]);
-    const one = geo({ terminals: 4, columns: 1 });
-    expect([one.body.w, one.body.h]).toEqual([4, 8]);
+    const one = geo({ terminals: 4, strip: "single" });
+    expect([one.body.w, one.body.h]).toEqual([2, 8]);
     expect(new Set(one.terminals.filter((t) => /^\d+$/.test(t.name)).map((t) => t.dir))).toEqual(new Set(["left"]));
-    // Wide: 6 in 3 columns is 2 rows, the top up and the bottom down, E1 and E2 at the ends.
-    const wide = geo({ terminals: 6, columns: 3 });
-    expect([wide.body.w, wide.body.h]).toEqual([6, 4]);
-    const dirs = Object.fromEntries(wide.terminals.map((t) => [t.name, t.dir]));
-    expect([dirs["1"], dirs["3"], dirs["4"], dirs["6"], dirs.E1, dirs.E2]).toEqual(["up", "up", "down", "down", "left", "right"]);
-    // A wide block has two rows: 12 terminals in 4 columns is drawn 6 across.
-    expect(geo({ terminals: 12, columns: 4 }).body.w).toBe(12);
-    const names = wide.terminals.map((t) => t.name);
-    expect(new Set(names).size).toBe(names.length);
   });
 
   test("A56: a motor's Type names it: a pump reads Pump in its properties and in the legend", () => {
@@ -47,13 +38,13 @@ describe("v0.5 step 4c", () => {
   test("A55: a strip line is drawn about 10 long in the legend, and a big symbol smaller, its text at full size", () => {
     const { p, pg } = sheet();
     addElement(p, pg, "strip-line", [20, 40], { params: { length: 60 } });
-    addElement(p, pg, "transformer", [60, 40]);
+    addElement(p, pg, "transformer", [60, 40]); // 8 tall, form 2 (v0.6 E7)
     const entries = legendEntries(p);
     const strip = entries.find((e) => e.el.symbol === "strip-line")!;
     expect(strip.el.params.length).toBe(10);
     const t = legendTable(entries, 1, 2.5);
     const full = localGeometry(entries.find((e) => e.el.symbol === "transformer")!.el, { tag: "", xref: "", label: "" }).bbox.h;
-    expect(full).toBeGreaterThan(8);
+    expect(full).toBeGreaterThanOrEqual(8);
     // The table is shorter than the transformer drawn full size would make it.
     expect(t.h).toBeLessThan(full + 2.5 * 1.6 + 6);
     const sizes = t.prims.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.size : 0));
