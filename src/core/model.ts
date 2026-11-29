@@ -25,8 +25,9 @@ export const FORMAT = "ferrule";
  * 17: v0.5 step 8d, what a thing takes, gives and draws is on its device; an incoming supply's gives is a value and AC or DC.
  * 18: v0.5 step 9, a backplate sheet's size is its enclosure's, its plate inside, positions measured from the plate.
  * 19: v0.5 step 10c, a project says how often a backup copy is taken and how many are kept.
+ * 20: v0.6 step 4a, a wire's colour is held by each leg; no functions and no table of colours by function.
  */
-export const FORMAT_VERSION = 19;
+export const FORMAT_VERSION = 20;
 
 export type ParamValue = string | number | boolean;
 
@@ -90,7 +91,12 @@ export interface Segment {
    * field wire.
    */
   showNumber?: boolean;
-  /** Print the core colour here. Unset: printed when the conductor has one. */
+  /**
+   * This leg's core colour (v0.6 E4), as an IEC 60757 code written "Bu",
+   * "GnYe"…: a leg is one drawn wire, and each holds its own. Unset: none.
+   */
+  colour?: string;
+  /** Print the core colour here. Unset: printed when the leg has one. */
   showColour?: boolean;
   /** Where its label (number, then colour) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
   labelAt?: number;
@@ -102,10 +108,6 @@ export interface Conductor {
   number: string;
   /** Keep this number when renumbering. */
   locked?: boolean;
-  /** Core colour, as an IEC 60757 code written "Bu", "GnYe"… */
-  colour?: string;
-  /** What it carries, e.g. "0V", "24V AC", "L1". */
-  function?: string;
   terminals: TerminalRef[];
 }
 
@@ -622,8 +624,6 @@ export interface Distribution {
   voltage: string;
   /** Core colour code (Bn, Bu, Wh…), for busbars on it unless they say otherwise. */
   colour?: string;
-  /** Function (L, N, +24V, 0V…), likewise. */
-  function?: string;
   /**
    * Its numerical tag (v0.5 A23, design-wire-numbering §2): every wire on it
    * carries this number. Given from 1 in the order supplies are added; 0 is
@@ -673,11 +673,6 @@ export interface Project {
   networks?: Network[];
   /** Supplies distribution blocks and power rails pick from. Starts empty. */
   distributions: Distribution[];
-  /**
-   * Wire colour by function (v0.4.x M3): function → core colour code. A
-   * wire with no colour of its own takes its function's. Starts empty.
-   */
-  wireColours?: Record<string, string>;
   pages: Page[];
   conductors: Conductor[];
   revisions: Revision[];

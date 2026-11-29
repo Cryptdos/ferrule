@@ -15,7 +15,17 @@
   const odd = $derived(!!value && !WIRE_COLOURS.some((c) => c.code === value));
 </script>
 
-<select value={value ?? ""} {title} onchange={(e) => onchange(e.currentTarget.value)}>
+<!-- Shows what's held: put back at once, it shows the pick when the change is made (and the old
+     colour still, if a question about it is left unanswered: v0.6 E4). -->
+<select
+  value={value ?? ""}
+  {title}
+  onchange={(e) => {
+    const el = e.currentTarget;
+    onchange(el.value);
+    el.value = value ?? "";
+  }}
+>
   <option value="">None</option>
   {#each WIRE_COLOURS as c (c.code)}
     <option value={c.code}>{c.code} {c.name}</option>

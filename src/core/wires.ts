@@ -8,7 +8,6 @@ import { textUnits, type Vec } from "./geometry";
 import type { Element, Page, Project, Segment, TerminalRef } from "./model";
 import { isBar, terminalDir, terminalPoint } from "./symbols";
 import { textWidth } from "./textwidth";
-import { conductorLooks } from "./wirecolours";
 
 const eq = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1];
 
@@ -357,13 +356,32 @@ export function labelFits(points: Vec[], label: { number?: string; colour?: stri
   return labelLength(parts) <= longest;
 }
 
-/** The label a wire prints by the usual rules (A26): its number where it's numbered on this sheet, its colour unless hidden. */
+/**
+ * What each wire on a sheet prints by the usual rules (A26, v0.6 E4): its
+ * colour on every leg that has one, unless hidden; its number once per sheet,
+ * on the leg its label sits on (DR-25). A leg whose colour differs from that
+ * leg's prints its own label, number and colour, so a green-yellow tee off a
+ * white 0 V says what it is.
+ */
+export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, { number?: string; colour?: string }> {
+  const numbered = numberedSegments(page, earthConductors(project), route);
+  const number = new Map(project.conductors.map((c) => [c.id, c.number]));
+  const labelColour = new Map<string, string>();
+  for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
+  const out = new Map<string, { number?: string; colour?: string }>();
+  for (const s of page.segments) {
+    const n = number.get(s.conductor) ?? "";
+    const own = !numbered.has(s.id) && labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor) && s.showNumber !== false;
+    const colour = s.showColour === false ? undefined : s.colour;
+    out.set(s.id, { ...((numbered.has(s.id) || own) && n ? { number: n } : {}), ...(colour ? { colour } : {}) });
+  }
+  return out;
+}
+
+/** The label a wire prints by the usual rules: see `legLabels`. */
 export function wireLabelOf(project: Project, page: Page, seg: Segment): { number?: string; colour?: string } {
-  const c = project.conductors.find((x) => x.id === seg.conductor);
-  if (!c) return {};
-  const numbered = numberedSegments(page, earthConductors(project), (s) => routeOf(page, s)).has(seg.id);
-  const colour = seg.showColour === false ? undefined : conductorLooks(project).get(c.id)?.colour;
-  return { ...(numbered && c.number ? { number: c.number } : {}), ...(colour ? { colour } : {}) };
+  if (!project.conductors.some((x) => x.id === seg.conductor)) return {};
+  return legLabels(project, page).get(seg.id) ?? {};
 }
 
 /**

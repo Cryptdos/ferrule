@@ -15,7 +15,7 @@ import {
   pairLinkEnds,
   parseTerminalSpec,
   placePlantView,
-  setConductorInfo,
+  setWireColour,
   updateElement,
 } from "./ops";
 import { refreshConductors } from "./conductors";
@@ -263,19 +263,18 @@ describe("plant pins and points (quick entry)", () => {
   });
 });
 
-describe("wire colour and function", () => {
-  test("kept on the conductor through rewiring", () => {
+describe("wire colour", () => {
+  test("held by the leg, written as a code, kept through rewiring; cleared by an empty one (v0.6 E4)", () => {
     const { p, pg, add } = sheet();
     const a = add("coil", 10, 10);
     const b = add("lamp", 10, 30);
     const s = connect(p, pg, [a.id, "A2"], [b.id, "+V"]);
-    setConductorInfo(p, s.conductor, { colour: "bu", function: "0V" });
+    setWireColour(p, pg, [s.id], "bu");
     refreshConductors(p);
-    const c = p.conductors.find((x) => x.id === s.conductor)!;
-    expect(c.colour).toBe("Bu");
-    expect(c.function).toBe("0V");
-    setConductorInfo(p, s.conductor, { colour: "" });
-    expect(p.conductors.find((x) => x.id === s.conductor)!.colour).toBeUndefined();
+    expect(s.colour).toBe("Bu");
+    expect("colour" in p.conductors.find((x) => x.id === s.conductor)!).toBe(false);
+    setWireColour(p, pg, [s.id], "");
+    expect(s.colour).toBeUndefined();
     void updateElement;
   });
 });

@@ -135,3 +135,13 @@ Judgement calls made while building, each with its step and PR.
 - **E46: the turn-in is the last unit, ending on the terminal,** as the entry says. The picture shows the wires meeting a unit short of it and running in together; worth a look in use.
 - **E46: a wire with no turn before the shared terminal** (a straight run from its other end) turns out a unit from where its run starts, so only the shared end moves. A run too short to fan (2 units or less with no turn before it) is drawn as routed.
 - **E46: wires picked on the sheet are found along the drawn line as well as the route,** and dragging a leg still drags the route's leg.
+
+### Step 4, first PR (PR 154): E3, E4
+
+- **E4: a leg of the colour the number sits on prints its colour alone, as each leg did;** a leg of another colour prints its own label, number and colour. The entry's *once per sheet as now* is read as the number, which is what DR-25 says prints once.
+- **E4: the fill goes a wave at a time,** each uncoloured leg taking the one colour its neighbours had after the wave before, so where two colours spread towards each other the leg where they meet is left without (rule 6), whichever was drawn first.
+- **E4: two wires on one tap of a block or rail are joined to each other** (the same point), though the block or rail joins none of its taps.
+- **E4: the question is asked only when the new colour is a colour.** Clearing a leg's colour clears that leg alone, and nothing fills it. A block or rail given a distribution of another colour asks too, as a change of its colour. A distribution's question counts the wires on its blocks and rails that have no colour of their own, as only they follow it.
+- **E4: an earth tee off a 0 V wire makes the whole wire an earth wire** (DR-25): it still carries the 0 V supply's number (NU-7) but prints none unless *Show number* is ticked, the GnYe leg its colour and the white legs theirs. *To look at* asks what the tee prints and whether Check says anything: Check says nothing about it.
+- **E4: Claude's `label_wire` sets the leg's colour;** `connected: true` does what *All of them* does.
+- **E4: a select left with a question unanswered shows the colour still held,** and the new one once the question is answered.

@@ -1,7 +1,7 @@
 /** v0.5 step 7: wire labels and link ends (design-wire-labels-and-links.md). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addPage, connect, deleteElements, deleteSegments, pairLinkEnds, rotateElements, setConductorInfo, wire } from "./ops";
+import { addElement, addPage, connect, deleteElements, deleteSegments, pairLinkEnds, rotateElements, setWireColour, wire } from "./ops";
 import { renumber } from "./renumber";
 import { getSymbol, localGeometry, textBounds } from "./symbols";
 import { elementTexts } from "./tags";
@@ -109,7 +109,7 @@ describe("step 7b: link ends in place of the link arrow (A27)", () => {
     const k = addElement(p, pg, "contact", [20, 20]);
     const s = wire(p, pg, { terminal: [k.id, "14"] }, { free: [20, 25] });
     renumber(p);
-    setConductorInfo(p, s.conductor, { colour: "Bn" });
+    setWireColour(p, pg, [s.id], "Bn");
     const end = links(p, pg)[0]!;
     const label = wireLabelOf(p, page, s);
     expect(label.number).toBeTruthy();

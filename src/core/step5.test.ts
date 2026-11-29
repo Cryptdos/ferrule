@@ -1,7 +1,7 @@
 /** v0.2 step 5: wires, labels and terminals. */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, connect, setConductorInfo, splitSegment } from "./ops";
+import { addElement, connect, setWireColour, splitSegment } from "./ops";
 import { earthConductors, isScreenWire, numberedSegments, routeOf } from "./wires";
 import { parseProject } from "./validate";
 
@@ -10,7 +10,8 @@ function project() {
   const pg = p.pages[0]!.id;
   return { p, pg, page: p.pages[0]! };
 }
-const condOf = (p: ReturnType<typeof project>["p"], id: string, t: string) => p.conductors.find((c) => c.terminals.some(([x, y]) => x === id && y === t))!;
+/** The leg wired to a terminal. */
+const legAt = (p: ReturnType<typeof project>["p"], id: string, t: string) => p.pages[0]!.segments.find((s) => [s.from, s.to].some(([x, y]) => x === id && y === t))!;
 
 describe("wire colour on creation", () => {
   test("a busbar's colour is picked from the wire colours; typed names become codes (T4)", () => {
@@ -19,24 +20,29 @@ describe("wire colour on creation", () => {
     expect(bar.params.colour).toBe("Bu");
     const k = addElement(p, pg, "coil", [20, 30]);
     connect(p, pg, [bar.id, "10"], [k.id, "A1"]);
-    expect(condOf(p, k.id, "A1").colour).toBe("Bu");
+    expect(legAt(p, k.id, "A1").colour).toBe("Bu");
   });
 
-  test("a wire from the far side of a fuse or contact takes the colour of the wire into it (T5)", () => {
+  test("a wire from the far side of a fuse or contact takes the colour of the wire into it (T5); a copy (v0.6 E4)", () => {
     const { p, pg } = project();
     const f = addElement(p, pg, "fuse", [20, 20]);
     const k = addElement(p, pg, "contact", [40, 20]);
     const h = addElement(p, pg, "lamp", [60, 40]);
     const src = addElement(p, pg, "coil", [20, 5]);
-    connect(p, pg, [src.id, "A2"], [f.id, "1"]);
-    setConductorInfo(p, condOf(p, f.id, "1").id, { colour: "Rd" });
+    const into = connect(p, pg, [src.id, "A2"], [f.id, "1"]);
+    setWireColour(p, pg, [into.id], "Rd");
     connect(p, pg, [f.id, "2"], [k.id, "13"]);
-    expect(condOf(p, f.id, "2").colour).toBe("Rd");
+    expect(legAt(p, f.id, "2").colour).toBe("Rd");
     connect(p, pg, [k.id, "14"], [h.id, "+V"]);
-    expect(condOf(p, h.id, "+V").colour).toBe("Rd");
-    // Once, on creation: changing the first wire later doesn't follow through.
-    setConductorInfo(p, condOf(p, f.id, "1").id, { colour: "Bu" });
-    expect(condOf(p, h.id, "+V").colour).toBe("Rd");
+    expect(legAt(p, h.id, "+V").colour).toBe("Rd");
+    // A copy: changing the first wire later, just that one, doesn't follow through.
+    setWireColour(p, pg, [into.id], "Bu");
+    expect(legAt(p, h.id, "+V").colour).toBe("Rd");
+    // All of them: the connected wires that were Rd go with it.
+    setWireColour(p, pg, [into.id], "Og", { connected: true });
+    expect(legAt(p, f.id, "2").colour).toBe("Rd");
+    setWireColour(p, pg, [legAt(p, f.id, "2").id], "Og", { connected: true });
+    expect(legAt(p, h.id, "+V").colour).toBe("Og");
   });
 });
 
@@ -51,7 +57,7 @@ describe("wire numbers", () => {
     const pts = routeOf(page, ab);
     const j = splitSegment(p, pg, ab.id, [30, pts[0]![1]]);
     connect(p, pg, [j.id, "j"], [c.id, "A1"]);
-    const segs = page.segments.filter((s) => s.conductor === condOf(p, c.id, "A1").id);
+    const segs = page.segments.filter((s) => s.conductor === legAt(p, c.id, "A1").conductor);
     expect(segs.length).toBeGreaterThanOrEqual(3);
     const shown = numberedSegments(page, earthConductors(p), route);
     expect(segs.filter((s) => shown.has(s.id)).length).toBe(1);

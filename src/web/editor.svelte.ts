@@ -131,6 +131,8 @@ export class Editor {
   colourCheck: boolean = $state(false);
   saveState: SaveState = $state("saved");
   message: string = $state("");
+  /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */
+  ask: { text: string; answers: { label: string; run: () => void }[] } | null = $state(null);
   /** After a stamp (v0.4.x T6): contacts that kept their coil outside it, and arrows (or contacts) to link again. */
   stampLinks: { kept: { contact: string; coil: string }[]; relink: string[] } | null = $state(null);
   /** A schematic device (or terminal strip) being placed on a GA sheet. */
