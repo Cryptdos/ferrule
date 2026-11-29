@@ -795,7 +795,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The finding is in `src/core/checks.ts`. The rest is a search of `src/web/components/*.svelte` and `src/core/checks.ts` for *pin* in text shown to the user; names in the code can stay.
 
-- [ ] **E41. Signals and protocols are picked from a list, and checked.** *Tweak and Missing. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 19. Goes with E25 and E30.*
+- [x] **E41. Signals and protocols are picked from a list, and checked.** *Built: PR 160.* *Tweak and Missing. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 19. Goes with E25 and E30.*
 
   **What's wrong.** A point's *Signal* and a plant's or network's *Protocol* are type-or-pick boxes, so the same thing is written several ways (`0-10V`, `0–10 V`, `0..10 VDC`) and nothing can be compared.
 
@@ -818,6 +818,8 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   - **The GA scale boxes stay:** they're numbers with suggestions, not names.
 
   **For whoever builds it.** *Signal* is `ferrule-signals` in `src/web/components/DesignProps.svelte`; *Protocol* is `ferrule-protocols` there and `ferrule-net-protocols` in `src/web/components/NetworkView.svelte`. `Network.protocol` and a plant's `protocol` in `src/core/model.ts` are free text today. The checks go in `src/core/checks.ts`.
+
+  **Ruled 29 Nov 2026 (in the chat).** The analogue lists go by the controller's side, as they're drafted: the *Analogue input* list is what the controller reads (a plant's analogue output, a controller's AI), and the *Analogue output* list what it drives (a plant's analogue input, a controller's AO). A controller's channel has a *Signal* in its Properties, from the lists for the types it takes, so the check has both ends. A power point has no *Signal* until E30 gives it *Takes* and *Gives*.
 
   **To look at once built.** The Generic Fan Coil Unit's fan speed (0–10 V) on the PCB's 0–10 V output: nothing. One set to 4–20 mA: a warning. A Modbus RTU plant on a BACnet MS/TP network: a warning. *Other* with the same text on both: nothing.
 

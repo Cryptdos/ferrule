@@ -1,8 +1,9 @@
 /** v0.6 step 5: points and Design (design-v0.6.md §4). E25 the forms' names, E27 terminal roles, E14 plant commons. */
 import { describe, expect, test } from "bun:test";
-import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
+import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, PROTOCOLS, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
 import { addElement, addPlant, connect, placePlantView, updateElement, updatePin, updatePlant, updatePoint } from "./ops";
-import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, suggestAllocation, updateDesignPoint } from "./design";
+import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, setPlantDesign, signalsFor, suggestAllocation, updateDesignPoint } from "./design";
+import { addNetwork, putOnNetwork, updateNetwork } from "./network";
 import { describeInterlock } from "./interlocks";
 import { designChecks } from "./checks";
 import { carryingPins, contactPins, formLabel, parseQuickEntry, plantCommons, pointName, pointRef, roleProblems, signalPins, things } from "./points";
@@ -448,5 +449,77 @@ describe("v0.6 step 5: E15, a point reads as its plant's description, then its t
     addController(p, "Controller");
     const msgs = designChecks(p).map((f) => f.message);
     expect(msgs).toContain("Condense pump Safety Switch (U1-21) goes to a channel and has none");
+  });
+});
+
+describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () => {
+  test("a point's signal is a fixed list for its form; the analogue lists go by the controller's side", () => {
+    const { p } = sheet();
+    const dev = addPlant(p, "U1", "Device", [], {
+      points: (["contact", "dry-in", "powered-in", "powered-out", "analogue-out", "analogue-in", "supply-in", "comms"] as PointForm[]).map((form) => ({ name: form, form, pins: [] })),
+    });
+    const sigs = (f: string) => signalsFor(dev, dev.points!.find((q) => q.name === f)!);
+    expect(sigs("contact")).toEqual(["Volt-free"]);
+    expect(sigs("dry-in")).toEqual(["Volt-free"]);
+    expect(sigs("powered-in")).toEqual(["12 V DC", "24 V DC", "24 V AC", "48 V DC", "110 V AC", "230 V AC"]);
+    // A plant's analogue output is what the controller reads: a sensor's PT100 or NTC.
+    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "4–20 mA", "0–20 mA", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"]);
+    // Its analogue input is what the controller drives.
+    expect(sigs("analogue-in")).toEqual(["0–10 V", "2–10 V", "4–20 mA", "0–20 mA", "PWM"]);
+    expect(sigs("supply-in")).toEqual([]);
+    expect(sigs("comms")).toEqual([]);
+    // A controller's AI reads; its AO drives.
+    const ctrl = addController(p, "Controller");
+    const ai = addModule(p, ctrl.id, { type: "ai", channels: 1 });
+    const ao = addModule(p, ctrl.id, { type: "ao", channels: 1 });
+    expect(signalsFor(ai, ai.points![0]!)).toContain("PT1000");
+    expect(signalsFor(ao, ao.points![0]!)).toContain("PWM");
+    expect(signalsFor(ao, ao.points![0]!)).not.toContain("PT1000");
+  });
+
+  test("picked from the list, never typed; a form that hasn't it clears it; a file keeps only listed ones", () => {
+    const { p } = sheet();
+    const fan = addPlant(p, "SF1", "Fan", [], { points: [{ name: "Speed", form: "analogue-in", pins: [] }] });
+    updateDesignPoint(p, fan.id, "Speed", { signal: "0–10 V" });
+    expect(() => updateDesignPoint(p, fan.id, "Speed", { signal: "0-10V" })).toThrow(/0-10V isn't a signal for Speed: 0–10 V, 2–10 V/);
+    expect(() => updateDesignPoint(p, fan.id, "Speed", { signal: "PT100" })).toThrow(/isn't a signal for Speed/);
+    const raw = JSON.parse(JSON.stringify(p));
+    raw.plant[0].points[0].signal = "0..10 VDC";
+    expect(parseProject(raw).plant[0]!.points![0]!.signal).toBeUndefined();
+    updateDesignPoint(p, fan.id, "Speed", { form: "dry-in" });
+    expect(fan.points![0]!.signal).toBeUndefined();
+  });
+
+  /** A fan's speed on its PCB's output, plant to plant. */
+  function speed(pcbSignal: string, fanSignal: string) {
+    const { p, pg } = sheet();
+    const pcb = addPlant(p, "U1-42", "Fan PCB", ["CTRL", "COM"], { points: [{ name: "Signal", form: "analogue-out", pins: ["CTRL", "COM"], roles: { CTRL: "signal", COM: "return" } }] });
+    const fan = addPlant(p, "U1-28", "Fan", ["Y", "0V"], { points: [{ name: "Speed", form: "analogue-in", pins: ["Y", "0V"], roles: { Y: "signal", "0V": "return" } }] });
+    updateDesignPoint(p, pcb.id, "Signal", { signal: pcbSignal });
+    updateDesignPoint(p, fan.id, "Speed", { signal: fanSignal });
+    const a = placePlantView(p, pg, pcb.id, [30, 70]);
+    const b = placePlantView(p, pg, fan.id, [90, 70]);
+    connect(p, pg, [a.id, "CTRL"], [b.id, "Y"]);
+    connect(p, pg, [a.id, "COM"], [b.id, "0V"]);
+    return designChecks(p).map((f) => f.message).filter((m) => /takes|driven/.test(m));
+  }
+
+  test("Check compares the two ends of a signal: said only when they differ", () => {
+    expect(speed("0–10 V", "0–10 V")).toEqual([]);
+    expect(speed("0–10 V", "4–20 mA")).toEqual(["Fan Speed (U1-28) takes 4–20 mA; it's driven by Fan PCB Signal (U1-42), 0–10 V"]);
+  });
+
+  test("a plant on a network whose protocol differs is a warning; Other compares by what's typed", () => {
+    const { p } = sheet();
+    const net = addNetwork(p, "bus", "BACnet MS/TP");
+    const meter = addPlant(p, "M1", "Meter", [], {});
+    setPlantDesign(p, meter.id, { connects: "comms", protocol: "Modbus RTU" });
+    putOnNetwork(p, [meter.id], net.id);
+    const msgs = () => designChecks(p).map((f) => f.message).filter((m) => /talks/.test(m));
+    expect(msgs()).toEqual(["M1 talks Modbus RTU; it's on Bus 1, BACnet MS/TP"]);
+    updateNetwork(p, net.id, { protocol: "Acme Bus" });
+    setPlantDesign(p, meter.id, { protocol: "Acme Bus" });
+    expect(msgs()).toEqual([]);
+    expect(PROTOCOLS).toEqual(["BACnet/IP", "BACnet MS/TP", "Modbus TCP", "Modbus RTU", "M-Bus", "KNX", "DALI", "LonWorks", "OPC UA", "MQTT"]);
   });
 });

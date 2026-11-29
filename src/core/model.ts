@@ -29,8 +29,9 @@ export const FORMAT = "ferrule";
  * 21: v0.6 step 4c, supplies hold their conductors (role, name, tag, colour); an incoming supply picks a supply.
  * 22: v0.6 step 5a, each terminal of a point has a role, set by hand; a plant's terminal can be a plant common.
  * 23: v0.6 step 5b, a module's channel can be a universal input or a universal IO.
+ * 24: v0.6 step 5d, a point's signal is one of the lists, a channel's too.
  */
-export const FORMAT_VERSION = 23;
+export const FORMAT_VERSION = 24;
 
 export type ParamValue = string | number | boolean;
 
@@ -329,7 +330,7 @@ export interface PlantItem {
   system?: string;
   /** How it connects to the controller. Unset: hardwired. */
   connects?: "comms" | "both";
-  /** For comms: the protocol, free text ("BACnet IP", "Modbus RTU"). */
+  /** For comms: the protocol, one of PROTOCOLS or what's typed under Other (v0.6 E41). */
   protocol?: string;
   /** For comms: the network it's on (a `Network` id). */
   network?: string;
@@ -375,7 +376,7 @@ export interface DesignTemplate {
 export interface Network {
   id: string;
   name: string;
-  /** Free text: "BACnet IP", "Modbus RTU". */
+  /** One of PROTOCOLS ("BACnet/IP", "Modbus RTU"), or what is typed under Other (v0.6 E41). */
   protocol: string;
   kind: "lan" | "bus";
   /** The serial port it's on (v0.4.x M7, T5): a plant item or module and its port group ("COM A"). */
@@ -606,7 +607,7 @@ export interface IoPoint {
    */
   universal?: "in" | "io";
   // Design (design-v0.4 §2, §4). A point made in Design may have no pins yet.
-  /** Free text with suggestions: volt-free, 24 V, 0–10 V, thermistor, pulse. */
+  /** Its signal (v0.6 E41), from the list for its form (`signalsFor()`): Volt-free, 24 V DC, 0–10 V, NTC 10k. */
   signal?: string;
   /** Where it goes (§4). Unset: straight to a controller channel. */
   goesTo?: "relay" | "panel";
@@ -632,8 +633,27 @@ export const GOES_TO: { value: "channel" | "relay" | "panel"; label: string; hin
   { value: "panel", label: "Panel only", hint: "Used in the panel's own circuits; never reaches the controller" },
 ];
 
-/** Signals offered as suggestions (free text). */
-export const SIGNAL_SUGGESTIONS = ["volt-free", "24 V", "230 V", "0–10 V", "4–20 mA", "thermistor", "pulse"];
+/**
+ * A point's signal (v0.6 E41) is picked from a list for its form, never
+ * typed. The analogue lists go by the controller's side (ruled 29 Nov 2026):
+ * what the controller reads, a plant's analogue output or a controller's AI,
+ * and what it drives, a plant's analogue input or a controller's AO.
+ */
+export const VOLT_FREE = "Volt-free";
+/** A digital point's voltage: a digital input or output (voltage). */
+export const DIGITAL_SIGNALS = ["12 V DC", "24 V DC", "24 V AC", "48 V DC", "110 V AC", "230 V AC"];
+/** What the controller reads: a plant's analogue output, a controller's AI. */
+export const READ_SIGNALS = ["0–10 V", "2–10 V", "0–5 V", "4–20 mA", "0–20 mA", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"];
+/** What the controller drives: a plant's analogue input, a controller's AO. */
+export const DRIVEN_SIGNALS = ["0–10 V", "2–10 V", "4–20 mA", "0–20 mA", "PWM"];
+/** Every signal on any list: what a file may hold. */
+export const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
+
+/**
+ * A plant's or a network's protocol (v0.6 E41): one of the common ones, or
+ * anything else typed under *Other…*, compared by what's typed.
+ */
+export const PROTOCOLS = ["BACnet/IP", "BACnet MS/TP", "Modbus TCP", "Modbus RTU", "M-Bus", "KNX", "DALI", "LonWorks", "OPC UA", "MQTT"];
 
 /**
  * A plain condition (controller.md §6): a thing and a state. `ref` is an

@@ -8,7 +8,7 @@ import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailO
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, signalPins, things } from "./points";
-import type { Element, Page, Project } from "./model";
+import type { Element, IoPoint, Page, PlantItem, PointForm, Project } from "./model";
 import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
@@ -607,6 +607,43 @@ export function labelOverlaps(project: Project): Finding[] {
   return out;
 }
 
+/** Forms that drive their signal, and forms that receive one, from the device's own side. */
+const DRIVES = new Set<PointForm>(["contact", "powered-out", "analogue-out"]);
+const RECEIVES = new Set<PointForm>(["dry-in", "powered-in", "analogue-in"]);
+
+/**
+ * The two ends of a signal (v0.6 E41): where a point's output is wired to
+ * another's input, a plant's to the controller's or plant to plant, their
+ * signals must match. Said only when both have one. A wiring check, not a
+ * simulation: Simulate treats signals as on or off.
+ */
+function signalChecks(project: Project, nets: Nets): Finding[] {
+  type End = { item: PlantItem; pt: IoPoint; net: string };
+  const ends: End[] = [];
+  for (const item of project.plant) {
+    for (const pt of item.points ?? []) {
+      if (!pt.signal || (!DRIVES.has(pt.form) && !RECEIVES.has(pt.form))) continue;
+      const pin = pt.form === "contact" ? (contactPins(pt).no ?? contactPins(pt).nc) : signalPins(pt).sig;
+      if (!pin) continue;
+      ends.push({ item, pt, net: nets.find(Nets.pin(item.id, pin)) });
+    }
+  }
+  const out: Finding[] = [];
+  for (const r of ends) {
+    if (!RECEIVES.has(r.pt.form)) continue;
+    const d = ends.find((x) => x !== r && x.item !== r.item && DRIVES.has(x.pt.form) && x.net === r.net && x.pt.signal !== r.pt.signal);
+    if (!d) continue;
+    const ids = [...viewsOf(project, r.item.id), ...viewsOf(project, d.item.id)].map((v) => v.el.id);
+    out.push({
+      level: "warning",
+      message: `${pointName(project, r.item, r.pt)} takes ${r.pt.signal}; it's driven by ${pointName(project, d.item, d.pt)}, ${d.pt.signal}`,
+      ids,
+      ...(r.item.module ? (d.item.module ? {} : { design: { plant: d.item.id, point: d.pt.name } }) : { design: { plant: r.item.id, point: r.pt.name } }),
+    });
+  }
+  return out;
+}
+
 export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?: Proofs | null } = {}): Finding[] {
   const oneHop = opts.oneHop ?? true;
   const out: Finding[] = [];
@@ -671,6 +708,13 @@ export function designChecks(project: Project, opts: { oneHop?: boolean; proofs?
       if (d.network !== n.id)
         out.push({ level: "warning", message: `${tagOf(d)} is wired on ${n.name} from ${port}, but isn't on it in Design`, ids: viewsOf(project, d.id).map((v) => v.el.id), design: { plant: d.id } });
   }
+  // A plant on a network that talks another protocol (v0.6 E41); Other compares by what's typed.
+  for (const plant of project.plant) {
+    const n = plant.network ? project.networks?.find((x) => x.id === plant.network) : undefined;
+    if (!n || !plant.protocol || !n.protocol || plant.protocol.trim().toLowerCase() === n.protocol.trim().toLowerCase()) continue;
+    out.push({ level: "warning", message: `${tagOf(plant)} talks ${plant.protocol}; it's on ${n.name}, ${n.protocol}`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id } });
+  }
+  out.push(...signalChecks(project, nets));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {
     if (pg.ga || pg.spare) continue;

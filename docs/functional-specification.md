@@ -223,12 +223,12 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 - **DE-12** Fields: *Tag*; *Description*; *Prefix*; *System*; *Connects by* (Hardwired, Comms, Hardwired and comms); *Mark*; *Information* (printed under its box on the drawing); *In the panel*; *Power by others*. Shown, not set: its device, with *Devices →* to its row (DE-86). Buttons: *Terminals…*, *Duplicate ×n…*, *Save as template…*, *Delete plant*. Its points aren't listed here: each is picked in its own row (DE-19).
 - **DE-13** With the tag left empty, Renumber tags the plant from its prefix and where its first view is drawn (prefix `P` at sheet 3, column 12: `P3-12`; default prefix `U`). A typed tag is kept.
-- **DE-14** Choosing *Comms* or *Hardwired and comms* adds *Protocol* (free text) and *Network*.
+- **DE-14** Choosing *Comms* or *Hardwired and comms* adds *Protocol* and *Network*. A protocol is picked from BACnet/IP, BACnet MS/TP, Modbus TCP, Modbus RTU, M-Bus, KNX, DALI, LonWorks, OPC UA and MQTT, or *Other…*, which opens a box of its own beside the list for one that isn't there; the list itself is never typed in. A network's protocol is picked the same way (DE-59).
 - **DE-15** *In the panel* (a power supply, UPS or battery) lists the plant under Panel, draws it above the boundary with solid, numbered wiring, and lets it be placed on a GA sheet like any panel part.
 - **DE-16** *Mark* puts a small picture in its view, at the right-hand end of its box: None, Fan, Pump, Valve, Damper, Meter (kWh in a box), Power supply, Battery, ΔP (a pressure switch, drawn as two letters in the circle), or *Other*. *Other* shows a box for up to four letters (T, RH, CO2, IAQ): one or two sit in a circle 4 mm across, three or four in a lozenge of the same height, so a row of marks lines up. A picture chosen after *Other* clears its letters.
 - **DE-17** *Power by others* draws a break on the left of its view.
 - **DE-18** The one line (`Enable: 1 2 | Run: 11 14`) is at the foot of the Terminals window (DR-67): it follows the list, and typing or pasting into it changes the list. Points not named in the line keep the terminals they have. The same number in two points makes two terminals printed alike (`Run: 11 14 | Fault: 11 14`). A terminal two points share is shown under the first only, so a module's shared commons are changed in the list or by Generate, not in the line.
-- **DE-19** A point is edited in one place, its own Properties, by picking its row: its **name**, **form**, **signal** (free text; suggested: volt-free, 24 V, 230 V, 0–10 V, 4–20 mA, thermistor, pulse), **goes to** and **channel**, with how it's wired to its channel (DE-23). Under its form, its **terminals**, each with its role picked beside it (DE-92), and *Terminals…*. For an output, *In Simulate*: clicked, or follows (what, on or off, after how long). Its interlocks and expectations, each edited there, with *+ Interlock*, *+ Expectation* and *Expectations…* (DE-75). *Delete point*.
+- **DE-19** A point is edited in one place, its own Properties, by picking its row: its **name**, **form**, **signal** (picked from the list for its form, DE-97; none for a power or comms point), **goes to** and **channel**, with how it's wired to its channel (DE-23). Under its form, its **terminals**, each with its role picked beside it (DE-92), and *Terminals…*. For an output, *In Simulate*: clicked, or follows (what, on or off, after how long). Its interlocks and expectations, each edited there, with *+ Interlock*, *+ Expectation* and *Expectations…* (DE-75). *Delete point*.
 - **DE-20** Forms are named from the plant's side, the side its datasheet labels its terminals from, and grouped in the list under four headings. Beside each, in the list, under the box and in the Plant view's *Type*, is the controller's side: the channel it needs (*→ DI*), nothing for power and comms. Each says in a few words what it is. Under the box, once one is picked, three lines: what it is; what it does in Simulate; and what it needs of the controller (*needs a DI, unless it goes to the panel only*, or *needs no channel*).
 
   | Group | Form | What it is | In Simulate | Controller |
@@ -263,6 +263,17 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 - **DE-94** What a point is missing to simulate is said in amber under its terminals, not in Check: *+10V has no role: it does nothing in Simulate*; *It needs a Common, and a Normally open or a Normally closed, to simulate*; *It needs a Signal to simulate* (an Input, or a Line or a +V, as the form has); *It has no Return and its device no plant common: it does nothing in Simulate*. A point with no Return on a device with a plant common shows it: *Return: COM, the plant common*.
 - **DE-95** A *?* beside *Terminals* opens a quick reference in place, for the form picked: each role it offers and what it does (*Normally closed: joined to Common while the point is off*), and four lines on setting a point up (set each terminal's role by hand; a terminal with no role does nothing; the Id is what's printed, the role what it does; nothing set up, nothing simulated). *All forms…* shows every form's roles, and its *×* goes back. *?* again closes it.
 - **DE-96** Roles go with the points: in the file, through Design templates and in a module saved as a device. Quick entry (DE-18) gives terminals and no roles.
+- **DE-97** A point's **signal** is picked from a fixed list for its form, never typed; *Not set* leaves it empty. The analogue lists go by the controller's side: what the controller reads, and what it drives.
+
+  | Form | Signals |
+  |---|---|
+  | Volt-free contact, dry input | Volt-free |
+  | Digital input (voltage), digital output (voltage) | 12 V DC, 24 V DC, 24 V AC, 48 V DC, 110 V AC, 230 V AC |
+  | Analogue output (the controller reads it) | 0–10 V, 2–10 V, 0–5 V, 4–20 mA, 0–20 mA, PT100, PT1000, Ni1000, NTC 10k, NTC 20k |
+  | Analogue input (the controller drives it) | 0–10 V, 2–10 V, 4–20 mA, 0–20 mA, PWM |
+  | Power input or output, comms | none |
+
+  A controller's channel has a *Signal* in its Properties too, from the lists for the types it takes: a DI or DO channel's Volt-free and the voltages, an AI's what the controller reads, an AO's what it drives. Changing a point's form clears a signal the new form hasn't.
 
 ### The Needs line
 
@@ -328,7 +339,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 ### Network view
 
-- **DE-59** *+ Network ▾* offers the kinds, **LAN, off a switch** or **Bus, off the controller**, and adds a network of the kind picked (*LAN 1*, *Bus 1*…), picked, with a name and a protocol (free text, *BACnet IP* or *Modbus RTU* to start).
+- **DE-59** *+ Network ▾* offers the kinds, **LAN, off a switch** or **Bus, off the controller**, and adds a network of the kind picked (*LAN 1*, *Bus 1*…), picked, with a name and a protocol (picked as DE-14 says, *BACnet/IP* or *Modbus RTU* to start).
 - **DE-60** Comms plant is put on a network in the plant's Properties (*Network*) or from the network's list (*Put a device on it…*).
 - **DE-61** Devices are in table row order, which is the order along a bus. ↑ ↓ moves a device, and its row in the table moves with it.
 - **DE-62** Deleting a network leaves its devices on none.
@@ -752,6 +763,8 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-34** | info | Equipment drawn in the field isn't plant in Design's table (local isolators excepted) |
 | **CK-35** | warning / info | An interlock fails; is never on; isn't proved yet; isn't drawn; or has too many sequences |
 | **CK-36** | warning | A device is on a bus in Design but the wiring from the port doesn't reach it, or is wired on it and isn't on it in Design |
+| **CK-57** | warning | Where a point's output is wired to another's input (a plant's to the controller's, or plant to plant), their signals differ: *Fan Speed (U1-28) takes 4–20 mA; it's driven by Fan PCB Signal (U1-42), 0–10 V*. Said only when both have a signal: a wiring check, not a simulation |
+| **CK-58** | warning | A plant on a network whose protocol differs from its own (*Other* compares by what's typed) |
 
 Design's findings appear only once a project uses Design.
 

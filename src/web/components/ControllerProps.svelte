@@ -5,9 +5,9 @@
    * point of a module. Everything about a module that isn't a terminal is
    * here; its terminals are in the Terminals window.
    */
-  import { allocate, channelLabel, channelTypes, pointOnChannel } from "../../core/design";
+  import { allocate, channelLabel, channelTypes, pointOnChannel, signalsFor, updateDesignPoint } from "../../core/design";
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
-  import { isOutputForm, pointRef, things } from "../../core/points";
+  import { isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, slotAddress, viewsOf } from "../../core/modules";
   import { FORM_GROUPS, POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
   import { plantLabel, updatePoint } from "../../core/ops";
@@ -58,7 +58,7 @@
     <div class="line">Takes {#each types as t (t)}<TypeBadge type={t} />{/each}{#if types.length === 2}<span class="hint">(a universal input)</span>{:else if types.length === 4}<span class="hint">(a universal channel)</span>{/if}</div>
     {#if on}
       <div class="line">
-        <span>{plantLabel(on.plant)} {on.point.name}</span>
+        <span>{pointName(editor.project, on.plant, on.point)}</span>
         <button onclick={() => editor.apply((p) => allocate(p, on.plant.id, on.point.name, null))} title="Take the point off this channel">Unallocate</button>
       </div>
       <label>Label <input value={channelLabel(editor.project, module, point)} disabled title="It follows the point on this channel" /></label>
@@ -68,6 +68,13 @@
         <input value={point.label ?? ""} placeholder="What it does on this job, e.g. SF-01 running" title="Printed along its wire under the module's terminals, and in the IO schedule" onchange={(e) => setPoint(point.name, { label: e.currentTarget.value })} />
       </label>
     {/if}
+    <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
+    <label>Signal
+      <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateDesignPoint(p, module.id, point.name, { signal: e.currentTarget.value }))}>
+        <option value="">Not set</option>
+        {#each signalsFor(module, point) as s (s)}<option value={s}>{s}</option>{/each}
+      </select>
+    </label>
   {:else}
     <label>Name <input value={point.name} onchange={(e) => setPoint(point.name, { name: e.currentTarget.value })} /></label>
     <label>Form

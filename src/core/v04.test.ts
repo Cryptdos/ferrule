@@ -64,12 +64,12 @@ describe("old files open unchanged (design-v0.4 §8)", () => {
 describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
   test("plant: system, connects-by, protocol, network, enabled-by, source, interlocks", () => {
     const p = newProject("t");
-    p.networks = [{ id: "n1", name: "BMS LAN", protocol: "BACnet IP", kind: "lan" }];
-    const ef = pump(p, "EF1", [{ name: "Enable", form: "dry-in", signal: "volt-free", goesTo: "relay" }, { name: "Fault", form: "contact" }]);
+    p.networks = [{ id: "n1", name: "BMS LAN", protocol: "BACnet/IP", kind: "lan" }];
+    const ef = pump(p, "EF1", [{ name: "Enable", form: "dry-in", signal: "Volt-free", goesTo: "relay" }, { name: "Fault", form: "contact" }]);
     Object.assign(ef, {
       system: "Ventilation",
       connects: "both",
-      protocol: "BACnet IP",
+      protocol: "BACnet/IP",
       network: "n1",
       interlocks: [{ id: "il1", point: "Enable", when: [{ ref: `plant:${ef.id}:Fault`, on: true }] }],
     });
@@ -78,11 +78,11 @@ describe("the Design fields round-trip (§2, §4, §6, §7)", () => {
     const b = back.plant[0]!;
     expect(b.system).toBe("Ventilation");
     expect(b.connects).toBe("both");
-    expect(b.protocol).toBe("BACnet IP");
+    expect(b.protocol).toBe("BACnet/IP");
     expect(b.network).toBe("n1");
     expect(b.interlocks).toEqual(ef.interlocks);
     expect(b.points!.map((q) => [q.name, q.pins, q.signal, q.goesTo])).toEqual([
-      ["Enable", [], "volt-free", "relay"],
+      ["Enable", [], "Volt-free", "relay"],
       ["Fault", [], undefined, undefined],
     ]);
     expect(back.systems).toEqual(["Ventilation"]);
@@ -262,7 +262,7 @@ describe("the Design table (§2, §3)", () => {
   test("+ Point: a form, a name and a signal, no pins; names stay unique", () => {
     const p = newProject("t");
     const it = addDesignPlant(p);
-    expect(addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "volt-free" })).toEqual({ name: "fault", form: "contact", pins: [], signal: "volt-free" });
+    expect(addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "Volt-free" })).toEqual({ name: "fault", form: "contact", pins: [], signal: "Volt-free" });
     expect(addDesignPoint(p, it.id, { form: "dry-in" }).name).toBe("Point 2");
     expect(() => addDesignPoint(p, it.id, { name: "fault", form: "contact" })).toThrow(/already has/);
   });
@@ -272,7 +272,7 @@ describe("the Design table (§2, §3)", () => {
     addDesignPoint(p, it.id, { name: "fault", form: "contact" });
     allocate(p, it.id, "fault", { module: di.id, point: "DI1" });
     p.expectations.push({ id: "x", kind: "never", when: [{ ref: `plant:${it.id}:fault`, on: true }] });
-    updateDesignPoint(p, it.id, "fault", { name: "trip", signal: "volt-free" });
+    updateDesignPoint(p, it.id, "fault", { name: "trip", signal: "Volt-free" });
     expect(p.expectations[0]!.when[0]!.ref).toBe(`plant:${it.id}:trip`);
     expect(it.points![0]!.channel?.point).toBe("DI1");
     updateDesignPoint(p, it.id, "trip", { goesTo: "relay" });
@@ -303,7 +303,7 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     addSystem(p, "Chilled water");
     const p1 = addDesignPlant(p, "Chilled water");
     p1.tag = "P1";
-    addDesignPoint(p, p1.id, { name: "enable", form: "powered-in", signal: "24 V" });
+    addDesignPoint(p, p1.id, { name: "enable", form: "powered-in", signal: "24 V DC" });
     addDesignPoint(p, p1.id, { name: "fault", form: "contact" });
     const f1 = addDesignPlant(p, "Chilled water");
     f1.tag = "FS1";
@@ -327,7 +327,7 @@ describe("Duplicate ×n and Design templates (§3)", () => {
     expect(r.plant.map((x) => x.tag)).toEqual(["P2", "P3", "P4"]);
     expect(systemGroups(p)[0]!.plant.map((x) => x.tag)).toEqual(["P1", "P2", "P3", "P4", "FS1"]);
     expect(r.plant[0]!.system).toBe("Chilled water");
-    expect(r.plant[0]!.points!.map((q) => [q.name, q.signal, q.channel])).toEqual([["enable", "24 V", undefined], ["fault", undefined, undefined]]);
+    expect(r.plant[0]!.points!.map((q) => [q.name, q.signal, q.channel])).toEqual([["enable", "24 V DC", undefined], ["fault", undefined, undefined]]);
     expect(p1.points![1]!.channel).toBeDefined();
   });
   test("a group: copies follow each other, not the originals; links outside the group stay", () => {
@@ -443,8 +443,8 @@ describe("To draw (§8)", () => {
   test("pins for a point with none are suggested, numbered on from its highest; given, the plant keeps its Design data", () => {
     const { p, di } = panel();
     const it = addPlant(p, "P1", "Pump", ["L", "N", "E", "7"], { points: [{ name: "Mains", form: "supply-in", pins: ["L", "N", "E"] }] });
-    addDesignPoint(p, it.id, { name: "enable", form: "powered-in", signal: "24 V" });
-    addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "volt-free" });
+    addDesignPoint(p, it.id, { name: "enable", form: "powered-in", signal: "24 V DC" });
+    addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "Volt-free" });
     allocate(p, it.id, "fault", { module: di.id, point: "DI1" });
     expect(needsPins(it)).toBe(true);
     expect(suggestPins(it)).toBe("Mains: L N E | 7 | enable: 8 9 | fault: 10 11");
@@ -452,8 +452,8 @@ describe("To draw (§8)", () => {
     expect(needsPins(it)).toBe(false);
     expect(it.points!.map((q) => [q.name, q.form, q.pins, q.signal, q.channel?.point])).toEqual([
       ["Mains", "supply-in", ["L", "N", "E"], undefined, undefined],
-      ["enable", "powered-in", ["8", "9"], "24 V", undefined],
-      ["fault", "contact", ["11", "14"], "volt-free", "DI1"],
+      ["enable", "powered-in", ["8", "9"], "24 V DC", undefined],
+      ["fault", "contact", ["11", "14"], "Volt-free", "DI1"],
     ]);
   });
   test("a quick-entry edit in Draft keeps points that have no pins yet", () => {
@@ -706,9 +706,9 @@ describe("networks (§7)", () => {
     expect([pg.title, pg.spare, pg.number]).toEqual(["Network diagram", true, p.pages.length]);
     const el = pg.elements[0]!;
     const drawn = () => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
-    expect(drawn()).toContain("LAN 1 · BACnet IP · 19 devices");
+    expect(drawn()).toContain("LAN 1 · BACnet/IP · 19 devices");
     updateNetwork(p, lan.id, { name: "Riser LAN" });
-    expect(drawn()).toContain("Riser LAN · BACnet IP · 19 devices");
+    expect(drawn()).toContain("Riser LAN · BACnet/IP · 19 devices");
     const g = localGeometry(el, elementTexts(el, p));
     expect(g.bbox.w).toBeLessThanOrEqual(150);
     expect(g.bbox.h).toBeLessThanOrEqual(90);
@@ -730,10 +730,10 @@ describe("networks (§7)", () => {
   }
   test("named in turn with a protocol; devices are comms plant on it, in row order", () => {
     const { p, lan, bus, fcus } = riser();
-    expect([lan.name, lan.protocol, bus.name, bus.protocol]).toEqual(["LAN 1", "BACnet IP", "Bus 1", "Modbus RTU"]);
+    expect([lan.name, lan.protocol, bus.name, bus.protocol]).toEqual(["LAN 1", "BACnet/IP", "Bus 1", "Modbus RTU"]);
     expect(addNetwork(p, "lan").name).toBe("LAN 2");
     expect(devicesOn(p, lan.id).map((x) => x.tag)).toEqual(fcus.map((x) => x.tag));
-    expect(fcus.every((x) => x.connects === "comms" && x.protocol === "BACnet IP")).toBe(true);
+    expect(fcus.every((x) => x.connects === "comms" && x.protocol === "BACnet/IP")).toBe(true);
     expect(() => updateNetwork(p, lan.id, { name: "Bus 1" })).toThrow(/already/);
   });
   test("order along a bus is the row order: moving a device moves its row", () => {
@@ -755,7 +755,7 @@ describe("networks (§7)", () => {
     expect(d.lans[0]!.devices).toHaveLength(19);
     const texts = networkDiagram(d).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
     expect(texts).toContain("Switch");
-    expect(texts).toContain("LAN 1 · BACnet IP · 19 devices");
+    expect(texts).toContain("LAN 1 · BACnet/IP · 19 devices");
     expect(texts).toContain("FCU-16");
     expect(texts).not.toContain("FCU-17");
     expect(texts).toContain("… FCU-17 to FCU-19 (3 more)");
@@ -775,7 +775,7 @@ describe("points schedule (§9)", () => {
     const di = addModule(p, c.id, { type: "di", channels: 4 });
     const dps = p.plant.find((x) => x.tag === "DPS-SF-01")!;
     setPlantDesign(p, dps.id, { system: "Supply air" });
-    updateDesignPoint(p, dps.id, "Airflow proven", { signal: "volt-free", goesTo: "relay" });
+    updateDesignPoint(p, dps.id, "Airflow proven", { signal: "Volt-free", goesTo: "relay" });
     allocate(p, dps.id, "Airflow proven", { module: di.id, point: "DI1" });
     const sheet = p.pages.find((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === dps.id))!;
     const mv = placePlantView(p, sheet.id, di.id, [60, 4]);
@@ -785,7 +785,7 @@ describe("points schedule (§9)", () => {
     refreshConductors(p);
     const rows = pointsSchedule(p);
     expect(rows[0]).toEqual({
-      system: "Supply air", tag: "DPS-SF-01", description: "Supply airflow proving, SF-01", point: "Airflow proven", form: "volt-free contact", signal: "volt-free",
+      system: "Supply air", tag: "DPS-SF-01", description: "Supply airflow proving, SF-01", point: "Airflow proven", form: "volt-free contact", signal: "Volt-free",
       type: "DI", goesTo: "via relay", controller: rows[0]!.controller, module: "A?", channel: "DI1", via: "K8-37", wired: "via",
     });
     expect(rows[0]!.controller).toMatch(/Panel controller/);

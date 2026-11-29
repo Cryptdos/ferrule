@@ -1,0 +1,49 @@
+<script lang="ts">
+  /**
+   * A plant's or a network's protocol (v0.6 E41): picked from the common
+   * ones. *Other…* opens a box of its own beside the list for an edge case;
+   * the list itself is never typed in.
+   */
+  import { PROTOCOLS } from "../../core/model";
+
+  let { value, onchange, label = "Protocol" }: { value: string; onchange: (v: string) => void; label?: string } = $props();
+
+  const listed = $derived(PROTOCOLS.includes(value));
+  /** Other picked, with nothing typed yet: kept here until something is. */
+  let other = $state(false);
+  const showOther = $derived(other || (!!value && !listed));
+
+  function pick(v: string) {
+    if (v === "\u0000other") {
+      other = true;
+      if (listed) onchange("");
+      return;
+    }
+    other = false;
+    onchange(v);
+  }
+</script>
+
+<span class="proto">
+  <select value={showOther ? "\u0000other" : value} aria-label={label} onchange={(e) => pick(e.currentTarget.value)}>
+    <option value="">None</option>
+    {#each PROTOCOLS as p (p)}<option value={p}>{p}</option>{/each}
+    <option value={"\u0000other"}>Other…</option>
+  </select>
+  {#if showOther}
+    <input value={listed ? "" : value} placeholder="Which protocol" aria-label="Other protocol" onchange={(e) => onchange(e.currentTarget.value.trim())} />
+  {/if}
+</span>
+
+<style>
+  .proto {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  .proto select,
+  .proto input {
+    flex: 1;
+    min-width: 0;
+  }
+</style>
