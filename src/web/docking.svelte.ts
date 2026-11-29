@@ -1,15 +1,18 @@
 /**
  * Docking windows into tiles (design-v0.3 §7): while a window is dragged by
- * its title bar over a tile, `hint` says where it would go (the tile, and
- * which edge or the middle); dropping it calls `dock`, which the editor view
- * sets.
+ * its title bar over a tile, `over` is that tile, whose dock guides show
+ * (v0.6 E35), and `hint` says where it would go when it's over one of them
+ * (the tile and the side); dropping it there calls `dock`, which the editor
+ * view sets.
  */
 import type { DropZone } from "./tiles";
 
+type Rect = { left: number; top: number; width: number; height: number };
 export const docking = $state<{
-  hint: { tile: string; zone: DropZone; rect: { left: number; top: number; width: number; height: number } } | null;
+  over: { tile: string; rect: Rect } | null;
+  hint: { tile: string; zone: DropZone; rect: Rect } | null;
   dock: ((name: string, tile: string, zone: DropZone) => void) | null;
-}>({ hint: null, dock: null });
+}>({ over: null, hint: null, dock: null });
 
 /**
  * Windows, which can go in a tile (v0.5 A32): anything opened from a button

@@ -87,3 +87,11 @@ Judgement calls made while building, each with its step and PR.
 - **E22, E34: the Browser's tab is `.browser-tab`,** so the dark rule can name it without catching every tab in a window; the Browser and its tab lose their shadow in the dark interface rather than having it reversed.
 - **E8: the white edge is a class on the edge line** (`.white`), 0.79 round a wire and 1.2 round a block or rail, where white is the main colour.
 
+### Step 2, first PR (PR 149): docking and the bars
+
+- **Step 2 is two PRs:** this one for docking and the bars (E35, E37, E36, E38), the next for Check's count, the paper, part keys and the project list (E31, E42, E20, E23).
+- **E35: the guides are drawn by the editor view,** over everything, beside the shaded half they light, rather than inside each tile; they're 14 to 32 px square to fit a small tile. A dragged window now follows the pointer at page level, so a drag handed over from a tile (E37) moves it the same way.
+- **E37: a few pixels is 5.** `Esc` puts the window back in the tile it came from, the tiles as they were.
+- **E36: *Project…* joins the icons,** with help and Settings; the save state stays words. The workbench buttons get their names back once the row is as wide as it was when they lost them. The title takes back its room when they go to icons.
+- **E38: one rule for every window,** in `style.css`: rows named `.tabs`, `.buttons` and `.actions` wrap, and tabs stand in one column below 300 px.
+

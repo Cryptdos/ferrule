@@ -14,10 +14,20 @@
     title = "",
     active = false,
     disabled = false,
+    compact = false,
     onclick,
-  }: { icon: IconName; label: string; title?: string; active?: boolean; disabled?: boolean; onclick: () => void } = $props();
+  }: {
+    icon: IconName;
+    label: string;
+    title?: string;
+    active?: boolean;
+    disabled?: boolean;
+    /** Icon only for now, whatever the setting, where the bar is too narrow for names (v0.6 E36). */
+    compact?: boolean;
+    onclick: () => void;
+  } = $props();
 
-  const mode = $derived(settings.buttons);
+  const mode = $derived(compact ? "icons" : settings.buttons);
   const hover = $derived(mode === "icons" ? (title ? `${label}: ${title}` : label) : title);
 </script>
 

@@ -1115,7 +1115,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Split right and down: every bar dark. Every window docked, Schedules and the Table first. The Table floating, then docked. The Browser's edge against the desk and against the paper.
 
-- [ ] **E35. Dock guides: a window docks only where it's dropped on a target.** *Tweak. WN-18. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 23.*
+- [x] **E35. Dock guides: a window docks only where it's dropped on a target.** *Built: PR 149.* *Tweak. WN-18. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 23.*
 
   **What's wrong.** A window dragged within 80 px of any tile's edge (a quarter of a small tile) docks there when let go, which is easy to do when only moving it out of the way.
 
@@ -1133,7 +1133,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** A window moved across a tile's edge and let go: it only moves. Dropped on each target: it docks on that side. Two tiles split: each has its own targets. A small tile: the targets still fit.
 
-- [ ] **E36. The top bars fit a narrow window.** *Fix. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 24.*
+- [x] **E36. The top bars fit a narrow window.** *Built: PR 149.* *Fix. Build 0.5.29. Ruled 29 Nov 2026. From `qa.md` item 24.*
 
   **What's wrong.** The bars scroll sideways instead of fitting, and nothing shows there's more. At 1000 px wide row one loses *Project…*, save as, PDF, print, help, settings and the save state off the right, and row two loses *Templates*, *Plant*, *Distribution* and *Table*. The bar also shows the file's name before the title, so the name is said twice when they're the same: *Generic Fan Coil Unit Generic Fan Coil Unit*.
 
@@ -1149,7 +1149,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** 1440, 1200, 1000 and 800 px wide, on each workbench: nothing off-screen. *Buttons* set to Labels, Both and Icons at each width. A project with no title.
 
-- [ ] **E37. A docked window comes out of its tile as soon as it's dragged.** *Tweak. WN-18. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E37. A docked window comes out of its tile as soon as it's dragged.** *Built: PR 149.* *Tweak. WN-18. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** Dragging a docked window's tile bar shows nothing until the pointer is let go, and only then does the window float, where the pointer was. There's no sign it's coming out until it has.
 
@@ -1159,7 +1159,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **To look at once built.** Pull a docked window out slowly: it comes out at once and follows. Pull it straight onto another tile's guide. Pull it out and press `Esc`.
 
-- [ ] **E38. A narrow window lays itself out to fit.** *Fix. Build 0.5.29. Ruled 29 Nov 2026.*
+- [x] **E38. A narrow window lays itself out to fit.** *Built: PR 149.* *Fix. Build 0.5.29. Ruled 29 Nov 2026.*
 
   **What's wrong.** Docked in a narrow tile, a window's rows of tabs and buttons don't fit and go off the side on a scroll bar: Schedules' tabs squeeze to two lines each and run off the right.
 

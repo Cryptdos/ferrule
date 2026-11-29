@@ -10,6 +10,15 @@
   export function floatNextAt(x: number, y: number): void {
     nextAt = { x, y };
   }
+  /**
+   * A drag handed over from a tile's bar (v0.6 E37): the window pulled out
+   * of its tile carries on being dragged, from where the pointer is, until
+   * it's let go. `cancel` puts it back in its tile (Esc).
+   */
+  let handed: { name: string; cx: number; cy: number; cancel: () => void } | null = null;
+  export function handDrag(d: { name: string; cx: number; cy: number; cancel: () => void }): void {
+    handed = d;
+  }
   /** Close the window on top (the one clicked last). False if none is open. */
   export function closeTopmost(): boolean {
     let top: { z: () => number; close: () => void } | null = null;
@@ -23,7 +32,7 @@
   import { getContext, setContext, type Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { docking, isDockable } from "../docking.svelte";
-  import { zoneAt } from "../tiles";
+  import { targetAt } from "../tiles";
   import { keepPlace, placeOf } from "../places";
 
   /**
@@ -68,7 +77,7 @@
     };
   });
   let win: HTMLDivElement | undefined = $state();
-  let drag: { cx: number; cy: number; x: number; y: number } | null = null;
+  let drag: { cx: number; cy: number; x: number; y: number; cancel?: () => void } | null = null;
   const w = $derived(width ?? (wide ? 1100 : 720));
 
   function save() {
@@ -94,40 +103,68 @@
     if ((e.target as HTMLElement).closest("button") || !win) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag = { cx: e.clientX, cy: e.clientY, x: win.offsetLeft, y: win.offsetTop };
+    startDrag({ cx: e.clientX, cy: e.clientY, x: win.offsetLeft, y: win.offsetTop });
+  }
+  /** A drag follows the pointer anywhere on the page, so one handed over from a tile's bar works the same. */
+  function startDrag(d: NonNullable<typeof drag>) {
+    drag = d;
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
     window.addEventListener("keydown", escDrag, true);
   }
-  /** Esc while dragging cancels the drag (A53): the window goes back where it was, still open, and no tile stays lit. */
+  function endDrag() {
+    drag = null;
+    docking.hint = null;
+    docking.over = null;
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("keydown", escDrag, true);
+  }
+  // A window just pulled out of its tile is already being dragged (v0.6 E37).
+  if (!docked && handed && handed.name === dockName) {
+    const h = handed;
+    handed = null;
+    const at = placed ?? { x: h.cx - 120, y: h.cy - 14 };
+    startDrag({ cx: h.cx, cy: h.cy, x: at.x, y: at.y, cancel: h.cancel });
+  }
+  $effect(() => () => {
+    if (drag) endDrag();
+  });
+  /**
+   * Esc while dragging cancels the drag (A53): the window goes back where it
+   * was, still open, and no tile stays lit. One pulled out of a tile goes back
+   * in its tile (v0.6 E37).
+   */
   function escDrag(e: KeyboardEvent) {
     if (e.key !== "Escape" || !drag) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    pos = clamp({ x: drag.x, y: drag.y });
-    drag = null;
-    docking.hint = null;
-    window.removeEventListener("keydown", escDrag, true);
+    const d = drag;
+    endDrag();
+    if (d.cancel) d.cancel();
+    else pos = clamp({ x: d.x, y: d.y });
   }
   function move(e: PointerEvent) {
     if (!drag) return;
     pos = clamp({ x: drag.x + e.clientX - drag.cx, y: drag.y + e.clientY - drag.cy });
-    // Close to a tile's edge: show where it would dock (it splits the tile there). Anywhere else it just moves (A64).
+    // Over a tile its dock guides show; over a guide, the half it would take is lit (v0.6 E35). Anywhere else it just moves.
     if (dockName) {
       const tileEl = document
         .elementsFromPoint(e.clientX, e.clientY)
         .map((el) => (el as HTMLElement).closest<HTMLElement>("[data-tile]"))
         .find((el) => !!el && !win?.contains(el));
       const r = tileEl?.getBoundingClientRect();
-      const zone = r ? zoneAt(r, e.clientX, e.clientY) : null;
-      docking.hint = tileEl && r && zone ? { tile: tileEl.dataset.tile!, zone, rect: { left: r.left, top: r.top, width: r.width, height: r.height } } : null;
+      const rect = r ? { left: r.left, top: r.top, width: r.width, height: r.height } : null;
+      const zone = rect ? targetAt(rect, e.clientX, e.clientY) : null;
+      docking.over = tileEl && rect ? { tile: tileEl.dataset.tile!, rect } : null;
+      docking.hint = tileEl && rect && zone ? { tile: tileEl.dataset.tile!, zone, rect } : null;
     }
   }
   function up() {
-    window.removeEventListener("keydown", escDrag, true);
     if (!drag) return;
-    drag = null;
-    save();
     const hint = docking.hint;
-    docking.hint = null;
+    endDrag();
+    save();
     if (hint && dockName) docking.dock?.(dockName, hint.tile, hint.zone);
   }
   function toggleMin() {
@@ -162,10 +199,8 @@
     role="toolbar"
     tabindex="-1"
     aria-label={title}
-    title={dockName ? "Drag by here; drop on a tile to put it there (an edge splits the tile, the middle replaces it)" : undefined}
+    title={dockName ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
     onpointerdown={down}
-    onpointermove={move}
-    onpointerup={up}
     ondblclick={toggleMin}
   >
     <span class="title">{title}</span>

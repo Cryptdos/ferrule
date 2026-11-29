@@ -87,3 +87,25 @@ html[data-theme="dark"] :is(.editor > header, .browser, .float, .window, .docked
 html[data-theme="dark"] :is(.browser, .browser-tab) {
   box-shadow: none;
 }
+
+/* A narrow window lays itself out to fit (v0.6 E38): its rows of tabs and
+   buttons wrap, each name kept on one line, and very narrow its tabs stand in
+   one column, full width. A table wider than the window still scrolls. */
+html :is(.window > .body, .docked) {
+  container-type: inline-size;
+}
+html :is(.window, .docked) :is(.tabs, .buttons, .actions) {
+  flex-wrap: wrap;
+}
+html :is(.window, .docked) :is(.tabs, .buttons, .actions) > :is(button, label) {
+  white-space: nowrap;
+}
+@container (max-width: 300px) {
+  html .tabs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  html .tabs > button {
+    width: 100%;
+  }
+}

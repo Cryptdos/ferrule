@@ -17,6 +17,7 @@
   import FloatBox from "./FloatBox.svelte";
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
+  import { settings } from "../settings.svelte";
   import SheetProps from "./SheetProps.svelte";
   import LibraryDialog from "./LibraryDialog.svelte";
   import GaProps from "./GaProps.svelte";
@@ -50,7 +51,7 @@
   import { canvases } from "../canvases";
   import Dockable from "./Dockable.svelte";
   import { docking, DOCKABLE } from "../docking.svelte";
-  import { leaves } from "../tiles";
+  import { dockTargets, leaves } from "../tiles";
   import TemplatesDialog from "./TemplatesDialog.svelte";
   import SimPanel from "./SimPanel.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
@@ -123,6 +124,44 @@
     if (editor.selection.length) editor.sheetSettings = false;
   });
   let sim: Simulator | null = $state(null);
+
+  /** The bar shows the project's title, or its file's name until it has one (v0.6 E36). */
+  const barTitle = $derived(editor.project.project.title || editor.fileName);
+  /**
+   * Row one fits by stages (v0.6 E36): the title shortens first; when it's as
+   * short as it goes and the row still doesn't fit, the workbench buttons go
+   * to icons, and get their names back once the row is as wide as it was
+   * when they lost them.
+   */
+  let rowOne: HTMLDivElement | undefined = $state();
+  let compactBar = $state(false);
+  let widthForNames = 0;
+  function fitRowOne() {
+    const el = rowOne;
+    if (!el) return;
+    if (!compactBar && el.scrollWidth > el.clientWidth + 1) {
+      widthForNames = el.scrollWidth;
+      compactBar = true;
+    } else if (compactBar && el.clientWidth >= widthForNames) {
+      compactBar = false;
+      requestAnimationFrame(fitRowOne);
+    }
+  }
+  $effect(() => {
+    if (!rowOne) return;
+    const ro = new ResizeObserver(fitRowOne);
+    ro.observe(rowOne);
+    return () => ro.disconnect();
+  });
+  // What's in the row changes too: the Buttons setting, the title, the save state.
+  $effect(() => {
+    void settings.buttons;
+    void barTitle;
+    void editor.saveState;
+    // Measured afresh: with the buttons named, if they were icons.
+    widthForNames = 0;
+    requestAnimationFrame(fitRowOne);
+  });
 
   function setMode(mode: "design" | "draft" | "annotate" | "ga" | "simulate") {
     if (mode === editor.mode) return;
@@ -523,25 +562,25 @@
 
 <div class="editor">
   <header>
-    <div class="row one">
+    <div class="row one" bind:this={rowOne}>
       <button class="icon" onclick={onclose} title="Back to the project list"><Icon name="projects" /></button>
-      <!-- The file's name, with the title beside it once there is one (v0.5 A17). -->
-      <strong class="title" title={[editor.fileName, editor.project.project.title].filter(Boolean).join(": ")}>{editor.fileName || editor.project.project.title}{#if editor.fileName && editor.project.project.title}<span class="sub">{editor.project.project.title}</span>{/if}</strong>
+      <!-- The project's title, or its file's name until it has one (v0.6 E36); shortened first when the bar is narrow. -->
+      <strong class="title" title={barTitle}>{barTitle}</strong>
       <div class="workbench" role="group" aria-label="Workbench">
-        <LabelButton icon="design" label="Design" active={editor.mode === "design"} onclick={() => setMode("design")}
+        <LabelButton icon="design" label="Design" compact={compactBar} active={editor.mode === "design"} onclick={() => setMode("design")}
           title="What the panel has: systems, plant and points, the controller. Nothing is drawn here" />
-        <LabelButton icon="draft" label="Draft" active={editor.mode === "draft"} onclick={() => setMode("draft")} disabled={!!editor.page.spare || !!editor.page.ga}
+        <LabelButton icon="draft" label="Draft" compact={compactBar} active={editor.mode === "draft"} onclick={() => setMode("draft")} disabled={!!editor.page.spare || !!editor.page.ga}
           title={editor.page.spare ? "This is a spare sheet: annotations only" : editor.page.ga ? "This is a GA sheet: it's laid out in Layout" : "The electrical drawing: parts, wires, rails, plant"} />
-        <LabelButton icon="annotate" label="Annotate" active={editor.mode === "annotate"} onclick={() => setMode("annotate")}
+        <LabelButton icon="annotate" label="Annotate" compact={compactBar} active={editor.mode === "annotate"} onclick={() => setMode("annotate")}
           title="Text, boxes, label plates, sections, revision clouds and pictures" />
-        <LabelButton icon="ga" label="Layout" active={editor.mode === "ga"} onclick={() => setMode("ga")} disabled={!editor.page.ga}
+        <LabelButton icon="ga" label="Layout" compact={compactBar} active={editor.mode === "ga"} onclick={() => setMode("ga")} disabled={!editor.page.ga}
           title={editor.page.spare ? "This is a spare sheet: annotations only" : !editor.page.ga ? "Layout works on GA sheets: add one from ▾ beside + in Sheets" : "General arrangement: the panel laid out at true scale"} />
-        <LabelButton icon="simulate" label="Simulate" active={editor.mode === "simulate"} onclick={() => setMode("simulate")}
+        <LabelButton icon="simulate" label="Simulate" compact={compactBar} active={editor.mode === "simulate"} onclick={() => setMode("simulate")}
           title="Try the logic as drawn" />
       </div>
       <span class="grow"></span>
       <div class="group">
-        <LabelButton icon="project" label="Project…" onclick={() => toggle("project")} title="Project details, logo and revisions (title block)" />
+        <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
         <button class="icon" onclick={exportPdf} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
         <button class="icon" onclick={print} title="Print (opens the print view)"><Icon name="print" /></button>
@@ -739,6 +778,23 @@
     <Dockable {name}>{@render windowBody(name)}</Dockable>
   {/if}
 {/each}
+{#if docking.over}
+  <!-- Dock guides in the middle of the tile a window is dragged over (v0.6 E35): it docks only when dropped on one. -->
+  {@const o = docking.over}
+  {@const ts = dockTargets(o.rect)}
+  {@const s = ts[0]!.size}
+  <div class="dockmark" style:left="{o.rect.left + o.rect.width / 2 - s / 2}px" style:top="{o.rect.top + o.rect.height / 2 - s / 2}px" style:width="{s}px" style:height="{s}px"></div>
+  {#each ts as t (t.zone)}
+    <div
+      class="dockguide {t.zone}"
+      class:on={docking.hint?.tile === o.tile && docking.hint.zone === t.zone}
+      style:left="{t.x - t.size / 2}px"
+      style:top="{t.y - t.size / 2}px"
+      style:width="{t.size}px"
+      style:height="{t.size}px"
+    ><span></span></div>
+  {/each}
+{/if}
 {#if docking.hint}
   {@const h = docking.hint}
   <div
@@ -776,6 +832,8 @@
   .editor {
     display: grid;
     overflow: hidden;
+    /* The bars are as wide as the window, never their contents (v0.6 E36). */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     height: 100vh;
   }
@@ -797,11 +855,21 @@
     gap: 6px;
     padding: 0 10px;
     height: 40px;
-    overflow-x: auto;
     white-space: nowrap;
   }
+  /* Row one fits by stages (v0.6 E36): the title shortens, then the workbench buttons go to icons. */
+  .row.one {
+    overflow: hidden;
+  }
+  /* Row two wraps onto another line, keeping its names. */
   .row.two {
-    height: 38px;
+    height: auto;
+    min-height: 38px;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    box-sizing: border-box;
     background: #fbfbfc;
     border-top: 1px solid #e3e6e9;
   }
@@ -850,6 +918,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     max-width: 280px;
+    /* It gives way first when the bar is narrow, down to a few letters (v0.6 E36). */
+    flex: 0 1 auto;
+    min-width: 80px;
     margin-right: 8px;
   }
   .workbench {
@@ -946,6 +1017,56 @@
     gap: 10px;
     align-items: center;
   }
+  .dockmark,
+  .dockguide {
+    position: fixed;
+    z-index: 1001;
+    pointer-events: none;
+    box-sizing: border-box;
+    border-radius: 3px;
+    background: #fff;
+    border: 1.5px solid #1e6ee6;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+  .dockmark {
+    background: #e2ecfc;
+  }
+  /* Each guide shades the side of the tile it docks to. */
+  .dockguide span {
+    position: absolute;
+    background: #1e6ee6;
+    opacity: 0.55;
+  }
+  .dockguide.left span {
+    left: 2px;
+    top: 2px;
+    bottom: 2px;
+    width: 40%;
+  }
+  .dockguide.right span {
+    right: 2px;
+    top: 2px;
+    bottom: 2px;
+    width: 40%;
+  }
+  .dockguide.top span {
+    left: 2px;
+    right: 2px;
+    top: 2px;
+    height: 40%;
+  }
+  .dockguide.bottom span {
+    left: 2px;
+    right: 2px;
+    bottom: 2px;
+    height: 40%;
+  }
+  .dockguide.on {
+    background: #e2ecfc;
+  }
+  .dockguide.on span {
+    opacity: 1;
+  }
   .dockhint {
     position: fixed;
     background: rgba(30, 110, 230, 0.18);
@@ -968,10 +1089,5 @@
     border-radius: 4px;
     font-size: 13px;
     z-index: 30;
-  }
-  .title .sub {
-    margin-left: 0.6em;
-    font-weight: normal;
-    color: #667;
   }
 </style>
