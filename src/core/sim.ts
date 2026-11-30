@@ -241,7 +241,9 @@ export function compile(project: Project): Circuit {
             if (nc) link(el, `${k}1`, `${k}2`, (s) => !press(s));
             else link(el, `${k}3`, `${k}4`, press);
           });
-          inputs.push({ el: el.id, kind: "press", label: el.label || "Push button", initial: 0 });
+          // An emergency stop or a key latches (v0.7 E24): a click puts it in, a click lets it out.
+          const latches = el.params.head === "estop" || el.params.head === "key";
+          inputs.push({ el: el.id, kind: latches ? "toggle" : "press", label: el.label || (el.params.head === "estop" ? "Emergency stop" : "Push button"), initial: 0 });
           break;
         }
         case "selector": {
@@ -265,6 +267,16 @@ export function compile(project: Project): Circuit {
         }
         case "isolator": {
           const poles = typeof el.params.poles === "number" ? el.params.poles : 3;
+          // An overload relay (v0.7 E23) is clicked to trip and clicked to reset, as a fuse is
+          // clicked to blow: tripped, its poles open, 95-96 opens and 97-98 closes.
+          if (el.params.function === "overload") {
+            const intact = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
+            for (let i = 0; i < poles; i++) link(el, String(2 * i + 1), String(2 * i + 2), intact);
+            for (const a of isolatorAux(el)) link(el, a.a, a.b, a.nc ? intact : (s) => !intact(s));
+            ops.set(el.id, (s) => !intact(s));
+            inputs.push({ el: el.id, kind: "toggle", label: el.label || "Overload relay (click to trip)", initial: 1 });
+            break;
+          }
           const coilDriven = el.params.function === "contactor" && !!master;
           // Isolators and breakers start closed (on); toggling opens them.
           const closed = coilDriven ? operated : (s: SimState) => (s.inputs[el.id] ?? 1) === 1;

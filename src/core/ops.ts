@@ -98,6 +98,11 @@ function normaliseParams(symbol: string, params: Record<string, ParamValue>): Re
   if (symbol === "selector") delete params.legend;
   // Pole choices that fit its positions only (A41); changeover on the whole switch (A43).
   if (symbol === "selector") tidySelector(params);
+  // A selector's key is its head (v0.7 E24): Knob or Key.
+  if (symbol === "selector" && typeof params.key === "boolean") {
+    if (params.key) params.head = "key";
+    delete params.key;
+  }
   // A push button's contact as it was set before poles (v0.2.1 note 24): NO, NC, or both.
   if (symbol === "pushbutton" && typeof params.contact === "string") {
     const c = params.contact;

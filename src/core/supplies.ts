@@ -15,7 +15,7 @@
  */
 import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
 import { roleFeeds, systemOf, voltageBand } from "./model";
-import { isBar, roleTerminal, supplyRoles } from "./symbols";
+import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { netJoins } from "./conductors";
 import { givesOf, takesList } from "./devices";
 import { compile, type Circuit } from "./sim";
@@ -396,7 +396,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
   for (const pg of project.pages) {
     for (const el of pg.elements) {
       const fuse = el.symbol === "fuse";
-      const breaker = el.symbol === "isolator" && (el.params.function === "breaker" || el.params.function === "rcd");
+      const breaker = isProtective(el);
       if (!fuse && !breaker) continue;
       const poles = typeof el.params.poles === "number" ? el.params.poles : fuse ? 1 : 3;
       for (let i = 0; i < poles; i++) join(`${el.id}\u0000${2 * i + 1}`, `${el.id}\u0000${2 * i + 2}`);
@@ -483,7 +483,7 @@ function isSwitch(project: Project, link: Circuit["links"][number], els: Map<str
   const el = els.get(link.el);
   if (!el) return /^plant:/.test(link.el);
   if (el.symbol === "fuse") return false;
-  if (el.symbol === "isolator" && (el.params.function === "breaker" || el.params.function === "rcd")) return false;
+  if (isProtective(el)) return false;
   return ["contact", "pushbutton", "selector", "isolator"].includes(el.symbol);
 }
 
