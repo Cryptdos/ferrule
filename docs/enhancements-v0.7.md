@@ -258,7 +258,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The `pushbutton` and `selector` symbols in `symbols.ts`. Held and latched presses: `isPress` and `hold` in `sim.ts`, used in `Canvas.svelte`.
 
-- [ ] **E25. A contact worked by pressure, temperature, level, flow or position.** *Missing. PT-1. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E25. A contact worked by pressure, temperature, level, flow or position.** *Built: PR 183.* *Missing. PT-1. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A switch inside the panel that's worked by a quantity (a panel thermostat running the enclosure fan, a door switch for the panel light) has no part. An unlinked contact can stand in for it but doesn't say what works it.
 
@@ -269,7 +269,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The `contact` symbol in `symbols.ts`. An unlinked contact's input is made in `compile` (`sim.ts`), labelled *Contact (no coil)*.
 
-- [ ] **E26. A plant point that passes power through.** *Missing. DE-12 onwards, DR-27, NU-7. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E26. A plant point that passes power through.** *Built: PR 183.* *Missing. DE-12 onwards, DR-27, NU-7. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** An inline energy meter, a filter and a surge unit each take a supply in on one terminal and give the same supply out on another. They're plant in the panel (terminals, a pulse output, often a comms port), but a plant view doesn't join the two terminals, so the wire beyond has no supply, no colour and no number from it.
 
@@ -387,7 +387,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `Network` and `PROTOCOLS` in `model.ts`; `src/core/network.ts` (`networkChain`, `networkData`, `portName`); `src/core/networkdraw.ts` (`networkDiagram`); the view is in `DesignView.svelte`'s Network view. A port is a group marked as one (`portGroups`, `setGroupPort`, `ops.ts`). Device data is `src/core/devices.ts`. Existing network checks: CK-36 and CK-58 in `checks.ts`.
 
-- [ ] **E28. Plant has a class, and no default prefix.** *Tweak. DE-12, DE-13, NU-10. From point 28. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E28. Plant has a class, and no default prefix.** *Built: PR 183.* *Tweak. DE-12, DE-13, NU-10. From point 28. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Plant with no tag typed is tagged from its *Prefix*, which defaults to U. In IEC 81346-2 U is *holding*: supports and brackets. It's wrong for a sensor.
 
