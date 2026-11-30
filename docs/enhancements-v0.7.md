@@ -425,7 +425,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Simulate
 
-- [ ] **E15. Clicking a coil's table in Simulate goes to the contact.** *Fix. From point 16. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E15. Clicking a coil's table in Simulate goes to the contact.** *Built: PR 177.* *Fix. From point 16. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** In Draft, a click on a row of a coil's contact table goes to that contact. In Simulate it does nothing: a click there only operates an input or pans the sheet.
 
@@ -434,7 +434,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** In `Canvas.svelte`'s pointerdown the `if (sim)` branch returns before `hitTable` is reached. The jump to a row's contact is in the release of `gesture.kind === "table"` (`editor.goTo`).
 
-- [ ] **E17. Current is drawn returning the right way where loads share a return.** *Fix. SM-5. From point 19. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E17. Current is drawn returning the right way where loads share a return.** *Built: PR 177.* *Fix. SM-5. From point 19. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** On sheet 8, with the panel live, current is drawn leaving P8-35 at -V, into pole 4 of F8-28, and then down into PSU-01 at N. It should come back from N up to pole 4.
 
@@ -466,7 +466,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** Print and PDF render the sheets in a browser (`exportPdf` in `src/server/main.ts`, `src/server/pdf.ts`). The DXF writer reads the same `Prim` list the sheet is drawn from (`Prim` in `symbols.ts`): line, poly, circle, ellipse, arc and text. Sizes: `TEXT_MM` and `UNIT_MM` in `src/core/geometry.ts`.
 
-- [ ] **E32. Check says what it doesn't check.** *Missing. CK section. From point 33. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E32. Check says what it doesn't check.** *Built: PR 177.* *Missing. CK section. From point 33. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Check is thorough enough to be taken for a design verification. It compares the drawing with itself and with the devices picked. It doesn't check cable sizes, protection, fault levels, segregation or temperature rise, and it can't see the panel as built.
 
@@ -505,7 +505,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Interface
 
-- [ ] **E16. Terminals is a prompt, and nothing is tiled in Design.** *Fix. WN-10. From point 17. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E16. Terminals is a prompt, and nothing is tiled in Design.** *Built: PR 177.* *Fix. WN-10. From point 17. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** In Design the Terminals window has the button that puts it in a tile. Design shows no tiles, so the window goes into a tile that isn't on screen: it disappears and can't be closed or brought back without reloading the page.
 
