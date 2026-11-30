@@ -272,6 +272,10 @@
       <label>Tag
         <input value={plant.tag} placeholder={plant.prefix ? `${plant.prefix}? (from where it's drawn, by Renumber)` : "? (pick a Prefix, or type a tag)"} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { tag: e.currentTarget.value }))} />
       </label>
+      <!-- A tag Renumber gave it, held by the project's Lock numbering (v0.7 E27), can be let go. -->
+      {#if editor.project.numberingLock && plant.tag && !plant.locked}
+        <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering (Renumber can change it)</label>
+      {/if}
       <label>Description
         <input value={plant.description} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { description: e.currentTarget.value }))} />
       </label>

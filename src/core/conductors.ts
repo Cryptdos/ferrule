@@ -118,6 +118,7 @@ export function refreshConductors(project: Project): void {
       id: best?.id ?? newId("c"),
       number: best?.number ?? "",
       ...(best?.locked ? { locked: true } : {}),
+      ...(best?.released ? { released: true } : {}),
       ...(best?.cable ? { cable: best.cable } : {}),
       ...(best?.size ? { size: best.size } : {}),
       terminals: group.map(unkey),

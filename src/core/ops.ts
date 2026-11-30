@@ -911,6 +911,14 @@ export function setConductorCable(project: Project, conductorId: string, cable: 
   else delete c.cable;
 }
 
+/** Release a wire from *Lock numbering* (v0.7 E27), so Renumber can change its number; kept until the lock goes off. */
+export function setConductorReleased(project: Project, conductorId: string, released: boolean): void {
+  const c = project.conductors.find((x) => x.id === conductorId);
+  if (!c) throw new OpError(`No conductor "${conductorId}"`);
+  if (released && project.numberingLock) c.released = true;
+  else delete c.released;
+}
+
 /**
  * A wire's own size (v0.7 E33), in mm² as given. The same as its supply's, or
  * empty, clears it: a wire at its supply's size holds none and prints none.
@@ -1132,9 +1140,15 @@ export function updatePlant(
     powerByOthers?: boolean;
     /** *Hide terminal numbers* (v0.7 E4). */
     hideNumbers?: boolean;
+    /** Released from *Lock numbering* (v0.7 E27). */
+    released?: boolean;
   },
 ): void {
   const item = getPlant(project, id);
+  if (patch.released !== undefined) {
+    if (patch.released && project.numberingLock) item.released = true;
+    else delete item.released;
+  }
   if (patch.hideNumbers !== undefined) {
     if (patch.hideNumbers) item.hideNumbers = true;
     else delete item.hideNumbers;

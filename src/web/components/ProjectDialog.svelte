@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setNumberingLock } from "../../core/locks";
   import { addAsset, addRevision, deleteRevision, setLogo, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
   import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type ProjectInfo, type Revision } from "../../core/model";
@@ -148,6 +149,19 @@
       </label>
     </div>
     <p class="hint">Copies are taken while the project changes, into <code>Backups</code> beside its file, the oldest going first. Keep none for no copies. They're restored from the project list's <em>Backups…</em>, into a new project.</p>
+    <!-- Over the per-item locks (v0.7 E27): set by the drafter when the numbers are final. -->
+    <h3>Numbering</h3>
+    <div class="row">
+      <label class="inline" title="Every tag, terminal number and wire number that exists is kept through Renumber; something added since is numbered by where it is, never taking a number that's held. A part, wire or plant can be released in its Properties.">
+        <input type="checkbox" checked={!!editor.project.numberingLock} onchange={(e) => editor.apply((p) => setNumberingLock(p, e.currentTarget.checked))} />
+        Lock numbering
+      </label>
+      {#if editor.project.numberingLock}
+        <span class="hint">{editor.project.numberingLock.at ? `Locked at issue ${editor.project.numberingLock.at}` : "Locked"}: Renumber numbers only what's added since, and what's released.</span>
+      {:else}
+        <span class="hint">Off: Renumber numbers everything not locked by hand. Turn it on when the numbers are final.</span>
+      {/if}
+    </div>
     <h3>Revisions</h3>
     <table>
       <thead>

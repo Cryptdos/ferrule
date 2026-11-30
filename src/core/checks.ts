@@ -9,14 +9,16 @@ import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
-import type { Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
+import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
-import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
+import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
 import { blockWays } from "./wires";
 import { deviceRows } from "./devicerows";
-import { displayTag, elementTexts } from "./tags";
+import { displayTag, elementTexts, tagPrefix } from "./tags";
+import { elementLocked, keepsTag, numberingLocked } from "./locks";
+import { columnOf } from "./geometry";
 import { isMaster, isSlave, masterOf, partnerOf, slavesOf } from "./xref";
 import { drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
@@ -28,6 +30,8 @@ export interface Finding {
   /** Page the finding is on, when it's about one place. */
   pageId?: string;
   ids: string[];
+  /** Show steps through `ids` one at a time, the window staying open (v0.7 E27). */
+  step?: boolean;
   /** A row in Design's table it's about (design-v0.4 §5): Show goes there. */
   design?: { plant: string; point?: string };
   /** A point whose wiring to its channel is to review: it can be confirmed by hand. */
@@ -48,6 +52,65 @@ function wiredTerminals(page: Page): Map<string, Set<string>> {
       out.get(id)!.add(t);
     }
   }
+  return out;
+}
+
+/**
+ * Where the locks stand (v0.7 E27), as info, so nothing is locked or loose
+ * without it being seen. Off: what's locked by hand. On: that it is, what's
+ * released and what's been added since. Either way: a kept tag that no longer
+ * says where its part is.
+ */
+export function lockChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const on = numberingLocked(project);
+  const plantViews = (id: string) => project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === id).map((e) => e.id));
+  const wireLegs = (c: Conductor) => project.pages.flatMap((pg) => pg.segments.filter((s) => s.conductor === c.id).map((s) => s.id)).slice(0, 1);
+  const parts = project.pages.flatMap((pg) => pg.elements.filter((el) => requireSymbol(el.symbol).kind(el) && !masterOf(project, el)).map((el) => ({ el, pg })));
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (!on) {
+    const ids = [
+      ...parts.filter(({ el }) => elementLocked(el) && el.tag).map(({ el }) => el.id),
+      ...project.plant.filter((it) => it.locked && it.tag).flatMap((it) => plantViews(it.id).slice(0, 1)),
+      ...project.conductors.filter((c) => c.locked && c.number).flatMap(wireLegs),
+    ];
+    const n = parts.filter(({ el }) => elementLocked(el) && el.tag).length + project.plant.filter((it) => it.locked && it.tag).length + project.conductors.filter((c) => c.locked && c.number).length;
+    if (n) out.push({ level: "info", message: `${count(n, "item has", "items have")} a fixed tag or a locked number`, ids, step: true });
+  } else {
+    const at = project.numberingLock?.at;
+    out.push({ level: "info", message: at ? `Numbering is locked (at issue ${at})` : "Numbering is locked", ids: [] });
+    const released = [
+      ...parts.filter(({ el }) => el.params.released === true).map(({ el }) => el.id),
+      ...project.plant.filter((it) => it.released).flatMap((it) => plantViews(it.id).slice(0, 1)),
+      ...project.conductors.filter((c) => c.released).flatMap(wireLegs),
+    ];
+    const nr = parts.filter(({ el }) => el.params.released === true).length + project.plant.filter((it) => it.released).length + project.conductors.filter((c) => c.released).length;
+    if (nr) out.push({ level: "info", message: `${count(nr, "item is", "items are")} released`, ids: released, step: true });
+    const added = [
+      ...parts.filter(({ el }) => displayTag(el, project).endsWith("?")).map(({ el }) => el.id),
+      ...project.conductors.filter((c) => !c.number).flatMap(wireLegs),
+    ];
+    const na = parts.filter(({ el }) => displayTag(el, project).endsWith("?")).length + project.conductors.filter((c) => !c.number).length;
+    if (na) out.push({ level: "info", message: `${count(na, "item", "items")} added since ${na === 1 ? "isn't" : "aren't"} numbered yet: press Renumber`, ids: added, step: true });
+  }
+  // A kept tag on a part that's moved: its cross-references still point at where it is.
+  const moved: { id: string; text: string }[] = [];
+  for (const { el, pg } of parts) {
+    if (!keepsTag(project, el)) continue;
+    const prefix = el.symbol === "terminal" ? "" : tagPrefix(el, project);
+    if (prefix && !el.tag.startsWith(prefix)) continue;
+    const m = /^(\d+)-(\d+)[A-Z]?$/.exec(el.tag.slice(prefix.length));
+    if (!m) continue;
+    const now = `${pg.number}-${columnOf(el.pos[0])}`;
+    if (`${m[1]}-${m[2]}` !== now) moved.push({ id: el.id, text: `${el.symbol === "terminal" ? `${String(el.params.strip ?? "X1")}:` : ""}${el.tag} (now at ${now})` });
+  }
+  if (moved.length)
+    out.push({
+      level: "info",
+      message: `${count(moved.length, "kept tag no longer says", "kept tags no longer say")} where ${moved.length === 1 ? "its part is" : "their parts are"}: ${moved.map((x) => x.text).join(", ")}. Cross-references still point at where each really is`,
+      ids: moved.map((x) => x.id),
+      step: true,
+    });
   return out;
 }
 
@@ -180,7 +243,9 @@ export function checkProject(project: Project): Finding[] {
       ids: project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && views.has(String(e.params.plant))).map((e) => e.id)),
     });
   }
-  if (unnumbered) out.push({ level: "info", message: `${unnumbered} items not numbered yet: press Renumber`, ids: [] });
+  // Under *Lock numbering* (v0.7 E27) what's unnumbered was added since; lockChecks says so.
+  if (unnumbered && !numberingLocked(project)) out.push({ level: "info", message: `${unnumbered} items not numbered yet: press Renumber`, ids: [] });
+  out.push(...lockChecks(project));
   out.push(...terminalNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
   for (const d of allDetails(project))

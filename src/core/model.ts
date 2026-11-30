@@ -120,6 +120,8 @@ export interface Conductor {
   number: string;
   /** Keep this number when renumbering. */
   locked?: boolean;
+  /** Released from *Lock numbering* (v0.7 E27): Renumber can change its number. Cleared when the lock goes off. */
+  released?: boolean;
   /** The cable it's in (v0.6 E48), free text: Cat6, USB, 2-pair screened. Printed beside its label; Schedules lists it. */
   cable?: string;
   /**
@@ -308,6 +310,8 @@ export interface PlantItem {
   prefix?: string;
   /** Keep the tag as typed when renumbering. */
   locked?: boolean;
+  /** Released from *Lock numbering* (v0.7 E27): Renumber can change its tag. Cleared when the lock goes off. */
+  released?: boolean;
   description: string;
   /**
    * Terminal numbers, in order: what's wired, and how Ferrule tells them
@@ -945,6 +949,12 @@ export interface Project {
   useDeviceLibrary?: boolean;
   /** Rolling backups (v0.5 A12): a dated copy at most every so many minutes, while it changes, so many kept (none: no copies). */
   backups: Backups;
+  /**
+   * *Lock numbering* (v0.7 E27): while set, every tag, terminal number and wire
+   * number that exists is kept through Renumber, as if each were locked. `at`
+   * is the latest revision's issue when it was turned on. Unset: off.
+   */
+  numberingLock?: { at: string };
 }
 
 export interface Backups {
