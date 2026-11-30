@@ -236,7 +236,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The `terminal` part's draw in `symbols.ts`: the `fn === "fuse"` and knife branches, and `top`, which sets how much wire they sit in.
 
-- [ ] **E23. Overload relay and motor protection breaker.** *Missing. PT-4. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E23. Overload relay and motor protection breaker.** *Built: PR 182.* *Missing. PT-4. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A motor starter can't be drawn complete: the isolator, breaker, contactor and motor are there and the overload isn't.
 
@@ -248,7 +248,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The `isolator` symbol in `symbols.ts`, with its `function` param; `xref.ts` and `ga.ts` switch on it. In Simulate (`compile`, `sim.ts`) a fuse's click-to-blow input is the model for tripping.
 
-- [ ] **E24. Emergency stop and key heads.** *Missing. PT-2, PT-3. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E24. Emergency stop and key heads.** *Built: PR 182.* *Missing. PT-2, PT-3. From point 26. Build 0.6.27. Ruled 30 Nov 2026.*
 
   - The push button has a **Head**: Push (as now), **Emergency stop**, **Key**.
   - *Emergency stop* is drawn with the mushroom head and stays in when pressed. In Simulate a click latches it and a click releases it; it isn't held with the mouse.
