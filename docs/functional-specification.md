@@ -745,7 +745,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | ID | Level | Finding |
 |---|---|---|
 | **CK-1** | warning | A wire crosses the panel boundary without a terminal |
-| **CK-2** | warning | A contact isn't driven by a coil |
+| **CK-2** | warning | A contact isn't driven by a coil. A switch *operated by* a quantity (PT-1) isn't: what works it is the quantity |
 | **CK-3** | warning | A coil has no contacts |
 | **CK-4** | warning | A link end isn't linked to another |
 | **CK-5** | warning | Linked link ends are both sources, or both destinations |

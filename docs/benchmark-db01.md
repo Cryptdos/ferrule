@@ -1,0 +1,63 @@
+# Fixture: DB-01 mechanical distribution board
+
+A fixture beside CP-01 and BMS-01 (`src/bench/db01.ts`, written to a file by `scripts/build-db01.ts`, checked by `src/bench/db01.test.ts`). It isn't on the project picker: CP-01 stays the example.
+
+A 14-sheet three-phase distribution board, redrawn from a real set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts and drawing numbers are all invented or left out. The original isn't stored in the repo.
+
+Drawn entirely through the core operations, as the editor and the MCP tools draw: tags, terminal and wire numbers come from Renumber.
+
+## Plant
+
+| Tags | What |
+|---|---|
+| EM-01 | Energy meter in the board: each line and the neutral pass through it (*Through* points), its RS-485 port on the Modbus RTU metering bus at unit 1 |
+| HTR (E…) | Anti-condensation heater in the board, 30 W, on the panel thermostat |
+| AHU-02 | Toilet air handling unit, fed from way 1 through the meter |
+| EF-02 | Kitchenette extract fan, fed from way 3 |
+
+## Sheets
+
+| Sheet | What |
+|---|---|
+| 1 | Cover: the wire sizes table, cable colours, the field terminal note, the title |
+| 2 | The revision list, with its status |
+| 3 | The door at 1:9.2: the rain hood over it, the danger label plate, the isolator's door handle, the panel data |
+| 4 | The backplate: the incomer, the meter and the heater on one rail, the breakers on the next, the outgoing terminals on the last |
+| 5–9 | Spare, as in the original |
+| 10 | The mains incomer: the supply from below (by others), the four-pole 250 A isolator up to the bars, the earth bar to earth |
+| 11 | Way 1: a three-pole C32A breaker through the energy meter to the toilet AHU |
+| 12 | Way 2: spare, its breaker drawn, a future kitchen exhaust fan |
+| 13 | Way 3, a B4A breaker to the kitchenette extract fan; way 4 split to its lines, L1 a B6A breaker through the panel thermostat to the heater, L2 and L3 spare |
+| 14 | Ways 5 and 6: spare |
+
+Each distribution sheet has a rail for L1, L2, L3 and N on the supply, and a local earth bar, named at both ends: they carry the bars across the sheets, as the original's *1/L1 BAR* ends do.
+
+## Where it differs from the original
+
+Each is Ferrule's way of drawing the same thing.
+
+- **The outgoing ways leave through a terminal strip, X1.** The original takes each way's cables straight from its breaker and the neutral bar; Ferrule's Check asks for a terminal where a wire crosses the panel boundary.
+- **The incomer's sheet has no boundary,** as CP-01's power sheet hasn't: the supply's arrows come up from below, *(by others)* beside them.
+- **The original's distribution board symbol** between the isolator and the bars isn't drawn: the isolator goes straight to the rails.
+- **The label sheet is the door's label plate.** A label plate goes only on a door. Sheet 4, the label sheet in the original, is the backplate.
+- **The rain hood is a box and a note** over the door: it isn't a part.
+- **The meter's terminals** are in along its top and out along its bottom, its mark on its left and its tag beside it, so its wiring runs straight.
+- **The spare breakers are drawn tapped to the bars,** their outputs left open, each noted *breaker not fitted*.
+- **The heater and its thermostat:** the thermostat is a contact *operated by temperature* (B); the heater is plant in the panel. The original tags them by sheet and column, as Ferrule does.
+- **The three-phase loads don't say what they take.** Check reads a plant's power in as one line to neutral, 231 V on this supply, so a load saying 400 V would be flagged.
+- **Every part has a device** (a generic one for each kind), so the bill of materials and the backplate have sizes.
+
+## What's checked
+
+`src/bench/db01.test.ts`:
+
+- everything inside the drawing area, no text under 1.8 mm;
+- the 14 sheets in the original's order, five spare;
+- every number the tool's own: renumbering again changes nothing;
+- the five bars on every distribution sheet, named at both ends;
+- six ways: the breakers' poles and ratings, the five *breaker not fitted* notes, the four-pole isolator;
+- the meter: each line and the neutral keep their number and colour through it; its port on the metering bus at unit 1;
+- the thermostat tagged B; the cover's wire sizes table; the revision's status; the door's label plate, handle, rain hood and panel data; the incomer's 120mm² wires;
+- Check: no errors, no warnings; its notes are the fixed tags (the plant's), the earth bar on no supply, the two three-phase loads that don't say, and the backplate's rails;
+- saving and opening again;
+- Simulate: a supply through the meter powers the toilet AHU at rest, and the extract fan; the heater runs only with its thermostat made; the main isolator off powers nothing.
