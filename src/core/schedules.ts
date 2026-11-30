@@ -79,7 +79,7 @@ function sizesOf(project: Project, conductors: string[]): string {
   return [...new Set(conductors.map((id) => project.conductors.find((x) => x.id === id)).flatMap((c) => (c ? [wireSize(project, c).size] : [])).filter(Boolean))].join(", ");
 }
 
-function endName(project: Project, el: Element | undefined, term: string): string {
+export function endName(project: Project, el: Element | undefined, term: string): string {
   if (!el) return "?";
   if (el.symbol === "junction") return "(junction)";
   const tag = displayTag(el, project);

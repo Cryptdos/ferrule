@@ -968,7 +968,24 @@ export interface Project {
    * is the latest revision's issue when it was turned on. Unset: off.
    */
   numberingLock?: { at: string };
+  /** The general checks heading the Inspection test sheet (v0.7 E35), one a row, edited under Project…. */
+  inspectionChecks: string[];
 }
+
+/** The general checks a new project's Inspection sheet starts with (v0.7 E35). */
+export const DEFAULT_INSPECTION_CHECKS = [
+  "Enclosure undamaged and doors aligned",
+  "Finish as specified",
+  "Rating plate, labels and terminal markings fitted and legible, as the drawings",
+  "Earthing and bonding of doors, gland plates and backplate",
+  "Devices as the layout, the right way up and secure",
+  "Doors, locks and handles work",
+  "Cable entries and gland plates as specified",
+  "Nothing loose, no sharp edges",
+  "Ventilation and fans fitted and clear",
+  "Power and signal wiring kept apart",
+  "Terminals tight",
+];
 
 export interface Backups {
   /** Minutes between copies, at least. */
@@ -1051,5 +1068,6 @@ export function newProject(id: string, title = "Untitled project"): Project {
     expectations: [],
     assets: {},
     backups: { ...DEFAULT_BACKUPS },
+    inspectionChecks: [...DEFAULT_INSPECTION_CHECKS],
   };
 }
