@@ -12,7 +12,7 @@ import { addElement, addGaItem, addGaPage, addPlant, addProjectDevice, connect, 
 import { describeExpectation, findThing, pointRef, things } from "./points";
 import { renumber } from "./renumber";
 import { compile, initialState, judge, toggle } from "./sim";
-import { localGeometry, moduleViewLayout } from "./symbols";
+import { localGeometry, viewLayout } from "./symbols";
 import { elementTexts } from "./tags";
 import { saveSheetTemplate } from "./templates";
 import { controlBusbars, rolesAsGuessed } from "./testing";
@@ -102,8 +102,9 @@ describe("controllers and modules", () => {
     // The title row, wrapped at its separators to the narrow view's width (v0.4.x F5).
     expect(g.prims.flatMap((x) => (x.t === "text" && x.role === "tag" ? [x.text] : [])).join(" ")).toMatch(/^A1-11 · Module 1 · AO-2 · Maker AO-2X/);
     // The job label runs down from under the terminals, beside its first wire.
-    const lay = moduleViewLayout(v);
-    expect(lay.labels).toEqual([{ x: -0.55, text: "SF-01 SPEED" }]);
+    const lay = viewLayout(v);
+    // Beside its first wire, the first terminal (v0.7 E19: one layout, labels where each leaves).
+    expect(lay.labels).toEqual([{ at: [0, 0], dir: "down", text: "SF-01 SPEED" }]);
     expect(v.zone).toBe("internal");
   });
 
@@ -120,8 +121,8 @@ describe("controllers and modules", () => {
     // Each view says where its other views are, after its tag (v0.6 E28).
     expect(moduleTitle(p, b)).toBe("A1-23 (1-23) · Module 1 · DO-8 · DO5–8");
     expect(moduleTitle(p, a)).toBe("A1-23 (2-10) · Module 1 · DO-8 · AHU-1 outstation");
-    expect(moduleViewLayout(a).cutRight).toBe(true);
-    expect(moduleViewLayout(b).cutLeft).toBe(true);
+    expect(viewLayout(a).cutRight).toBe(true);
+    expect(viewLayout(b).cutLeft).toBe(true);
     const list = things(p);
     expect(list.find((t) => t.ref === pointRef(dout.id, "DO2"))!.name).toBe("A1-23:DO2");
     expect(list.find((t) => t.ref === pointRef(dout.id, "DO5"))!.name).toBe("A1-23:DO5 (2-10)");

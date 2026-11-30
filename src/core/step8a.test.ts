@@ -18,7 +18,7 @@ import {
 } from "./ops";
 import { describeExpectation, formatQuickEntry, parseQuickEntry, pointRef } from "./points";
 import { advance, compile, initialState, judge, toggle } from "./sim";
-import { localGeometry, plantViewLayout } from "./symbols";
+import { localGeometry, viewLayout } from "./symbols";
 import { controlBusbars, conductor, rolesAsGuessed } from "./testing";
 import { parseProject } from "./validate";
 
@@ -57,7 +57,7 @@ describe("pins and points", () => {
     updatePin(p, item.id, "62", { id: "NC", group: "R1" });
     updatePin(p, item.id, "64", { id: "NO", group: "R1" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     expect(lay.idH).toBeGreaterThan(0);
     expect(lay.terms.map((t) => [t.name, t.pinId])).toEqual([
       ["61", "C"],

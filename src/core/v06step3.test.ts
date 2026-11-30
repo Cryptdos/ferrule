@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { newProject, type Element, type Page, type Segment } from "./model";
 import { addElement, addPage, addPlant, linkFromSource, placePlantView, setBoundary } from "./ops";
-import { inLabelBlock, labelBlockRect, localGeometry, PLANT, plantViewLayout, requireSymbol, segsWidth, sideViewLayout, tagWithPlaces, terminalPoint, type Prim } from "./symbols";
+import { inLabelBlock, labelBlockRect, localGeometry, PLANT, viewLayout, requireSymbol, segsWidth, tagWithPlaces, terminalPoint, type Prim } from "./symbols";
 import { textUnits, type Vec } from "./geometry";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { elementTexts } from "./tags";
@@ -23,7 +23,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const { p, pg } = sheet();
     const item = addPlant(p, "U1", "Fan", ["L", "N", "L1", "L2", "L3"], { pins: { L: { group: "LINE" }, N: { group: "LINE" }, L1: { group: "SUPPLY" }, L2: { group: "SUPPLY" }, L3: { group: "SUPPLY" } } });
     const v = placePlantView(p, pg, item.id, [20, 76]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     const xs = lay.terms.map((t) => t.x);
     expect(xs[1]! - xs[0]!).toBe(3);
     expect(xs[3]! - xs[2]!).toBe(3);
@@ -47,7 +47,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const bs = brackets(v);
     expect(bs.length).toBe(2);
     // From the outside edge of the first box to the outside edge of the last, ends turned up.
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     const power = bs.find((b) => b.t === "line" && b.pts[0]![0] === lay.terms[0]!.x - 1)!;
     expect(power.t === "line" && power.pts[2]![0]).toBe(lay.terms[1]!.x + 1);
     expect(power.t === "line" && power.pts[0]![1] < power.pts[1]![1]).toBe(true);
@@ -58,11 +58,11 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
   test("the bracket goes under a row of ids, a clear unit below them, and the view is 1.1 taller for it", () => {
     const { p, pg } = sheet();
     const withIds = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "RELAY", id: "C" }, "2": { group: "RELAY", id: "NO" } } });
-    const lay = plantViewLayout(placePlantView(p, pg, withIds.id, [20, 76]));
+    const lay = viewLayout(placePlantView(p, pg, withIds.id, [20, 76]));
     const b = brackets(placePlantView(p, pg, withIds.id, [60, 76]))[0]!;
     expect(b.t === "line" && b.pts[1]![1]).toBeGreaterThan(lay.termH + lay.idH);
     const plain = addPlant(p, "U2", "", ["1", "2"]);
-    expect(lay.h - plantViewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(1.1 + lay.idH, 6);
+    expect(lay.h - viewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(1.1 + lay.idH, 6);
   });
 
   test("on a side the terminals are 3 apart and the bracket runs alongside them", () => {
@@ -76,7 +76,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
       const along = side === "bottom" ? 0 : 1;
       expect(Math.abs(ts[1]!.at[along] - ts[0]!.at[along])).toBe(3);
       expect(brackets(v).length).toBe(1);
-      expect(sideViewLayout(v).bracketOn(side as "left")).toBe(PLANT.bracketRoom);
+      expect(viewLayout(v).bracketOn(side as "left")).toBe(PLANT.bracketRoom);
     }
   });
 
@@ -100,7 +100,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
   test("a view is 1 unit wider for every terminal after the first in each group", () => {
     const { p, pg } = sheet();
     const one = addPlant(p, "U1", "", ["1", "2", "3", "4"], { pins: Object.fromEntries(["1", "2", "3", "4"].map((t) => [t, { group: "SIXTEEN CHARACTER" }])) });
-    const lay = plantViewLayout(placePlantView(p, pg, one.id, [20, 40]));
+    const lay = viewLayout(placePlantView(p, pg, one.id, [20, 40]));
     expect(lay.terms.at(-1)!.x - lay.terms[0]!.x).toBe(9);
   });
 });
@@ -111,7 +111,7 @@ import { parseProject } from "./validate";
 import { routePage } from "./routing";
 
 describe("v0.6 step 3: E5, which part flips and which turns", () => {
-  test("only a changeover, a selector with changeover poles, a plant view and the incoming supply flip", () => {
+  test("only a changeover, a selector with changeover poles and the incoming supply flip (no plant view, v0.7 E8)", () => {
     const { p, pg } = sheet();
     const add = (s: string, params: Record<string, string | number | boolean> = {}) => addElement(p, pg, s, [20, 20], { params });
     expect(canFlip(add("contact", { contact: "co" }))).toBe(true);
@@ -121,7 +121,7 @@ describe("v0.6 step 3: E5, which part flips and which turns", () => {
     expect(canFlip(add("supply"))).toBe(true);
     for (const s of ["pushbutton", "isolator", "fuse", "coil", "lamp", "motor", "transformer", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "connector-block", "text", "box", "arrow", "image"]) expect(canFlip(add(s))).toBe(false);
     const item = addPlant(p, "U1", "", ["1"]);
-    expect(canFlip(placePlantView(p, pg, item.id, [40, 76]))).toBe(true);
+    expect(canFlip(placePlantView(p, pg, item.id, [40, 76]))).toBe(false);
     const c = addController(p, "X");
     const m = addModule(p, c.id, { type: "di", channels: 2 });
     expect(canFlip(placePlantView(p, pg, m.id, [10, 30]))).toBe(false);
@@ -368,7 +368,7 @@ describe("v0.6 step 3: E28, a plant drawn more than once says where else it's dr
     const t = runs(views[0]!, p).filter((q) => q.role === "xref");
     expect(t.length).toBeGreaterThan(1);
     expect(t.every((q) => /,$/.test(q.text) || /\)$/.test(q.text))).toBe(true);
-    const lay = plantViewLayout(views[0]!);
+    const lay = viewLayout(views[0]!);
     const width = Math.max(lay.right - lay.left + 3, 12);
     expect(tagWithPlaces("VAV-01", ["1-16", "1-26", "1-36", "1-46"], width).every((l) => segsWidth(l) <= width + 1e-9)).toBe(true);
   });

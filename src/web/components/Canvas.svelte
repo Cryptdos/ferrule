@@ -40,7 +40,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
   import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
@@ -1142,7 +1142,7 @@
       const item = editor.project.plant.find((p) => p.id === el.params.plant);
       const g = geoms.get(el.id);
       if (!item || !g) continue;
-      const termH = plantViewLayout(el).termH;
+      const termH = viewLayout(el).termH;
       for (const t of g.terminals) {
         const p = item.points?.find((x) => x.pins.includes(t.name));
         if (!p) continue;

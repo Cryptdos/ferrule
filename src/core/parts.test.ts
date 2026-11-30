@@ -20,7 +20,7 @@ import {
 } from "./ops";
 import { refreshConductors } from "./conductors";
 import { compile, initialState, press, advance, stepTimer, timerEvent, toggle } from "./sim";
-import { localGeometry, paramApplies, plantViewLayout, requireSymbol, terminalNames } from "./symbols";
+import { localGeometry, paramApplies, viewLayout, requireSymbol, terminalNames } from "./symbols";
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
 import { parseProject } from "./validate";
@@ -220,7 +220,7 @@ describe("plant pins and points (quick entry)", () => {
     const spec = parseTerminalSpec("1 2 | ENABLE: 3 4 | 0-10V: 5 6");
     const item = addPlant(p, "SF-01", "SUPPLY FAN", spec.terminals, { points: spec.points, info: "MODEL X\n7.5kW" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     const xs = lay.terms.map((t) => t.x);
     expect(xs[0]).toBe(0);
     // 3 units apart within a group, as poles are (v0.6 E1); more between groups.
@@ -249,7 +249,7 @@ describe("plant pins and points (quick entry)", () => {
     const { p, pg } = sheet();
     const item = addPlant(p, "", "DPS", spec.terminals, { points: spec.points, prefix: "DPS" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     expect(lay.terms.map((t) => t.name)).toEqual(["C", "NO", "NC", "C", "NO", "NC"]);
     expect(lay.terms.map((t) => t.id)).toContain("R2.NC");
   });
