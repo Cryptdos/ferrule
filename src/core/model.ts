@@ -357,6 +357,11 @@ export interface PlantItem {
   protocol?: string;
   /** For comms: the network it's on (a `Network` id). */
   network?: string;
+  /**
+   * Its address on each network one of its ports is on (v0.7 E22), by network
+   * id: the protocol's device fields (`PROTOCOL_FIELDS`), each optional.
+   */
+  addresses?: Record<string, Record<string, string>>;
   /** Hardwired interlocks (design-v0.4 §6): each becomes a generated expectation. */
   interlocks?: Interlock[];
 }
@@ -404,6 +409,12 @@ export interface Network {
   kind: "lan" | "bus";
   /** The serial port it's on (v0.4.x M7, T5): a plant item or module and its port group ("COM A"). */
   port?: { plant: string; group: string };
+  /** Its settings (v0.7 E22): the protocol's network fields (`PROTOCOL_FIELDS`), each optional. */
+  settings?: Record<string, string>;
+  /** *Addresses by others*: its devices' addresses aren't Ferrule's to give, so none is asked for. */
+  byOthers?: boolean;
+  /** *Addresses used elsewhere*: a list or ranges on the job's other panels, which Check treats as taken ("192.168.10.1 to .20, 10000 to 10020"). */
+  usedElsewhere?: string;
 }
 
 /** The generic module types Ferrule ships (controller.md §4). */

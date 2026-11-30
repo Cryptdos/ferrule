@@ -19,6 +19,7 @@ import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
+import { addressChecks } from "./addresses";
 import { isMaster, isSlave, masterOf, partnerOf, slavesOf } from "./xref";
 import { drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
@@ -820,6 +821,10 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     if (!n || !plant.protocol || !n.protocol || plant.protocol.trim().toLowerCase() === n.protocol.trim().toLowerCase()) continue;
     out.push({ level: "warning", message: `${tagOf(plant)} talks ${plant.protocol}; it's on ${n.name}, ${n.protocol}`, ids: viewsOf(project, plant.id).map((v) => v.el.id), design: { plant: plant.id } });
   }
+  // Addresses and settings (v0.7 E22): one set of rules for every protocol.
+  const devices = project.devices ?? [];
+  for (const f of addressChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
+    out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
   out.push(...signalChecks(project, nets));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {

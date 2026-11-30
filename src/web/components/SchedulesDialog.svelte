@@ -1,11 +1,12 @@
 <script lang="ts" module>
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom";
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "network";
 </script>
 
 <script lang="ts">
   import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
+  import { networkCsvRows, networkSchedule } from "../../core/addresses";
 
   /** The tab is the caller's (v0.6 E45): Design's *Points schedule* opens it on Points. */
   let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
@@ -24,6 +25,9 @@
   const groups = $derived(groupMarkers(markers));
   const io = $derived(ioSchedule(editor.project));
   const plantPts = $derived(plantPointsSchedule(editor.project));
+  /** Every device on each network with its address (v0.7 E22). */
+  const netSched = $derived(networkSchedule(editor.project));
+  const NET_COLS = $derived<[string, string][]>([["network", "Network"], ["protocol", "Protocol"], ["settings", "Settings"], ["device", "Device"], ["description", "Description"], ["port", "Port"], ...netSched.columns.map((c): [string, string] => [c, c])]);
   const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
   const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
 
@@ -46,6 +50,7 @@
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
     <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the GA sheets and the device table">Bill of materials ({bom.length})</button>
+    <button class:active={tab === "network"} onclick={() => (tab = "network")} title="Every device on each network, with its address">Network ({netSched.rows.length})</button>
     <span class="grow"></span>
     {#if tab === "terminals"}
       <button
@@ -69,6 +74,8 @@
       <button onclick={() => download(`${base} IO schedule.csv`, toCsv(io, IO_COLS))}>Download CSV</button>
     {:else if tab === "plant"}
       <button onclick={() => download(`${base} plant points.csv`, toCsv(plantPts, PLANT_COLS))}>Download CSV</button>
+    {:else if tab === "network"}
+      <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
     {:else if tab === "bom"}
       <button
         onclick={() =>
@@ -88,6 +95,8 @@
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "points"}
       Design's points, by system, unallocated ones too, with each one's channel and how it's wired.
+    {:else if tab === "network"}
+      Every device on each network, its port's owner first, with its port and the address fields its protocol has, as typed in Design's Network view.
     {:else if tab === "bom"}
       Counted from the GA sheets: devices by the device picked from the device table (or their generic size), terminals each, label plates, and DIN rail and trunking by length.
     {:else}
@@ -147,6 +156,17 @@
           <tr>{#each PLANT_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
         {:else}
           <tr><td colspan="6" class="hint">No plant with points yet.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else if tab === "network"}
+    <table>
+      <thead><tr>{#each NET_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
+      <tbody>
+        {#each networkCsvRows(netSched) as r, i (i)}
+          <tr>{#each NET_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
+        {:else}
+          <tr><td colspan={NET_COLS.length} class="hint">No networks yet.</td></tr>
         {/each}
       </tbody>
     </table>

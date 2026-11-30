@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { DeviceComms } from "../../core/addresses";
   /**
    * A device's Properties in Design's Devices view (v0.5 A70): the device the
    * picked row has, or a device picked by itself. This is where a device is
@@ -40,7 +41,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "notes">>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "notes" | "comms">>;
   /** One change: to the library entry (the copy follows), or to this project's own device. */
   function save(patch: Patch) {
     const d = dev;
@@ -70,7 +71,7 @@
 
   async function toLibrary(d: ProjectDevice) {
     await run("up", async () => {
-      const e = await api.devices.add({ name: d.name, maker: d.maker, part: d.part, kind: d.kind, w: d.w, h: d.h, d: d.d, ...(d.module ? { module: d.module } : {}), ...(d.va ? { va: d.va } : {}), ...(d.takes ? { takes: d.takes } : {}), ...(d.gives ? { gives: d.gives } : {}), ...(d.ratingVa ? { ratingVa: d.ratingVa } : {}), ...(d.efficiency ? { efficiency: d.efficiency } : {}), ...(d.poles ? { poles: d.poles } : {}), ...(d.ways ? { ways: d.ways } : {}) });
+      const e = await api.devices.add({ name: d.name, maker: d.maker, part: d.part, kind: d.kind, w: d.w, h: d.h, d: d.d, ...(d.module ? { module: d.module } : {}), ...(d.va ? { va: d.va } : {}), ...(d.takes ? { takes: d.takes } : {}), ...(d.gives ? { gives: d.gives } : {}), ...(d.ratingVa ? { ratingVa: d.ratingVa } : {}), ...(d.efficiency ? { efficiency: d.efficiency } : {}), ...(d.poles ? { poles: d.poles } : {}), ...(d.ways ? { ways: d.ways } : {}), ...(d.comms ? { comms: d.comms } : {}) });
       deviceLibrary.put(e);
       // The project now has the library's entry in place of its own.
       editor.apply((p) => {
@@ -182,6 +183,21 @@
     {/if}
     {#if says.poles}
       <label title="How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more">Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
+    {/if}
+    {#if says.comms}
+      <!-- What it can do on a network (v0.7 E22): Check reads it for the networks on its ports. -->
+      {@const c = dev.comms ?? {}}
+      {@const setComms = (patch: Partial<DeviceComms>) => save({ comms: { ...c, ...patch } })}
+      {@const listOf = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean)}
+      <div class="section">Network</div>
+      <label title="The protocols its Ethernet port speaks, one or more, comma between: Check warns of a LAN on it with another">Ethernet speaks <input value={(c.ethernet ?? []).join(", ")} placeholder="e.g. BACnet/IP, Modbus TCP" onchange={(e) => setComms({ ethernet: listOf(e.currentTarget.value) })} /></label>
+      <label title="The protocols its RS-485 port speaks: Check warns of a bus on it with another">RS-485 speaks <input value={(c.serial ?? []).join(", ")} placeholder="e.g. BACnet MS/TP, Modbus RTU" onchange={(e) => setComms({ serial: listOf(e.currentTarget.value) })} /></label>
+      <div class="two">
+        <label title="The most devices a bus port takes: Check warns of a bus with more">Bus port takes <input type="number" min="0" step="1" value={c.busMax ?? ""} placeholder="–" onchange={(e) => setComms({ busMax: Math.floor(num(e.currentTarget.value) || 0) || undefined })} /></label>
+        <label>BACnet profile <input value={c.bacnetProfile ?? ""} placeholder="e.g. B-BC" onchange={(e) => setComms({ bacnetProfile: e.currentTarget.value })} /></label>
+      </div>
+      <label class="tick"><input type="checkbox" checked={c.bbmd === true} onchange={(e) => setComms({ bbmd: e.currentTarget.checked })} /> Can be a BBMD</label>
+      <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
     {/if}
     {#if says.ways}
       <label title="How many wires it takes. Each wire drawn onto a distribution block needs a way, and Check warns when the block's device has fewer">Ways <input type="number" min="0" step="1" value={dev.ways ?? ""} placeholder="–" onchange={(e) => save({ ways: Math.floor(num(e.currentTarget.value) || 0) })} /></label>

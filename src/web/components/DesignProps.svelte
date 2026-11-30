@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceAddresses } from "../../core/addresses";
   /**
    * Design's Properties (design-v0.4 §2, v0.5 A69): the one thing picked and
    * nothing else. A plant row's tag or description picks the plant; from its
@@ -324,6 +325,16 @@
           </select>
         </label>
       {/if}
+      <!-- Its addresses (v0.7 E22), shown and not edited here: they're typed in the Network view. -->
+      {@const addrs = deviceAddresses(editor.project, plant)}
+      {#if addrs.length}
+        <div class="addrs">
+          {#each addrs as x (x.net.id)}
+            <div><strong>{x.net.name}</strong>: {x.fields.length ? x.fields.map((f) => `${f.label} ${f.value}`).join(" · ") : "no address yet"}</div>
+          {/each}
+          <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = addrs[0]!.net.id; }}>Network →</button>
+        </div>
+      {/if}
       <label>Mark (a small picture in its view)
         <select value={plant.mark ?? ""} onchange={(e) => setPlant({ mark: e.currentTarget.value as PlantDesign["mark"] })}>
           <option value="">None</option>
@@ -386,6 +397,13 @@
 </div>
 
 <style>
+  .addrs {
+    font-size: 12px;
+    color: #445;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
   .dprops {
     display: flex;
     flex-direction: column;

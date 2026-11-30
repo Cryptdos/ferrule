@@ -7,7 +7,8 @@
  */
 import { newId, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
-import type { NetworkData } from "./networkdraw";
+import type { NetworkData, NetworkRun } from "./networkdraw";
+import { addressText, settingsText } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
 
@@ -243,11 +244,17 @@ export function networkData(project: Project): NetworkData {
   const nets = project.networks ?? [];
   const order = new Map(nets.map((n) => [n.id, networkOrder(project, n)]));
   const chained = new Set([...order.values()].filter((o) => o.drawn).flatMap((o) => o.devices.map((d) => d.id)));
-  const on = (n: Network) => order.get(n.id)!.devices.map(tagOf);
+  // Each device's address under its tag, and the network's settings in its heading (v0.7 E22).
+  const run = (net: Network): NetworkRun => {
+    const devices = order.get(net.id)!.devices;
+    const addresses = devices.map((d) => addressText(net, d));
+    const settings = settingsText(net);
+    return { net, devices: devices.map(tagOf), ...(addresses.some(Boolean) ? { addresses } : {}), ...(settings ? { settings } : {}), ...portOf(net) };
+  };
   return {
     ...(c ? { controller: { tag: controllerTag(project, c), description: c.description } } : {}),
-    lans: nets.filter((n) => n.kind === "lan").map((net) => ({ net, devices: on(net), ...portOf(net) })),
-    buses: nets.filter((n) => n.kind === "bus").map((net) => ({ net, devices: on(net), ...portOf(net) })),
+    lans: nets.filter((n) => n.kind === "lan").map(run),
+    buses: nets.filter((n) => n.kind === "bus").map(run),
     loose: project.plant.filter((p) => !p.module && (p.connects === "comms" || p.connects === "both") && !p.network && !chained.has(p.id)).map(tagOf),
   };
 }

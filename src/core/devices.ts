@@ -5,6 +5,7 @@
  */
 
 import type { IoPoint, ModuleType, PinInfo, PinRole, SupplyType } from "./model";
+import type { DeviceComms } from "./addresses";
 import { POINT_FORMS, POINT_ROLES, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 
@@ -105,6 +106,8 @@ export interface DeviceEntry {
   poles?: number;
   /** A distribution block's ways (v0.5 A23): Check warns when a block needs more. */
   ways?: number;
+  /** What a host can do on a network (v0.7 E22). */
+  comms?: DeviceComms;
 }
 
 /**
@@ -156,10 +159,28 @@ export interface ProjectDevice {
   poles?: number;
   /** A distribution block's ways (v0.5 A23). */
   ways?: number;
+  /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
+  comms?: DeviceComms;
 }
 
 /** What a device says about its supply and load, as read from a file or the library (v0.5 A38). */
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ways"> {
+/** A device's comms as read from a file or the library (v0.7 E22). */
+export function parseComms(v: unknown): DeviceComms | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const list = (x: unknown) => (Array.isArray(x) ? x.filter((p): p is string => typeof p === "string" && !!p.trim()) : []);
+  const out: DeviceComms = {
+    ...(list(o.ethernet).length ? { ethernet: list(o.ethernet) } : {}),
+    ...(list(o.serial).length ? { serial: list(o.serial) } : {}),
+    ...(typeof o.busMax === "number" && Number.isInteger(o.busMax) && o.busMax > 0 ? { busMax: o.busMax } : {}),
+    ...(typeof o.bacnetProfile === "string" && o.bacnetProfile.trim() ? { bacnetProfile: o.bacnetProfile.trim() } : {}),
+    ...(o.bbmd === true ? { bbmd: true } : {}),
+    ...(o.router === true ? { router: true } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ways" | "comms"> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -171,6 +192,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.efficiency) && (o.efficiency as number) <= 1 ? { efficiency: o.efficiency as number } : {}),
     ...(pos(o.poles) ? { poles: Math.min(24, Math.floor(o.poles as number)) } : {}),
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
+    ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
   };
 }
 
@@ -252,9 +274,11 @@ export function deviceLabel(d: Pick<ProjectDevice, "name" | "maker" | "part" | "
  * and draws, a supply what it gives with its rating and efficiency, a relay
  * its poles, a block its ways. A device for anything says all of it.
  */
-export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean } {
+export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean } {
   const any = !kind;
   return {
+    // What it can do on a network (v0.7 E22): a controller's module or plant.
+    comms: any || ["module", "plant"].includes(kind),
     takes: any || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
     poles: any || ["relay", "contactor", "timer"].includes(kind),
