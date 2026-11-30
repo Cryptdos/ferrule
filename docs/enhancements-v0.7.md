@@ -477,7 +477,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `ChecksDialog.svelte`, `HelpDialog.svelte` and the README.
 
-- [ ] **E35. Test sheets.** *Missing. SC-1. From point 35. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E35. Test sheets.** *Built: PR 191.* *Missing. SC-1. From point 35. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** After a panel is built and before it's shipped it's inspected and tested against the drawings, and the results are recorded and signed. Ferrule covers nothing of that stage, though almost every test is a row it can already make.
 
