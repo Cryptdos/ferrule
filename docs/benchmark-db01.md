@@ -22,7 +22,7 @@ Drawn entirely through the core operations, as the editor and the MCP tools draw
 | 1 | Cover: the wire sizes table, cable colours, the field terminal note, the title |
 | 2 | The revision list, with its status |
 | 3 | The door at 1:9.2: the rain hood over it, the danger label plate, the isolator's door handle, the panel data |
-| 4 | The backplate: the incomer, the meter and the heater on one rail, the breakers on the next, the outgoing terminals on the last |
+| 4 | The backplate: the incomer, the meter, the heater and its thermostat on one rail, the breakers on the next, the outgoing terminals on the last |
 | 5–9 | Spare, as in the original |
 | 10 | The mains incomer: the supply from below (by others), the four-pole 250 A isolator up to the bars, the earth bar to earth |
 | 11 | Way 1: a three-pole C32A breaker through the energy meter to the toilet AHU |
@@ -44,7 +44,7 @@ Each is Ferrule's way of drawing the same thing.
 - **The meter's terminals** are in along its top and out along its bottom, its mark on its left and its tag beside it, so its wiring runs straight.
 - **The spare breakers are drawn tapped to the bars,** their outputs left open, each noted *breaker not fitted*.
 - **The heater and its thermostat:** the thermostat is a contact *operated by temperature* (B); the heater is plant in the panel. The original tags them by sheet and column, as Ferrule does.
-- **The three-phase loads don't say what they take.** Check reads a plant's power in as one line to neutral, 231 V on this supply, so a load saying 400 V would be flagged.
+- **The three-phase loads take 230 V:** their voltage to earth (U0), as Check reads a plant's power in, line to neutral.
 - **Every part has a device** (a generic one for each kind), so the bill of materials and the backplate have sizes.
 
 ## What's checked
@@ -58,6 +58,7 @@ Each is Ferrule's way of drawing the same thing.
 - six ways: the breakers' poles and ratings, the five *breaker not fitted* notes, the four-pole isolator;
 - the meter: each line and the neutral keep their number and colour through it; its port on the metering bus at unit 1;
 - the thermostat tagged B; the cover's wire sizes table; the revision's status; the door's label plate, handle, rain hood and panel data; the incomer's 120mm² wires;
-- Check: no errors, no warnings; its notes are the fixed tags (the plant's), the earth bar on no supply, the two three-phase loads that don't say, and the backplate's rails;
+- the thermostat on the backplate and the bill of materials; the three-phase loads fed at 230 V;
+- Check: no errors, no warnings; its notes are the fixed tags (the plant's), the earth bar on no supply, and the backplate's rails;
 - saving and opening again;
 - Simulate: a supply through the meter powers the toilet AHU at rest, and the extract fan; the heater runs only with its thermostat made; the main isolator off powers nothing.

@@ -326,8 +326,9 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // --- Devices: what the loads take, then a generic one for each kind of part -----------------
   const plantDevice = (items: PlantItem[], name: string, extra: Partial<ProjectDevice>) =>
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
-  // The three-phase loads don't say what they take: Check reads a plant's power in as one line to
-  // neutral (231 V), so 400 V would be flagged. Noted in the plan's §6.
+  // Three-phase loads take 230 V to earth (U0), as Check reads a plant's power in: line to neutral.
+  plantDevice([AHU], "Air handling unit, 400 V three phase (230 V U0)", { takes: { v: 230, kind: "ac" } });
+  plantDevice([EF], "Extract fan, 400 V three phase (230 V U0)", { takes: { v: 230, kind: "ac" } });
   plantDevice([HTR], "Enclosure heater 30 W, 230 V", { takes: { v: 230, kind: "ac" } });
   plantDevice([EM], "Energy meter, three phase, 100 A direct, Modbus RTU", { takes: { v: 230, kind: "ac" } });
   {

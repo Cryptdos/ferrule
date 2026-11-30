@@ -13,7 +13,7 @@ import { plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
 import type { ProjectDevice } from "./devices";
-import { getSymbol, isTimerCoil, isProtective } from "./symbols";
+import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { isSlave, slavesOf } from "./xref";
 
@@ -366,6 +366,8 @@ export const GA_SIZES: Record<string, GaSize> = {
   panelPlant: { w: 50, h: 90, label: "Panel device (power supply, UPS, battery)" },
   connBlock: { w: 6, h: 45, label: "Earth block, per row of terminals", perPole: true },
   plugSocket: { w: 20, h: 40, label: "Connector (plug and socket)" },
+  // A switch in the panel worked by a quantity (v0.7 E25): a panel thermostat, a door switch.
+  panelSwitch: { w: 35, h: 60, label: "Panel switch (thermostat, pressure, level…)" },
 };
 
 /** A controller module's size on the GA: its device from the table, else a generic one by type and channels. */
@@ -422,6 +424,9 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
     case "pushbutton":
     case "selector":
       return { key: "door", poles: 1 };
+    // A contact is part of its relay, unless a quantity works it: then it's a part of its own (v0.7 E25).
+    case "contact":
+      return contactOperator(el) ? { key: "panelSwitch", poles: 1 } : null;
     default:
       return null;
   }
@@ -451,6 +456,7 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "lamp", label: "Indicator lamp" },
   { key: "pushbutton", label: "Push button" },
   { key: "selector", label: "Selector / keyswitch" },
+  { key: "panelSwitch", label: "Panel switch worked by a quantity" },
   { key: "module", label: "Controller module" },
   { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
 ];
