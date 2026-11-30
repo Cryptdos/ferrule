@@ -40,7 +40,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, plantViewLayout, PLANT, type Geometry } from "../../core/symbols";
   import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
@@ -124,6 +124,7 @@
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
+    | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
     | { kind: "wiretext"; seg: string; f: number }
     | { kind: "boundary"; y: number }
     | null;
@@ -967,6 +968,12 @@
         return;
       }
     }
+    // A selected rail's or block's name at either end is dragged by itself (v0.7 E13).
+    const en = selectedEndNames().find((n) => pointInRect(pt, n.r, 0.2));
+    if (en) {
+      gesture = { kind: "endname", id: en.el.id, end: en.end, start: pt, from: en.el.namesAt?.[en.end] ?? [0, 0], delta: [0, 0] };
+      return;
+    }
     // The selected part's label block moves as one (v0.4.x T14).
     const lb = selectedLabelBlock();
     if (lb && pointInRect(pt, { x: lb.r.x, y: lb.r.y, w: lb.r.w, h: lb.r.h }, 0.2)) {
@@ -1072,7 +1079,7 @@
       // A picture keeps its shape (hold Shift to stretch it).
       if (g.keepShape && !e.shiftKey) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
       g.delta = d;
-    } else if (g.kind === "labelblock") {
+    } else if (g.kind === "labelblock" || g.kind === "endname") {
       // Half-unit steps; with Ctrl held, anywhere, to wiggle a label into a tight space.
       const free = e.ctrlKey || e.metaKey;
       const step = (v: number) => (free ? Math.round(v * 100) / 100 : Math.round(v * 2) / 2);
@@ -1182,6 +1189,10 @@
     if (!g) return;
     if (g.kind === "labelblock") {
       if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { labelAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
+      return;
+    }
+    if (g.kind === "endname") {
+      if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { nameAt: { end: g.end, at: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] } }));
       return;
     }
     if (g.kind === "wiretext") {
@@ -1458,6 +1469,23 @@
     const r = labelBlockRect(el, g);
     return r ? { el, r } : null;
   }
+  /** The one selected rail's or block's names at its ends (v0.7 E13). */
+  function selectedEndNames(): { el: Element; end: "left" | "right"; r: { x: number; y: number; w: number; h: number } }[] {
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return [];
+    const el = page.elements.find((x) => x.id === editor.selection[0]);
+    const g = el && isBar(el) ? geoms.get(el.id) : undefined;
+    if (!el || !g) return [];
+    return endNameRects(el, g).map((n) => ({ el, ...n }));
+  }
+  const endNames = $derived.by(() => {
+    void editor.selection;
+    const g = gesture as Gesture;
+    return selectedEndNames().map((n) => {
+      const moving = g?.kind === "endname" && g.end === n.end;
+      const d = moving ? g.delta : [0, 0];
+      return { x: n.r.x + d[0], y: n.r.y + d[1], w: n.r.w, h: n.r.h, moving };
+    });
+  });
   const labelBlock = $derived.by(() => {
     void editor.selection;
     const lb = selectedLabelBlock();
@@ -1790,6 +1818,10 @@
         <!-- The selected part's label block: drag it to move it (v0.4.x T14). -->
         <rect class="labelblock" class:moving={labelBlock.moving} x={labelBlock.x - 0.25} y={labelBlock.y - 0.2} width={labelBlock.w + 0.5} height={labelBlock.h + 0.4} />
       {/if}
+      {#each endNames as n, i (i)}
+        <!-- A selected rail's or block's name at an end: drag it by itself (v0.7 E13). -->
+        <rect class="labelblock" class:moving={n.moving} x={n.x - 0.25} y={n.y - 0.2} width={n.w + 0.5} height={n.h + 0.4} />
+      {/each}
       {#each liveRails as r, i (i)}
         <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
       {/each}

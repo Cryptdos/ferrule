@@ -218,7 +218,8 @@ describe("terminal block on the panel boundary", () => {
     connect(p, pg, [k.id, "A2"], [t.id, "1"]);
     expect(terminalPoint(t, "1")).toEqual([20, 78]);
     updateElement(p, pg, t.id, { params: { function: "fuse" } });
-    expect(terminalPoint(t, "1")).toEqual([20, 76]);
+    // In 3 units of wire above the cell (v0.7 E18).
+    expect(terminalPoint(t, "1")).toEqual([20, 75]);
     expect(routesStale(p.pages[0]!)).toBe(true); // the editor and the print view route it again
     const lines = localGeometry(t, elementTexts(t, p)).prims.filter((x) => x.t === "line");
     expect(lines.length).toBeGreaterThan(2);
@@ -226,7 +227,7 @@ describe("terminal block on the panel boundary", () => {
     updateElement(p, pg, t.id, { params: { function: "fuse-disconnect" } });
     const sw = localGeometry(t, elementTexts(t, p)).prims.filter((x) => x.t === "line");
     expect(sw.length).toBeGreaterThan(lines.length);
-    expect(terminalPoint(t, "1")).toEqual([20, 76]);
+    expect(terminalPoint(t, "1")).toEqual([20, 75]);
   });
 
   test("older files: terminals already on a boundary go into the block when loaded", () => {
