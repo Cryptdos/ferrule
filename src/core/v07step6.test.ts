@@ -7,6 +7,10 @@ import { networkDiagram } from "./networkdraw";
 import { PROTOCOL_FIELDS, addressChecks, addressField, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
 import { checkProject } from "./checks";
 import { parseProject } from "./validate";
+import { IMPORT_COLS, applyImport, importPlan, parseCsv, planSummary, pointsTemplate, readPointsFile } from "./importpoints";
+import { POINTS_COLS, pointsSchedule, toCsv } from "./schedules";
+import { addDesignPoint, addSystem, allocate, addDesignPlant } from "./design";
+import { addController, addModule } from "./controllers";
 
 /** A host with a serial port (COM A) and three meters on a Modbus RTU bus. */
 function bus() {
@@ -133,5 +137,94 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     setAddress(p, a.id, n.id, "address", "1.1.5");
     setAddress(p, b.id, n.id, "address", "1.1.5");
     expect(addressChecks(p, () => undefined).map((f) => f.message)).toContain(`L1 and L2 have the same address on ${n.name}, 1.1.5`);
+  });
+});
+
+describe("v0.7 step 6: E21, importing a points schedule", () => {
+  const csv = (rows: string[][]) => [IMPORT_COLS.map(([, h]) => h).join(","), ...rows.map((r) => r.map((c) => (/[,"]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(","))].join("\n");
+  const file = csv([
+    ["Ventilation", "SF-01", "Supply fan", "Run", "dry input", "Volt-free", "DO"],
+    ["Ventilation", "SF-01", "Supply fan", "Speed", "analogue input", "0–10 V", "AO"],
+    ["Ventilation", "SF-01", "Supply fan", "Fault", "volt-free contact", "Volt-free", "DI"],
+    ["Heating", "BLR-01", "Boiler, by others", "", "comms", "", ""],
+    ["Heating", "PMP-01", "Pump", "Run", "relay out", "", ""],
+    ["Heating", "PMP-02", "Pump", "Run", "dry input", "24 V DC", ""],
+  ]);
+
+  test("the template is Ferrule's own columns, the same layout the points schedule exports", () => {
+    expect(pointsTemplate()).toBe("System,Tag,Description,Point,Form,Signal,Type\n");
+    expect(POINTS_COLS.slice(0, 7).map(([, h]) => h)).toEqual(IMPORT_COLS.map(([, h]) => h));
+    expect(parseCsv('a,"b, ""c""",d\r\n1,2,3')).toEqual([["a", 'b, "c"', "d"], ["1", "2", "3"]]);
+    // No column mapping: another layout is refused.
+    expect(() => readPointsFile("Tag,Name\nSF-01,Run")).toThrow(/isn't Ferrule's points layout/);
+  });
+
+  test("shown first: what would be added, and each row that can't be, with its line", () => {
+    const p = newProject("t");
+    const read = readPointsFile(file);
+    expect(read.problems).toEqual([
+      { line: 6, text: `PMP-01: "relay out" isn't one of Ferrule's forms` },
+      { line: 7, text: `PMP-02 Run: "24 V DC" isn't a signal for a dry input (Volt-free)` },
+    ]);
+    const plan = importPlan(p, read, "add");
+    expect(plan.filter((s) => s.what === "add plant").map((s) => s.tag)).toEqual(["SF-01", "BLR-01"]);
+    expect(plan.filter((s) => s.what === "add point").map((s) => `${s.tag} ${s.point}`)).toEqual(["SF-01 Run", "SF-01 Speed", "SF-01 Fault"]);
+    expect(planSummary(plan)).toBe("Add 2 plant items and 3 points");
+    // Nothing changes until Apply.
+    expect(p.plant).toEqual([]);
+  });
+
+  test("Apply adds them: plant with its tag, description and system; points with their form and signal; nothing allocated", () => {
+    const p = newProject("t");
+    applyImport(p, readPointsFile(file), "add");
+    const sf = p.plant.find((x) => x.tag === "SF-01")!;
+    expect([sf.description, sf.system, sf.locked]).toEqual(["Supply fan", "Ventilation", true]);
+    expect(sf.points!.map((q) => [q.name, q.form, q.signal ?? "", q.channel ?? null, q.pins.length])).toEqual([
+      ["Run", "dry-in", "Volt-free", null, 0],
+      ["Speed", "analogue-in", "0–10 V", null, 0],
+      ["Fault", "contact", "Volt-free", null, 0],
+    ]);
+    expect(p.plant.find((x) => x.tag === "BLR-01")!.connects).toBe("comms");
+    expect(p.systems).toEqual(["Ventilation", "Heating"]);
+    // The points schedule exports what was read: it reads back as nothing new.
+    const again = readPointsFile(toCsv(pointsSchedule(p), POINTS_COLS));
+    expect(again.problems).toEqual([]);
+    expect(importPlan(p, again, "add").filter((s) => s.what.startsWith("add"))).toEqual([]);
+  });
+
+  test("Add what's new skips what's there; Add and update changes it; Make the project match removes what isn't in the file", () => {
+    const p = newProject("t");
+    addSystem(p, "Ventilation");
+    applyImport(p, readPointsFile(file), "add");
+    const sf = p.plant.find((x) => x.tag === "SF-01")!;
+    const ef = addDesignPlant(p, "Ventilation");
+    ef.tag = "EF-01";
+    addDesignPoint(p, ef.id, { name: "Run", form: "dry-in" });
+    const changed = csv([
+      ["Ventilation", "SF-01", "Supply fan, EC", "Run", "digital input (voltage)", "24 V DC", "DO"],
+      ["Ventilation", "SF-01", "Supply fan, EC", "Speed", "analogue input", "0–10 V", "AO"],
+    ]);
+    const read = readPointsFile(changed);
+    expect(importPlan(p, read, "add").map((s) => s.what)).toEqual(["skip", "skip"]);
+    const upd = importPlan(p, read, "update");
+    expect(upd.map((s) => [s.what, s.point ?? "", s.text])).toEqual([
+      ["change plant", "", 'description to "Supply fan, EC"'],
+      ["change point", "Run", "form to digital input (voltage), signal to 24 V DC"],
+    ]);
+    // An allocated point to be removed says so, and Apply names the count.
+    const c = addController(p, "Controller");
+    const m = addModule(p, c.id, { type: "di", channels: 8 });
+    allocate(p, sf.id, "Fault", { module: m.id, point: m.points![0]!.name });
+    const match = importPlan(p, read, "match");
+    expect(match.filter((s) => s.what.startsWith("remove")).map((s) => [s.what, s.tag, s.point ?? "", s.warn ?? ""])).toEqual([
+      ["remove point", "SF-01", "Fault", "allocated"],
+      ["remove plant", "EF-01", "", ""],
+      ["remove plant", "BLR-01", "", ""],
+    ]);
+    expect(planSummary(match)).toBe("Change 2; remove 2 plant items; remove 1 point, 1 of them allocated or named");
+    applyImport(p, read, "match");
+    expect(p.plant.filter((x) => !x.module).map((x) => x.tag)).toEqual(["SF-01"]);
+    expect(sf.description).toBe("Supply fan, EC");
+    expect(sf.points!.map((q) => [q.name, q.form, q.signal])).toEqual([["Run", "powered-in", "24 V DC"], ["Speed", "analogue-in", "0–10 V"]]);
   });
 });

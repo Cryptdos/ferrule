@@ -45,6 +45,7 @@
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
   import DesignTemplatesDialog from "./DesignTemplatesDialog.svelte";
+  import ImportPointsDialog from "./ImportPointsDialog.svelte";
   import SuggestDialog from "./SuggestDialog.svelte";
   import { addDesignPlant, addDesignPoint, addSystem, allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
@@ -655,6 +656,8 @@
         <span class="sep"></span>
         <button class:active={!!editor.open.designDuplicate} disabled={!editor.designPick.plant.length} onclick={() => (editor.open.designDuplicate = !editor.open.designDuplicate)} title={editor.designPick.plant.length ? "Copy the picked rows n times, tags stepping on" : "Pick plant rows first (Ctrl+click for a group)"}>Duplicate ×n…</button>
         <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
+        <!-- A points schedule in Ferrule's layout (v0.7 E21): shown first, applied as one undo step. -->
+        <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
         {/if}
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
@@ -735,6 +738,9 @@
     {/if}
     {#if editor.mode === "design" && editor.open.designSuggest}
       <SuggestDialog {editor} onclose={() => (editor.open.designSuggest = false)} />
+    {/if}
+    {#if editor.mode === "design" && editor.open.importPoints}
+      <ImportPointsDialog {editor} onclose={() => (editor.open.importPoints = false)} />
     {/if}
     {#if editor.mode === "design" && editor.open.designTemplates}
       <DesignTemplatesDialog {editor} onclose={() => (editor.open.designTemplates = false)} />

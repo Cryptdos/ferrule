@@ -312,7 +312,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   The tag at the start of a module's title (A24-49) didn't seem to belong to anything. It's the module's own tag, taken from where its first view is drawn: here the module overview on sheet 24, column 49. The rest of the title reads as intended. Nothing to build.
 
-- [ ] **E21. Importing a points schedule.** *Missing. DE-81 to DE-84. From point 24. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E21. Importing a points schedule.** *Built: PR 189.* *Missing. DE-81 to DE-84. From point 24. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Points are typed into Design one at a time. On a job with a few hundred that's a day.
 
