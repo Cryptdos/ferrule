@@ -126,7 +126,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `inLabelBlock` (`symbols.ts`) puts every text with `role: "tag"` in the block that moves, and the `terminal` part's on-block branch draws its number as `role: "tag"`. Keep that number out of the block (`labelBlockRect` follows `inLabelBlock`).
 
-- [ ] **E6. A plant's mark sits on the bottom edge of its box.** *Tweak. DE-16, DR-66, DR-68. From points 6 and 18. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E6. A plant's mark sits on the bottom edge of its box.** *Built: PR 180.* *Tweak. DE-16, DR-66, DR-68. From points 6 and 18. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** The mark is inside the box at its right end and makes every plant 3.4 units wider (a lozenge of letters more). On a view 13 wide that's a quarter again, and eight IO across a sheet barely fit: 143 of 150 units, against 111 without the mark's room.
 
@@ -201,7 +201,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `legLabels` in `src/core/wires.ts` prints a colour unless `showColour === false`. Give colour the rule its number has: `numberByDefault` and `isFieldWire` in the same file.
 
-- [ ] **E12. A plant view's group names are 1.8 mm.** *Tweak. DR-66. From point 13. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E12. A plant view's group names are 1.8 mm.** *Built: PR 180.* *Tweak. DR-66. From point 13. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A group's name (DRIVE OPEN) is in 2.5 mm capitals, and a group is made as wide as its name, so the name is what spreads the terminals apart.
 
