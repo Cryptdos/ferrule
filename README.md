@@ -76,7 +76,8 @@ Ferrule is also an [MCP server](docs/mcp.md): connect Claude to it and ask for a
 - [v0.2.1 design](docs/design-v0.2.1.md): fixes from testing the v0.2 builds (ended at its step 2)
 - [v0.3 design](docs/design-v0.3.md): busbars, terminals and numbering, tiling windows, alignment tools, GA detail sheets (built, being tested)
 - [v0.4 design](docs/design-v0.4.md): the Design workbench (plant, points and the controller), GA renamed Layout, network drawings; its revision sprint is [v0.4.x](docs/design-v0.4.x.md) (built)
-- [v0.6 plan](docs/design-v0.6.md): the sprint now being built, working through [the v0.6 list](docs/enhancements-v0.6.md)
+- [v0.7 plan](docs/design-v0.7.md): the sprint now being built, working through [the v0.7 list](docs/enhancements-v0.7.md)
+- [v0.6 plan](docs/design-v0.6.md): built, from [the v0.6 list](docs/enhancements-v0.6.md)
 - [v0.5 plan](docs/design-v0.5.md): built, from [the v0.5 list](docs/advancements-v0.5.md); design notes for [wire numbering](docs/design-wire-numbering.md), [wire labels and link ends](docs/design-wire-labels-and-links.md) and [the Design workbench](docs/design-design-workbench.md)
 - [Functional specification](docs/functional-specification.md): what every part of Ferrule does, as numbered statements to test against
 - [Example: CP-01 AHU control panel](docs/benchmark-cp01.md)

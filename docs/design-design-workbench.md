@@ -76,7 +76,7 @@ Removed from Properties in Design altogether:
   | Comms | RS485, Modbus… | none |
 
 - **An interlock is on the point it's about,** in that point's Properties, not in the plant's.
-- **A plant's mark** is a picture from a short list, or *Other* with up to four letters typed (A66, `mockups\plant-marks.png`).
+- **A plant's mark** is a picture from a short list, or *Other* with up to four letters typed (A66, `mockups\plant-marks-v0.5.png`).
 
 ## 6. The Controller view
 
@@ -164,7 +164,7 @@ In `mockups\`. Each is numbered in its own heading; the numbers below are those.
 | 5 | `plant-1-plant-picked.png` | The Plant view with a plant picked |
 | 6 | `plant-2-point-picked.png` | The Plant view with a point picked, and the Form list |
 | 7 | `design-devices.png` | The Devices view |
-| | `plant-marks.png` | The marks, as built and as ruled |
+| | `plant-marks-v0.5.png` | The marks, as built and as ruled |
 
 They're drawings of the idea, not of the finished screen: spacing, wording of buttons and what's folded can change in the building. What they show being set where is what's ruled.
 
