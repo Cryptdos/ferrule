@@ -9,6 +9,7 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
+import { plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
 import type { ProjectDevice } from "./devices";
@@ -581,7 +582,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
     if (!views.length) continue;
     const size = moduleGaSize(project, it);
     // Placed as a controller's module is: a GA item naming the plant item (its `module`).
-    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${it.tag || `${it.prefix || "U"}?`} ${it.description}`.trim(), sheet: views[0]!.page.number, door: false, ...size });
+    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), sheet: views[0]!.page.number, door: false, ...size });
   }
   // A controller is one item: its modules side by side on a rail, in rail order (controller.md §8).
   for (const c of project.controllers ?? []) {

@@ -486,6 +486,8 @@ export type PointForm =
   | "analogue-out"
   | "supply-in"
   | "supply-out"
+  /** Power in on one terminal and the same out on another, one conductor (v0.7 E26). */
+  | "through"
   | "comms"
   /** Not chosen yet (v0.5 A69): a point just added, marked until its form is set. It needs no channel and doesn't simulate. */
   | "none";
@@ -515,6 +517,7 @@ export const POINT_FORMS: {
   { value: "analogue-in", label: "Analogue input", hint: "It takes a varying signal", group: "to", side: "AO", simulate: "It's on while a signal reaches it" },
   { value: "supply-in", label: "Power input", hint: "Power to the plant", group: "power", simulate: "It's on while it's powered" },
   { value: "supply-out", label: "Power output", hint: "Power from the plant, such as a PSU or a +10 V", group: "power", simulate: "You click it on and off, or it follows a condition" },
+  { value: "through", label: "Through", hint: "Power in on one terminal and out on another, one conductor: an inline meter, a filter, a surge unit", group: "power", simulate: "Current carries on through it, as through a terminal" },
   { value: "comms", label: "Comms", hint: "RS485, Modbus, BACnet and the like", group: "other", simulate: "Not simulated" },
 ];
 
@@ -531,7 +534,7 @@ export const FORM_GROUPS: { value: (typeof POINT_FORMS)[number]["group"]; label:
  * terminals from the roles its form offers. Nothing fills them in: a
  * terminal with no role does nothing in Simulate.
  */
-export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "supply" | "line" | "neutral" | "earth" | "+v" | "0v";
+export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "supply" | "line" | "neutral" | "earth" | "+v" | "0v" | "in" | "out";
 
 /** The roles each form offers, and what each does: for the list, the quick reference and the spec alike. */
 export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does: string }[]> = {
@@ -576,6 +579,10 @@ export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does
     { role: "0v", label: "0V", does: "+V's return" },
     { role: "earth", label: "Earth", does: "Drawn only" },
   ],
+  through: [
+    { role: "in", label: "In", does: "One conductor with Out: a supply's tag, a wire's colour and current carry on through" },
+    { role: "out", label: "Out", does: "One conductor with In" },
+  ],
   comms: [],
   none: [],
 };
@@ -593,6 +600,29 @@ export const INPUT_FORMS: PointForm[] = ["dry-in", "powered-in", "supply-in", "a
 /** Forms the device switches: clicked in simulation, or following something. */
 export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out", "analogue-out"];
 export const ANALOGUE_FORMS: PointForm[] = ["analogue-in", "analogue-out"];
+
+/**
+ * Plant's classes (v0.7 E28): IEC 81346-2's letters, each said in plant
+ * terms, for its *Prefix*. Anything else is typed under *Other* (SEF, AHU).
+ * There's no default: plant with no class and no typed tag shows `?`.
+ */
+export const PLANT_CLASSES: { letter: string; label: string }[] = [
+  { letter: "B", label: "Sensor, switch or meter" },
+  { letter: "G", label: "Fan or pump" },
+  { letter: "M", label: "Motor or actuator" },
+  { letter: "Q", label: "Valve, damper or isolator" },
+  { letter: "T", label: "Drive or power supply" },
+  { letter: "C", label: "Battery" },
+  { letter: "E", label: "Heater or light" },
+  { letter: "K", label: "Controller" },
+  { letter: "P", label: "Indicator or display" },
+  { letter: "X", label: "Socket or junction" },
+];
+
+/** A plant item's tag as shown: its tag, or its prefix and "?" until Renumber gives it one; `?` alone with no class (v0.7 E28). */
+export function plantLabel(item: { tag: string; prefix?: string }): string {
+  return item.tag || `${item.prefix ?? ""}?`;
+}
 
 /** Field device marks drawn inside a plant view (v0.4.x M1): pictures, or *Other* with letters typed (v0.5 A66). */
 export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "usage-meter" | "power-supply" | "battery" | "delta-p" | "other";

@@ -83,7 +83,7 @@ function colourGraph(project: Project): ColourGraph {
         }
         continue;
       }
-      for (const g of requireSymbol(el.symbol).bridged?.(el) ?? []) {
+      for (const g of requireSymbol(el.symbol).bridged?.(el, project) ?? []) {
         const present = g.filter((n) => names.has(n));
         for (let i = 1; i < present.length; i++) union(key(id, present[0]!), key(id, present[i]!));
       }

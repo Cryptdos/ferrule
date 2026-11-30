@@ -21,10 +21,10 @@
  * No motors, analogue or power flow.
  */
 import type { Condition, Element, Expectation, Project } from "./model";
-import { roleFeeds } from "./model";
-import { contactPins, isAnalogueForm, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
+import { roleFeeds, plantLabel } from "./model";
+import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { viewsOf } from "./modules";
-import { changeoverTerms, contactKind, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
+import { changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
 import { netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -224,16 +224,16 @@ export function compile(project: Project): Circuit {
           break;
         case "contact-no":
           link(el, "13", "14", operated);
-          if (manual) inputs.push({ el: el.id, kind: "toggle", label: "Contact (no coil)", initial: 0 });
+          if (manual) inputs.push({ el: el.id, kind: "toggle", label: manualContactLabel(el), initial: 0 });
           break;
         case "contact-nc":
           link(el, "21", "22", (s) => !operated(s));
-          if (manual) inputs.push({ el: el.id, kind: "toggle", label: "Contact (no coil)", initial: 0 });
+          if (manual) inputs.push({ el: el.id, kind: "toggle", label: manualContactLabel(el), initial: 0 });
           break;
         case "contact-co":
           link(el, "11", "14", operated);
           link(el, "11", "12", (s) => !operated(s));
-          if (manual) inputs.push({ el: el.id, kind: "toggle", label: "Contact (no coil)", initial: 0 });
+          if (manual) inputs.push({ el: el.id, kind: "toggle", label: manualContactLabel(el), initial: 0 });
           break;
         case "pushbutton": {
           pushPoles(el).forEach((nc, i) => {
@@ -298,7 +298,7 @@ export function compile(project: Project): Circuit {
         case "plant-view": {
           // Each shown pin is the device's own pin, the same on every view of it (simulated once, below).
           const item = project.plant.find((p) => p.id === el.params.plant);
-          names.set(el.id, item ? item.tag || `${item.prefix || "U"}?` : "plant");
+          names.set(el.id, item ? plantLabel(item) : "plant");
           if (!item) break;
           for (const t of String(el.params.show ?? "").split(",").filter(Boolean)) {
             links.push({ a: n(el, t), b: pinNode(item.id, t), el: el.id, src: el.id, closed: () => true, fixed: true });
@@ -329,7 +329,7 @@ export function compile(project: Project): Circuit {
   }
   // Plant points (controller.md §6), once per device, on its own pins.
   for (const item of project.plant) {
-    const tag = item.tag || `${item.prefix || "U"}?`;
+    const tag = plantLabel(item);
     const pn = (t: string) => pinNode(item.id, t);
     const views = viewsOf(project, item.id);
     // Its plant commons (v0.6 E14): the return of its digital points that have no Return of their own.
@@ -341,6 +341,12 @@ export function compile(project: Project): Circuit {
       names.set(key, said);
       points.set(key, { form: pt.form, plant: item.id, name: pt.name });
       if (pt.form === "comms" || pt.form === "none") continue;
+      // A *Through* point (v0.7 E26): In and Out are one conductor, on every view of it.
+      if (pt.form === "through") {
+        const pair = throughPins(pt);
+        if (pair) links.push({ a: pn(pair[0]), b: pn(pair[1]), el: key, src: key, closed: () => true, fixed: true });
+        continue;
+      }
       // An analogue point's Supply (v0.6 E11, E27): with one, its signal is there only while the plant is powered, Supply against Return.
       const supplyPin = isAnalogueForm(pt.form) ? pinWithRole(pt, "supply") : undefined;
       if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in" || pt.form === "analogue-in") {
@@ -1028,4 +1034,9 @@ export function timerRemaining(c: Circuit, s: SimState, id: string): number | nu
   if (!t) return null;
   const at = timerEvent(t.mode, t.delay, s.since[id], s.t);
   return at === null ? null : Math.max(0, at - s.t);
+}
+
+/** An unlinked contact's input: what works it, when a quantity does (v0.7 E25). */
+function manualContactLabel(el: Element): string {
+  return contactOperator(el) ? contactName(el) : "Contact (no coil)";
 }

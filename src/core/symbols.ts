@@ -118,8 +118,8 @@ export interface SymbolDef {
   params: ParamDef[];
   /** Designation kind, for the tag prefix. Null: not tagged. */
   kind(el: Element): SymbolKind | null;
-  /** Terminal groups that are the same potential (e.g. both sides of a terminal). */
-  bridged?(el: Element): string[][];
+  /** Terminal groups that are the same potential (e.g. both sides of a terminal; a plant's *Through* point, v0.7 E26). */
+  bridged?(el: Element, project?: Project): string[][];
   /**
    * The workbench it belongs to. Drafting (the default) is the electrical
    * drawing; annotations (text, boxes, label plates, pictures) are added and
@@ -447,6 +447,83 @@ const instantParam: ParamDef = {
   hideOff: true,
 };
 
+/** What works a contact no coil works (v0.7 E25). */
+export const CONTACT_OPERATORS = ["pressure", "temperature", "level", "flow", "position"] as const;
+export type ContactOperator = (typeof CONTACT_OPERATORS)[number];
+export const OPERATOR_NAMES: Record<ContactOperator, string> = { pressure: "Pressure", temperature: "Temperature", level: "Level", flow: "Flow", position: "Position" };
+/** What works this contact, if it's a switch worked by a quantity: never a contact linked to a coil. */
+export function contactOperator(el: Element): ContactOperator | null {
+  if (el.symbol !== "contact" || el.links.length) return null;
+  const v = el.params.operatedBy;
+  return (CONTACT_OPERATORS as readonly unknown[]).includes(v) ? (v as ContactOperator) : null;
+}
+/** A contact's name: "Contact NO", or "Pressure switch NO" when a quantity works it. */
+export function contactName(el: Element): string {
+  const op = contactOperator(el);
+  const kind = contactKind(el);
+  if (!op) return CONTACT_NAMES[kind];
+  return `${OPERATOR_NAMES[op]} switch${kind === "co" ? ", changeover" : ` ${kind.toUpperCase()}`}`;
+}
+
+/**
+ * A contact worked by a quantity (v0.7 E25), with the IEC 60617 mark for
+ * what works it: a mechanical link from the blade to a box with the
+ * quantity's letter (p pressure, θ temperature), a float (level), a box with
+ * the flow arrow (flow); a position switch has the cam's mark on its blade.
+ */
+function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef["draw"]> {
+  const kind = contactKind(el);
+  const op = opOf(el);
+  const mid: Vec = kind === "nc" ? NC_MID : kind === "co" ? [-0.55, 0] : NO_MID;
+  const prims: Prim[] = [];
+  let terminals: TerminalDef[];
+  if (kind === "co") {
+    prims.push(
+      line([0, -3], [0, -1.5]),
+      line([-2, -3], [-2, -1.5], [-0.9, -1.5]),
+      line([0, 1.5], [0, 3]),
+      op ? line([0, 1.5], [-0.25, -1.5]) : line([0, 1.5], [-1.1, -1.7]),
+      term(0.45, -2.2, poleMarks(el, ["14", "11"])[0]),
+      term(-2.45, -2.2, poleMarks(el, ["12", "11"])[0], "end"),
+      term(0.45, 2.9, poleMarks(el, ["14", "11"])[1]),
+    );
+    terminals = [
+      { name: "12", at: [-2, -3], dir: "up" },
+      { name: "14", at: [0, -3], dir: "up" },
+      { name: "11", at: [0, 3], dir: "down" },
+    ];
+  } else {
+    const c = contactTerms(kind === "nc" ? ["21", "22"] : ["13", "14"], el);
+    prims.push(...(kind === "nc" ? ncContact(0, op) : noContact(0, op)), ...c.prims);
+    terminals = c.terminals;
+  }
+  // The head, left of the contact; a changeover's NC fixed contact is at x = -2, so its head goes further out.
+  const hx = kind === "co" ? -2.9 : -2.4;
+  let left: number;
+  if (by === "position") {
+    // The cam's mark: a small V, its point on the blade.
+    prims.push(line([mid[0] - 0.8, mid[1] - 0.5], mid, [mid[0] - 0.8, mid[1] + 0.5]));
+    left = Math.min(mid[0] - 0.8, kind === "co" ? -2 : 0);
+  } else {
+    prims.push(dashed([hx, 0], mid));
+    if (by === "level") {
+      // The float on the end of the link.
+      prims.push(circle(hx - 0.6, 0, 0.6));
+      left = hx - 1.2;
+    } else {
+      const s = 1.6;
+      prims.push(rect(hx - s, -s / 2, s, s));
+      if (by === "flow") prims.push(line([hx - s + 0.3, 0], [hx - 0.3, 0]), { t: "poly", pts: [[hx - 0.3, 0], [hx - 0.75, -0.3], [hx - 0.75, 0.3]], fill: true });
+      else prims.push({ ...text(hx - s / 2, 0.35, by === "pressure" ? "p" : "θ", DETAIL, "middle", "note"), block: true } as Prim);
+      left = hx - s;
+    }
+  }
+  // A changeover's tag drops below its 12, unless a head stands it out past it.
+  const drop = kind === "co" && by === "position";
+  prims.push(...tagAndLabel(left - 0.4, el).map((p) => (drop && p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + 1.2] as Vec } : p)));
+  return { prims, terminals, body: { x: left, y: -1.9, w: (kind === "nc" ? 1.4 : 0.1) - left, h: 3.4 } };
+}
+
 /** A contact's kind (v0.5 A36): one Contact part, normally open, normally closed or changeover. */
 export type ContactKind = "no" | "nc" | "co";
 export function contactKind(el: Element): ContactKind {
@@ -593,10 +670,22 @@ const SYMBOLS: SymbolDef[] = [
         default: "no",
       },
       instantParam,
+      // A switch in the panel worked by a quantity (v0.7 E25): only on a contact no coil works.
+      {
+        key: "operatedBy",
+        label: "Operated by",
+        type: "select",
+        options: [{ value: "none", label: "Nothing" }, ...CONTACT_OPERATORS.map((o) => ({ value: o, label: OPERATOR_NAMES[o] }))],
+        default: "none",
+        when: (el) => !el.links.length,
+        hideOff: true,
+      },
     ],
-    // Unlinked, a contact is K; linked, it takes its coil's tag (A36).
-    kind: () => "relay",
+    // Unlinked, a contact is K, or B when a quantity works it (v0.7 E25); linked, it takes its coil's tag (A36).
+    kind: (el) => (contactOperator(el) ? "sensing" : "relay"),
     draw(el, t) {
+      const worked = contactOperator(el);
+      if (worked) return operatedContact(el, worked);
       switch (contactKind(el)) {
         case "nc": {
           const timed = t?.timed;
@@ -1806,6 +1895,16 @@ const SYMBOLS: SymbolDef[] = [
     palette: false,
     params: [],
     kind: () => null,
+    // A *Through* point's In and Out are one conductor, as a terminal's two sides are (v0.7 E26).
+    bridged: (el, project) => {
+      const item = project?.plant.find((p) => p.id === el.params.plant);
+      const shown = new Set(String(el.params.show ?? "").split(","));
+      return (item?.points ?? []).flatMap((q) => {
+        if (q.form !== "through") return [];
+        const pair = ["in", "out"].map((r) => q.pins.find((t) => q.roles?.[t] === r));
+        return pair[0] && pair[1] && pair[0] !== pair[1] && shown.has(pair[0]) && shown.has(pair[1]) ? [pair as string[]] : [];
+      });
+    },
     draw(el, t) {
       // One layout and one drawing, every group with a side (v0.7 E19).
       return drawView(el, t);

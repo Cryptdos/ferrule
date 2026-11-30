@@ -292,7 +292,7 @@ export function parsePlant(v: unknown): Project["plant"] {
     .map((pl) => ({
       id: pl.id as string,
       tag: strOr(pl.tag),
-      prefix: strOr(pl.prefix) || "U",
+      prefix: strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
       ...(pl.powerByOthers === true ? { powerByOthers: true } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),

@@ -8,7 +8,7 @@
  * simulated like any plant; its controller lists it in rail order.
  */
 import { columnOf } from "./geometry";
-import { POINT_FORMS } from "./model";
+import { POINT_FORMS, plantLabel } from "./model";
 import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
 
 export const MODULE_TYPES: {
@@ -265,7 +265,7 @@ export function pointView(project: Project, item: PlantItem, point: IoPoint, vie
  * `SF-01 Running`.
  */
 export function pointLabel(project: Project, item: PlantItem, point: IoPoint, views?: ViewAt[]): string {
-  const tag = item.tag || `${item.prefix || "U"}?`;
+  const tag = plantLabel(item);
   if (!item.module) return `${tag} ${point.name}`;
   const vs = views ?? viewsOf(project, item.id);
   const at = pointView(project, item, point, vs);

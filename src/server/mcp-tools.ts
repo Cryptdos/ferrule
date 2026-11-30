@@ -643,7 +643,7 @@ export const TOOLS: Tool[] = [
         project,
         plant: { type: "string", description: "Existing plant tag or id, to update" },
         tag: { type: "string", description: "Fixed tag (locked). Leave out to let Renumber tag it as prefix + sheet-column of its first view, e.g. SEF-3-13" },
-        prefix: { type: "string", description: "Tag prefix, e.g. SEF for a safety extract fan (default U)" },
+        prefix: { type: "string", description: "Tag prefix: a class letter (B sensor, switch or meter; G fan or pump; M motor or actuator; Q valve, damper or isolator; T drive or power supply; C battery; E heater or light; K controller; P indicator or display; X socket or junction) or letters of its own, e.g. SEF. No default: with no prefix and no tag it stays ? and Check says so" },
         description: { type: "string" },
         terminals: { type: "array", items: { type: "string" }, description: "Terminal numbers, in the order they're drawn: whole numbers ('1', '11'). A name given ('L', 'COM') becomes the terminal's id, on a number counted on from the highest, and points, roles and pins may name it so; wires can name it by id where only one shown terminal has it" },
         powerByOthers: { type: "boolean", description: "Draw the 'power by others' break on the left of its views" },

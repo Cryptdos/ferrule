@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { plantLabel } from "./model";
 import { colourText } from "./wirecolours";
 import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./model";
 import { rotate, type Vec } from "./geometry";
@@ -193,7 +194,7 @@ export function cableSchedule(project: Project): FieldCable[] {
   return out;
 }
 
-const tagOf = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
+const tagOf = (p: PlantItem) => plantLabel(p);
 
 /** A cable named on a wire or a cable screen (v0.6 E48): a patch lead, a bus cable. */
 export interface NamedCable {
@@ -585,7 +586,7 @@ export function plantPointsSchedule(project: Project): PlantPointRow[] {
   for (const item of [...plant].sort((a, b) => natural(a.tag, b.tag))) {
     for (const p of item.points ?? []) {
       rows.push({
-        device: item.tag || `${item.prefix || "U"}?`,
+        device: plantLabel(item),
         description: item.description,
         point: p.name,
         form: formLabel(p.form),
@@ -644,7 +645,7 @@ export const POINTS_COLS: [keyof PointsRow, string][] = [
 export function pointsSchedule(project: Project): PointsRow[] {
   const nets = new Nets(project);
   const rows: PointsRow[] = [];
-  const tag = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
+  const tag = (p: PlantItem) => plantLabel(p);
   for (const g of systemGroups(project)) {
     for (const plant of g.plant) {
       // A panel device (v0.4.x T3) is in the points schedule only when one of its points is on a channel.

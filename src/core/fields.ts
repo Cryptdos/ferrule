@@ -4,6 +4,7 @@
  * labels always match the plant tag. The plant can be named by id (what the
  * UI inserts; survives renaming) or by tag.
  */
+import { plantLabel } from "./model";
 import type { Project } from "./model";
 
 const FIELD = /\{plant:([^.}]+)\.(tag|description)\}/g;
@@ -15,7 +16,7 @@ export function resolveFields(text: string, project: Pick<Project, "plant"> & Pa
   let out = text.replace(FIELD, (whole, ref: string, field: "tag" | "description") => {
     const p = project.plant.find((x) => x.id === ref) ?? project.plant.find((x) => x.tag === ref);
     // A plant not yet numbered shows its prefix and "?", like any other part.
-    return p ? (field === "tag" ? p.tag || `${p.prefix || "U"}?` : p[field]) : whole;
+    return p ? (field === "tag" ? plantLabel(p) : p[field]) : whole;
   });
   if (project.project) {
     const info = project.project as unknown as Record<string, string>;

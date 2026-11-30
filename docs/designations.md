@@ -64,13 +64,31 @@ This is our application of the class definitions to the v1 symbol set (DESIGN.md
 | Distribution block / busbar | W | Guiding (leads energy from one place to another) |
 | Cable | W | Guiding |
 | Controller (BMS outstation, PLC) and its modules | **A** | **Project decision, not IEC:** the standard would class a controller as K (information processing), but A reads naturally for an outstation on these drawings. A is otherwise unused by IEC 81346-2, so there's no clash. Overridable per project |
-| Differential pressure switch | B (BP) | Sensing; BP is pressure sensing, listed in the preview |
-| Temperature sensor/switch | B (BT) | Sensing; BT is temperature sensing, listed in the preview |
+| Contact operated by pressure, temperature, level, flow or position (a switch in the panel, v0.7 E25) | B | Sensing: a switch driven by a quantity. The preview lists subclasses (BP pressure, BT temperature) but Ferrule uses the class letter alone, as it does everywhere else |
 
 Not tagged with a class letter:
 
 - **Off-page / continuation arrow:** a drawing feature, not an object.
-- **Plant views:** plant keeps its own user-defined tag (e.g. `SF-01`), shown on every view. If a class letter is wanted later, fans and pumps are G and actuators are M.
+- **Plant views:** a view shows its plant's tag, the same on every view.
+
+### Plant's classes (v0.7 E28)
+
+Plant is tagged from its *Prefix*, picked from these classes, each said in plant terms, or typed under *Other* (SEF, AHU). There's no default: plant with no class and no typed tag shows `?`, Renumber leaves it, and Check says how many there are. A typed tag is kept as it is. Before v0.7 the default was U, which the standard gives to holding objects (supports and brackets): wrong for plant.
+
+| Letter | Shown as | Notes |
+|---|---|---|
+| B | Sensor, switch or meter | An electric energy meter, an energy meter and a kWh sensor are listed under BH (sensing energy); a flow sensor and flow transmitter under BF. Both meter marks are B |
+| G | Fan or pump | Generating: provides a controllable flow |
+| M | Motor or actuator | Driving |
+| Q | Valve, damper or isolator | Controlling access or flow |
+| T | Drive or power supply | Fits the class as defined (transforming); the T subclasses aren't in the preview, so what's listed under them isn't confirmed |
+| C | Battery | A rechargeable battery is listed under CC (storing electric energy), not G |
+| E | Heater or light | Emitting |
+| K | Controller | Information processing |
+| P | Indicator or display | Presenting |
+| X | Socket or junction | Interfacing |
+
+Checked on 30 Nov 2026 against the preview described above (Table 1 whole; Table 2 for B and C only). A controller's modules keep their controller's prefix, A by default (see the mapping above).
 
 ## BS 3939
 

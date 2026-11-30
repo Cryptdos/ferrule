@@ -24,7 +24,7 @@
     type PlantDesign,
     type PointDesign,
   } from "../../core/design";
-  import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
+  import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
   import { deletePlant, plantLabel, setExpectation, updatePlant } from "../../core/ops";
   import { isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { updatePoint } from "../../core/ops";
@@ -41,6 +41,8 @@
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
   let { editor }: { editor: Editor } = $props();
+  /** The plant whose Prefix was just set to Other, before its letters are typed (v0.7 E28). */
+  let otherPrefix = $state("");
 
   const pick = $derived(editor.designPick);
   const plant = $derived(pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0]) : undefined);
@@ -213,6 +215,7 @@
           <FollowDelay point={pt} onchange={(patch) => simPoint(pt.name, patch)} />
         {/if}
       {/if}
+      {#if pt.form !== "through"}
       <div class="section">Interlocks and expectations</div>
       {@const mine = (plant.interlocks ?? []).filter((il) => il.point === pt.name)}
       <!-- Its expectations, edited here (v0.6 E16): one about this input, or a never that names it; an interlock's own are its. -->
@@ -259,6 +262,7 @@
         {/if}
         <button onclick={() => (editor.open.expectations = true)} title="The whole panel's expectations, in plain words">Expectations…</button>
       </div>
+      {/if}
       <div class="actions end"><button class="danger" onclick={removePoint}>Delete point</button></div>
     {:else if plant}
       <div class="who">
@@ -266,14 +270,34 @@
         <span class="hint">Plant{plant.system ? ` · ${plant.system}` : ""}{drawn.length ? ` · drawn on sheet ${drawn.join(", ")}` : " · not drawn yet"}</span>
       </div>
       <label>Tag
-        <input value={plant.tag} placeholder="{plant.prefix}? (from where it's drawn, by Renumber)" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { tag: e.currentTarget.value }))} />
+        <input value={plant.tag} placeholder={plant.prefix ? `${plant.prefix}? (from where it's drawn, by Renumber)` : "? (pick a Prefix, or type a tag)"} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { tag: e.currentTarget.value }))} />
       </label>
       <label>Description
         <input value={plant.description} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { description: e.currentTarget.value }))} />
       </label>
-      <label title="The letters its tag starts with when Renumber tags it from where it's drawn (P → P3-12)">Prefix
-        <input value={plant.prefix ?? ""} placeholder="U" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value }))} />
+      <!-- Its class (v0.7 E28): the standard's letters, said in plant terms, or Other to type; no default. -->
+      {@const classed = PLANT_CLASSES.some((c) => c.letter === plant.prefix)}
+      {@const other = otherPrefix === plant.id || (!!plant.prefix && !classed)}
+      <label title="The letters its tag starts with when Renumber tags it from where it's drawn (B → B3-12)">Prefix
+        <select
+          value={other ? "other" : (plant.prefix ?? "")}
+          class:unset={!plant.prefix && !other && !plant.tag}
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            otherPrefix = v === "other" ? plant.id : "";
+            if (v !== "other") editor.apply((p) => updatePlant(p, plant.id, { prefix: v }));
+          }}
+        >
+          <option value="">{plant.tag ? "None" : "None: pick one or type a tag"}</option>
+          {#each PLANT_CLASSES as c (c.letter)}<option value={c.letter}>{c.letter} · {c.label}</option>{/each}
+          <option value="other">Other…</option>
+        </select>
       </label>
+      {#if other}
+        <label>Its letters
+          <input value={classed ? "" : (plant.prefix ?? "")} placeholder="e.g. SEF, AHU" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value }))} />
+        </label>
+      {/if}
       <label>System
         <select value={plant.system ?? ""} onchange={(e) => setPlant({ system: e.currentTarget.value })}>
           <option value="">No system</option>

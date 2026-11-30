@@ -7,7 +7,7 @@
  * expectations are never touched. Simulate judges them live, as it does any
  * expectation; nothing proves them (v0.6 E19).
  */
-import { newId, type Condition, type Expectation, type Interlock, type PlantItem, type Project } from "./model";
+import { newId, type Condition, type Expectation, type Interlock, type PlantItem, type Project, plantLabel } from "./model";
 import { pointName } from "./points";
 
 /** The point's ref, as conditions name it. */
@@ -58,7 +58,7 @@ export function syncInterlocks(project: Project): void {
 export function describeInterlock(project: Project, plant: PlantItem, il: Interlock): string {
   const said = (p: PlantItem, point: string) => {
     const pt = p.points?.find((q) => q.name === point);
-    return pt ? pointName(project, p, pt) : `${p.tag || `${p.prefix || "U"}?`} ${point}`;
+    return pt ? pointName(project, p, pt) : `${plantLabel(p)} ${point}`;
   };
   const name = (c: Condition) => {
     const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
