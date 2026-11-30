@@ -828,6 +828,17 @@
         editor.highlight = null;
         editor.selection = [];
       }
+      // A click on a row of a coil's contact table goes to that contact, as in Draft (v0.7 E15).
+      // The table isn't dragged here: nothing is edited in Simulate.
+      const table = hitTable(pt);
+      if (table) {
+        const coil = page.elements.find((x) => x.id === table.coil.id);
+        const row = coil && table.row >= 0 ? contactRows(editor.project, coil)[table.row] : undefined;
+        if (row) {
+          editor.goTo(row.id);
+          return;
+        }
+      }
       const hit = hitElement(pt);
       const input = hit ? simInputAt(hit, pt) : null;
       if (input && sim.isPress(input) && !e.shiftKey) {

@@ -555,6 +555,8 @@ export interface FlowEdge {
   b: string;
   el: string;
   virtual?: true;
+  /** A load (a lamp, a coil, a plant point that takes power), as against a closed link (v0.7 E17). */
+  load?: true;
 }
 
 /**
@@ -566,6 +568,9 @@ export interface FlowEdge {
  * node's hops from the supply's phase along the flow, so current runs from a
  * lower count to a higher.
  */
+/** Where counts on the return side start, back from the return (v0.7 E17): above any count from a phase. */
+const RETURN_COUNT = 1_000_000;
+
 export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number> } {
   const uf = new UF();
   const closed = c.links.filter((l) => l.closed(s));
@@ -574,7 +579,7 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   for (const l of c.loads) {
     // A dry input's loop is the plant's own voltage, not the panel's current.
     if (l.kind === "dry") continue;
-    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) all.push({ a: l.a, b: l.b, el: l.el });
+    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) all.push({ a: l.a, b: l.b, el: l.el, load: true });
   }
   const live = liveSupplies(c, s, uf);
   for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
@@ -654,6 +659,31 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
       queue.push(w);
     }
   }
+  // On the return side of the loads, current runs towards the return (v0.7 E17): what's
+  // reached from a supply's return without passing through a load is counted back from
+  // the return, so its direction never depends on how many parts another load has on its
+  // line side. The counts there sit above every count from the phases.
+  const back = new Map<string, string[]>();
+  for (const e of edges) {
+    if (e.virtual || e.load) continue;
+    for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
+      const list = back.get(v);
+      if (list) list.push(w);
+      else back.set(v, [w]);
+    }
+  }
+  const phases = new Set(live.flatMap((x) => x.phases));
+  const fromReturn = new Map<string, number>();
+  for (const x of live) for (const r of x.ret) if (!fromReturn.has(r) && near.has(r) && !phases.has(r)) fromReturn.set(r, 0), queue.push(r);
+  while (queue.length) {
+    const v = queue.shift()!;
+    for (const w of back.get(v) ?? []) {
+      if (fromReturn.has(w) || phases.has(w)) continue;
+      fromReturn.set(w, fromReturn.get(v)! + 1);
+      queue.push(w);
+    }
+  }
+  for (const [v, n] of fromReturn) dist.set(v, RETURN_COUNT - n);
   return { edges, dist };
 }
 

@@ -112,6 +112,10 @@
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
   docking.dock = (name, tile, zone) => editor.dockWindow(name, tile, zone);
   docking.beside = (name) => editor.dockBeside(name);
+  // Design shows no tiles, so nothing can be put in one there (v0.7 E16).
+  $effect(() => {
+    docking.allowed = editor.mode !== "design";
+  });
   /** Export PDF failed: what went wrong, with the Print way round it. */
   let pdfError = $state("");
   let browserWidth = $state(0);
@@ -761,8 +765,6 @@
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "plant"}
     <PlantDialog {editor} onclose={() => toggle("plant")} />
-  {:else if name === "terminals"}
-    <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
   {:else if name === "expectations"}
     <ExpectationsDialog {editor} onclose={() => toggle("expectations")} />
   {:else if name === "table"}
@@ -820,6 +822,10 @@
 {/if}
 {#if open.renumber}
   <RenumberDialog {editor} onclose={() => (open.renumber = false)} />
+{/if}
+<!-- Terminals is a prompt (v0.7 E16): it always floats, in every workbench. -->
+{#if open.terminals}
+  <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
 {/if}
 {#if open.library}
   <LibraryDialog {editor} onclose={() => (open.library = false)} />

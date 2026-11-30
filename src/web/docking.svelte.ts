@@ -14,7 +14,9 @@ export const docking = $state<{
   dock: ((name: string, tile: string, zone: DropZone) => void) | null;
   /** A window's ⌃ (after v0.6): into a tile beside the sheet being worked on. */
   beside: ((name: string) => void) | null;
-}>({ over: null, hint: null, dock: null, beside: null });
+  /** Whether a window can be put in a tile here: not in Design, which shows no tiles (v0.7 E16). */
+  allowed: boolean;
+}>({ over: null, hint: null, dock: null, beside: null, allowed: true });
 
 /**
  * Windows, which can go in a tile (v0.5 A32): anything opened from a button
@@ -22,7 +24,8 @@ export const docking = $state<{
  * A prompt (one step of an action, finished by a button) and a panel
  * (Properties, the Simulation panel: they come up by themselves) always float.
  */
-export const DOCKABLE = ["plant", "templates", "schedules", "table", "terminals", "distribution", "expectations", "checks", "place", "project", "settings", "help"] as const;
+// Terminals is a prompt (v0.7 E16): it always floats.
+export const DOCKABLE = ["plant", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "help"] as const;
 export type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -32,7 +35,6 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   templates: "Templates",
   schedules: "Schedules",
   table: "Table",
-  terminals: "Terminals",
   distribution: "Supplies",
   expectations: "Expectations",
   checks: "Check",
