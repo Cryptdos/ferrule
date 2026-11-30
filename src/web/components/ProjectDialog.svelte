@@ -149,6 +149,14 @@
       </label>
     </div>
     <p class="hint">Copies are taken while the project changes, into <code>Backups</code> beside its file, the oldest going first. Keep none for no copies. They're restored from the project list's <em>Backups…</em>, into a new project.</p>
+    <!-- The Inspection test sheet's general checks (v0.7 E35): one a line, added, reworded or removed here. -->
+    <h3>Inspection checks</h3>
+    <label>General checks on the Inspection test sheet, one a line
+      <textarea rows="6" value={editor.project.inspectionChecks.join("\n")} onchange={(e) => {
+        const list = e.currentTarget.value.split("\n").map((x) => x.trim()).filter(Boolean);
+        editor.apply((p) => (p.inspectionChecks = list));
+      }}></textarea>
+    </label>
     <!-- Over the per-item locks (v0.7 E27): set by the drafter when the numbers are final. -->
     <h3>Numbering</h3>
     <div class="row">

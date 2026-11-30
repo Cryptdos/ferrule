@@ -2,6 +2,12 @@
 import { describe, expect, test } from "bun:test";
 import { DXF_LAYERS, DXF_STYLE, dxfText, writeDxf } from "./dxf";
 import { crc32, zipFiles } from "./zip";
+import { DEFAULT_INSPECTION_CHECKS, newProject } from "./model";
+import { RESULT_COLUMNS, testHead, testSheetCsv, testSheets, testSheetsHtml } from "./testsheets";
+import { addElement, addRevision, addSupply, conductorsOf, connect, updateRevision } from "./ops";
+import { renumber } from "./renumber";
+import { controlBusbars } from "./testing";
+import { parseProject } from "./validate";
 
 /** A DXF's group pairs: code, value. */
 const pairs = (dxf: string) => {
@@ -77,5 +83,81 @@ describe("v0.7 step 7: E20, Export DXF", () => {
       expect(new TextDecoder().decode(z.slice(local + 30 + nameLen, local + 30 + nameLen + f.data.length))).toBe(new TextDecoder().decode(f.data));
       at += 46 + len;
     }
+  });
+});
+
+describe("v0.7 step 7: E35, test sheets", () => {
+  const panel = () => {
+    const p = newProject("t");
+    p.project.title = "Example building";
+    p.project.panelName = "CP-99";
+    p.project.drawingNo = "EX-1";
+    updateRevision(p, 0, { status: "For construction" });
+    const pg = p.pages[0]!.id;
+    const { cct, ov } = controlBusbars(p, pg, 10, 80);
+    const k = addElement(p, pg, "coil", [40, 45]);
+    connect(p, pg, [cct.id, "40"], [k.id, "A1"]);
+    connect(p, pg, [k.id, "A2"], [ov.id, "40"]);
+    addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n" });
+    renumber(p);
+    return p;
+  };
+
+  test("seven sheets, in the order they're worked through, each with the same head and the same last three columns", () => {
+    const p = panel();
+    const sheets = testSheets(p);
+    expect(sheets.map((s) => s.title)).toEqual(["Inspection", "Wire check", "Insulation and earth", "Supplies", "IO check", "Functions", "Sign-off"]);
+    expect(testHead(p)).toEqual([
+      { label: "Project", value: "Example building" },
+      { label: "Panel", value: "CP-99" },
+      { label: "Drawing ref.", value: "EX-1" },
+      { label: "Issue tested", value: "A, For construction" },
+    ]);
+    expect(RESULT_COLUMNS).toEqual(["Pass / Fail", "Value", "Remarks"]);
+    expect(sheets.filter((s) => s.results).map((s) => s.title)).toEqual(sheets.slice(0, 6).map((s) => s.title));
+  });
+
+  test("Inspection starts with the general checks, kept on the project and in its file", () => {
+    const p = panel();
+    expect(p.inspectionChecks).toEqual(DEFAULT_INSPECTION_CHECKS);
+    expect(testSheets(p)[0]!.rows.slice(0, 2).map((r) => r[1])).toEqual(["Enclosure undamaged and doors aligned", "Finish as specified"]);
+    p.inspectionChecks = ["Doors close"];
+    expect(parseProject(JSON.parse(JSON.stringify(p))).inspectionChecks).toEqual(["Doors close"]);
+  });
+
+  test("Wire check: each wire end to end with its colour and size; Supplies: what each should give and where", () => {
+    const p = panel();
+    const [, wires, ins, sup] = testSheets(p);
+    expect(wires!.rows).toHaveLength(2);
+    expect(wires!.columns).toEqual(["No.", "Wire", "From", "To", "Colour", "Size (mm²)", "Sheet-col"]);
+    expect(wires!.rows[0]!.slice(2, 4)).toEqual(["CCT 1", expect.stringMatching(/^K1-\d+:A1$/)]);
+    // A three-phase and neutral supply: each line to line, and each line to neutral at its share.
+    expect(sup!.rows.filter((r) => r[1] === "Mains").map((r) => [r[2], r[3]])).toEqual([
+      ["400 V AC", "L1 to L2"],
+      ["400 V AC", "L2 to L3"],
+      ["400 V AC", "L3 to L1"],
+      ["231 V AC", "L1 to Neutral"],
+      ["231 V AC", "L2 to Neutral"],
+      ["231 V AC", "L3 to Neutral"],
+    ]);
+    // Insulation: each line to earth, and the earth continuity rows.
+    expect(ins!.rows.map((r) => r[1])).toEqual(expect.arrayContaining(["Insulation resistance: Mains L1 to earth", "Protective conductor continuity: main earth to backplate"]));
+  });
+
+  test("Sign-off counts each sheet's rows and has three signatures; a sheet downloads as a CSV; the set prints", () => {
+    const p = panel();
+    addRevision(p, { status: "As built" });
+    const sheets = testSheets(p);
+    const so = sheets[6]!;
+    expect(so.rows[0]).toEqual(["Issue and status tested", "B, As built", "", ""]);
+    expect(so.rows.slice(-3).map((r) => r[0])).toEqual(["Tested by", "Checked by (QC)", "Witnessed by"]);
+    expect(so.rows.find((r) => r[0] === "Wire check: rows")![1]).toBe(String(sheets[1]!.rows.length));
+    const csv = testSheetCsv(p, sheets[1]!);
+    expect(csv.split("\n")[0]).toBe("Wire check");
+    expect(csv).toContain("No.,Wire,From,To,Colour,Size (mm²),Sheet-col,Pass / Fail,Value,Remarks");
+    const html = testSheetsHtml(p);
+    expect(html.match(/<section>/g)).toHaveLength(7);
+    expect(html).toContain("size: A4 landscape");
+    void conductorsOf;
   });
 });

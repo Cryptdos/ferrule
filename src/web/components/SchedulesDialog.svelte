@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "network";
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "network" | "tests";
 </script>
 
 <script lang="ts">
@@ -7,6 +7,7 @@
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
+  import { testHead, testSheetCsv, testSheets, testSheetsHtml } from "../../core/testsheets";
 
   /** The tab is the caller's (v0.6 E45): Design's *Points schedule* opens it on Points. */
   let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
@@ -27,6 +28,14 @@
   const plantPts = $derived(plantPointsSchedule(editor.project));
   /** Every device on each network with its address (v0.7 E22). */
   const netSched = $derived(networkSchedule(editor.project));
+  /** The test sheets (v0.7 E35), printed and filled in by hand. */
+  const tests = $derived(tab === "tests" ? testSheets(editor.project) : []);
+  function printTests() {
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(testSheetsHtml($state.snapshot(editor.project) as typeof editor.project));
+    w.document.close();
+  }
   const NET_COLS = $derived<[string, string][]>([["network", "Network"], ["protocol", "Protocol"], ["settings", "Settings"], ["device", "Device"], ["description", "Description"], ["port", "Port"], ...netSched.columns.map((c): [string, string] => [c, c])]);
   const IO_COLS: [keyof (typeof io)[number], string][] = [["controller", "Controller"], ["module", "Module"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["label", "Label"], ["wiredTo", "Wired to"]];
   const PLANT_COLS: [keyof (typeof plantPts)[number], string][] = [["device", "Device"], ["description", "Description"], ["point", "Point"], ["form", "Form"], ["pins", "Terminals"], ["wiredTo", "Wired to"]];
@@ -51,6 +60,7 @@
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
     <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the GA sheets and the device table">Bill of materials ({bom.length})</button>
     <button class:active={tab === "network"} onclick={() => (tab = "network")} title="Every device on each network, with its address">Network ({netSched.rows.length})</button>
+    <button class:active={tab === "tests"} onclick={() => (tab = "tests")} title="The inspection and test of the built panel: sheets to print and fill in by hand">Test sheets</button>
     <span class="grow"></span>
     {#if tab === "terminals"}
       <button
@@ -74,6 +84,8 @@
       <button onclick={() => download(`${base} IO schedule.csv`, toCsv(io, IO_COLS))}>Download CSV</button>
     {:else if tab === "plant"}
       <button onclick={() => download(`${base} plant points.csv`, toCsv(plantPts, PLANT_COLS))}>Download CSV</button>
+    {:else if tab === "tests"}
+      <button onclick={printTests} title="The set, A4 landscape, in a new tab to print or save as PDF">Print test sheets</button>
     {:else if tab === "network"}
       <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
     {:else if tab === "bom"}
@@ -95,6 +107,8 @@
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "points"}
       Design's points, by system, unallocated ones too, with each one's channel and how it's wired.
+    {:else if tab === "tests"}
+      Made from the project, printed and filled in by hand: nothing written on them is kept here. Each has the same head ({testHead(editor.project).map((h) => `${h.label} ${h.value || "–"}`).join(" · ")}) and ends with Pass / Fail, Value and Remarks, left empty. Rows are in the order they're worked through.
     {:else if tab === "network"}
       Every device on each network, its port's owner first, with its port and the address fields its protocol has, as typed in Design's Network view.
     {:else if tab === "bom"}
@@ -156,6 +170,15 @@
           <tr>{#each PLANT_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
         {:else}
           <tr><td colspan="6" class="hint">No plant with points yet.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else if tab === "tests"}
+    <table>
+      <thead><tr><th>Sheet</th><th>A row for</th><th>Rows</th><th></th></tr></thead>
+      <tbody>
+        {#each tests as s (s.key)}
+          <tr><td>{s.title}</td><td>{s.about}</td><td>{s.rows.length}</td><td><button onclick={() => download(`${base} test sheet ${s.title.toLowerCase()}.csv`, testSheetCsv(editor.project, s))}>Download CSV</button></td></tr>
         {/each}
       </tbody>
     </table>
