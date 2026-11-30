@@ -124,14 +124,15 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     const { p, cct, a, cond, page } = circuit();
     updateDistribution(p, cct.params.dist as string, { size: "1.0", colour: "Bn" });
     setConductorSize(p, a.conductor, "6.0");
-    expect(wireSize(p, cond(a))).toEqual({ size: "6.0", printed: "6.0" });
+    // Printed with its unit (ruled 30 Nov 2026).
+    expect(wireSize(p, cond(a))).toEqual({ size: "6.0", printed: "6.0mm²" });
     const label = legLabels(p, page).get(a.id)!;
-    expect(label.size).toBe("6.0");
+    expect(label.size).toBe("6.0mm²");
     const t = wireTexts([[0, 0], [0, 40]], label);
     expect(t.map((x): (string | undefined)[] => [x.text, x.role, x.size])).toEqual([
       [label.number, "number", "tag"],
       ...(label.colour ? [[label.colour, "colour", "detail"]] : []),
-      ["6.0", "size", "detail"],
+      ["6.0mm²", "size", "detail"],
     ]);
     // Kept through Renumber and a file.
     renumber(p);
@@ -148,7 +149,7 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     const c = p.conductors.find((x) => x.id === w.conductor)!;
     expect(wireSize(p, c)).toEqual({ size: "", printed: "" });
     setConductorSize(p, c.id, "0.75");
-    expect(wireSize(p, c)).toEqual({ size: "0.75", printed: "0.75" });
+    expect(wireSize(p, c)).toEqual({ size: "0.75", printed: "0.75mm²" });
   });
 
   test("a Wire sizes table: each supply's conductor with its tag, name, colour and size, Signals and Earth typed, Unless marked on the wire", () => {
@@ -159,10 +160,10 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     const drawn = texts(el, p);
     const d = p.distributions.find((x) => x.id === cct.params.dist)!;
     const supply = p.supplies.find((s) => s.id === d.supply)!;
-    expect(drawn).toEqual(expect.arrayContaining(["WIRE SIZES", "SUPPLY", "COLOUR", "SIZE", `${d.tag} ${supply.name} ${d.name}`, "Og", "1.0 mm²", "Signals", "Pk", "0.75 mm²", "Earth", "Gn/Ye", "2.5 mm²", "UNLESS MARKED ON THE WIRE"]));
+    expect(drawn).toEqual(expect.arrayContaining(["WIRE SIZES", "SUPPLY", "COLOUR", "SIZE", `${d.tag} ${supply.name} ${d.name}`, "Og", "1.0mm²", "Signals", "Pk", "0.75mm²", "Earth", "Gn/Ye", "2.5mm²", "UNLESS MARKED ON THE WIRE"]));
     // It keeps itself up to date.
     updateDistribution(p, d.id, { size: "1.5" });
-    expect(texts(el, p)).toContain("1.5 mm²");
+    expect(texts(el, p)).toContain("1.5mm²");
   });
 
   test("size is a column on the markers and cables schedules", () => {

@@ -776,6 +776,8 @@ export interface Cloud {
 
 /** Conductor sizes offered (v0.7 E33), in mm²; any other can be typed. */
 export const WIRE_SIZES = ["0.5", "0.75", "1.0", "1.5", "2.5", "4.0", "6.0", "10", "16", "25", "35", "50"];
+/** A size as printed on the drawing, always with its unit (ruled 30 Nov 2026): "1.5" → "1.5mm²". */
+export const sizeText = (s: string): string => (s ? `${s}mm²` : "");
 /** A size as given, tidied: "1 mm²" → "1", "1,5" → "1.5"; empty for none. */
 export function cleanSize(v: string): string {
   return v.replace(/mm²|mm2|mm/gi, "").replace(",", ".").trim();
