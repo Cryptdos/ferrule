@@ -538,7 +538,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   One project stays one panel. Wiring to another panel is already drawn as plant, and details carry over by duplicating a template project. The one real gap, addresses that must be unique across a job, is met by *addresses used elsewhere* in E22. Nothing to build.
 
-- [ ] **E31. A revision has a status.** *Missing. PR-7, SH-15. From point 31. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E31. A revision has a status.** *Built: PR 184.* *Missing. PR-7, SH-15. From point 31. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A revision has an issue, a date, who drew it and a description. Nothing says what the issue is for, which is the first thing a reader of an issued set looks for and what tells a builder whether to build from it.
 
@@ -551,7 +551,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `Revision` in `model.ts`; `titleBlock` in `src/core/titleblock.ts`; the `revtable` symbol in `symbols.ts`; revisions are edited in `ProjectDialog.svelte`.
 
-- [ ] **E34. A Panel data table.** *Missing. AN-1. From point 32. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E34. A Panel data table.** *Built: PR 184.* *Missing. AN-1. From point 32. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** BS EN 61439 expects an assembly to carry a rating plate and to have documents stating what it's rated for. A drawing set normally gives them on its first sheet. Ferrule has nowhere for them.
 
