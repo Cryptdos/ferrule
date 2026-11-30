@@ -19,8 +19,8 @@ export type SymbolKind =
   | "earth"
   | "busbar"
   | "cable"
-  | "pressureSensor"
-  | "temperatureSensor";
+  /** A switch in the panel worked by a quantity (v0.7 E25). */
+  | "sensing";
 
 export interface DesignationStandard {
   id: string;
@@ -53,8 +53,7 @@ export const IEC_81346_2_2019: DesignationStandard = {
     earth: "X",
     busbar: "W",
     cable: "W",
-    pressureSensor: "BP",
-    temperatureSensor: "BT",
+    sensing: "B",
   },
 };
 

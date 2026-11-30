@@ -10,7 +10,7 @@ import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from 
 import { terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
-import { portLabel, portsMate } from "./model";
+import { portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
@@ -160,16 +160,26 @@ export function checkProject(project: Project): Finding[] {
     const undrawn = !map.size && (!!item.module || design);
     if (missing.length && !undrawn) {
       const what = item.module ? "Module" : "Plant";
-      out.push({ level: "warning", message: `${what} ${item.tag || `${item.prefix || (item.module ? "A" : "U")}?`}: terminal ${missing.join(", ")} not shown on any sheet`, ids: [] });
+      out.push({ level: "warning", message: `${what} ${plantLabel(item)}: terminal ${missing.join(", ")} not shown on any sheet`, ids: [] });
     }
     for (const [t, pages] of map) {
       if (pages.length > 1) {
         const nums = pages.map((id) => project.pages.find((p) => p.id === id)?.number);
-        out.push({ level: "warning", message: `${item.module ? "Module" : "Plant"} ${item.tag || `${item.prefix || "U"}?`}: terminal ${t} is shown on more than one sheet (${nums.join(", ")})`, ids: [] });
+        out.push({ level: "warning", message: `${item.module ? "Module" : "Plant"} ${plantLabel(item)}: terminal ${t} is shown on more than one sheet (${nums.join(", ")})`, ids: [] });
       }
     }
   }
 
+  // No class and no typed tag (v0.7 E28): Renumber has nothing to tag it from.
+  const unclassed = project.plant.filter((it) => !it.module && !it.tag && !it.prefix);
+  if (unclassed.length) {
+    const views = new Set(unclassed.map((it) => it.id));
+    out.push({
+      level: "warning",
+      message: `${unclassed.length} plant item${unclassed.length === 1 ? " has" : "s have"} no class or tag: pick a Prefix or type a tag in Design (${unclassed.map((it) => it.description || "no description").join(", ")})`,
+      ids: project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && views.has(String(e.params.plant))).map((e) => e.id)),
+    });
+  }
   if (unnumbered) out.push({ level: "info", message: `${unnumbered} items not numbered yet: press Renumber`, ids: [] });
   out.push(...terminalNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
@@ -355,7 +365,7 @@ export function pointChecks(project: Project): Finding[] {
   // Analogue against digital: which roots have an analogue pin, which a digital one.
   const kinds = new Map<string, Set<"a" | "d">>();
   for (const item of project.plant) {
-    const tag = item.tag || `${item.prefix || "U"}?`;
+    const tag = plantLabel(item);
     const lead = item.module ? `Module ${tag}` : `Plant ${tag}`;
     for (const pt of item.points ?? []) {
       // A point with no pins yet (Design) isn't drawn: there's nothing to wire.
@@ -374,7 +384,7 @@ export function pointChecks(project: Project): Finding[] {
         out.push({ level: "error", message: `Dry input ${pointName(project, item, pt)} is wired to a live conductor (a voltage onto a volt-free input)`, ids: viewIds(item.id) });
       }
       // Signal pins only: commons are often shared (an analogue 0 V with a DI common) and that's fine.
-      if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "none") continue;
+      if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "through" || pt.form === "none") continue;
       const signals = pt.form === "contact" ? [contactPins(pt).no, contactPins(pt).nc].filter((x): x is string => !!x) : [signalPins(pt).sig].filter((x): x is string => !!x);
       for (const t of signals) {
         if (!pinWired(item.id, t)) continue;
@@ -465,7 +475,7 @@ export function portChecks(project: Project): Finding[] {
       const e = els.get(id)!;
       const item = e.symbol === "plant-view" ? project.plant.find((p) => p.id === e.params.plant) : undefined;
       const kind = item?.pins?.[t]?.shownAs;
-      return kind && item ? { kind, name: `${item.tag || `${item.prefix || "U"}?`}:${terminalLabel(item, t)}` } : null;
+      return kind && item ? { kind, name: `${plantLabel(item)}:${terminalLabel(item, t)}` } : null;
     });
     const [a, b] = ports;
     if (!a || !b || portsMate(a.kind, b.kind)) continue;
@@ -694,7 +704,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   if (!usesDesign(project)) return out;
   const hasController = !!project.controllers?.length;
   const nets = new Nets(project);
-  const tagOf = (p: { tag: string; prefix?: string }) => p.tag || `${p.prefix || "U"}?`;
+  const tagOf = (p: { tag: string; prefix?: string }) => plantLabel(p);
   for (const plant of fieldPlant(project)) {
     // A panel device drawn below the boundary (v0.4.x T3).
     if (plant.inPanel) {

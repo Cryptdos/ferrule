@@ -4,7 +4,7 @@
  */
 import { lineUnits, type Vec } from "./geometry";
 import type { Element, Project } from "./model";
-import { COIL_NAMES, CONTACT_NAMES, coilType, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
+import { COIL_NAMES, coilType, contactName, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 
 const THIN = lineUnits("thin");
@@ -443,7 +443,7 @@ function variantName(el: Element): string {
     const opt = p.options?.find((o) => o.value === v);
     if (!opt || /^(none|default|plain)$/i.test(String(opt.value))) continue;
     const variant = opt.label.split(/[(,]/)[0]!.trim();
-    if (el.symbol === "contact") return CONTACT_NAMES[contactKind(el)];
+    if (el.symbol === "contact") return contactName(el);
     // A part whose type is its name: a motor set to Pump is a Pump (A56).
     if (def.nameFor) return partName(el);
     // A timer's function changes its mark: one entry for each in use, as the timer coil part had.

@@ -202,7 +202,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
         points,
         pins: item.pins,
         info: item.info,
-        prefix: prefixOf(m.newTag) || item.prefix || "U",
+        prefix: prefixOf(m.newTag) || item.prefix,
         powerByOthers: item.powerByOthers,
       });
       if (item.hideNumbers) target.hideNumbers = true;

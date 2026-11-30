@@ -1,6 +1,7 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
   import type { Element, GaItem, Page, Project } from "../../core/model";
+  import { plantLabel } from "../../core/model";
   import {
     GA_ORIGIN,
     cutoutText,
@@ -94,7 +95,7 @@
     // A controller's module: its tag and type.
     if (it.module) {
       const m = project.plant.find((p) => p.id === it.module);
-      if (m && !m.module) return m.tag || `${m.prefix || "U"}?`; // plant in the panel (v0.4.x T3)
+      if (m && !m.module) return plantLabel(m); // plant in the panel (v0.4.x T3)
       return m?.module ? `${m.tag || `${m.prefix || "A"}?`} ${moduleTypeName(m.module)}` : "(deleted)";
     }
     const els = (it.refs ?? []).map((r) => byId.get(r)).filter((e) => !!e);

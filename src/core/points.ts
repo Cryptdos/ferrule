@@ -19,6 +19,7 @@ import {
   type PlantItem,
   type PointForm,
   type Project,
+  plantLabel,
 } from "./model";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
@@ -73,6 +74,14 @@ export function pinWithRole(p: IoPoint, ...roles: PinRole[]): string | undefined
   return p.pins.find((t) => roles.includes(p.roles?.[t] as PinRole));
 }
 
+/** A *Through* point's two terminals (v0.7 E26), In and Out, when both are set. */
+export function throughPins(p: IoPoint): [string, string] | undefined {
+  if (p.form !== "through") return undefined;
+  const a = pinWithRole(p, "in");
+  const b = pinWithRole(p, "out");
+  return a && b && a !== b ? [a, b] : undefined;
+}
+
 /** A volt-free contact's Common, Normally open and Normally closed pins, by their roles (v0.6 E27). */
 export function contactPins(p: IoPoint): { c?: string; no?: string; nc?: string } {
   return { c: pinWithRole(p, "common"), no: pinWithRole(p, "no"), nc: pinWithRole(p, "nc") };
@@ -118,7 +127,9 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
     if (!r) out.push(`${name} has no role: it does nothing in Simulate`);
     else if (!offered.has(r)) out.push(`${name} has a role a ${formLabel(p.form).toLowerCase()} doesn't have: it does nothing in Simulate`);
   }
-  if (p.form === "contact") {
+  if (p.form === "through") {
+    if (!pinWithRole(p, "in") || !pinWithRole(p, "out")) out.push("It needs an In and an Out to carry power through");
+  } else if (p.form === "contact") {
     const c = contactPins(p);
     if (!c.c || !(c.no || c.nc)) out.push("It needs a Common, and a Normally open or a Normally closed, to simulate");
   } else {
@@ -303,7 +314,7 @@ const ELEMENT_WORDS: Record<string, [string, string]> = {
  */
 export function pointName(project: Project, item: PlantItem, point: IoPoint, views?: ReturnType<typeof viewsOf>): string {
   if (item.module) return pointLabel(project, item, point, views);
-  const tag = item.tag || `${item.prefix || "U"}?`;
+  const tag = plantLabel(item);
   const what = item.description.trim();
   return what ? `${what} ${point.name} (${tag})` : `${tag} ${point.name}`;
 }
@@ -333,8 +344,9 @@ export function things(project: Project): Thing[] {
   for (const item of project.plant) {
     const views = viewsOf(project, item.id);
     for (const p of item.points ?? []) {
-      // An analogue point is on or off as any is (v0.6 E11): its signal there or not.
-      if (p.form === "comms" || p.form === "none") continue;
+      // An analogue point is on or off as any is (v0.6 E11): its signal there or not. A Through
+      // point is never on or off (v0.7 E26): it's a conductor, so nothing follows or expects it.
+      if (p.form === "comms" || p.form === "through" || p.form === "none") continue;
       const shown = views.find((v) => String(v.el.params.show ?? "").split(",").includes(p.pins[0] ?? "")) ?? views[0];
       out.push({
         ref: pointRef(item.id, p.name),

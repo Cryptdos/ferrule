@@ -5,13 +5,13 @@
  * data: controller, switch, each network with its devices in order, long
  * runs shortened with a count. Addresses aren't held in v0.4.
  */
-import { newId, type Network, type Page, type PlantItem, type Project } from "./model";
+import { newId, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData } from "./networkdraw";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
 
-const tagOf = (p: PlantItem) => p.tag || `${p.prefix || "U"}?`;
+const tagOf = (p: PlantItem) => plantLabel(p);
 
 /** A network's devices, in row order. */
 export function devicesOn(project: Project, net: string): PlantItem[] {
@@ -82,7 +82,7 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
         continue;
       }
       const sym = requireSymbol(el.symbol);
-      for (const g of sym.bridged?.(el) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
+      for (const g of sym.bridged?.(el, project) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
     }
   }
   if (!drawn) return none;
@@ -230,7 +230,7 @@ export function portName(project: Project, net: Network): string {
   if (!it) return "";
   const c = project.controllers?.[0];
   const host = c ? controllerTag(project, c) : "";
-  const tag = it.tag || `${it.prefix || "U"}?`;
+  const tag = plantLabel(it);
   return tag === host ? net.port.group : `${tag} ${net.port.group}`;
 }
 

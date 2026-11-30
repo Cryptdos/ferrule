@@ -6,7 +6,7 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { moduleType } from "./modules";
-import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, VOLT_FREE, clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project } from "./model";
+import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, VOLT_FREE, clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { tidyRoles } from "./points";
@@ -369,7 +369,7 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
  */
 export function addDesignPlant(project: Project, system = "", after?: string): PlantItem {
   if (system && !(project.systems ?? []).includes(system)) throw new OpError(`No system "${system}"`);
-  const it: PlantItem = { id: newId("p"), tag: "", prefix: "U", description: "", terminals: [], ...(system ? { system } : {}) };
+  const it: PlantItem = { id: newId("p"), tag: "", prefix: "", description: "", terminals: [], ...(system ? { system } : {}) };
   insertPlant(project, it, after);
   return it;
 }
@@ -434,7 +434,7 @@ export function addDesignPoint(project: Project, plantId: string, p: { name?: st
   return point;
 }
 
-const plantLabelOf = (it: PlantItem) => it.tag || `${it.prefix || "U"}?`;
+const plantLabelOf = (it: PlantItem) => plantLabel(it);
 
 /** Change a point's Design fields. Renaming follows its references; a form or goes-to its channel can't serve lets the channel go. */
 export function updateDesignPoint(project: Project, plantId: string, name: string, patch: PointDesign): void {
@@ -784,6 +784,7 @@ const PIN_COUNT: Record<PointForm, number> = {
   "analogue-out": 2,
   "supply-in": 3,
   "supply-out": 2,
+  through: 2,
   none: 2,
   comms: 3,
 };
@@ -827,7 +828,7 @@ export const needsPins = (item: PlantItem): boolean => !item.terminals.length ||
 
 /** Points that can be on or off: not analogue, not comms. */
 /** A point that's on or off, which an interlock can be on or name: an analogue one too (v0.6 E11), not comms. */
-export const interlockable = (form: PointForm): boolean => !["comms", "none"].includes(form);
+export const interlockable = (form: PointForm): boolean => !["comms", "through", "none"].includes(form);
 
 /** A condition an interlock can name: a point already in the table, that can be on or off. */
 function checkCondition(project: Project, c: Condition, self: string): void {

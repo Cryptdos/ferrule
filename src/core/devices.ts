@@ -5,7 +5,7 @@
  */
 
 import type { IoPoint, ModuleType, PinInfo, PinRole, SupplyType } from "./model";
-import { POINT_ROLES, clone } from "./model";
+import { POINT_FORMS, POINT_ROLES, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 
 /**
@@ -22,7 +22,7 @@ export interface ModuleTemplate {
 }
 
 const MODULE_TYPES = new Set<string>(TYPES.map((t) => t.value));
-const FORM_SET = new Set(["contact", "powered-out", "dry-in", "powered-in", "analogue-in", "analogue-out", "supply-in", "supply-out", "comms"]);
+const FORM_SET = new Set<string>(POINT_FORMS.map((f) => f.value));
 
 export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
   if (typeof v !== "object" || v === null) return undefined;

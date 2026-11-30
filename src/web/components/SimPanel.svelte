@@ -2,6 +2,7 @@
   import { isMaster } from "../../core/xref";
   import { describeExpectation, elementName, formLabel, isInputForm, parsePointRef, pointRef, things } from "../../core/points";
   import type { Element } from "../../core/model";
+  import { plantLabel } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
   import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
@@ -93,7 +94,7 @@
     <div class="sub">Plant points</div>
     {#each devices as d (d.item.id)}
       <!-- A device reads its description, then its tag in brackets (v0.6 E15). -->
-      <div class="dev">{#if d.item.description.trim()}{d.item.description} <span class="where">({d.item.tag || `${d.item.prefix || "U"}?`})</span>{:else}{d.item.tag || `${d.item.prefix || "U"}?`}{/if}</div>
+      <div class="dev">{#if d.item.description.trim()}{d.item.description} <span class="where">({plantLabel(d.item)})</span>{:else}{plantLabel(d.item)}{/if}</div>
       {#each d.points as p (p.ref)}
         {@const v = viewOf(p.ref)}
         <div class="row">

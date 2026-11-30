@@ -77,7 +77,7 @@ export function refreshConductors(project: Project): void {
     for (const [elId, names] of wired) {
       const el = byId.get(elId);
       if (!el) continue;
-      const bridged = requireSymbol(el.symbol).bridged?.(el) ?? [];
+      const bridged = requireSymbol(el.symbol).bridged?.(el, project) ?? [];
       for (const group of bridged) {
         const present = group.filter((n) => names.has(n));
         for (let i = 1; i < present.length; i++) uf.union(key([elId, present[0]!]), key([elId, present[i]!]));

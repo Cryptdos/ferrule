@@ -1,6 +1,6 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
-import { voltageBand, type Element, type Project } from "./model";
+import { plantLabel, voltageBand, type Element, type Project } from "./model";
 import { isBar, requireSymbol, type GeometryText } from "./symbols";
 import { isTimed, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
@@ -28,7 +28,11 @@ export function tagPrefix(el: Element, project: Pick<Project, "designation">): s
 export function displayTag(el: Element, project: Project): string {
   const m = masterOf(project, el);
   if (m) return displayTag(m.el, project);
-  if (el.symbol === "plant-view") return project.plant.find((p) => p.id === el.params.plant)?.tag ?? "?";
+  // A plant's tag, or its prefix and ? until numbered; ? alone with no class (v0.7 E28).
+  if (el.symbol === "plant-view") {
+    const item = project.plant.find((p) => p.id === el.params.plant);
+    return item ? plantLabel(item) : "?";
+  }
   if (el.tag) return el.tag;
   const prefix = tagPrefix(el, project);
   if (el.symbol === "terminal") return "?";

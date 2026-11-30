@@ -193,6 +193,11 @@ export function renumber(project: Project): RenumberResult {
       continue;
     }
     const mapped = onMap.get(item.id);
+    // No class and no typed tag (v0.7 E28): nothing to tag it from, so it shows `?` (Check says so).
+    if (!mapped && !item.prefix) {
+      item.tag = "";
+      continue;
+    }
     if (mapped) {
       plantItems.push(mapped);
       continue;
@@ -201,7 +206,7 @@ export function renumber(project: Project): RenumberResult {
     for (const page of project.pages) {
       for (const el of page.elements) {
         if (el.symbol !== "plant-view" || el.params.plant !== item.id) continue;
-        const it: Item = { id: item.id, page: page.number, column: columnOf(el.pos[0]), y: el.pos[1], x: el.pos[0], group: item.prefix || "U" };
+        const it: Item = { id: item.id, page: page.number, column: columnOf(el.pos[0]), y: el.pos[1], x: el.pos[0], group: item.prefix ?? "" };
         if (!first || order(it, first) < 0) first = it;
       }
     }
@@ -211,8 +216,8 @@ export function renumber(project: Project): RenumberResult {
   for (const [id, keyed] of assign(plantItems, new Set(), (it, n) => `${it.group}:${n}`)) {
     const address = keyed.slice(keyed.indexOf(":") + 1);
     const item = project.plant.find((p) => p.id === id)!;
-    let tag = plantTag(item.prefix || "U", address);
-    for (let k = 1; takenTags.has(tag); k++) tag = plantTag(item.prefix || "U", `${address}${collisionSuffix(k)}`);
+    let tag = plantTag(item.prefix ?? "", address);
+    for (let k = 1; takenTags.has(tag); k++) tag = plantTag(item.prefix ?? "", `${address}${collisionSuffix(k)}`);
     takenTags.add(tag);
     item.tag = tag;
     result.plant++;

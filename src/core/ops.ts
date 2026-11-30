@@ -43,6 +43,7 @@ import {
   type TerminalRef,
   clone,
   newId,
+  plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
@@ -404,7 +405,9 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
     if (!terminalPoint(el, ref[1])) throw new OpError(`${el.symbol} has no terminal "${ref[1]}"`);
   }
   if (sameRef(from, to)) throw new OpError("Can't wire a terminal to itself");
-  if (from[0] === to[0] && !requireSymbol(getElement(page, from[0]).symbol).bridged) {
+  // A part whose sides are one conductor can be wired across; a plant view never is, its Through points included (v0.7 E26).
+  const self = getElement(page, from[0]);
+  if (from[0] === to[0] && (!requireSymbol(self.symbol).bridged || self.symbol === "plant-view")) {
     throw new OpError("Can't wire a component across itself");
   }
   if (page.segments.some((s) => (sameRef(s.from, from) && sameRef(s.to, to)) || (sameRef(s.from, to) && sameRef(s.to, from)))) {
@@ -857,6 +860,8 @@ export function linkContact(project: Project, contactId: string, coilId: string 
   c.el.links.push(m.el.id);
   if (!m.el.links.includes(c.el.id)) m.el.links.push(c.el.id);
   c.el.tag = "";
+  // Its coil works it now, not a quantity (v0.7 E25).
+  delete c.el.params.operatedBy;
 }
 
 /** Pair two link ends (or unpair, with null). Their wires become one conductor. */
@@ -1071,10 +1076,7 @@ export function plantTag(prefix: string, address: string): string {
   return prefix.length > 1 ? `${prefix}-${address}` : `${prefix}${address}`;
 }
 
-/** A plant item's tag as shown: its tag, or its prefix and "?" until Renumber gives it one. */
-export function plantLabel(item: PlantItem): string {
-  return item.tag || `${item.prefix || "U"}?`;
-}
+export { plantLabel } from "./model";
 
 export function addPlant(
   project: Project,
@@ -1084,7 +1086,8 @@ export function addPlant(
   more: { points?: IoPoint[]; pins?: Record<string, PinInfo>; info?: string; prefix?: string; powerByOthers?: boolean } = {},
 ): PlantItem {
   const t = tag.trim();
-  const prefix = (more.prefix?.trim() || prefixOf(t) || "U").toUpperCase();
+  // No default class (v0.7 E28): a typed tag's letters, or none.
+  const prefix = (more.prefix?.trim() || prefixOf(t) || "").toUpperCase();
   if (t && project.plant.some((p) => p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
   // Names given where numbers go are ids, each on a number of its own (v0.7 E4).
   const num = numberTerminals(cleanTerminals(terminals), more.pins, more.points);
@@ -1136,7 +1139,7 @@ export function updatePlant(
     if (t) item.locked = true;
     else delete item.locked;
   }
-  if (patch.prefix !== undefined) item.prefix = patch.prefix.trim().toUpperCase() || "U";
+  if (patch.prefix !== undefined) item.prefix = patch.prefix.trim().toUpperCase();
   if (patch.powerByOthers !== undefined) {
     if (patch.powerByOthers) item.powerByOthers = true;
     else delete item.powerByOthers;
