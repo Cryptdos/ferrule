@@ -2,7 +2,7 @@
 
 A fixture beside CP-01, DB-01 and BMS-01 (`src/bench/cp02.ts`, written to a file by `scripts/build-cp02.ts`, checked by `src/bench/cp02.test.ts`). It isn't on the project picker: CP-01 stays the example.
 
-A 31-sheet BMS control panel, redrawn from a real as-built set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts, product names and drawing numbers are all invented or left out, and the plant is renamed generically. The original isn't stored in the repo.
+A 33-sheet BMS control panel (the original's 31, a module drawn over two sheets and a detail), redrawn from a real as-built set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts, product names and drawing numbers are all invented or left out, and the plant is renamed generically. The original isn't stored in the repo.
 
 Drawn entirely through the core operations: tags, terminal and wire numbers come from Renumber.
 
@@ -23,7 +23,7 @@ Drawn entirely through the core operations: tags, terminal and wire numbers come
 
 | Tags | What |
 |---|---|
-| UPS-01 | UPS in the panel; the mains pass through it (*Through* points for L and N); its fault to a digital input |
+| UPS-01 | UPS in the panel: mains in, and an output of its own that follows "mains in on, or not faulted", so it carries on from its battery; its fault to a digital input |
 | PSU-01, NSW-01, DSP-01 | 24 V DC power supply, network switch, touchscreen display (on the door) |
 | FAI-01, SEF-01 | Fire alarm interface and firefighters smoke extract (by others) |
 | PU-01, PU-02 | Pressurisation units (by others), their healthy contacts |
@@ -34,6 +34,7 @@ Drawn entirely through the core operations: tags, terminal and wire numbers come
 | TH-01 to TH-04 | Trace heating faults |
 | SB-01, SB-02, WM-01 to -03, ATS-04 | Supply breaker status, water meters (usage meter mark), a lift's transfer switch |
 | HP-…-FM, -TT; AHU-…-TT, -PT | Flow meters (24 V DC), temperature sensors, pressure sensors (24 V AC) |
+| HP-02-MV-01 to -04 | Heat pump 2's isolation valves, 24 V AC, each with an end switch |
 
 The controller: a power supply module on 24 V AC, a host (three RS-485 ports, two Ethernet, USB), two UIO-16s, four DI-16s and two DO-8s. The host and the display are on the BMS network (BACnet/IP) with their IP addresses and its subnet and gateway.
 
@@ -52,19 +53,23 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | 14 | The UPS, the laptop socket, TX2 onto G and G0, the 24 V DC power supply and the display |
 | 15 | The controller: its power supply module, the host, its RS-485 out, the network switch |
 | 16–19 | The two universal modules, eight channels a sheet |
-| 20–27 | The four digital input modules: relays' contacts, and a few field contacts |
-| 28, 29 | The digital output modules: each contact is a selector's Auto path, out and back |
-| 30 | The door: the display, every lamp and selector, the name and danger plates, the panel data |
-| 31 | The backplate: the controller on the top rail, the rest below |
+| 20–27 | The four digital input modules: relays' contacts, and a few field contacts; the second module's 12 to 15 the valves' open relays |
+| 28 | The first digital output module, channels 1 to 4: each contact is a selector's Auto path, out and back |
+| 29 | Its channels 5 to 8: heat pump 2's four isolation valves, driven through its heating or cooling relay, their end switches through relays to the inputs |
+| 30 | The second digital output module |
+| 31 | The door: the display, every lamp and selector with its legend plate, the name and danger plates, the panel data |
+| 32 | Detail A: the legend plates at 1:5 (the original's label sheet) |
+| 33 | The backplate: the controller on the top rail, the rest below |
 
 ## Where it differs from the original
 
 - **The original's thirty-odd field terminals each side of a relay** are drawn as Ferrule draws them: a terminal at the boundary straight above each field pin.
 - **Relays aren't labelled:** their tags and contact lists say where each is used, as the original's do.
-- **The heat pump 2 isolation valves** (four, with their end switches on the digital inputs and the digital outputs that drive them) **aren't drawn**: their inputs and outputs are spare. They'd make the sheet a third fixture's worth on their own.
+- **The isolation valves' outputs** take the first digital output module's second sheet: with the valves under them, its eight channels don't fit one.
+- **The UPS** is drawn with a supply of its own out, so the wires past it number afresh.
 - **PCCT** is FCCT through both pressurisation units' healthy relays, drawn on sheet 2 beside FCCT; the original makes it from one.
 - **The network switch** is on the controller's sheet, on the 24 V AC it runs on; the original draws it with the small power.
-- **The door's legend plates** aren't drawn one by one: at 1:13.7 fifty of them don't read. The door carries each device by its tag, the name and danger plates, and a note that each legend is its schematic label. The original's label sheet (sheet 31) is the backplate here.
+- **The door's legend plates** are each its part's schematic label, wrapped to twelve letters a line. They overflow on the 1:13.7 door, and read on detail A at 1:5 (sheet 32), which stands for the original's label sheet. The backplate is added after it.
 - **The emergency stop** is in the field, drawn as a push button with the emergency stop head: Check notes it isn't plant.
 - **Every part has a device** (a generic one for each kind), so the backplate and bill of materials have sizes.
 
@@ -73,8 +78,9 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 `src/bench/cp02.test.ts`:
 
 - everything inside the drawing area, no text under 1.8 mm; the 31 sheets in order; every number the tool's own;
-- FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's *Through* points;
+- FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's output following mains in or no fault;
+- the valves wired through the mode relays and confirmed; the legend plates on the door and detail A at 1:5;
 - the controller's modules, every channel used allocated and wired straight; the network's addresses; the revisions' statuses;
 - Check: no errors; its warnings only spare inputs; its notes listed;
 - saving and opening again;
-- Simulate: at rest the fire alarm isn't healthy and FCCT is dead; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.
+- Simulate: at rest the fire alarm isn't healthy and FCCT is dead; the UPS carries on with the isolator off until its fault is clicked; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.

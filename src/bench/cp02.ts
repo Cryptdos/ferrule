@@ -1,5 +1,5 @@
 /**
- * The CP-02 fixture (docs/benchmark-cp02.md): a 31-sheet BMS control panel,
+ * The CP-02 fixture (docs/benchmark-cp02.md): a 33-sheet BMS control panel,
  * redrawn generically from a set the user supplied. Every name in it is
  * invented: the building, the client, the plant, the makers and the parts.
  *
@@ -15,23 +15,28 @@
  * - Heat pumps, air handling units, extract fans and a door curtain on
  *   hand-off-auto selectors, Auto through a digital output, each with an
  *   enable relay, its lamp, a fault relay and filter or flow switches.
- * - A UPS in the panel the mains pass through (E26), feeding a socket, a
- *   network transformer and a 24 V DC power supply; a network switch and a
+ * - A UPS in the panel, its output carrying on from its battery, feeding a
+ *   socket, a network transformer and a 24 V DC power supply; a network switch and a
  *   display; a controller with two universal, four digital input and two
  *   digital output modules (E22's addresses on the network).
- * - The door with its lamps, selectors and label plates; the backplate.
+ * - Heat pump 2's isolation valves on the first output module's second sheet.
+ * - The door with its lamps, selectors and legend plates, a detail of the
+ *   plates at 1:5, and the backplate.
  */
 import type { Avoid } from "libavoid-js";
 import { setAddress, setNetworkSetting } from "../core/addresses";
 import { refreshConductors } from "../core/conductors";
+import { resolveFields } from "../core/fields";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
 import { addSystem, allocate, setPlantDesign } from "../core/design";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
-import { ENCL, fitScale, gaCandidates } from "../core/ga";
+import { ENCL, detailSpace, fitScale, gaCandidates } from "../core/ga";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, putOnNetwork } from "../core/network";
+import { pointRef } from "../core/points";
+import { confirmWiring } from "../core/wiring";
 import {
   addElement,
   addGaItem,
@@ -138,10 +143,17 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
 
   // --- Plant ------------------------------------------------------------------------
   // In the panel: the UPS the mains pass through, the 24 V DC power supply, the network switch, the display.
+  // The UPS: mains in, and its output a supply of its own that stays on from its battery. The output
+  // follows the mains in, or the UPS not faulted: click its fault on to stand for a flat battery.
   const UPS = addPlant(p, "UPS-01", "Uninterruptible power supply, 230 V, 1 kVA", ["1", "3", "2", "4", "5", "6"], {
     pins: { "1": { id: "L", group: "IN" }, "3": { id: "N", group: "IN" }, "2": { id: "L", group: "OUT" }, "4": { id: "N", group: "OUT" }, "5": { id: "C", group: "FAULT" }, "6": { id: "NO", group: "FAULT" } },
-    points: [pt("L", "through", ["1", "2"], ["in", "out"]), pt("N", "through", ["3", "4"], ["in", "out"]), contactPt("Fault", "5", "6")],
+    points: [pt("Mains in", "supply-in", ["1", "3"], ["line", "neutral"]), pt("Output", "supply-out", ["2", "4"], ["line", "neutral"]), contactPt("Fault", "5", "6")],
   });
+  UPS.points![1]!.follows = [
+    { ref: `plant:${UPS.id}:Mains in`, on: true },
+    { ref: `plant:${UPS.id}:Fault`, on: false },
+  ];
+  UPS.points![1]!.join = "or";
   const PSU = marked(
     addPlant(p, "PSU-01", "24 V DC power supply, 20 W", ["L", "N", "E", "+", "-"], {
       points: [pt("Mains", "supply-in", ["L", "N", "E"], ["line", "neutral", "earth"]), pt("24V out", "supply-out", ["+", "-"], ["+v", "0v"])],
@@ -190,6 +202,25 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     SYS.heat,
   );
   marked(panelOnly(HP2, "Heating", "Cooling", "Fault"), "pump");
+  // Heat pump 2's isolation valves: 24 V AC, driven open, an end switch made once open.
+  const isoValve = (n: number, what: string) => {
+    const it = marked(
+      panelOnly(
+        sys(
+          addPlant(p, `HP-02-MV-0${n}`, `Heat pump 2 ${what} isolation valve`, ["G", "G0", "Y", "S1", "S2"], {
+            points: [pt("Power", "supply-in", ["G", "G0"], ["line", "neutral"]), pt("Drive open", "powered-in", ["Y", "G0"], ["signal", "return"]), contactPt("Open", "S1", "S2")],
+          }),
+          SYS.heat,
+        ),
+        "Open",
+      ),
+      "valve",
+    );
+    it.points![2]!.follows = [{ ref: pointRef(it.id, "Drive open"), on: true }];
+    it.points![2]!.delay = 10;
+    return it;
+  };
+  const MV = [isoValve(1, "heating flow"), isoValve(2, "heating return"), isoValve(3, "chilled flow"), isoValve(4, "chilled return")];
   const HP_DP = [dps("HP-01-DPS-01", "Heat pump 1 chilled water flow switch", SYS.heat), dps("HP-01-DPS-02", "Heat pump 1 heating water flow switch", SYS.heat), dps("HP-02-DPS-01", "Heat pump 2 flow switch", SYS.heat)];
   const AHU = [enabled("AHU-01", "Air handling unit 1 (by others)", SYS.air), enabled("AHU-02", "Air handling unit 2 (by others)", SYS.air)];
   const AHU_DP = AHU.map((a, i) => [
@@ -433,8 +464,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
    * A hand-off-auto selector at x, its common from a feed: Hand straight to the enable relay,
    * Auto out to a digital output's contact and back. Its enabled lamp beside the relay.
    */
-  const hoa = (x: number, feed: End, doKey: string, label: string, lampLabel = "ENABLED") => {
-    const sel = add("selector", x, 22, { label: "HAND-OFF-AUTO", params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+  const hoa = (x: number, feed: End, doKey: string, label: string, lampLabel = `${label.split("\n")[0]}\nENABLED`) => {
+    const sel = add("selector", x, 22, { label: `${label.split("\n")[0]}\nHAND-OFF-AUTO`, params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
     setFlip(p, page.id, [sel.id], true);
     w(feed, [sel, "2"]);
     const k = coil(x - 2, label);
@@ -595,10 +626,10 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // heating and cooling each through the flow switch; its fault.
   controlSheet("Heat pump 2");
   const hp2 = view(HP2, 80, F);
-  const selHOA2 = add("selector", 36, 18, { label: "HAND-OFF-AUTO", params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+  const selHOA2 = add("selector", 36, 18, { label: "HP-02\nHAND-OFF-AUTO", params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
   setFlip(p, page.id, [selHOA2.id], true);
   w(tap(R.pcct, 35), [selHOA2, "2"]);
-  const selMode = add("selector", 36, 28, { label: "HEATING-COOLING", params: { positions: "2", changeover: true, pos1: "COOLING", pos0: "HEATING" } });
+  const selMode = add("selector", 36, 28, { label: "HP-02\nHEAT-COOL", params: { positions: "2", changeover: true, pos1: "COOLING", pos0: "HEATING" } });
   setFlip(p, page.id, [selMode.id], true);
   const mt = [...localGeometry(selMode, "").terminals].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0]);
   w([selHOA2, "3"], [selMode, mt[0]!.name]);
@@ -610,9 +641,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   linkIn("do-hp2h-back", 50, 24, [kHeat, "A1"], "FROM BMS");
   linkOut("do-hp2c-out", [selHOA2, "1"], 64, 16, "TO BMS");
   linkIn("do-hp2c-back", 64, 24, [kCool, "A1"], "FROM BMS");
-  const hHeat = lamp(58, "HEATING\nENABLED", "Gn");
+  const hHeat = lamp(58, "HP-02\nHEATING", "Gn");
   w([kHeat, "A1"], [hHeat, "+V"]);
-  const hCool = lamp(70, "COOLING\nENABLED", "Gn");
+  const hCool = lamp(70, "HP-02\nCOOLING", "Gn");
   w([kCool, "A1"], [hCool, "+V"]);
   const hpFault2 = alarm(hp2, "5", "6", 100, "HP-02\nFAULT", "HP-02\nFAULT");
   const dp3 = view(HP_DP[2]!, 120, F);
@@ -640,7 +671,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     const fault = alarm(v, "3", "4", 56, `AHU-0${i + 1}\nFAULT`, `AHU-0${i + 1}\nFAULT`);
     const filters = AHU_DP[i]!.map((d, j) => {
       const dv = view(d, 70 + j * 26, F);
-      return alarm(dv, "1", "2", 78 + j * 26, `AHU-0${i + 1}\nFILTER ${j + 1}`, ["SUPPLY PANEL\nFILTER DIRTY", "SUPPLY BAG\nFILTER DIRTY", "EXTRACT PANEL\nFILTER DIRTY"][j]!);
+      return alarm(dv, "1", "2", 78 + j * 26, `AHU-0${i + 1}\nFILTER ${j + 1}`, `AHU-0${i + 1}\n${["SUPPLY PANEL", "SUPPLY BAG", "EXTRACT PANEL"][j]}\nFILTER DIRTY`);
     });
     ahuRelays.push({ run: run.k, fault, f1: filters[0]!, f2: filters[1]!, f3: filters[2]! });
   });
@@ -657,13 +688,13 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     w(tap(R.fcct, x0 + 21), [cSmoke, ends(cSmoke)[0]]);
     const run = hoa(x0 + 22, [cSmoke, ends(cSmoke)[1]], `do-ef${i + 1}`, `EF-0${i + 1}\nENABLE`);
     enableOut(v, [run.k], x0 + 6);
-    const fault = alarm(v, "3", "4", x0 + 34, `EF-0${i + 1}\nFAULT`, "FAULT");
+    const fault = alarm(v, "3", "4", x0 + 34, `EF-0${i + 1}\nFAULT`, `EF-0${i + 1}\nFAULT`);
     const dv = view(EF_DP[i]!, x0 + 46, F);
     const kFlow = relayFrom(dv, "1", "2", x0 + 52, `EF-0${i + 1}\nFLOW`);
     // Flow failed: enabled, and the flow switch not made.
     const cF = contact(x0 + 64, LAMP_CONTACT_Y, kFlow, "nc");
     w([run.k, "A1"], [cF, ends(cF)[0]]);
-    const hF = lamp(x0 + 64, "FLOW\nFAILED");
+    const hF = lamp(x0 + 64, `EF-0${i + 1}\nFLOW FAILED`);
     w([cF, ends(cF)[1]], [hF, "+V"]);
     fanRelays.push({ run: run.k, fault, flow: kFlow });
     return v;
@@ -683,7 +714,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const dcV = view(DC, 76, F);
   const dcRun = hoa(98, tap(R.fcct, 97), "do-dc", "DC-01\nENABLE");
   enableOut(dcV, [dcRun.k], 82);
-  const dcFault = alarm(dcV, "3", "4", 112, "DC-01\nFAULT", "FAULT");
+  const dcFault = alarm(dcV, "3", "4", 112, "DC-01\nFAULT", "DC-01\nFAULT");
 
   // ===========================================================================
   // Sheet 13: the trace heating faults.
@@ -819,12 +850,13 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     w([s.mv, ret], tap(s.v0, xOf(s.mv, ret)));
   };
   /** A relay's contact between the channel and its common (the 0 V rail). */
-  const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element) => {
+  const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element | null) => {
     const x = slot(11) + 7;
     const c = contact(x, 40, of);
     w([s.mv, chPins(m, ch)[0]!], [c, ends(c)[0]]);
     w([c, ends(c)[1]], tap(s.v0, x));
     ret0(s, m, ch);
+    return c;
   };
   const linkedInput = (s: ModSheet, m: PlantItem, ch: string, key: string, label: string) => {
     linkIn(key, slot(17) + 2, 40, [s.mv, chPins(m, ch)[0]!], label);
@@ -933,7 +965,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   panelInput(s, DI[1]!, "DI9", kDP2);
   panelInput(s, DI[1]!, "DI10", hpFault2);
   panelInput(s, DI[1]!, "DI11", kDP3);
-  for (const ch of ["DI12", "DI13", "DI14", "DI15", "DI16"]) spare(ch, 44);
+  // The isolation valves' open relays (drawn with the valves, sheet 28): linked once drawn.
+  const valveInputs = ["DI12", "DI13", "DI14", "DI15"].map((ch) => panelInput(s, DI[1]!, ch, null));
+  spare("DI16", 44);
   s = moduleSheet(DI[2]!, "Digital inputs 3, part 1", eight("DI", 1), "", false);
   ahuRelays.forEach((a, i) => {
     panelInput(s, DI[2]!, `DI${1 + 4 * i}`, a.fault!);
@@ -962,9 +996,38 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   for (const ch of ["DI13", "DI14", "DI15", "DI16"]) spare(ch);
 
   // The digital output modules: each contact is Auto's path from its selector to its relay.
-  const doSheet = (m: PlantItem, title: string, keys: (string | null)[]) => {
-    const sh = moduleSheet(m, title, eight("DO", 1), "", false);
-    keys.forEach((key, i) => {
+  let v = 0;
+  const doSheet = (m: PlantItem, title: string, keys: (string | "valve" | null)[], first = 1) => {
+    const valves = keys.includes("valve");
+    const sh = moduleSheet(m, title, keys.map((_, i) => `DO${first + i}`), valves ? "ac" : "", valves);
+    keys.forEach((key, j) => {
+      const i = first - 1 + j;
+      if (key === "valve") {
+        // G through heat pump 2's heating (or cooling) relay and the output's contact to the valve's drive.
+        const it = MV[v]!;
+        const ch = `DO${i + 1}`;
+        const [, com, no] = chPins(m, ch);
+        const x = cur + 3;
+        const cMode = contact(x, 36, v < 2 ? kHeat : kCool);
+        w(tap(sh.g!, x), [cMode, ends(cMode)[0]]);
+        w([cMode, ends(cMode)[1]], [sh.mv, com!]);
+        const vv = view(it, x + 4, MF);
+        const feed = out(tap(sh.g!, xOf(vv, "G")), vv, "G", "fuse", MB);
+        out(tap(sh.g0!, xOf(vv, "G0")), vv, "G0", "plain", MB);
+        out([sh.mv, no!], vv, "Y", "plain", MB);
+        // The end switch, from the valve's G at its terminal, back to its open relay.
+        w([feed, "2"], [vv, "S1"]);
+        const tb = term(xOf(vv, "S2"), MB);
+        w([vv, "S2"], [tb, "2"]);
+        const k = add("coil", xOf(vv, "S2") + 3, 54);
+        w([tb, "1"], [k, "A1"]);
+        w([k, "A2"], tap(sh.g0!, xOf(vv, "S2") + 3));
+        linkContact(p, valveInputs[v]!.id, k.id);
+        allocate(p, it.id, "Drive open", { module: m.id, point: ch });
+        cur = x + 27;
+        v++;
+        return;
+      }
       if (!key) {
         spare(`DO${i + 1}`, 44);
         return;
@@ -976,7 +1039,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     });
     return sh;
   };
-  doSheet(DO[0]!, "Digital outputs 1", ["do-hp1", "do-hp2h", "do-hp2c", null, null, null, null, null]);
+  doSheet(DO[0]!, "Digital outputs 1, part 1", ["do-hp1", "do-hp2h", "do-hp2c", null]);
+  doSheet(DO[0]!, "Digital outputs 1, part 2", ["valve", "valve", "valve", "valve"], 5);
   doSheet(DO[1]!, "Digital outputs 2", ["do-ahu1", "do-ahu2", "do-ef1", "do-ef2", "do-ef3", "do-dc", null, null]);
 
   // --- Link ends between sheets ----------------------------------------------------------
@@ -988,12 +1052,13 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // --- Devices: what the loads take, then a generic one for each kind of part -------------
   const plantDevice = (items: PlantItem[], name: string, extra: Partial<ProjectDevice>) =>
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
-  plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" } });
+  plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
   plantDevice([PSU], "Power supply 24 V DC 1 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
   plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
   plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });
+  plantDevice(MV, "Isolation valve actuator 24 V AC, open-close, end switch", { takes: { v: 24, kind: "ac" } });
   {
     const made = new Map<string, string>();
     for (const r of deviceRows(p)) {
@@ -1022,30 +1087,37 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   }
 
   // ===========================================================================
-  // Sheet 30: the door, front: its lamps, selectors and push button in rows, each with a label
-  // plate under it; the display; the panel's name, the danger label and the panel data.
+  // Sheet 31: the door, front: the display, the panel's name, the danger label, the panel data.
   const encl = { w: 1000, h: 1800 };
   const door = addGaPage(p, "General arrangement: door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" }, after.id);
   addGaItem(p, door.id, { kind: "label", x: 250, y: 60, w: 500, h: 50, text: "{project:panelName}".replace("{project:panelName}", "CP-02 PLANT ROOM CONTROL PANEL"), textMm: 6 });
   addGaItem(p, door.id, { kind: "label", x: 650, y: 140, w: 300, h: 60, text: "DANGER 230V\nISOLATE ELSEWHERE\nBEFORE OPENING DOOR", textMm: 4 });
   addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id, cutout: "190 x 130" });
+  // Every lamp, selector and push button in rows, each with its legend plate under it: its
+  // schematic label, engraved 3 mm. They're read on the detail sheet (32), at 1:5.
+  const grid = { x0: 30, y0: 400, dx: 95, dy: 122, cols: 10 };
+  let rows = 0;
   {
-    const tagOf = (el: Element) => el.tag;
-    const onDoor = gaCandidates(p, tagOf).filter((c) => c.door && c.part !== "handle");
-    const perRow = 10;
+    const onDoor = gaCandidates(p, (el) => el.tag).filter((c) => c.door && c.part !== "handle");
+    const all = p.pages.flatMap((pg) => pg.elements);
     onDoor.forEach((c, i) => {
-      const col = i % perRow;
-      const row = Math.floor(i / perRow);
-      const x = 60 + col * 90;
-      const y = 420 + row * 170;
-      addGaItem(p, door.id, { kind: "device", x: x - c.w / 2 + 25, y, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" });
+      const x = grid.x0 + (i % grid.cols) * grid.dx;
+      const y = grid.y0 + Math.floor(i / grid.cols) * grid.dy;
+      rows = Math.floor(i / grid.cols) + 1;
+      addGaItem(p, door.id, { kind: "device", x: x + (85 - c.w) / 2, y, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" });
+      const el = all.find((e) => e.id === c.refs[0]);
+      // A part's label keeps no line breaks: the legend is its words, a line each up to 12 letters.
+      const words = resolveFields(el?.label ?? "", p).trim().split(/\s+/);
+      const lines = words.reduce<string[]>((acc, wd) => {
+        const last = acc[acc.length - 1];
+        if (last !== undefined && (last + " " + wd).length <= 12) acc[acc.length - 1] = `${last} ${wd}`;
+        else acc.push(wd);
+        return acc;
+      }, []);
+      addGaItem(p, door.id, { kind: "label", x, y: y + 48, w: 85, h: 40, text: lines.join("\n"), textMm: 3 });
     });
   }
-  // Fifty-odd legends don't read at this scale: each is its part's schematic label, noted.
-  addElement(p, door.id, "text", [84, 66], {
-    params: { width: 56 },
-    label: "EACH LAMP AND SELECTOR HAS A LEGEND PLATE ENGRAVED WITH ITS LABEL ON THE SCHEMATIC, BLACK ON WHITE, 3 mm TEXT.",
-  });
+  const legends = addGaItem(p, door.id, { kind: "detail", x: grid.x0 - 10, y: grid.y0 - 10, w: grid.cols * grid.dx + 10, h: rows * grid.dy + 10, text: "Legend plates" });
   const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle");
   if (handle) addGaItem(p, door.id, { kind: "device", x: 880, y: 1450, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
   addElement(p, door.id, "paneldata", [84, 6], {
@@ -1068,8 +1140,16 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   });
   addElement(p, door.id, "text", [84, 56], { params: { width: 56 }, label: ["MOUNTING PLATE GALVANISED STEEL. 100 mm PLINTH.", "MAINS IN AND CABLES OUT AT THE TOP."].join("\n") });
 
-  // Sheet 31: the backplate. The controller across the top rail; the rest of the parts below.
-  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, door.id);
+  // Sheet 32: the legend plates, shown from the door at 1:5 (the original's label sheet).
+  const det = addGaPage(p, "Door: legend plates", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, door.id);
+  {
+    const sp = detailSpace();
+    addGaItem(p, det.id, { kind: "frame", detail: legends.id, x: sp.x + 5, y: sp.y + 5, w: 1, h: 1 });
+  }
+  addElement(p, door.id, "text", [84, 66], { params: { width: 56 }, label: "LEGEND PLATES: BLACK ON WHITE, 3 mm TEXT. SEE DETAIL A." });
+
+  // Sheet 33: the backplate. The controller across the top rail; the rest of the parts below.
+  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, det.id);
   {
     const railsY = [140, 380, 620, 860, 1100];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 830, h: 35 });
@@ -1093,6 +1173,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
+  // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
+  for (const it of MV) confirmWiring(p, it.id, "Drive open");
   void powerSheet;
   void smallSheet;
   return {

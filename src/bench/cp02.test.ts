@@ -37,7 +37,7 @@ describe("CP-02 fixture", () => {
     expect(out).toEqual([]);
   });
 
-  test("31 sheets in the original's order", () => {
+  test("33 sheets: the original's 31 in order, a module over two sheets for the valves, and the door's legend plates in a detail", () => {
     expect(p.pages.map((pg) => resolveFields(pg.title, p))).toEqual([
       "Cover sheet",
       "Power and control supplies",
@@ -66,9 +66,11 @@ describe("CP-02 fixture", () => {
       "Digital inputs 3, part 2",
       "Digital inputs 4, part 1",
       "Digital inputs 4, part 2",
-      "Digital outputs 1",
+      "Digital outputs 1, part 1",
+      "Digital outputs 1, part 2",
       "Digital outputs 2",
       "General arrangement: door",
+      "Door: legend plates",
       "General arrangement: backplate",
     ]);
   });
@@ -89,10 +91,11 @@ describe("CP-02 fixture", () => {
     expect(byName("LT").from).toBe(byName("CCT").id);
   });
 
-  test("the door-interlocked isolator, the emergency stop's head, the UPS the mains pass through", () => {
+  test("the door-interlocked isolator, the emergency stop's head, the UPS's output a supply of its own", () => {
     expect(X.qInc!.params.operator).toBe("door");
     expect(X.estop!.params.head).toBe("estop");
-    expect(ex.plant.UPS!.points!.filter((q) => q.form === "through").map((q) => q.name)).toEqual(["L", "N"]);
+    const out = ex.plant.UPS!.points!.find((q) => q.name === "Output")!;
+    expect([out.form, out.join, out.follows!.map((c) => c.on)]).toEqual(["supply-out", "or", [true, false]]);
   });
 
   test("the controller: a power supply, a host, two universal, four digital input and two digital output modules", () => {
@@ -116,17 +119,35 @@ describe("CP-02 fixture", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
     const warnings = found.filter((m) => m.level === "warning").map((m) => m.message);
-    expect(warnings.length).toBe(18);
+    expect(warnings.length).toBe(14);
     for (const w of warnings) expect(w).toMatch(/^Input A[\d-]+:(IO|DI)\d+ \(.*\) isn't wired to anything$/);
     const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/Sheet \d+(, rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([
-      "69 items have a fixed tag or a locked number",
+      "73 items have a fixed tag or a locked number",
       "a power rail is on no supply, so its wires are numbered by position, not by a supply",
       "Output … (spare)",
       "EMERGENCY STOP (S2-47) is drawn in the field but isn't plant in Design's table",
       "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
     ]);
+  });
+
+  test("heat pump 2's isolation valves: driven from the digital outputs through its mode relays, their end switches to the inputs", () => {
+    const valves = p.plant.filter((x) => /^HP-02-MV-0\d$/.test(x.tag));
+    expect(valves.length).toBe(4);
+    for (const v of valves) expect(v.points!.find((q) => q.name === "Drive open")!.confirmed).toBeTruthy();
+    expect(checkProject(p).filter((f) => /goes to a channel and has none|isn't wired straight/.test(f.message))).toEqual([]);
+  });
+
+  test("the door's legend plates at true size, each its part's label, shown in a detail at 1:5", () => {
+    const door = p.pages.find((x) => x.ga?.view === "door-front")!;
+    const plates = (door.gaItems ?? []).filter((it) => it.kind === "label");
+    expect(plates.length).toBeGreaterThan(50);
+    expect(plates.some((it) => it.text === "TH-01 FAULT")).toBe(true);
+    const detail = (door.gaItems ?? []).find((it) => it.kind === "detail")!;
+    const frame = p.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "frame")!;
+    expect(frame.detail).toBe(detail.id);
+    expect(frame.zoom).toBe(0.2);
   });
 
   test("it saves and opens again unchanged", () => {
@@ -194,6 +215,18 @@ describe("CP-02 simulation", () => {
     s = toggle(c, s, pt(ex.plant.PU1!, "Healthy"));
     expect(s.energised[X.hp1!.id]).toBeFalsy();
     expect(s.energised[X.ahu1run!.id]).toBe(true);
+  });
+
+  test("the UPS carries on with the mains off, until its battery fails (its fault clicked on)", () => {
+    const sw = pt(ex.plant.NSW!, "Power");
+    const on = (s: ReturnType<typeof initialState>) => conditionMet(c, s, { ref: sw, on: true });
+    let s = initialState(c);
+    expect(on(s)).toBe(true);
+    s = toggle(c, s, X.qInc!.id);
+    expect(s.lamps[X.hLive!.id]).toBeFalsy();
+    expect(on(s)).toBe(true);
+    s = toggle(c, s, pt(ex.plant.UPS!, "Fault"));
+    expect(on(s)).toBe(false);
   });
 
   test("the lamp test lights every lamp while it's held", () => {

@@ -100,9 +100,16 @@ describe("DB-01 fixture", () => {
     expect(ex.plant.EM!.addresses?.[net.id]?.unit).toBe("1");
   });
 
-  test("the thermostat is a temperature switch in the panel, tagged B", () => {
+  test("the thermostat is a temperature switch in the panel, tagged B, on the backplate and the bill of materials", () => {
     expect(ex.parts.stat!.params.operatedBy).toBe("temperature");
     expect(displayTag(ex.parts.stat!, p)).toMatch(/^B/);
+    const back = p.pages.find((x) => x.ga?.view === "backplate")!;
+    expect((back.gaItems ?? []).some((it) => it.refs?.includes(ex.parts.stat!.id))).toBe(true);
+    expect(billOfMaterials(p).some((r) => r.tags.split(" ").includes(displayTag(ex.parts.stat!, p)))).toBe(true);
+  });
+
+  test("the three-phase loads take 230 V to earth, and Check finds them fed right", () => {
+    expect(checkProject(p).filter((f) => /takes|don't say what supply/.test(f.message))).toEqual([]);
   });
 
   test("the cover's wire sizes, the revision list's status, the door's label plate and panel data", () => {
@@ -130,8 +137,7 @@ describe("DB-01 fixture", () => {
     expect(notes).toEqual([
       "3 items have a fixed tag or a locked number",
       "a power rail is on no supply, so its wires are numbered by position, not by a supply",
-      "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
-      "Sheet 4, rail 1: 172 of 680 mm used (25%), 3 devices",
+      "Sheet 4, rail 1: 207 of 680 mm used (30%), 4 devices",
       "Sheet 4, rail 2: 324 of 680 mm used (48%), 8 devices",
       "Sheet 4, rail 3: 52 of 680 mm used (8%), 1 device",
     ].map((m) => m.replace(/Sheet \d+: /, "")));

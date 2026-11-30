@@ -50,6 +50,7 @@ const GROUP_OF: Record<string, DeviceGroup> = {
   lamp: "door",
   pushbutton: "door",
   selector: "door",
+  panelSwitch: "switchgear",
 };
 
 /** What a part is, in a few words: its kind, then its label. */
