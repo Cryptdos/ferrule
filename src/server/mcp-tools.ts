@@ -221,7 +221,7 @@ function projectInfo(p: Project) {
     plant: p.plant.filter((x) => !x.module).map((x) => ({ id: x.id, tag: x.tag, description: x.description, terminals: x.terminals })),
     controllers: (p.controllers ?? []).map((c) => describeController(p, c)),
     templates: p.templates.map((t) => ({ id: t.id, name: t.name, kind: t.kind, plant: t.plant.map((x) => x.tag) })),
-    revisions: p.revisions.map((r) => ({ rev: r.rev, date: r.date, drawnBy: r.drawnBy, description: r.description })),
+    revisions: p.revisions.map((r) => ({ rev: r.rev, date: r.date, drawnBy: r.drawnBy, description: r.description, status: r.status })),
   };
 }
 

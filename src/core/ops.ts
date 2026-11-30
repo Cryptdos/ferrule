@@ -822,7 +822,7 @@ export function addRevision(project: Project, rev: Partial<Project["revisions"][
   const last = project.revisions[project.revisions.length - 1]?.rev ?? "";
   // A, B, C… or 1, 2, 3… following the last issue.
   const next = /^\d+$/.test(last) ? String(Number(last) + 1) : /^[A-Y]$/.test(last) ? String.fromCharCode(last.charCodeAt(0) + 1) : "A";
-  project.revisions.push({ rev: next, date: "", drawnBy: "", description: "", ...rev, clouds: rev.clouds ?? [] });
+  project.revisions.push({ rev: next, date: "", drawnBy: "", description: "", status: "", ...rev, clouds: rev.clouds ?? [] });
 }
 
 export function updateRevision(project: Project, index: number, patch: Partial<Project["revisions"][number]>): void {

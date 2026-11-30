@@ -11,7 +11,7 @@
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
-import { bomTable, legendTable, notesLayout, revisionTable, type LegendEntry } from "./annotations";
+import { bomTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, type LegendEntry } from "./annotations";
 import { networkDiagram, type NetworkData } from "./networkdraw";
 import {
   type Dir,
@@ -1982,6 +1982,32 @@ const SYMBOLS: SymbolDef[] = [
     draw(el, t) {
       const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
       const r = revisionTable(t?.rows ?? [], num(el, "rows", 6, 1, 40), size);
+      return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
+    },
+  },
+  {
+    // The assembly's ratings (v0.7 E34): every row there with its name, each ticked to draw it, its value typed.
+    id: "paneldata",
+    turnsText: true,
+    bench: "annotate",
+    name: "Panel data",
+    group: "Tables",
+    palette: true,
+    params: [
+      // Each row's tick and value, as JSON (`panelData`): edited row by row in Properties.
+      { key: "data", label: "Rows", type: "text", default: "", hidden: true },
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        default: "note",
+        options: TEXT_SIZE_OPTIONS,
+      },
+    ],
+    kind: () => null,
+    draw(el) {
+      const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
+      const r = panelDataTable(panelData(el).filter((x) => x.on), size);
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },

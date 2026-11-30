@@ -99,6 +99,7 @@ export function parseProject(input: unknown): Project {
         date: strOr(r.date),
         drawnBy: strOr(r.drawnBy),
         description: strOr(r.description),
+        status: strOr(r.status),
         clouds: arr(r.clouds)
           .filter(isObj)
           .filter((c) => typeof c.pageId === "string" && Array.isArray(c.rect) && c.rect.length === 4)

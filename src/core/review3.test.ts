@@ -82,10 +82,11 @@ describe("notes", () => {
 describe("revision list and symbol legend", () => {
   test("the revision list has the project's revisions and blank rows", () => {
     const { p, pg } = project();
-    p.revisions = [{ rev: "A", date: "01/01/26", drawnBy: "AB", description: "First issue", clouds: [] }];
+    p.revisions = [{ rev: "A", date: "01/01/26", drawnBy: "AB", description: "First issue", status: "", clouds: [] }];
     const el = addElement(p, pg, "revtable", [10, 10], { params: { rows: 4 } });
     expect(texts(localGeometry(el, elementTexts(el, p)).prims)).toContain("First issue");
-    expect(revisionRows(p)).toEqual([["A", "01/01/26", "First issue", "AB"]]);
+    // With its status (v0.7 E31), empty here.
+    expect(revisionRows(p)).toEqual([["A", "01/01/26", "First issue", "AB", ""]]);
     const t = revisionTable(revisionRows(p), 4, 1.8);
     expect(t.h).toBeCloseTo(5 * 1.8 * 1.8);
   });
