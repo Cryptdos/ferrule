@@ -34,8 +34,9 @@ export const FORMAT = "ferrule";
  * 26: v0.6 step 7a, a device's Takes and Gives say AC or DC, and may say neither yet.
  * 27: v0.6 step 7c, a terminal can be shown as a port; a wire can be in a cable.
  * 28: after v0.6 step 7, E49, a supply's switched lines: a conductor switched from another.
+ * 29: v0.7 step 1a, a rail's or block's name at each end can be moved (namesAt).
  */
-export const FORMAT_VERSION = 28;
+export const FORMAT_VERSION = 29;
 
 export type ParamValue = string | number | boolean;
 
@@ -67,6 +68,8 @@ export interface Element {
   zone: "internal" | "external";
   /** Its label block (tag, label, rating; a plant view's text under its box) moved by this much from its place (v0.4.x T14). */
   labelAt?: Vec;
+  /** A power rail's or distribution block's name at each end, moved by this much from its place (v0.7 E13). */
+  namesAt?: { left?: Vec; right?: Vec };
   /** Symbol-specific settings (lamp colour, rail label, pole count…). */
   params: Record<string, ParamValue>;
   /** Linked elements (coil ↔ contacts). Filled in by milestone 4. */
@@ -104,7 +107,7 @@ export interface Segment {
    * "GnYe"…: a leg is one drawn wire, and each holds its own. Unset: none.
    */
   colour?: string;
-  /** Print the core colour here. Unset: printed when the leg has one. */
+  /** Print the core colour here. Unset: printed on a panel wire that has one, not on a field wire (v0.7 E11). */
   showColour?: boolean;
   /** Where its label (number, then colour) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
   labelAt?: number;
@@ -588,13 +591,15 @@ export const OUTPUT_FORMS: PointForm[] = ["contact", "powered-out", "supply-out"
 export const ANALOGUE_FORMS: PointForm[] = ["analogue-in", "analogue-out"];
 
 /** Field device marks drawn inside a plant view (v0.4.x M1): pictures, or *Other* with letters typed (v0.5 A66). */
-export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "power-supply" | "battery" | "delta-p" | "other";
+export type PlantMark = "fan" | "pump" | "valve" | "damper" | "meter" | "usage-meter" | "power-supply" | "battery" | "delta-p" | "other";
 export const PLANT_MARKS: { value: PlantMark; label: string }[] = [
   { value: "fan", label: "Fan" },
   { value: "pump", label: "Pump" },
   { value: "valve", label: "Valve" },
   { value: "damper", label: "Damper" },
-  { value: "meter", label: "Meter" },
+  // An energy meter keeps the value "meter" (v0.7 E10); a usage meter is its pair, in m³.
+  { value: "meter", label: "Energy meter" },
+  { value: "usage-meter", label: "Usage meter" },
   { value: "power-supply", label: "Power supply" },
   { value: "battery", label: "Battery" },
   { value: "delta-p", label: "ΔP" },

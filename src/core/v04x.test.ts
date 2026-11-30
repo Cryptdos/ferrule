@@ -856,10 +856,10 @@ describe("step 10a: module commons and tags (M6, T9)", () => {
     }
   });
 
-  test("M6: the module view shows the link; old files open with commons off", () => {
+  test("M6: the module view draws nothing for the link (v0.7 E2); old files open with commons off", () => {
     const { p, di, mv } = rig(true);
     const g = localGeometry(mv, elementTexts(mv, p));
-    expect(g.prims.filter((x) => x.t === "circle" && x.fill).length).toBeGreaterThanOrEqual(2);
+    expect(g.prims.filter((x) => x.t === "circle" && x.fill).length).toBe(0);
     const file = JSON.parse(JSON.stringify(p));
     delete file.plant.find((x: { id: string }) => x.id === di.id).module.commons;
     expect(parseProject(file).plant.find((x) => x.id === di.id)!.module!.commons).toBeUndefined();

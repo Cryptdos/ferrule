@@ -146,7 +146,7 @@ describe("wire labels the drafter can hide", () => {
     expect([w.showNumber, w.showColour]).toEqual([false, false]);
     const back = parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments[0]!;
     expect([back.showNumber, back.showColour]).toEqual([false, false]);
-    setWireKind(p, pg, [w.id], { showNumber: null, showColour: true });
+    setWireKind(p, pg, [w.id], { showNumber: null, showColour: null });
     expect([w.showNumber, w.showColour]).toEqual([undefined, undefined]);
   });
 });

@@ -48,6 +48,18 @@ export function notOpened(version: number, savedBy: unknown): string {
     : "Not opened. This file is from an older Ferrule and can't be opened in this one.";
 }
 
+/** A rail's or block's moved end names (v0.7 E13): only an end that's moved. */
+function namesAtOf(v: unknown): { namesAt?: { left?: [number, number]; right?: [number, number] } } {
+  if (!v || typeof v !== "object") return {};
+  const o = v as Record<string, unknown>;
+  const out: { left?: [number, number]; right?: [number, number] } = {};
+  for (const end of ["left", "right"] as const) {
+    const at = o[end];
+    if (isVec(at) && (at[0] || at[1])) out[end] = [at[0], at[1]];
+  }
+  return out.left || out.right ? { namesAt: out } : {};
+}
+
 export function parseProject(input: unknown): Project {
   if (!isObj(input)) throw new ProjectFormatError("Not a project: expected a JSON object");
   if (input.format !== FORMAT) throw new ProjectFormatError('Not a Ferrule project (missing format: "ferrule")');
@@ -494,6 +506,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       rot,
       ...(e.flip === true ? { flip: true } : {}),
       ...(isVec(e.labelAt) && (e.labelAt[0] || e.labelAt[1]) ? { labelAt: [e.labelAt[0], e.labelAt[1]] as [number, number] } : {}),
+      ...namesAtOf(e.namesAt),
       zone: e.zone === "external" ? ("external" as const) : ("internal" as const),
       params: isObj(e.params)
         ? (Object.fromEntries(
@@ -522,7 +535,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         ...(typeof s.field === "boolean" ? { field: s.field } : {}),
         ...(typeof s.showNumber === "boolean" ? { showNumber: s.showNumber } : {}),
         ...(typeof s.colour === "string" && s.colour ? { colour: colourCode(s.colour) } : {}),
-        ...(s.showColour === false ? { showColour: false } : {}),
+        ...(typeof s.showColour === "boolean" ? { showColour: s.showColour } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
       };
     });

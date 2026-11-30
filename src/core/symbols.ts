@@ -51,7 +51,7 @@ export type Prim =
       vertical?: boolean;
       /** Drawn with an outline as well as fill, which reads as bold in the one-weight font. */
       bold?: boolean;
-      /** Part of the element's label block, moved with it (v0.4.x T14). Tags and labels always are. */
+      /** Part of the element's label block, moved with it (v0.4.x T14). Tags and labels are unless this is false. */
       block?: boolean;
       /** Slanted (Markdown italic). */
       italic?: boolean;
@@ -61,6 +61,8 @@ export type Prim =
       up?: boolean;
       /** Left where it is when the part is flipped (v0.6 E5): a selector's position names. */
       stay?: boolean;
+      /** A rail's or block's name at that end, dragged by itself (v0.7 E13). */
+      endName?: "left" | "right";
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -1134,25 +1136,26 @@ const SYMBOLS: SymbolDef[] = [
       const cellHalf = typeof el.params.cellHalf === "number" ? Math.min(10, Math.max(BLOCK_HALF, el.params.cellHalf)) : BLOCK_HALF;
       const half = onBlock ? cellHalf : 1;
       // A fused or disconnect terminal: the fuse or knife in the lead on the
-      // panel side, right on top of the terminal, so it can't be missed.
-      const top = fn === "plain" || fn === "earth" ? -half : -half - 2;
+      // panel side, right on top of the terminal, so it can't be missed. One and a half
+      // times the size it was, in 3 units of wire where it had 2 (v0.7 E18).
+      const top = fn === "plain" || fn === "earth" ? -half : -half - 3;
       const y0 = -half; // where the terminal itself starts
       if (fn === "fuse") {
-        // IEC fuse: a rectangle with the conductor through it.
-        prims.push(line([0, top], [0, y0]), line([-0.32, y0 - 1.75], [0.32, y0 - 1.75], [0.32, y0 - 0.2], [-0.32, y0 - 0.2], [-0.32, y0 - 1.75]));
+        // IEC fuse: a rectangle with the conductor through it, 1 wide and 2.3 tall.
+        prims.push(line([0, top], [0, y0]), line([-0.5, y0 - 2.6], [0.5, y0 - 2.6], [0.5, y0 - 0.3], [-0.5, y0 - 0.3], [-0.5, y0 - 2.6]));
       } else if (fn === "disconnect" || fn === "fuse-disconnect") {
         // Knife link drawn open, hinged at the bottom; a switched fuse carries the fuse on the blade.
-        const pivot: Vec = [0, y0 - 0.25];
-        const tip: Vec = [-0.5, y0 - 1.6];
-        prims.push(line([0, top], [0, y0 - 1.6]), line([-0.3, y0 - 1.6], [0.3, y0 - 1.6]), line(pivot, [0, y0]), line(pivot, tip), { t: "circle", c: pivot, r: 0.12, fill: true });
+        const pivot: Vec = [0, y0 - 0.375];
+        const tip: Vec = [-0.75, y0 - 2.4];
+        prims.push(line([0, top], [0, y0 - 2.4]), line([-0.45, y0 - 2.4], [0.45, y0 - 2.4]), line(pivot, [0, y0]), line(pivot, tip), { t: "circle", c: pivot, r: 0.18, fill: true });
         if (fn === "fuse-disconnect") {
           const dx = tip[0] - pivot[0];
           const dy = tip[1] - pivot[1];
           const len = Math.hypot(dx, dy);
           const u: Vec = [dx / len, dy / len];
-          const n: Vec = [-u[1] * 0.22, u[0] * 0.22];
-          const a: Vec = [pivot[0] + u[0] * 0.3, pivot[1] + u[1] * 0.3];
-          const b: Vec = [pivot[0] + u[0] * (len - 0.15), pivot[1] + u[1] * (len - 0.15)];
+          const n: Vec = [-u[1] * 0.33, u[0] * 0.33];
+          const a: Vec = [pivot[0] + u[0] * 0.45, pivot[1] + u[1] * 0.45];
+          const b: Vec = [pivot[0] + u[0] * (len - 0.22), pivot[1] + u[1] * (len - 0.22)];
           prims.push(line([a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]], [a[0] + n[0], a[1] + n[1]]));
         }
       }
@@ -1173,6 +1176,8 @@ const SYMBOLS: SymbolDef[] = [
             anchor: "middle",
             role: "tag",
             vertical: true,
+            // It stays in its cell when the label is dragged (v0.7 E5).
+            block: false,
           });
         if (el.label) prims.push(text(CELL_HALF_W + 0.15, half + 1, "{label}", DETAIL, "start", "label"));
         return {
@@ -2275,13 +2280,16 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   const len = num(el, "length", 20, 2, 150);
   const name = t?.name ?? str(el, "name", "");
   const label = t?.label ?? el.label;
+  // Each end's name can be dragged to its own place (v0.7 E13); the tag stays where it was.
+  const [lx, ly] = el.namesAt?.left ?? [0, 0];
+  const [rx, ry] = el.namesAt?.right ?? [0, 0];
   return {
     prims: [
       heavy(weight, [0, 0], [len, 0]),
       // The name at the left end and the tag just before it, on the bar's line, clear
       // of the wires tapping it and of bars stacked above and below.
-      ...(name ? [text(-0.8, 0.45, name, TAG, "end", "note")] : []),
-      ...(name && el.params.bothEnds === true ? [text(len + 0.8, 0.45, name, TAG, "start", "note")] : []),
+      ...(name ? [{ ...text(-0.8 + lx, 0.45 + ly, name, TAG, "end", "note"), endName: "left" } as Prim] : []),
+      ...(name && el.params.bothEnds === true ? [{ ...text(len + 0.8 + rx, 0.45 + ry, name, TAG, "start", "note"), endName: "right" } as Prim] : []),
       ...(tagged ? [text(name ? -1.6 - textWidth(name, TAG) : -0.8, 0.45, "{tag}", TAG, "end", "tag")] : []),
       ...(label ? [text(len / 2, 2.2, "{label}", TAG, "middle", "label")] : []),
     ],
@@ -2520,15 +2528,7 @@ function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; termina
       });
     }
   }
-  // Commons linked inside the module (v0.4.x M6): a thin line under the joined pins, a dot at each.
-  const xOfPin = new Map(lay.terms.map((tm) => [tm.id, tm.x]));
-  for (const list of info.commons ?? []) {
-    const xs = list.map((p) => xOfPin.get(p)).filter((x): x is number => x !== undefined);
-    if (xs.length < 2) continue;
-    const y = 0.6;
-    prims.push({ t: "line", pts: [[Math.min(...xs), y], [Math.max(...xs), y]], w: lineUnits("thin") });
-    for (const x of xs) prims.push(circle(x, y, 0.18, true));
-  }
+  // Commons linked inside the module (v0.4.x M6) draw nothing (v0.7 E2): the link isn't a wire in the panel.
   // What each point does on this job, along its wire under the terminals.
   for (const l of lay.labels) {
     prims.push({
@@ -3237,7 +3237,9 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
       // The motor part's pump: its triangle, pointing the way it pumps.
       return [circle(cx, cy, r), line([cx - 1.6 * k, cy - 2.4 * k], [cx + 3.2 * k, cy], [cx - 1.6 * k, cy + 2.4 * k], [cx - 1.6 * k, cy - 2.4 * k])];
     case "meter":
-      return [rect(cx - 1.4, cy - 0.9, 2.8, 1.8), text(cx, cy + (DETAIL * CAP_HEIGHT) / 2, "kWh", DETAIL, "middle", "note")];
+    case "usage-meter":
+      // An energy meter and a usage meter (v0.7 E10): the same box, kWh or m³ in it, so they read as a pair.
+      return [rect(cx - 1.4, cy - 0.9, 2.8, 1.8), text(cx, cy + (DETAIL * CAP_HEIGHT) / 2, mark === "meter" ? "kWh" : "m³", DETAIL, "middle", "note")];
     case "valve":
       // Two triangles point to point: the valve body.
       return [line([cx - 1.3, cy - 0.7], [cx + 1.3, cy + 0.7], [cx + 1.3, cy - 0.7], [cx - 1.3, cy + 0.7], [cx - 1.3, cy - 0.7])];
@@ -3266,7 +3268,19 @@ export function connectorNames(el: Element): string[] {
 }
 
 /** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked. */
-export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => p.role === "tag" || p.role === "label" || p.block === true;
+// A text with block: false stays where it's drawn though it's a tag: a boundary terminal's number in its cell (v0.7 E5).
+export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
+
+/** A rail's or block's names at its ends on the sheet (v0.7 E13): the box round each, to drag it by. */
+export function endNameRects(el: Element, g: Geometry): { end: "left" | "right"; r: Rect }[] {
+  const out: { end: "left" | "right"; r: Rect }[] = [];
+  for (const p of g.prims) {
+    if (p.t !== "text" || !p.endName || !p.text) continue;
+    const b = textBounds(p);
+    out.push({ end: p.endName, r: { x: b.x + el.pos[0], y: b.y + el.pos[1], w: b.w, h: b.h } });
+  }
+  return out;
+}
 
 /** An element's label block on the sheet: the box round its tags, labels and ratings, or null if it has none. */
 export function labelBlockRect(el: Element, g: Geometry): Rect | null {

@@ -100,4 +100,5 @@ These are ruled. Build them; the user will look at them in use.
 
 Judgement calls made while building, each with its step and PR.
 
-- **Step 0, PR (this one).** The list's `plant-marks.png` and `.svg` share a name with v0.5's picture of the marks, which three built v0.5 documents point at. v0.5's is kept as `docs/mockups/plant-marks-v0.5.*` and those three documents point there; the v0.7 picture takes the name the list gives, so it syncs with the folder as it is.
+- **Step 0, PR 175.** The list's `plant-marks.png` and `.svg` share a name with v0.5's picture of the marks, which three built v0.5 documents point at. v0.5's is kept as `docs/mockups/plant-marks-v0.5.*` and those three documents point there; the v0.7 picture takes the name the list gives, so it syncs with the folder as it is.
+- **Step 1a, PR 176.** E13: the names are dragged with the rail or block selected, each outlined as a label block is; the buttons back are *Left name back to its place* and *Right name back to its place*. The offsets are kept on the element (`namesAt`), so `FORMAT_VERSION` is 29. E11: a field wire's *Show colour* tick shows what prints, as *Show number*'s does, and says *(field wires don't, usually)*. E10: an energy meter keeps the stored value `meter`; a usage meter is `usage-meter`.

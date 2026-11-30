@@ -50,7 +50,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** Three drawings in `src/core/symbols.ts`: the `plant-view` symbol's own `draw` (with `plantViewLayout`), `drawModuleView` (with `moduleViewLayout`, built on `plantViewLayout`) and `drawSideView` (with `sideViewLayout`), chosen by `usesSides`. Widths are read through `viewLeastWidth` and `viewWidth`; flip through `flipAxis` and `drawnFlip`. Routing and Check read the geometry, so look at wiring onto views afterwards.
 
-- [ ] **E2. The line joining a module's commons goes.** *Tweak. From point 1. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E2. The line joining a module's commons goes.** *Built: PR 176.* *Tweak. From point 1. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** With *Commons are linked inside the module* ticked, a module view draws a thin line under the joined terminals with a dot at each. It isn't a wire in the panel, so it reads as one to fit, and it's clutter. Any engineer takes it that commons are linked inside.
 
@@ -117,7 +117,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** A plant item's terminals are `PlantItem.terminals` (`src/core/model.ts`), keyed by what's typed into *Number*. Today a name shared by two points is stored as `point.name` and printed without it (`printedPin`, `src/core/points.ts`); a port is stored as `~name` (`isUnnumbered`, `ops.ts`), which stays. Numbers, ids and groups reach a view through `params.ppins` (`parsePlantPins`, `symbols.ts`), written by `syncPlantViews`. The window is `TerminalsDialog.svelte`; the one-line entry is `setQuickEntry` (`ops.ts`); form guessing is `guessForm` (`points.ts`). Box sizes are `PLANT` in `symbols.ts`, where `minName` goes. What a terminal is called: `terminalSchedule`, `wireMarkers`, `pointsSchedule` (`src/core/schedules.ts`) and `src/core/checks.ts`. The boundary cell is the `terminal` part's on-block branch, and doesn't change.
 
-- [ ] **E5. A boundary terminal's number stays in its cell.** *Fix. DR-60. From point 4. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E5. A boundary terminal's number stays in its cell.** *Built: PR 176.* *Fix. DR-60. From point 4. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A terminal's label (500 mA, say) and its number move as one block. On a terminal in the boundary's terminal block the number is inside its cell, so dragging the label drags the number out of the cell.
 
@@ -181,7 +181,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** Met by E19's one layout: the spread is in `plantViewLayout` (`symbols.ts`), under *A chosen width*.
 
-- [ ] **E10. Energy meter and usage meter marks.** *Missing. DE-16. From point 11. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E10. Energy meter and usage meter marks.** *Built: PR 176.* *Missing. DE-16. From point 11. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** The only meter mark is a box with kWh in it. It's right for an energy meter and wrong for a water meter or any meter of a quantity used.
 
@@ -191,7 +191,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `PLANT_MARKS` (`src/core/model.ts`) and `markPrims`'s `meter` case (`symbols.ts`).
 
-- [ ] **E11. A field wire doesn't print its colour.** *Tweak. DR-23, DR-25. From point 12. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E11. A field wire doesn't print its colour.** *Built: PR 176.* *Tweak. DR-23, DR-25. From point 12. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Field cables print a colour across the example. A field cable's cores aren't the panel builder's to choose, and the labels crowd the IO sheets.
 
@@ -213,7 +213,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `PLANT.group` in `symbols.ts` is the group names' size; `sideViewLayout` already uses `DETAIL` for a module.
 
-- [ ] **E13. A rail's or block's name at each end can be moved.** *Missing. DR-52, DR-53. From point 14. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E13. A rail's or block's name at each end can be moved.** *Built: PR 176.* *Missing. DR-52, DR-53. From point 14. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** The name at the end of a power rail or distribution block can't be dragged. Its tag and label can.
 
@@ -223,7 +223,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `drawBar` in `symbols.ts` draws the names as `role: "note"`, outside the label block. Each end wants its own offset on the element.
 
-- [ ] **E18. Fused and switched terminal symbols are one and a half times the size.** *Tweak. DR-60. From point 5. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E18. Fused and switched terminal symbols are one and a half times the size.** *Built: PR 176.* *Tweak. DR-60. From point 5. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** The fuse and the knife drawn over a fused, disconnect or switched fuse terminal are too small beside the terminal now that cells are 2 wide.
 

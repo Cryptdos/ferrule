@@ -268,6 +268,8 @@ export interface ElementPatch {
   params?: Record<string, ParamValue>;
   /** Move its label block by this much from its place; null puts it back (v0.4.x T14). */
   labelAt?: Vec | null;
+  /** Move a rail's or block's name at one end by this much from its place; null puts it back (v0.7 E13). */
+  nameAt?: { end: "left" | "right"; at: Vec | null };
 }
 
 /** A legend written as words ("HAND OFF AUTO", "1  2") as position names, when there's one word per position. */
@@ -295,6 +297,14 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   if (patch.labelAt !== undefined) {
     if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [Math.round(patch.labelAt[0] * 2) / 2, Math.round(patch.labelAt[1] * 2) / 2];
     else delete el.labelAt;
+  }
+  if (patch.nameAt !== undefined && isBar(el)) {
+    const { end, at } = patch.nameAt;
+    const names = { ...el.namesAt };
+    if (at && (at[0] || at[1])) names[end] = [Math.round(at[0] * 2) / 2, Math.round(at[1] * 2) / 2];
+    else delete names[end];
+    if (names.left || names.right) el.namesAt = names;
+    else delete el.namesAt;
   }
   const wasColour = isBar(el) ? barColour(project, el) : "";
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
@@ -474,7 +484,8 @@ export function resetRoute(project: Project, pageId: string, ids: string[]): voi
  * Field or panel wire. `field`: true/false to fix it, null to go back to
  * deciding by the panel boundary. `showNumber` / `showColour`: print the
  * wire's number or colour here (true/false), or null for the usual rule
- * (numbers on panel wires, not field wires; colour whenever there is one).
+ * (numbers on panel wires, not field or earth wires; colour on panel wires,
+ * not field wires, v0.7 E11).
  */
 /**
  * Slide a wire's label along it (v0.5 A26): number and colour as one, at a
@@ -500,8 +511,8 @@ export function setWireKind(
     else if (opts.field !== undefined) seg.field = opts.field;
     if (opts.showNumber === null) delete seg.showNumber;
     else if (opts.showNumber !== undefined) seg.showNumber = opts.showNumber;
-    if (opts.showColour === null || opts.showColour === true) delete seg.showColour;
-    else if (opts.showColour === false) seg.showColour = false;
+    if (opts.showColour === null) delete seg.showColour;
+    else if (opts.showColour !== undefined) seg.showColour = opts.showColour;
   }
 }
 

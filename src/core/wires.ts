@@ -245,6 +245,15 @@ export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): b
 }
 
 /**
+ * Whether a wire prints its colour unless told otherwise (v0.7 E11): not on a
+ * field wire, whose cores aren't the panel builder's to choose. The colour is
+ * still held, shown in Colour check and passed on; only the label holds it back.
+ */
+export function colourByDefault(page: Page, seg: Segment): boolean {
+  return !isFieldWire(page, seg);
+}
+
+/**
  * The wires on a sheet that print their conductor's number: once per
  * conductor, on its longest run, not on every branch at a junction (15).
  * A wire set to show its number always does; one set not to never does.
@@ -412,7 +421,7 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
-    const colour = s.showColour === false ? undefined : colourText(s.colour) || undefined;
+    const colour = (s.showColour ?? colourByDefault(page, s)) ? colourText(s.colour) || undefined : undefined;
     const cab = cableLeg.get(s.conductor)?.id === s.id ? cable.get(s.conductor) : undefined;
     out.set(s.id, { ...(shows.has(s.id) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(cab ? { cable: cab } : {}) });
   }

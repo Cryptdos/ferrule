@@ -394,6 +394,17 @@
         <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null })); }}>Label back to its place</button>
       </div>
     {/if}
+    {#if one.namesAt}
+      <!-- A rail's or block's names at its ends, each dragged by itself (v0.7 E13). -->
+      <div class="buttons">
+        {#if one.namesAt.left}
+          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { nameAt: { end: "left", at: null } })); }}>Left name back to its place</button>
+        {/if}
+        {#if one.namesAt.right}
+          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { nameAt: { end: "right", at: null } })); }}>Right name back to its place</button>
+        {/if}
+      </div>
+    {/if}
     {#if isMaster(one) && (typeof one.params.xrefDx === "number" || typeof one.params.xrefDy === "number")}
       <div class="buttons">
         <button
@@ -663,17 +674,19 @@
               : ""}
       </label>
       {#if seg.colour}
+        <!-- A field wire's colour isn't printed unless asked for (v0.7 E11), as its number isn't. -->
+        {@const usualColour = !isField}
         <label class="check">
           <input
             type="checkbox"
-            checked={seg.showColour !== false}
+            checked={seg.showColour ?? usualColour}
             onchange={(e) => {
               const v = e.currentTarget.checked;
               const id = seg.id;
-              editor.apply((p) => setWireKind(p, editor.pageId, [id], { showColour: v }));
+              editor.apply((p) => setWireKind(p, editor.pageId, [id], { showColour: v === usualColour ? null : v }));
             }}
           />
-          Show colour
+          Show colour{isField ? " (field wires don't, usually)" : ""}
         </label>
       {/if}
       <p class="hint">
