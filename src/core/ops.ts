@@ -50,6 +50,7 @@ import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isWholeNumber, numberTerminals, terminalById, terminalNumber } from "./terminals";
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
+import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour } from "./wirecolours";
 import { connectedOfColour, fillColours } from "./legcolours";
@@ -178,8 +179,19 @@ export function rotateElements(project: Project, pageId: string, ids: string[]):
     }
     if (!canRotate(el)) continue;
     el.rot = nextRotation(el.symbol, el.rot);
+    // A link end turned by hand stays as turned: it no longer follows its wire (v0.7 E3).
+    if (el.symbol === "link") el.params.turned = true;
   }
   updateZones(page);
+}
+
+/** A link end turned by hand points along its wire again, and follows it from now on (v0.7 E3). */
+export function followWire(project: Project, pageId: string, id: string): void {
+  const page = getPage(project, pageId);
+  const el = getElement(page, id);
+  if (el.symbol !== "link") throw new OpError("Only a link end follows its wire");
+  delete el.params.turned;
+  turnLinkEnd(page, el);
 }
 
 /** Move the corners of an arrow or polygon (sheet units; the first is its origin). */

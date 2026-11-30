@@ -2611,7 +2611,8 @@ export function drawnFlip(el: Element): boolean {
 /** Does this part turn with `R` (v0.5 A39)? */
 export function canRotate(el: Pick<Element, "symbol">): boolean {
   const def = getSymbol(el.symbol);
-  return !def?.noRotate && !def?.followsWire;
+  // A link end turns too (v0.7 E3): turned by hand, it stops following its wire.
+  return !def?.noRotate;
 }
 
 /** Which way a link end at `at` points: away from its wire, which comes from `other` (v0.6 E5: always from its wire). */

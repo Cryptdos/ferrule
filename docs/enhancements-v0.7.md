@@ -62,7 +62,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `drawModuleView` in `src/core/symbols.ts` draws the line and its dots (the block commented *Commons linked inside the module*). Only the drawing goes: the tick and `module.commons` stay (`setModuleCommons`, `src/core/controllers.ts`; read in `src/core/sim.ts`).
 
-- [ ] **E3. A link end can be turned by hand.** *Tweak. DR-8, DR-40. From point 2. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E3. A link end can be turned by hand.** *Built: PR 181.* *Tweak. DR-8, DR-40. From point 2. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A link end points along its wire by itself (v0.6 E5). Sometimes the wire arrives vertical where the end is wanted sideways, and there's no way to override it. R gives "A link end doesn't turn: current runs from the top of the sheet to the bottom".
 

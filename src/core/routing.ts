@@ -309,14 +309,17 @@ export interface RouteOptions {
  * end of its wire, so it stays right when the wire is moved or redrawn.
  */
 export function turnLinkEnds(page: Page): void {
-  for (const el of page.elements) {
-    if (el.symbol !== "link") continue;
-    const seg = page.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
-    if (!seg) continue;
-    const other = endPoint(page, seg.from[0] === el.id ? seg.to : seg.from);
-    if (!other || (other[0] === el.pos[0] && other[1] === el.pos[1])) continue;
-    el.rot = linkEndTurn(el.pos, other);
-  }
+  // One turned by hand stays as it was turned (v0.7 E3).
+  for (const el of page.elements) if (el.symbol === "link" && el.params.turned !== true) turnLinkEnd(page, el);
+}
+
+/** A link end pointed along its wire, from the wire's other end (v0.6 E5). */
+export function turnLinkEnd(page: Page, el: Element): void {
+  const seg = page.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
+  if (!seg) return;
+  const other = endPoint(page, seg.from[0] === el.id ? seg.to : seg.from);
+  if (!other || (other[0] === el.pos[0] && other[1] === el.pos[1])) return;
+  el.rot = linkEndTurn(el.pos, other);
 }
 
 /**
