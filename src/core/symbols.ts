@@ -37,7 +37,7 @@ export type Anchor = "start" | "middle" | "end";
 
 export type Prim =
   | { t: "line"; pts: Vec[]; w?: number; dash?: boolean }
-  | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean }
+  | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean; /** Paper-white and no outline: what's under it doesn't show (a plant's mark on its edge, v0.7 E6). */ bg?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
   | { t: "arc"; from: Vec; to: Vec; r: number; sweep: 0 | 1 }
   | { t: "ellipse"; c: Vec; rx: number; ry: number; dash?: boolean }
@@ -2543,8 +2543,8 @@ export const PLANT = {
   bracketRoom: 1.1,
   /** Room under the boxes for the group names. */
   below: 3,
-  /** Group names, in capitals. */
-  group: textUnits("tag"),
+  /** Group names, in capitals, at 1.8 mm: words, not codes (v0.7 E12). A module's heading stays 2.5 mm. */
+  group: textUnits("detail"),
 };
 
 /**
@@ -2739,6 +2739,16 @@ export function textBounds(p: Extract<Prim, { t: "text" }>): Rect {
   // Vertical text reads up the page: its length runs upwards from the anchor.
   if (p.vertical) return { x: p.at[0] - h, y: p.at[1] - w * (1 - k), w: h, h: w };
   return { x: p.at[0] - w * k, y: p.at[1] - h, w, h };
+}
+
+/** The box round a set of prims' shapes (text left out), or null if there are none. */
+function primsBounds(prims: Prim[]): Rect | null {
+  let r: Rect | null = null;
+  for (const p of prims) {
+    const b = primBounds(p);
+    if (b) r = r ? unionRect(r, b) : b;
+  }
+  return r;
 }
 
 function primBounds(p: Prim): Rect | null {
@@ -3102,6 +3112,33 @@ export function viewSides(el: Element): { view: ViewSide; groups: Record<string,
 }
 
 
+/** How much deeper a view with a mark is under its group names (v0.7 E6): its inside half clears them. */
+const MARK_GAP = 1;
+
+/** A point on a box's outline (v0.7 E6): `t` 0–1 along the top left to right, 1–2 down the right, 2–3 along the bottom right to left, 3–4 up the left. */
+export function outlinePoint(b: { left: number; right: number; top: number; bottom: number }, t: number): { at: Vec; edge: ViewSide } {
+  const e = Math.floor(((t % 4) + 4) % 4);
+  const f = t - Math.floor(t);
+  const w = b.right - b.left;
+  const h = b.bottom - b.top;
+  if (e === 0) return { at: [b.left + f * w, b.top], edge: "top" };
+  if (e === 1) return { at: [b.right, b.top + f * h], edge: "right" };
+  if (e === 2) return { at: [b.right - f * w, b.bottom], edge: "bottom" };
+  return { at: [b.left, b.bottom - f * h], edge: "left" };
+}
+
+/** The nearest place on a box's outline to a point (v0.7 E6), as `outlinePoint` takes it. */
+export function nearestOnOutline(b: { left: number; right: number; top: number; bottom: number }, p: Vec): number {
+  const w = Math.max(1e-9, b.right - b.left);
+  const h = Math.max(1e-9, b.bottom - b.top);
+  const cx = Math.min(b.right, Math.max(b.left, p[0]));
+  const cy = Math.min(b.bottom, Math.max(b.top, p[1]));
+  const d = [Math.abs(p[1] - b.top), Math.abs(p[0] - b.right), Math.abs(p[1] - b.bottom), Math.abs(p[0] - b.left)];
+  const e = d.indexOf(Math.min(...d));
+  const t = e === 0 ? (cx - b.left) / w : e === 1 ? 1 + (cy - b.top) / h : e === 2 ? 2 + (b.right - cx) / w : 3 + (b.bottom - cy) / h;
+  return Math.round(Math.min(3.9999, Math.max(0, t)) * 1000) / 1000;
+}
+
 /** A run of a view's terminals under one name, on one side (v0.7 E19). */
 interface ViewRun {
   name: string;
@@ -3244,11 +3281,15 @@ export function viewLayout(el: Element) {
     if (module) return Math.max(MODULE.groups, Math.ceil((0.7 + n * DETAIL * LINE + 0.4) * 2) / 2) + bracketOn(s);
     return Math.max(PLANT.below, Math.ceil((1.9 + (n - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracketOn(s);
   };
-  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : across(s) ? rowH + nameBandAcross(s) : rowW + nameW(s));
+  // A plant's mark sits on the box's edge (v0.7 E6), half in and half out: the box keeps no room
+  // for it at its end, and its own side's band is a unit deeper so the mark's inside half clears
+  // the group names and brackets.
+  const hasMark = !!str(el, "pmark", "") && !module;
+  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : (across(s) ? rowH + nameBandAcross(s) : rowW + nameW(s)) + (hasMark && s === view ? MARK_GAP : 0));
   const heading = module ? MODULE.heading : 0;
+  const markRoom = 0;
 
-  // --- Across: the left band, the inner width (the top and bottom rows, and room for a mark), the right band.
-  const markRoom = str(el, "pmark", "") && !module ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2 : 0;
+  // --- Across: the left band, the inner width (the top and bottom rows), the right band.
   const dL = depth("left");
   const dR = depth("right");
   // The widest row sets the inner width; with more than one side it's even about the terminals (E7).
@@ -3402,6 +3443,15 @@ export function viewLayout(el: Element) {
       labels.push({ at: first.at, dir: first.dir, text: p.job.toUpperCase() });
     }
   }
+  // Where the mark sits on the outline (v0.7 E6): `markAt` goes round it, 0–1 along the top left
+  // to right, 1–2 down the right, 2–3 along the bottom right to left, 3–4 up the left. Unset, the
+  // middle of the edge opposite the view's own side.
+  const markAt = (() => {
+    const v = el.params.markAt;
+    if (typeof v === "number" && v >= 0 && v < 4) return v;
+    return view === "top" ? 2.5 : view === "bottom" ? 0.5 : view === "left" ? 1.5 : 3.5;
+  })();
+  const mark = hasMark ? outlinePoint({ left, right, top, bottom }, markAt) : null;
   const cutLeft = module && !!all.length && !!shown.length && shown[0] !== all[0];
   const cutRight = module && !!all.length && !!shown.length && shown[shown.length - 1] !== all[all.length - 1];
   return {
@@ -3427,6 +3477,7 @@ export function viewLayout(el: Element) {
     nameSize,
     heading,
     markRoom,
+    mark,
     partial: shown.length < all.length,
     cutLeft,
     cutRight,
@@ -3536,11 +3587,19 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       });
     }
   }
-  // A plant's mark, small, inside the box at the right-hand end of the room between its sides (v0.4.x M1).
-  const mark = str(el, "pmark", "");
-  if (mark && !module) {
+  // A plant's mark, centred on the box's outline, half inside and half outside, paper-white behind
+  // it so the edge doesn't run through it (v0.7 E6); at the middle of the edge opposite the view's
+  // own side until it's slid round by hand.
+  let markOut = 0;
+  if (lay.mark) {
+    const mk = str(el, "pmark", "");
     const letters = str(el, "pmarkt", "");
-    prims.push(...markPrims(mark, right - lay.bands.right - 0.7 - markWidth(mark, letters) / 2, (top + bottom) / 2 + 0.3, letters));
+    const mp = markPrims(mk, lay.mark.at[0], lay.mark.at[1], letters);
+    const box = primsBounds(mp);
+    if (box) {
+      prims.push({ ...rect(box.x, box.y, box.w, box.h), bg: true } as Prim, ...mp);
+      markOut = box.h / 2;
+    }
   }
   // A module: its heading under its top band, and each point's job along its first wire.
   if (module) {
@@ -3550,7 +3609,8 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     } catch {
       /* drawn without a heading */
     }
-    if (inf.heading) prims.push(text((left + right) / 2, top + lay.bands.top + MODULE.heading - 0.6, inf.heading, PLANT.group, "middle", "note"));
+    // Its heading (ANALOGUE OUTPUTS) stays 2.5 mm: it spreads nothing (v0.7 E12).
+    if (inf.heading) prims.push(text((left + right) / 2, top + lay.bands.top + MODULE.heading - 0.6, inf.heading, TAG, "middle", "note"));
     const g = MODULE.labelGap;
     for (const l of lay.labels) {
       const [x, y] = l.at;
@@ -3565,7 +3625,9 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // its other views' places after its tag (v0.4.x F5, v0.6 E28), from the box's left end.
   // A plant's tag, description and information, centred and wrapped as F4 has it.
   const above = lay.view === "bottom";
-  const ys = (offs: number[], i: number) => (above ? top - 0.7 - (offs[offs.length - 1]! - offs[i]!) : bottom + 1.8 + offs[i]!);
+  // The text starts further out by the half of the mark that's outside the box, when it's on that edge (v0.7 E6).
+  const clear = lay.mark && lay.mark.edge === (above ? "top" : "bottom") ? markOut : 0;
+  const ys = (offs: number[], i: number) => (above ? top - 0.7 - clear - (offs[offs.length - 1]! - offs[i]!) : bottom + 1.8 + clear + offs[i]!);
   if (module) {
     const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
     if (above && title.length < 2 && !t?.views?.length) prims.push(text(left, top - 0.7, "{xref}", TAG, "start", "tag"));

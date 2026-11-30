@@ -1,10 +1,10 @@
 /** v0.7 step 3: terminals, group names, marks, link ends (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
 import { FORMAT_VERSION, newProject, type PinInfo } from "./model";
-import { addPin, addPlant, connect, placePlantView, setQuickEntry, updatePin, updatePlant } from "./ops";
+import { addPin, addPlant, connect, placePlantView, setQuickEntry, setViewMarkAt, setViewSide, updatePin, updatePlant } from "./ops";
 import { addController, addModule } from "./controllers";
 import { formatQuickEntry, parseQuickEntry, roleProblems } from "./points";
-import { localGeometry, viewLayout, type Prim } from "./symbols";
+import { localGeometry, nearestOnOutline, outlinePoint, viewLayout, type Prim } from "./symbols";
 import { elementTexts } from "./tags";
 import { terminalLabel, terminalName } from "./terminals";
 import { parseProject } from "./validate";
@@ -14,9 +14,9 @@ function sheet() {
   const p = newProject("t");
   return { p, pg: p.pages[0]!.id };
 }
-function psu(p: ReturnType<typeof sheet>["p"]) {
+function psu(p: ReturnType<typeof sheet>["p"], tag = "G1") {
   const pins: Record<string, PinInfo> = { L: { group: "MAINS" }, N: { group: "MAINS" }, E: { group: "MAINS" }, "+": { group: "24V OUT" }, "-": { group: "24V OUT" } };
-  return addPlant(p, "G1", "24 V DC power supply", ["L", "N", "E", "+", "-"], { pins });
+  return addPlant(p, tag, "24 V DC power supply", ["L", "N", "E", "+", "-"], { pins });
 }
 
 describe("v0.7 step 3: E4, a terminal's number and id", () => {
@@ -135,5 +135,64 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(Math.min(...ids.map((x) => x.size))).toBeGreaterThan(Math.max(...nums.map((x) => x.size)));
     // Properties name a point's terminals by their ids.
     expect(roleProblems(m, m.points![0]!).join(" ")).not.toMatch(/\b\d+ has no role/);
+  });
+});
+
+describe("v0.7 step 3: E12, a plant view's group names are 1.8 mm", () => {
+  test("group names at 1.8 mm, still capitals; a module's heading stays 2.5 mm; tags 2.5 mm", () => {
+    const { p, pg } = sheet();
+    const g = psu(p);
+    const v = placePlantView(p, pg, g.id, [20, 20]);
+    const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
+    const mains = ts.find((x) => x.text === "MAINS")!;
+    const tag = ts.find((x) => x.role === "tag")!;
+    expect(mains.size).toBeLessThan(tag.size);
+    const c = addController(p, "C");
+    const m = addModule(p, c.id, { type: "ao", channels: 2 });
+    const mv = placePlantView(p, pg, m.id, [20, 60]);
+    const heading = texts(localGeometry(mv, elementTexts(mv, p)).prims).find((x) => x.text === "ANALOGUE OUTPUTS")!;
+    expect(heading.size).toBe(tag.size);
+  });
+});
+
+describe("v0.7 step 3: E6, a plant's mark sits on the bottom edge of its box", () => {
+  test("centred on the bottom line, white behind it; no room kept at the end; a unit taller; the text lower by its outside half", () => {
+    const { p, pg } = sheet();
+    const plain = psu(p);
+    const marked = psu(p, "G2");
+    marked.mark = "power-supply";
+    updatePlant(p, marked.id, {});
+    const a = viewLayout(placePlantView(p, pg, plain.id, [20, 20]));
+    const vb = placePlantView(p, pg, marked.id, [60, 20]);
+    const b = viewLayout(vb);
+    expect(b.w).toBe(a.w);
+    expect(b.h - a.h).toBe(1);
+    expect(b.mark!.edge).toBe("bottom");
+    expect(b.mark!.at).toEqual([(b.left + b.right) / 2, b.bottom]);
+    const prims = localGeometry(vb, elementTexts(vb, p)).prims;
+    const backing = prims.find((x) => x.t === "poly" && x.bg)!;
+    const ys = backing.t === "poly" ? backing.pts.map((q) => q[1]) : [];
+    expect(Math.min(...ys)).toBeLessThan(b.bottom);
+    expect(Math.max(...ys)).toBeGreaterThan(b.bottom);
+    // The tag starts below the mark's outside half.
+    const tag = texts(prims).find((x) => x.role === "tag")!;
+    expect(tag.at[1]).toBeGreaterThan(Math.max(...ys));
+  });
+
+  test("it slides round the outline and goes back; a view with its terminals on the bottom starts it on the top line", () => {
+    const { p, pg } = sheet();
+    const g = psu(p);
+    g.mark = "fan";
+    updatePlant(p, g.id, {});
+    const v = placePlantView(p, pg, g.id, [20, 20]);
+    const lay = viewLayout(v);
+    const t = nearestOnOutline(lay, [lay.right + 0.3, (lay.top + lay.bottom) / 2]);
+    setViewMarkAt(p, pg, v.id, t);
+    expect(viewLayout(v).mark!.edge).toBe("right");
+    expect(outlinePoint(lay, t).at[0]).toBe(lay.right);
+    setViewMarkAt(p, pg, v.id, null);
+    expect(v.params.markAt).toBeUndefined();
+    setViewSide(p, pg, v.id, "bottom");
+    expect(viewLayout(v).mark!.edge).toBe("top");
   });
 });

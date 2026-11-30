@@ -33,6 +33,7 @@
     updateGaItem,
     updateElement,
     setWireLabelAt,
+    setViewMarkAt,
     updateSection,
     setPartPoints,
     wire,
@@ -40,7 +41,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
   import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
@@ -125,6 +126,7 @@
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
     | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
+    | { kind: "mark"; id: string; t: number }
     | { kind: "wiretext"; seg: string; f: number }
     | { kind: "boundary"; y: number }
     | null;
@@ -979,6 +981,12 @@
         return;
       }
     }
+    // A selected plant view's mark slides round its box's outline (v0.7 E6), as a wire's label slides along its wire.
+    const mk = selectedMark();
+    if (mk && Math.hypot(pt[0] - mk.at[0], pt[1] - mk.at[1]) < 1.6) {
+      gesture = { kind: "mark", id: mk.el.id, t: mk.t };
+      return;
+    }
     // A selected rail's or block's name at either end is dragged by itself (v0.7 E13).
     const en = selectedEndNames().find((n) => pointInRect(pt, n.r, 0.2));
     if (en) {
@@ -1090,6 +1098,12 @@
       // A picture keeps its shape (hold Shift to stretch it).
       if (g.keepShape && !e.shiftKey) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
       g.delta = d;
+    } else if (g.kind === "mark") {
+      const el = page.elements.find((x) => x.id === g.id);
+      if (el) {
+        const lay = viewLayout(el);
+        g.t = nearestOnOutline(lay, [pointer[0] - el.pos[0], pointer[1] - el.pos[1]]);
+      }
     } else if (g.kind === "labelblock" || g.kind === "endname") {
       // Half-unit steps; with Ctrl held, anywhere, to wiggle a label into a tight space.
       const free = e.ctrlKey || e.metaKey;
@@ -1202,6 +1216,11 @@
     if (!g) return;
     if (g.kind === "labelblock") {
       if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { labelAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
+      return;
+    }
+    if (g.kind === "mark") {
+      const { id, t } = g;
+      editor.apply((p) => setViewMarkAt(p, editor.pageId, id, t));
       return;
     }
     if (g.kind === "endname") {
@@ -1482,6 +1501,24 @@
     const r = labelBlockRect(el, g);
     return r ? { el, r } : null;
   }
+  /** The one selected plant view's mark (v0.7 E6): where it is on the sheet, and its place round the outline. */
+  function selectedMark(): { el: Element; at: Vec; t: number } | null {
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;
+    const el = page.elements.find((x) => x.id === editor.selection[0]);
+    if (!el || el.symbol !== "plant-view") return null;
+    const lay = viewLayout(el);
+    if (!lay.mark) return null;
+    const g = gesture as Gesture;
+    const t = g?.kind === "mark" && g.id === el.id ? g.t : nearestOnOutline(lay, lay.mark.at);
+    const at = outlinePoint(lay, t).at;
+    return { el, at: [el.pos[0] + at[0], el.pos[1] + at[1]], t };
+  }
+  const markHandle = $derived.by(() => {
+    void editor.selection;
+    void gesture;
+    const m = selectedMark();
+    return m ? { x: m.at[0], y: m.at[1], moving: (gesture as Gesture)?.kind === "mark" } : null;
+  });
   /** The one selected rail's or block's names at its ends (v0.7 E13). */
   function selectedEndNames(): { el: Element; end: "left" | "right"; r: { x: number; y: number; w: number; h: number } }[] {
     if (bench !== "draft" || page.ga || editor.selection.length !== 1) return [];
@@ -1830,6 +1867,10 @@
       {#if labelBlock}
         <!-- The selected part's label block: drag it to move it (v0.4.x T14). -->
         <rect class="labelblock" class:moving={labelBlock.moving} x={labelBlock.x - 0.25} y={labelBlock.y - 0.2} width={labelBlock.w + 0.5} height={labelBlock.h + 0.4} />
+      {/if}
+      {#if markHandle}
+        <!-- A selected plant view's mark: drag it round the box's outline (v0.7 E6). -->
+        <circle class="labelblock" class:moving={markHandle.moving} cx={markHandle.x} cy={markHandle.y} r="1.6" />
       {/if}
       {#each endNames as n, i (i)}
         <!-- A selected rail's or block's name at an end: drag it by itself (v0.7 E13). -->
