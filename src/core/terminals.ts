@@ -1,0 +1,90 @@
+/**
+ * A plant's or module's terminals (v0.7 E4): each has a **number**, a whole
+ * number and its own on the device, the maker's reference and what Ferrule
+ * tells it apart by; and may have an **id** (L, N, +, COM, Y1), what's read,
+ * which several terminals of a device can share. A port needs no number and
+ * is kept under its name (`~ETHERNET1`, v0.6 E48).
+ */
+import type { IoPoint, PinInfo, PinRole, PlantItem } from "./model";
+
+/** A terminal number: a whole number. */
+export const isWholeNumber = (s: string): boolean => /^\d+$/.test(s);
+/** A port's key with no number (v0.6 E48). */
+export const isPortKey = (key: string): boolean => key.startsWith("~");
+
+/** What a key that isn't a number was printing: a port's name, a name kept apart by its point (R2.C → C). */
+function nameOfKey(key: string): string {
+  if (isPortKey(key)) return key.slice(1);
+  const dot = key.lastIndexOf(".");
+  return dot > 0 ? key.slice(dot + 1) : key;
+}
+
+/**
+ * Names given where numbers go (`L`, `N`, `BAT+`) made ids, each on a number
+ * of its own, numbered on from the highest number given (v0.7 E4). A name
+ * kept apart by its point (`R2.C`) is the id `C`. Its points, roles and
+ * terminal settings follow. Numbers and ports are left as they are.
+ */
+export function numberTerminals(
+  terminals: string[],
+  pins: Record<string, PinInfo> | undefined,
+  points: IoPoint[] | undefined,
+): { terminals: string[]; pins: Record<string, PinInfo> | undefined; points: IoPoint[] | undefined; map: Map<string, string> } {
+  const map = new Map<string, string>();
+  if (terminals.every((t) => isWholeNumber(t) || isPortKey(t))) return { terminals, pins, points, map };
+  let next = Math.max(0, ...terminals.filter(isWholeNumber).map(Number)) + 1;
+  for (const t of terminals) if (!isWholeNumber(t) && !isPortKey(t)) map.set(t, String(next++));
+  const to = (t: string) => map.get(t) ?? t;
+  const outPins: Record<string, PinInfo> = {};
+  for (const t of terminals) {
+    const info = pins?.[t];
+    if (map.has(t)) outPins[to(t)] = { ...info, id: info?.id || nameOfKey(t) };
+    else if (info) outPins[t] = info;
+  }
+  const outPoints = points?.map((p) => {
+    const roles = p.roles ? (Object.fromEntries(Object.entries(p.roles).map(([k, r]) => [to(k), r])) as Record<string, PinRole>) : undefined;
+    return { ...p, pins: p.pins.map(to), ...(roles ? { roles } : {}) };
+  });
+  return { terminals: terminals.map(to), pins: Object.keys(outPins).length ? outPins : undefined, points: outPoints, map };
+}
+
+/** A terminal's id, if it has one. */
+export const terminalId = (item: Pick<PlantItem, "pins">, key: string): string => item.pins?.[key]?.id?.trim() ?? "";
+
+/** A terminal's number as printed: none for a port kept under its name. */
+export const terminalNumber = (key: string): string => (isPortKey(key) ? "" : key);
+
+/**
+ * What a terminal is called (v0.7 E4): by its id, else by its number (a
+ * port without one by its name). This is what a wire marker carries: what's
+ * printed at the terminal, nothing more.
+ */
+export function terminalName(item: Pick<PlantItem, "pins">, key: string): string {
+  return terminalId(item, key) || nameOfKey(key);
+}
+
+/**
+ * What a terminal is called in Check and the schedules (v0.7 E4): by its id,
+ * with what tells it apart in brackets where the id is on more than one of
+ * the device's terminals: its number where numbers are shown (`RET (62)`), its
+ * group where they're hidden (`L (MAINS IN)`).
+ */
+export function terminalLabel(item: Pick<PlantItem, "pins" | "terminals" | "points" | "hideNumbers">, key: string): string {
+  const id = terminalId(item, key);
+  if (!id) return nameOfKey(key);
+  const shared = item.terminals.filter((t) => terminalId(item, t) === id).length > 1;
+  if (!shared) return id;
+  const group = item.pins?.[key]?.group || item.points?.find((p) => p.pins.includes(key))?.name || "";
+  const apart = item.hideNumbers ? group || terminalNumber(key) : terminalNumber(key) || group;
+  return apart ? `${id} (${apart})` : id;
+}
+
+/**
+ * A terminal named by its id where that's what's given (`L` for its number),
+ * when the id is on one shown terminal only. Wiring by id is a convenience for
+ * drawing in code and for Claude; a number always works.
+ */
+export function terminalById(item: Pick<PlantItem, "pins" | "terminals">, name: string, among?: string[]): string | null {
+  const keys = (among ?? item.terminals).filter((t) => terminalId(item, t) === name);
+  return keys.length === 1 ? keys[0]! : null;
+}

@@ -1,5 +1,6 @@
 /** v0.6 step 5: points and Design (design-v0.6.md §4). E25 the forms' names, E27 terminal roles, E14 plant commons. */
 import { describe, expect, test } from "bun:test";
+import { terminalName } from "./terminals";
 import { FORMAT_VERSION, FORM_GROUPS, POINT_FORMS, POINT_ROLES, PROTOCOLS, ROLE_NOTES, newProject, type IoPoint, type PointForm } from "./model";
 import { addElement, addPlant, connect, placePlantView, updateElement, updatePin, updatePlant, updatePoint } from "./ops";
 import { addInterlock, allocate, channelKind, channelTypes, channelsOf, needsLine, pointType, setPlantDesign, signalsFor, suggestAllocation, updateDesignPoint } from "./design";
@@ -19,6 +20,9 @@ const sheet = () => {
   return { p, pg: p.pages[0]!.id };
 };
 const roundTrip = (p: ReturnType<typeof newProject>) => parseProject(JSON.parse(JSON.stringify(p)));
+
+/** Keys as what the terminals are called (v0.7 E4): their ids, where given by name. */
+const named = (item: { pins?: Record<string, { id?: string }> }, keys: string[]) => keys.map((k) => terminalName(item, k));
 
 describe("v0.6 step 5: E25, the forms' names", () => {
   test("named from the standards, grouped from the plant's side, with the controller's side beside each", () => {
@@ -219,7 +223,7 @@ describe("v0.6 step 5: E14, plant commons", () => {
 
   test("a point with no Return is measured against its device's plant common", () => {
     const { p, pcb, fan, signal, speed } = fanAndPcb();
-    expect(plantCommons(pcb)).toEqual(["COM"]);
+    expect(named(pcb, plantCommons(pcb))).toEqual(["COM"]);
     // +10V has no role: it does nothing, and Properties says so; there's no complaint about a return.
     expect(roleProblems(pcb, pcb.points![0]!)).toEqual(["+10V has no role: it does nothing in Simulate"]);
     expect(roleProblems(fan, fan.points![0]!)).toEqual([]);
@@ -249,7 +253,7 @@ describe("v0.6 step 5: E14, plant commons", () => {
     updatePin(p, pcb.id, "COM", { common: true });
     updatePin(p, fan.id, "C2", { common: true });
     updatePin(p, fan.id, "C1", { common: true });
-    expect(plantCommons(fan)).toEqual(["C2", "C1"]);
+    expect(named(fan, plantCommons(fan))).toEqual(["C2", "C1"]);
     const pv = placePlantView(p, pg, pcb.id, [30, 90]);
     const fv = placePlantView(p, pg, fan.id, [100, 90]);
     connect(p, pg, [pv.id, "CTRL"], [fv.id, "Ctrl"]);
@@ -305,17 +309,19 @@ describe("v0.6 step 5: E14, plant commons", () => {
     });
     updatePin(p, act.id, "G0", { common: true });
     for (const pt of act.points!) expect(roleProblems(act, pt)).toEqual([]);
-    expect(signalPins(act.points![0]!)).toEqual({ sig: "Y", ret: undefined });
-    expect(carryingPins(act.points![0]!)).toEqual(["G", "Y"]);
+    const sp = signalPins(act.points![0]!);
+    expect({ sig: named(act, [sp.sig!])[0], ret: sp.ret }).toEqual({ sig: "Y", ret: undefined });
+    expect(named(act, carryingPins(act.points![0]!))).toEqual(["G", "Y"]);
   });
 
   test("the tick is kept per terminal, in the file; a module's commons are its own", () => {
     const { p } = sheet();
     const fan = addPlant(p, "", "Fan", ["1", "0V"], { prefix: "SF" });
     updatePin(p, fan.id, "0V", { common: true });
-    expect(roundTrip(p).plant[0]!.pins).toEqual({ "0V": { common: true } });
+    // Kept on the terminal's number, its name its id (v0.7 E4).
+    expect(roundTrip(p).plant[0]!.pins).toEqual({ "2": { id: "0V", common: true } });
     updatePin(p, fan.id, "0V", { common: false });
-    expect(fan.pins).toBeUndefined();
+    expect(fan.pins).toEqual({ "2": { id: "0V" } });
     // A module's one-terminal output keeps returning on its linked commons: no plant common is asked of it.
     const ctrl = addController(p, "Controller");
     const m = addModule(p, ctrl.id, { type: "ao", channels: 1, pattern: { channels: 1, ids: "Y", first: 1, group: "AO#", form: "powered-out", roles: { Y: "signal" } } });

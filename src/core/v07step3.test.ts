@@ -1,0 +1,139 @@
+/** v0.7 step 3: terminals, group names, marks, link ends (design-v0.7.md §4). */
+import { describe, expect, test } from "bun:test";
+import { FORMAT_VERSION, newProject, type PinInfo } from "./model";
+import { addPin, addPlant, connect, placePlantView, setQuickEntry, updatePin, updatePlant } from "./ops";
+import { addController, addModule } from "./controllers";
+import { formatQuickEntry, parseQuickEntry, roleProblems } from "./points";
+import { localGeometry, viewLayout, type Prim } from "./symbols";
+import { elementTexts } from "./tags";
+import { terminalLabel, terminalName } from "./terminals";
+import { parseProject } from "./validate";
+
+const texts = (prims: Prim[]) => prims.flatMap((x) => (x.t === "text" ? [x] : []));
+function sheet() {
+  const p = newProject("t");
+  return { p, pg: p.pages[0]!.id };
+}
+function psu(p: ReturnType<typeof sheet>["p"]) {
+  const pins: Record<string, PinInfo> = { L: { group: "MAINS" }, N: { group: "MAINS" }, E: { group: "MAINS" }, "+": { group: "24V OUT" }, "-": { group: "24V OUT" } };
+  return addPlant(p, "G1", "24 V DC power supply", ["L", "N", "E", "+", "-"], { pins });
+}
+
+describe("v0.7 step 3: E4, a terminal's number and id", () => {
+  test("a terminal's number is a whole number; a name given for one is its id, on a number of its own", () => {
+    const { p } = sheet();
+    const g = psu(p);
+    expect(g.terminals).toEqual(["1", "2", "3", "4", "5"]);
+    expect(g.terminals.map((t) => g.pins?.[t]?.id)).toEqual(["L", "N", "E", "+", "-"]);
+    expect(g.terminals.map((t) => g.pins?.[t]?.group)).toEqual(["MAINS", "MAINS", "MAINS", "24V OUT", "24V OUT"]);
+    expect(() => addPin(p, g.id, "BAT+")).toThrow(/whole number/);
+    expect(() => updatePin(p, g.id, "1", { number: "L1" })).toThrow(/whole number/);
+    // An id can be on several terminals; numbers are each its own.
+    updatePin(p, g.id, "5", { id: "+" });
+    expect(() => updatePin(p, g.id, "5", { number: "4" })).toThrow(/already/);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(30);
+  });
+
+  test("with an id: the number in a square box at the edge at 1.8 mm, the id behind it at 2.5 mm; hidden, the id alone", () => {
+    const { p, pg } = sheet();
+    const g = psu(p);
+    const v = placePlantView(p, pg, g.id, [20, 20]);
+    const lay = viewLayout(v);
+    // Every id is one or two characters: across, in square boxes.
+    expect([lay.numH, lay.idH, lay.idsAcross]).toEqual([2, 2, true]);
+    const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
+    const one = ts.find((x) => x.text === "1")!;
+    const l = ts.find((x) => x.text === "L")!;
+    expect([one.size < l.size, !!one.vertical, !!l.vertical]).toEqual([true, false, false]);
+    expect(one.at[1]).toBeLessThan(l.at[1]);
+    updatePlant(p, g.id, { hideNumbers: true });
+    const hidden = viewLayout(v);
+    expect([hidden.numH, hidden.rowH]).toEqual([0, 2]);
+    expect(texts(localGeometry(v, elementTexts(v, p)).prims).some((x) => x.text === "1")).toBe(false);
+    expect(parseProject(JSON.parse(JSON.stringify(p))).plant[0]!.hideNumbers).toBe(true);
+  });
+
+  test("no ids: one row of square boxes, each number at 2.5 mm; a view's rows stay even", () => {
+    const { p, pg } = sheet();
+    const sw = addPlant(p, "B1", "Pressure switch", ["1", "2", "3"]);
+    const v = placePlantView(p, pg, sw.id, [20, 20]);
+    expect(viewLayout(v).rowH).toBe(2);
+    const n = texts(localGeometry(v, elementTexts(v, p)).prims).find((x) => x.text === "2")!;
+    expect([n.size, !!n.vertical]).toEqual([localGeometry(v, "").prims.flatMap((x) => (x.t === "text" && x.role === "term" ? [x.size] : []))[0], false]);
+    // Mixed: L and N with ids, 3 to 5 without: each one box the full height of the two.
+    const fc = addPlant(p, "U1", "Fan controller", ["1", "2", "3", "4", "5"], { pins: { "1": { id: "L" }, "2": { id: "N" } } });
+    const fv = placePlantView(p, pg, fc.id, [60, 20]);
+    const lay = viewLayout(fv);
+    const rects = localGeometry(fv, "").prims.filter((x) => x.t === "poly");
+    const heights = rects.map((r) => (r.t === "poly" ? Math.max(...r.pts.map((q) => q[1])) - Math.min(...r.pts.map((q) => q[1])) : 0));
+    expect(heights.filter((h) => Math.abs(h - lay.rowH) < 1e-9).length).toBe(3);
+  });
+
+  test("an id longer than two characters writes every id up its box; the view grows taller for it", () => {
+    const { p, pg } = sheet();
+    const short = addPlant(p, "U1", "", ["11", "12", "14"], { pins: { "11": { id: "C" }, "12": { id: "NC" }, "14": { id: "NO" } } });
+    const long = addPlant(p, "U2", "", ["11", "12", "14"], { pins: { "11": { id: "COM" }, "12": { id: "NC" }, "14": { id: "NO" } } });
+    const a = viewLayout(placePlantView(p, pg, short.id, [20, 20]));
+    const vb = placePlantView(p, pg, long.id, [60, 20]);
+    const b = viewLayout(vb);
+    expect([a.idsAcross, b.idsAcross]).toEqual([true, false]);
+    expect(b.h).toBeGreaterThan(a.h);
+    const nc = texts(localGeometry(vb, "").prims).find((x) => x.text === "NC")!;
+    expect(!!nc.vertical).toBe(true);
+    // Boxes stay 2 wide and 3 apart.
+    expect(b.terms.map((t) => t.x)).toEqual([0, 3, 6]);
+  });
+
+  test("what a terminal is called: its id, told apart in brackets where repeated; a wire marker's is just what's printed", () => {
+    const { p } = sheet();
+    const r = addPlant(p, "U1", "", ["61", "62", "64", "71", "72"], { pins: { "61": { id: "RET", group: "IN 1" }, "62": { id: "RET", group: "IN 2" }, "64": { id: "S" } } });
+    expect(terminalLabel(r, "61")).toBe("RET (61)");
+    expect(terminalLabel(r, "64")).toBe("S");
+    expect(terminalLabel(r, "71")).toBe("71");
+    updatePlant(p, r.id, { hideNumbers: true });
+    expect(terminalLabel(r, "62")).toBe("RET (IN 2)");
+    expect(terminalName(r, "62")).toBe("RET");
+  });
+
+  test("the one-line entry puts names into Id, numbered on from the highest; whole numbers are numbers; typed again, a terminal keeps its number", () => {
+    const q = parseQuickEntry("Mains: L N E | Run: 1 2 | Running: C NO NC");
+    expect(q.terminals).toEqual(["3", "4", "5", "1", "2", "6", "7", "8"]);
+    expect(["3", "4", "5", "6", "7", "8"].map((t) => q.pins[t]?.id)).toEqual(["L", "N", "E", "C", "NO", "NC"]);
+    // The form is guessed from the ids.
+    expect(q.points.map((x) => x.form)).toEqual(["supply-in", "powered-in", "contact"]);
+    const { p } = sheet();
+    const it = addPlant(p, "U1", "", q.terminals, { points: q.points, pins: q.pins });
+    expect(formatQuickEntry(it)).toBe("Mains: L N E | Run: 1 2 | Running: C NO NC");
+    setQuickEntry(p, it.id, "Mains: L N E | Run: 1 2 | Running: C NO NC | Fault: C NO");
+    expect(it.terminals.slice(0, 8)).toEqual(["3", "4", "5", "1", "2", "6", "7", "8"]);
+    // Fault's C and NO are terminals of their own: an id repeats, a number doesn't.
+    expect(it.terminals.slice(8)).toEqual(["9", "10"]);
+    expect(terminalLabel(it, "9")).toBe("C (9)");
+  });
+
+  test("wiring and points can name a terminal by an id only one has; the wire holds its number", () => {
+    const { p, pg } = sheet();
+    const g = psu(p);
+    const v = placePlantView(p, pg, g.id, [20, 40]);
+    const t = placePlantView(p, pg, addPlant(p, "U1", "", ["1", "2"]).id, [60, 40]);
+    const w = connect(p, pg, [v.id, "L"], [t.id, "1"]);
+    expect(w.from).toEqual([v.id, "1"]);
+    // The old way of keeping a shared name apart (R2.C) is gone: every terminal has its own number.
+    const r = addPlant(p, "K1", "", ["R1.C", "R2.C"]);
+    expect(r.terminals.map((x) => [x, r.pins?.[x]?.id])).toEqual([["1", "C"], ["2", "C"]]);
+  });
+
+  test("a module's channels: ids at 2.5 mm, numbers small; Generate is as it was", () => {
+    const { p, pg } = sheet();
+    const c = addController(p, "C");
+    const m = addModule(p, c.id, { type: "ao", channels: 2 });
+    const v = placePlantView(p, pg, m.id, [20, 20]);
+    const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
+    const ids = ts.filter((x) => m.terminals.some((k) => m.pins?.[k]?.id === x.text));
+    const nums = ts.filter((x) => m.terminals.includes(x.text));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(Math.min(...ids.map((x) => x.size))).toBeGreaterThan(Math.max(...nums.map((x) => x.size)));
+    // Properties name a point's terminals by their ids.
+    expect(roleProblems(m, m.points![0]!).join(" ")).not.toMatch(/\b\d+ has no role/);
+  });
+});

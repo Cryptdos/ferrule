@@ -2541,14 +2541,8 @@ export const PLANT = {
   bracketEnd: 0.4,
   /** The room the bracket takes, added between the boxes and the group's name. */
   bracketRoom: 1.1,
-  /** Terminal boxes are at least this tall (as tall as a terminal block cell); a long name makes them taller. */
-  termH: 3,
-  /** The name every terminal box is tall enough for, at least: 5 characters. */
-  minName: "BAT+5",
   /** Room under the boxes for the group names. */
   below: 3,
-  /** Pin ids, in a row of boxes under the numbers, as tall as their longest id. */
-  idH: 3,
   /** Group names, in capitals. */
   group: textUnits("tag"),
 };
@@ -3006,18 +3000,32 @@ export function terminalNames(el: Element): string[] {
 }
 
 /** World position of a terminal, or null if the element has no such terminal. */
+/**
+ * A plant or module view's terminal named by its id (v0.7 E4): its number,
+ * where the id is on one shown terminal only. Anything else is left as given.
+ */
+export function viewTerminalKey(el: Element, name: string): string {
+  if (el.symbol !== "plant-view") return name;
+  const show = new Set(str(el, "show", "").split(",").filter(Boolean));
+  if (show.has(name)) return name;
+  const rows = parsePlantPins(str(el, "ppins", "")).filter((r) => show.has(r.pin) && r.id === name);
+  return rows.length === 1 ? rows[0]!.pin : name;
+}
+
 export function terminalPoint(el: Element, name: string): Vec | null {
   const d = requireSymbol(el.symbol).draw(el);
-  const t = d.terminals.find((x) => x.name === name);
+  const key = viewTerminalKey(el, name);
+  const t = d.terminals.find((x) => x.name === key);
   if (!t) return null;
   const [x, y] = rotate(drawnFlip(el) ? flipVec(t.at) : t.at, el.rot);
   return [el.pos[0] + x, el.pos[1] + y];
 }
 
 export function terminalDir(el: Element, name: string): Dir {
+  const key = viewTerminalKey(el, name);
   const t = requireSymbol(el.symbol)
     .draw(el)
-    .terminals.find((x) => x.name === name);
+    .terminals.find((x) => x.name === key);
   return t ? rotateDir(drawnFlip(el) ? flipDir(t.dir) : t.dir, el.rot) : "any";
 }
 
@@ -3168,11 +3176,22 @@ export function viewLayout(el: Element) {
   const across = (s: ViewSide) => s === "top" || s === "bottom";
   const used = SIDES.filter((s) => sideRuns(s).length);
   const several = used.length > 1;
-  const tall = (names: string[], min: number, size: number) => Math.max(min, Math.ceil((Math.max(0, ...names.map((n) => textWidth(n, size))) + 0.4) * 2) / 2);
-  // Number boxes tall enough for the longest number written up them, and at least for 5 characters (v0.2.1 note 36).
-  const termH = tall([...shown.filter((t) => !info.get(t)?.shownAs).map(printed), PLANT.minName], PLANT.termH, TAG);
+  // A terminal's boxes (v0.7 E4): the id is what's read, so it's the large one. With an id, its
+  // number is in a square box at the edge, written across at 1.8 mm, and the id in a box behind
+  // it at 2.5 mm; with *Hide terminal numbers*, the id's box alone. With no id, the number stands
+  // in for it: one box, at 2.5 mm. Where every id on the view is one or two characters, ids are
+  // written across in square boxes; with any longer, every id is written up its box, as tall as
+  // the longest needs. Every terminal's boxes together are the same height, so the rows stay even.
   const ids = shown.map(pinId).filter(Boolean);
-  const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
+  const anyId = ids.length > 0;
+  const idsAcross = ids.every((i) => [...i].length <= 2);
+  const numH = anyId && !bool(el, "phide", false) ? B : 0;
+  const longest = Math.max(0, ...ids.map((i) => textWidth(i, TAG)));
+  const idH = anyId && !idsAcross ? Math.max(B, Math.ceil((longest + 0.4) * 2) / 2) : B;
+  const rowH = numH + idH;
+  // Down the left and right the boxes stand side by side across the edge, ids written across.
+  const idW = anyId ? Math.max(B, Math.ceil((longest + 0.8) * 2) / 2) : B;
+  const rowW = numH + idW;
 
   // --- The top and bottom: each laid out as the usual view lays out its row, its first terminal at 0.
   // Names are measured at the group size, as the usual view always has.
@@ -3208,12 +3227,6 @@ export function viewLayout(el: Element) {
   const lh = nameSize * LINE;
   for (const s of ["left", "right"] as const) for (const r of sideRuns(s)) r.lines = r.name ? wrapText(r.name.toUpperCase(), nameSize, 12) : [];
   const bracketOn = (s: ViewSide) => (sideRuns(s).some((r) => r.name) ? PLANT.bracketRoom : 0);
-  const termsOn = (s: ViewSide) => sideRuns(s).flatMap((r) => r.terms);
-  const termW = (s: ViewSide) => Math.max(3, Math.ceil((Math.max(0, ...termsOn(s).map((t) => textWidth(printed(t), TAG))) + 0.8) * 2) / 2);
-  const idW = (s: ViewSide) => {
-    const xs = termsOn(s).map(pinId).filter(Boolean);
-    return xs.length ? Math.ceil((Math.max(...xs.map((x) => textWidth(x, DETAIL))) + 0.6) * 2) / 2 : 0;
-  };
   const nameW = (s: ViewSide) => {
     const w = Math.max(0, ...sideRuns(s).flatMap((r) => r.lines.map((l) => textWidth(l, nameSize))));
     return w ? w + 1.6 + bracketOn(s) : 0.5;
@@ -3231,7 +3244,7 @@ export function viewLayout(el: Element) {
     if (module) return Math.max(MODULE.groups, Math.ceil((0.7 + n * DETAIL * LINE + 0.4) * 2) / 2) + bracketOn(s);
     return Math.max(PLANT.below, Math.ceil((1.9 + (n - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracketOn(s);
   };
-  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : across(s) ? termH + idH + nameBandAcross(s) : termW(s) + idW(s) + nameW(s));
+  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : across(s) ? rowH + nameBandAcross(s) : rowW + nameW(s));
   const heading = module ? MODULE.heading : 0;
 
   // --- Across: the left band, the inner width (the top and bottom rows, and room for a mark), the right band.
@@ -3403,10 +3416,12 @@ export function viewLayout(el: Element) {
     bottom,
     w: right - left,
     h: bottom - top,
-    termH,
+    numH,
     idH,
-    termW,
+    rowH,
     idW,
+    rowW,
+    idsAcross,
     bands: { top: dT, bottom: dB, left: dL, right: dR },
     bracketOn,
     nameSize,
@@ -3421,7 +3436,7 @@ export function viewLayout(el: Element) {
 /** The one drawing of a plant or module view (v0.7 E19), from `viewLayout`: everything is drawn on every side it applies to. */
 function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lay = viewLayout(el);
-  const { left, right, top, bottom, termH, idH, module } = lay;
+  const { left, right, top, bottom, module } = lay;
   const B = PLANT.box;
   const half = B / 2;
   const prims: Prim[] = [];
@@ -3461,25 +3476,40 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       prims.push(text(left - 0.9, mid - 0.2, "POWER BY", DETAIL, "end", "note"), text(left - 0.9, mid + 1.2, "OTHERS", DETAIL, "end", "note"));
     } else prims.push(text((left + right) / 2, top - 0.9, "POWER BY OTHERS", DETAIL, "middle", "note"));
   }
-  // Each terminal: its box on its edge, its number in it; its id in a box inside that (v0.6 E1); a port's symbol in place of the box (v0.6 E48).
+  // Each terminal (v0.7 E4): with an id, its number in a square box at the edge, written across
+  // at 1.8 mm, and its id in a box behind it at 2.5 mm, across where every id is short, else up
+  // it; with numbers hidden, the id's box alone at the edge. With no id, one box the depth of the
+  // row, its number at 2.5 mm as an id is written. A port's symbol takes the number box's place
+  // (v0.6 E48), and stands alone where there's none.
+  const { numH, idH, rowH, idW, rowW, idsAcross } = lay;
+  // Text in a box: across, centred; or up it.
+  const across = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => text(cx, cy + (size * CAP_HEIGHT) / 2, s, size, "middle", role);
+  const up = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => ({ t: "text", at: [cx + size * CAP_HEIGHT * 0.5, cy], text: s, size, anchor: "middle", role, vertical: true });
+  const named = (cx: number, cy: number, s: string, role: TextRole, horizontal: boolean) => (horizontal || idsAcross ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
   for (const tm of lay.terms) {
     const a = tm.x;
+    const id = tm.pinId;
     if (tm.side === "top" || tm.side === "bottom") {
       const onTop = tm.side === "top";
-      const y0 = onTop ? top : bottom - termH;
-      const yi = onTop ? top + termH : bottom - termH - idH;
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
-      else prims.push(rect(a - half, y0, B, termH), { t: "text", at: [a + TAG * CAP_HEIGHT * 0.5, y0 + termH / 2], text: tm.name, size: TAG, anchor: "middle", role: "term", vertical: true });
-      if (idH && tm.pinId) prims.push(rect(a - half, yi, B, idH), { t: "text", at: [a + DETAIL * CAP_HEIGHT * 0.5, yi + idH / 2], text: tm.pinId, size: DETAIL, anchor: "middle", role: "note", vertical: true });
+      // From the edge inwards: the number box, then the id box.
+      const yAt = (from: number, depth: number) => (onTop ? top + from : bottom - from - depth);
+      if (tm.port) {
+        prims.push(...portPrims(tm.port, tm.at, tm.dir));
+        if (id && numH) prims.push(rect(a - half, yAt(numH, idH), B, idH), named(a, yAt(numH, idH) + idH / 2, id, "note", false));
+      } else if (id) {
+        if (numH) prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, DETAIL, "term"));
+        prims.push(rect(a - half, yAt(numH, idH), B, idH), named(a, yAt(numH, idH) + idH / 2, id, "note", false));
+      } else prims.push(rect(a - half, yAt(0, rowH), B, rowH), named(a, yAt(0, rowH) + rowH / 2, tm.name, "term", false));
     } else {
       const onLeft = tm.side === "left";
-      const tw = lay.termW(tm.side);
-      const iw = lay.idW(tm.side);
-      const x0 = onLeft ? left : right - tw;
-      const xi = onLeft ? left + tw : right - tw - iw;
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
-      else prims.push(rect(x0, a - half, tw, B), text(x0 + tw / 2, a + (TAG * CAP_HEIGHT) / 2, tm.name, TAG, "middle", "term"));
-      if (iw && tm.pinId) prims.push(rect(xi, a - half, iw, B), text(xi + iw / 2, a + (DETAIL * CAP_HEIGHT) / 2, tm.pinId, DETAIL, "middle", "note"));
+      const xAt = (from: number, depth: number) => (onLeft ? left + from : right - from - depth);
+      if (tm.port) {
+        prims.push(...portPrims(tm.port, tm.at, tm.dir));
+        if (id && numH) prims.push(rect(xAt(numH, idW), a - half, idW, B), across(xAt(numH, idW) + idW / 2, a, id, TAG, "note"));
+      } else if (id) {
+        if (numH) prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, DETAIL, "term"));
+        prims.push(rect(xAt(numH, idW), a - half, idW, B), across(xAt(numH, idW) + idW / 2, a, id, TAG, "note"));
+      } else prims.push(rect(xAt(0, rowW), a - half, rowW, B), across(xAt(0, rowW) + rowW / 2, a, tm.name, TAG, "term"));
     }
   }
   // Each named group: its bracket beside its boxes, its name beyond it (v0.6 E1), the same on every side.
@@ -3489,15 +3519,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     const mid = (g.x0 + g.x1) / 2;
     const size = module ? DETAIL : PLANT.group;
     if (g.side === "top") {
-      prims.push(groupBracket(g.x0, g.x1, top + termH + idH, 1, true));
-      g.lines.forEach((l, i) => prims.push(text(mid, top + termH + idH + br + 1.9 + i * lh, l, size, "middle", "note")));
+      prims.push(groupBracket(g.x0, g.x1, top + rowH, 1, true));
+      g.lines.forEach((l, i) => prims.push(text(mid, top + rowH + br + 1.9 + i * lh, l, size, "middle", "note")));
     } else if (g.side === "bottom") {
-      const edge = bottom - termH - idH;
+      const edge = bottom - rowH;
       prims.push(groupBracket(g.x0, g.x1, edge, -1, true));
       g.lines.forEach((l, i) => prims.push(text(mid, edge - br - 0.7 - (g.lines.length - 1 - i) * lh, l, size, "middle", "note")));
     } else {
       const onLeft = g.side === "left";
-      const edge = onLeft ? left + lay.termW(g.side) + lay.idW(g.side) : right - lay.termW(g.side) - lay.idW(g.side);
+      const edge = onLeft ? left + rowW : right - rowW;
       prims.push(groupBracket(g.x0, g.x1, edge, onLeft ? 1 : -1, false));
       const nl = lay.nameSize * LINE;
       g.lines.forEach((l, i) => {

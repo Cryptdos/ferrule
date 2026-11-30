@@ -6,8 +6,9 @@
    * change by themselves. On an IO module, Generate sits above the list.
    */
   import { FORM_GROUPS, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
-  import { addPin, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin } from "../../core/ops";
-  import { formatQuickEntry, pointOfPin, printedPin } from "../../core/points";
+  import { addPin, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
+  import { formatQuickEntry, pointOfPin } from "../../core/points";
+  import { terminalLabel } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
   import { defaultPattern, generateAdds, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
@@ -165,7 +166,7 @@
       </section>
     {/if}
     <table>
-      <thead><tr><th></th><th>Number</th><th>Id</th><th>Group</th><th>Point</th><th title="A terminal, or a port drawn as its symbol in the box's place: Ethernet, USB">Shown as</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
+      <thead><tr><th></th><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1. Several terminals can share one">Id</th><th>Group</th><th>Point</th><th title="A terminal, or a port drawn as its symbol in the box's place: Ethernet, USB">Shown as</th>{#if plantItem}<th title="The return for the device's points that have no Return of their own: every plant common on it is linked inside it">Plant common</th>{/if}<th></th></tr></thead>
       <tbody>
         {#each item.terminals as t, i (t)}
           {@const pt = pointOf.get(t) ?? ""}
@@ -184,12 +185,12 @@
           >
             <td class="grip" draggable="true" ondragstart={() => (dragging = t)} ondragend={() => ((dragging = null), (overAt = null))} title="Drag to reorder: the list is the order they're drawn along a view">⠿</td>
             <!-- A port needs no number (v0.6 E48): one without shows a dash. -->
-            <td><input value={isUnnumbered(t) ? "" : t} placeholder={isUnnumbered(t) ? "–" : ""} title={isUnnumbered(t) ? "A port needs no number; it can have one" : printedPin(t, pt) !== t ? `Printed ${printedPin(t, pt)}` : ""} onchange={(e) => pin(t, { number: e.currentTarget.value })} /></td>
+            <td><input value={isUnnumbered(t) ? "" : t} placeholder={isUnnumbered(t) ? "–" : ""} title={isUnnumbered(t) ? "A port needs no number; it can have one" : "A whole number, the maker's reference: a name goes in Id"} onchange={(e) => pin(t, { number: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.id ?? ""} onchange={(e) => pin(t, { id: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.group ?? ""} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
             <td><input value={pt} list={`pts-${item.id}`} placeholder="–" onchange={(e) => pin(t, { point: e.currentTarget.value })} /></td>
             <td>
-              <select value={item.pins?.[t]?.shownAs ?? ""} aria-label={`${printedPin(t)} shown as`} onchange={(e) => pin(t, { shownAs: (e.currentTarget.value || null) as PortKind | null })}>
+              <select value={item.pins?.[t]?.shownAs ?? ""} aria-label={`${terminalLabel(item, t)} shown as`} onchange={(e) => pin(t, { shownAs: (e.currentTarget.value || null) as PortKind | null })}>
                 <option value="">Terminal</option>
                 {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
               </select>
@@ -215,6 +216,10 @@
       </tbody>
     </table>
     <datalist id={`pts-${item.id}`}>{#each item.points ?? [] as p (p.name)}<option value={p.name}></option>{/each}</datalist>
+    <!-- Hide terminal numbers (v0.7 E4): a terminal with an id shows its id alone; one with none still shows its number. -->
+    <label class="port" title="A terminal with an id shows its id alone on every view; one with no id still shows its number">
+      <input type="checkbox" checked={item.hideNumbers === true} onchange={(e) => editor.apply((p) => updatePlant(p, item.id, { hideNumbers: e.currentTarget.checked }))} /> Hide terminal numbers
+    </label>
     <div class="line">
       <button onclick={addTerminal} title="A terminal numbered one more than the highest">Add terminal</button>
       <span class="hint">A point name not used yet makes a point, marked in Design until its form is set.</span>
@@ -226,9 +231,9 @@
         <label class="port"><input type="checkbox" checked={portGroups(item).includes(g)} onchange={(e) => editor.apply((p) => setGroupPort(p, item.id, g, e.currentTarget.checked))} /> {g} is a serial port (RS485…)</label>
       {/each}
     {/if}
-    <label class="oneline" title="Each point and its terminals, | between. Typing or pasting here changes the list above">
+    <label class="oneline" title="Each point and its terminals, | between: a name is a terminal's id, numbered on from the highest; a whole number is its number. Typing or pasting here changes the list above">
       In one line
-      <input class="mono" value={formatQuickEntry(item)} placeholder="e.g. Enable: 1 2 | Run: 11 14" onchange={(e) => editor.apply((p) => setQuickEntry(p, item.id, e.currentTarget.value))} />
+      <input class="mono" value={formatQuickEntry(item)} placeholder="e.g. Mains: L N E | Enable: 1 2 | Run: COM NO" onchange={(e) => editor.apply((p) => setQuickEntry(p, item.id, e.currentTarget.value))} />
     </label>
   {/if}
 </Modal>

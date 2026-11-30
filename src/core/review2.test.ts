@@ -183,7 +183,7 @@ describe("simulation: plant points", () => {
     const { p, pg } = project();
     const { cct: cct, ov: ov } = controlBusbars(p, pg, 10, 60);
     const parsed = parseTerminalSpec(spec);
-    const item = addPlant(p, "", "Fan", parsed.terminals, { points: parsed.points, prefix: "SF" });
+    const item = addPlant(p, "", "Fan", parsed.terminals, { points: parsed.points, pins: parsed.pins, prefix: "SF" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
     return { p, pg, cct, ov, item, v };
   }

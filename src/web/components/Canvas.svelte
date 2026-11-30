@@ -1142,7 +1142,8 @@
       const item = editor.project.plant.find((p) => p.id === el.params.plant);
       const g = geoms.get(el.id);
       if (!item || !g) continue;
-      const termH = viewLayout(el).termH;
+      // How deep a terminal's boxes are, into the view from its edge (v0.7 E4).
+      const lay = viewLayout(el);
       for (const t of g.terminals) {
         const p = item.points?.find((x) => x.pins.includes(t.name));
         if (!p) continue;
@@ -1150,6 +1151,7 @@
         const carries = carryingPins(p).includes(t.name);
         // The box runs inwards from the terminal, against the way its wire leaves.
         const inward: Vec = t.dir === "up" ? [0, 1] : t.dir === "down" ? [0, -1] : t.dir === "left" ? [1, 0] : [-1, 0];
+        const termH = inward[0] ? lay.rowW : lay.rowH;
         const cx = el.pos[0] + t.at[0] + (inward[0] * termH) / 2;
         const cy = el.pos[1] + t.at[1] + (inward[1] * termH) / 2;
         // The whole box (v0.6 E17): its width across, its height along.

@@ -8,7 +8,8 @@
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
   import { updatePoint } from "../../core/ops";
-  import { formLabel, plantCommons, printedPin, roleProblems, signalPins } from "../../core/points";
+  import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
+  import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
   let { editor, item, point }: { editor: Editor; item: PlantItem; point: IoPoint } = $props();
@@ -19,11 +20,10 @@
   /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */
   let roleRef: "" | "form" | "all" = $state("");
 
-  /** A terminal as Properties shows it: its number, then the maker's id when it has one (3 · 11). */
+  /** A terminal as Properties shows it (v0.7 E4): by its id, else its number; a repeated id told apart in brackets. */
   function terminalName(t: string, name: string): string {
-    const id = item.pins?.[t]?.id;
-    const printed = printedPin(t, name);
-    return id && id !== printed ? `${printed} · ${id}` : printed;
+    void name;
+    return terminalLabel(item, t);
   }
 
   /** "a volt-free contact", "an analogue input". */

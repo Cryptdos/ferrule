@@ -205,6 +205,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
         prefix: prefixOf(m.newTag) || item.prefix || "U",
         powerByOthers: item.powerByOthers,
       });
+      if (item.hideNumbers) target.hideNumbers = true;
       if (typed) target.locked = true;
       for (const pt of target.points ?? []) for (const c of pt.follows ?? []) if (c.ref.startsWith("plant:@new:")) c.ref = `plant:${target.id}:${c.ref.slice(11)}`;
     } else {

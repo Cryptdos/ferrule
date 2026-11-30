@@ -60,7 +60,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const withIds = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "RELAY", id: "C" }, "2": { group: "RELAY", id: "NO" } } });
     const lay = viewLayout(placePlantView(p, pg, withIds.id, [20, 76]));
     const b = brackets(placePlantView(p, pg, withIds.id, [60, 76]))[0]!;
-    expect(b.t === "line" && b.pts[1]![1]).toBeGreaterThan(lay.termH + lay.idH);
+    expect(b.t === "line" && b.pts[1]![1]).toBeGreaterThan(lay.rowH);
     const plain = addPlant(p, "U2", "", ["1", "2"]);
     expect(lay.h - viewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(1.1 + lay.idH, 6);
   });

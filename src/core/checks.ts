@@ -7,6 +7,7 @@ import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
+import { terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
 import { portLabel, portsMate } from "./model";
@@ -464,7 +465,7 @@ export function portChecks(project: Project): Finding[] {
       const e = els.get(id)!;
       const item = e.symbol === "plant-view" ? project.plant.find((p) => p.id === e.params.plant) : undefined;
       const kind = item?.pins?.[t]?.shownAs;
-      return kind && item ? { kind, name: `${item.tag || `${item.prefix || "U"}?`}:${item.pins?.[t]?.id || printedPin(t)}` } : null;
+      return kind && item ? { kind, name: `${item.tag || `${item.prefix || "U"}?`}:${terminalLabel(item, t)}` } : null;
     });
     const [a, b] = ports;
     if (!a || !b || portsMate(a.kind, b.kind)) continue;

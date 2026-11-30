@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { terminalName } from "./terminals";
 import { newProject } from "./model";
 import {
   addElement,
@@ -33,7 +34,8 @@ describe("plant", () => {
     const { p, pg, sf } = fan();
     const v = placePlantView(p, pg, sf.id, [40, 90], ["U", "V", "W", "PE"]);
     const g = localGeometry(v, elementTexts(v, p));
-    expect(g.terminals.map((t) => t.name)).toEqual(["U", "V", "W", "PE"]);
+    // By their numbers; U, V, W and PE are their ids (v0.7 E4).
+    expect(g.terminals.map((t) => terminalName(sf, t.name))).toEqual(["U", "V", "W", "PE"]);
     expect(elementTexts(v, p).tag).toBe("SF-01");
     const all = placePlantView(p, pg, sf.id, [100, 90]);
     const zigzag = (el: typeof v) => localGeometry(el, "").prims.filter((x) => x.t === "line" && x.pts.length > 4).length;

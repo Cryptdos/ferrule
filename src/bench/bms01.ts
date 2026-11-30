@@ -166,8 +166,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const DPS2 = dps("AHU-01-DPS-25-45", "Extract fan airflow pressure switch");
   const FLT = dps("AHU-01-DPS-25-46", "Supply filter dirty pressure switch");
   const VLV = sys(
-    addPlant(p, "AHU-01-VLV-01", "Heating coil valve actuator", ["24", "0", "Y"], {
-      points: [pt("Power", "supply-in", ["24", "0"], ["line", "neutral"]), pt("Position", "analogue-in", ["Y", "0"], ["signal", "return"], { signal: "0–10 V" })],
+    // Numbered 1 to 3 as the maker numbers them; 24, 0 and Y are what's printed beside them (v0.7 E4).
+    addPlant(p, "AHU-01-VLV-01", "Heating coil valve actuator", ["1", "2", "3"], {
+      pins: { "1": { id: "24" }, "2": { id: "0" }, "3": { id: "Y" } },
+      points: [pt("Power", "supply-in", ["1", "2"], ["line", "neutral"]), pt("Position", "analogue-in", ["3", "2"], ["signal", "return"], { signal: "0–10 V" })],
     }),
     AHU,
   );
@@ -304,7 +306,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // The panel boundary and its terminals, the 0 V rails over them and the field devices under
   // them: raised so a plant's other views fit under its tag on the sheet (v0.6 E28).
   const BOUNDARY = 67;
-  const FIELD = 73;
+  // A unit higher for views with ids taller than their numbers (v0.7 E4).
+  const FIELD = 72;
   const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
   const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
   /** A field device's two pins, out through two boundary terminals 3 apart (v0.6 E1) to two ends in the panel. */
@@ -514,17 +517,17 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const aoSheet = moduleSheet(modules.ao, "Controller: analogue outputs", [
     { dev: SFD, point: "Speed", channel: "AO1" },
     { dev: EFD, point: "Speed", channel: "AO2" },
-    { dev: VLV, point: "Position", channel: "AO3", pins: ["Y", "0"] },
+    { dev: VLV, point: "Position", channel: "AO3", pins: ["3", "2"] },
   ]);
   // The valve's 24 V on the same sheet, from the panel's rails.
   {
     page = aoSheet;
     c24 = rail(D.V24, 4, 6, 140);
     c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
-    const vv = view(VLV, 60, FIELD, ["24"]);
+    const vv = view(VLV, 60, FIELD, ["1"]);
     const t = term(60, BOUNDARY);
     w(tap(c24, 60), [t, "1"]);
-    w([t, "2"], [vv, "24"]);
+    w([t, "2"], [vv, "1"]);
     void c0;
   }
   // DO-8: DO1 switches the BMS enable relay that heads the AHU enable.

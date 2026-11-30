@@ -209,7 +209,9 @@ describe("cable screen", () => {
 describe("plant pins and points (quick entry)", () => {
   test("written as one line and read back", () => {
     const spec = parseTerminalSpec("L N E | ENABLE: 1 2 | 0-10V: 3, 4 | FAULT: 5 6");
-    expect(spec.terminals).toEqual(["L", "N", "E", "1", "2", "3", "4", "5", "6"]);
+    // L, N and E are ids, numbered on from the highest number typed (v0.7 E4).
+    expect(spec.terminals).toEqual(["7", "8", "9", "1", "2", "3", "4", "5", "6"]);
+    expect(spec.terminals.slice(0, 3).map((t) => spec.pins[t]?.id)).toEqual(["L", "N", "E"]);
     expect(spec.points.map((g) => g.name)).toEqual(["ENABLE", "0-10V", "FAULT"]);
     expect(spec.points.map((g) => g.form)).toEqual(["powered-in", "analogue-in", "contact"]);
     expect(formatTerminalSpec(spec)).toBe("L N E | ENABLE: 1 2 | 0-10V: 3 4 | FAULT: 5 6");
@@ -237,21 +239,22 @@ describe("plant pins and points (quick entry)", () => {
     expect(texts).toContain("MODEL X");
     expect(texts).toContain("7.5kW");
     expect(g.prims.some((x) => x.t === "text" && x.text === "ENABLE")).toBe(true);
-    // Every plant box is the same height: room for a 5-character pin name (v0.2.1 note 36), at 2.5 mm (v0.3 §2),
+    // Numbers alone are one row of square boxes, 2 deep (v0.7 E4), then 3 for the group names
     // and 1.1 more for the groups' brackets (v0.6 E1, lowered after v0.6).
-    expect(g.body.h).toBeCloseTo(8.6, 6);
+    expect(g.body.h).toBeCloseTo(2 + 3 + 1.1, 6);
   });
 
-  test("the same terminal names in two points are told apart: R1: C NO NC | R2: C NO NC", () => {
+  test("the same ids in two points are terminals of their own: R1: C NO NC | R2: C NO NC (v0.7 E4)", () => {
     const spec = parseTerminalSpec("R1: C NO NC | R2: C NO NC");
-    expect(spec.terminals).toEqual(["R1.C", "R1.NO", "R1.NC", "R2.C", "R2.NO", "R2.NC"]);
+    // Each its own number; the ids repeat.
+    expect(spec.terminals).toEqual(["1", "2", "3", "4", "5", "6"]);
     expect(formatTerminalSpec(spec)).toBe("R1: C NO NC | R2: C NO NC");
     const { p, pg } = sheet();
-    const item = addPlant(p, "", "DPS", spec.terminals, { points: spec.points, prefix: "DPS" });
+    const item = addPlant(p, "", "DPS", spec.terminals, { points: spec.points, pins: spec.pins, prefix: "DPS" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
     const lay = viewLayout(v);
-    expect(lay.terms.map((t) => t.name)).toEqual(["C", "NO", "NC", "C", "NO", "NC"]);
-    expect(lay.terms.map((t) => t.id)).toContain("R2.NC");
+    expect(lay.terms.map((t) => t.pinId)).toEqual(["C", "NO", "NC", "C", "NO", "NC"]);
+    expect(lay.terms.map((t) => t.name)).toEqual(["1", "2", "3", "4", "5", "6"]);
   });
 
   test("a plant whose power is by others gets a break on its left", () => {

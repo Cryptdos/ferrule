@@ -3,6 +3,7 @@
  * each with a form. Shared by the plant editor, the plant view, the
  * simulator, checks and the MCP tools.
  */
+import { isPortKey, isWholeNumber, terminalLabel } from "./terminals";
 import {
   ANALOGUE_FORMS,
   INPUT_FORMS,
@@ -41,11 +42,12 @@ export const isOutputForm = (f: PointForm) => OUTPUT_FORMS.includes(f);
 export const isAnalogueForm = (f: PointForm) => ANALOGUE_FORMS.includes(f);
 export const formLabel = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.label ?? f;
 
-/** A pin number as printed: without the point it was told apart by (R2.C → C). */
+/** A terminal key as printed: a port kept under its name without its `~`. */
 export function printedPin(pin: string, point?: string): string {
   // A port with no number (v0.6 E48) is kept under its name: `~ETHERNET1` prints ETHERNET1.
-  if (pin.startsWith("~")) return pin.slice(1);
-  return point && pin.startsWith(`${point}.`) ? pin.slice(point.length + 1) : pin;
+  // No terminal is kept apart by its point any more (v0.7 E4): every one has a number of its own.
+  void point;
+  return pin.startsWith("~") ? pin.slice(1) : pin;
 }
 
 const bare = (pin: string) => pin.split(".").pop()!.toUpperCase();
@@ -112,7 +114,7 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
   const offered = new Set(POINT_ROLES[p.form].map((r) => r.role));
   for (const t of p.pins) {
     const r = p.roles?.[t];
-    const name = item.pins?.[t]?.id || printedPin(t, p.name);
+    const name = terminalLabel(item, t);
     if (!r) out.push(`${name} has no role: it does nothing in Simulate`);
     else if (!offered.has(r)) out.push(`${name} has a role a ${formLabel(p.form).toLowerCase()} doesn't have: it does nothing in Simulate`);
   }
@@ -131,41 +133,62 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
 }
 
 /**
- * Quick entry (controller.md §4): "L N E | ENABLE: 1 2 | R1: C NO NC".
+ * Quick entry (controller.md §4, v0.7 E4): "Mains: L N E | Enable: 1 2 | R1: COM NO NC".
  * Runs are separated by "|"; a run may start with a point name and a colon.
- * A number used in two points is told apart by its point: R2.C.
+ * What's typed is a terminal's id, on a number counted on from the highest; a
+ * whole number typed is the terminal's number, with no id. A number in two
+ * points is one terminal they share; an id in two is a terminal each. Given
+ * the device as it is, a terminal typed again by its id keeps its number.
  */
-export function parseQuickEntry(spec: string): { terminals: string[]; points: IoPoint[] } {
-  const clean = (list: string[]) => [...new Set(list.map((t) => t.trim()).filter(Boolean))];
+export function parseQuickEntry(spec: string, item?: Pick<PlantItem, "terminals" | "points" | "pins">): { terminals: string[]; points: IoPoint[]; pins: Record<string, PinInfo> } {
   const runs = spec.split("|").map((run) => {
     const i = run.indexOf(":");
-    return { name: i >= 0 ? run.slice(0, i).trim() : "", terms: clean((i >= 0 ? run.slice(i + 1) : run).split(/[,\s]+/)) };
+    return { name: i >= 0 ? run.slice(0, i).trim() : "", toks: (i >= 0 ? run.slice(i + 1) : run).split(/[,\s]+/).map((t) => t.trim()).filter(Boolean) };
   });
-  const count = new Map<string, number>();
-  for (const r of runs) for (const t of r.terms) count.set(t, (count.get(t) ?? 0) + 1);
+  // Which of the device's terminals a run typed again by id takes: the point's own, then any with that id.
+  const pointOf = item ? pointOfPin(item) : new Map<string, string>();
+  const claimed = new Set<string>();
+  const reuse = (point: string, id: string): string | undefined => {
+    const has = (t: string) => !claimed.has(t) && item?.pins?.[t]?.id === id;
+    const own = item?.terminals.find((t) => has(t) && pointOf.get(t) === point);
+    const any = own ?? item?.terminals.find((t) => has(t) && !pointOf.has(t));
+    if (any) claimed.add(any);
+    return any;
+  };
+  const keyed = runs.map((r) => ({ ...r, keys: r.toks.map((t): { key?: string; id?: string } => (isWholeNumber(t) || isPortKey(t) ? { key: t } : { id: t, key: reuse(r.name, t) })) }));
+  let next = Math.max(0, ...keyed.flatMap((r) => r.keys.map((k) => (k.key && isWholeNumber(k.key) ? Number(k.key) : 0)))) + 1;
   const terminals: string[] = [];
   const points: IoPoint[] = [];
-  for (const r of runs) {
-    const ids = r.terms.map((t) => ((count.get(t) ?? 0) > 1 && r.name ? `${r.name}.${t}` : t)).filter((id) => !terminals.includes(id));
-    terminals.push(...ids);
-    if (!r.name || !ids.length) continue;
+  const pins: Record<string, PinInfo> = {};
+  for (const r of keyed) {
+    const mine: string[] = [];
+    const idsOf: string[] = [];
+    for (const k of r.keys) {
+      const key = k.key ?? String(next++);
+      if (k.id) pins[key] = { ...item?.pins?.[key], id: k.id };
+      else if (item?.pins?.[key]) pins[key] = item.pins[key]!;
+      if (!terminals.includes(key)) terminals.push(key);
+      if (!mine.includes(key)) mine.push(key);
+      idsOf.push(k.id ?? key);
+    }
+    if (!r.name || !mine.length) continue;
     const p = points.find((x) => x.name === r.name);
-    if (p) p.pins.push(...ids);
-    else points.push({ name: r.name, form: "contact", pins: ids });
+    if (p) p.pins.push(...mine.filter((t) => !p.pins.includes(t)));
+    // Its form guessed from the ids (C, NO, NC is a contact; L, N, E a supply).
+    else points.push({ name: r.name, form: guessForm(r.name, idsOf), pins: mine });
   }
-  for (const p of points) p.form = guessForm(p.name, p.pins);
-  return { terminals, points };
+  return { terminals, points, pins };
 }
 
-/** The other way: a device's pins and points as one line. */
-export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points">): string {
+/** The other way: a device's terminals and points as one line, each by its id, else its number (v0.7 E4). */
+export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | "pins">): string {
   const pointOf = pointOfPin(item);
   const runs: { name: string; terms: string[] }[] = [];
   for (const t of item.terminals) {
     const name = pointOf.get(t) ?? "";
     const last = runs[runs.length - 1];
     // A port with no number (v0.6 E48) keeps its `~`, so the line gives it back.
-    const shown = t.startsWith("~") ? t : printedPin(t, name);
+    const shown = isPortKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
     if (last && last.name === name) last.terms.push(shown);
     else runs.push({ name, terms: [shown] });
   }
