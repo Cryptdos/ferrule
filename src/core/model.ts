@@ -764,11 +764,16 @@ export interface Cloud {
   rect: [number, number, number, number];
 }
 
+/** A revision's status as offered (v0.7 E31); any other text can be typed. */
+export const REVISION_STATUSES = ["For approval", "For construction", "As built"];
+
 export interface Revision {
   rev: string;
   date: string;
   drawnBy: string;
   description: string;
+  /** What the issue is for (v0.7 E31): free text, with *For approval*, *For construction* and *As built* offered. */
+  status: string;
   /** Clouds marking this revision's changes. Only the latest revision's clouds are drawn. */
   clouds: Cloud[];
 }
@@ -1003,7 +1008,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     distributions: [],
     pages: [newPage(1, "Sheet 1")],
     conductors: [],
-    revisions: [{ rev: "A", date: "", drawnBy: "", description: "First issue", clouds: [] }],
+    revisions: [{ rev: "A", date: "", drawnBy: "", description: "First issue", status: "", clouds: [] }],
     templates: [],
     expectations: [],
     assets: {},

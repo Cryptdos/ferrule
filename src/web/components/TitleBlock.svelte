@@ -6,6 +6,7 @@
   let { project, page }: { project: Project; page: Page } = $props();
 
   const tb = $derived(titleBlock(project, page));
+  const rv = $derived(tb.revisions);
 
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {
@@ -43,17 +44,36 @@
       >
     {/if}
   {/each}
-  {#each Array.from({ length: REVISION_ROWS + 1 }) as _, i (i)}
-    {@const y = tb.revisions.y + i * tb.revisions.rowH}
-    <line x1={tb.revisions.x} y1={y} x2={tb.w} y2={y} />
+  <!-- The latest revision's status, large along the top (v0.7 E31); none with no revisions. -->
+  <line x1={rv.x} y1={rv.statusH} x2={tb.w} y2={rv.statusH} />
+  <text class="label" x={rv.x + 0.8} y={1.8}>Status</text>
+  {#if rv.status}
+    {@const room = rv.w - 16}
+    <text
+      class="value status"
+      x={rv.x + 8 + room / 2}
+      y={rv.statusH - 1}
+      text-anchor="middle"
+      font-size={TEXT_MM.heading}
+      textLength={fit(rv.status, TEXT_MM.heading, room)}
+      lengthAdjust="spacingAndGlyphs">{rv.status}</text
+    >
+  {/if}
+  {#each Array.from({ length: REVISION_ROWS }) as _, i (i)}
+    {@const y = rv.statusH + (i + 1) * rv.rowH}
+    {#if i < REVISION_ROWS - 1}<line x1={rv.x} y1={y} x2={tb.w} y2={y} />{/if}
   {/each}
-  {#each tb.revisions.cols as col, i (col.label)}
-    {@const x = tb.revisions.x + tb.revisions.cols.slice(0, i).reduce((s, c) => s + c.w, 0)}
-    <line x1={x} y1="0" x2={x} y2={tb.h} />
-    <text class="label" x={x + 0.8} y={tb.revisions.rowH - 1.3}>{col.label}</text>
-    {#each tb.revisions.rows as row, r (r)}
-      <text class="rev" x={x + 1} y={tb.revisions.rowH * (r + 2) - 1.1 + (REVISION_ROWS - tb.revisions.rows.length) * tb.revisions.rowH}
-        >{row[i]}</text
+  {#each rv.cols as col, i (col.label)}
+    {@const x = rv.x + rv.cols.slice(0, i).reduce((s, c) => s + c.w, 0)}
+    <line x1={x} y1={i ? rv.statusH : 0} x2={x} y2={tb.h} />
+    {#each rv.rows as row, r (r)}
+      {@const v = row[i] ?? ""}
+      <text
+        class="rev"
+        x={x + 1}
+        y={rv.statusH + rv.rowH * (r + 1 + REVISION_ROWS - rv.rows.length) - 1.1}
+        textLength={fit(v, TEXT_MM.tag, col.w - 1.6)}
+        lengthAdjust="spacingAndGlyphs">{v}</text
       >
     {/each}
   {/each}

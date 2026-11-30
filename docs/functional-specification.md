@@ -192,7 +192,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 - **SH-12** The drawing area is 150 × 90 units. Parts snap to the grid.
 - **SH-13** All drawing text is osifont. Sizes on paper: title 5 mm, heading 3.5 mm, tags, labels and terminal, pin and wire numbers 2.5 mm, notes 2.5 mm, detail (cross-references, pin ids, colours, ratings, contact tables) 1.8 mm. Nothing prints smaller than 1.8 mm.
 - **SH-14** Line weights on paper: symbols and wires 0.25 mm; a power rail 0.35 mm on an extra-low-voltage supply (up to 50 V AC or 120 V DC, as BS 7671, worked out from the supply's voltage and system, DR-49) and 0.5 mm on a low-voltage one; the terminal block and plant outlines 0.5 mm; distribution blocks and the frame 0.7 mm.
-- **SH-15** The title block along the bottom shows the logo; *Project*, *Panel name* and the sheet's title; then three rows: *Sheet x of y*, job no. and checked by and date (three equal cells), drawing ref. and drawn by and date (two equal cells), and client (the whole width); and the latest four revisions with the newest at the bottom.
+- **SH-15** The title block along the bottom shows the logo; *Project*, *Panel name* and the sheet's title; then three rows: *Sheet x of y*, job no. and checked by and date (three equal cells), drawing ref. and drawn by and date (two equal cells), and client (the whole width); and the revisions: along their top a band with *Status* and the latest revision's status, large (none with no revisions); under it the latest four, newest at the bottom, each its issue, date, drawn by and its own status (v0.7 E31). Text too long for its cell is squeezed to fit.
 
 ### Moving about
 
@@ -571,7 +571,7 @@ Tag prefixes follow IEC 81346-2 as applied in `docs/designations.md`. Untagged p
 
 Text, boxes, pictures, sections and clouds that explain the drawing. In Annotate only annotations can be selected; the drawing is grey and can't be picked. Selecting, moving, nudging, duplicating, deleting, aligning and undo work as in Draft (DR-6 to DR-12).
 
-- **AN-1** The parts list: under *Drawing*, Section, Revision cloud, Text, Box, Arrow, Highlight, Call-out, Polygon, Picture; under *Tables*, Revision list, Controller map, Network diagram, Bill of materials, Symbol legend.
+- **AN-1** The parts list: under *Drawing*, Section, Revision cloud, Text, Box, Arrow, Highlight, Call-out, Polygon, Picture; under *Tables*, Revision list, Panel data, Controller map, Network diagram, Bill of materials, Symbol legend.
 - **AN-2** **Text** is Markdown, with buttons for the usual marks: `# Title` (5 mm), `## Heading` (3.5 mm), `### Small heading` (bold), bold, italic, struck, code, bullets, numbered lists, task lists, quotes, fenced code, tables (a `|---|` row under the first makes it the heading row), and `---` for a line across. Links print as their text. Body text is 2.5 mm.
 - **AN-3** Text aligns left, centre or right, and wraps at the width set (0: no wrapping).
 - **AN-4** Text can hold fields that fill themselves in: any project detail as `{project:title}`, `{project:panelName}`, `{project:client}`, `{project:jobNo}`, `{project:drawingNo}`…; `{sheets}` (the number of sheets); `{rev}` (the latest revision); and plant fields (a plant's tag or description).
@@ -584,12 +584,13 @@ Text, boxes, pictures, sections and clouds that explain the drawing. In Annotate
 - **AN-11** **Revision cloud**: drag round a change to cloud it for the latest revision. The triangle carries the revision letter; dragging the triangle moves the cloud, an edge resizes it. Only the latest revision's clouds are drawn.
 - **AN-12** **Picture**: placed like a part, then a file chosen in its properties; or pasted (`Ctrl+V`); or a PNG or JPEG dragged in from Explorer. Dragging the corner sizes it. Pictures are stored in the project, scaled to 2400 px at most; one over 25 MB is refused.
 - **AN-13** A Picture switched to *The project's logo* shows the logo set under Project….
-- **AN-14** **Revision list** fills itself from the project's revisions, with blank rows to spare (*Rows at least*).
+- **AN-14** **Revision list** fills itself from the project's revisions, with blank rows to spare (*Rows at least*): Rev, Date, Description, By and Status (v0.7 E31).
 - **AN-15** **Symbol legend** draws one of each kind of part used in the project with its name, in 1 to 4 columns, and keeps itself up to date. A part whose setting changes its symbol gets an entry for each kind in use, under its own name: contacts NO, NC and changeover; relay, contactor and timer coils (a timer by its function); motor, fan and pump; the earth and terminal types. A part that stretches (a block, rail, terminal strip line or cable screen) is drawn about 10 units long, and a symbol taller than a contact or wider than a four-pole isolator is drawn smaller to fit, its text at full size.
 - **AN-16** **Controller map**: the controller's modules in rail order, one box each with its tag, its bus address in a circle, maker, model, type and every sheet-column it's drawn at; spare slots dashed. It wraps onto more rows to fit its width and keeps up by itself.
 - **AN-17** **Network diagram**: Design's networks (DE-63), redrawn as they change; its width is set in its properties.
 - **AN-18** `R`, or *Read up the page* in its properties, turns a Text to read up the page, its first line on the left, to run beside a vertical wire; `R` again (*Level*) sets it level. It turns no other way.
 - **AN-19** A **Bill of materials** table (*Tables*) lists the rows of the bill of materials (SC-8), everything placed on the GA sheets: GA sheet, item, maker, part number, quantity, unit and tags, long text cut to its column. It keeps itself up to date as the other tables do, and its *Size* sets its text. Placed before anything is on a GA sheet, it says so.
+- **AN-20** A **Panel data** table (*Tables*, v0.7 E34) is a template of the assembly's ratings: *PANEL DATA* across its top, then a name and its value for each row ticked. Every row is there in its Properties with a tick and a box for its value, its example greyed in the box: Manufacturer; Type or identification number; Date of manufacture; Built to; Rated voltage (Un); Rated frequency; Rated operational voltage of circuits (Ue); Rated insulation voltage (Ui); Rated impulse withstand voltage (Uimp); Rated current of the assembly (InA); Rated short-time withstand current (Icw); Rated peak withstand current (Ipk); Rated conditional short-circuit current (Icc); Short-circuit protective device; Rated diversity factor (RDF); Earthing system; Degree of protection; Resistance to impact (IK); Form of internal separation; Pollution degree; Location; EMC environment; Enclosure; Weight. A new table has Manufacturer, Type, Built to, Un, frequency, Ue, InA, Icw, the protective device, degree of protection and enclosure ticked. An unticked row isn't drawn. Every value is typed by the designer: Ferrule fills none in and checks none. Its *Size* sets its text.
 
 ---
 
@@ -836,7 +837,7 @@ Design's findings appear only once a project uses Design.
 - **PR-4** There's no terminal strips setting: strips follow on (NU-12).
 - **PR-5** There's no *Wire colours by function*, under *Project…* or anywhere: a wire's colour is set on it, or taken from what it's connected to (DR-27).
 - **PR-6** **GA devices:** *Use the shared device library* (LA-39).
-- **PR-7** **Revisions:** Issue, Date, Drawn, Description; *Add revision*; remove. The latest four show in the title block, newest at the bottom.
+- **PR-7** **Revisions:** Issue, Date, Drawn, Description, Status (v0.7 E31: free text, with *For approval*, *For construction* and *As built* offered); *Add revision*; remove. The latest four show in the title block, newest at the bottom.
 - **PR-8** **Backups:** *A copy at most every* so many minutes (1 to 1440), *keeping the latest* so many (0 to 100; 0 takes none). A new project starts at every 30 minutes, the latest 3 kept; a project that exists keeps what it has. They're kept in the project, so a copy made by *Save as…* or *Duplicate…* has the same settings (ST-25).
 
 ---

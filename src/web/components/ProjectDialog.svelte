@@ -1,7 +1,7 @@
 <script lang="ts">
   import { addAsset, addRevision, deleteRevision, setLogo, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
-  import { BACKUP_LIMITS, dateText, type ProjectInfo, type Revision } from "../../core/model";
+  import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type ProjectInfo, type Revision } from "../../core/model";
   import { parseBackups } from "../../core/validate";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
@@ -36,6 +36,7 @@
     { key: "date", label: "Date", w: "7em" },
     { key: "drawnBy", label: "Drawn", w: "5em" },
     { key: "description", label: "Description", w: "auto" },
+    { key: "status", label: "Status", w: "10em" },
   ];
 </script>
 
@@ -161,6 +162,8 @@
             {#each revCols as c (c.key)}
               <td>
                 <input
+                  list={c.key === "status" ? "rev-statuses" : undefined}
+                  placeholder={c.key === "status" ? "For approval…" : undefined}
                   value={r[c.key]}
                   onchange={(e) => {
                     const v = e.currentTarget.value;
@@ -180,7 +183,8 @@
           editor.apply((p) => addRevision(p, { date: dateText(), drawnBy: p.project.drawnBy }))}
         >Add revision</button
       >
-      <span class="hint">The latest four show in the title block, newest at the bottom.</span>
+      <span class="hint">The latest four show in the title block, newest at the bottom; the latest's status is printed large above them.</span>
+      <datalist id="rev-statuses">{#each REVISION_STATUSES as s (s)}<option value={s}></option>{/each}</datalist>
     </div>
 </Modal>
 

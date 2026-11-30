@@ -342,13 +342,15 @@ export function notesLayout(md: string, size: number, width: number): { prims: P
 export const REV_COLUMNS = [
   { key: "rev", title: "REV", w: 3.5 },
   { key: "date", title: "DATE", w: 7 },
-  { key: "description", title: "DESCRIPTION", w: 32 },
+  { key: "description", title: "DESCRIPTION", w: 26 },
   { key: "drawnBy", title: "BY", w: 7 },
+  // What the issue is for (v0.7 E31).
+  { key: "status", title: "STATUS", w: 13 },
 ] as const;
 
 /** The project's revisions as table rows, oldest first. */
 export function revisionRows(project: Project): string[][] {
-  return project.revisions.map((r) => [r.rev, r.date, r.description, r.drawnBy]);
+  return project.revisions.map((r) => [r.rev, r.date, r.description, r.drawnBy, r.status]);
 }
 
 /** A revision list: heading row and one row per revision, with blank rows to make up `min` rows. */
@@ -357,7 +359,7 @@ export function revisionTable(rows: string[][], min: number, size: number): { pr
   const cols = REV_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
   const total = cols.reduce((a, c) => a + c.w, 0);
   const all = [...rows];
-  while (all.length < min) all.push(["", "", "", ""]);
+  while (all.length < min) all.push(REV_COLUMNS.map(() => ""));
   const prims: Prim[] = [];
   const n = all.length + 1;
   const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
@@ -376,6 +378,77 @@ export function revisionTable(rows: string[][], min: number, size: number): { pr
   prims.push(vline(0, 0, n * rowH, RULE));
   for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
   return { prims, w: total, h: n * rowH };
+}
+
+// ---------------------------------------------------------------------------
+// Panel data (v0.7 E34)
+
+/**
+ * The Panel data table's rows: the assembly's ratings as a rating plate and
+ * its documents give them, each with an example and whether a new table
+ * draws it. Listed from knowledge of IEC 61439-1 (6.1, 6.2), not from a copy.
+ * Ferrule fills in none of it and checks none of it.
+ */
+export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: boolean }[] = [
+  { key: "maker", name: "Manufacturer", example: "", on: true },
+  { key: "type", name: "Type or identification number", example: "", on: true },
+  { key: "date", name: "Date of manufacture", example: "", on: false },
+  { key: "builtTo", name: "Built to", example: "BS EN 61439-2", on: true },
+  { key: "un", name: "Rated voltage (Un)", example: "400 V 3PH+N", on: true },
+  { key: "freq", name: "Rated frequency", example: "50 Hz", on: true },
+  { key: "ue", name: "Rated operational voltage of circuits (Ue)", example: "230 V AC, 24 V AC, 24 V DC", on: true },
+  { key: "ui", name: "Rated insulation voltage (Ui)", example: "", on: false },
+  { key: "uimp", name: "Rated impulse withstand voltage (Uimp)", example: "", on: false },
+  { key: "ina", name: "Rated current of the assembly (InA)", example: "63 A", on: true },
+  { key: "icw", name: "Rated short-time withstand current (Icw)", example: "10 kA 1 s", on: true },
+  { key: "ipk", name: "Rated peak withstand current (Ipk)", example: "", on: false },
+  { key: "icc", name: "Rated conditional short-circuit current (Icc)", example: "", on: false },
+  { key: "scpd", name: "Short-circuit protective device", example: "63 A gG fuses upstream", on: true },
+  { key: "rdf", name: "Rated diversity factor (RDF)", example: "", on: false },
+  { key: "earthing", name: "Earthing system", example: "TN-S", on: false },
+  { key: "ip", name: "Degree of protection", example: "IP54", on: true },
+  { key: "ik", name: "Resistance to impact (IK)", example: "", on: false },
+  { key: "form", name: "Form of internal separation", example: "Form 1", on: false },
+  { key: "pollution", name: "Pollution degree", example: "", on: false },
+  { key: "location", name: "Location", example: "Indoor", on: false },
+  { key: "emc", name: "EMC environment", example: "A", on: false },
+  { key: "enclosure", name: "Enclosure", example: "800 × 1000 × 300, steel", on: true },
+  { key: "weight", name: "Weight", example: "", on: false },
+];
+
+/** A Panel data table's rows as set on it: each row's tick and value (`params.data`, JSON), the rows marked on ticked when it says nothing. */
+export function panelData(el: Element): { key: string; name: string; example: string; on: boolean; value: string }[] {
+  let set: Record<string, { on?: boolean; value?: string }> = {};
+  try {
+    const raw = JSON.parse(String(el.params.data ?? "{}")) as unknown;
+    if (raw && typeof raw === "object") set = raw as typeof set;
+  } catch {
+    /* none set */
+  }
+  return PANEL_DATA_ROWS.map((r) => {
+    const s = set[r.key] ?? {};
+    return { ...r, on: typeof s.on === "boolean" ? s.on : r.on, value: typeof s.value === "string" ? s.value : "" };
+  });
+}
+
+/** The Panel data table: a heading across, then a name and its value for each ticked row. */
+export function panelDataTable(rows: { name: string; value: string }[], size: number): { prims: Prim[]; w: number; h: number } {
+  const rowH = size * 1.8;
+  const pad = size * 0.5;
+  const nameW = Math.max(size * 12, ...rows.map((r) => textWidth(r.name, size))) + 2 * pad;
+  const valueW = Math.max(size * 16, ...rows.map((r) => textWidth(r.value, size))) + 2 * pad;
+  const w = nameW + valueW;
+  const n = rows.length + 1;
+  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
+  const prims: Prim[] = [txt(w / 2, mid(0), "PANEL DATA", size, true, "middle")];
+  rows.forEach((r, i) => {
+    prims.push(txt(pad, mid(i + 1), r.name, size));
+    if (r.value) prims.push(txt(nameW + pad, mid(i + 1), r.value, size));
+  });
+  prims.push(vline(0, 0, n * rowH, RULE), vline(w, 0, n * rowH, RULE));
+  if (rows.length) prims.push(vline(nameW, rowH, n * rowH));
+  for (let r = 0; r <= n; r++) prims.push(hline(0, w, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
+  return { prims, w, h: n * rowH };
 }
 
 // ---------------------------------------------------------------------------

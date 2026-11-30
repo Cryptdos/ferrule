@@ -27,6 +27,9 @@ export interface TitleBlock {
     x: number;
     y: number;
     w: number;
+    /** The band along its top with the latest revision's status (v0.7 E31), and the rows under it. */
+    statusH: number;
+    status: string;
     rowH: number;
     cols: { label: string; w: number }[];
     rows: string[][];
@@ -64,7 +67,10 @@ export function titleBlock(project: Project, page: Page): TitleBlock {
     { x: sx, y: 2 * third, w: sheetW, h: third, label: "Client", value: info.client },
   ];
 
-  const rows = project.revisions.slice(-REVISION_ROWS).map((r) => [r.rev, r.date, r.drawnBy]);
+  // Each row: issue, date, drawn and its own status (v0.7 E31). The latest's status is
+  // printed large in a band along the top, in place of a row of column labels.
+  const rows = project.revisions.slice(-REVISION_ROWS).map((r) => [r.rev, r.date, r.drawnBy, r.status]);
+  const statusH = 5;
   return {
     w,
     h,
@@ -74,11 +80,14 @@ export function titleBlock(project: Project, page: Page): TitleBlock {
       x: logoW + projW + sheetW,
       y: 0,
       w: revW,
-      rowH: h / (REVISION_ROWS + 1),
+      statusH,
+      status: project.revisions[project.revisions.length - 1]?.status ?? "",
+      rowH: (h - statusH) / REVISION_ROWS,
       cols: [
-        { label: "Issue", w: 12 },
-        { label: "Date", w: 22 },
-        { label: "Drawn", w: revW - 34 },
+        { label: "Issue", w: 7 },
+        { label: "Date", w: 15 },
+        { label: "Drawn", w: 10 },
+        { label: "Status", w: revW - 32 },
       ],
       rows,
     },

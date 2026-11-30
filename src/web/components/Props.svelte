@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { panelData } from "../../core/annotations";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
@@ -271,6 +272,26 @@
             onchange={(e) => setParam("labelWidth", Math.max(0, Math.min(150, Number(e.currentTarget.value) || 0)))}
           />
         </label>
+    {/if}
+    {#if one.symbol === "paneldata"}
+      <!-- Every row there with its name (v0.7 E34): tick it to draw it, type its value. Nothing is filled in or checked. -->
+      {@const rows = panelData(one)}
+      {@const setRow = (key: string, patch: { on?: boolean; value?: string }) => {
+        const all = Object.fromEntries(rows.map((r) => [r.key, { on: r.on, value: r.value }]));
+        all[key] = { ...all[key]!, ...patch };
+        setParam("data", JSON.stringify(all), patch.value !== undefined ? `pd:${one.id}:${key}` : undefined);
+      }}
+      <div class="section">Rows</div>
+      <div class="pdrows">
+        {#each rows as r (r.key)}
+          <label class="tick pdrow" title={r.name}>
+            <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
+            <span class="pdname">{r.name}</span>
+          </label>
+          <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
+        {/each}
+      </div>
+      <p class="hint">Every value is typed by you: Ferrule fills none in and checks none.</p>
     {/if}
     {#if one.symbol === "ctrlmap"}
       <label>
@@ -838,6 +859,26 @@
 </div>
 
 <style>
+  .pdrows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3px 6px;
+    align-items: center;
+  }
+  label.pdrow {
+    min-width: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .pdname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pdvalue {
+    min-width: 0;
+  }
   .joblabel {
     display: grid;
     grid-template-columns: 44px 1fr;
