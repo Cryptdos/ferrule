@@ -1,7 +1,12 @@
 /** v0.7 step 5: the project's records (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
 import { REVISION_STATUSES, newProject } from "./model";
-import { addElement, addRevision, updateRevision } from "./ops";
+import { addElement, addRevision, connect, setConductorCable, setConductorSize, updateDistribution, updateRevision } from "./ops";
+import { renumber } from "./renumber";
+import { legLabels, wireTexts } from "./wires";
+import { wireSize } from "./conductors";
+import { cableSchedule, namedCables, wireMarkers } from "./schedules";
+import { controlBusbars } from "./testing";
 import { titleBlock } from "./titleblock";
 import { PANEL_DATA_ROWS, panelData, revisionRows } from "./annotations";
 import { localGeometry, requireSymbol } from "./symbols";
@@ -85,5 +90,85 @@ describe("v0.7 step 5: E34, a Panel data table", () => {
     // A table's rows keep their order whatever's ticked.
     const order = drawn.filter((t) => PANEL_DATA_ROWS.some((r) => r.name === t));
     expect(order).toEqual(PANEL_DATA_ROWS.filter((r) => panelData(el).find((x) => x.key === r.key)!.on).map((r) => r.name));
+  });
+});
+
+describe("v0.7 step 5: E33, wire sizes", () => {
+  /** CCT and 0 V rails with a coil between them, on its own two wires. */
+  const circuit = () => {
+    const { p, pg } = sheet();
+    const { cct, ov } = controlBusbars(p, pg, 10, 80);
+    const k = addElement(p, pg, "coil", [40, 45]);
+    const a = connect(p, pg, [cct.id, "40"], [k.id, "A1"]);
+    const b = connect(p, pg, [k.id, "A2"], [ov.id, "40"]);
+    renumber(p);
+    const cond = (seg: { conductor: string }) => p.conductors.find((c) => c.id === seg.conductor)!;
+    return { p, pg, cct, ov, k, a, b, cond, page: p.pages[0]! };
+  };
+
+  test("a supply's conductor has a size; its wires have it without being told and print nothing", () => {
+    const { p, cct, a, cond, page } = circuit();
+    updateDistribution(p, cct.params.dist as string, { size: "1.0 mm²" });
+    expect(p.distributions.find((d) => d.id === cct.params.dist)!.size).toBe("1.0");
+    expect(wireSize(p, cond(a))).toEqual({ size: "1.0", printed: "" });
+    expect(legLabels(p, page).get(a.id)!.size).toBeUndefined();
+    // Its supply's size given as its own is no size of its own.
+    setConductorSize(p, a.conductor, "1.0");
+    expect(cond(a).size).toBeUndefined();
+  });
+
+  test("a wire given its own size prints it at the end of its label, after its colour, at the colour's size", () => {
+    const { p, cct, a, cond, page } = circuit();
+    updateDistribution(p, cct.params.dist as string, { size: "1.0", colour: "Bn" });
+    setConductorSize(p, a.conductor, "6.0");
+    expect(wireSize(p, cond(a))).toEqual({ size: "6.0", printed: "6.0" });
+    const label = legLabels(p, page).get(a.id)!;
+    expect(label.size).toBe("6.0");
+    const t = wireTexts([[0, 0], [0, 40]], label);
+    expect(t.map((x): (string | undefined)[] => [x.text, x.role, x.size])).toEqual([
+      [label.number, "number", "tag"],
+      ...(label.colour ? [[label.colour, "colour", "detail"]] : []),
+      ["6.0", "size", "detail"],
+    ]);
+    // Kept through Renumber and a file.
+    renumber(p);
+    expect(cond(a).size).toBe("6.0");
+    expect(parseProject(JSON.parse(JSON.stringify(p))).conductors.find((c) => c.id === a.conductor)!.size).toBe("6.0");
+  });
+
+  test("a wire on no supply has no size unless given one", () => {
+    const { p, pg } = sheet();
+    const k1 = addElement(p, pg, "coil", [40, 45]);
+    const s1 = addElement(p, pg, "pushbutton", [40, 25]);
+    const w = connect(p, pg, [s1.id, "14"], [k1.id, "A1"]);
+    renumber(p);
+    const c = p.conductors.find((x) => x.id === w.conductor)!;
+    expect(wireSize(p, c)).toEqual({ size: "", printed: "" });
+    setConductorSize(p, c.id, "0.75");
+    expect(wireSize(p, c)).toEqual({ size: "0.75", printed: "0.75" });
+  });
+
+  test("a Wire sizes table: each supply's conductor with its tag, name, colour and size, Signals and Earth typed, Unless marked on the wire", () => {
+    const { p, pg, cct } = circuit();
+    updateDistribution(p, cct.params.dist as string, { size: "1.0", colour: "Og" });
+    const el = addElement(p, pg, "wiresizes", [10, 10], { params: { signalsColour: "Pk", signalsSize: "0.75", earthColour: "GnYe", earthSize: "2.5" } });
+    expect([requireSymbol("wiresizes").name, requireSymbol("wiresizes").group]).toEqual(["Wire sizes", "Tables"]);
+    const drawn = texts(el, p);
+    const d = p.distributions.find((x) => x.id === cct.params.dist)!;
+    const supply = p.supplies.find((s) => s.id === d.supply)!;
+    expect(drawn).toEqual(expect.arrayContaining(["WIRE SIZES", "SUPPLY", "COLOUR", "SIZE", `${d.tag} ${supply.name} ${d.name}`, "Og", "1.0 mm²", "Signals", "Pk", "0.75 mm²", "Earth", "Gn/Ye", "2.5 mm²", "UNLESS MARKED ON THE WIRE"]));
+    // It keeps itself up to date.
+    updateDistribution(p, d.id, { size: "1.5" });
+    expect(texts(el, p)).toContain("1.5 mm²");
+  });
+
+  test("size is a column on the markers and cables schedules", () => {
+    const { p, cct, a } = circuit();
+    updateDistribution(p, cct.params.dist as string, { size: "1.0" });
+    expect(wireMarkers(p).filter((m) => m.wire === p.conductors.find((c) => c.id === a.conductor)!.number).every((m) => m.size === "1.0")).toBe(true);
+    expect(cableSchedule(p)).toEqual([]);
+    // A wire given a cable is listed with its size.
+    setConductorCable(p, a.conductor, "2-core screened");
+    expect(namedCables(p)[0]!.cores.map((k) => k.size)).toEqual(["1.0"]);
   });
 });

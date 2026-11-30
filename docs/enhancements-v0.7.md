@@ -280,7 +280,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `POINT_FORMS` (`model.ts`); roles through `pinWithRole` and `signalPins`; plant points in Simulate in `compile` (`sim.ts`). A terminal's two sides are joined through `bridged` and `poleMates` (`symbols.ts`): colour (`setWireColour`, `ops.ts`) and a supply's tag (`src/core/renumber.ts`) follow those, so a *Through* pair wants to join the same way.
 
-- [ ] **E33. Wire sizes.** *Missing. DR-23, SC-4, SC-5, SC-8. From point 30. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E33. Wire sizes.** *Built: PR 185.* *Missing. DR-23, SC-4, SC-5, SC-8. From point 30. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A wire has a number, a colour and a cable type and no conductor size. A panel can't be wired from a drawing that doesn't say what size each wire is.
 

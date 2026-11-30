@@ -883,13 +883,14 @@ export const TOOLS: Tool[] = [
   {
     name: "label_wire",
     description:
-      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
+      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), its own size where it differs from its supply's, the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
     inputSchema: obj(
       {
         project,
         wire: { type: "string", description: "Wire (segment) id from get_page" },
         number: { type: "string" },
         cable: { type: "string", description: "The cable the whole wire is in: Cat6, USB, 2-pair screened" },
+        size: { type: "string", description: "The whole wire's own size in mm² (e.g. 6.0), where it differs from its supply's: printed at the end of its label. Its supply's size or empty clears it" },
         colour: { type: "string" },
         connected: { type: "boolean", description: "Change the connected wires that had this wire's colour too" },
       },
@@ -901,10 +902,11 @@ export const TOOLS: Tool[] = [
         if (!seg) throw new ArgError(`No wire "${String(a.wire)}"`);
         if (typeof a.number === "string") op.setConductorNumber(p, seg.conductor, a.number, true);
         if (typeof a.cable === "string") op.setConductorCable(p, seg.conductor, a.cable);
+        if (typeof a.size === "string") op.setConductorSize(p, seg.conductor, a.size);
         const page = p.pages.find((pg) => pg.segments.includes(seg))!;
         const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour, { connected: a.connected === true }) : [];
         const c = p.conductors.find((x) => x.id === seg.conductor)!;
-        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), colour: seg.colour, recoloured: changed.length };
+        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), ...(c.size ? { size: c.size } : {}), colour: seg.colour, recoloured: changed.length };
       }),
   },
   {
@@ -1179,7 +1181,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_conductor",
     description:
-      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) or its core colour (the wires on its blocks and rails with no colour take it). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A return is never switched.",
+      "Change a supply's conductor: its name (printed beside its blocks and rails), its numerical tag (every wire on it carries it; 0 is fine for a 0 V) its core colour (the wires on its blocks and rails with no colour take it) or its size in mm² (the wires on it have it unless given their own). Its role is its supply's. Give the conductor's id, or its supply and name as 'Controls: CCT'. A switched line (E49) is a line fed from another of its supply's lines through a switch the drawing has (LT from CCT through a lamp test button): its own name, tag and colour, the supply's voltage and return, and what switches it read from the drawing. Add one with 'switchedFrom' (the line it's switched from, id or 'Supply: name') and a conductor that doesn't exist yet named 'Supply: name' (or no conductor, for a name made up); give 'switchedFrom' for an existing switched line to switch it from another line; 'delete' deletes a switched line (its blocks and rails go local). A return is never switched.",
     inputSchema: obj(
       {
         project,
@@ -1187,6 +1189,7 @@ export const TOOLS: Tool[] = [
         name: { type: "string" },
         tag: { type: "number" },
         colour: { type: "string" },
+        size: { type: "string", description: "Its conductor size in mm² (e.g. 1.0): every wire on it has it unless given its own. Empty clears it" },
         switchedFrom: { type: "string", description: "A switched line: the line it's switched from, id or 'Supply: name'" },
         delete: { type: "boolean", description: "Delete this switched line" },
       },
@@ -1212,6 +1215,7 @@ export const TOOLS: Tool[] = [
           ...(typeof a.name === "string" ? { name: a.name } : {}),
           ...(typeof a.tag === "number" ? { tag: a.tag } : {}),
           ...(typeof a.colour === "string" ? { colour: a.colour } : {}),
+          ...(typeof a.size === "string" ? { size: a.size } : {}),
         });
         return d;
       }),

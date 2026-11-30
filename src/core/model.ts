@@ -122,6 +122,12 @@ export interface Conductor {
   locked?: boolean;
   /** The cable it's in (v0.6 E48), free text: Cat6, USB, 2-pair screened. Printed beside its label; Schedules lists it. */
   cable?: string;
+  /**
+   * Its conductor size in mm², its own (v0.7 E33), as given ("6.0"): set
+   * only where it differs from its supply's, or on a wire on no supply. It
+   * prints at the end of its label. Ferrule works none out and checks none.
+   */
+  size?: string;
   terminals: TerminalRef[];
 }
 
@@ -764,6 +770,13 @@ export interface Cloud {
   rect: [number, number, number, number];
 }
 
+/** Conductor sizes offered (v0.7 E33), in mm²; any other can be typed. */
+export const WIRE_SIZES = ["0.5", "0.75", "1.0", "1.5", "2.5", "4.0", "6.0", "10", "16", "25", "35", "50"];
+/** A size as given, tidied: "1 mm²" → "1", "1,5" → "1.5"; empty for none. */
+export function cleanSize(v: string): string {
+  return v.replace(/mm²|mm2|mm/gi, "").replace(",", ".").trim();
+}
+
 /** A revision's status as offered (v0.7 E31); any other text can be typed. */
 export const REVISION_STATUSES = ["For approval", "For construction", "As built"];
 
@@ -864,6 +877,8 @@ export interface Distribution {
   name: string;
   /** Core colour code (Bn, Bu, Wh…), for the blocks and rails on it and the wires they colour. */
   colour?: string;
+  /** Its conductor size in mm² as given ("1.0", v0.7 E33): every wire on it has it unless given its own. */
+  size?: string;
   /**
    * Its numerical tag (v0.5 A23, design-wire-numbering §2): every wire on it
    * carries this number. Given from 1 in the order conductors are made; 0 is

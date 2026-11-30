@@ -11,7 +11,7 @@
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
-import { bomTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, type LegendEntry } from "./annotations";
+import { bomTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import { networkDiagram, type NetworkData } from "./networkdraw";
 import {
   type Dir,
@@ -1794,9 +1794,11 @@ const SYMBOLS: SymbolDef[] = [
       // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3):
       // above a horizontal end, left of a vertical one, reading left to right.
       const wl = t?.wireLabel;
-      if (wl && (wl.number || wl.colour || wl.cable)) {
+      if (wl && (wl.number || wl.colour || wl.size || wl.cable)) {
         const nw = wl.number ? textWidth(wl.number, TAG) : 0;
-        const cw = wl.colour ? textWidth(wl.colour, DETAIL) : 0;
+        // Its own size (v0.7 E33) goes with the colour, after it.
+        const colourSize = [wl.colour, wl.size].filter(Boolean).join(" ");
+        const cw = colourSize ? textWidth(colourSize, DETAIL) : 0;
         // The cable it's in (v0.6 E48), after the colour.
         const kw = wl.cable ? textWidth(wl.cable, DETAIL) : 0;
         const both = nw && cw ? 0.8 : 0;
@@ -1806,7 +1808,7 @@ const SYMBOLS: SymbolDef[] = [
         const y = across ? -w - 0.5 : rot === 0 ? h - 0.2 : -h + 0.2 + cap;
         const x0 = across ? (rot === 270 ? h / 2 : -h / 2) - total / 2 : -w - 0.5 - total;
         if (wl.number) texts.push(placed([x0, y], wl.number, TAG, "start", "note"));
-        if (wl.colour) texts.push(placed([x0 + nw + both, y], wl.colour, DETAIL, "start", "note"));
+        if (colourSize) texts.push(placed([x0 + nw + both, y], colourSize, DETAIL, "start", "note"));
         if (wl.cable) texts.push(placed([x0 + nw + both + cw + third, y], wl.cable, DETAIL, "start", "note"));
       }
       return {
@@ -1982,6 +1984,34 @@ const SYMBOLS: SymbolDef[] = [
     draw(el, t) {
       const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
       const r = revisionTable(t?.rows ?? [], num(el, "rows", 6, 1, 40), size);
+      return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
+    },
+  },
+  {
+    // Each supply's conductor's colour and size, and the typed signals and earth (v0.7 E33). It keeps itself up to date.
+    id: "wiresizes",
+    turnsText: true,
+    bench: "annotate",
+    name: "Wire sizes",
+    group: "Tables",
+    palette: true,
+    params: [
+      { key: "signalsColour", label: "Signals: colour", type: "text", default: "", placeholder: "e.g. Pk" },
+      { key: "signalsSize", label: "Signals: size (mm²)", type: "text", default: "", placeholder: "e.g. 0.75" },
+      { key: "earthColour", label: "Earth: colour", type: "text", default: "", placeholder: "e.g. GnYe" },
+      { key: "earthSize", label: "Earth: size (mm²)", type: "text", default: "", placeholder: "e.g. 2.5" },
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        default: "note",
+        options: TEXT_SIZE_OPTIONS,
+      },
+    ],
+    kind: () => null,
+    draw(el, t) {
+      const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
+      const r = wireSizesTable(t?.rows ?? [], size);
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },
@@ -2995,7 +3025,7 @@ export interface GeometryText {
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
-  wireLabel?: { number?: string; colour?: string; cable?: string };
+  wireLabel?: { number?: string; colour?: string; size?: string; cable?: string };
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */
