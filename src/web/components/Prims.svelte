@@ -22,7 +22,7 @@
         <!-- A highlight: a translucent marker band, multiplied so the drawing under it stays black. -->
         <polygon points={pts(p.pts)} class="tint" style:fill={p.tint} />
       {:else}
-        <polygon points={pts(p.pts)} class:filled={p.fill} />
+        <polygon points={pts(p.pts)} class:filled={p.fill} class:bg={p.bg} />
       {/if}
     {:else if p.t === "circle"}
       <circle cx={p.c[0]} cy={p.c[1]} r={p.r} class:filled={p.fill} />
@@ -64,6 +64,11 @@
   }
   .filled {
     fill: #000;
+  }
+  /* Paper-white and no outline (v0.7 E6): what's under it doesn't show. */
+  polygon.bg {
+    fill: var(--paper, #fff);
+    stroke: none;
   }
   polygon.tint {
     stroke: none;

@@ -22,6 +22,7 @@
     setConductorCable,
     updateElement,
     setViewSpan,
+    setViewMarkAt,
     setViewSide,
     setGroupSide,
     type ElementPatch,
@@ -393,6 +394,12 @@
       <!-- Its label block was dragged clear (v0.4.x T14). -->
       <div class="buttons">
         <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null })); }}>Label back to its place</button>
+      </div>
+    {/if}
+    {#if one.symbol === "plant-view" && typeof one.params.markAt === "number"}
+      <!-- Its mark slid round the outline by hand (v0.7 E6). -->
+      <div class="buttons">
+        <button onclick={() => { const id = one.id; editor.apply((p) => setViewMarkAt(p, editor.pageId, id, null)); }}>Mark back to its place</button>
       </div>
     {/if}
     {#if one.namesAt}

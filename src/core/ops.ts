@@ -1476,6 +1476,18 @@ export function setViewSpan(project: Project, pageId: string, id: string, span: 
 }
 
 /**
+ * Where a plant view's mark sits on its outline (v0.7 E6): `t` goes round it
+ * as `outlinePoint` takes it; null puts it back in the middle of the edge
+ * opposite the view's own side.
+ */
+export function setViewMarkAt(project: Project, pageId: string, id: string, t: number | null): void {
+  const el = getElement(getPage(project, pageId), id);
+  if (el.symbol !== "plant-view") throw new OpError("Only a plant view has a mark");
+  if (t === null) delete el.params.markAt;
+  else el.params.markAt = Math.round(Math.min(3.9999, Math.max(0, t)) * 1000) / 1000;
+}
+
+/**
  * Which side of a plant or module view its terminals are on (v0.4.x T15):
  * top, bottom, left or right; null back to its usual side (plant top, module
  * bottom). Its wires follow its pins.
