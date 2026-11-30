@@ -3,6 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { REVISION_STATUSES, newProject } from "./model";
 import { addElement, addRevision, connect, setConductorCable, setConductorSize, updateDistribution, updateRevision } from "./ops";
 import { renumber } from "./renumber";
+import { setNumberingLock } from "./locks";
+import { checkProject } from "./checks";
+import { addPlant, linkContact, moveElements, placePlantView, setConductorNumber, setConductorReleased, updateElement, updatePlant } from "./ops";
 import { legLabels, wireTexts } from "./wires";
 import { wireSize } from "./conductors";
 import { cableSchedule, namedCables, wireMarkers } from "./schedules";
@@ -170,5 +173,128 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     // A wire given a cable is listed with its size.
     setConductorCable(p, a.conductor, "2-core screened");
     expect(namedCables(p)[0]!.cores.map((k) => k.size)).toEqual(["1.0"]);
+  });
+});
+
+describe("v0.7 step 5: E27, Lock numbering", () => {
+  /** A coil, a contact, a terminal and a wire through it, numbered. */
+  const drawn = () => {
+    const { p, pg } = sheet();
+    const { cct, ov } = controlBusbars(p, pg, 10, 80);
+    const s1 = addElement(p, pg, "pushbutton", [30, 25]);
+    const k = addElement(p, pg, "coil", [30, 60]);
+    const x = addElement(p, pg, "terminal", [30, 45]);
+    const c = addElement(p, pg, "contact", [60, 40]);
+    linkContact(p, c.id, k.id);
+    connect(p, pg, [cct.id, "30"], [s1.id, "13"]);
+    const w = connect(p, pg, [s1.id, "14"], [x.id, "1"]);
+    connect(p, pg, [x.id, "2"], [k.id, "A1"]);
+    connect(p, pg, [k.id, "A2"], [ov.id, "30"]);
+    renumber(p);
+    const wire = () => p.conductors.find((cc) => cc.id === p.pages[0]!.segments.find((s) => s.id === w.id)!.conductor)!;
+    return { p, pg, s1, k, x, c, w, wire };
+  };
+
+  test("off in a new project; on, it notes the latest issue; every tag, terminal number and wire number is kept through Renumber", () => {
+    const { p, pg, s1, k, x, wire } = drawn();
+    expect(p.numberingLock).toBeUndefined();
+    addRevision(p, {});
+    setNumberingLock(p, true);
+    expect(p.numberingLock).toEqual({ at: "B" });
+    const before = { s1: s1.tag, k: k.tag, x: x.tag, w: wire().number };
+    // Everything moves to another column: by position each would be renumbered.
+    moveElements(p, pg, [s1.id, k.id, x.id], [10, 0]);
+    renumber(p);
+    expect({ s1: s1.tag, k: k.tag, x: x.tag, w: wire().number }).toEqual(before);
+    // Off again: numbered by where they are.
+    setNumberingLock(p, false);
+    renumber(p);
+    expect(s1.tag).not.toBe(before.s1);
+  });
+
+  test("it sits over the per-item locks and changes none: turned off, one locked by hand is still locked", () => {
+    const { p, pg, s1, k } = drawn();
+    updateElement(p, pg, s1.id, { params: { locked: true } });
+    setNumberingLock(p, true);
+    setNumberingLock(p, false);
+    expect(s1.params.locked).toBe(true);
+    moveElements(p, pg, [s1.id, k.id], [10, 0]);
+    const was = s1.tag;
+    renumber(p);
+    expect(s1.tag).toBe(was);
+  });
+
+  test("released in its Properties it can be renumbered; the release is kept until the lock goes off", () => {
+    const { p, pg, s1, wire } = drawn();
+    setNumberingLock(p, true);
+    updateElement(p, pg, s1.id, { params: { released: true } });
+    setConductorReleased(p, wire().id, true);
+    expect(wire().released).toBe(true);
+    const was = s1.tag;
+    moveElements(p, pg, [s1.id], [10, 0]);
+    renumber(p);
+    expect(s1.tag).not.toBe(was);
+    expect(s1.params.released).toBe(true);
+    setNumberingLock(p, false);
+    expect(s1.params.released).toBeUndefined();
+    expect(wire().released).toBeUndefined();
+    // With the lock off there's nothing to release.
+    setConductorReleased(p, wire().id, true);
+    expect(wire().released).toBeUndefined();
+  });
+
+  test("added while it's on: numbered by position, never taking a number a kept item holds (the next free letter)", () => {
+    const { p, pg, s1 } = drawn();
+    setNumberingLock(p, true);
+    // s1 is moved away from its column; a new button put where it was would take its tag.
+    const col = s1.pos[0];
+    moveElements(p, pg, [s1.id], [20, 0]);
+    const s2 = addElement(p, pg, "pushbutton", [col, 25]);
+    renumber(p);
+    // The next free letter, as two parts at one place have always been told apart (A first).
+    expect(s2.tag).toBe(`${s1.tag}A`);
+  });
+
+  test("plant: a tag Renumber gave it is kept; released, it follows its view", () => {
+    const { p, pg } = sheet();
+    const fan = addPlant(p, "", "Supply fan", ["1", "2"], { prefix: "G" });
+    const v = placePlantView(p, pg, fan.id, [20, 30]);
+    renumber(p);
+    const was = fan.tag;
+    setNumberingLock(p, true);
+    moveElements(p, pg, [v.id], [30, 0]);
+    renumber(p);
+    expect(fan.tag).toBe(was);
+    updatePlant(p, fan.id, { released: true });
+    renumber(p);
+    expect(fan.tag).not.toBe(was);
+  });
+
+  test("Check says where the locks stand, as info", () => {
+    const { p, pg, s1, k, wire } = drawn();
+    const info = () => checkProject(p).filter((f) => f.level === "info").map((f) => f.message);
+    // Off: the ones locked by hand, with Show stepping through them.
+    updateElement(p, pg, s1.id, { params: { locked: true } });
+    setConductorNumber(p, wire().id, wire().number, true);
+    expect(info()).toContain("2 items have a fixed tag or a locked number");
+    expect(checkProject(p).find((f) => /fixed tag/.test(f.message))!.step).toBe(true);
+    // On: that it is, what's released and what's added since.
+    addRevision(p, {});
+    addRevision(p, {});
+    setNumberingLock(p, true);
+    updateElement(p, pg, k.id, { params: { released: true } });
+    addElement(p, pg, "lamp", [100, 60]);
+    expect(info()).toEqual(expect.arrayContaining(["Numbering is locked (at issue C)", "1 item is released", "1 item added since isn't numbered yet: press Renumber"]));
+    expect(info().some((m) => /fixed tag/.test(m))).toBe(false);
+    // Either way: a kept tag that no longer says where its part is.
+    const tag = s1.tag;
+    moveElements(p, pg, [s1.id], [20, 0]);
+    expect(info().find((m) => m.startsWith("1 kept tag no longer says where its part is"))).toContain(`${tag} (now at 1-`);
+  });
+
+  test("it's kept in the file", () => {
+    const { p } = drawn();
+    setNumberingLock(p, true);
+    expect(parseProject(JSON.parse(JSON.stringify(p))).numberingLock).toEqual({ at: "A" });
   });
 });

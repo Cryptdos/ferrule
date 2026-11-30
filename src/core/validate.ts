@@ -88,6 +88,7 @@ export function parseProject(input: unknown): Project {
     titleBlock: strOr(input.titleBlock, "default-a4"),
     assets: {},
     backups: parseBackups(input.backups),
+    ...(isObj(input.numberingLock) ? { numberingLock: { at: strOr(input.numberingLock.at) } } : {}),
     plant: parsePlant(input.plant),
     ...parseSupplies(input.supplies, input.distributions),
     pages: [],
@@ -296,6 +297,7 @@ export function parsePlant(v: unknown): Project["plant"] {
       tag: strOr(pl.tag),
       prefix: strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
+      ...(pl.released === true ? { released: true } : {}),
       ...(pl.powerByOthers === true ? { powerByOthers: true } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
@@ -680,6 +682,7 @@ function parseConductors(v: unknown): Project["conductors"] {
       id: c.id as string,
       number: strOr(c.number),
       ...(c.locked === true ? { locked: true } : {}),
+      ...(c.released === true ? { released: true } : {}),
       ...(text(c.cable) ? { cable: text(c.cable) } : {}),
       ...(text(c.size) ? { size: cleanSize(text(c.size)) } : {}),
       terminals: arr(c.terminals).filter(

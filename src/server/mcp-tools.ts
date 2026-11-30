@@ -21,6 +21,7 @@ import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMappin
 import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
 import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
+import { setNumberingLock } from "../core/locks";
 import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
 import { addModuleFromDevice, placeModulesOnGa, saveModuleDevice, addController, addModule, addSpareSlot, deleteController, generateModule, moveSlot, removeSlot, updateController, updateModule } from "../core/controllers";
 import { MODULE_TYPES, modulesOf, controllerById, controllerTag, defaultPattern, moduleTypeName, pointLabel, slotAddress, viewsOf, type ModulePattern } from "../core/modules";
@@ -344,18 +345,20 @@ export const TOOLS: Tool[] = [
   {
     name: "update_project_info",
     description:
-      "Set title block fields: title, panelName, client, jobNo, drawingNo, drawnBy, drawnDate, checkedBy, checkedDate.",
+      "Set title block fields: title, panelName, client, jobNo, drawingNo, drawnBy, drawnDate, checkedBy, checkedDate. lockNumbering turns Lock numbering on (every tag, terminal number and wire number that exists is kept through Renumber; noted at the latest revision's issue) or off (each item as it was, releases cleared).",
     inputSchema: obj(
       {
         project,
         fields: { type: "object", additionalProperties: { type: "string" } },
+        lockNumbering: { type: "boolean" },
       },
       ["project"],
     ),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
         if (a.fields && typeof a.fields === "object") op.updateProjectInfo(p, a.fields as Record<string, string>);
-        return projectInfo(p).details;
+        if (typeof a.lockNumbering === "boolean") setNumberingLock(p, a.lockNumbering);
+        return { ...projectInfo(p).details, ...(p.numberingLock ? { numberingLockedAt: p.numberingLock.at || "(no issue)" } : {}) };
       }),
   },
   {

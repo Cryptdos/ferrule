@@ -22,6 +22,8 @@
     ["warning", "Warnings"],
     ["info", "Info"],
   ] as const;
+  /** Where each stepping finding's Show has got to (v0.7 E27). */
+  let steps: Record<string, number> = $state({});
 </script>
 
 <Modal title="Checks" {onclose} wide>
@@ -67,6 +69,17 @@
               editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
               onclose();
             }}>Show</button
+          >
+        {:else if f.ids.length && f.step}
+          <!-- Steps through what it's about, one at a time, the window staying open (v0.7 E27). -->
+          {@const at = (steps[f.message] ?? -1) + 1}
+          <button
+            onclick={() => {
+              const i = at % f.ids.length;
+              steps[f.message] = i;
+              editor.goTo(f.ids[i]!, { workbench: true });
+              editor.selection = [f.ids[i]!].filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
+            }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
           >
         {:else if f.ids.length}
           <button

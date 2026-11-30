@@ -22,6 +22,7 @@
     setConductorNumber,
     setConductorCable,
     setConductorSize,
+    setConductorReleased,
     updateElement,
     setViewSpan,
     setViewMarkAt,
@@ -139,6 +140,13 @@
         <input type="checkbox" checked={one.params.locked === true} onchange={(e) => setParam("locked", e.currentTarget.checked)} />
         Tag fixed (Renumber keeps it as it is)
       </label>
+      <!-- Over the per-item lock (v0.7 E27): while the project's numbering is locked, a part can be let go. -->
+      {#if editor.project.numberingLock && one.tag && one.params.locked !== true}
+        <label class="check" title="Kept on it until Lock numbering is turned off">
+          <input type="checkbox" checked={one.params.released === true} onchange={(e) => setParam("released", e.currentTarget.checked)} />
+          Released from Lock numbering (Renumber can change it)
+        </label>
+      {/if}
     {/if}
     {#if isMaster(one)}
       {@const slaves = slavesOf(editor.project, one)}
@@ -654,6 +662,20 @@
         />
         Lock number (Renumber keeps it)
       </label>
+      {#if editor.project.numberingLock && cond.number && !cond.locked}
+        <label class="check" title="Kept on it until Lock numbering is turned off">
+          <input
+            type="checkbox"
+            checked={cond.released === true}
+            onchange={(e) => {
+              const v = e.currentTarget.checked;
+              const id = cond.id;
+              editor.apply((p) => setConductorReleased(p, id, v));
+            }}
+          />
+          Released from Lock numbering (Renumber can change it)
+        </label>
+      {/if}
       <!-- The whole wire's (v0.6 E48): printed beside its label, and listed in Schedules as a cable. -->
       <label>
         Cable

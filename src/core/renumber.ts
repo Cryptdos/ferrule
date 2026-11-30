@@ -22,6 +22,7 @@
  */
 import { fitBlock } from "./blocks";
 import { refreshConductors, supplyOf } from "./conductors";
+import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
 import type { Conductor, Element, Page, Project } from "./model";
 import { assignAddresses, collisionSuffix, type Placed } from "./numbering";
@@ -57,7 +58,6 @@ export interface RenumberResult {
   plant: number;
 }
 
-const isLocked = (el: Element) => el.params.locked === true;
 
 interface Item {
   id: string;
@@ -117,7 +117,7 @@ export function stripsFollowOn(project: Project): void {
       strip = String(el.params.strip ?? "X1").trim() || "X1";
       continue;
     }
-    if (isLocked(el)) continue;
+    if (keepsTag(project, el)) continue;
     el.params.strip = strip;
   }
 }
@@ -147,11 +147,11 @@ export function renumber(project: Project): RenumberResult {
       };
       if (el.symbol === "terminal") {
         it.group = String(el.params.strip ?? "X1");
-        if (isLocked(el) && el.tag) takenTerms.add(`${it.group}:${el.tag}`);
+        if (keepsTag(project, el)) takenTerms.add(`${it.group}:${el.tag}`);
         else termItems.push(it);
       } else {
         it.group = tagPrefix(el, project);
-        if (isLocked(el) && el.tag) takenTags.add(el.tag);
+        if (keepsTag(project, el)) takenTags.add(el.tag);
         else tagItems.push(it);
       }
     }
@@ -188,7 +188,7 @@ export function renumber(project: Project): RenumberResult {
   }
   const plantItems: Item[] = [];
   for (const item of project.plant) {
-    if (item.locked && item.tag) {
+    if (keepsPlantTag(project, item)) {
       takenTags.add(item.tag);
       continue;
     }
@@ -227,9 +227,22 @@ export function renumber(project: Project): RenumberResult {
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (!isMaster(el)) continue;
-      slavesOf(project, el)
-        .filter((s) => s.el.symbol !== "isolator")
-        .forEach((s, i) => (s.el.params.pole = Math.min(9, i + 1)));
+      const slaves = slavesOf(project, el).filter((s) => s.el.symbol !== "isolator");
+      // Under *Lock numbering* (v0.7 E27) a contact keeps the pole it has, as its terminal
+      // numbers print from it; one added since takes the lowest pole free.
+      const kept = (x: Element) => numberingLocked(project) && x.params.released !== true && typeof x.params.pole === "number";
+      if (!slaves.some((x) => kept(x.el))) {
+        slaves.forEach((x, i) => (x.el.params.pole = Math.min(9, i + 1)));
+        continue;
+      }
+      const used = new Set(slaves.filter((x) => kept(x.el)).map((x) => x.el.params.pole as number));
+      for (const x of slaves) {
+        if (kept(x.el)) continue;
+        let n = 1;
+        while (used.has(n) && n < 9) n++;
+        used.add(n);
+        x.el.params.pole = n;
+      }
     }
   }
 
@@ -240,11 +253,11 @@ export function renumber(project: Project): RenumberResult {
 
   const condItems: Item[] = [];
   const takenWires = new Set<string>();
-  for (const c of project.conductors) if (c.locked && c.number) takenWires.add(c.number);
+  for (const c of project.conductors) if (keepsNumber(project, c)) takenWires.add(c.number);
   // 1. A wire on a supply carries the supply's number (v0.5 A23), terminal or not.
   const fromTerminal = new Set<string>();
   for (const c of project.conductors) {
-    if (c.locked && c.number) continue;
+    if (keepsNumber(project, c)) continue;
     const d = supplyOf(project, c);
     if (!d) continue;
     c.number = String(d.tag);
@@ -253,7 +266,7 @@ export function renumber(project: Project): RenumberResult {
   }
   // 2. A wire on a terminal takes the terminal's number: the two always agree (v0.3 §2).
   for (const c of project.conductors) {
-    if ((c.locked && c.number) || fromTerminal.has(c.id)) continue;
+    if (keepsNumber(project, c) || fromTerminal.has(c.id)) continue;
     const t = numberingTerminal(project, c);
     if (!t) continue;
     c.number = t.el.tag;
@@ -262,7 +275,7 @@ export function renumber(project: Project): RenumberResult {
     result.wires++;
   }
   for (const c of project.conductors) {
-    if ((c.locked && c.number) || fromTerminal.has(c.id)) continue;
+    if (keepsNumber(project, c) || fromTerminal.has(c.id)) continue;
     // 3. Otherwise by where it starts (a wire off a block or rail on no supply, too).
     let start: { page: number; at: Vec } | null = null;
     for (const [id, term] of c.terminals) {
