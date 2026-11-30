@@ -10,7 +10,7 @@ import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
 import { AREA_UNITS, textUnits, type Rotation, type Vec, clampToArea, rotate, snapVec } from "./geometry";
-import { refreshConductors } from "./conductors";
+import { refreshConductors, supplyOf } from "./conductors";
 import {
   type Distribution,
   type Supply,
@@ -42,6 +42,7 @@ import {
   type Segment,
   type TerminalRef,
   clone,
+  cleanSize,
   newId,
   plantLabel,
 } from "./model";
@@ -908,6 +909,18 @@ export function setConductorCable(project: Project, conductorId: string, cable: 
   const v = cable.trim();
   if (v) c.cable = v;
   else delete c.cable;
+}
+
+/**
+ * A wire's own size (v0.7 E33), in mm² as given. The same as its supply's, or
+ * empty, clears it: a wire at its supply's size holds none and prints none.
+ */
+export function setConductorSize(project: Project, conductorId: string, size: string): void {
+  const c = project.conductors.find((x) => x.id === conductorId);
+  if (!c) throw new OpError(`No conductor "${conductorId}"`);
+  const v = cleanSize(size);
+  if (v && v !== (supplyOf(project, c)?.size ?? "")) c.size = v;
+  else delete c.size;
 }
 
 /**
@@ -2701,7 +2714,7 @@ export function deleteSupply(project: Project, id: string): void {
 }
 
 /** A conductor's name, tag or colour; its role is its supply's. */
-export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string }): Distribution {
+export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string; size?: string }): Distribution {
   const d = project.distributions.find((x) => x.id === id);
   if (!d) throw new OpError(`No conductor "${id}"`);
   if (patch.name !== undefined) {
@@ -2711,6 +2724,12 @@ export function updateDistribution(project: Project, id: string, patch: { name?:
     d.name = name;
   }
   if (patch.tag !== undefined) d.tag = supplyTag(patch.tag);
+  // Its size (v0.7 E33): every wire on it has it, unless given its own.
+  if (patch.size !== undefined) {
+    const v = cleanSize(patch.size);
+    if (v) d.size = v;
+    else delete d.size;
+  }
   if (patch.colour !== undefined) {
     const was = d.colour ?? "";
     if (patch.colour.trim()) d.colour = colourCode(patch.colour);

@@ -61,7 +61,7 @@
         onclick={() =>
           grouped
             ? download(`${base} markers grouped.csv`, toCsv(groups, [["text", "Marker"], ["count", "Count"], ["what", "What"]]))
-            : download(`${base} markers.csv`, toCsv(markers, [["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["where", "Sheet-col"]]))}>Download CSV</button
+            : download(`${base} markers.csv`, toCsv(markers, [["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]))}>Download CSV</button
       >
     {:else if tab === "points"}
       <button onclick={() => download(`${base} points schedule.csv`, toCsv(points, POINTS_COLS))}>Download CSV</button>
@@ -111,9 +111,9 @@
           {#each groups as g, i (i)}<tr><td>{g.text}</td><td>{g.count}</td><td>{g.what}</td></tr>{/each}
         </tbody>
       {:else}
-        <thead><tr><th>Marker</th><th>What</th><th>Wire</th><th>Colour</th><th>Sheet-col</th></tr></thead>
+        <thead><tr><th>Marker</th><th>What</th><th>Wire</th><th>Colour</th><th>Size (mm²)</th><th>Sheet-col</th></tr></thead>
         <tbody>
-          {#each markers as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.where}</td></tr>{/each}
+          {#each markers as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
         </tbody>
       {/if}
     </table>
@@ -169,9 +169,9 @@
           <tr class="cable"><td>{c.plant}</td><td>{c.description}</td><td>{c.cable}</td><td>{c.cores.length}</td></tr>
           <tr class="sub"><td></td><td colspan="3">
             <table>
-              <thead><tr><th>Core</th><th>Plant terminal</th><th>Panel end</th><th>Wire</th></tr></thead>
+              <thead><tr><th>Core</th><th>Plant terminal</th><th>Panel end</th><th>Wire</th><th>Size (mm²)</th></tr></thead>
               <tbody>
-                {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.plantTerminal}</td><td>{k.panelEnd}</td><td>{k.wire}</td></tr>{/each}
+                {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.plantTerminal}</td><td>{k.panelEnd}</td><td>{k.wire}</td><td>{k.size}</td></tr>{/each}
               </tbody>
             </table>
           </td></tr>
@@ -194,9 +194,9 @@
             <tr class="cable"><td>{c.cable}</td><td>{c.where}</td><td>{c.cores.length}</td></tr>
             <tr class="sub"><td colspan="3">
               <table>
-                <thead><tr><th>Core</th><th>From</th><th>To</th><th>Wire</th></tr></thead>
+                <thead><tr><th>Core</th><th>From</th><th>To</th><th>Wire</th><th>Size (mm²)</th></tr></thead>
                 <tbody>
-                  {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.from}</td><td>{k.to}</td><td>{k.wire}</td></tr>{/each}
+                  {#each c.cores as k, j (j)}<tr><td>{k.core}</td><td>{k.from}</td><td>{k.to}</td><td>{k.wire}</td><td>{k.size}</td></tr>{/each}
                 </tbody>
               </table>
             </td></tr>

@@ -15,7 +15,7 @@ import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar } from "./symbols";
 import { blockWays, earthConductors, isFieldWire, routeOf } from "./wires";
-import { supplyOf } from "./conductors";
+import { supplyOf, wireSize } from "./conductors";
 import { conductorBand } from "./supplies";
 
 export interface TerminalRow {
@@ -33,6 +33,8 @@ export interface CableCore {
   plantTerminal: string;
   panelEnd: string;
   wire: string;
+  /** Its wire's size in mm² (v0.7 E33), its own or its supply's; empty with none. */
+  size: string;
 }
 
 /** A field cable (v0.6 E43): one per band a field device's cores are in, with its cores. */
@@ -54,6 +56,7 @@ export interface CableCsvRow {
   plantTerminal: string;
   panelEnd: string;
   wire: string;
+  size: string;
 }
 
 export const CABLE_COLS: [keyof CableCsvRow, string][] = [
@@ -65,10 +68,16 @@ export const CABLE_COLS: [keyof CableCsvRow, string][] = [
   ["plantTerminal", "Plant terminal"],
   ["panelEnd", "Panel end"],
   ["wire", "Wire"],
+  ["size", "Size (mm²)"],
 ];
 
 export const cableCsvRows = (cables: FieldCable[]): CableCsvRow[] =>
   cables.flatMap((c) => c.cores.map((k) => ({ plant: c.plant, description: c.description, cable: c.cable, cores: c.cores.length, ...k })));
+
+/** The sizes of a core's wires (v0.7 E33): each its own or its supply's, once each. */
+function sizesOf(project: Project, conductors: string[]): string {
+  return [...new Set(conductors.map((id) => project.conductors.find((x) => x.id === id)).flatMap((c) => (c ? [wireSize(project, c).size] : [])).filter(Boolean))].join(", ");
+}
 
 function endName(project: Project, el: Element | undefined, term: string): string {
   if (!el) return "?";
@@ -172,6 +181,7 @@ export function cableSchedule(project: Project): FieldCable[] {
         plantTerminal: terminalLabel(item, pin),
         panelEnd: [...new Set((strip.length ? strip : ends).map((x) => x.name))].join(", "),
         wire: [...new Set(conds.map((c) => project.conductors.find((x) => x.id === c)?.number ?? "").filter(Boolean))].join(", "),
+        size: sizesOf(project, conds),
       };
     };
     // A set of cores, split by band (E29): low voltage, then extra-low; earth with the low-voltage one, or the only one.
@@ -200,7 +210,7 @@ const tagOf = (p: PlantItem) => plantLabel(p);
 export interface NamedCable {
   cable: string;
   where: string;
-  cores: { core: string; from: string; to: string; wire: string }[];
+  cores: { core: string; from: string; to: string; wire: string; size: string }[];
 }
 
 /** A named cable's rows for a CSV: one a core. */
@@ -212,6 +222,7 @@ export interface NamedCableCsvRow {
   from: string;
   to: string;
   wire: string;
+  size: string;
 }
 
 export const NAMED_CABLE_COLS: [keyof NamedCableCsvRow, string][] = [
@@ -222,6 +233,7 @@ export const NAMED_CABLE_COLS: [keyof NamedCableCsvRow, string][] = [
   ["from", "From"],
   ["to", "To"],
   ["wire", "Wire"],
+  ["size", "Size (mm²)"],
 ];
 
 export const namedCableCsvRows = (cables: NamedCable[]): NamedCableCsvRow[] => cables.flatMap((c) => c.cores.map((k) => ({ cable: c.cable, where: c.where, cores: c.cores.length, ...k })));
@@ -238,7 +250,7 @@ export function namedCables(project: Project): NamedCable[] {
   const coreOf = (conductor: string, n: number) => {
     const c = project.conductors.find((x) => x.id === conductor);
     const ends = [...new Set(conductorEnds(project, els, none, conductor).map((x) => x.name))];
-    return { core: String(n), from: ends[0] ?? "", to: ends.slice(1).join(", "), wire: c?.number ?? "" };
+    return { core: String(n), from: ends[0] ?? "", to: ends.slice(1).join(", "), wire: c?.number ?? "", size: sizesOf(project, [conductor]) };
   };
   const out: NamedCable[] = [];
   for (const c of project.conductors) {
@@ -296,6 +308,8 @@ export interface MarkerRow {
   where: string;
   /** The core's colour at that end, as printed (Bu/Wh, v0.6 E47); empty with none. */
   colour: string;
+  /** Its wire's size in mm² (v0.7 E33), its own or its supply's; empty with none. */
+  size: string;
 }
 
 /**
@@ -335,10 +349,11 @@ export function wireMarkers(project: Project): MarkerRow[] {
       // Which end of a field core is in the field: a device out there, not the terminal.
       const fieldEnd = field ? (ends.find((e) => real(e) && e.el!.zone === "external" && e.el!.symbol !== "terminal") ?? ends.find((e) => real(e) && e.el!.symbol !== "terminal")) : undefined;
       const colour = colourText(seg.colour);
+      const size = cond ? wireSize(project, cond).size : "";
       for (const e of ends) {
         if (!real(e)) continue;
         const what = !field ? "wire" : e === fieldEnd ? "core, field end" : "core, panel end";
-        rows.push({ text, what, wire: own, where: address(page, e.el!.pos), colour });
+        rows.push({ text, what, wire: own, where: address(page, e.el!.pos), colour, size });
       }
     }
   }

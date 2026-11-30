@@ -21,6 +21,7 @@
     rotateElements,
     setConductorNumber,
     setConductorCable,
+    setConductorSize,
     updateElement,
     setViewSpan,
     setViewMarkAt,
@@ -41,7 +42,8 @@
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
-  import { voltageBand, type ParamValue } from "../../core/model";
+  import { WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
+  import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
@@ -665,6 +667,24 @@
           }}
         />
       </label>
+      <!-- The whole wire's (v0.7 E33): its supply's unless given its own, which prints at the end of its label. -->
+      {@const sz = wireSize(editor.project, cond)}
+      {@const fromSupply = supplyOf(editor.project, cond)?.size ?? ""}
+      <label title="Set only where it differs from its supply's: it then prints at the end of its label">
+        Size (mm²)
+        <input
+          list="wire-sizes-props"
+          value={cond.size ?? ""}
+          placeholder={fromSupply ? `${fromSupply}, its supply's` : "None: on no supply"}
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            const id = cond.id;
+            editor.apply((p) => setConductorSize(p, id, v));
+          }}
+        />
+        <datalist id="wire-sizes-props">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
+      </label>
+      {#if sz.printed}<p class="hint">Its own size: printed after its colour.</p>{/if}
       <!-- Held by this leg (v0.6 E4); connected wires with none take it. -->
       <label>
         Core colour

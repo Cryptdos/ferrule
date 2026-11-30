@@ -119,6 +119,7 @@ export function refreshConductors(project: Project): void {
       number: best?.number ?? "",
       ...(best?.locked ? { locked: true } : {}),
       ...(best?.cable ? { cable: best.cable } : {}),
+      ...(best?.size ? { size: best.size } : {}),
       terminals: group.map(unkey),
     };
     used.add(conductor.id);
@@ -151,6 +152,17 @@ export function supplyOf(project: Project, c: Conductor): Distribution | undefin
     }
   }
   return undefined;
+}
+
+/**
+ * A wire's size (v0.7 E33): its own, else its supply's conductor's; none on no
+ * supply unless given one. `printed` is what its label adds: its own size
+ * where it differs from its supply's.
+ */
+export function wireSize(project: Project, c: Conductor): { size: string; printed: string } {
+  const supply = supplyOf(project, c)?.size ?? "";
+  const own = c.size ?? "";
+  return { size: own || supply, printed: own && own !== supply ? own : "" };
 }
 
 /**

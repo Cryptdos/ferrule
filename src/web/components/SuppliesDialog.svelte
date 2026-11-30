@@ -19,7 +19,7 @@
     updateDistribution,
     updateSupply,
   } from "../../core/ops";
-  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, roleFeeds, systemOf, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
+  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, WIRE_SIZES, roleFeeds, systemOf, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
   import { switchings } from "../../core/supplies";
   import { resolveFields } from "../../core/fields";
   import { displayTag } from "../../core/tags";
@@ -141,7 +141,7 @@
       </div>
       <table>
         <thead>
-          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th>Colour</th><th>Sheets</th><th></th></tr>
+          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size</th><th>Sheets</th><th></th></tr>
         </thead>
         <tbody>
           {#each supplyTree(editor.project, s.id) as { d, depth } (d.id)}
@@ -177,6 +177,8 @@
                 />
               </td>
               <td class="colour"><ColourSelect value={d.colour} onchange={(v) => changeDistributionColour(editor, d.id, v)} /></td>
+              <!-- Its size (v0.7 E33): its wires have it without being told, as they have its colour. -->
+              <td class="size"><input list="wire-sizes" value={d.size ?? ""} placeholder="mm²" onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { size: e.currentTarget.value }))} /></td>
               <td class="sheets">{usedOn(d.id).join(", ") || "–"}</td>
               <td class="del">
                 {#if d.from}
@@ -193,7 +195,7 @@
             </tr>
             {#if d.from}
               {@const t = switchedText(d)}
-              <tr class="by"><td></td><td colspan="5" class:warn={t.warn}>{t.text}</td></tr>
+              <tr class="by"><td></td><td colspan="6" class:warn={t.warn}>{t.text}</td></tr>
             {/if}
           {/each}
         </tbody>
@@ -214,6 +216,7 @@
     </select>
     <button type="submit">Add</button>
   </form>
+  <datalist id="wire-sizes">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
 </Modal>
 
 <style>
@@ -298,7 +301,8 @@
   td.role {
     color: #445;
   }
-  td.tag input {
+  td.tag input,
+  td.size input {
     width: 4.5em;
   }
   td.sheets {

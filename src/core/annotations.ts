@@ -3,7 +3,8 @@
  * (a small Markdown), the revision list and the symbol legend.
  */
 import { lineUnits, type Vec } from "./geometry";
-import type { Element, Project } from "./model";
+import { cleanSize, type Element, type Project } from "./model";
+import { colourText } from "./wirecolours";
 import { COIL_NAMES, coilType, contactName, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 
@@ -449,6 +450,51 @@ export function panelDataTable(rows: { name: string; value: string }[], size: nu
   if (rows.length) prims.push(vline(nameW, rowH, n * rowH));
   for (let r = 0; r <= n; r++) prims.push(hline(0, w, r * rowH, r === 0 || r === 1 || r === n ? RULE : THIN));
   return { prims, w, h: n * rowH };
+}
+
+// ---------------------------------------------------------------------------
+// Wire sizes (v0.7 E33)
+
+/**
+ * The Wire sizes table's rows: each supply's conductor, as its tag, supply and
+ * name, its colour and size; then the typed rows for signals and earth.
+ */
+export function wireSizeRows(project: Project, el: Element): string[][] {
+  const mm = (s: string) => (s ? `${s} mm²` : "");
+  const typed = (k: string) => String(el.params[k] ?? "").trim();
+  const rows = project.supplies.flatMap((s) =>
+    project.distributions
+      .filter((d) => d.supply === s.id)
+      .map((d) => [[d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(d.size ?? "")]),
+  );
+  rows.push(["Signals", colourText(typed("signalsColour")), mm(cleanSize(typed("signalsSize")))]);
+  rows.push(["Earth", colourText(typed("earthColour")), mm(cleanSize(typed("earthSize")))]);
+  return rows;
+}
+
+/** The Wire sizes table (E33): a heading across, SUPPLY, COLOUR and SIZE, its rows, and *Unless marked on the wire* under it. */
+export function wireSizesTable(rows: string[][], size: number): { prims: Prim[]; w: number; h: number } {
+  const rowH = size * 1.8;
+  const pad = size * 0.5;
+  const heads = ["SUPPLY", "COLOUR", "SIZE"];
+  const widths = heads.map((h, i) => Math.max(textWidth(h, size), ...rows.map((r) => textWidth(r[i] ?? "", size)), size * (i ? 4 : 10)) + 2 * pad);
+  const w = widths.reduce((a, b) => a + b, 0);
+  const n = rows.length + 2;
+  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
+  const prims: Prim[] = [txt(w / 2, mid(0), "WIRE SIZES", size, true, "middle")];
+  let x = 0;
+  heads.forEach((h, ci) => {
+    prims.push(txt(x + pad, mid(1), h, size, true));
+    rows.forEach((r, ri) => {
+      if (r[ci]) prims.push(txt(x + pad, mid(ri + 2), r[ci]!, size));
+    });
+    if (ci) prims.push(vline(x, rowH, n * rowH));
+    x += widths[ci]!;
+  });
+  prims.push(vline(0, 0, n * rowH, RULE), vline(w, 0, n * rowH, RULE));
+  for (let r = 0; r <= n; r++) prims.push(hline(0, w, r * rowH, r <= 2 || r === n ? RULE : THIN));
+  prims.push(txt(0, n * rowH + rowH * 0.9, "UNLESS MARKED ON THE WIRE", size));
+  return { prims, w, h: n * rowH + rowH };
 }
 
 // ---------------------------------------------------------------------------
