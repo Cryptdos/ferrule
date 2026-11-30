@@ -23,7 +23,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Drawing
 
-- [ ] **E19. One drawing for a plant view.** *Tweak. DR-66 to DR-74. From point 27. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E19. One drawing for a plant view.** *Built: PR 178.* *Tweak. DR-66 to DR-74. From point 27. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **Built first in v0.7,** before E4, E6, E8 and E12, so each of those is built once.
 
@@ -144,7 +144,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `markPrims` and `markWidth` draw and size it; `markRoom` in `plantViewLayout` keeps its room (`symbols.ts`). For sliding it round the outline, follow how a wire's label slides: `gesture.kind === "wiretext"` in `Canvas.svelte`, with `fractionAlong`.
 
-- [ ] **E7. Terminals on other sides: equal padding, and no overlaps.** *Fix. DR-69. From point 7. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E7. Terminals on other sides: equal padding, and no overlaps.** *Built: PR 178.* *Fix. DR-69. From point 7. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Two faults in a view with groups on chosen sides.
 
@@ -159,7 +159,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** Met by E19's one layout (`sideViewLayout` in `symbols.ts` is what's wrong today).
 
-- [ ] **E8. Flip goes from plant views.** *Tweak. DR-3, DR-8, DR-69. From point 8. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E8. Flip goes from plant views.** *Built: PR 178.* *Tweak. DR-3, DR-8, DR-69. From point 8. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Flip puts a plant view's terminals on its bottom edge. Putting every group on the bottom does the same, so there are two ways to one result, and they don't draw alike: Flip leaves the tag and description under the box, where the wires now leave; the bottom layout puts them above, clear of the wires, but draws no broken edge and no *Power by others*.
 
@@ -172,7 +172,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** `flips` on the `plant-view` symbol and `flipAxis` in `symbols.ts`; the tick is in `Props.svelte`.
 
-- [ ] **E9. A view given a width keeps its padding at both ends.** *Fix. DR-68. From point 9. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E9. A view given a width keeps its padding at both ends.** *Built: PR 178.* *Fix. DR-68. From point 9. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A module view given a *Width* can have no space between its last terminal and its right edge. The groups are spread across the width and each is rounded onto the grid, so the gaps at the two ends stop matching: eight single terminals in a width of 32 leave 0.8 of a unit on the left and 0.2 on the right. Plant views given a width share it.
 
