@@ -453,7 +453,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Check and schedules
 
-- [ ] **E20. Export DXF.** *Missing. SC-9 to SC-12. From point 22. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E20. Export DXF.** *Built: PR 190.* *Missing. SC-9 to SC-12. From point 22. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Output is PDF and CSV. A client's record set often has to be CAD files. DXF is the published exchange format every CAD program opens and saves as DWG, so it answers both. DWG itself isn't written.
 
