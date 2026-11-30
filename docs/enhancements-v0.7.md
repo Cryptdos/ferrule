@@ -73,7 +73,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** A link end is `followsWire` (`symbols.ts`), so `canRotate` refuses it and `rotateElements` (`src/core/ops.ts`) throws the message. `turnLinkEnds` (`src/core/routing.ts`) turns every link end again on each route, from `linkEndTurn`. The hand-set turn needs a flag on the element that `turnLinkEnds` leaves alone. R while placing is in `EditorView.svelte`'s keydown.
 
-- [ ] **E4. A terminal's number and id.** *Tweak. DR-66, DR-67. From points 3 and 20. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E4. A terminal's number and id.** *Built: PR 179.* *Tweak. DR-66, DR-67. From points 3 and 20. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Makers print a number on a terminal for reference and beside it a symbol or name for what it does. *Number* and *Id* are there for those two, but names (L, N, BAT+) get typed into *Number* with *Id* left empty, because that's the only way to get one box showing. And each terminal's number is written up a box 2 wide and at least 3 tall at 2.5 mm, though a number is never more than two digits: height wasted on every view on the sheet.
 
