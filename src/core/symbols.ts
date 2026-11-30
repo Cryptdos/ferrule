@@ -1733,7 +1733,7 @@ const SYMBOLS: SymbolDef[] = [
   },
   {
     id: "plant-view",
-    flips: (el) => !str(el, "pmod", ""),
+    // No Flip (v0.7 E8): terminals go on the bottom by the view's side, or a group's.
     noRotate: true,
     name: "Plant view",
     group: "Drawing",
@@ -1742,80 +1742,8 @@ const SYMBOLS: SymbolDef[] = [
     params: [],
     kind: () => null,
     draw(el, t) {
-      // Groups of terminals on chosen sides (v0.4.x T15).
-      if (usesSides(el)) return drawSideView(el, t);
-      // A controller's module: at the top of the sheet, terminals along the bottom (controller.md §5).
-      if (str(el, "pmod", "")) return drawModuleView(el, t);
-      const lay = plantViewLayout(el);
-      const { left, right, h } = lay;
-      const pbo = bool(el, "pbo", false);
-      const zig = (x: number): Vec[] => {
-        const pts: Vec[] = [[x, 0]];
-        for (let i = 0, y = 0.4; y < h; i++, y += 0.8) pts.push([x + (i % 2 ? 0.4 : -0.4), y]);
-        pts.push([x, h]);
-        return pts;
-      };
-      const prims: Prim[] = [line([left, 0], [right, 0]), line([left, h], [right, h])];
-      // A break on a side means "more of this plant isn't shown here": on the
-      // right, other terminals on another sheet; on the left, its power, by others.
-      prims.push(pbo ? line(...zig(left)) : line([left, 0], [left, h]));
-      prims.push(lay.partial ? line(...zig(right)) : line([right, 0], [right, h]));
-      if (pbo) {
-        prims.push(
-          text(left - 0.9, h / 2 - 0.2, "POWER BY", DETAIL, "end", "note"),
-          text(left - 0.9, h / 2 + 1.2, "OTHERS", DETAIL, "end", "note"),
-        );
-      }
-      // Terminal boxes along the top inside edge, 3 apart with a unit between
-      // them (v0.6 E1), each name written up its box like a terminal block cell.
-      const half = PLANT.box / 2;
-      for (const t of lay.terms) {
-        // A port's symbol takes its box and number (v0.6 E48).
-        if (t.port) prims.push(...portPrims(t.port, [t.x, 0], "up"));
-        else
-          prims.push(rect(t.x - half, 0, PLANT.box, lay.termH), {
-            t: "text",
-            at: [t.x + TAG * CAP_HEIGHT * 0.5, lay.termH / 2],
-            text: t.name,
-            size: TAG,
-            anchor: "middle",
-            role: "term",
-            vertical: true,
-          });
-        // A pin's id (C, Y1, VO) in its own box under its number.
-        if (lay.idH && t.pinId) {
-          prims.push(rect(t.x - half, lay.termH, PLANT.box, lay.idH), {
-            t: "text",
-            at: [t.x + DETAIL * CAP_HEIGHT * 0.5, lay.termH + lay.idH / 2],
-            text: t.pinId,
-            size: DETAIL,
-            anchor: "middle",
-            role: "note",
-            vertical: true,
-          });
-        }
-      }
-      // Each named group: its bracket under its boxes (under the ids where there are any), its name under that (v0.6 E1).
-      for (const g of lay.groups) {
-        prims.push(groupBracket(g.x0, g.x1, lay.termH + lay.idH, 1, true));
-        g.lines.forEach((l, i) => prims.push(text((g.x0 + g.x1) / 2, lay.termH + lay.idH + lay.bracket + 1.9 + i * PLANT.group * LINE, l, PLANT.group, "middle", "note")));
-      }
-      // Its mark, small, inside the box at the end away from the terminals' names (v0.4.x M1).
-      const mark = str(el, "pmark", "");
-      const letters = str(el, "pmarkt", "");
-      if (mark) prims.push(...markPrims(mark, right - 0.7 - markWidth(mark, letters) / 2, h / 2 + 0.3, letters));
-      // Tag, description and information under the box, centred, wrapped to
-      // the box plus 1.5 units each side and never narrower than 12 (v0.4.x F4):
-      // words at spaces; a tag only at a hyphen, and only when it must.
-      const wrapW = viewTextWidth(el, right - left);
-      const mid = (left + right) / 2;
-      // The places of its other views follow the tag (v0.6 E28).
-      const lines = [...viewTagLines(t, wrapW)];
-      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
-      if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
-      lineOffsets(lines).forEach((dy, i) => prims.push(...segPrims(lines[i]!, mid, h + 1.8 + dy, "middle")));
-      const terminals: TerminalDef[] = lay.terms.map((t) => ({ name: t.id, at: [t.x, 0], dir: "up" as Dir }));
-      return { prims, terminals, body: { x: left, y: 0, w: right - left, h } };
+      // One layout and one drawing, every group with a side (v0.7 E19).
+      return drawView(el, t);
     },
   },
   {
@@ -2425,39 +2353,6 @@ export const MODULE = {
   labelGap: 0.8,
 };
 
-/**
- * A module view (controller.md §5): its title row above the box; inside,
- * the heading, then per channel its name, pin ids and pin numbers, with the
- * terminals along the bottom edge; each point's job label under them, along
- * its wire. A view that leaves out channels has a break at that edge.
- */
-export function moduleViewLayout(el: Element) {
-  const base = plantViewLayout(el);
-  const all = str(el, "terms", "").split(",").filter(Boolean);
-  const shown = base.terms.map((t) => t.id);
-  const cutLeft = !!all.length && !!shown.length && shown[0] !== all[0];
-  const cutRight = !!all.length && !!shown.length && shown[shown.length - 1] !== all[all.length - 1];
-  // Channel names wrap like a plant's group names, at their own size; their band grows with the tallest (v0.4.x F4).
-  const chLines = base.groups.map((g) => wrapText(g.name, DETAIL, Math.max(g.x1 - g.x0 + 2, GROUP_MIN)));
-  const groupsBand = Math.max(MODULE.groups, Math.ceil((0.7 + chLines.reduce((a, l) => Math.max(a, l.length), 1) * DETAIL * LINE + 0.4) * 2) / 2) + base.bracket;
-  const h = base.termH + base.idH + groupsBand + MODULE.heading;
-  // Job labels, one per point, between (or beside) its shown pins.
-  const pins = parsePlantPins(str(el, "ppins", ""));
-  const xOf = new Map(base.terms.map((t) => [t.id, t.x]));
-  const labels: { x: number; text: string }[] = [];
-  const seen = new Set<string>();
-  for (const p of pins) {
-    if (!p.point || !p.job || seen.has(p.point)) continue;
-    const xs = pins.filter((q) => q.point === p.point && xOf.has(q.pin)).map((q) => xOf.get(q.pin)!);
-    if (!xs.length) continue;
-    seen.add(p.point);
-    const a = Math.min(...xs);
-    // Beside the point's first wire, in the gap before it (between channels), reading along it.
-    labels.push({ x: a - 0.55, text: p.job.toUpperCase() });
-  }
-  return { ...base, h, cutLeft, cutRight, labels, chLines };
-}
-
 /** A plant view's tag line(s): its tag, and the places of its other views after it (v0.6 E28). */
 function viewTagLines(t: GeometryText | undefined, width: number): TextSeg[][] {
   const tag = t?.tag ?? "";
@@ -2465,85 +2360,6 @@ function viewTagLines(t: GeometryText | undefined, width: number): TextSeg[][] {
   const lines = tagWithPlaces(tag, t?.views ?? [], width);
   // Alone on one line, it's the tag as any part's.
   return lines.length === 1 && lines[0]!.length === 1 ? [[{ text: "{tag}", size: TAG, role: "tag" }]] : lines;
-}
-
-function drawModuleView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
-  const lay = moduleViewLayout(el);
-  const { left, right, h } = lay;
-  let info: { heading?: string; commons?: string[][] } = {};
-  try {
-    info = JSON.parse(str(el, "pmod", "{}")) as { heading?: string; commons?: string[][] };
-  } catch {
-    /* drawn without a heading */
-  }
-  const zig = (x: number): Vec[] => {
-    const pts: Vec[] = [[x, -h]];
-    for (let i = 0, y = -h + 0.4; y < 0; i++, y += 0.8) pts.push([x + (i % 2 ? 0.4 : -0.4), y]);
-    pts.push([x, 0]);
-    return pts;
-  };
-  const prims: Prim[] = [line([left, -h], [right, -h]), line([left, 0], [right, 0])];
-  prims.push(lay.cutLeft ? line(...zig(left)) : line([left, -h], [left, 0]));
-  prims.push(lay.cutRight ? line(...zig(right)) : line([right, -h], [right, 0]));
-  // Title row over the box: tag, type, maker and model, controller (or where it
-  // carries on from), wrapped at its separators to the view's width, the band
-  // above growing a line at a time (v0.4.x F5).
-  // Its other views' places follow its tag, smaller (v0.6 E28).
-  const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
-  if (title.length < 2 && !t?.views?.length) prims.push(text(left, -h - 0.7, "{xref}", TAG, "start", "tag"));
-  else title.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), left, -h - 0.7 - (title.length - 1 - i) * TAG * LINE, "start")));
-  // Heading, centred under the top edge.
-  if (info.heading) prims.push(text((left + right) / 2, -h + MODULE.heading - 0.6, info.heading, PLANT.group, "middle", "note"));
-  // Channel names over the id boxes, each over its bracket (v0.6 E1).
-  const top = -(lay.termH + lay.idH);
-  lay.groups.forEach((g, gi) => {
-    const ls = lay.chLines[gi] ?? [g.name];
-    prims.push(groupBracket(g.x0, g.x1, top, -1, true));
-    ls.forEach((l, i) => prims.push(text((g.x0 + g.x1) / 2, top - lay.bracket - 0.7 - (ls.length - 1 - i) * DETAIL * LINE, l, DETAIL, "middle", "note")));
-  });
-  // Terminal boxes along the bottom inside edge: numbers at the bottom, ids above them.
-  const half = PLANT.box / 2;
-  for (const tm of lay.terms) {
-    // A port's symbol takes its box and number (v0.6 E48).
-    if (tm.port) prims.push(...portPrims(tm.port, [tm.x, 0], "down"));
-    else
-      prims.push(rect(tm.x - half, -lay.termH, PLANT.box, lay.termH), {
-        t: "text",
-        at: [tm.x + TAG * CAP_HEIGHT * 0.5, -lay.termH / 2],
-        text: tm.name,
-        size: TAG,
-        anchor: "middle",
-        role: "term",
-        vertical: true,
-      });
-    if (lay.idH && tm.pinId) {
-      prims.push(rect(tm.x - half, top, PLANT.box, lay.idH), {
-        t: "text",
-        at: [tm.x + DETAIL * CAP_HEIGHT * 0.5, top + lay.idH / 2],
-        text: tm.pinId,
-        size: DETAIL,
-        anchor: "middle",
-        role: "note",
-        vertical: true,
-      });
-    }
-  }
-  // Commons linked inside the module (v0.4.x M6) draw nothing (v0.7 E2): the link isn't a wire in the panel.
-  // What each point does on this job, along its wire under the terminals.
-  for (const l of lay.labels) {
-    prims.push({
-      t: "text",
-      at: [l.x + DETAIL * CAP_HEIGHT * 0.5, MODULE.labelGap],
-      text: l.text,
-      size: DETAIL,
-      anchor: "end",
-      role: "note",
-      vertical: true,
-    });
-  }
-  void t;
-  const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: [tm.x, 0], dir: "down" as Dir }));
-  return { prims, terminals, body: { x: left, y: -h, w: right - left, h } };
 }
 
 /**
@@ -2738,125 +2554,12 @@ export const PLANT = {
 };
 
 /**
- * Where a plant view's terminals go, as on a maker's drawing: a row of
- * small boxes 3 units apart along the inside top edge, each group's name
- * under its boxes, a gap between groups. The box is as wide as its
- * terminals need.
- */
-export function plantViewLayout(el: Element): {
-  terms: { id: string; name: string; pinId: string; x: number; port: PortKind | "" }[];
-  /** Each group's name, wrapped to its width (v0.4.x F4), and where its terminals run. */
-  groups: { name: string; lines: string[]; x0: number; x1: number }[];
-  left: number;
-  right: number;
-  h: number;
-  /** Height of the number boxes; the id boxes (if any) run from there to termH + idH. */
-  termH: number;
-  idH: number;
-  /** The room the groups' brackets take (v0.6 E1): none when no group has a name. */
-  bracket: number;
-  partial: boolean;
-} {
-  const all = str(el, "terms", "").split(",").filter(Boolean);
-  const showSet = new Set(str(el, "show", "").split(",").filter(Boolean));
-  const shown = all.filter((t) => showSet.has(t));
-  const info = new Map(parsePlantPins(str(el, "ppins", "")).map((p) => [p.pin, p]));
-  // Runs of shown pins under the same label (their group, else their point).
-  const runs: { name: string; terms: string[] }[] = [];
-  for (const t of shown) {
-    const name = info.get(t)?.label ?? "";
-    const last = runs[runs.length - 1];
-    if (last && last.name === name) last.terms.push(t);
-    else runs.push({ name, terms: [t] });
-  }
-  const P = PLANT.pitch;
-  // A group's name wraps to its group's width plus a unit each side, never less than 8 (v0.4.x F4).
-  const wrapName = (name: string, span: number) => (name ? wrapText(name.toUpperCase(), PLANT.group, Math.max(span + 2, GROUP_MIN)) : []);
-  const linesW = (lines: string[]) => Math.max(0, ...lines.map((l) => textWidth(l, PLANT.group)));
-  const terms: { id: string; name: string; pinId: string; x: number; port: PortKind | "" }[] = [];
-  const groups: { name: string; lines: string[]; x0: number; x1: number }[] = [];
-  let prevRight = -Infinity; // right edge of whatever the previous run drew (boxes or name)
-  const B = PLANT.box;
-  for (const [i, r] of runs.entries()) {
-    const span = (r.terms.length - 1) * P;
-    const lines = wrapName(r.name, span);
-    const half = Math.max(span + B, linesW(lines)) / 2;
-    // Centre far enough right to clear the last run by a unit and a half.
-    let x0 = 0;
-    if (i > 0) x0 = Math.ceil(prevRight + 1.5 + half - span / 2);
-    const centre = x0 + span / 2;
-    r.terms.forEach((t, j) => terms.push({ id: t, name: info.get(t)?.printed ?? t, pinId: info.get(t)?.id ?? "", x: x0 + j * P, port: info.get(t)?.shownAs ?? "" }));
-    if (r.name) groups.push({ name: r.name.toUpperCase(), lines, x0, x1: x0 + span });
-    prevRight = centre + half;
-  }
-  let lastX = terms.length ? terms[terms.length - 1]!.x : 0;
-  // Room at the right end for a mark (v0.4.x M1), wider for a lozenge of letters (v0.5 A66). It's
-  // inside the view's width: a typed width is the width drawn, mark included (v0.6 E6).
-  const markRoom = str(el, "pmark", "") && !str(el, "pmod", "") ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2 : 0;
-  const nameEdge = (g: { lines: string[]; x0: number; x1: number }, side: -1 | 1) => (g.x0 + g.x1) / 2 + (side * linesW(g.lines)) / 2;
-  let left = Math.min(-1.5, ...groups.map((g) => nameEdge(g, -1) - 1));
-  let right = Math.max(lastX + 1.5, left + 6, ...groups.map((g) => nameEdge(g, 1) + 1));
-  // A chosen width (v0.4.x T2): wider than it needs, its groups spread with equal gaps between
-  // them, the first and last a margin in from the ends; within a group the pitch stays 3 (v0.6 E1).
-  const span = num(el, "span", 0, 0, 150) - markRoom;
-  if (span > right - left && runs.length) {
-    const extents = runs.map((r) => {
-      const sp = (r.terms.length - 1) * P;
-      const ls = r.name ? wrapName(r.name, sp) : [];
-      return { sp, w: Math.max(sp + B, linesW(ls)) };
-    });
-    const margin = 1.5 - B / 2;
-    const used = extents.reduce((a, x) => a + x.w, 0);
-    const gap = runs.length > 1 ? (span - 2 * margin - used) / (runs.length - 1) : 0;
-    let cursor = left + margin + (runs.length > 1 ? 0 : (span - 2 * margin - used) / 2);
-    let k = 0;
-    const groupOf = new Map(groups.map((g) => [g.x0, g]));
-    runs.forEach((r, i) => {
-      const e = extents[i]!;
-      const x0 = Math.round(cursor + (e.w - e.sp) / 2);
-      const old = terms[k]!.x;
-      const g = groupOf.get(old);
-      if (g) {
-        g.x0 = x0;
-        g.x1 = x0 + e.sp;
-      }
-      for (let j = 0; j < r.terms.length; j++) terms[k + j]!.x = x0 + j * P;
-      k += r.terms.length;
-      cursor += e.w + gap;
-    });
-    lastX = terms[terms.length - 1]!.x;
-    right = left + span;
-  }
-  // Boxes tall enough for the longest name written up them, in half-unit steps.
-  const tall = (names: string[], min: number, size: number) => Math.max(min, Math.ceil((Math.max(0, ...names.map((n) => textWidth(n, size))) + 0.4) * 2) / 2);
-  // Every plant's boxes are at least tall enough for a 5-character name, so plant views line up (v0.2.1 note 36).
-  // Pin numbers are at the tag size (v0.3 §2); ids stay at the detail size.
-  const termH = tall([...terms.filter((t) => !t.port).map((t) => t.name), PLANT.minName], PLANT.termH, TAG);
-  const ids = terms.map((t) => t.pinId).filter(Boolean);
-  const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
-  right += markRoom;
-  // A whole number of units wide, so the width in Properties is the width drawn (v0.6 E6),
-  // the rounding shared between the two ends so the gaps either side match.
-  const whole = Math.ceil(right - left - 1e-9);
-  left -= (whole - (right - left)) / 2;
-  right = left + whole;
-  // Room under the boxes for the tallest wrapped group name, and for the brackets over the names (v0.6 E1).
-  const nameLines = Math.max(1, ...groups.map((g) => g.lines.length));
-  const bracket = groups.length ? PLANT.bracketRoom : 0;
-  const below = Math.max(PLANT.below, Math.ceil((1.9 + (nameLines - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracket;
-  return { terms, groups, left, right, h: termH + idH + below, termH, idH, bracket, partial: shown.length < all.length };
-}
-
-/**
  * A view's least width (v0.6 E6): as wide as its terminals, names and mark
  * need, edge to edge, before any width is typed. A typed width is the width
  * drawn, and only one wider than this is kept.
  */
 export function viewLeastWidth(el: Element): number {
-  const bare = { ...el, params: { ...el.params, span: 0 } };
-  if (usesSides(bare)) return sideViewLayout(bare).W;
-  const lay = plantViewLayout(bare);
-  return lay.right - lay.left;
+  return viewLayout({ ...el, params: { ...el.params, span: 0 } }).w;
 }
 
 /**
@@ -2872,9 +2575,7 @@ export function viewTextWidth(el: Element, boxW: number): number {
 
 /** A view's width as drawn (v0.6 E6): its typed width, or its least. */
 export function viewWidth(el: Element): number {
-  if (usesSides(el)) return sideViewLayout(el).W;
-  const lay = plantViewLayout(el);
-  return lay.right - lay.left;
+  return viewLayout(el).w;
 }
 
 /**
@@ -3004,9 +2705,6 @@ const flipRect = (r: Rect, a = 0): Rect => ({ x: r.x, y: 2 * a - r.y - r.h, w: r
  * middle of its box, so the box stays where it is and its terminals go to the
  * other edge, the label left where it was.
  */
-function flipAxis(el: Element, body: Rect): number {
-  return el.symbol === "plant-view" ? body.y + body.h / 2 : 0;
-}
 
 function rotatePrim(p: Prim, rot: Rotation): Prim {
   if (rot === 0) return p;
@@ -3142,7 +2840,6 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   // (a selector's position names) are left exactly where they were. Terminal numbers go with
   // their terminals and still read the right way up.
   const flipped = drawnFlip(el);
-  const axis = flipped ? flipAxis(el, d.body) : 0;
   const keep = (p: Prim): boolean => (p.t === "text" && !p.placed && !p.vertical && inLabelBlock(p)) || ((p.t === "text" || p.t === "poly") && !!p.stay);
   // Text that turns reads up the page, its first line on the left (A29).
   const turned = !!def.turnsText && el.rot !== 0;
@@ -3151,7 +2848,7 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
       ? p.t === "text"
         ? { ...p, at: rotate(p.at, 270), vertical: true }
         : rotatePrim(p, 270)
-      : rotatePrim(flipped && !keep(p) ? flipPrim(p, axis) : p, el.rot),
+      : rotatePrim(flipped && !keep(p) ? flipPrim(p) : p, el.rot),
   );
   const tagAt = rotated.find((p) => p.t === "text" && p.text === "{tag}");
   const prims = rotated.flatMap((q): Prim[] => {
@@ -3179,10 +2876,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   }
   const terminals = d.terminals.map((t) => ({
     ...t,
-    at: rotate(flipped ? flipVec(t.at, axis) : t.at, el.rot),
+    at: rotate(flipped ? flipVec(t.at) : t.at, el.rot),
     dir: rotateDir(flipped ? flipDir(t.dir) : t.dir, el.rot),
   }));
-  const body = rotateRect(flipped && !turned ? flipRect(d.body, axis) : d.body, turned ? 270 : el.rot);
+  const body = rotateRect(flipped && !turned ? flipRect(d.body) : d.body, turned ? 270 : el.rot);
   let bbox = body;
   for (const p of prims) {
     const b = primBounds(p);
@@ -3313,7 +3010,7 @@ export function terminalPoint(el: Element, name: string): Vec | null {
   const d = requireSymbol(el.symbol).draw(el);
   const t = d.terminals.find((x) => x.name === name);
   if (!t) return null;
-  const [x, y] = rotate(drawnFlip(el) ? flipVec(t.at, flipAxis(el, d.body)) : t.at, el.rot);
+  const [x, y] = rotate(drawnFlip(el) ? flipVec(t.at) : t.at, el.rot);
   return [el.pos[0] + x, el.pos[1] + y];
 }
 
@@ -3396,79 +3093,123 @@ export function viewSides(el: Element): { view: ViewSide; groups: Record<string,
   return { view, groups };
 }
 
-/** Does the view leave the usual layout (plant top, module bottom, every group with it)? */
-export function usesSides(el: Element): boolean {
-  const s = viewSides(el);
-  const usual = str(el, "pmod", "") ? "bottom" : "top";
-  return s.view !== usual || Object.values(s.groups).some((x) => x !== usual);
-}
 
-interface SideRun {
+/** A run of a view's terminals under one name, on one side (v0.7 E19). */
+interface ViewRun {
   name: string;
   terms: string[];
   side: ViewSide;
+  /** Its name wrapped as it's drawn. */
   lines: string[];
-  /** Along its side: where its first pin is. */
-  at: number;
+  /** Along its side, where each of its terminals is. */
+  at: number[];
+}
+
+/** One of a view's terminals as laid out (v0.7 E19): where its wire meets the box's edge, and which way it leaves. */
+export interface ViewTerm {
+  id: string;
+  /** What's printed in its box (its number). */
+  name: string;
+  pinId: string;
+  port: PortKind | "";
+  side: ViewSide;
+  /** Along its side: x on the top or bottom, y on the left or right. */
+  x: number;
+  at: Vec;
+  dir: Dir;
+}
+
+/** A named group as laid out: its side, its name's lines, and its first and last terminal along that side. */
+export interface ViewGroup {
+  name: string;
+  side: ViewSide;
+  lines: string[];
+  x0: number;
+  x1: number;
 }
 
 /**
- * A view with its groups of terminals on chosen sides (v0.4.x T15). The
- * origin is the box's top-left corner. Along the top and bottom the
- * terminals are boxes 2 apart with their numbers reading up, as usual; down
- * the left and right they stack 2 apart with their numbers reading across,
- * and the box grows with them. The text block (tag and lines, or a module's
- * title row) sits on the side opposite the view's own, below for left and right.
+ * The one layout of a plant or module view (v0.7 E19): every group has a
+ * side. The usual view is every group on the top; a module view, every group
+ * on the bottom; a view with groups on chosen sides is the same layout with
+ * those sides. The top and bottom are laid out as the usual view lays out its
+ * row; the left and right stack their terminals down the box. A group on the
+ * top or bottom is laid out in the width left between the left and right
+ * groups, and one on the left or right in the height left between the top and
+ * bottom groups, so nothing overlaps (E7). With terminals on more than one
+ * side the box is as far from the first box as from the last on each side,
+ * within the half unit the grid allows (E7); a view given a width does the
+ * same at both ends (E9).
+ *
+ * The origin is the view's own side's edge, at its first terminal (the
+ * start of that edge with none there); a width typed grows the box from where
+ * it starts.
  */
-export function sideViewLayout(el: Element) {
+export function viewLayout(el: Element) {
   const module = !!str(el, "pmod", "");
   const { view, groups: perGroup } = viewSides(el);
   const P = PLANT.pitch;
+  const B = PLANT.box;
   const all = str(el, "terms", "").split(",").filter(Boolean);
   const showSet = new Set(str(el, "show", "").split(",").filter(Boolean));
   const shown = all.filter((t) => showSet.has(t));
   const info = new Map(parsePlantPins(str(el, "ppins", "")).map((p) => [p.pin, p]));
-  const nameSize = module ? DETAIL : PLANT.group;
-  const lh = nameSize * LINE;
-  const runs: SideRun[] = [];
+  const printed = (t: string) => info.get(t)?.printed ?? t;
+  const pinId = (t: string) => info.get(t)?.id ?? "";
+  // Runs of shown terminals under the same name (their group, else their point), each on its side.
+  const runs: ViewRun[] = [];
   for (const t of shown) {
     const name = info.get(t)?.label ?? "";
     const last = runs[runs.length - 1];
     if (last && last.name === name) last.terms.push(t);
-    else runs.push({ name, terms: [t], side: view, lines: [], at: 0 });
+    else runs.push({ name, terms: [t], side: perGroup[name] ?? view, lines: [], at: [] });
   }
-  for (const r of runs) {
-    r.side = perGroup[r.name] ?? view;
-    const sp = (r.terms.length - 1) * P;
-    const across = r.side === "top" || r.side === "bottom";
-    r.lines = r.name ? wrapText(r.name.toUpperCase(), nameSize, across ? Math.max(sp + 2, GROUP_MIN) : 12) : [];
-  }
-  const printed = (t: string) => info.get(t)?.printed ?? t;
-  const pinId = (t: string) => info.get(t)?.id ?? "";
-  const tall = (names: string[], min: number, size: number) => Math.max(min, Math.ceil((Math.max(0, ...names.map((n) => textWidth(n, size))) + 0.4) * 2) / 2);
   const sideRuns = (s: ViewSide) => runs.filter((r) => r.side === s);
-  const extentOf = (r: SideRun) => {
-    const sp = (r.terms.length - 1) * P;
-    const across = r.side === "top" || r.side === "bottom";
-    return Math.max(sp + PLANT.box, across ? Math.max(0, ...r.lines.map((l) => textWidth(l, nameSize))) : r.lines.length * lh);
-  };
-  // A side with a named group has its brackets between the boxes and the names (v0.6 E1).
-  const bracketOn = (s: ViewSide) => (sideRuns(s).some((r) => r.lines.length) ? PLANT.bracketRoom : 0);
-  // Along each side: its runs' extents, 1.5 apart, 0.5 in from the ends.
-  const lengthOf = (s: ViewSide) => {
-    const rs = sideRuns(s);
-    return rs.length ? rs.reduce((a, r) => a + extentOf(r), 0) + 1.5 * (rs.length - 1) + 1 : 0;
-  };
-  // Depth into the box from each side.
-  const termsOn = (s: ViewSide) => sideRuns(s).flatMap((r) => r.terms);
-  const termH = tall([...runs.flatMap((r) => r.terms.map(printed)), PLANT.minName], PLANT.termH, TAG);
-  const ids = runs.flatMap((r) => r.terms.map(pinId)).filter(Boolean);
+  const across = (s: ViewSide) => s === "top" || s === "bottom";
+  const used = SIDES.filter((s) => sideRuns(s).length);
+  const several = used.length > 1;
+  const tall = (names: string[], min: number, size: number) => Math.max(min, Math.ceil((Math.max(0, ...names.map((n) => textWidth(n, size))) + 0.4) * 2) / 2);
+  // Number boxes tall enough for the longest number written up them, and at least for 5 characters (v0.2.1 note 36).
+  const termH = tall([...shown.filter((t) => !info.get(t)?.shownAs).map(printed), PLANT.minName], PLANT.termH, TAG);
+  const ids = shown.map(pinId).filter(Boolean);
   const idH = ids.length ? tall(ids, PLANT.idH, DETAIL) : 0;
-  const nameBand = (s: ViewSide) => {
-    const n = Math.max(0, ...sideRuns(s).map((r) => r.lines.length));
-    return n ? Math.ceil((1.9 + (n - 1) * lh + 1.1) * 2) / 2 + bracketOn(s) : 1;
+
+  // --- The top and bottom: each laid out as the usual view lays out its row, its first terminal at 0.
+  // Names are measured at the group size, as the usual view always has.
+  const wrapName = (name: string, span: number) => (name ? wrapText(name.toUpperCase(), PLANT.group, Math.max(span + 2, GROUP_MIN)) : []);
+  const linesW = (lines: string[], size = PLANT.group) => Math.max(0, ...lines.map((l) => textWidth(l, size)));
+  const row = (s: ViewSide) => {
+    const rs = sideRuns(s);
+    let prevRight = -Infinity;
+    const named: { lines: string[]; x0: number; x1: number }[] = [];
+    rs.forEach((r, i) => {
+      const span = (r.terms.length - 1) * P;
+      const lines = wrapName(r.name, span);
+      const half = Math.max(span + B, linesW(lines)) / 2;
+      const x0 = i > 0 ? Math.ceil(prevRight + 1.5 + half - span / 2) : 0;
+      r.at = r.terms.map((_, j) => x0 + j * P);
+      r.lines = lines;
+      if (r.name) named.push({ lines, x0, x1: x0 + span });
+      prevRight = x0 + span / 2 + half;
+    });
+    const lastX = rs.length ? rs[rs.length - 1]!.at.at(-1)! : 0;
+    const nameEdge = (g: { lines: string[]; x0: number; x1: number }, side: -1 | 1) => (g.x0 + g.x1) / 2 + (side * linesW(g.lines)) / 2;
+    const l = Math.min(-1.5, ...named.map((g) => nameEdge(g, -1) - 1));
+    const r = Math.max(lastX + 1.5, l + 6, ...named.map((g) => nameEdge(g, 1) + 1));
+    return { l, r, first: 0, last: lastX };
   };
-  const termW = (s: ViewSide) => Math.ceil((Math.max(0, ...termsOn(s).map((t) => textWidth(printed(t), TAG))) + 0.8) * 2) / 2;
+  const rows = new Map<ViewSide, { l: number; r: number; first: number; last: number }>();
+  for (const s of ["top", "bottom"] as const) if (sideRuns(s).length) rows.set(s, row(s));
+  // A module's channel names are drawn smaller, wrapped to their own size (v0.4.x F4).
+  if (module) for (const r of runs) if (across(r.side)) r.lines = r.name ? wrapText(r.name.toUpperCase(), DETAIL, Math.max((r.terms.length - 1) * P + 2, GROUP_MIN)) : [];
+
+  // --- The left and right: stacked down the box (v0.4.x T15), their names across beside them.
+  const nameSize = module ? DETAIL : PLANT.group;
+  const lh = nameSize * LINE;
+  for (const s of ["left", "right"] as const) for (const r of sideRuns(s)) r.lines = r.name ? wrapText(r.name.toUpperCase(), nameSize, 12) : [];
+  const bracketOn = (s: ViewSide) => (sideRuns(s).some((r) => r.name) ? PLANT.bracketRoom : 0);
+  const termsOn = (s: ViewSide) => sideRuns(s).flatMap((r) => r.terms);
+  const termW = (s: ViewSide) => Math.max(3, Math.ceil((Math.max(0, ...termsOn(s).map((t) => textWidth(printed(t), TAG))) + 0.8) * 2) / 2);
   const idW = (s: ViewSide) => {
     const xs = termsOn(s).map(pinId).filter(Boolean);
     return xs.length ? Math.ceil((Math.max(...xs.map((x) => textWidth(x, DETAIL))) + 0.6) * 2) / 2 : 0;
@@ -3477,131 +3218,341 @@ export function sideViewLayout(el: Element) {
     const w = Math.max(0, ...sideRuns(s).flatMap((r) => r.lines.map((l) => textWidth(l, nameSize))));
     return w ? w + 1.6 + bracketOn(s) : 0.5;
   };
-  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : s === "top" || s === "bottom" ? termH + idH + nameBand(s) : Math.max(3, termW(s)) + idW(s) + nameW(s));
+  const extentDown = (r: ViewRun) => Math.max((r.terms.length - 1) * P + B, r.lines.length * lh);
+  const lengthDown = (s: ViewSide) => {
+    const rs = sideRuns(s);
+    return rs.length ? rs.reduce((a, r) => a + extentDown(r), 0) + 1.5 * (rs.length - 1) + 1 : 0;
+  };
+
+  // --- How deep each side's band is, into the box.
+  const nameBandAcross = (s: ViewSide) => {
+    const rs = sideRuns(s);
+    const n = Math.max(1, ...rs.map((r) => r.lines.length));
+    if (module) return Math.max(MODULE.groups, Math.ceil((0.7 + n * DETAIL * LINE + 0.4) * 2) / 2) + bracketOn(s);
+    return Math.max(PLANT.below, Math.ceil((1.9 + (n - 1) * PLANT.group * LINE + 1.1) * 2) / 2) + bracketOn(s);
+  };
+  const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : across(s) ? termH + idH + nameBandAcross(s) : termW(s) + idW(s) + nameW(s));
   const heading = module ? MODULE.heading : 0;
+
+  // --- Across: the left band, the inner width (the top and bottom rows, and room for a mark), the right band.
+  const markRoom = str(el, "pmark", "") && !module ? markWidth(str(el, "pmark", ""), str(el, "pmarkt", "")) + 1.2 : 0;
+  const dL = depth("left");
+  const dR = depth("right");
+  // The widest row sets the inner width; with more than one side it's even about the terminals (E7).
+  let ref: ViewSide | null = null;
+  for (const [s, w] of rows) if (!ref || w.r - w.l > rows.get(ref)!.r - rows.get(ref)!.l) ref = s;
+  let innerL: number;
+  let innerR: number;
+  if (ref) {
+    const rw = rows.get(ref)!;
+    // Each other row centred on the widest's terminals, on the grid.
+    const c = (rw.first + rw.last) / 2;
+    let half = Math.max(c - rw.l, rw.r - c);
+    for (const [s, w] of rows) {
+      if (s === ref) continue;
+      const shift = Math.round(c - (w.first + w.last) / 2);
+      for (const r of sideRuns(s)) r.at = r.at.map((x) => x + shift);
+      half = Math.max(half, c - (w.l + shift), w.r + shift - c);
+    }
+    if (several) {
+      innerL = c - half;
+      innerR = c + half;
+    } else {
+      innerL = rw.l;
+      innerR = rw.r;
+    }
+  } else {
+    innerL = 0;
+    innerR = 4;
+  }
+  let L = innerL - dL;
+  let R = innerR + markRoom + dR;
+  if (R - L < 6) {
+    const more = (6 - (R - L)) / 2;
+    L -= more;
+    R += more;
+  }
+  // Where the view's own side starts before any width is typed: the origin stays there.
+  const ownAcross = view === "top" || view === "bottom";
+  const naturalOwn = ownAcross && sideRuns(view).length ? sideRuns(view)[0]!.at[0]! : null;
+  // A chosen width (v0.4.x T2): the box grows to it from where it starts, the top and bottom
+  // rows spread across what's left with equal gaps between their groups, the first and last
+  // as far from the ends as each other (E9); within a group the pitch stays 3 (v0.6 E1).
   const span = num(el, "span", 0, 0, 150);
-  let W = Math.ceil(Math.max(lengthOf("top"), lengthOf("bottom"), depth("left") + depth("right") + 4, 6));
-  if (span > W) W = Math.round(span);
-  const H = Math.ceil(Math.max(lengthOf("left"), lengthOf("right"), depth("top") + depth("bottom") + heading + 1, 4 + heading));
-  // Place each side's runs: spread along a top or bottom given a width (T2), otherwise centred.
-  for (const s of SIDES) {
+  if (span > R - L) {
+    const size = module ? DETAIL : PLANT.group;
+    const spread = (aL: number, aR: number) => {
+      for (const s of ["top", "bottom"] as const) {
+        const rs = sideRuns(s);
+        if (!rs.length) continue;
+        const ext = rs.map((r) => ({ sp: (r.terms.length - 1) * P, w: Math.max((r.terms.length - 1) * P + B, linesW(wrapName(r.name, (r.terms.length - 1) * P))) }));
+        const margin = 1.5 - B / 2;
+        const usedW = ext.reduce((a, x) => a + x.w, 0);
+        const gap = rs.length > 1 ? (aR - aL - 2 * margin - usedW) / (rs.length - 1) : 0;
+        let cursor = aL + margin + (rs.length > 1 ? 0 : (aR - aL - 2 * margin - usedW) / 2);
+        rs.forEach((r, i) => {
+          const x0 = Math.round(cursor + (ext[i]!.w - ext[i]!.sp) / 2);
+          r.at = r.terms.map((_, j) => x0 + j * P);
+          cursor += ext[i]!.w + gap;
+        });
+      }
+      // The boxes along the top and bottom, end to end, and the names: these must stay inside.
+      let cL = Infinity;
+      let cR = -Infinity;
+      let nL = Infinity;
+      let nR = -Infinity;
+      for (const r of runs) {
+        if (!across(r.side)) continue;
+        const mid = (r.at[0]! + r.at.at(-1)!) / 2;
+        const nw = linesW(r.lines, size) / 2;
+        cL = Math.min(cL, r.at[0]! - B / 2);
+        cR = Math.max(cR, r.at.at(-1)! + B / 2);
+        nL = Math.min(nL, mid - nw);
+        nR = Math.max(nR, mid + nw);
+      }
+      const g = (span - dL - dR - markRoom - (cR - cL)) / 2;
+      return { cL, g, ok: g >= 0.5 && nL >= cL - g && nR <= cR + g };
+    };
+    // The box set round the boxes along the top and bottom, as far from the first as from the
+    // last, at least half a unit, with the groups' names inside it (E9): the terminals stay on the
+    // grid and the ends move instead. Each group rounded onto the grid can take the row past its
+    // room, so it's spread into a little less until both ends have their half unit.
+    const aL = L + dL;
+    const aR = L + span - dR - markRoom;
+    let fit = spread(aL, aR);
+    for (let less = 0.5; !fit.ok && less <= 4; less += 0.5) fit = spread(aL + less, aR - less);
+    const { cL, g } = fit;
+    L = cL - g - dL;
+    R = L + span;
+  }
+  // A whole number of units wide, so the width in Properties is the width drawn (v0.6 E6), shared between the ends.
+  const whole = Math.ceil(R - L - 1e-9);
+  L -= (whole - (R - L)) / 2;
+  R = L + whole;
+
+  // --- Down: the top band, the inner height (a module's heading; the left and right), the bottom band.
+  const dT = depth("top");
+  const dB = depth("bottom");
+  const lr = sideRuns("left").length || sideRuns("right").length;
+  const innerH = (lr ? Math.max(lengthDown("left"), lengthDown("right"), 4) : 0) + heading;
+  const H = dT + innerH + dB;
+  // Left and right runs, centred down the height left between the top and bottom bands (E7), on the grid.
+  for (const s of ["left", "right"] as const) {
     const rs = sideRuns(s);
     if (!rs.length) continue;
-    const full = s === "top" || s === "bottom" ? W : H;
-    const used = rs.reduce((a, r) => a + extentOf(r), 0);
-    const spread = (s === "top" || s === "bottom") && span > 0 && rs.length > 1;
-    const gap = spread ? (full - 1 - used) / (rs.length - 1) : 1.5;
-    let cursor = spread ? 0.5 : (full - lengthOf(s)) / 2 + 0.5;
+    const from = dT + heading;
+    const room = H - dB - from;
+    let cursor = from + (room - lengthDown(s)) / 2 + 0.5;
     for (const r of rs) {
-      const e = extentOf(r);
+      const e = extentDown(r);
       const sp = (r.terms.length - 1) * P;
-      r.at = Math.round(cursor + (e - sp) / 2);
-      cursor += e + gap;
+      const y0 = Math.round(cursor + (e - sp) / 2);
+      r.at = r.terms.map((_, j) => y0 + j * P);
+      cursor += e + 1.5;
     }
   }
-  const textSide: "above" | "below" = view === "bottom" ? "above" : "below";
-  return { module, view, runs, W, H, termH, idH, termW, idW, lh, nameSize, heading, textSide, printed, pinId, info, bracketOn };
+
+  // --- The origin: the view's own side's edge, at its first terminal (else where that edge starts).
+  const own = sideRuns(view);
+  const firstOwn = own.length ? own[0]!.at[0]! : null;
+  const ox = view === "left" ? L : view === "right" ? R : (naturalOwn ?? L);
+  const oy = view === "top" ? 0 : view === "bottom" ? H : (firstOwn ?? 0);
+  const left = L - ox;
+  const right = R - ox;
+  const top = 0 - oy;
+  const bottom = H - oy;
+  for (const r of runs) r.at = r.at.map((a) => a - (across(r.side) ? ox : oy));
+
+  const terms: ViewTerm[] = [];
+  const groups: ViewGroup[] = [];
+  for (const r of runs) {
+    r.terms.forEach((t, j) => {
+      const a = r.at[j]!;
+      const at: Vec = r.side === "top" ? [a, top] : r.side === "bottom" ? [a, bottom] : r.side === "left" ? [left, a] : [right, a];
+      const dir: Dir = r.side === "top" ? "up" : r.side === "bottom" ? "down" : r.side;
+      terms.push({ id: t, name: printed(t), pinId: pinId(t), port: info.get(t)?.shownAs ?? "", side: r.side, x: a, at, dir });
+    });
+    if (r.name) groups.push({ name: r.name.toUpperCase(), side: r.side, lines: r.lines, x0: r.at[0]!, x1: r.at.at(-1)! });
+  }
+  // A module's job labels, one per point, beside its first terminal, along its wire (controller.md §5).
+  const labels: { at: Vec; dir: Dir; text: string }[] = [];
+  if (module) {
+    const seen = new Set<string>();
+    const byId = new Map(terms.map((t) => [t.id, t]));
+    for (const p of parsePlantPins(str(el, "ppins", ""))) {
+      if (!p.point || !p.job || seen.has(p.point)) continue;
+      const mine = parsePlantPins(str(el, "ppins", "")).filter((q) => q.point === p.point && byId.has(q.pin)).map((q) => byId.get(q.pin)!);
+      if (!mine.length) continue;
+      seen.add(p.point);
+      const side = mine[0]!.side;
+      const first = mine.filter((m) => m.side === side).reduce((a, b) => (b.x < a.x ? b : a));
+      labels.push({ at: first.at, dir: first.dir, text: p.job.toUpperCase() });
+    }
+  }
+  const cutLeft = module && !!all.length && !!shown.length && shown[0] !== all[0];
+  const cutRight = module && !!all.length && !!shown.length && shown[shown.length - 1] !== all[all.length - 1];
+  return {
+    module,
+    view,
+    terms,
+    groups,
+    labels,
+    left,
+    right,
+    top,
+    bottom,
+    w: right - left,
+    h: bottom - top,
+    termH,
+    idH,
+    termW,
+    idW,
+    bands: { top: dT, bottom: dB, left: dL, right: dR },
+    bracketOn,
+    nameSize,
+    heading,
+    markRoom,
+    partial: shown.length < all.length,
+    cutLeft,
+    cutRight,
+  };
 }
 
-function drawSideView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
-  const L = sideViewLayout(el);
-  const { W, H, termH, idH, lh, nameSize } = L;
-  const P = PLANT.pitch;
+/** The one drawing of a plant or module view (v0.7 E19), from `viewLayout`: everything is drawn on every side it applies to. */
+function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
+  const lay = viewLayout(el);
+  const { left, right, top, bottom, termH, idH, module } = lay;
   const B = PLANT.box;
   const half = B / 2;
-  const prims: Prim[] = [rect(0, 0, W, H)];
-  const terminals: TerminalDef[] = [];
-  const firstPin = new Map<string, { at: Vec; dir: Dir }>();
-  for (const r of L.runs) {
-    const tw = Math.max(3, L.termW(r.side));
-    const iw = L.idW(r.side);
-    r.terms.forEach((tm, j) => {
-      const a = r.at + j * P;
-      const num = L.printed(tm);
-      const id = L.pinId(tm);
-      let at: Vec;
-      let dir: Dir;
-      if (r.side === "top" || r.side === "bottom") {
-        const top = r.side === "top";
-        const y0 = top ? 0 : H - termH;
-        const yi = top ? termH : H - termH - idH;
-        const port = L.info.get(tm)?.shownAs;
-        if (port) prims.push(...portPrims(port, [a, top ? 0 : H], top ? "up" : "down"));
-        else prims.push(rect(a - half, y0, B, termH), { t: "text", at: [a + TAG * CAP_HEIGHT * 0.5, y0 + termH / 2], text: num, size: TAG, anchor: "middle", role: "term", vertical: true });
-        if (idH && id) prims.push(rect(a - half, yi, B, idH), { t: "text", at: [a + DETAIL * CAP_HEIGHT * 0.5, yi + idH / 2], text: id, size: DETAIL, anchor: "middle", role: "note", vertical: true });
-        at = [a, top ? 0 : H];
-        dir = top ? "up" : "down";
-      } else {
-        const left = r.side === "left";
-        const x0 = left ? 0 : W - tw;
-        const xi = left ? tw : W - tw - iw;
-        const port = L.info.get(tm)?.shownAs;
-        if (port) prims.push(...portPrims(port, [left ? 0 : W, a], left ? "left" : "right"));
-        else prims.push(rect(x0, a - half, tw, B), text(x0 + tw / 2, a + (TAG * CAP_HEIGHT) / 2, num, TAG, "middle", "term"));
-        if (iw && id) prims.push(rect(xi, a - half, iw, B), text(xi + iw / 2, a + (DETAIL * CAP_HEIGHT) / 2, id, DETAIL, "middle", "note"));
-        at = [left ? 0 : W, a];
-        dir = left ? "left" : "right";
-      }
-      terminals.push({ name: tm, at, dir });
-      const pt = L.info.get(tm)?.point;
-      if (pt && !firstPin.has(pt)) firstPin.set(pt, { at, dir });
-    });
-    // The group's bracket beside its boxes and its name beyond it (v0.6 E1), the same on every side.
-    const mid = r.at + ((r.terms.length - 1) * P) / 2;
-    const last = r.at + (r.terms.length - 1) * P;
-    const br = L.bracketOn(r.side);
-    if (r.lines.length) {
-      if (r.side === "top") prims.push(groupBracket(r.at, last, termH + idH, 1, true));
-      else if (r.side === "bottom") prims.push(groupBracket(r.at, last, H - termH - idH, -1, true));
-      else if (r.side === "left") prims.push(groupBracket(r.at, last, tw + iw, 1, false));
-      else prims.push(groupBracket(r.at, last, W - tw - iw, -1, false));
-    }
-    r.lines.forEach((l, i) => {
-      if (r.side === "top") prims.push(text(mid, termH + idH + br + 1.9 + i * lh, l, nameSize, "middle", "note"));
-      else if (r.side === "bottom") prims.push(text(mid, H - termH - idH - br - 0.7 - (r.lines.length - 1 - i) * lh, l, nameSize, "middle", "note"));
-      else {
-        const y = mid + (nameSize * CAP_HEIGHT) / 2 + (i - (r.lines.length - 1) / 2) * lh;
-        if (r.side === "left") prims.push(text(tw + iw + br + 0.8, y, l, nameSize, "start", "note"));
-        else prims.push(text(W - tw - iw - br - 0.8, y, l, nameSize, "end", "note"));
-      }
-    });
+  const prims: Prim[] = [];
+  // The box, a break on an end where more of it isn't shown here (v0.4.x): on the right,
+  // terminals shown on another view; on the left, its power, by others. A module's break
+  // is at whichever end leaves channels out.
+  const zig = (x: number): Vec[] => {
+    const pts: Vec[] = [[x, top]];
+    for (let i = 0, y = top + 0.4; y < bottom; i++, y += 0.8) pts.push([x + (i % 2 ? 0.4 : -0.4), y]);
+    pts.push([x, bottom]);
+    return pts;
+  };
+  // The breaks are at the two ends of the row of the view's own terminals: its left and right
+  // ends on a top or bottom view, its top and bottom on a left or right one.
+  const zag = (y: number): Vec[] => {
+    const pts: Vec[] = [[left, y]];
+    for (let i = 0, x = left + 0.4; x < right; i++, x += 0.8) pts.push([x, y + (i % 2 ? 0.4 : -0.4)]);
+    pts.push([right, y]);
+    return pts;
+  };
+  const pbo = !module && bool(el, "pbo", false);
+  const breakStart = module ? lay.cutLeft : pbo;
+  const breakEnd = module ? lay.cutRight : lay.partial;
+  const rowAcross = lay.view === "top" || lay.view === "bottom";
+  if (rowAcross) {
+    prims.push(line([left, top], [right, top]), line([left, bottom], [right, bottom]));
+    prims.push(breakStart ? line(...zig(left)) : line([left, top], [left, bottom]));
+    prims.push(breakEnd ? line(...zig(right)) : line([right, top], [right, bottom]));
+  } else {
+    prims.push(line([left, top], [left, bottom]), line([right, top], [right, bottom]));
+    prims.push(breakStart ? line(...zag(top)) : line([left, top], [right, top]));
+    prims.push(breakEnd ? line(...zag(bottom)) : line([left, bottom], [right, bottom]));
   }
-  // A module: its heading inside the box, at the top unless terminals are there; each point's job along its wire.
-  if (L.module) {
+  if (pbo) {
+    if (rowAcross) {
+      const mid = (top + bottom) / 2;
+      prims.push(text(left - 0.9, mid - 0.2, "POWER BY", DETAIL, "end", "note"), text(left - 0.9, mid + 1.2, "OTHERS", DETAIL, "end", "note"));
+    } else prims.push(text((left + right) / 2, top - 0.9, "POWER BY OTHERS", DETAIL, "middle", "note"));
+  }
+  // Each terminal: its box on its edge, its number in it; its id in a box inside that (v0.6 E1); a port's symbol in place of the box (v0.6 E48).
+  for (const tm of lay.terms) {
+    const a = tm.x;
+    if (tm.side === "top" || tm.side === "bottom") {
+      const onTop = tm.side === "top";
+      const y0 = onTop ? top : bottom - termH;
+      const yi = onTop ? top + termH : bottom - termH - idH;
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      else prims.push(rect(a - half, y0, B, termH), { t: "text", at: [a + TAG * CAP_HEIGHT * 0.5, y0 + termH / 2], text: tm.name, size: TAG, anchor: "middle", role: "term", vertical: true });
+      if (idH && tm.pinId) prims.push(rect(a - half, yi, B, idH), { t: "text", at: [a + DETAIL * CAP_HEIGHT * 0.5, yi + idH / 2], text: tm.pinId, size: DETAIL, anchor: "middle", role: "note", vertical: true });
+    } else {
+      const onLeft = tm.side === "left";
+      const tw = lay.termW(tm.side);
+      const iw = lay.idW(tm.side);
+      const x0 = onLeft ? left : right - tw;
+      const xi = onLeft ? left + tw : right - tw - iw;
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      else prims.push(rect(x0, a - half, tw, B), text(x0 + tw / 2, a + (TAG * CAP_HEIGHT) / 2, tm.name, TAG, "middle", "term"));
+      if (iw && tm.pinId) prims.push(rect(xi, a - half, iw, B), text(xi + iw / 2, a + (DETAIL * CAP_HEIGHT) / 2, tm.pinId, DETAIL, "middle", "note"));
+    }
+  }
+  // Each named group: its bracket beside its boxes, its name beyond it (v0.6 E1), the same on every side.
+  const lh = (module ? DETAIL : PLANT.group) * LINE;
+  for (const g of lay.groups) {
+    const br = lay.bracketOn(g.side);
+    const mid = (g.x0 + g.x1) / 2;
+    const size = module ? DETAIL : PLANT.group;
+    if (g.side === "top") {
+      prims.push(groupBracket(g.x0, g.x1, top + termH + idH, 1, true));
+      g.lines.forEach((l, i) => prims.push(text(mid, top + termH + idH + br + 1.9 + i * lh, l, size, "middle", "note")));
+    } else if (g.side === "bottom") {
+      const edge = bottom - termH - idH;
+      prims.push(groupBracket(g.x0, g.x1, edge, -1, true));
+      g.lines.forEach((l, i) => prims.push(text(mid, edge - br - 0.7 - (g.lines.length - 1 - i) * lh, l, size, "middle", "note")));
+    } else {
+      const onLeft = g.side === "left";
+      const edge = onLeft ? left + lay.termW(g.side) + lay.idW(g.side) : right - lay.termW(g.side) - lay.idW(g.side);
+      prims.push(groupBracket(g.x0, g.x1, edge, onLeft ? 1 : -1, false));
+      const nl = lay.nameSize * LINE;
+      g.lines.forEach((l, i) => {
+        const y = mid + (lay.nameSize * CAP_HEIGHT) / 2 + (i - (g.lines.length - 1) / 2) * nl;
+        prims.push(onLeft ? text(edge + br + 0.8, y, l, lay.nameSize, "start", "note") : text(edge - br - 0.8, y, l, lay.nameSize, "end", "note"));
+      });
+    }
+  }
+  // A plant's mark, small, inside the box at the right-hand end of the room between its sides (v0.4.x M1).
+  const mark = str(el, "pmark", "");
+  if (mark && !module) {
+    const letters = str(el, "pmarkt", "");
+    prims.push(...markPrims(mark, right - lay.bands.right - 0.7 - markWidth(mark, letters) / 2, (top + bottom) / 2 + 0.3, letters));
+  }
+  // A module: its heading under its top band, and each point's job along its first wire.
+  if (module) {
     let inf: { heading?: string } = {};
     try {
       inf = JSON.parse(str(el, "pmod", "{}")) as { heading?: string };
     } catch {
-      /* none */
+      /* drawn without a heading */
     }
-    const topUsed = L.runs.some((r) => r.side === "top");
-    if (inf.heading) prims.push(text(W / 2, topUsed ? H - 0.9 : MODULE.heading - 0.6, inf.heading, PLANT.group, "middle", "note"));
-    const jobs = new Map(parsePlantPins(str(el, "ppins", "")).filter((p) => p.point && p.job).map((p) => [p.point, p.job.toUpperCase()]));
-    for (const [pt, at] of firstPin) {
-      const job = jobs.get(pt);
-      if (!job) continue;
-      const g = MODULE.labelGap;
-      if (at.dir === "down") prims.push({ t: "text", at: [at.at[0] - 0.55 + DETAIL * CAP_HEIGHT * 0.5, at.at[1] + g], text: job, size: DETAIL, anchor: "end", role: "note", vertical: true });
-      else if (at.dir === "up") prims.push({ t: "text", at: [at.at[0] - 0.55 + DETAIL * CAP_HEIGHT * 0.5, at.at[1] - g], text: job, size: DETAIL, anchor: "start", role: "note", vertical: true });
-      else if (at.dir === "left") prims.push(text(at.at[0] - g, at.at[1] - 0.45, job, DETAIL, "end", "note"));
-      else prims.push(text(at.at[0] + g, at.at[1] - 0.45, job, DETAIL, "start", "note"));
+    if (inf.heading) prims.push(text((left + right) / 2, top + lay.bands.top + MODULE.heading - 0.6, inf.heading, PLANT.group, "middle", "note"));
+    const g = MODULE.labelGap;
+    for (const l of lay.labels) {
+      const [x, y] = l.at;
+      if (l.dir === "down") prims.push({ t: "text", at: [x - 0.55 + DETAIL * CAP_HEIGHT * 0.5, y + g], text: l.text, size: DETAIL, anchor: "end", role: "note", vertical: true });
+      else if (l.dir === "up") prims.push({ t: "text", at: [x - 0.55 + DETAIL * CAP_HEIGHT * 0.5, y - g], text: l.text, size: DETAIL, anchor: "start", role: "note", vertical: true });
+      else if (l.dir === "left") prims.push(text(x - g, y - 0.45, l.text, DETAIL, "end", "note"));
+      else prims.push(text(x + g, y - 0.45, l.text, DETAIL, "start", "note"));
     }
   }
-  // The text block, opposite the view's side (below for left and right), centred and wrapped as F4 has it.
-  const wrapW = viewTextWidth(el, W);
-  const lines: TextSeg[][] = [];
-  if (L.module) {
-    const title = t?.xref ? wrapTitle(t.xref, TAG, W) : ["{xref}"];
-    for (const l of title) lines.push(titleSegs(l, t?.views));
+  // The text block, on the side away from the view's own (below for left and right).
+  // A module's title row: tag, type, maker and model, controller, wrapped at its separators,
+  // its other views' places after its tag (v0.4.x F5, v0.6 E28), from the box's left end.
+  // A plant's tag, description and information, centred and wrapped as F4 has it.
+  const above = lay.view === "bottom";
+  const ys = (offs: number[], i: number) => (above ? top - 0.7 - (offs[offs.length - 1]! - offs[i]!) : bottom + 1.8 + offs[i]!);
+  if (module) {
+    const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
+    if (above && title.length < 2 && !t?.views?.length) prims.push(text(left, top - 0.7, "{xref}", TAG, "start", "tag"));
+    else if (above) title.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), left, top - 0.7 - (title.length - 1 - i) * TAG * LINE, "start")));
+    else {
+      const lines = title.map((l) => titleSegs(l, t?.views));
+      const offs = lineOffsets(lines);
+      lines.forEach((l, i) => prims.push(...segPrims(l, left, ys(offs, i), "start")));
+    }
   } else {
-    lines.push(...viewTagLines(t, wrapW));
+    const wrapW = viewTextWidth(el, right - left);
+    const lines = [...viewTagLines(t, wrapW)];
     for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
+    if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
+    const offs = lineOffsets(lines);
+    lines.forEach((l, i) => prims.push(...segPrims(l, (left + right) / 2, ys(offs, i), "middle")));
   }
-  if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
-  const offs = lineOffsets(lines);
-  lines.forEach((l, i) => {
-    const y = L.textSide === "below" ? H + 1.8 + offs[i]! : -0.7 - (offs[offs.length - 1]! - offs[i]!);
-    prims.push(...segPrims(l, L.module ? 0 : W / 2, y, L.module ? "start" : "middle"));
-  });
-  return { prims, terminals, body: { x: 0, y: 0, w: W, h: H } };
+  const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
+  return { prims, terminals, body: { x: left, y: top, w: right - left, h: bottom - top } };
 }

@@ -34,7 +34,7 @@
   import { controllerName, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, plantViewLayout, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";

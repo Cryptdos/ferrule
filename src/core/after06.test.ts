@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
 import { addElement, addPlant, placePlantView } from "./ops";
-import { localGeometry, PLANT, plantViewLayout, viewTextWidth } from "./symbols";
+import { localGeometry, PLANT, viewLayout, viewTextWidth } from "./symbols";
 import { elementTexts } from "./tags";
 import { textUnits } from "./geometry";
 import { buildCp01 } from "../bench/cp01";
@@ -18,7 +18,7 @@ describe("after v0.6: plant views", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const dps = addPlant(p, "DPS1", "Airflow switch", ["C", "NO"], { pins: { C: { group: "AIRFLOW PROVEN" }, NO: { group: "AIRFLOW PROVEN" } } });
-    const lay = plantViewLayout(placePlantView(p, pg, dps.id, [20, 76]));
+    const lay = viewLayout(placePlantView(p, pg, dps.id, [20, 76]));
     const first = lay.terms[0]!.x;
     const last = lay.terms[lay.terms.length - 1]!.x;
     expect(first - lay.left).toBeCloseTo(lay.right - last, 6);
@@ -30,7 +30,7 @@ describe("after v0.6: plant views", () => {
     const pg = p.pages[0]!.id;
     const it = addPlant(p, "TT1", "Supply air temperature sensor in the duct after the cooling coil", ["S", "C"], { info: "Duct sensor, 150 mm probe" });
     const v = placePlantView(p, pg, it.id, [20, 76]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     const under = () => textsOf(p, v).filter((t) => t.at[1] > lay.h);
     expect(under().filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
     expect(under().find((t) => t.role === "tag")?.size).toBeCloseTo(textUnits("tag"), 9);

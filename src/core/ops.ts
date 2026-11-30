@@ -44,7 +44,7 @@ import {
   clone,
   newId,
 } from "./model";
-import { canFlip, linkEndTurn, partName, usesSides, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, plantViewLayout, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
@@ -1431,7 +1431,7 @@ export function setViewSpan(project: Project, pageId: string, id: string, span: 
   }
   const bare = { ...el, params: { ...el.params, span: 0 } };
   const least = viewLeastWidth(bare);
-  const left = usesSides(bare) ? 0 : plantViewLayout(bare).left;
+  const left = viewLayout(bare).left;
   const w = span === "fit" ? Math.floor(AREA_UNITS.w - 2 - (el.pos[0] + left)) : Math.round(span);
   // At or under its least it follows its least (v0.6 E6): typing the least changes nothing.
   if (w <= least) delete el.params.span;

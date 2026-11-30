@@ -13,7 +13,7 @@ import { describeInterlock, interlockExpectations } from "./interlocks";
 import { parseSupplies, parseSupply } from "./supplies";
 import { refreshConductors } from "./conductors";
 import { newProject, type Element, type Project } from "./model";
-import { labelBlockRect, terminalNames, localGeometry, moduleViewLayout, plantViewLayout, terminalPoint, wrapTag, wrapTitle } from "./symbols";
+import { labelBlockRect, terminalNames, localGeometry, viewLayout, terminalPoint, wrapTag, wrapTitle } from "./symbols";
 import { elementTexts } from "./tags";
 import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
@@ -378,7 +378,7 @@ describe("step 5: view text wraps (F4, F5)", () => {
     const di = p.pages.find((pg) => pg.title === "Controller: digital inputs")!;
     for (const v of di.elements.filter((e) => e.symbol === "plant-view")) {
       const g = localGeometry(v, elementTexts(v, p));
-      const lay = plantViewLayout(v);
+      const lay = viewLayout(v);
       const limit = Math.max(lay.right - lay.left + 3, 12);
       // Line by line: within the limit and centred on the view; a line in runs (a tag and the
       // places of its other views, v0.6 E28) is centred as a whole.
@@ -396,7 +396,7 @@ describe("step 5: view text wraps (F4, F5)", () => {
       }
     }
     const v = di.elements.find((e) => e.params.plant === plant.SFD!.id)!;
-    const under = textsOf(p, v).filter((t) => t.at[1] > plantViewLayout(v).h);
+    const under = textsOf(p, v).filter((t) => t.at[1] > viewLayout(v).h);
     // The description and information at 1.8 mm (after v0.6); the tag at 2.5 mm.
     expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
     expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD (3-8, 3-14, 5-11, 6-11, 8-4) Supply fan variable speed drive");
@@ -415,7 +415,7 @@ describe("step 5: view text wraps (F4, F5)", () => {
     const p = newProject("g");
     const it = addPlant(p, "FA-1", "Fire alarm", ["1", "2", "3", "4"], { pins: { "1": { group: "Fire alarm healthy" }, "2": { group: "Fire alarm healthy" }, "3": { group: "Fire alarm stage two" }, "4": { group: "Fire alarm stage two" } } });
     const v = placePlantView(p, p.pages[0]!.id, it.id, [20, 40]);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     for (const g of lay.groups) for (const l of g.lines) expect(textWidth(l, textUnits("tag"))).toBeLessThanOrEqual(Math.max(g.x1 - g.x0 + 2, 8) + 1e-6);
     expect(lay.groups[0]!.lines.length).toBeGreaterThan(1);
     // The second group starts well within what a one-line name would have pushed it to.
@@ -426,7 +426,7 @@ describe("step 5: view text wraps (F4, F5)", () => {
     expect(wrapTitle("A9-5 · Module 6 · DO-8 · Generic DO-8X", 2, 20)).toEqual(["A9-5 · Module 6 ·", "DO-8 · Generic DO-8X"]);
     const { project: p, modules } = fresh();
     const v = viewsOf(p, modules.ao.id)[0]!.el;
-    const lay = moduleViewLayout(v);
+    const lay = viewLayout(v);
     const title = textsOf(p, v).filter((t) => t.role === "tag");
     for (const t of title) expect(textWidth(t.text, t.size)).toBeLessThanOrEqual(lay.right - lay.left + 1e-6);
   });
@@ -510,10 +510,10 @@ describe("step 7a: a view spans a width (T2)", () => {
   test("an eight-channel module view at span 130 spreads its channel groups at least 14 apart; unset, it's as before", () => {
     const { project: p, modules } = fresh();
     const v = viewsOf(p, modules.ao.id)[0]!.el;
-    const before = plantViewLayout(v);
+    const before = viewLayout(v);
     const pg = p.pages.find((x) => x.elements.includes(v))!;
     setViewSpan(p, pg.id, v.id, 130);
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     expect(lay.right - lay.left).toBe(130);
     expect(lay.groups.length).toBe(8);
     for (let i = 1; i < lay.groups.length; i++) expect(lay.groups[i]!.x0 - lay.groups[i - 1]!.x0).toBeGreaterThanOrEqual(14);
@@ -523,7 +523,7 @@ describe("step 7a: a view spans a width (T2)", () => {
     const gaps = lay.groups.slice(1).map((g, i) => g.x0 - lay.groups[i]!.x1);
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1);
     setViewSpan(p, pg.id, v.id, null);
-    expect(plantViewLayout(v)).toEqual(before);
+    expect(JSON.stringify(viewLayout(v))).toBe(JSON.stringify(before));
     // Narrower than it needs: no change.
     setViewSpan(p, pg.id, v.id, 5);
     expect(v.params.span).toBeUndefined();
@@ -534,7 +534,7 @@ describe("step 7a: a view spans a width (T2)", () => {
     const v = viewsOf(p, modules.di.id)[0]!.el;
     const pg = p.pages.find((x) => x.elements.includes(v))!;
     setViewSpan(p, pg.id, v.id, "fit");
-    const lay = plantViewLayout(v);
+    const lay = viewLayout(v);
     expect(v.pos[0] + lay.right).toBeLessThanOrEqual(AREA_UNITS.w - 2 + 1e-9);
     expect(v.pos[0] + lay.right).toBeGreaterThan(AREA_UNITS.w - 3);
     routePage(AvoidLib.getInstance(), pg);
