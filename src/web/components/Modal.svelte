@@ -161,7 +161,7 @@
     if (!drag) return;
     pos = clamp({ x: drag.x + e.clientX - drag.cx, y: drag.y + e.clientY - drag.cy });
     // Over a tile its dock guides show; over a guide, the half it would take is lit (v0.6 E35). Anywhere else it just moves.
-    if (dockName) {
+    if (dockName && docking.allowed) {
       const tileEl = document
         .elementsFromPoint(e.clientX, e.clientY)
         .map((el) => (el as HTMLElement).closest<HTMLElement>("[data-tile]"))
@@ -178,7 +178,7 @@
     const hint = docking.hint;
     endDrag();
     save();
-    if (hint && dockName) docking.dock?.(dockName, hint.tile, hint.zone);
+    if (hint && dockName && docking.allowed) docking.dock?.(dockName, hint.tile, hint.zone);
   }
   function toggleMin() {
     min = !min;
@@ -212,13 +212,13 @@
     role="toolbar"
     tabindex="-1"
     aria-label={title}
-    title={dockName ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
+    title={dockName && docking.allowed ? "Drag by here; drop it on a dock guide in a tile to put it there" : undefined}
     onpointerdown={down}
   >
     <span class="title">{title}</span>
     <!-- – folds it away, ⌄ opens it again; ⌃ puts it in a tile beside the sheet; close is red (after v0.6). -->
     <button class="icon" title={min ? "Open it again" : "Fold away"} onclick={toggleMin}><Icon name={min ? "down" : "minimise"} size={14} /></button>
-    {#if dockName && docking.beside}
+    {#if dockName && docking.beside && docking.allowed}
       <button class="icon" title="Put it in a tile, beside the sheet" onclick={() => docking.beside?.(dockName)}><Icon name="up" size={14} /></button>
     {/if}
     <button class="icon close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={12} /></button>

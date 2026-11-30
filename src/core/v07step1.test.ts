@@ -119,3 +119,46 @@ describe("v0.7 step 1", () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(2.3);
   });
 });
+
+describe("v0.7 step 1: E17, current returns the right way where loads share a return", () => {
+  async function rig(withLamp: boolean) {
+    const { addSupply, conductorsOf, addPlant, placePlantView } = await import("./ops");
+    const { refreshConductors } = await import("./conductors");
+    const sim = await import("./sim");
+    const { flowOnPage } = await import("./flow");
+    const p = newProject("e17");
+    const s = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
+    void conductorsOf(p, s.id);
+    const pg = p.pages[0]!;
+    const inc = addElement(p, pg.id, "supply", [10, 4], { params: { supply: s.id } });
+    const q = addElement(p, pg.id, "isolator", [20, 20], { params: { poles: 2, aux: 0 } });
+    connect(p, pg.id, [inc.id, "L"], [q.id, "1"]);
+    connect(p, pg.id, [inc.id, "N"], [q.id, "3"]);
+    const psu = addPlant(p, "PSU-01", "Power supply", ["L", "N", "E"], {
+      points: [{ name: "Mains", form: "supply-in", pins: ["L", "N", "E"], roles: { L: "line", N: "neutral", E: "earth" } }],
+    });
+    const view = placePlantView(p, pg.id, psu.id, [40, 50]);
+    connect(p, pg.id, [q.id, "2"], [view.id, "L"]);
+    const back = connect(p, pg.id, [q.id, "4"], [view.id, "N"]);
+    if (withLamp) {
+      const lamp = addElement(p, pg.id, "lamp", [20, 45]);
+      connect(p, pg.id, [q.id, "2"], [lamp.id, "+V"]);
+      connect(p, pg.id, [lamp.id, "-V"], [q.id, "4"]);
+    }
+    refreshConductors(p);
+    const c = sim.compile(p);
+    let st = sim.initialState(c);
+    // The breaker closed, so the panel is live.
+    if (!flowOnPage(pg, c, st).size) st = sim.toggle(c, st, q.id);
+    return { flow: flowOnPage(pg, c, st), back };
+  }
+
+  test("the leg from the power supply's N runs back to the breaker's pole, with the lamp and without", async () => {
+    for (const withLamp of [false, true]) {
+      const { flow, back } = await rig(withLamp);
+      expect(flow.has(back.id)).toBe(true);
+      // The wire is drawn from the breaker's 4 to the power supply's N; current runs the other way.
+      expect(flow.get(back.id)).toBe(-1);
+    }
+  });
+});

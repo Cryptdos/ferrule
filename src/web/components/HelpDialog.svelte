@@ -12,6 +12,7 @@
     <p><kbd>W</kbd> wire tool: click a terminal, then another; click on a wire to tee into it. <kbd>Esc</kbd> cancels, <kbd>S</kbd> back to select.</p>
     <p><kbd>PgUp</kbd>/<kbd>PgDn</kbd> change sheet. Double-click a contact, coil or link end to jump to its partner.</p>
     <p>Split the drawing into tiles from a tile's bar (split right, split down); click a tile to work in it. Drag a window's title bar close to a tile's edge to dock it there, and its tile's bar out to float it again.</p>
+    <p>Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
     <p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redo, <kbd>Ctrl</kbd>+<kbd>A</kbd> select all on this workbench. Saving is automatic.</p>
   </div>
 </Modal>

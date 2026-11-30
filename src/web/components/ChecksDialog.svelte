@@ -80,6 +80,8 @@
       </li>
     {/each}
   </ul>
+  <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
+  <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
 </Modal>
 
 <style>
@@ -146,5 +148,10 @@
   .showing {
     font-size: 12px;
     color: #667;
+  }
+  .limits {
+    margin: 10px 0 0;
+    color: #b00;
+    font-size: 12px;
   }
 </style>
