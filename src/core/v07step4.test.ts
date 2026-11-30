@@ -130,6 +130,9 @@ describe("v0.7 step 4: E25, a contact worked by a quantity", () => {
     expect(localGeometry(pos, "").terminals.map((t) => t.name)).toEqual(["12", "14", "11"]);
     expect([contactName(ps), contactName(ts), contactName(pos)]).toEqual(["Pressure switch NO", "Temperature switch NC", "Position switch, changeover"]);
     expect(legendEntries(p).map((e) => e.name)).toEqual(expect.arrayContaining(["Contact NO", "Pressure switch NO", "Level switch NO"]));
+    // Check doesn't ask for its coil: what works it is the quantity (found drawing DB-01, step 8).
+    const noCoil = checkProject(p).filter((f) => f.message.includes("isn't driven by a coil"));
+    expect(noCoil.map((f) => f.ids)).toEqual([[plain.id]]);
   });
 
   test("linking it to a coil clears it: the contact takes the coil's tag and plain shape", () => {

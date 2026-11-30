@@ -11,7 +11,7 @@ import { terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
-import { benchOf, contactKind, getSymbol, isBar, labelBlockRect, localGeometry, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
 import { blockWays } from "./wires";
@@ -149,7 +149,8 @@ export function checkProject(project: Project): Finding[] {
         tagOwners.set(key, [...(tagOwners.get(key) ?? []), { el, page }]);
       }
 
-      if (isSlave(el) && el.symbol !== "isolator" && !masterOf(project, el)) {
+      // A switch worked by a quantity (v0.7 E25) has no coil, by design.
+      if (isSlave(el) && el.symbol !== "isolator" && !contactOperator(el) && !masterOf(project, el)) {
         out.push({ level: "warning", message: `Sheet ${page.number}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
       }
       if (isMaster(el) && slavesOf(project, el).length === 0) {
