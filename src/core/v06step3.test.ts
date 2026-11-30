@@ -130,8 +130,9 @@ describe("v0.6 step 3: E5, which part flips and which turns", () => {
   test("R turns only the incoming supply, a cable screen, a strip line and a picture all ways, text and tables level or up the page", () => {
     const { p, pg } = sheet();
     const add = (s: string) => addElement(p, pg, s, [20, 20]);
-    for (const s of ["supply", "screen", "strip-line", "image"]) expect(canRotate(add(s))).toBe(true);
-    for (const s of ["contact", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "link", "plant-view", "arrow", "polygon", "box", "highlight", "callout", "transformer"]) expect(canRotate({ symbol: s })).toBe(false);
+    // A link end turns too, by hand (v0.7 E3).
+    for (const s of ["supply", "screen", "strip-line", "image", "link"]) expect(canRotate(add(s))).toBe(true);
+    for (const s of ["contact", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "plant-view", "arrow", "polygon", "box", "highlight", "callout", "transformer"]) expect(canRotate({ symbol: s })).toBe(false);
     const t = add("legend");
     rotateElements(p, pg, [t.id]);
     expect(t.rot).toBe(270);

@@ -196,3 +196,28 @@ describe("v0.7 step 3: E6, a plant's mark sits on the bottom edge of its box", (
     expect(viewLayout(v).mark!.edge).toBe("top");
   });
 });
+
+describe("v0.7 step 3: E3, a link end can be turned by hand", () => {
+  test("R turns it a quarter turn and it stays turned when its wire moves; Follow the wire puts it back", async () => {
+    const { addElement, followWire, rotateElements } = await import("./ops");
+    const { turnLinkEnds } = await import("./routing");
+    const { p, pg } = sheet();
+    const k = addElement(p, pg, "coil", [20, 20]);
+    const end = addElement(p, pg, "link", [20, 40]);
+    connect(p, pg, [k.id, "A2"], [end.id, "1"]);
+    const page = p.pages[0]!;
+    turnLinkEnds(page);
+    const along = end.rot;
+    rotateElements(p, pg, [end.id]);
+    expect(end.rot).toBe(((along + 90) % 360) as typeof end.rot);
+    expect(end.params.turned).toBe(true);
+    // Routed again, it stays as turned.
+    turnLinkEnds(page);
+    expect(end.rot).toBe(((along + 90) % 360) as typeof end.rot);
+    // Kept in the file.
+    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.elements.find((e) => e.id === end.id)!.params.turned).toBe(true);
+    followWire(p, pg, end.id);
+    expect(end.params.turned).toBeUndefined();
+    expect(end.rot).toBe(along);
+  });
+});

@@ -23,6 +23,7 @@
     updateElement,
     setViewSpan,
     setViewMarkAt,
+    followWire,
     setViewSide,
     setGroupSide,
     type ElementPatch,
@@ -394,6 +395,12 @@
       <!-- Its label block was dragged clear (v0.4.x T14). -->
       <div class="buttons">
         <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null })); }}>Label back to its place</button>
+      </div>
+    {/if}
+    {#if one.symbol === "link" && one.params.turned === true}
+      <!-- Turned by hand (v0.7 E3): it no longer follows its wire until this. -->
+      <div class="buttons">
+        <button onclick={() => { const id = one.id; editor.apply((p) => followWire(p, editor.pageId, id)); }}>Follow the wire</button>
       </div>
     {/if}
     {#if one.symbol === "plant-view" && typeof one.params.markAt === "number"}
