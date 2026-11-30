@@ -516,7 +516,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
 ## Projects
 
-- [ ] **E27. Lock numbering.** *Missing. NU-9, PR-7. From point 21. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E27. Lock numbering.** *Built: PR 186.* *Missing. NU-9, PR-7. From point 21. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** Tags, terminal numbers and wire numbers come from where things are drawn. Once a panel is being built a number is a label on a wire, and a Renumber after a small change could move it. The locks are per item (*Tag fixed*, *Lock number*), so protecting a whole drawing means ticking every one.
 
