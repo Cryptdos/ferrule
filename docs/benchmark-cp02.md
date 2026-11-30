@@ -1,0 +1,80 @@
+# Fixture: CP-02 plant room control panel
+
+A fixture beside CP-01, DB-01 and BMS-01 (`src/bench/cp02.ts`, written to a file by `scripts/build-cp02.ts`, checked by `src/bench/cp02.test.ts`). It isn't on the project picker: CP-01 stays the example.
+
+A 31-sheet BMS control panel, redrawn from a real as-built set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts, product names and drawing numbers are all invented or left out, and the plant is renamed generically. The original isn't stored in the repo.
+
+Drawn entirely through the core operations: tags, terminal and wire numbers come from Renumber.
+
+## Rails
+
+| Rail | What |
+|---|---|
+| L, N | Mains, 230 V |
+| CCT, 0V | 24 V AC control, from TX1 |
+| FCCT | CCT through the fire alarm healthy and emergency stop healthy relays: drops on either |
+| PCCT | FCCT through both pressurisation units' healthy relays: the heat pumps run on it |
+| LT | Lamp test: CCT while the lamp test button is held, onto every lamp's test terminal |
+| UL, UN | The UPS's output (local rails) |
+| G, G0 | 24 V AC from TX2: the controller, the network switch, the pressure sensors |
+| +24V, 0VDC | From the 24 V DC power supply: the display and the flow meters |
+
+## Plant
+
+| Tags | What |
+|---|---|
+| UPS-01 | UPS in the panel; the mains pass through it (*Through* points for L and N); its fault to a digital input |
+| PSU-01, NSW-01, DSP-01 | 24 V DC power supply, network switch, touchscreen display (on the door) |
+| FAI-01, SEF-01 | Fire alarm interface and firefighters smoke extract (by others) |
+| PU-01, PU-02 | Pressurisation units (by others), their healthy contacts |
+| LIFT-1 to LIFT-7 | Lifts (by others), each a non-critical and a critical fault |
+| HP-01, HP-02 | Air source heat pumps (by others); HP-02 heating or cooling |
+| AHU-01, AHU-02 | Air handling units (by others), each with three filter switches |
+| EF-01 to EF-03, DC-01 | Extract fans with airflow switches; EF-01 with a 0–10 V speed; a door curtain |
+| TH-01 to TH-04 | Trace heating faults |
+| SB-01, SB-02, WM-01 to -03, ATS-04 | Supply breaker status, water meters (usage meter mark), a lift's transfer switch |
+| HP-…-FM, -TT; AHU-…-TT, -PT | Flow meters (24 V DC), temperature sensors, pressure sensors (24 V AC) |
+
+The controller: a power supply module on 24 V AC, a host (three RS-485 ports, two Ethernet, USB), two UIO-16s, four DI-16s and two DO-8s. The host and the display are on the BMS network (BACnet/IP) with their IP addresses and its subnet and gateway.
+
+## Sheets
+
+| Sheet | What |
+|---|---|
+| 1 | Cover: the wire sizes table, what each rail is, notes, the title |
+| 2 | The door-interlocked isolator, the panel live lamp, TX1 with a breaker on each side onto CCT and 0 V, control circuit healthy; the fire alarm and emergency stop relays (the stop in the field, E24's head) and their lamps; FCCT, PCCT; the lamp test |
+| 3 | The pressurisation units' healthy relays and lamps; the smoke extract's running relay |
+| 4–6 | Seven lifts' faults, a relay and a lamp each |
+| 7, 8 | The heat pumps: hand-off-auto on PCCT, Auto through a digital output; enabled through the flow switches; HP-02's heating or cooling selector |
+| 9, 10 | The air handling units: hand-off-auto on FCCT, enable, fault, three filter switches |
+| 11, 12 | The extract fans and the door curtain: hand-off-auto on FCCT through the smoke extract's relay (stopped while it runs), enable, fault, flow failed |
+| 13 | Trace heating faults |
+| 14 | The UPS, the laptop socket, TX2 onto G and G0, the 24 V DC power supply and the display |
+| 15 | The controller: its power supply module, the host, its RS-485 out, the network switch |
+| 16–19 | The two universal modules, eight channels a sheet |
+| 20–27 | The four digital input modules: relays' contacts, and a few field contacts |
+| 28, 29 | The digital output modules: each contact is a selector's Auto path, out and back |
+| 30 | The door: the display, every lamp and selector, the name and danger plates, the panel data |
+| 31 | The backplate: the controller on the top rail, the rest below |
+
+## Where it differs from the original
+
+- **The original's thirty-odd field terminals each side of a relay** are drawn as Ferrule draws them: a terminal at the boundary straight above each field pin.
+- **Relays aren't labelled:** their tags and contact lists say where each is used, as the original's do.
+- **The heat pump 2 isolation valves** (four, with their end switches on the digital inputs and the digital outputs that drive them) **aren't drawn**: their inputs and outputs are spare. They'd make the sheet a third fixture's worth on their own.
+- **PCCT** is FCCT through both pressurisation units' healthy relays, drawn on sheet 2 beside FCCT; the original makes it from one.
+- **The network switch** is on the controller's sheet, on the 24 V AC it runs on; the original draws it with the small power.
+- **The door's legend plates** aren't drawn one by one: at 1:13.7 fifty of them don't read. The door carries each device by its tag, the name and danger plates, and a note that each legend is its schematic label. The original's label sheet (sheet 31) is the backplate here.
+- **The emergency stop** is in the field, drawn as a push button with the emergency stop head: Check notes it isn't plant.
+- **Every part has a device** (a generic one for each kind), so the backplate and bill of materials have sizes.
+
+## What's checked
+
+`src/bench/cp02.test.ts`:
+
+- everything inside the drawing area, no text under 1.8 mm; the 31 sheets in order; every number the tool's own;
+- FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's *Through* points;
+- the controller's modules, every channel used allocated and wired straight; the network's addresses; the revisions' statuses;
+- Check: no errors; its warnings only spare inputs; its notes listed;
+- saving and opening again;
+- Simulate: at rest the fire alarm isn't healthy and FCCT is dead; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.
