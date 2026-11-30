@@ -153,7 +153,7 @@
     <rect width="0.6" height="1.2" fill="#2f9e44" />
   </pattern>
 </defs>
-<g class="ga">
+<g class="ga" data-dxf="LAYOUT">
   {#if !inFrame && !detailView}
   <!-- The enclosure (or door), with its size. A backplate's enclosure is for reference: its plate inside is what's measured (v0.5 A58). -->
   <rect class="encl" class:ref={!!plate} x={GA_ORIGIN[0]} y={GA_ORIGIN[1]} width={W} height={H} />

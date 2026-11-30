@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { exportDxf } from "../dxf";
   import { untrack } from "svelte";
   import {
     deleteClouds,
@@ -374,6 +375,25 @@
     }
   }
 
+  /** Export DXF (v0.7 E20): saves first, then each sheet as Print draws it, as DXF, in a zip. */
+  async function exportDxfZip() {
+    exporting = true;
+    try {
+      await editor.saveNow();
+      const { name, zip } = await exportDxf($state.snapshot(editor.project) as typeof editor.project, editor.fileName || editor.project.id);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([zip as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      editor.flash(`Exported ${editor.project.pages.length} sheet${editor.project.pages.length === 1 ? "" : "s"} as DXF: ${name}`);
+    } catch (e) {
+      pdfError = (e as Error).message;
+    } finally {
+      exporting = false;
+    }
+  }
+
   /** A menu button opens its window, and closes it again when it's open (10), in a tile or not. */
   function toggle(name: DialogName) {
     const tile = editor.windowTile(name);
@@ -602,6 +622,8 @@
         <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
         <button class="icon" onclick={exportPdf} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
+        <!-- Each sheet as Print shows it, as a DXF file, in a zip (v0.7 E20). -->
+        <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
         <button class="icon" onclick={print} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
         <button class="icon" class:active={!!open.help} onclick={() => toggle("help")} title="Keyboard and mouse help"><Icon name="help" /></button>
