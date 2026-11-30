@@ -113,7 +113,7 @@
   {/if}
   {#each page.sections as sec (sec.id)}
     {@const r = sectionRects?.get(sec.id) ?? sec.rect}
-    <g class="section" class:dim={dimAnnotate}>
+    <g class="section" class:dim={dimAnnotate} data-dxf="ANNOTATIONS">
       <rect x={r[0]} y={r[1]} width={r[2]} height={r[3]} />
       {#if sec.label}
         <text x={r[0] + 0.8} y={r[1] + 2}>{resolveFields(sec.label, project)}</text>
@@ -146,7 +146,7 @@
       {/if}
     {/each}
   {/if}
-  <g class="wires" class:dim={dimDraft}>
+  <g class="wires" class:dim={dimDraft} data-dxf="WIRES">
     {#each page.segments as seg (seg.id)}
       {@const pts = routes?.get(seg.id) ?? routeOf(page, seg)}
       {@const fan = fans.get(seg.id)}
@@ -204,7 +204,8 @@
   {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} />{/if}
   {#each drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
-    <g class:dim={focus && benchOf(el) !== focus}>
+    <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->
+    <g class:dim={focus && benchOf(el) !== focus} data-dxf={benchOf(el) === "annotate" ? "ANNOTATIONS" : page.ga ? "LAYOUT" : "PARTS"}>
       <ElementView
         el={ops?.[el.id] || positions?.[el.id] !== undefined
           ? { ...el, params: { ...el.params, ...(ops?.[el.id] ? { __op: true } : {}), ...(positions?.[el.id] !== undefined ? { __pos: positions[el.id]! } : {}) } }
@@ -217,7 +218,7 @@
   {/each}
   {#each clouds as c (c.id)}
     {@const [x, y, w] = c.rect}
-    <g class="cloud" class:dim={dimAnnotate}>
+    <g class="cloud" class:dim={dimAnnotate} data-dxf="ANNOTATIONS">
       <path d={cloudPath(c.rect)} />
       <polygon points="{x + w + 0.2},{y - 3.2} {x + w + 2.2},{y - 0.2} {x + w - 1.8},{y - 0.2}" />
       <text x={x + w + 0.2} y={y - 0.75} text-anchor="middle">{c.rev}</text>
