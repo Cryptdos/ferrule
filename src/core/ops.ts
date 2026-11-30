@@ -5,7 +5,8 @@
  * a copy first.
  */
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
-import { projectCopy, type DeviceEntry, type ProjectDevice } from "./devices";
+import { addressField } from "./addresses";
+import { parseComms, projectCopy, type DeviceEntry, type ProjectDevice } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -1571,7 +1572,8 @@ export function syncPlantViews(project: Project): void {
       el.params.terms = terms.join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";
-      el.params.pinfo = item?.info ?? "";
+      // `{address}` in its Information line: its address on its network (v0.7 E22).
+      el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
       el.params.ppins = item ? plantPinsParam(item, project) : "[]";
       delete el.params.pgroups;
       el.params.pbo = item?.powerByOthers === true;
@@ -2394,6 +2396,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("gives" in patch) {
     if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ...(typeof patch.gives.ac === "boolean" ? { ac: patch.gives.ac } : {}) };
     else delete dev.gives;
+  }
+  // What a host can do on a network (v0.7 E22).
+  if ("comms" in patch) {
+    const c = parseComms(patch.comms);
+    if (c) dev.comms = c;
+    else delete dev.comms;
   }
   if (old.w !== dev.w || old.h !== dev.h) resizeDeviceItems(project, id, old, dev);
 }

@@ -11,16 +11,29 @@ import { textWidth } from "./textwidth";
 export interface NetworkData {
   /** The controller's tag and description, if there is one. */
   controller?: { tag: string; description: string };
-  lans: { net: Network; devices: string[]; port?: string }[];
-  buses: { net: Network; devices: string[]; port?: string }[];
+  lans: NetworkRun[];
+  buses: NetworkRun[];
   /** Comms plant on no network. */
   loose: string[];
 }
 
+/** A network as drawn: its devices' tags, each one's address under it where it has one (v0.7 E22), and its settings in its heading. */
+export interface NetworkRun {
+  net: Network;
+  devices: string[];
+  /** Each device's address, by place in `devices`; empty where it has none. */
+  addresses?: string[];
+  /** Its settings as one line ("19200 8E1"). */
+  settings?: string;
+  port?: string;
+}
+
 const TAG = textUnits("tag");
+const DETAIL = textUnits("detail");
 const NOTE = textUnits("note");
 const THIN = lineUnits("thin");
-const BOX_H = 3.6;
+const BOX_H_PLAIN = 3.6;
+const BOX_H_ADDRESSED = 5.2;
 const GAP = 1.6;
 /** Device boxes per row on a LAN, and rows before the rest are counted. */
 const PER_ROW = 4;
@@ -60,7 +73,23 @@ const rest = (tags: string[]) => (tags.length === 1 ? `… and ${tags[0]}` : `�
  */
 export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w: number; h: number } {
   const prims: Prim[] = [];
-  const devW = Math.max(9, ...[...d.lans, ...d.buses].flatMap((n) => n.devices).map((t) => textWidth(t, NOTE) + 2));
+  const runs = [...d.lans, ...d.buses];
+  // With an address under a tag (v0.7 E22), every box is deep enough for it; with none, as before.
+  const addressed = runs.some((n) => n.addresses?.some(Boolean));
+  const BOX_H = addressed ? BOX_H_ADDRESSED : BOX_H_PLAIN;
+  const devW = Math.max(9, ...runs.flatMap((n) => n.devices).map((t) => textWidth(t, NOTE) + 2), ...runs.flatMap((n) => n.addresses ?? []).map((a) => textWidth(a, DETAIL) + 2));
+  /** A device's box: its tag, and its address under it. */
+  const device = (bx: number, by: number, run: NetworkRun, k: number) => {
+    prims.push(box(bx, by, devW, BOX_H));
+    const a = run.addresses?.[k];
+    if (addressed) {
+      prims.push(txt(bx + devW / 2, by + 0.6 + NOTE * 0.75, run.devices[k]!, NOTE));
+      if (a) prims.push(txt(bx + devW / 2, by + BOX_H - 0.6, a, DETAIL));
+    } else prims.push(txt(bx + devW / 2, by + BOX_H / 2 + NOTE * 0.35, run.devices[k]!, NOTE));
+  };
+  /** A network's heading: its port, name, protocol and settings, and how many devices (*COM A: Bus 1 · Modbus RTU · 19200 8E1 · 3 devices*). */
+  const heading = (n: NetworkRun) =>
+    `${n.port ? `${n.port}: ` : ""}${n.net.name}${n.net.protocol ? ` · ${n.net.protocol}` : ""}${n.settings ? ` · ${n.settings}` : ""} · ${n.devices.length} device${n.devices.length === 1 ? "" : "s"}`;
   const headW = 22;
   const headH = 7;
   // The controller.
@@ -93,20 +122,19 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
       const tapX = sx + 3 + ((i % 6) * (headW - 6)) / 5;
       // From the switch down, along to the trunk.
       prims.push(line([tapX, headH], [tapX, top - 2], [x, top - 2], [x, top]));
-      prims.push(txt(x + 1, top - 2.6, `${lan.port ? `${lan.port}: ` : ""}${lan.net.name}${lan.net.protocol ? ` · ${lan.net.protocol}` : ""} · ${lan.devices.length} device${lan.devices.length === 1 ? "" : "s"}`, NOTE, "start"));
+      prims.push(txt(x + 1, top - 2.6, heading(lan), NOTE, "start"));
       const shown = lan.devices.slice(0, PER_ROW * ROWS);
       const rows = Math.ceil(shown.length / PER_ROW) + (lan.devices.length > shown.length ? 1 : 0);
       const h = Math.max(1, rows) * (BOX_H + GAP) + 1;
       prims.push(line([x, top], [x, top + h - GAP]));
-      shown.forEach((t, k) => {
+      shown.forEach((_t, k) => {
         const r = Math.floor(k / PER_ROW);
         const c = k % PER_ROW;
         const bx = x + 2 + c * (devW + GAP);
         const by = top + 1 + r * (BOX_H + GAP);
         if (c === 0) prims.push(line([x, by + BOX_H / 2], [bx, by + BOX_H / 2]));
         else prims.push(line([bx - GAP, by + BOX_H / 2], [bx, by + BOX_H / 2]));
-        prims.push(box(bx, by, devW, BOX_H));
-        prims.push(txt(bx + devW / 2, by + BOX_H / 2 + NOTE * 0.35, t, NOTE));
+        device(bx, by, lan, k);
       });
       if (lan.devices.length > shown.length) {
         const by = top + 1 + Math.ceil(shown.length / PER_ROW) * (BOX_H + GAP);
@@ -125,7 +153,7 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
   for (const bus of d.buses) {
     y += 6;
     // The port it's on, at the controller end (v0.4.x T5).
-    const label = `${bus.port ? `${bus.port}: ` : ""}${bus.net.name}${bus.net.protocol ? ` · ${bus.net.protocol}` : ""} · ${bus.devices.length} device${bus.devices.length === 1 ? "" : "s"}`;
+    const label = heading(bus);
     prims.push(txt(busX + 2, y - 0.8, label, NOTE, "start"));
     const by = y + 1;
     prims.push(line([busX, busLineTop], [busX, by + BOX_H / 2]));
@@ -133,10 +161,9 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
     let x = busX + Math.max(textWidth(label, NOTE) + 6, 12);
     prims.push(line([busX, by + BOX_H / 2], [x, by + BOX_H / 2]));
     const shown = bus.devices.slice(0, BUS_MAX);
-    shown.forEach((t, k) => {
+    shown.forEach((_t, k) => {
       if (k) prims.push(line([x - 3, by + BOX_H / 2], [x, by + BOX_H / 2]));
-      prims.push(box(x, by, devW, BOX_H));
-      prims.push(txt(x + devW / 2, by + BOX_H / 2 + NOTE * 0.35, t, NOTE));
+      device(x, by, bus, k);
       x += devW + 3;
     });
     if (bus.devices.length > shown.length) {

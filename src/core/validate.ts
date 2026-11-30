@@ -333,7 +333,28 @@ function parsePlantDesign(pl: Record<string, unknown>): Partial<PlantItem> {
     interlocks.push({ id: x.id, point, when, ...(when.length > 1 && (x.join === "or" || x.join === "and") ? { join: x.join } : {}) });
   }
   if (interlocks.length) out.interlocks = interlocks;
+  // Its addresses (v0.7 E22): by network, each field text.
+  const addresses = strMap2(pl.addresses);
+  if (addresses) out.addresses = addresses;
   return out;
+}
+
+/** A map of maps of text, empty ones dropped (a device's addresses by network). */
+function strMap2(v: unknown): Record<string, Record<string, string>> | undefined {
+  if (!isObj(v)) return undefined;
+  const out: Record<string, Record<string, string>> = {};
+  for (const [k, inner] of Object.entries(v)) {
+    const m = strMap(inner);
+    if (m) out[k] = m;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A map of text, empty values dropped. */
+function strMap(v: unknown): Record<string, string> | undefined {
+  if (!isObj(v)) return undefined;
+  const out = Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string" && !!e[1].trim()).map(([k, x]) => [k, x.trim()]));
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function parseNetworks(v: unknown): Network[] {
@@ -341,7 +362,17 @@ export function parseNetworks(v: unknown): Network[] {
   for (const n of arr(v).filter(isObj)) {
     if (typeof n.id !== "string" || !n.id || out.some((x) => x.id === n.id)) continue;
     const port = isObj(n.port) && text(n.port.plant) && text(n.port.group) ? { port: { plant: text(n.port.plant), group: text(n.port.group) } } : {};
-    out.push({ id: n.id, name: text(n.name), protocol: text(n.protocol), kind: n.kind === "lan" ? "lan" : "bus", ...port });
+    const settings = strMap(n.settings);
+    out.push({
+      id: n.id,
+      name: text(n.name),
+      protocol: text(n.protocol),
+      kind: n.kind === "lan" ? "lan" : "bus",
+      ...port,
+      ...(settings ? { settings } : {}),
+      ...(n.byOthers === true ? { byOthers: true } : {}),
+      ...(text(n.usedElsewhere) ? { usedElsewhere: text(n.usedElsewhere) } : {}),
+    });
   }
   return out;
 }

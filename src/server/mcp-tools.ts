@@ -22,6 +22,7 @@ import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
 import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
 import { setNumberingLock } from "../core/locks";
+import { networkSchedule } from "../core/addresses";
 import { POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type IoPoint, type ModuleType, type PinInfo, type PlantItem, type PointForm } from "../core/model";
 import { addModuleFromDevice, placeModulesOnGa, saveModuleDevice, addController, addModule, addSpareSlot, deleteController, generateModule, moveSlot, removeSlot, updateController, updateModule } from "../core/controllers";
 import { MODULE_TYPES, modulesOf, controllerById, controllerTag, defaultPattern, moduleTypeName, pointLabel, slotAddress, viewsOf, type ModulePattern } from "../core/modules";
@@ -1033,8 +1034,8 @@ export const TOOLS: Tool[] = [
   {
     name: "schedules",
     description:
-      "Schedules generated from the drawing: terminals, cables (field: one per field cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire; named: every wire and cable screen given a Cable, with its cores: from, to, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
-    inputSchema: obj({ project, kind: { type: "string", enum: ["terminals", "cables", "io", "plant", "bom", "points"] } }, ["project", "kind"]),
+      "Schedules generated from the drawing: terminals, cables (field: one per field cable, field plant only, split by band, with its cores: core, plant terminal, panel end, wire; named: every wire and cable screen given a Cable, with its cores: from, to, wire), io (every controller's points: controller, module, point (with where it's drawn if on a continuation), form, pins, label, wired to), plant (plant's points and what each terminal is wired to, by terminal: C → CCT 4 · NC → K2-7:A1), bom (bill of materials from the GA sheets), network (every device on each network with its port and address fields), or points (Design's points schedule, by system: tag, point, form, signal, type, goes to, controller, module, channel, via, wired).",
+    inputSchema: obj({ project, kind: { type: "string", enum: ["terminals", "cables", "io", "plant", "bom", "points", "network"] } }, ["project", "kind"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));
       switch (a.kind) {
@@ -1048,6 +1049,8 @@ export const TOOLS: Tool[] = [
           return billOfMaterials(p);
         case "points":
           return pointsSchedule(p);
+        case "network":
+          return networkSchedule(p).rows;
         default:
           return terminalSchedule(p);
       }
