@@ -289,7 +289,8 @@ Statements such as `DR-66` are from the functional specification, `docs/function
   See `mockups\panel-data-status.png`.
 
   - A size (*1.0 mm²*) is set on each supply's conductor, in Supplies, where its colour is. A wire on that conductor has that size without being told, as it has its colour.
-  - A wire can be given a size of its own in its Properties. It then prints it at the end of its label, after its colour, at the colour's size (*8-28 Bn 6.0*). A wire at its supply's size prints nothing.
+  - A wire can be given a size of its own in its Properties. It then prints it at the end of its label, after its colour, at the colour's size (*8-28 Bn 6.0mm²*). A wire at its supply's size prints nothing.
+  - **Ruled 30 Nov 2026, after it was built:** a size printed for a wire always has its unit, *1.5mm²*: a bare 1.5 isn't clear on a cable.
   - A wire on no supply (switched power, a signal) has no size unless it's given one. The table below has a row to say what such wires are.
   - **A Wire sizes table** in Annotate, under *Tables*, placed on a sheet: a row for each supply's conductor with its tag and name, colour and size, a typed row for *Signals* and one for *Earth*, and *Unless marked on the wire* under it. It keeps itself up to date, as the revision list does.
   - Size is a column on the Markers and Cables schedules, and the bill of materials lists wire by size and colour where it lists it at all.

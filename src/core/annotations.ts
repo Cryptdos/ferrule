@@ -3,7 +3,7 @@
  * (a small Markdown), the revision list and the symbol legend.
  */
 import { lineUnits, type Vec } from "./geometry";
-import { cleanSize, type Element, type Project } from "./model";
+import { cleanSize, sizeText, type Element, type Project } from "./model";
 import { colourText } from "./wirecolours";
 import { COIL_NAMES, coilType, contactName, contactKind, getSymbol, isBar, listSymbols, localGeometry, partName, timerFunction, type Prim } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -460,7 +460,7 @@ export function panelDataTable(rows: { name: string; value: string }[], size: nu
  * name, its colour and size; then the typed rows for signals and earth.
  */
 export function wireSizeRows(project: Project, el: Element): string[][] {
-  const mm = (s: string) => (s ? `${s} mm²` : "");
+  const mm = sizeText;
   const typed = (k: string) => String(el.params[k] ?? "").trim();
   const rows = project.supplies.flatMap((s) =>
     project.distributions

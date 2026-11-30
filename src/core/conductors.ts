@@ -13,7 +13,7 @@
  * number of each conductor that still exists (matched by the terminals it
  * shares with its old self), so numbers don't jump about while drawing.
  */
-import { type Conductor, type Distribution, type Project, type TerminalRef, newId } from "./model";
+import { type Conductor, type Distribution, type Project, type TerminalRef, newId, sizeText } from "./model";
 import { isBar, requireSymbol } from "./symbols";
 
 const key = (r: TerminalRef) => `${r[0]}\u0000${r[1]}`;
@@ -157,13 +157,14 @@ export function supplyOf(project: Project, c: Conductor): Distribution | undefin
 
 /**
  * A wire's size (v0.7 E33): its own, else its supply's conductor's; none on no
- * supply unless given one. `printed` is what its label adds: its own size
+ * supply unless given one. `printed` is what its label adds: its own size, with its unit,
  * where it differs from its supply's.
  */
 export function wireSize(project: Project, c: Conductor): { size: string; printed: string } {
   const supply = supplyOf(project, c)?.size ?? "";
   const own = c.size ?? "";
-  return { size: own || supply, printed: own && own !== supply ? own : "" };
+  // Printed with its unit (ruled 30 Nov 2026): 1.5 alone isn't clear on a wire.
+  return { size: own || supply, printed: own && own !== supply ? sizeText(own) : "" };
 }
 
 /**
