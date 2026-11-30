@@ -621,7 +621,8 @@ describe("step 7b: sides per group, and routing with them (T15)", () => {
     const g = localGeometry(v, elementTexts(v, p));
     const body = { x: v.pos[0] + g.body.x, y: v.pos[1] + g.body.y, w: g.body.w, h: g.body.h };
     for (const s of pg.segments) expect(crossesBody(s.points as [number, number][], body)).toBe(false);
-    const dirs = Object.fromEntries(g.terminals.map((t) => [t.name, t.dir]));
+    // By what each terminal is called: L, N, DI1 and DCOM are ids on 1 to 4 (v0.7 E4).
+    const dirs = Object.fromEntries(g.terminals.map((t) => [it.pins?.[t.name]?.id ?? t.name, t.dir]));
     expect(dirs).toEqual({ L: "up", N: "up", DI1: "down", DCOM: "down" });
   });
 
@@ -928,7 +929,12 @@ describe("step 10b: serial ports (M7, T5)", () => {
     expect(() => moveOnNetwork(p, plant.M1!.id, 1)).not.toThrow();
     // Chain the extract drive first: the drawing's order follows.
     const page = p.pages.find((pg) => pg.title.startsWith("Controller: map"))!;
-    const comms = page.elements.filter((e) => e.symbol === "plant-view" && String(e.params.show) === "A+,B-");
+    // The drives' comms views, by the ids of the terminals they show (v0.7 E4).
+    const idsShown = (e: (typeof page.elements)[number]) => {
+      const item = p.plant.find((x) => x.id === e.params.plant);
+      return String(e.params.show).split(",").map((t) => item?.pins?.[t]?.id ?? t).join(",");
+    };
+    const comms = page.elements.filter((e) => e.symbol === "plant-view" && idsShown(e) === "A+,B-");
     expect(comms.map((e) => e.params.plant)).toEqual([SFD.id, EFD.id]);
     comms[0]!.params.plant = EFD.id;
     comms[1]!.params.plant = SFD.id;
@@ -942,7 +948,7 @@ describe("step 10b: serial ports (M7, T5)", () => {
     putOnNetwork(p, [EFD.id], "");
     expect(msgs()).toContain(`${EFD.tag} is wired on Drives bus from COM A, but isn't on it in Design`);
     // A device whose comms pins aren't a serial port ends the trail: not reached.
-    for (const t of ["A+", "B-"]) delete EFD.pins![t]!.port;
+    for (const t of EFD.terminals.filter((x) => ["A+", "B-"].includes(EFD.pins?.[x]?.id ?? ""))) delete EFD.pins![t]!.port;
     expect(networkChain(p, drives)).toEqual({ drawn: true, devices: [] });
   });
 });

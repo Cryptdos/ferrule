@@ -13,7 +13,8 @@
   import DesignProps from "./DesignProps.svelte";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
-  import { formLabel, printedPin } from "../../core/points";
+  import { formLabel } from "../../core/points";
+  import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
@@ -230,7 +231,7 @@
             {/each}
             {#each others as q (q.name)}
               <div class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [m.id], point: q.name })} onkeydown={() => {}}>
-                <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => printedPin(t, q.name)).join(" ")}` : ""}</span>
+                <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}</span>
               </div>
             {/each}
             {#if !chans.length && !others.length}

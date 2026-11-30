@@ -11,6 +11,7 @@ import { address } from "./xref";
 import { gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
+import { terminalLabel } from "./terminals";
 import { isBar } from "./symbols";
 import { blockWays, earthConductors, isFieldWire, routeOf } from "./wires";
 import { supplyOf } from "./conductors";
@@ -74,6 +75,9 @@ function endName(project: Project, el: Element | undefined, term: string): strin
   const tag = displayTag(el, project);
   if (el.symbol === "terminal") return `${el.params.strip ?? "X1"}:${tag}`;
   if (isBar(el)) return elementTexts(el, project).name || tag || (el.symbol === "rail" ? "rail" : "busbar");
+  // A plant's terminal by what it's called (v0.7 E4): its id, told apart where it's repeated.
+  const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
+  if (item) return `${tag || el.symbol}:${terminalLabel(item, term)}`;
   return `${tag || el.symbol}:${printedPin(term)}`;
 }
 
@@ -164,7 +168,7 @@ export function cableSchedule(project: Project): FieldCable[] {
       return {
         core: n,
         // A port by its name (v0.6 E48); a terminal by its number.
-        plantTerminal: (item.pins?.[pin]?.shownAs && item.pins[pin]!.id) || printedPin(pin),
+        plantTerminal: terminalLabel(item, pin),
         panelEnd: [...new Set((strip.length ? strip : ends).map((x) => x.name))].join(", "),
         wire: [...new Set(conds.map((c) => project.conductors.find((x) => x.id === c)?.number ?? "").filter(Boolean))].join(", "),
       };
@@ -510,7 +514,7 @@ function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page
       const other = project.plant.find((p) => p.id === e.params.plant);
       const pt = other?.points?.find((q) => q.pins.includes(t));
       const where = address(pg, e.pos);
-      out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${(other?.pins?.[t]?.shownAs && other.pins[t]!.id) || printedPin(t)}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
+      out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${other ? terminalLabel(other, t) : printedPin(t)}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
     } else if (e.symbol === "earth") out.push({ name: "Earth" });
     else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
     else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });
@@ -543,11 +547,11 @@ export function wiredTo(project: Project, item: PlantItem, point: IoPoint): stri
 export function wiredByTerminal(project: Project, item: PlantItem, point: IoPoint): string {
   return pinEnds(project, item, point)
     .filter((x) => x.ends.length)
-    .map((x) => `${printedPin(x.pin, point.name)} → ${x.ends.join(", ")}`)
+    .map((x) => `${terminalLabel(item, x.pin)} → ${x.ends.join(", ")}`)
     .join(" · ");
 }
 
-const pinsText = (item: PlantItem, p: IoPoint) => p.pins.map((t) => printedPin(t, p.name)).join(", ");
+const pinsText = (item: PlantItem, p: IoPoint) => p.pins.map((t) => terminalLabel(item, t)).join(", ");
 
 /** The job's points list: every controller's points, module by module in rail order. */
 export function ioSchedule(project: Project): IoRow[] {

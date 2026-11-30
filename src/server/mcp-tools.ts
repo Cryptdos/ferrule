@@ -645,12 +645,12 @@ export const TOOLS: Tool[] = [
         tag: { type: "string", description: "Fixed tag (locked). Leave out to let Renumber tag it as prefix + sheet-column of its first view, e.g. SEF-3-13" },
         prefix: { type: "string", description: "Tag prefix, e.g. SEF for a safety extract fan (default U)" },
         description: { type: "string" },
-        terminals: { type: "array", items: { type: "string" } },
+        terminals: { type: "array", items: { type: "string" }, description: "Terminal numbers, in the order they're drawn: whole numbers ('1', '11'). A name given ('L', 'COM') becomes the terminal's id, on a number counted on from the highest, and points, roles and pins may name it so; wires can name it by id where only one shown terminal has it" },
         powerByOthers: { type: "boolean", description: "Draw the 'power by others' break on the left of its views" },
         quick: {
           type: "string",
           description:
-            "Pins and points in one line, as in the Plant window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. Forms are guessed (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It gives no roles: set each terminal's with points. Replaces terminals",
+            "Terminals and points in one line, as in the Terminals window: 'Mains: L N E | Run: 1 2 | Running: C NO NC'. A name typed is a terminal's id, on a number counted on from the highest; a whole number is the terminal's number, with no id. Forms are guessed from the ids (C/NO/NC a contact, L/N a supply in, ENABLE/START/RUN a powered input); set them with points. It gives no roles: set each terminal's with points. Replaces terminals",
         },
         points: {
           type: "array",
@@ -658,16 +658,17 @@ export const TOOLS: Tool[] = [
           description:
             `Its signals (controller.md §3), replacing any it had: [{name, form, pins, roles?, follows?, join?, delay?, delayFor?}]. form, named from the plant's side with the controller channel it needs: ${FORMS_TEXT}. roles says what each of its pins does, {pin: role}, set by hand (nothing is guessed; a pin with no role does nothing in Simulate): ${ROLES_TEXT}. A point with no return pin returns on its device's plant common (pins {pin: {common: true}}). An output (contact, powered-out, analogue-out, supply-out) is clicked in simulation unless it follows up to two conditions [{thing, on}] (thing: a coil/contact/lamp/switch tag, '<plant tag> <point>', or one of this device's own point names), joined by join 'and'/'or', after delay seconds; the delay holds back its coming on, or delayFor 'off' its going off, or 'both'. An analogue point is simulated as present or not. A supply out is wired to the blocks or rails it feeds, like anything else.`,
         },
-        pins: { type: "object", description: "Pin labels beyond the number, by pin: {'61': {id: 'C', group: 'R1'}}. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it. shownAs ('ethernet', 'usb-a', 'usb-b', 'usb-micro-b', 'usb-c') draws the pin as that port's symbol in place of its box and number; its wires are ordinary wires" },
+        pins: { type: "object", description: "Each terminal's id and group, by its number: {'61': {id: 'C', group: 'R1'}}. The id is what's read at the terminal (L, N, COM, Y1); several terminals can share one. common: true makes a pin a plant common: the return of the device's points with no return pin of their own, every plant common on it linked inside it. shownAs ('ethernet', 'usb-a', 'usb-b', 'usb-micro-b', 'usb-c') draws the pin as that port's symbol in place of its box and number; its wires are ordinary wires" },
         info: { type: "string", description: "More lines under the box: model, rating, supply…" },
       },
       ["project"],
     ),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
-        const quick = typeof a.quick === "string" ? parseQuickEntry(a.quick) : undefined;
+        const existing = typeof a.plant === "string" ? plantByRef(p, a.plant) : undefined;
+        const quick = typeof a.quick === "string" ? parseQuickEntry(a.quick, existing) : undefined;
         const terminals = quick?.terminals ?? (Array.isArray(a.terminals) ? a.terminals.map(String) : undefined);
-        const pins = a.pins && typeof a.pins === "object" ? (a.pins as Record<string, PinInfo>) : undefined;
+        const pins = a.pins && typeof a.pins === "object" ? (a.pins as Record<string, PinInfo>) : quick?.pins;
         const info = typeof a.info === "string" ? a.info : undefined;
         const prefix = typeof a.prefix === "string" ? a.prefix : undefined;
         const powerByOthers = typeof a.powerByOthers === "boolean" ? a.powerByOthers : undefined;

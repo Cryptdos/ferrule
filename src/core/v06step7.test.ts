@@ -254,15 +254,16 @@ function ports() {
   const p = newProject("t");
   const pg = p.pages[0]!.id;
   const pg2 = addPage(p, "Next").id;
-  const a1 = addPlant(p, "A1", "Compact controller", ["11", "12", "E1", "E2", "31", "SV"]);
-  for (const [t, id, group] of [["11", "+", "KNX"], ["12", "-", "KNX"], ["E1", "ETHERNET 1", "LAN"], ["E2", "ETHERNET 2", "LAN"], ["31", "D1", "IN"], ["SV", "USB SERVICE", "SERVICE"]] as const) updatePin(p, a1.id, t, { id, group });
-  updatePin(p, a1.id, "E1", { shownAs: "ethernet", number: "" });
-  updatePin(p, a1.id, "E2", { shownAs: "ethernet", number: "" });
-  updatePin(p, a1.id, "SV", { shownAs: "usb-b", number: "" });
+  // Numbered as the maker numbers them (v0.7 E4): what's read is each terminal's id.
+  const a1 = addPlant(p, "A1", "Compact controller", ["11", "12", "21", "22", "31", "32"]);
+  for (const [t, id, group] of [["11", "+", "KNX"], ["12", "-", "KNX"], ["21", "ETHERNET 1", "LAN"], ["22", "ETHERNET 2", "LAN"], ["31", "D1", "IN"], ["32", "USB SERVICE", "SERVICE"]] as const) updatePin(p, a1.id, t, { id, group });
+  updatePin(p, a1.id, "21", { shownAs: "ethernet", number: "" });
+  updatePin(p, a1.id, "22", { shownAs: "ethernet", number: "" });
+  updatePin(p, a1.id, "32", { shownAs: "usb-b", number: "" });
   const sw = addPlant(p, "U2", "Network switch", ["P1", "P2", "P3", "P4"]);
   for (const t of ["P1", "P2", "P3", "P4"]) updatePin(p, sw.id, t, { group: "LAN", shownAs: "ethernet" });
-  const a2 = addPlant(p, "A2", "Compact controller", ["E1"]);
-  updatePin(p, a2.id, "E1", { id: "ETHERNET 1", group: "LAN", shownAs: "ethernet" });
+  const a2 = addPlant(p, "A2", "Compact controller", ["1"]);
+  updatePin(p, a2.id, "1", { id: "ETHERNET 1", group: "LAN", shownAs: "ethernet" });
   const v1 = placePlantView(p, pg, a1.id, [20, 60]);
   const vs = placePlantView(p, pg, sw.id, [20, 20]);
   const v2 = placePlantView(p, pg2, a2.id, [20, 60]);
@@ -276,7 +277,8 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     expect(a1.terminals).toEqual(["11", "12", "~ETHERNET1", "~ETHERNET2", "31", "~USBSERVICE"]);
     expect(printedPin("~ETHERNET1")).toBe("ETHERNET1");
     // The quick-entry line keeps it, ~ and all.
-    expect(formatQuickEntry(a1)).toBe("11 12 ~ETHERNET1 ~ETHERNET2 31 ~USBSERVICE");
+    // Each terminal by its id, a port by its key (v0.7 E4).
+    expect(formatQuickEntry(a1)).toBe("+ - ~ETHERNET1 ~ETHERNET2 D1 ~USBSERVICE");
     expect(() => updatePin(p, a1.id, "31", { number: "" })).toThrow(/needs a number/);
     // Given a number, it keeps it; made a terminal again with none, it takes the next.
     updatePin(p, a1.id, "~USBSERVICE", { number: "40" });
@@ -309,7 +311,7 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     const lb = addElement(p, pg2, "link", [20, 30]);
     pairLinkEnds(p, la.id, lb.id);
     connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
-    connect(p, pg2, [lb.id, "1"], [v2.id, "E1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "1"]);
     renumber(p);
     const page = p.pages[0]!;
     for (const s of page.segments) setConductorCable(p, s.conductor, "Cat6");
@@ -364,7 +366,7 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     const lb = addElement(p, pg2, "link", [20, 30]);
     pairLinkEnds(p, la.id, lb.id);
     connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
-    connect(p, pg2, [lb.id, "1"], [v2.id, "E1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "1"]);
     const chain = networkChain(p, lan);
     expect(chain.drawn).toBe(true);
     expect(chain.devices.map((d) => d.tag).sort()).toEqual(["A1", "A2"]);

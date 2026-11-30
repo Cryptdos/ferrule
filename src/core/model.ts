@@ -35,8 +35,9 @@ export const FORMAT = "ferrule";
  * 27: v0.6 step 7c, a terminal can be shown as a port; a wire can be in a cable.
  * 28: after v0.6 step 7, E49, a supply's switched lines: a conductor switched from another.
  * 29: v0.7 step 1a, a rail's or block's name at each end can be moved (namesAt).
+ * 30: v0.7 step 3a, a terminal's number is a whole number, its name its id; Hide terminal numbers.
  */
-export const FORMAT_VERSION = 29;
+export const FORMAT_VERSION = 30;
 
 export type ParamValue = string | number | boolean;
 
@@ -303,13 +304,16 @@ export interface PlantItem {
   locked?: boolean;
   description: string;
   /**
-   * Pin numbers, in order: what's wired. Usually as printed (L, 1, NO);
-   * where two points use the same one (R1: C NO NC | R2: C NO NC) it's kept
-   * apart as point.number (R2.C), printed C.
+   * Terminal numbers, in order: what's wired, and how Ferrule tells them
+   * apart (v0.7 E4). Each a whole number, its own on the device; a port with
+   * no number is kept under its name (`~ETHERNET1`, v0.6 E48). What's read
+   * (L, N, COM, NO) is its id, in `pins`.
    */
   terminals: string[];
   /** Its power supply isn't on these drawings: a break on the left, marked POWER BY OTHERS. */
   powerByOthers?: boolean;
+  /** *Hide terminal numbers* (v0.7 E4): a terminal with an id shows its id alone. One with none still shows its number. */
+  hideNumbers?: boolean;
   /** The real device it is, from the project's device table (v0.5 A70): a module's model, a drive, a sensor. Picked in Design's Devices view. */
   device?: string;
   /** A small picture inside its view's box (v0.4.x M1): what kind of device it is. *Other* draws `markText` instead (v0.5 A66). */

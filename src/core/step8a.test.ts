@@ -79,11 +79,12 @@ describe("pins and points", () => {
     const item = addPlant(p, "", "DPS", ["C", "NO"], { prefix: "DPS", points: [{ name: "Proven", form: "contact", pins: ["C", "NO"] }] });
     const v = placePlantView(p, pg, item.id, [20, 90]);
     connect(p, pg, [cct.id, "20"], [v.id, "C"]);
+    // C and NO are ids on 1 and 2 (v0.7 E4); C's number made 11.
     updatePin(p, item.id, "C", { number: "11", id: "C" });
-    expect(item.terminals).toEqual(["11", "NO"]);
-    expect(item.points![0]!.pins).toEqual(["11", "NO"]);
+    expect(item.terminals).toEqual(["11", "2"]);
+    expect(item.points![0]!.pins).toEqual(["11", "2"]);
     expect(p.pages[0]!.segments.some((s) => s.to[0] === v.id && s.to[1] === "11")).toBe(true);
-    expect(String(v.params.show)).toBe("11,NO");
+    expect(String(v.params.show)).toBe("11,2");
   });
 
   test("points, pins and expectations survive saving and loading", () => {
@@ -93,7 +94,8 @@ describe("pins and points", () => {
     setExpectation(p, { kind: "never", when: [{ ref: k.id, on: true }, { ref: pointRef(item.id, "Proven"), on: true }], join: "or" });
     const back = roundTrip(p);
     expect(back.plant[0]!.points).toEqual(item.points);
-    expect(back.plant[0]!.pins).toEqual({ C: { id: "COM" } });
+    // C was given its id COM; NO is its own id (v0.7 E4).
+    expect(back.plant[0]!.pins).toEqual({ "1": { id: "COM" }, "2": { id: "NO" } });
     expect(back.expectations).toEqual(p.expectations);
   });
 

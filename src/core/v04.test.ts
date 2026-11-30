@@ -447,13 +447,15 @@ describe("To draw (§8)", () => {
     addDesignPoint(p, it.id, { name: "fault", form: "contact", signal: "Volt-free" });
     allocate(p, it.id, "fault", { module: di.id, point: "DI1" });
     expect(needsPins(it)).toBe(true);
-    expect(suggestPins(it)).toBe("Mains: L N E | 7 | enable: 8 9 | fault: 10 11");
-    setQuickEntry(p, it.id, "Mains: L N E | enable: 8 9 | fault: 11 14");
+    // L, N and E are ids on 8, 9 and 10, numbered on from the 7 given (v0.7 E4); new pins on from those.
+    expect(suggestPins(it)).toBe("Mains: L N E | 7 | enable: 11 12 | fault: 13 14");
+    setQuickEntry(p, it.id, "Mains: L N E | enable: 11 12 | fault: 13 14");
     expect(needsPins(it)).toBe(false);
+    // L, N and E keep their numbers, typed again by their ids (v0.7 E4).
     expect(it.points!.map((q) => [q.name, q.form, q.pins, q.signal, q.channel?.point])).toEqual([
-      ["Mains", "supply-in", ["L", "N", "E"], undefined, undefined],
-      ["enable", "powered-in", ["8", "9"], "24 V DC", undefined],
-      ["fault", "contact", ["11", "14"], "Volt-free", "DI1"],
+      ["Mains", "supply-in", ["8", "9", "10"], undefined, undefined],
+      ["enable", "powered-in", ["11", "12"], "24 V DC", undefined],
+      ["fault", "contact", ["13", "14"], "Volt-free", "DI1"],
     ]);
   });
   test("a quick-entry edit in Draft keeps points that have no pins yet", () => {

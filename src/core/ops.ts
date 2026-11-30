@@ -44,10 +44,11 @@ import {
   clone,
   newId,
 } from "./model";
-import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, viewSides, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
+import { isWholeNumber, numberTerminals, terminalById, terminalNumber } from "./terminals";
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour } from "./wirecolours";
@@ -376,8 +377,11 @@ const sameRef = (a: TerminalRef, b: TerminalRef) => a[0] === b[0] && a[1] === b[
  * Wire one terminal to another. The route starts as "auto"; the router
  * fills in its points.
  */
-export function connect(project: Project, pageId: string, from: TerminalRef, to: TerminalRef): Segment {
+export function connect(project: Project, pageId: string, fromRef: TerminalRef, toRef: TerminalRef): Segment {
   const page = getPage(project, pageId);
+  // A plant's terminal can be named by its id where only one shown has it (v0.7 E4); the wire holds its number.
+  const from: TerminalRef = [fromRef[0], viewTerminalKey(getElement(page, fromRef[0]), fromRef[1])];
+  const to: TerminalRef = [toRef[0], viewTerminalKey(getElement(page, toRef[0]), toRef[1])];
   for (const ref of [from, to]) {
     const el = getElement(page, ref[0]);
     if (!terminalPoint(el, ref[1])) throw new OpError(`${el.symbol} has no terminal "${ref[1]}"`);
@@ -960,7 +964,8 @@ export function plantPinsParam(item: PlantItem, project?: Project): string {
     item.terminals.map((t) => {
       const point = pointOf.get(t) ?? "";
       const info = item.pins?.[t];
-      const row = [t, printedPin(t, point), info?.id ?? "", info?.group || point];
+      // Its number as printed (a port kept under its name has none), its id (v0.7 E4).
+      const row = [t, terminalNumber(t), info?.id ?? "", info?.group || point];
       // A module also prints each point's job label along its wire: [.., point, label].
       if (item.module) row.push(point, labelOf.get(point) ?? "");
       // A port (v0.6 E48): what it's shown as, after the module's two.
@@ -1064,13 +1069,15 @@ export function addPlant(
   const t = tag.trim();
   const prefix = (more.prefix?.trim() || prefixOf(t) || "U").toUpperCase();
   if (t && project.plant.some((p) => p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
-  const terms = cleanTerminals(terminals);
+  // Names given where numbers go are ids, each on a number of its own (v0.7 E4).
+  const num = numberTerminals(cleanTerminals(terminals), more.pins, more.points);
+  const terms = num.terminals;
   const item: PlantItem = { id: newId("p"), tag: t, prefix, description: description.trim(), terminals: terms };
   // A tag typed in is kept; otherwise Renumber gives it one from where its first view is.
   if (t && more.prefix === undefined) item.locked = true;
-  const points = cleanPoints(more.points ?? [], terms);
+  const points = cleanPoints(num.points ?? [], terms);
   if (points.length) item.points = points;
-  const pins = cleanPins(more.pins, terms);
+  const pins = cleanPins(num.pins, terms);
   if (pins) item.pins = pins;
   if (more.info?.trim()) item.info = more.info.trim();
   if (more.powerByOthers) item.powerByOthers = true;
@@ -1090,9 +1097,20 @@ export function updatePlant(
     pins?: Record<string, PinInfo>;
     info?: string;
     powerByOthers?: boolean;
+    /** *Hide terminal numbers* (v0.7 E4). */
+    hideNumbers?: boolean;
   },
 ): void {
   const item = getPlant(project, id);
+  if (patch.hideNumbers !== undefined) {
+    if (patch.hideNumbers) item.hideNumbers = true;
+    else delete item.hideNumbers;
+  }
+  // Names given where numbers go are ids, each on a number of its own (v0.7 E4).
+  if (patch.terminals !== undefined) {
+    const num = numberTerminals(cleanTerminals(patch.terminals), patch.pins ?? item.pins, patch.points ?? item.points);
+    if (num.map.size) patch = { ...patch, terminals: num.terminals, pins: num.pins, ...(num.points ? { points: num.points } : {}) };
+  }
   if (patch.tag !== undefined) {
     const t = patch.tag.trim();
     if (t && project.plant.some((p) => p.id !== id && p.tag === t)) throw new OpError(`There's already a plant item ${t}`);
@@ -1124,7 +1142,10 @@ export function updatePlant(
     else delete item.info;
   }
   const before = item.points ?? [];
-  const points = cleanPoints(patch.points ?? before, item.terminals);
+  // Points given with their terminals named by id (v0.7 E4) take the terminals' numbers.
+  const byId = (t: string) => (item.terminals.includes(t) ? t : (terminalById({ ...item, pins: patch.pins ?? item.pins }, t) ?? t));
+  const given = patch.points?.map((p) => ({ ...p, pins: p.pins.map(byId), ...(p.roles ? { roles: Object.fromEntries(Object.entries(p.roles).map(([k, r]) => [byId(k), r])) } : {}) }));
+  const points = cleanPoints(given ?? before, item.terminals);
   if (points.length) item.points = points;
   else delete item.points;
   const pins = cleanPins(patch.pins ?? item.pins, item.terminals);
@@ -1162,8 +1183,9 @@ export function renamePointRefs(project: Project, plantId: string, from: string,
 /** Quick entry edited: pins and points from one line, keeping what unchanged points had. */
 export function setQuickEntry(project: Project, plantId: string, spec: string): void {
   const item = getPlant(project, plantId);
-  const v = parseQuickEntry(spec);
-  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points) });
+  // What's typed goes into Id, numbered on from the highest; a terminal typed again keeps its number (v0.7 E4).
+  const v = parseQuickEntry(spec, item);
+  updatePlant(project, plantId, { terminals: v.terminals, points: mergePoints(item.points ?? [], v.points), pins: v.pins });
 }
 
 /** Change one point's form or behaviour: what it follows, its delay, its distributions. */
@@ -1208,8 +1230,10 @@ export function updatePoint(
     // Each terminal's role, set by hand (v0.6 E27): the ones named change, an empty one clears.
     const offered = POINT_ROLES[p.form];
     const roles: Record<string, PinRole> = { ...(p.roles ?? {}) };
-    for (const [t, r] of Object.entries(patch.roles)) {
-      if (!p.pins.includes(t)) throw new OpError(`${point} has no terminal ${t}`);
+    for (const [given, r] of Object.entries(patch.roles)) {
+      // A terminal named by its number, or by an id only one of the point's has (v0.7 E4).
+      const t = p.pins.includes(given) ? given : (terminalById(item, given, p.pins) ?? given);
+      if (!p.pins.includes(t)) throw new OpError(`${point} has no terminal ${given}`);
       if (!r) delete roles[t];
       else if (!offered.some((o) => o.role === r)) throw new OpError(`${r} isn't a role ${/^[aeiou]/i.test(formLabel(p.form)) ? "an" : "a"} ${formLabel(p.form).toLowerCase()} has${offered.length ? `: ${offered.map((o) => o.label).join(", ")}` : ""}`);
       else roles[t] = r;
@@ -1246,6 +1270,7 @@ export function updatePin(
   patch: { number?: string; id?: string; group?: string; point?: string; common?: boolean; shownAs?: PortKind | null },
 ): void {
   const item = getPlant(project, plantId);
+  pin = keyOfTerminal(item, pin);
   if (!item.terminals.includes(pin)) throw new OpError(`No terminal ${pin}`);
   let key = pin;
   // A port needs no number (v0.6 E48): one without is kept under its name, `~ETHERNET1`, printed without the `~`.
@@ -1261,6 +1286,8 @@ export function updatePin(
   if (patch.number !== undefined) {
     const n = patch.number.trim();
     if (!n && !port) throw new OpError("A terminal needs a number");
+    // Whole numbers only (v0.7 E4): what's read goes in its id.
+    if (n && !isWholeNumber(n)) throw new OpError("A terminal's number is a whole number: a name (L, COM) goes in its id");
     if (n && n !== pin) {
       if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
       rename(n);
@@ -1302,6 +1329,7 @@ export function addPin(project: Project, plantId: string, number: string, after?
   const item = getPlant(project, plantId);
   const n = number.trim();
   if (!n) throw new OpError("A terminal needs a number");
+  if (!isWholeNumber(n)) throw new OpError("A terminal's number is a whole number: a name (L, COM) goes in its id");
   if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
   const terms = [...item.terminals];
   const i = after ? terms.indexOf(after) : -1;
@@ -1311,6 +1339,7 @@ export function addPin(project: Project, plantId: string, number: string, after?
 
 export function deletePin(project: Project, plantId: string, pin: string): void {
   const item = getPlant(project, plantId);
+  pin = keyOfTerminal(item, pin);
   // The others keep their numbers (A67): nothing renumbers by itself.
   updatePlant(project, plantId, { terminals: item.terminals.filter((t) => t !== pin) });
 }
@@ -1333,6 +1362,7 @@ export function nextPinNumber(item: PlantItem): string {
 /** Move a terminal in the list (A67): the order is the order it's drawn along a view. Numbers stay as they are. */
 export function movePin(project: Project, plantId: string, pin: string, to: number): void {
   const item = getPlant(project, plantId);
+  pin = keyOfTerminal(item, pin);
   const from = item.terminals.indexOf(pin);
   if (from < 0) throw new OpError(`No terminal ${pin}`);
   const terms = [...item.terminals];
@@ -1395,7 +1425,8 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // A panel device is inside the panel (v0.4.x T3): never below the boundary.
   const pg = getPage(project, pageId);
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
-  const shown = (show ?? item.terminals).filter((t) => item.terminals.includes(t));
+  // Terminals named by their numbers, or by ids only one has (v0.7 E4).
+  const shown = (show ?? item.terminals).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
@@ -1406,11 +1437,17 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   return el;
 }
 
+/** A terminal named by its number, or by an id only one of the device's terminals has (v0.7 E4). */
+export function keyOfTerminal(item: PlantItem, name: string): string {
+  return item.terminals.includes(name) ? name : (terminalById(item, name) ?? name);
+}
+
 /** Choose which of the plant's terminals a view shows. Wires on terminals that are hidden are removed. */
 export function setPlantViewTerminals(project: Project, pageId: string, elId: string, show: string[]): void {
   const el = getElement(getPage(project, pageId), elId);
   if (el.symbol !== "plant-view") throw new OpError("That isn't a plant view");
-  el.params.show = cleanTerminals(show).join(",");
+  const item = project.plant.find((x) => x.id === el.params.plant);
+  el.params.show = cleanTerminals(item ? show.map((t) => keyOfTerminal(item, t)) : show).join(",");
   syncPlantViews(project);
 }
 
@@ -1463,7 +1500,7 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   else delete el.params.sides;
 }
 
-export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "pmark", "pmarkt"];
+export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "pmark", "pmarkt", "phide"];
 
 export function syncPlantViews(project: Project): void {
   for (const page of project.pages) {
@@ -1479,6 +1516,9 @@ export function syncPlantViews(project: Project): void {
       el.params.ppins = item ? plantPinsParam(item, project) : "[]";
       delete el.params.pgroups;
       el.params.pbo = item?.powerByOthers === true;
+      // Hide terminal numbers (v0.7 E4).
+      if (item?.hideNumbers) el.params.phide = true;
+      else delete el.params.phide;
       if (item?.mark) el.params.pmark = item.mark;
       else delete el.params.pmark;
       if (item?.mark === "other" && item.markText) el.params.pmarkt = item.markText;

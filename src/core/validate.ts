@@ -295,6 +295,7 @@ export function parsePlant(v: unknown): Project["plant"] {
       prefix: strOr(pl.prefix) || "U",
       ...(pl.locked === true ? { locked: true } : {}),
       ...(pl.powerByOthers === true ? { powerByOthers: true } : {}),
+      ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),
       ...(pl.mark === "other" && typeof pl.markText === "string" && markLetters(pl.markText) ? { markText: markLetters(pl.markText) } : {}),

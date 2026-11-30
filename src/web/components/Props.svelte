@@ -39,7 +39,8 @@
   import { changeBar, changeWireColour } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
   import { voltageBand, type ParamValue } from "../../core/model";
-  import { describeExpectation, formLabel, isInputForm, pointOfPin, pointRef, printedPin } from "../../core/points";
+  import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
+  import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
   import SheetProps from "./SheetProps.svelte";
@@ -536,7 +537,7 @@
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
               />
-              {printedPin(t, pointOfPin(item).get(t))}
+              {terminalLabel(item, t)}
             </label>
           {/each}
         </div>
@@ -546,7 +547,7 @@
           {#each item.points as pt (pt.name)}
             {@const mine = editor.project.expectations.filter((x) => x.point === pointRef(item.id, pt.name))}
             <div class="point">
-              <strong>{pt.name}</strong> · {formLabel(pt.form)} · {pt.pins.map((t) => printedPin(t, pt.name)).join(" ")}
+              <strong>{pt.name}</strong> · {formLabel(pt.form)} · {pt.pins.map((t) => terminalLabel(item, t)).join(" ")}
               {#each mine as x (x.id)}<div class="hint">{describeExpectation(editor.project, x)}</div>{/each}
               {#if isInputForm(pt.form) && !mine.length}<div class="hint">No expectation (Expectations…)</div>{/if}
             </div>

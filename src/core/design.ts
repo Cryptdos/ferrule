@@ -801,7 +801,8 @@ export function suggestPins(item: PlantItem): string {
   let cur: { name: string; terms: string[] } | null = null;
   for (const t of item.terminals) {
     const name = pointOf.get(t) ?? "";
-    const shown = t.includes(".") ? t.slice(t.indexOf(".") + 1) : t;
+    // Each terminal as the one-line entry writes it: its id, else its number (v0.7 E4).
+    const shown = t.startsWith("~") ? t : item.pins?.[t]?.id?.trim() || t;
     if (cur && cur.name === name) cur.terms.push(shown);
     else {
       if (cur) runs.push(cur.name ? `${cur.name}: ${cur.terms.join(" ")}` : cur.terms.join(" "));
