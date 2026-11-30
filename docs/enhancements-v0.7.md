@@ -329,7 +329,7 @@ Statements such as `DR-66` are from the functional specification, `docs/function
 
   **For whoever builds it.** The layout is `pointsSchedule` and `POINTS_COLS` (`schedules.ts`, `SchedulesDialog.svelte`), written by `toCsv`. There's no CSV reader yet. Plant and points: `addPlant` (`ops.ts`) and `POINT_FORMS` (`model.ts`). For the table shown first, follow Renumber's: `renumberPreview` (`src/core/renumber.ts`) and `RenumberDialog.svelte`.
 
-- [ ] **E22. Device addresses and network settings.** *Missing. DE-59 to DE-67, DE-14. From point 25. Build 0.6.27. Ruled 30 Nov 2026.*
+- [x] **E22. Device addresses and network settings.** *Built: PR 188.* *Missing. DE-59 to DE-67, DE-14. From point 25. Build 0.6.27. Ruled 30 Nov 2026.*
 
   **What's wrong.** A network has a name, a kind, a protocol and a port. Nothing holds an address or a bus's settings, so the Network view says who's on what and not how to reach it.
 
