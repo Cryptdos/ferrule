@@ -12,7 +12,7 @@
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
 import type { ProjectDevice } from "./devices";
-import { getSymbol, isTimerCoil } from "./symbols";
+import { getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { isSlave, slavesOf } from "./xref";
 
@@ -400,7 +400,7 @@ export function sizeKey(project: Project, el: Element): { key: string; poles: nu
       return slavesOf(project, el).some((s) => s.el.symbol === "isolator") ? { key: "contactor", poles: 1 } : { key: "relay", poles: 1 };
     case "isolator":
       if (el.params.function === "contactor") return isSlave(el) && el.links.length ? null : { key: "contactor", poles: 1 };
-      return { key: el.params.function === "breaker" || el.params.function === "rcd" ? "mcb" : "isolator", poles: poles + (Number(el.params.aux) || 0) * 0.5 };
+      return { key: isProtective(el) ? "mcb" : "isolator", poles: poles + (Number(el.params.aux) || 0) * 0.5 };
     case "fuse":
       return { key: "fuse", poles };
     case "terminal":

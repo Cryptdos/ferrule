@@ -478,6 +478,17 @@ function pushHead(hx: number): Prim[] {
 function turnHead(hx: number): Prim[] {
   return [line([hx - 0.45, -0.8], [hx, -0.8], [hx, 0.8], [hx + 0.45, 0.8])];
 }
+/**
+ * Emergency stop head (v0.7 E24): the mushroom, a half disc on the end of
+ * its stem, and the latch's notch on the stem, as it stays in when pressed.
+ */
+function estopHead(hx: number): Prim[] {
+  return [
+    { t: "arc", from: [hx - 0.35, 1.1], to: [hx - 0.35, -1.1], r: 1.1, sweep: 1 },
+    line([hx - 0.35, -1.1], [hx - 0.35, 1.1]),
+    line([hx + 0.25, -0.35], [hx + 0.55, 0], [hx + 0.25, 0.35]),
+  ];
+}
 /** Key head: a small key bow and bit. */
 function keyHead(hx: number): Prim[] {
   return [circle(hx - 0.55, 0, 0.45), line([hx - 0.1, 0], [hx, 0])];
@@ -657,6 +668,18 @@ const SYMBOLS: SymbolDef[] = [
           fixed: "–",
         }),
       ),
+      // Its head (v0.7 E24): an emergency stop stays in when pressed, as a key does once turned.
+      {
+        key: "head",
+        label: "Head",
+        type: "select",
+        default: "push",
+        options: [
+          { value: "push", label: "Push" },
+          { value: "estop", label: "Emergency stop" },
+          { value: "key", label: "Key" },
+        ],
+      },
     ],
     kind: () => "pushButton",
     draw(el) {
@@ -678,7 +701,9 @@ const SYMBOLS: SymbolDef[] = [
           lastMid = [x + NO_MID[0], 0];
         }
       });
-      prims.push(dashed([-2.4, 0], lastMid), ...pushHead(-2.4), ...tagAndLabel(-3.2, el));
+      const head = str(el, "head", "push");
+      const drawn = head === "estop" ? estopHead(-2.4) : head === "key" ? keyHead(-2.4) : pushHead(-2.4);
+      prims.push(dashed([-2.4, 0], lastMid), ...drawn, ...tagAndLabel(-3.2, el));
       return { prims, terminals, body: { x: -2.8, y: -1.9, w: (poles.length - 1) * 3 + 4.2, h: 3.4 } };
     },
   },
@@ -744,7 +769,17 @@ const SYMBOLS: SymbolDef[] = [
         when: (el) => num(el, "poles", 1, 1, 4) >= 4 && !selectorChangeover(el),
         hideOff: true,
       },
-      { key: "key", label: "Key operated", type: "bool", default: false },
+      // Its head (v0.7 E24): a knob, or a key. Only the picture changes.
+      {
+        key: "head",
+        label: "Head",
+        type: "select",
+        default: "knob",
+        options: [
+          { value: "knob", label: "Knob" },
+          { value: "key", label: "Key" },
+        ],
+      },
       // What each position is called, drawn as the legend under the head (v0.2.1 note 23).
       { key: "pos1", label: "Position 1 (I)", type: "text", default: "", placeholder: "e.g. SUPPLY 1" },
       { key: "pos0", label: "Off / mid position (0)", type: "text", default: "", placeholder: "e.g. OFF", when: (el) => selectorPositions(el) !== "4", hideOff: true },
@@ -754,7 +789,7 @@ const SYMBOLS: SymbolDef[] = [
     ],
     kind: () => "selector",
     draw(el) {
-      const key = bool(el, "key", false);
+      const key = str(el, "head", "knob") === "key";
       const three = selectorPositions(el) === "3";
       // In Simulate: the position it's in. Each pole is drawn from the positions it's set to (A42).
       const at = typeof el.params.__pos === "number" ? el.params.__pos : null;
@@ -858,8 +893,13 @@ const SYMBOLS: SymbolDef[] = [
           { value: "contactor", label: "Contactor main contacts (Q), coil operated" },
           { value: "breaker", label: "Circuit breaker / MCB (F)" },
           { value: "rcd", label: "RCD / RCBO (F): a breaker with the residual current mark" },
+          // A motor starter's protection (v0.7 E23).
+          { value: "overload", label: "Overload relay (F)" },
+          { value: "mpcb", label: "Motor protection breaker (Q)" },
         ],
       },
+      // An overload relay's setting, printed beside it (v0.7 E23).
+      { key: "rating", label: "Setting", type: "text", default: "", placeholder: "e.g. 2.5 to 4 A", when: (el) => str(el, "function", "isolator") === "overload", hideOff: true },
       { key: "poles", label: "Main poles", type: "number", min: 1, max: 4, default: 3 },
       { key: "aux", label: "Auxiliary poles NO", type: "number", min: 0, max: 3, default: 0 },
       { key: "auxNc", label: "Auxiliary poles NC", type: "number", min: 0, max: 3, default: 0 },
@@ -879,7 +919,8 @@ const SYMBOLS: SymbolDef[] = [
     ],
     kind: (el) => {
       const f = str(el, "function", "isolator");
-      return f === "contactor" ? "contactor" : f === "breaker" || f === "rcd" ? "breaker" : "isolator";
+      // An overload relay is F; a motor protection breaker, a breaker that switches, Q (v0.7 E23).
+      return f === "contactor" ? "contactor" : f === "breaker" || f === "rcd" || f === "overload" ? "breaker" : "isolator";
     },
     draw(el) {
       const fn = str(el, "function", "isolator");
@@ -891,12 +932,28 @@ const SYMBOLS: SymbolDef[] = [
         const x = i * gap;
         const a = `${2 * i + 1}`;
         const b = `${2 * i + 2}`;
+        // An overload relay's pole (v0.7 E23): the lead through its heater, the thermal mark in
+        // the box. It has no contact of its own: tripped, it's its auxiliaries that change.
+        if (fn === "overload") {
+          const tripped = opOf(el);
+          prims.push(
+            line([x, -3], [x, -0.5], [x - 0.45, -0.5], [x - 0.45, 0.5], [x, 0.5], [x, 3]),
+            rect(x - 0.9, -1.3, 1.8, 2.6),
+            ...(tripped ? [line([x - 1.1, -1.5], [x + 1.1, 1.5])] : []),
+            term(x + 0.45, -2.2, a),
+            term(x + 0.45, 2.9, b),
+          );
+          terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
+          continue;
+        }
         prims.push(...noContact(x, opOf(el)));
+        // A motor protection breaker (v0.7 E23): a breaker with the thermal mark on its pole.
+        if (fn === "mpcb") prims.push(...thermalMark(x + 1.05, 0.9));
         if (fn === "isolator") prims.push(line([x - 0.5, -1.5], [x + 0.5, -1.5]));
         // IEC contactor function: a small arc at the fixed contact.
         if (fn === "contactor") prims.push({ t: "arc", from: [x, -1.5], to: [x, -0.5], r: 0.5, sweep: 1 });
         // Circuit breaker function: a cross at the fixed contact.
-        if (fn === "breaker" || fn === "rcd") prims.push(line([x - 0.4, -1.9], [x + 0.4, -1.1]), line([x - 0.4, -1.1], [x + 0.4, -1.9]));
+        if (fn === "breaker" || fn === "rcd" || fn === "mpcb") prims.push(line([x - 0.4, -1.9], [x + 0.4, -1.1]), line([x - 0.4, -1.1], [x + 0.4, -1.9]));
         prims.push(term(x + 0.45, -2.2, a), term(x + 0.45, 2.9, b));
         terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
       }
@@ -916,6 +973,14 @@ const SYMBOLS: SymbolDef[] = [
       const set = str(el, "operator", "turn");
       const op = fn === "isolator" ? (set === "door" || set === "key" ? set : "turn") : "none";
       const hx = -2.4;
+      // An overload relay has no operator: its auxiliaries are linked to its heaters.
+      if (fn === "overload") {
+        if (isolatorAux(el).length) prims.push(dashed([0.9, 0], [lastMid, 0]));
+        const rating = str(el, "rating", "");
+        if (rating) prims.push({ ...text(lastX + 1.2, -1.8, rating, DETAIL, "start", "note"), block: true } as Prim);
+        prims.push(...tagAndLabel(-1.6, el));
+        return { prims, terminals, body: { x: -0.9, y: -1.9, w: lastX + 2.3, h: 3.4 } };
+      }
       prims.push(dashed([op === "none" ? NO_MID[0] : hx, 0], [lastMid, 0]));
       if (op === "turn" || op === "door") prims.push(...turnHead(hx));
       // A door handle: the rotary head coupled through the door (a short bar across the shaft).
@@ -2248,11 +2313,29 @@ export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[
   const no = num(el, "aux", 0, 0, 3);
   const nc = num(el, "auxNc", 0, 0, 3);
   const out: { a: string; b: string; nc: boolean }[] = [];
+  // An overload relay's auxiliaries are numbered as makers number them (v0.7 E23): its normally
+  // closed contact 95-96, its normally open one 97-98; NC first, as they sit on the relay.
+  if (str(el, "function", "isolator") === "overload") {
+    for (let i = 0; i < nc; i++) out.push(i ? { a: `${i}95`, b: `${i}96`, nc: true } : { a: "95", b: "96", nc: true });
+    for (let i = 0; i < no; i++) out.push(i ? { a: `${i}97`, b: `${i}98`, nc: false } : { a: "97", b: "98", nc: false });
+    return out;
+  }
   for (let i = 0; i < no + nc; i++) {
     const isNc = i >= no;
     out.push({ a: `${i + 1}${isNc ? 1 : 3}`, b: `${i + 1}${isNc ? 2 : 4}`, nc: isNc });
   }
   return out;
+}
+
+/** The thermal mark (v0.7 E23): a step, the bimetal that trips a motor's protection, centred at (cx, cy). */
+function thermalMark(cx: number, cy: number): Prim[] {
+  return [line([cx - 0.6, cy + 0.25], [cx - 0.2, cy + 0.25], [cx - 0.2, cy - 0.25], [cx + 0.2, cy - 0.25], [cx + 0.2, cy + 0.25], [cx + 0.6, cy + 0.25])];
+}
+
+/** A breaker of any kind (v0.7 E23): protection a supply carries through, not a switch. */
+export function isProtective(el: Pick<Element, "symbol" | "params">): boolean {
+  const f = el.params.function;
+  return el.symbol === "isolator" && (f === "breaker" || f === "rcd" || f === "overload" || f === "mpcb");
 }
 
 /**

@@ -295,7 +295,7 @@
             <circle class="button-in" {cx} {cy} r={r * 0.55} />
           {:else}
             <circle class="button" {cx} {cy} r={r * 0.72} />
-            {#if dp.el.params.key}
+            {#if dp.el.params.head === "key"}
               <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} />
             {:else}
               <rect class="knob" x={cx - r * 0.14} y={cy - r * 0.68} width={r * 0.28} height={r * 1.36} rx={r * 0.1} />
