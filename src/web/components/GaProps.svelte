@@ -31,8 +31,10 @@
     frameOf,
     zoomText,
     fitZoom,
+    plateTag,
   } from "../../core/ga";
-  import type { DoorLeaf, GaView, TextPlace } from "../../core/model";
+  import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
+  import { DOOR_LEGENDS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
   import { deviceLabel } from "../../core/devices";
@@ -164,6 +166,11 @@
       </p>
     {/if}
     {#if one.kind === "label"}
+      <!-- Its tag (v0.8 E1): given when it's placed, never typed, never reused. -->
+      <label title="Given when the plate is placed, counting on: it's never reused, so it can't come to mean another plate">
+        Tag
+        <input value={plateTag(one)} readonly />
+      </label>
       <label>
         Text (a line break for a second line)
         <textarea rows="2" value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))}></textarea>
@@ -179,6 +186,15 @@
           <button class:on={(one.textAt ?? "middle") === pl} title={pl} aria-label={`Text ${pl}`} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: pl === "middle" ? undefined : pl }))}><span class="dot"></span></button>
         {/each}
       </div>
+    {/if}
+    {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton" || first.symbol === "selector")}
+      <!-- A door device's legend (v0.8 E5): below, above, left or right of its hole, which doesn't move. -->
+      <label title="Where its legend is, round its hole: the hole stays where it is">
+        Legend
+        <select value={one.legend ?? "below"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { legend: e.currentTarget.value === "below" ? undefined : (e.currentTarget.value as DoorLegend) }))}>
+          {#each DOOR_LEGENDS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
+        </select>
+      </label>
     {/if}
     {#if one.kind === "device" && one.refs?.length}
       <div class="refs">

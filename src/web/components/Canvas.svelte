@@ -55,6 +55,8 @@
     dimLayout,
     dimFrame,
     dimTargets,
+    doorHoles,
+    isDoorView,
     drawnGaItems,
     gaFrame,
     mmToUnits,
@@ -519,10 +521,12 @@
     );
     // Measured from the part the sheet shows (a leaf, or one door), and each door's own edges (v0.4.x M13).
     const { size, panes } = dimFrame(editor.project, on);
+    // A door device's middle is its hole's centre (v0.8 E5).
+    const holes = isDoorView(on.ga?.view) ? doorHoles(editor.project, drawn) : undefined;
     return {
       mm,
-      h: nearestDimTarget(dimTargets(drawn, size, "h", panes), mm[0], mm[1], dimReach()),
-      v: nearestDimTarget(dimTargets(drawn, size, "v", panes), mm[1], mm[0], dimReach()),
+      h: nearestDimTarget(dimTargets(drawn, size, "h", panes, holes), mm[0], mm[1], dimReach()),
+      v: nearestDimTarget(dimTargets(drawn, size, "v", panes, holes), mm[1], mm[0], dimReach()),
     };
   }
   /** The dimension being drawn, with its line at `across` (mm). */

@@ -26,9 +26,13 @@
     shownPane,
     stripLabel,
     plateTextLayout,
+    doorDeviceLayout,
+    plateShowsText,
+    plateTag,
     type DrawnGaItem,
   } from "../../core/ga";
   import { textUnits } from "../../core/geometry";
+  import { textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
@@ -247,14 +251,17 @@
       <rect class="trunking-in" x={x + Math.min(w, h) * 0.15} y={y + Math.min(w, h) * 0.15} width={Math.max(0, w - Math.min(w, h) * 0.3)} height={Math.max(0, h - Math.min(w, h) * 0.3)} />
     {:else if it.kind === "label"}
       {#if !d.back}
-        <!-- A label plate at true size: its engraving, as large as it really is where that reads. -->
-        {@const text = it.text || "LABEL"}
-        {@const lines = text.split("\n")}
-        {@const fit = fitLabel(lines.reduce((a, b) => (a.length >= b.length ? a : b), ""), w * 0.92, h / lines.length, Math.max(SMALLEST, u(it.textMm ?? 5)))}
+        <!-- A label plate at true size and in its true place: its engraving, as large as it really is where that reads;
+             where its words won't fit at their engraved height (never under 1.8 mm on paper), its tag in their place (v0.8 E1). -->
+        {@const words = (it.text || "LABEL").split("\n")}
+        {@const engraved = Math.max(SMALLEST, u(it.textMm ?? 5))}
+        {@const showWords = plateShowsText(words, engraved, w, h, textWidth)}
+        {@const lines = showWords ? words : [plateTag(it)]}
+        {@const fit = showWords ? { size: engraved, halo: false } : fitLabel(lines[0]!, w * 0.92, h, SMALLEST)}
         <rect class="plate" {x} {y} width={w} height={h} />
         <rect class="plate-in" x={x + Math.min(0.3, w * 0.05)} y={y + Math.min(0.3, h * 0.08)} width={Math.max(0, w - 2 * Math.min(0.3, w * 0.05))} height={Math.max(0, h - 2 * Math.min(0.3, h * 0.08))} />
-        <!-- Its text in one of nine places (v0.4.x T12), clear of the edge by half its height. -->
-        {@const at = plateTextLayout(it.textAt, { x, y, w, h }, fit.size, lines.length, Math.max(0.6, Math.min(fit.size * 0.5, w * 0.1, h * 0.1)))}
+        <!-- Its text in one of nine places (v0.4.x T12), clear of the edge by half its height; a tag in the middle. -->
+        {@const at = plateTextLayout(showWords ? it.textAt : undefined, { x, y, w, h }, fit.size, lines.length, Math.max(0.6, Math.min(fit.size * 0.5, w * 0.1, h * 0.1)))}
         {#each lines as line, i (i)}
           <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={fit.size} text-anchor={at.anchor} dominant-baseline="central">{line}</text>
         {/each}
@@ -265,13 +272,15 @@
       {@const bp = d.back ? doorPart(it) : null}
       {#if dp}
         <!-- A door device drawn from its schematic part: bezel, then the lens, button, knob or handle; its legend below. -->
-        {@const plateH = dp.kind === "handle" ? 0 : Math.min(h * 0.3, Math.max(h - w, h * 0.22))}
-        {@const top = h - plateH}
-        {@const r = (Math.min(w, top) / 2) * 0.9}
-        {@const cx = x + w / 2}
-        {@const cy = y + top / 2}
+        <!-- Its hole and its legend: the legend below, above, left or right of the hole (v0.8 E5). -->
+        {@const lay = doorDeviceLayout({ x, y, w, h, legend: dp.kind === "handle" ? undefined : it.legend })}
+        {@const hole = dp.kind === "handle" ? { x, y, w, h } : lay.hole}
+        {@const lg = lay.legend}
+        {@const r = (Math.min(hole.w, hole.h) / 2) * 0.9}
+        {@const cx = hole.x + hole.w / 2}
+        {@const cy = hole.y + hole.h / 2}
         {@const legend = dp.el.label?.trim() ? resolveFields(dp.el.label, project).replace(/\n/g, " ") : text}
-        {@const lf = fitLabel(legend, w * 0.94, plateH)}
+        {@const lf = fitLabel(legend, lg.w * 0.94, lg.h)}
         <!-- Too small at this scale for its legend to read: just its tag, under it. -->
         {@const small = lf.halo || w < SMALLEST * 3}
         {#if dp.kind === "handle"}
@@ -282,7 +291,7 @@
           <text class="mark" x={cx + r * 0.95} y={cy + SMALLEST * 0.35} font-size={SMALLEST}>I</text>
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {:else}
-          <rect class="legend" {x} y={y + top} width={w} height={plateH} />
+          <rect class="legend" x={lg.x} y={lg.y} width={lg.w} height={lg.h} />
           <circle class="bezel" {cx} {cy} {r} />
           {#if dp.kind === "lamp" && lit?.has(dp.el.id)}
             <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does. -->
@@ -310,15 +319,17 @@
               {@const tf = fitLabel(text, r * 1.4, r * 0.7)}
               <text class="tag halo" x={cx} y={cy} font-size={tf.size} text-anchor="middle" dominant-baseline="central">{text}</text>
             {/if}
-            <text class="tag" x={cx} y={y + top + plateH / 2} font-size={lf.size} text-anchor="middle" dominant-baseline="central">{legend}</text>
+            <text class="tag" x={lg.x + lg.w / 2} y={lg.y + lg.h / 2} font-size={lf.size} text-anchor="middle" dominant-baseline="central">{legend}</text>
           {/if}
         {/if}
       {:else if d.back}
         <!-- Seen from inside: what's mounted through the door (dashed), and its cut-out. -->
         {@const c = parseCutout(it.cutout)}
-        {@const top = bp && bp.kind !== "handle" ? h * 0.7 : h}
-        {@const cx = x + w / 2}
-        {@const cy = y + top / 2}
+        <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
+        {@const hole = bp && bp.kind !== "handle" ? doorDeviceLayout({ x, y, w, h, legend: it.legend }).hole : { x, y, w, h }}
+        {@const top = hole.h}
+        {@const cx = hole.x + hole.w / 2}
+        {@const cy = hole.y + hole.h / 2}
         <rect class="behind" {x} {y} width={w} height={h} />
         {#if c && "d" in c}
           <circle class="cutout" {cx} {cy} r={u(c.d) / 2} />
