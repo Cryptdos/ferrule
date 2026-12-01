@@ -13,11 +13,22 @@
  * pair of link ends, on an earth block), or across the poles DR-27 lists (a
  * contact, push button, selector, isolator or fuse, and the pins of a point
  * that switches). A load ends it. A block or rail gives its colour to the
- * legs on it but doesn't join them to each other.
+ * legs on it but doesn't join them to each other, and so does an Incoming
+ * supply's arrow, its conductor's colour (v0.8 E29).
+ *
+ * Wire colours stop at the panel (v0.8 E16): a field wire (set as field by
+ * hand, or with an end outside the panel boundary) is neither filled nor
+ * walked through, so it takes no colour and passes none on, even one set on
+ * it by hand. The one exception is a leg on an Incoming supply's arrow: the
+ * incoming cable takes its conductor's colour, so what's beyond it can.
  */
 import type { Project, Segment } from "./model";
 import { isBar, poleMates, requireSymbol } from "./symbols";
-import { barColour } from "./wirecolours";
+import { barColour, supplyArrowColour } from "./wirecolours";
+import { isFieldWire } from "./wires";
+
+/** A block's or rail's id, or an Incoming supply's arrow as `<id>#<terminal>` (v0.8 E29): what gives a colour. */
+export const arrowBar = (id: string, terminal: string) => `${id}#${terminal}`;
 
 const key = (el: string, t: string) => `${el}\u0000${t}`;
 
@@ -63,7 +74,10 @@ function colourGraph(project: Project): ColourGraph {
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
     const wired = new Map<string, Set<string>>();
+    const onSupply = (id: string) => byId.get(id)?.symbol === "supply";
     for (const s of page.segments) {
+      // A field wire is left out (v0.8 E16), but for the leg on an Incoming supply's arrow (v0.8 E29).
+      if (isFieldWire(page, s) && !onSupply(s.from[0]) && !onSupply(s.to[0])) continue;
       legs.set(s.id, s);
       for (const [el, t] of [s.from, s.to]) {
         add(key(el, t));
@@ -74,6 +88,15 @@ function colourGraph(project: Project): ColourGraph {
     for (const [id, names] of wired) {
       const el = byId.get(id);
       if (!el) continue;
+      if (el.symbol === "supply") {
+        // An Incoming supply's arrow gives its conductor's colour (v0.8 E29), as a rail does; it joins nothing.
+        for (const t of names) {
+          barOf.set(key(id, t), arrowBar(id, t));
+          const c = supplyArrowColour(project, el, t);
+          if (c) given.set(key(id, t), c);
+        }
+        continue;
+      }
       if (isBar(el)) {
         // A block or rail gives its colour; it doesn't join its wires to each other.
         const c = barColour(project, el);

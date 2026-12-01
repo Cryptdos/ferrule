@@ -83,7 +83,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** BAT-01's view in a scratch project, rebuilt as in the picture, and a module view with one-, two- and three-character ids together.
 
-- [ ] **E16. A field wire takes no colour and passes none on.** *Tweak. DR-27, DR-23. From point 64. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E16. A field wire takes no colour and passes none on.** *Built: PR 200.* *Tweak. DR-27, DR-23. From point 64. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* field wires still inherit their colours. Since v0.7 E11 they don't print the colour, but the wire's colour is still taken across the terminal. See `qa_pics\Screenshot 2026-11-30 211040.jpg` (31-5 into terminal 1 on X6). That's what E11 ruled; the remark asks for more.
 
@@ -154,7 +154,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The recording's circuit, and CP-01's 0 V with several coils on.
 
-- [ ] **E29. Wires take their colours from an Incoming supply.** *Missing. DR-27, PT-21. From point 103. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E29. Wires take their colours from an Incoming supply.** *Built: PR 200.* *Missing. DR-27, PT-21. From point 103. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* colours aren't taken from an incoming supply, with colours set on the supply. A colour is set on a supply's conductor and a power rail on that conductor passes it on, so an Incoming supply should work the same. A leg with no colour takes one from another leg, or a block or rail with one (DR-27); an Incoming supply isn't among them, though it picks a supply whose conductors have colours (PT-21). So wires drawn straight from its arrows, with no rail between, stay uncoloured. See `qa_pics\Screenshot 2026-12-01 incoming-colours.png`.
 

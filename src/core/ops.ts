@@ -47,7 +47,7 @@ import {
   newId,
   plantLabel,
 } from "./model";
-import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
 import { moduleType, moduleTypeName, shownElsewhere } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
@@ -55,8 +55,8 @@ import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumbe
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
-import { barColour, colourCode, knownColour, lampColour } from "./wirecolours";
-import { connectedOfColour, fillColours } from "./legcolours";
+import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
+import { arrowBar, connectedOfColour, fillColours } from "./legcolours";
 import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, moduleGaSize, deviceSize, suitsKey } from "./ga";
 
 export class OpError extends Error {}
@@ -980,9 +980,12 @@ export function recolourFromBars(project: Project, bars: string[], from: string,
   return [...ids];
 }
 
-/** The blocks and rails on a distribution, on every sheet. */
+/** The blocks and rails on a distribution, on every sheet, and the Incoming supplies' arrows on it (v0.8 E29, as `<id>#<terminal>`). */
 export function barsOn(project: Project, distId: string): string[] {
-  return project.pages.flatMap((pg) => pg.elements).filter((e) => isBar(e) && e.params.dist === distId).map((e) => e.id);
+  const els = project.pages.flatMap((pg) => pg.elements);
+  const bars = els.filter((e) => isBar(e) && e.params.dist === distId).map((e) => e.id);
+  const arrows = els.flatMap((e) => (e.symbol === "supply" ? terminalNames(e).filter((t) => arrowConductor(project, e, t)?.id === distId).map((t) => arrowBar(e.id, t)) : []));
+  return [...bars, ...arrows];
 }
 
 
