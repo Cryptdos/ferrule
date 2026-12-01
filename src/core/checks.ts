@@ -7,7 +7,7 @@ import { loadText, supplyLoads, usesLoads } from "./supplyload";
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
-import { terminalLabel } from "./terminals";
+import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
@@ -227,6 +227,9 @@ export function checkProject(project: Project): Finding[] {
       const what = item.module ? "Module" : "Plant";
       out.push({ level: "warning", message: `${what} ${plantLabel(item)}: terminal ${missing.join(", ")} not shown on any sheet`, ids: [] });
     }
+    // A terminal with no number (v0.8 E31), left between Clear all numbers and Auto number.
+    const blank = item.terminals.filter((t) => isBlankKey(t) && !item.pins?.[t]?.shownAs).length;
+    if (blank) out.push({ level: "error", message: `${plantLabel(item)} has ${blank === 1 ? "a terminal" : `${blank} terminals`} with no number`, ids: [], ...(design ? { design: { plant: item.id } } : {}) });
     for (const [t, pages] of map) {
       if (pages.length > 1) {
         const nums = pages.map((id) => project.pages.find((p) => p.id === id)?.number);

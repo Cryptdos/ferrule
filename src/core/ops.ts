@@ -51,7 +51,7 @@ import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTermina
 import { moduleType, moduleTypeName, shownElsewhere } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
-import { isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
+import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
 import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
@@ -1126,6 +1126,7 @@ export function addPlant(
   if (more.info?.trim()) item.info = more.info.trim();
   if (more.powerByOthers) item.powerByOthers = true;
   project.plant.push(item);
+  unnumberPorts(project, item);
   return item;
 }
 
@@ -1211,8 +1212,18 @@ export function updatePlant(
       renamePointDesign(project, item.id, old.name, renamed.name);
     }
   }
+  unnumberPorts(project, item);
   tidyDesign(project);
   syncPlantViews(project);
+}
+
+/** A port never holds a number (v0.8 E31): one kept under a number, or with none yet, goes under its name. */
+function unnumberPorts(project: Project, item: PlantItem): void {
+  for (const t of [...item.terminals]) {
+    if (!isPort(item, t) || (isUnnumbered(t) && !isBlankKey(t))) continue;
+    const id = (item.pins?.[t]?.id ?? "").replace(/\s+/g, "");
+    renamePin(project, item, t, freePinKey(item, `~${id || "port"}`));
+  }
 }
 
 /** Point refs that named plant:<id>:<old> now name plant:<id>:<new>. */
@@ -1335,17 +1346,27 @@ export function updatePin(
   };
   if (patch.number !== undefined) {
     const n = patch.number.trim();
-    if (!n && !port) throw new OpError("A terminal needs a number");
+    // A port never holds a number (v0.8 E31): it's known by its id.
+    if (port && n) throw new OpError("A port has no number: it's known by its id");
     // Whole numbers only (v0.7 E4): what's read goes in its id.
     if (n && !isWholeNumber(n)) throw new OpError("A terminal's number is a whole number: a name (L, COM) goes in its id");
-    if (n && n !== pin) {
-      if (item.terminals.includes(n)) throw new OpError(`There's already a terminal ${n}`);
-      rename(n);
-    } else if (!n && !isUnnumbered(pin)) rename(freePinKey(item, portKey));
+    if (!port && n && n !== key) {
+      if (item.terminals.includes(n)) {
+        // A number in use swaps with it (v0.8 E31): the other takes this one's number, or none if this had none.
+        // Only the two numbers change places; everything else stays with its terminal.
+        const mine = key;
+        const park = freeBlankKey(item);
+        renamePin(project, item, n, park);
+        rename(n);
+        renamePin(project, item, park, mine);
+      } else rename(n);
+    } else if (!port && !n && !isUnnumbered(key)) rename(freeBlankKey(item));
   }
-  // An unnumbered port keeps its name as its key; made a terminal again, it takes the next number.
-  if (isUnnumbered(key) && !port) rename(nextPinNumber(item));
-  else if (isUnnumbered(key) && patch.id !== undefined && key !== portKey) rename(freePinKey(item, portKey, key));
+  // A port is kept under its name, never a number (v0.8 E31); made a terminal again, it takes the next number.
+  if (port && !isUnnumbered(key)) rename(freePinKey(item, portKey));
+  else if (port && isBlankKey(key)) rename(freePinKey(item, portKey));
+  else if (!port && isUnnumbered(key) && !isBlankKey(key)) rename(nextPinNumber(item));
+  else if (port && patch.id !== undefined && key !== portKey) rename(freePinKey(item, portKey, key));
   if (patch.id !== undefined || patch.group !== undefined || patch.common !== undefined || patch.shownAs !== undefined) {
     const pins = { ...(item.pins ?? {}) };
     const cur = { ...(pins[key] ?? {}) };
@@ -1394,9 +1415,48 @@ export function deletePin(project: Project, plantId: string, pin: string): void 
   updatePlant(project, plantId, { terminals: item.terminals.filter((t) => t !== pin) });
 }
 
-/** The next terminal number (A67): one more than the highest number it has, or 1. */
-/** A port's key with no number (v0.6 E48): its name after a `~`. */
+/** A key with no number: a port's, its name after a `~` (v0.6 E48), or a terminal's with none yet, `~#1` (v0.8 E31). */
 export const isUnnumbered = (pin: string) => pin.startsWith("~");
+/** A key for a terminal with no number (v0.8 E31): `~#1`, `~#2`…, the first not in use. */
+function freeBlankKey(item: PlantItem): string {
+  for (let i = 1; ; i++) if (!item.terminals.includes(`~#${i}`)) return `~#${i}`;
+}
+const isPort = (item: PlantItem, key: string) => !!item.pins?.[key]?.shownAs;
+
+/** *Clear all numbers* (v0.8 E31): every terminal of the list loses its number; a port passes over. One step to undo. */
+export function clearTerminalNumbers(project: Project, plantId: string): void {
+  const item = getPlant(project, plantId);
+  for (const t of [...item.terminals]) if (!isPort(item, t) && !isUnnumbered(t)) renamePin(project, item, t, freeBlankKey(item));
+  updatePlant(project, plantId, {});
+}
+
+/**
+ * *Auto number* (v0.8 E31): a number for each terminal that has none, down
+ * the list in counting order from 1; at a terminal that has one it carries on
+ * from it. A terminal with a number is never changed, and a port is passed
+ * over. Where counting on would give a number a terminal already has,
+ * nothing is changed and it says which.
+ */
+export function autoNumberTerminals(project: Project, plantId: string): void {
+  const item = getPlant(project, plantId);
+  const taken = new Set(item.terminals.filter((t) => !isUnnumbered(t)));
+  const plan = new Map<string, string>();
+  let next = 1;
+  for (const t of item.terminals) {
+    if (isPort(item, t)) continue;
+    if (!isUnnumbered(t)) {
+      next = Number(t) + 1;
+      continue;
+    }
+    const n = String(next++);
+    if (taken.has(n)) throw new OpError(`Auto number would give ${n}, which another terminal has: nothing is changed. Clear the numbers, or type a number where a run should start`);
+    plan.set(t, n);
+  }
+  for (const [from, to] of plan) renamePin(project, item, from, to);
+  updatePlant(project, plantId, {});
+}
+
+/** The next terminal number (A67): one more than the highest number it has, or 1. */
 /** A key not yet used on the item: the base, else with -2, -3… after it. */
 function freePinKey(item: PlantItem, base: string, mine?: string): string {
   const taken = (k: string) => k !== mine && item.terminals.includes(k);

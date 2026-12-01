@@ -6,7 +6,7 @@
    * change by themselves. On an IO module, Generate sits above the list.
    */
   import { FORM_GROUPS, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
-  import { addPin, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
+  import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
@@ -26,7 +26,9 @@
   /** On a host it adds a run of one kind of channel to the list; on an IO module it replaces the list. */
   const adds = $derived(!!item?.module && generateAdds(item.module.type));
 
-  const pin = (t: string, patch: Parameters<typeof updatePin>[3]) => item && editor.apply((p) => updatePin(p, item.id, t, patch));
+  const pin = (t: string, patch: Parameters<typeof updatePin>[3]) => !!item && editor.apply((p) => updatePin(p, item.id, t, patch));
+  /** What a terminal's Number shows: its number, or nothing (a dash) for a port or one with none (v0.8 E31). */
+  const numberOf = (t: string) => (isUnnumbered(t) ? "" : t);
 
   function addTerminal() {
     if (!item) return;
@@ -170,6 +172,7 @@
       <tbody>
         {#each item.terminals as t, i (t)}
           {@const pt = pointOf.get(t) ?? ""}
+          {@const isPortRow = !!item.pins?.[t]?.shownAs}
           <tr
             class:over={overAt === i}
             ondragover={(e) => {
@@ -184,8 +187,14 @@
             }}
           >
             <td class="grip" draggable="true" ondragstart={() => (dragging = t)} ondragend={() => ((dragging = null), (overAt = null))} title="Drag to reorder: the list is the order they're drawn along a view">⠿</td>
-            <!-- A port needs no number (v0.6 E48): one without shows a dash. -->
-            <td><input value={isUnnumbered(t) ? "" : t} placeholder={isUnnumbered(t) ? "–" : ""} title={isUnnumbered(t) ? "A port needs no number; it can have one" : "A whole number, the maker's reference: a name goes in Id"} onchange={(e) => pin(t, { number: e.currentTarget.value })} /></td>
+            <!-- A port has no number (v0.8 E31), nor has a terminal between Clear all numbers and Auto number: a dash.
+                 A number another terminal has swaps with it. -->
+            <td><input value={numberOf(t)} placeholder="–" disabled={isPortRow} title={isPortRow ? "A port has no number: it's known by its id" : "A whole number, the maker's reference: a name goes in Id. One another terminal has swaps with it"} onchange={(e) => {
+                  // The rows are keyed by number, so after a swap this field's row shows the other terminal: set it from the project.
+                  const el = e.currentTarget;
+                  pin(t, { number: el.value });
+                  el.value = numberOf(t);
+                }} /></td>
             <td><input value={item.pins?.[t]?.id ?? ""} onchange={(e) => pin(t, { id: e.currentTarget.value })} /></td>
             <td><input value={item.pins?.[t]?.group ?? ""} onchange={(e) => pin(t, { group: e.currentTarget.value })} /></td>
             <td><input value={pt} list={`pts-${item.id}`} placeholder="–" onchange={(e) => pin(t, { point: e.currentTarget.value })} /></td>
@@ -195,7 +204,7 @@
                 {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
               </select>
             </td>
-            {#if plantItem}<td class="common"><input type="checkbox" checked={item.pins?.[t]?.common === true} aria-label={`${t} is a plant common`} onchange={(e) => pin(t, { common: e.currentTarget.checked })} /></td>{/if}
+            {#if plantItem}<td class="common"><input type="checkbox" checked={item.pins?.[t]?.common === true} aria-label={`${terminalLabel(item, t)} is a plant common`} onchange={(e) => pin(t, { common: e.currentTarget.checked })} /></td>{/if}
             <td><button class="x" title="Delete this terminal: the others keep their numbers" onclick={() => editor.apply((p) => deletePin(p, item.id, t))}>✕</button></td>
           </tr>
         {/each}
@@ -222,6 +231,9 @@
     </label>
     <div class="line">
       <button onclick={addTerminal} title="A terminal numbered one more than the highest">Add terminal</button>
+      <!-- Numbering a list (v0.8 E31): drag the rows into order, clear, then auto number. A port is passed over. -->
+      <button onclick={() => editor.apply((p) => clearTerminalNumbers(p, item.id))} title="Takes the number off every terminal in the list (a port has none). Auto number then numbers them in list order">Clear all numbers</button>
+      <button onclick={() => editor.apply((p) => autoNumberTerminals(p, item.id))} title="Numbers each terminal that has none, down the list from 1, carrying on from any terminal that has a number. A terminal with a number is never changed">Auto number</button>
       <span class="hint">A point name not used yet makes a point, marked in Design until its form is set.</span>
     </div>
     {#if ports.length}
