@@ -1,5 +1,6 @@
 <script lang="ts">
   import { exportDxf } from "../dxf";
+  import { putBackRefused } from "../refused";
   import { untrack } from "svelte";
   import {
     deleteClouds,
@@ -62,6 +63,8 @@
   import { Simulator } from "../sim.svelte";
 
   let { editor, onclose, onopen }: { editor: Editor; onclose: () => void; onopen?: (id: string) => void } = $props();
+  // A field whose edit is refused goes back to what the project holds (v0.8 E32), wherever it is.
+  $effect(() => putBackRefused(editor));
   let savingAs = $state(false);
 
   async function saveAs(path: string, replace = false) {
