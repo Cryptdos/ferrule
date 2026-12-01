@@ -38,7 +38,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 ## Drawing
 
-- [ ] **E8. A mark's white backing is its own outline.** *Fix. DE-16. From point 53. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E8. A mark's white backing is its own outline.** *Built: PR 197.* *Fix. DE-16. From point 53. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** *Your remark:* the *Other* mark's lozenge doesn't draw the white background behind the symbol correctly. See `qa_pics\Screenshot 2026-11-30 203753.jpg` (TRH on BAT-01). The white is a box narrower than the lozenge and taller than it: it sticks out above and below, and the plant's box line still runs inside the lozenge's round ends up to the letters. DE-16 says white is behind the mark "so the line doesn't run through it".
 
@@ -49,7 +49,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E9, E13.
 
-- [ ] **E9. The battery mark in a square.** *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E9. The battery mark in a square.** *Built: PR 197.* *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** *Your remark:* the battery mark needs a square outline round it, because without one it clashes with the plant's border where it's drawn. The battery is drawn bare (two plates and their leads), and on the box's edge its lines run into the plant's.
 
@@ -60,7 +60,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E8, E13.
 
-- [ ] **E13. The valve mark in a circle.** *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E13. The valve mark in a circle.** *Built: PR 197.* *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* the valve is the only bare mark. Dragged onto an edge, and above all onto a corner of the plant's box, it can't be made out: the box's line stops at the bow-tie's ends and it reads strangely.
 
@@ -71,7 +71,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E8, E9.
 
-- [ ] **E15. A terminal id that fits across is written across.** *Tweak. DR-66. From points 54 and 37. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E15. A terminal id that fits across is written across.** *Built: PR 197.* *Tweak. DR-66. From points 54 and 37. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* a view with any three-character id (Y30, Y40) turns every id on it up its box. That's fine for the longer ones, but a single character such as ⊥ for a common, or a T or an H, reads badly turned 90°: sideways, with no context, it can confuse. See `qa_pics\Screenshot 2026-11-30 204300.jpg` (BAT-01: Y40, ⊥, –V).
 
@@ -95,7 +95,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's field wires into X6, and Colour check.
 
-- [ ] **E24. A plant's terminal can't be ticked onto a second view.** *Fix. DR-65, DR-75, CK-9. From point 99. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E24. A plant's terminal can't be ticked onto a second view.** *Built: PR 197.* *Fix. DR-65, DR-75, CK-9. From point 99. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* if terminals are ticked and shown in one place, they should be prevented from being shown elsewhere: it could easily be done by mistake. A view's Properties list every terminal of the plant under *Terminals shown on this sheet*, each with a tick, and take no account of the plant's other views. The mistake is caught only afterwards, by a Check warning (CK-9). See `qa_pics\Screenshot 2026-12-01 terminals-window.png`.
 
@@ -109,7 +109,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant split over two views on CP-02: each view's list, and *Go to*.
 
-- [ ] **E25. A view's terminals face one side, or two opposite sides.** *Tweak. DR-69. From point 100. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E25. A view's terminals face one side, or two opposite sides.** *Built: PR 197.* *Tweak. DR-69. From point 100. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark* (judging v0.7 E19, which is doing a very good job): with a point deliberately put on every edge, two break lines at the left and right can't be avoided. See `qa_pics\Screenshot 2026-12-01 four-sides.png`. Each group can face any of the four sides (DR-69), and the breaks are at the two ends of the row of the view's terminals, so wherever groups face two sides that meet at a corner, a break lands on an edge that has terminals on it. Nothing can tidy that.
 
