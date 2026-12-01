@@ -4,6 +4,8 @@ import { newProject } from "./model";
 import { addElement, connect, setWireColour, splitSegment } from "./ops";
 import { earthConductors, isScreenWire, numberedSegments, routeOf } from "./wires";
 import { parseProject } from "./validate";
+import { textUnits } from "./geometry";
+import { CAP_HEIGHT } from "./textwidth";
 
 function project() {
   const p = newProject("t");
@@ -149,7 +151,8 @@ describe("link ends", () => {
     expect(hl.at[0]).toBeGreaterThan(1.8);
     expect(hr.at[0]).toBe(hl.at[0]);
     expect(hr.at[1]).toBeLessThan(0);
-    expect(hl.at[1] - 1.35 * 0.74).toBeGreaterThan(0);
+    // The label at 1.8 mm since v0.8 E35: its top still below the wire's line.
+    expect(hl.at[1] - textUnits("detail") * CAP_HEIGHT).toBeGreaterThan(0);
   });
 
   test("Link… makes the clicked end the destination; it shows its source's label (70)", () => {

@@ -2,7 +2,7 @@ import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { plantLabel, voltageBand, type Element, type Project } from "./model";
 import { isBar, requireSymbol, type GeometryText } from "./symbols";
-import { isTimed, masterOf, xrefText } from "./xref";
+import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
@@ -84,6 +84,8 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     }
     // Its wire's label, when the wire is too short to carry it (A27).
     const page = project.pages.find((pg) => pg.elements.includes(el)) ?? project.pages.find((pg) => pg.elements.some((e) => e.id === el.id));
+    // Its own place (v0.8 E35), printed when it has no label: worked out as its partner's bracket is.
+    if (page) t.own = linkPlace(page, el);
     const seg = page?.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
     if (page && seg) {
       const label = wireLabelOf(project, page, seg);

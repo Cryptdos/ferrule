@@ -1766,33 +1766,50 @@ const SYMBOLS: SymbolDef[] = [
       const linked = el.links.length > 0;
       // Not linked yet: struck through, on paper as on screen.
       const strike: Prim[] = linked ? [] : [line([-1.1, h + 0.4], [1.1, -0.4])];
-      // Its partner's place in brackets above its label, one block dragged together as a lamp's
-      // tag and label are (v0.6 E13); unlinked, it has none: past the end of it on a horizontal end, the wire's line
-      // between the two; to the right of its far end on a vertical one. Text stays upright.
+      // Its block (v0.8 E35), dragged as one as a lamp's tag and label are (v0.6 E13): with a label, its
+      // partner's place in brackets over the label, both at 1.8 mm; with none, its own place at 2.5 mm
+      // over its partner's in brackets, so an end is found from its partner's bracket by reading. Every
+      // line, a wrapped label's too, is centred on the others. Unlinked, it has no bracket. The block sits
+      // where it always has: past the end of it on a horizontal end, to the right of a vertical one.
       const xref = t?.xref ?? "";
-      const cap = TAG * CAP_HEIGHT;
-      const xcap = DETAIL * CAP_HEIGHT;
-      const lh = TAG * 1.25;
-      const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Prim => ({ t: "text", at, text: s, size, anchor, role, placed: true });
-      const place = (at: Vec, anchor: Anchor): Prim => ({ t: "text", at, text: "{xref}", size: DETAIL, anchor, role: "xref", placed: true, block: true });
+      const own = t?.own ?? "";
+      const lines: { text: string; size: number; role: TextRole; width: number }[] = [];
+      if (xref) lines.push({ text: "{xref}", size: DETAIL, role: "xref", width: textWidth(xref, DETAIL) });
+      if (label) {
+        const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
+        for (const l of width ? wrapText(label, DETAIL, width) : label.split("\n")) lines.push({ text: l, size: DETAIL, role: "label", width: textWidth(l, DETAIL) });
+      } else if (own) lines.unshift({ text: own, size: TAG, role: "note", width: textWidth(own, TAG) });
+      const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Extract<Prim, { t: "text" }> => ({ t: "text", at, text: s, size, anchor, role, placed: true });
       const texts: Prim[] = [];
       const rot = el.rot;
-      const both = !!label && !!xref;
-      if (rot === 0 || rot === 180) {
-        // The block's foot at the far end of a downward end, its head at the far end of an upward one.
-        const labelY = rot === 0 ? h - 0.2 : -h + 0.2 + (both ? xcap + lh : cap);
-        const placeY = both ? labelY - lh : rot === 0 ? h - 0.2 : -h + 0.2 + xcap;
-        if (label) texts.push(placed([1, labelY], "{label}", TAG, "start", "label"));
-        if (xref) texts.push(place([1, placeY], "start"));
-      } else {
-        // Pointing right: on past its tip; pointing left: before it.
-        const x = rot === 270 ? h + 0.8 : -h - 0.8;
-        const anchor: Anchor = rot === 270 ? "start" : "end";
-        if (label) texts.push(placed([x, both ? 0.3 + cap : cap / 2], "{label}", TAG, anchor, "label"));
-        if (xref) texts.push(place([x, both ? -0.3 : xcap / 2], anchor));
+      if (lines.length) {
+        const W = Math.max(...lines.map((l) => l.width));
+        // Baselines down the block: each line a line's height below the one above it.
+        const tops: number[] = [];
+        let y = 0;
+        lines.forEach((l, i) => {
+          y += i ? l.size * 1.25 : l.size * CAP_HEIGHT;
+          tops.push(y);
+        });
+        const H = y;
+        let cx: number;
+        let y0: number;
+        if (rot === 0 || rot === 180) {
+          // The block's foot at the far end of a downward end, its head at the far end of an upward one.
+          cx = 1 + W / 2;
+          y0 = rot === 0 ? h - 0.2 - H : -h + 0.2;
+        } else {
+          // Pointing right: on past its tip; pointing left: before it. One line is centred on the wire's
+          // line; with more, the wire's line runs between the first and the second, as it always has.
+          cx = rot === 270 ? h + 0.8 + W / 2 : -h - 0.8 - W / 2;
+          y0 = lines.length === 1 ? -H / 2 : -0.3 - tops[0]!;
+        }
+        lines.forEach((l, i) => texts.push({ ...placed([cx, y0 + tops[i]!], l.text, l.size, "middle", l.role), block: true }));
       }
-      // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3):
-      // above a horizontal end, left of a vertical one, reading left to right.
+      // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3). Above a
+      // horizontal end, reading left to right; alongside a vertical one, against its left side reading
+      // bottom-up as a label on a vertical wire does (v0.8 E33), from level with the wire's end and away
+      // from it, so a row of ends three units apart doesn't clash.
       const wl = t?.wireLabel;
       if (wl && (wl.number || wl.colour || wl.size || wl.cable)) {
         const nw = wl.number ? textWidth(wl.number, TAG) : 0;
@@ -1805,11 +1822,22 @@ const SYMBOLS: SymbolDef[] = [
         const third = (nw || cw) && kw ? 0.8 : 0;
         const total = nw + both + cw + third + kw;
         const across = rot === 90 || rot === 270;
-        const y = across ? -w - 0.5 : rot === 0 ? h - 0.2 : -h + 0.2 + cap;
-        const x0 = across ? (rot === 270 ? h / 2 : -h / 2) - total / 2 : -w - 0.5 - total;
-        if (wl.number) texts.push(placed([x0, y], wl.number, TAG, "start", "note"));
-        if (colourSize) texts.push(placed([x0 + nw + both, y], colourSize, DETAIL, "start", "note"));
-        if (wl.cable) texts.push(placed([x0 + nw + both + cw + third, y], wl.cable, DETAIL, "start", "note"));
+        if (across) {
+          const y = -w - 0.5;
+          const x0 = (rot === 270 ? h / 2 : -h / 2) - total / 2;
+          if (wl.number) texts.push(placed([x0, y], wl.number, TAG, "start", "note"));
+          if (colourSize) texts.push(placed([x0 + nw + both, y], colourSize, DETAIL, "start", "note"));
+          if (wl.cable) texts.push(placed([x0 + nw + both + cw + third, y], wl.cable, DETAIL, "start", "note"));
+        } else {
+          // Reading up from its start: on a downward end it starts a label's length below the wire's end;
+          // on an upward one, at the wire's end.
+          const x = -w - 0.3;
+          const start = rot === 0 ? total : 0;
+          const up = (along: number, text: string, size: number): Prim => ({ ...placed([x, start - along], text, size, "start", "note"), vertical: true });
+          if (wl.number) texts.push(up(0, wl.number, TAG));
+          if (colourSize) texts.push(up(nw + both, colourSize, DETAIL));
+          if (wl.cable) texts.push(up(nw + both + cw + third, wl.cable, DETAIL));
+        }
       }
       return {
         prims: [shape, ...strike, ...texts],
@@ -3020,6 +3048,8 @@ export interface GeometryText {
   tag: string;
   /** Cross-reference under the tag (e.g. where the coil is). */
   xref?: string;
+  /** A link end's own place (`2-7`, v0.8 E35), printed where it has no label. */
+  own?: string;
   /** A plant or module view: the places of the plant's other views (v0.6 E28). */
   views?: string[];
   /** Label with any fields filled in. Defaults to the element's label. */
