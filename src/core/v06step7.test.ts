@@ -279,13 +279,15 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     // The quick-entry line keeps it, ~ and all.
     // Each terminal by its id, a port by its key (v0.7 E4).
     expect(formatQuickEntry(a1)).toBe("+ - ~ETHERNET1 ~ETHERNET2 D1 ~USBSERVICE");
-    expect(() => updatePin(p, a1.id, "31", { number: "" })).toThrow(/needs a number/);
-    // Given a number, it keeps it; made a terminal again with none, it takes the next.
-    updatePin(p, a1.id, "~USBSERVICE", { number: "40" });
-    expect(a1.terminals).toContain("40");
+    // Since v0.8 E31 a terminal may be left with no number (Check says so), and a port can't be given one.
+    updatePin(p, a1.id, "31", { number: "" });
+    expect(a1.terminals).toContain("~#1");
+    updatePin(p, a1.id, "~#1", { number: "31" });
+    expect(() => updatePin(p, a1.id, "~USBSERVICE", { number: "40" })).toThrow(/A port has no number/);
+    // Made a terminal again, it takes the next number.
     updatePin(p, a1.id, "~ETHERNET2", { shownAs: null });
-    expect(a1.terminals).toContain("41");
-    expect(a1.pins?.["41"]?.shownAs).toBeUndefined();
+    expect(a1.terminals).toContain("32");
+    expect(a1.pins?.["32"]?.shownAs).toBeUndefined();
     // Kept in the file.
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.plant.find((x) => x.tag === "A1")!.pins?.["~ETHERNET1"]).toEqual({ id: "ETHERNET 1", group: "LAN", shownAs: "ethernet" });
@@ -311,7 +313,7 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     const lb = addElement(p, pg2, "link", [20, 30]);
     pairLinkEnds(p, la.id, lb.id);
     connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
-    connect(p, pg2, [lb.id, "1"], [v2.id, "1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "~ETHERNET1"]);
     renumber(p);
     const page = p.pages[0]!;
     for (const s of page.segments) setConductorCable(p, s.conductor, "Cat6");
@@ -366,7 +368,7 @@ describe("v0.6 step 7: E48, a terminal shown as a port, a wire as a cable", () =
     const lb = addElement(p, pg2, "link", [20, 30]);
     pairLinkEnds(p, la.id, lb.id);
     connect(p, pg, [vs.id, "P2"], [la.id, "1"]);
-    connect(p, pg2, [lb.id, "1"], [v2.id, "1"]);
+    connect(p, pg2, [lb.id, "1"], [v2.id, "~ETHERNET1"]);
     const chain = networkChain(p, lan);
     expect(chain.drawn).toBe(true);
     expect(chain.devices.map((d) => d.tag).sort()).toEqual(["A1", "A2"]);

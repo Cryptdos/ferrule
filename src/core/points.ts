@@ -3,7 +3,7 @@
  * each with a form. Shared by the plant editor, the plant view, the
  * simulator, checks and the MCP tools.
  */
-import { isPortKey, isWholeNumber, terminalLabel } from "./terminals";
+import { isBlankKey, isPortKey, isWholeNumber, terminalLabel } from "./terminals";
 import {
   ANALOGUE_FORMS,
   INPUT_FORMS,
@@ -48,7 +48,8 @@ export function printedPin(pin: string, point?: string): string {
   // A port with no number (v0.6 E48) is kept under its name: `~ETHERNET1` prints ETHERNET1.
   // No terminal is kept apart by its point any more (v0.7 E4): every one has a number of its own.
   void point;
-  return pin.startsWith("~") ? pin.slice(1) : pin;
+  // A terminal with no number (`~#1`, v0.8 E31) prints none.
+  return pin.startsWith("~#") ? "" : pin.startsWith("~") ? pin.slice(1) : pin;
 }
 
 const bare = (pin: string) => pin.split(".").pop()!.toUpperCase();
@@ -198,8 +199,9 @@ export function formatQuickEntry(item: Pick<PlantItem, "terminals" | "points" | 
   for (const t of item.terminals) {
     const name = pointOf.get(t) ?? "";
     const last = runs[runs.length - 1];
-    // A port with no number (v0.6 E48) keeps its `~`, so the line gives it back.
-    const shown = isPortKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
+    // A port with no number (v0.6 E48) keeps its `~`, so the line gives it back; a terminal with no
+    // number yet (v0.8 E31) is its id, or its `~#` key where it has none.
+    const shown = isPortKey(t) && !isBlankKey(t) ? t : item.pins?.[t]?.id?.trim() || t;
     if (last && last.name === name) last.terms.push(shown);
     else runs.push({ name, terms: [shown] });
   }

@@ -803,7 +803,7 @@ export function suggestPins(item: PlantItem): string {
   for (const t of item.terminals) {
     const name = pointOf.get(t) ?? "";
     // Each terminal as the one-line entry writes it: its id, else its number (v0.7 E4).
-    const shown = t.startsWith("~") ? t : item.pins?.[t]?.id?.trim() || t;
+    const shown = t.startsWith("~") && !t.startsWith("~#") ? t : item.pins?.[t]?.id?.trim() || t;
     if (cur && cur.name === name) cur.terms.push(shown);
     else {
       if (cur) runs.push(cur.name ? `${cur.name}: ${cur.terms.join(" ")}` : cur.terms.join(" "));

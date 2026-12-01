@@ -30,7 +30,10 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(() => updatePin(p, g.id, "1", { number: "L1" })).toThrow(/whole number/);
     // An id can be on several terminals; numbers are each its own.
     updatePin(p, g.id, "5", { id: "+" });
-    expect(() => updatePin(p, g.id, "5", { number: "4" })).toThrow(/already/);
+    // A number in use swaps with it (v0.8 E31): 5 typed as 4, the two change places.
+    updatePin(p, g.id, "5", { group: "OTHER" });
+    updatePin(p, g.id, "5", { number: "4" });
+    expect([g.pins?.["4"]?.group, g.pins?.["5"]?.group]).toEqual(["OTHER", "24V OUT"]);
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(30);
   });
 

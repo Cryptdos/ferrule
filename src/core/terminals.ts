@@ -9,11 +9,17 @@ import type { IoPoint, PinInfo, PinRole, PlantItem } from "./model";
 
 /** A terminal number: a whole number. */
 export const isWholeNumber = (s: string): boolean => /^\d+$/.test(s);
-/** A port's key with no number (v0.6 E48). */
+/**
+ * A key with no number: a port's (`~ETHERNET1`, v0.6 E48), or a terminal's
+ * that has none yet (`~#1`, v0.8 E31). Neither prints a number.
+ */
 export const isPortKey = (key: string): boolean => key.startsWith("~");
+/** A terminal with no number yet (v0.8 E31), between *Clear all numbers* and *Auto number*: kept under `~#1`, `~#2`… */
+export const isBlankKey = (key: string): boolean => key.startsWith("~#");
 
-/** What a key that isn't a number was printing: a port's name, a name kept apart by its point (R2.C → C). */
+/** What a key that isn't a number was printing: a port's name, a name kept apart by its point (R2.C → C); nothing for a blank one. */
 function nameOfKey(key: string): string {
+  if (isBlankKey(key)) return "";
   if (isPortKey(key)) return key.slice(1);
   const dot = key.lastIndexOf(".");
   return dot > 0 ? key.slice(dot + 1) : key;
@@ -71,7 +77,8 @@ export function terminalName(item: Pick<PlantItem, "pins">, key: string): string
  */
 export function terminalLabel(item: Pick<PlantItem, "pins" | "terminals" | "points" | "hideNumbers">, key: string): string {
   const id = terminalId(item, key);
-  if (!id) return nameOfKey(key);
+  // A terminal with no number and no id is a dash, as its Number shows (v0.8 E31).
+  if (!id) return nameOfKey(key) || "–";
   const shared = item.terminals.filter((t) => terminalId(item, t) === id).length > 1;
   if (!shared) return id;
   const group = item.pins?.[key]?.group || item.points?.find((p) => p.pins.includes(key))?.name || "";

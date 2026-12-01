@@ -36,8 +36,9 @@ export const FORMAT = "ferrule";
  * 28: after v0.6 step 7, E49, a supply's switched lines: a conductor switched from another.
  * 29: v0.7 step 1a, a rail's or block's name at each end can be moved (namesAt).
  * 30: v0.7 step 3a, a terminal's number is a whole number, its name its id; Hide terminal numbers.
+ * 31: v0.8 step 3a (E31), a terminal can have no number (kept under `~#1`); a port never holds one.
  */
-export const FORMAT_VERSION = 30;
+export const FORMAT_VERSION = 31;
 
 export type ParamValue = string | number | boolean;
 
