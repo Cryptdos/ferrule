@@ -1,6 +1,6 @@
 # Fixture: DB-01 mechanical distribution board
 
-A fixture beside CP-01 and BMS-01 (`src/bench/db01.ts`, written to a file by `scripts/build-db01.ts`, checked by `src/bench/db01.test.ts`). It isn't on the project picker: CP-01 stays the example.
+A fixture beside CP-01 and BMS-01 (`src/bench/db01.ts`, written to a file by `scripts/build-db01.ts`, checked by `src/bench/db01.test.ts`). An example on the project list since v0.8 E17, beside CP-01 and CP-02.
 
 A 14-sheet three-phase distribution board, redrawn from a real set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts and drawing numbers are all invented or left out. The original isn't stored in the repo.
 

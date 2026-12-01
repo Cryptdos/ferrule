@@ -108,9 +108,21 @@
   }
   void refresh();
 
-  async function example() {
+  /** The examples the server has (v0.8 E17), each a link on the example line with a few words on what it is. */
+  const ABOUT: Record<string, string> = {
+    "cp-01": "an air handling unit's control panel with a BMS controller",
+    "db-01": "a three-phase distribution board",
+    "cp-02": "a BMS control panel",
+  };
+  let examples: string[] = $state([]);
+  fetch("/api/examples")
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list: unknown) => (examples = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : []))
+    .catch(() => {});
+
+  async function example(name: string) {
     try {
-      const res = await fetch("/api/examples/cp-01", { method: "POST" });
+      const res = await fetch(`/api/examples/${encodeURIComponent(name)}`, { method: "POST" });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? res.statusText);
       onopen(body.id);
@@ -152,10 +164,13 @@
   <label class="uselib" title="GA sheets can take device sizes and pictures from the shared device library. Untick to start this project's device table from scratch.">
     <input type="checkbox" bind:checked={useLibrary} /> Use the shared device library for GA sheets
   </label>
-  <p class="example">
-    Or <button class="link" onclick={example}>add the CP-01 example</button>: an air handling unit's
-    control panel with a BMS controller, drawn entirely with Ferrule's own tools.
-  </p>
+  {#if examples.length}
+    <!-- Each example, added as a fresh copy under its name (v0.8 E17); drawn entirely with Ferrule's own tools. -->
+    <p class="example">
+      Or add an example, drawn entirely with Ferrule's own tools:
+      {#each examples as name, i (name)}<button class="link" onclick={() => example(name)}>{name.toUpperCase()}</button>{#if ABOUT[name]}&nbsp;({ABOUT[name]}){/if}{i < examples.length - 1 ? "; " : "."}{/each}
+    </p>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   {#if loading}
     <p>Loading…</p>

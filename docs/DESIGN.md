@@ -456,6 +456,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8 round one, step 4b (2026-12-01) | E35: a link end's block: a label at 1.8 mm under the bracket; with no label, its own place (2.5 mm) over the bracket; every line centred, for link ends only. E33: a short wire's label on a vertical link end reads bottom-up alongside its left side |
 | v0.8 round one, step 4c (2026-12-01) | E36: a block's or rail's name on a supply, the number then the conductor small in brackets (`1 (L)`). E26: a lamp's colour 0.3 nearer. E27: a fused terminal's fuse 0.66 × 1.5, as a switched fuse's |
 | v0.8 round one, step 5 (2026-12-01) | E1: label plates tagged LP1, LP2… counting on, never reused (`plateNo`, the project's `plateTags`); the tag printed where the words won't fit at their engraved height. E5: a door device's *Legend* below, above, left or right, its box laid out round a hole that doesn't move (`doorDeviceLayout`, `setDoorLegend`). File format 32 |
+| v0.8 round one, step 6 (2026-12-01) | E17: CP-01, DB-01 and CP-02 on the project list's example line, each added under its name; a new version's example joins them. The round-one build is made here |
 
 ## 16. Open questions
 

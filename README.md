@@ -162,7 +162,7 @@ Wire routing uses [libavoid-js](https://github.com/Aksem/libavoid-js) (LGPL-2.1-
 
 ## Using the editor
 
-To see what a finished set looks like, choose *add the CP-01 example* on the project picker.
+To see what a finished set looks like, add an example from the project list: **CP-01** (an air handling unit's control panel with a BMS controller), **DB-01** (a three-phase distribution board) or **CP-02** (a BMS control panel).
 
 **The window:** the top bar has two rows. The first has the project list, the project's title, the workbenches, and icons for *Project…* (title block, logo, revisions), *Save as*, *Export PDF*, *Export DXF*, *Print* and **Settings** (hover any icon for its name). In a narrow window the title shortens, then the workbench buttons go to icons, and the second row wraps onto another line. The second is in the same order on every workbench: undo and redo, the view (Fit, Split), its tools (Select first, then Wire in Draft), then its menus (Renumber, Templates, Plant, Supplies, Table, Check, Expectations…, Schedules; in Design, its views and their buttons). A menu's button opens its window and, clicked again, closes it. The drawing fills the rest of the window, with three see-through panels floating over it:
 
