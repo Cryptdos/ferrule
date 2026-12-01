@@ -69,7 +69,7 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(heights.filter((h) => Math.abs(h - lay.rowH) < 1e-9).length).toBe(3);
   });
 
-  test("an id longer than two characters writes every id up its box; the view grows taller for it", () => {
+  test("an id longer than two characters is written up its box, the short ones across (v0.8 E15); the view grows taller for it", () => {
     const { p, pg } = sheet();
     const short = addPlant(p, "U1", "", ["11", "12", "14"], { pins: { "11": { id: "C" }, "12": { id: "NC" }, "14": { id: "NO" } } });
     const long = addPlant(p, "U2", "", ["11", "12", "14"], { pins: { "11": { id: "COM" }, "12": { id: "NC" }, "14": { id: "NO" } } });
@@ -79,7 +79,8 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect([a.idsAcross, b.idsAcross]).toEqual([true, false]);
     expect(b.h).toBeGreaterThan(a.h);
     const nc = texts(localGeometry(vb, "").prims).find((x) => x.text === "NC")!;
-    expect(!!nc.vertical).toBe(true);
+    const com = texts(localGeometry(vb, "").prims).find((x) => x.text === "COM")!;
+    expect([!!nc.vertical, !!com.vertical]).toEqual([false, true]);
     // Boxes stay 2 wide and 3 apart.
     expect(b.terms.map((t) => t.x)).toEqual([0, 3, 6]);
   });

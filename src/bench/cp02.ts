@@ -58,6 +58,7 @@ import {
   setFlip,
   setGroupSide,
   updateDistribution,
+  updateElement,
   updateProjectInfo,
   updateRevision,
   wire,
@@ -733,16 +734,19 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const l14 = rail(D.L, 6, 4, 30);
   const n14 = rail(D.N, 6, 6, 30);
   const ups = view(UPS, 10, 16);
+  // Mains in and its fault contact on the top, the output on the bottom: a view's groups face one side or
+  // two opposite sides (v0.8 E25).
   setGroupSide(p, page.id, ups.id, "OUT", "bottom");
-  setGroupSide(p, page.id, ups.id, "FAULT", "right");
   ups.pos[0] += 10 - xOf(ups, "1");
   w(tap(l14, xOf(ups, "1")), [ups, "1"]);
   w(tap(n14, xOf(ups, "3")), [ups, "3"]);
   const ul = add("rail", 6, 42, { params: { name: "UL", colour: "Bn", length: 136, bothEnds: true } });
   const un = add("rail", 6, 44, { params: { name: "UN", colour: "Bu", length: 136, bothEnds: true } });
+  // Its tag and description beside the output's wires, clear of them.
+  updateElement(p, page.id, ups.id, { labelAt: [11, 0] });
   w([ups, "2"], tap(ul, xOf(ups, "2")));
   w([ups, "4"], tap(un, xOf(ups, "4")));
-  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 8, 22, "UPS FAULT");
+  linkOut("ups-fault", [ups, "6"], xOf(ups, "6") + 6, 11, "UPS FAULT");
   // UPS fault's common on the controller's DI common, wired there.
   const fSock = add("isolator", 10, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(ul, 10), [fSock, "1"]);

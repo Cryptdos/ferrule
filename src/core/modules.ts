@@ -226,6 +226,23 @@ export interface ViewAt {
 }
 
 /** Every view of a plant item, first first: by sheet, column, height (as Renumber orders them). */
+/**
+ * Where each of a plant's or module's terminals is shown on one of its other
+ * views (v0.8 E24): the first other view showing it, by terminal. One piece
+ * of code for plant and modules: the greying in both Properties lists, the
+ * place beside a greyed box, *Go to*, and the refusal in setPlantViewTerminals.
+ */
+export function shownElsewhere(project: Project, view: Element): Map<string, ViewAt> {
+  const out = new Map<string, ViewAt>();
+  const plantId = String(view.params.plant ?? "");
+  if (!plantId) return out;
+  for (const v of viewsOf(project, plantId)) {
+    if (v.el.id === view.id) continue;
+    for (const t of String(v.el.params.show ?? "").split(",").filter(Boolean)) if (!out.has(t)) out.set(t, v);
+  }
+  return out;
+}
+
 export function viewsOf(project: Project, plantId: string): ViewAt[] {
   const out: ViewAt[] = [];
   for (const page of project.pages) {

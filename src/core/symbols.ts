@@ -3181,17 +3181,69 @@ export function markPrims(mark: string, cx: number, cy: number, letters = ""): P
       // An energy meter and a usage meter (v0.7 E10): the same box, kWh or m³ in it, so they read as a pair.
       return [rect(cx - 1.4, cy - 0.9, 2.8, 1.8), text(cx, cy + (DETAIL * CAP_HEIGHT) / 2, mark === "meter" ? "kWh" : "m³", DETAIL, "middle", "note")];
     case "valve":
-      // Two triangles point to point: the valve body.
-      return [line([cx - 1.3, cy - 0.7], [cx + 1.3, cy + 0.7], [cx + 1.3, cy - 0.7], [cx - 1.3, cy + 0.7], [cx - 1.3, cy - 0.7])];
+      // Two triangles point to point, the valve body, in a circle as the fan, pump and damper are (v0.8 E13).
+      return [circle(cx, cy, r), line([cx - 0.8, cy - 0.43], [cx + 0.8, cy + 0.43], [cx + 0.8, cy - 0.43], [cx - 0.8, cy + 0.43], [cx - 0.8, cy - 0.43])];
     case "damper":
       // A duct section with its blade across it.
       return [circle(cx, cy, r), line([cx - r * 0.9, cy + r * 0.45], [cx + r * 0.9, cy - r * 0.45])];
     case "power-supply":
       return [rect(cx - 1.1, cy - 1.1, 2.2, 2.2), line([cx - 1.1, cy + 1.1], [cx + 1.1, cy - 1.1]), text(cx - 0.55, cy - 0.15, "~", DETAIL, "middle", "note"), text(cx + 0.55, cy + 0.95, "=", DETAIL, "middle", "note")];
     case "battery":
-      return [line([cx - 1.2, cy - 0.3], [cx + 1.2, cy - 0.3]), line([cx - 0.6, cy + 0.4], [cx + 0.6, cy + 0.4]), line([cx, cy - 1.1], [cx, cy - 0.3]), line([cx, cy + 0.4], [cx, cy + 1.1])];
+      // Its two plates and their leads in a square the size of the power supply's (v0.8 E9).
+      return [rect(cx - 1.1, cy - 1.1, 2.2, 2.2), line([cx - 0.75, cy - 0.3], [cx + 0.75, cy - 0.3]), line([cx - 0.4, cy + 0.4], [cx + 0.4, cy + 0.4]), line([cx, cy - 1.1], [cx, cy - 0.3]), line([cx, cy + 0.4], [cx, cy + 1.1])];
     default:
       return [];
+  }
+}
+
+/**
+ * A mark's outline as a closed shape (v0.8 E8): the circle, the lozenge or the
+ * box it's drawn in. Every mark has one (the battery's square, v0.8 E9; the
+ * valve's circle, v0.8 E13), and it's what's backed in paper-white.
+ */
+export function markOutline(mark: string, cx: number, cy: number, letters = ""): Vec[] | null {
+  const r = MARK_R;
+  const round = (x0: number, x1: number): Vec[] => {
+    // A circle (x0 = x1) or a lozenge: two half circles joined by straight sides.
+    const n = 24;
+    const pts: Vec[] = [];
+    for (let i = 0; i <= n; i++) {
+      const a = -Math.PI / 2 + (Math.PI * i) / n;
+      pts.push([x1 + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI / 2 + (Math.PI * i) / n;
+      pts.push([x0 + r * Math.cos(a), cy + r * Math.sin(a)]);
+    }
+    return pts;
+  };
+  const box = (w: number, h: number): Vec[] => [
+    [cx - w / 2, cy - h / 2],
+    [cx + w / 2, cy - h / 2],
+    [cx + w / 2, cy + h / 2],
+    [cx - w / 2, cy + h / 2],
+  ];
+  switch (mark) {
+    case "other": {
+      if (!letters) return null;
+      const w = markWidth(mark, letters);
+      return w <= 2 * r ? round(cx, cx) : round(cx - w / 2 + r, cx + w / 2 - r);
+    }
+    case "delta-p":
+      return markOutline("other", cx, cy, "ΔP");
+    case "fan":
+    case "pump":
+    case "damper":
+    case "valve":
+      return round(cx, cx);
+    case "meter":
+    case "usage-meter":
+      return box(2.8, 1.8);
+    case "power-supply":
+    case "battery":
+      return box(2.2, 2.2);
+    default:
+      return null;
   }
 }
 
@@ -3335,6 +3387,9 @@ export function poleMates(el: Element, terminal: string, project?: Project): str
 export type ViewSide = "top" | "bottom" | "left" | "right";
 const SIDES: ViewSide[] = ["top", "bottom", "left", "right"];
 
+/** The side opposite: a view's groups face its own side or this one (v0.8 E25). */
+export const OPPOSITE_SIDE: Record<ViewSide, ViewSide> = { top: "bottom", bottom: "top", left: "right", right: "left" };
+
 /** A view's side for its terminals (`params.side`; default plant top, module bottom) and any group's own (`params.sides`, JSON). */
 export function viewSides(el: Element): { view: ViewSide; groups: Record<string, ViewSide> } {
   const module = !!str(el, "pmod", "");
@@ -3343,7 +3398,8 @@ export function viewSides(el: Element): { view: ViewSide; groups: Record<string,
   let groups: Record<string, ViewSide> = {};
   try {
     const raw = JSON.parse(str(el, "sides", "{}")) as Record<string, string>;
-    groups = Object.fromEntries(Object.entries(raw).filter(([, s]) => SIDES.includes(s as ViewSide))) as Record<string, ViewSide>;
+    // Only the view's own side or the one opposite (v0.8 E25); a side that meets it is read as the view's.
+    groups = Object.fromEntries(Object.entries(raw).filter(([, s]) => s === OPPOSITE_SIDE[view])) as Record<string, ViewSide>;
   } catch {
     /* none */
   }
@@ -3456,8 +3512,8 @@ export function viewLayout(el: Element) {
   // number is in a square box at the edge, written across at 1.8 mm, and the id in a box behind
   // it at 2.5 mm; with *Hide terminal numbers*, the id's box alone. With no id, the number stands
   // in for it: one box, at 2.5 mm. Where every id on the view is one or two characters, ids are
-  // written across in square boxes; with any longer, every id is written up its box, as tall as
-  // the longest needs. Every terminal's boxes together are the same height, so the rows stay even.
+  // written across in square boxes; with any longer, the boxes are as tall as the longest needs, and
+  // each id is written across if it's one or two characters, up its box if longer (v0.8 E15). Every terminal's boxes together are the same height, so the rows stay even.
   const ids = shown.map(pinId).filter(Boolean);
   const anyId = ids.length > 0;
   const idsAcross = ids.every((i) => [...i].length <= 2);
@@ -3775,7 +3831,9 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // Text in a box: across, centred; or up it.
   const across = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => text(cx, cy + (size * CAP_HEIGHT) / 2, s, size, "middle", role);
   const up = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => ({ t: "text", at: [cx + size * CAP_HEIGHT * 0.5, cy], text: s, size, anchor: "middle", role, vertical: true });
-  const named = (cx: number, cy: number, s: string, role: TextRole, horizontal: boolean) => (horizontal || idsAcross ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
+  // If it fits across, it goes across (v0.8 E15): the choice is each id's, one or two characters across its
+  // box and three or more up it; the boxes stay as tall as the longest needs.
+  const named = (cx: number, cy: number, s: string, role: TextRole, horizontal: boolean) => (horizontal || idsAcross || [...s].length <= 2 ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
   for (const tm of lay.terms) {
     const a = tm.x;
     const id = tm.pinId;
@@ -3834,10 +3892,12 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     const mk = str(el, "pmark", "");
     const letters = str(el, "pmarkt", "");
     const mp = markPrims(mk, lay.mark.at[0], lay.mark.at[1], letters);
-    const box = primsBounds(mp);
-    if (box) {
-      prims.push({ ...rect(box.x, box.y, box.w, box.h), bg: true } as Prim, ...mp);
-      markOut = box.h / 2;
+    // Backed by a filled copy of its own outline (v0.8 E8): nothing white outside it, no line inside it.
+    const outline = markOutline(mk, lay.mark.at[0], lay.mark.at[1], letters);
+    if (outline && mp.length) {
+      prims.push({ t: "poly", pts: outline, fill: false, bg: true }, ...mp);
+      const ys = outline.map((q) => q[1]);
+      markOut = (Math.max(...ys) - Math.min(...ys)) / 2;
     }
   }
   // A module: its heading under its top band, and each point's job along its first wire.
