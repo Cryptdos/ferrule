@@ -121,7 +121,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A view with groups on the top and bottom, and one with left and right: the breaks on the free edges.
 
-- [ ] **E26. A lamp's colour label sits nearer the lamp.** *Tweak. PT-8. Raised 1 Dec 2026, decisive. Build 0.7.19.*
+- [x] **E26. A lamp's colour label sits nearer the lamp.** *Built: PR 202.* *Tweak. PT-8. Raised 1 Dec 2026, decisive. Build 0.7.19.*
 
   **What's wrong.** *Your remark:* the indicator lamp's colour label needs to be moved in towards the lamp by about half a unit. See `qa_pics\Screenshot 2026-12-01 incoming-colours.png` (*Ye*, beside P1-29).
 
@@ -131,7 +131,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A lamp on CP-01, on the sheet and in print.
 
-- [ ] **E27. A fused terminal's fuse is the size of a switched fuse's.** *Tweak. PT (terminal), v0.7 E18. From point 39. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E27. A fused terminal's fuse is the size of a switched fuse's.** *Built: PR 202.* *Tweak. PT (terminal), v0.7 E18. From point 39. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* the fused terminal draws too large and doesn't sit with the other two: a large fuse beside a small switched fuse. See `qa_pics\Screenshot 2026-12-01 fused-terminals.png` and `mockups\fused-terminals.png`, B, which was taken.
 
@@ -243,7 +243,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The two screenshots' sheets with no labels: each end found from its partner's bracket by reading, with nothing clicked; two ends in one column. Then a pair given a long label.
 
-- [ ] **E36. A block's or rail's name: the number, then the conductor's name small in brackets.** *Tweak. DR-52. From point 114. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E36. A block's or rail's name: the number, then the conductor's name small in brackets.** *Built: PR 202.* *Tweak. DR-52. From point 114. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* readability on a distribution block is bad. A block on a supply prints its tag, then the conductor's name and its number, all at 2.5 mm: `W1-9 L 1`, `W1-9A N 2` (DR-52). Three things at one size, with only spaces between, don't read as three things. See `qa_pics\Screenshot 2026-12-01 block-name.png`.
 

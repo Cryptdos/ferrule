@@ -1233,7 +1233,8 @@ const SYMBOLS: SymbolDef[] = [
         line([-d, d], [d, -d]),
         term(0.45, -2.2, "+V"),
         term(0.45, 2.9, "-V"),
-        ...(colour ? [text(1.8, 0.45, colour, DETAIL, "start", "note")] : []),
+        // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle and of +V and -V.
+        ...(colour ? [text(LAMP_COLOUR_X, 0.45, colour, DETAIL, "start", "note")] : []),
       ];
       const terminals = vterms("+V", "-V");
       if (test) {
@@ -1295,8 +1296,9 @@ const SYMBOLS: SymbolDef[] = [
       const top = fn === "plain" || fn === "earth" ? -half : -half - 3;
       const y0 = -half; // where the terminal itself starts
       if (fn === "fuse") {
-        // IEC fuse: a rectangle with the conductor through it, 1 wide and 2.3 tall.
-        prims.push(line([0, top], [0, y0]), line([-0.5, y0 - 2.6], [0.5, y0 - 2.6], [0.5, y0 - 0.3], [-0.5, y0 - 0.3], [-0.5, y0 - 2.6]));
+        // IEC fuse: a rectangle with the conductor through it, the size of a switched fuse's on its
+        // blade (v0.8 E27): 0.66 wide and 1.5 long, in the middle of its lead.
+        prims.push(line([0, top], [0, y0]), line([-0.33, y0 - 2.2], [0.33, y0 - 2.2], [0.33, y0 - 0.7], [-0.33, y0 - 0.7], [-0.33, y0 - 2.2]));
       } else if (fn === "disconnect" || fn === "fuse-disconnect") {
         // Knife link drawn open, hinged at the bottom; a switched fuse carries the fuse on the blade.
         const pivot: Vec = [0, y0 - 0.375];
@@ -2438,6 +2440,9 @@ const SYMBOLS: SymbolDef[] = [
   },
 ];
 
+/** Where a lamp's colour starts, from its centre (v0.8 E26: nearer than the 1.8 it was). */
+export const LAMP_COLOUR_X = 1.5;
+
 /** Distribution blocks and power rails: whole-unit taps, a name, a distribution. */
 function barParams(): ParamDef[] {
   return [
@@ -2459,14 +2464,31 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   // Each end's name can be dragged to its own place (v0.7 E13); the tag stays where it was.
   const [lx, ly] = el.namesAt?.left ?? [0, 0];
   const [rx, ry] = el.namesAt?.right ?? [0, 0];
+  // On a supply (v0.8 E36): its number at 2.5 mm, then its conductor's name small in brackets, `1 (L)`;
+  // a local one's name as it is. Each run's width, for the tag before it and the right end's order.
+  const parts: { s: string; size: number }[] = t?.barName ? [...(t.barName.number ? [{ s: t.barName.number, size: TAG }] : []), { s: `(${t.barName.conductor})`, size: DETAIL }] : name ? [{ s: name, size: TAG }] : [];
+  const GAP = 0.45;
+  const widths = parts.map((q) => textWidth(q.s, q.size));
+  const nameW = widths.reduce((a, b) => a + b, 0) + GAP * Math.max(0, parts.length - 1);
+  const endTexts = (end: "left" | "right"): Prim[] => {
+    const out: Prim[] = [];
+    // Laid out left to right from where the name starts: before the left end, after the right one.
+    let x = end === "left" ? -0.8 + lx - nameW : len + 0.8 + rx;
+    const y = 0.45 + (end === "left" ? ly : ry);
+    parts.forEach((q, i) => {
+      out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end } as Prim);
+      x += widths[i]! + GAP;
+    });
+    return out;
+  };
   return {
     prims: [
       heavy(weight, [0, 0], [len, 0]),
       // The name at the left end and the tag just before it, on the bar's line, clear
       // of the wires tapping it and of bars stacked above and below.
-      ...(name ? [{ ...text(-0.8 + lx, 0.45 + ly, name, TAG, "end", "note"), endName: "left" } as Prim] : []),
-      ...(name && el.params.bothEnds === true ? [{ ...text(len + 0.8 + rx, 0.45 + ry, name, TAG, "start", "note"), endName: "right" } as Prim] : []),
-      ...(tagged ? [text(name ? -1.6 - textWidth(name, TAG) : -0.8, 0.45, "{tag}", TAG, "end", "tag")] : []),
+      ...endTexts("left"),
+      ...(parts.length && el.params.bothEnds === true ? endTexts("right") : []),
+      ...(tagged ? [text(parts.length ? -1.6 - nameW : -0.8, 0.45, "{tag}", TAG, "end", "tag")] : []),
       ...(label ? [text(len / 2, 2.2, "{label}", TAG, "middle", "label")] : []),
     ],
     terminals: railTerminals(el),
@@ -3058,6 +3080,8 @@ export interface GeometryText {
   wireLabel?: { number?: string; colour?: string; size?: string; cable?: string };
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
+  /** On a supply (v0.8 E36): a block's or rail's number and its conductor's name, printed `1 (L)`. */
+  barName?: { number: string; conductor: string };
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */
   names?: Partial<Record<ConductorRole, string>>;
   /** A power rail's supply's voltage band, which sets how heavy it's drawn (v0.5 A23). */
@@ -3295,13 +3319,16 @@ export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => p.block !== fal
 
 /** A rail's or block's names at its ends on the sheet (v0.7 E13): the box round each, to drag it by. */
 export function endNameRects(el: Element, g: Geometry): { end: "left" | "right"; r: Rect }[] {
-  const out: { end: "left" | "right"; r: Rect }[] = [];
+  // An end's name may be more than one text (a number and its conductor, v0.8 E36): one box round them.
+  const byEnd = new Map<"left" | "right", Rect>();
   for (const p of g.prims) {
     if (p.t !== "text" || !p.endName || !p.text) continue;
     const b = textBounds(p);
-    out.push({ end: p.endName, r: { x: b.x + el.pos[0], y: b.y + el.pos[1], w: b.w, h: b.h } });
+    const r = { x: b.x + el.pos[0], y: b.y + el.pos[1], w: b.w, h: b.h };
+    const was = byEnd.get(p.endName);
+    byEnd.set(p.endName, was ? unionRect(was, r) : r);
   }
-  return out;
+  return [...byEnd].map(([end, r]) => ({ end, r }));
 }
 
 /** An element's label block on the sheet: the box round its tags, labels and ratings, or null if it has none. */

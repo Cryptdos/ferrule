@@ -101,7 +101,7 @@ describe("v0.7 step 1", () => {
     expect(rects()).toEqual(before);
   });
 
-  test("E18: a fused, disconnect or switched fuse terminal's upper connection is 3 units above it, the fuse 1 by 2.3", () => {
+  test("E18: a fused, disconnect or switched fuse terminal's upper connection is 3 units above it, the fuse 0.66 by 1.5 (v0.8 E27)", () => {
     const { p, pg } = project();
     for (const fn of ["fuse", "disconnect", "fuse-disconnect"]) {
       const t = addElement(p, pg, "terminal", [20, 40]);
@@ -115,8 +115,9 @@ describe("v0.7 step 1", () => {
     const pts = box.t === "line" ? box.pts : [];
     const xs = pts.map((q) => q[0]);
     const ys = pts.map((q) => q[1]);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(1);
-    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(2.3);
+    // 0.66 by 1.5 since v0.8 E27, the size of a switched fuse's.
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.66);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(1.5);
   });
 });
 
