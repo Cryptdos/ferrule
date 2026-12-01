@@ -142,7 +142,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A strip with a knife, a fused and a switched-fuse terminal side by side.
 
-- [ ] **E28. Current on a return runs towards the supply.** *Bug. SM-5. From point 104. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E28. Current on a return runs towards the supply.** *Built: PR 196.* *Bug. SM-5. From point 104. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* with power through a meter, the current on the neutral is in the wrong direction. See `qa_pics\Recording 2026-12-01 neutral-direction.gif`: two lamps off an incoming L and N, the second through a meter's *Through* points. Measured from the recording: every wire's dashes run the right way but one, the neutral from the meter's N terminal up to the junction (1-26), which runs down into the meter when it should run up, out of it and on to N.
 
@@ -165,7 +165,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The recording's circuit drawn afresh: brown and blue with nothing set by hand.
 
-- [ ] **E30. Align lines parts up by their terminals.** *Fix. WN-27. From point 109. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E30. Align lines parts up by their terminals.** *Built: PR 196.* *Fix. WN-27. From point 109. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* align with contacts and a coil doesn't align the terminals. Align lines up each part's body (`align.ts`), and a body isn't centred on its terminals: a coil's is 1.6 units either side of its lead, a contact's is its lead and the blade to the left of it. So *Align centre* leaves a contact's 13 and 14 one unit to the right of the coil's A1 and A2, and *Align right* two; only *Align left* happens to land them in line. Wires between them then need a jog. See `qa_pics\Screenshot 2026-12-01 align-terminals.png`.
 
@@ -256,7 +256,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The screenshot's two blocks; a rail; a block with *Name at both ends*; a local rail.
 
-- [ ] **E37. A label dragged with Ctrl stays where it's dropped.** *Bug. DR-16, DR-52. From point 115. Build 0.7.19. Raised 1 Dec 2026, decisive.*
+- [x] **E37. A label dragged with Ctrl stays where it's dropped.** *Built: PR 196.* *Bug. DR-16, DR-52. From point 115. Build 0.7.19. Raised 1 Dec 2026, decisive.*
 
   **What's wrong.** *Your remark:* even holding Ctrl, a label moves freely but the result still snaps. A part's label block is dragged in half-unit steps, or anywhere with `Ctrl` held (DR-16). The drag does follow the pointer freely (`Canvas.svelte`), but when it's dropped the place is rounded to the half unit as it's stored (`updateElement` in `ops.ts`), so the label jumps to the nearest step on release. A block's or rail's name (DR-52) is rounded the same way.
 
@@ -539,7 +539,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 ## Design
 
-- [ ] **E10. Fill down passes over a master.** *Fix. DE-59 onwards. From point 61. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E10. Fill down passes over a master.** *Built: PR 196.* *Fix. DE-59 onwards. From point 61. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** *Your remark:* filling unit ids down a network gives an error when every row is picked and the first is a *master*: "Type the first one's, then fill down". It only works once the master is unpicked, which isn't transparent. See `qa_pics\Screenshot 2026-11-30 205120.jpg`.
 
@@ -548,7 +548,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **For whoever builds it.** `fillDown` (`src/core/addresses.ts`) takes the first picked row's value. Leave out the rows the address table already leaves out (`m.host && masterHasNone`, as `asked` is worked out) before taking `rows[0]`.
 
-- [ ] **E14. A library device keeps pictures only, made small.** *Tweak. LA-35. From point 66. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E14. A library device keeps pictures only, made small.** *Built: PR 196.* *Tweak. LA-35. From point 66. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** A device in the shared library holds datasheets (PDF) and pictures, added with *Add files…* (LA-35). Weighed up: nothing in Ferrule reads, checks or exports a datasheet, the handover pack leaves them out (E6), and the maker's site always has the current one. A picture does earn its place: it's optional, and it tells at a glance what a part is, and two parts with like names apart. Today either is kept as uploaded, up to 25 MB, in the library's folder for the device.
 
@@ -562,7 +562,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 ## Interface
 
-- [ ] **E11. Help goes, for now.** *Tweak. WN-1, WN-18, WN-25, CK-65. From point 62. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E11. Help goes, for now.** *Built: PR 196.* *Tweak. WN-1, WN-18, WN-25, CK-65. From point 62. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** *Your remark:* the Help window can be tiled, when it should just act like a pop-up. It's also greatly out of date (it still describes the old way of placing, the old R and Flip rules, and docking). Remove it for now, and consider improving it before re-implementing it.
 
