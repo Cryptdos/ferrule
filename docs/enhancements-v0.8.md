@@ -202,7 +202,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant with eight wired terminals: 7 and 8 dragged to the top and typed over as 1 and 2; the views and wires unchanged but for the numbers. The example above, on fourteen terminals. A module with a port among its terminals, cleared and auto numbered. A list left with a dash, and Check.
 
-- [ ] **E32. A refused edit puts its field back.** *Bug. DE-18. From point 110. Build 0.7.19. Raised 1 Dec 2026, decisive.*
+- [x] **E32. A refused edit puts its field back.** *Built: PR 199.* *Bug. DE-18. From point 110. Build 0.7.19. Raised 1 Dec 2026, decisive.*
 
   **What's wrong.** *Your remark:* typing 1 over a terminal's 7 says *There's already a terminal 1*; it doesn't update the terminals and doesn't save the change. See `qa_pics\Screenshot 2026-12-01 terminal-refused.png`: the list reads 1, 8, 1, 2, 3, 4, 5, 6. The refusal is 0.7.19 doing as written (E31 changes it to a swap). The fault is what's left on screen: the terminal is still 7 in the project, and the field goes on showing the 1 that was typed, so the window shows two terminals numbered 1 and a number nothing has. A refused edit leaves the project as it was (`apply` in `editor.svelte.ts`), so nothing tells the field to redraw.
 
