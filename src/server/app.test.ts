@@ -127,6 +127,21 @@ describe("examples", () => {
     expect(p.pages).toHaveLength(36);
     expect((await a.request("/api/examples/nope", { method: "POST" })).status).toBe(404);
   });
+
+  test("every example is on the list and adds under its name (v0.8 E17); a second time is refused", async () => {
+    const { buildDb01 } = await import("../bench/db01");
+    const { buildCp02 } = await import("../bench/cp02");
+    const a = createApp({ storage: new Storage(dir), examples: { "db-01": async () => buildDb01(null).project, "cp-02": async () => buildCp02(null).project } });
+    expect(await (await a.request("/api/examples")).json()).toEqual(["db-01", "cp-02"]);
+    for (const [name, sheets] of [["db-01", 14], ["cp-02", 33]] as const) {
+      const res = await a.request(`/api/examples/${name}`, { method: "POST" });
+      expect(res.status).toBe(201);
+      const { id } = await res.json();
+      const p = await (await a.request(`/api/projects/${id}`)).json();
+      expect(p.pages).toHaveLength(sheets);
+      expect((await a.request(`/api/examples/${name}`, { method: "POST" })).status).toBe(409);
+    }
+  });
 });
 
 describe("project files anywhere", () => {

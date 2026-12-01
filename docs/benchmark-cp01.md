@@ -1,6 +1,6 @@
 # Example: CP-01 AHU control panel
 
-The example for v0.7.0 (`src/bench/cp01.ts`, written to a file by `scripts/build-cp01.ts`, and added from the project picker). Each new version v0.x.0 has a new example, redrawn from a drawing the user gives; this one replaces LSP-01.
+The example for v0.7.0 (`src/bench/cp01.ts`, written to a file by `scripts/build-cp01.ts`, and added from the project picker). Each new version v0.x.0 has a new example, redrawn from a drawing the user gives, which joins the others on the project list (v0.8 E17: CP-01, DB-01 and CP-02 are there now); this one replaced LSP-01.
 
 It's a 36-sheet control panel for an air handling unit, with a BMS controller, redrawn from a real set. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts and drawing numbers are all invented or left out. The original isn't stored in the repo.
 

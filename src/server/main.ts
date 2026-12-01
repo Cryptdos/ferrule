@@ -24,6 +24,8 @@ import { McpServer, serveStdio } from "./mcp";
 import { loadServerAvoid } from "./avoid";
 import { slugify } from "./storage";
 import { buildCp01 } from "../bench/cp01";
+import { buildCp02 } from "../bench/cp02";
+import { buildDb01 } from "../bench/db01";
 import { VERSION } from "../core/version";
 
 export { VERSION };
@@ -165,7 +167,12 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     },
     VERSION,
   );
-  const examples = { "cp-01": async () => buildCp01(await loadServerAvoid()).project };
+  // Every example on the project list (v0.8 E17), in the order the line gives them; a new version's joins them.
+  const examples = {
+    "cp-01": async () => buildCp01(await loadServerAvoid()).project,
+    "db-01": async () => buildDb01(await loadServerAvoid()).project,
+    "cp-02": async () => buildCp02(await loadServerAvoid()).project,
+  };
   // How Claude Desktop would start this Ferrule: the exe, or bun with this script.
   const command = opts.compiled
     ? { command: process.execPath, args: ["--mcp"] }

@@ -1,6 +1,6 @@
 # Fixture: CP-02 plant room control panel
 
-A fixture beside CP-01, DB-01 and BMS-01 (`src/bench/cp02.ts`, written to a file by `scripts/build-cp02.ts`, checked by `src/bench/cp02.test.ts`). It isn't on the project picker: CP-01 stays the example.
+A fixture beside CP-01, DB-01 and BMS-01 (`src/bench/cp02.ts`, written to a file by `scripts/build-cp02.ts`, checked by `src/bench/cp02.test.ts`). An example on the project list since v0.8 E17, beside CP-01 and DB-01.
 
 A 33-sheet BMS control panel (the original's 31, a module drawn over two sheets and a detail), redrawn from a real as-built set at the end of v0.7. **Nothing from the original is kept but its structure:** the building, client, people, firms, makers, parts, product names and drawing numbers are all invented or left out, and the plant is renamed generically. The original isn't stored in the repo.
 
