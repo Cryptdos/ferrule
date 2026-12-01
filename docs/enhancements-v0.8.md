@@ -572,7 +572,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **For whoever builds it.** `HelpDialog.svelte`, its `"help"` dialog name and button in `EditorView.svelte`, and the `help` window store.
 
-- [ ] **E17. All the example projects on the project list.** *Tweak. ST-10. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E17. All the example projects on the project list.** *Built: PR 204.* *Tweak. ST-10. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* the project list offers only the CP-01 example. DB-01 and CP-02, drawn in v0.7's step 8, are only in the repo's scripts, so with each build there's no easy way to open them for smoke testing, QA and trying features.
 
