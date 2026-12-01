@@ -69,6 +69,8 @@ export class Editor {
   designFolded: string[] = $state([]);
   /** The plant or module the Terminals window shows (A67). */
   terminalsOf: string | null = $state(null);
+  /** Edits refused so far (v0.8 E32): a field whose change is refused goes back (`refused.ts`). Not state: nothing draws from it. */
+  refusals = 0;
   /** Open the Terminals window on a plant item or module (A67). */
   openTerminals(id: string): void {
     this.terminalsOf = id;
@@ -228,6 +230,7 @@ export class Editor {
     } catch (e) {
       // Refused or failed: the copy is dropped and the project is as it was.
       if (e instanceof OpError) {
+        this.refusals++;
         this.flash(e.message);
         return false;
       }
