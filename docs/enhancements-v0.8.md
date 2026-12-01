@@ -178,7 +178,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Three contacts and a coil, as in the screenshot, each of the six ways; a three-pole contactor with its coil. **A plant view among them is the one to check:** with terminals on one edge it lines up by that edge's terminals and not its outline, and whether that suits is judged in the build.
 
-- [ ] **E31. A terminal given a number that's in use swaps with it; *Clear all numbers* and *Auto number*.** *Fix. DE-18, DE-19. From point 108. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E31. A terminal given a number that's in use swaps with it; *Clear all numbers* and *Auto number*.** *Built: PR 198.* *Fix. DE-18, DE-19. From point 108. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* two terminals added to a plant came in as 7 and 8. Dragged to the top of the list they stayed 7 and 8, which was fine; but typing 1 over the 7 was refused, because 1 already exists. The Terminals window refuses any number another terminal has (*There's already a terminal 1*, `updatePin` in `ops.ts`), so putting a list into order means parking each number on a spare one first.
 
