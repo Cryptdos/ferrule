@@ -453,6 +453,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8 round one, step 3a (2026-12-01) | E31: a number typed that another terminal has swaps with it (renamePin both ways through a parked key); *Clear all numbers* and *Auto number* (`clearTerminalNumbers`, `autoNumberTerminals`); a terminal can have no number, kept under `~#n`, printed as nothing, a dash in the list and Check (CK-76, an error); a port never holds a number (`unnumberPorts` on every plant change). File format 31 |
 | v0.8 round one, step 3b (2026-12-01) | E32: a refused edit puts its field back, everywhere: one capture-phase listener (`refused.ts`) notes a field's value on entry and restores it when `apply` refuses the change |
 | v0.8 round one, step 4a (2026-12-01) | E16: wire colours stop at the panel: a field leg is left out of the colour graph, taking none and passing none on, a colour set on it by hand kept. E29: an Incoming supply's arrow gives its conductor's colour as a rail does, and the leg on it is the one field leg that's coloured |
+| v0.8 round one, step 4b (2026-12-01) | E35: a link end's block: a label at 1.8 mm under the bracket; with no label, its own place (2.5 mm) over the bracket; every line centred, for link ends only. E33: a short wire's label on a vertical link end reads bottom-up alongside its left side |
 
 ## 16. Open questions
 

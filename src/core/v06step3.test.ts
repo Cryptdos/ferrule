@@ -286,13 +286,15 @@ describe("v0.6 step 3: E13, a link end's place over its label, one block", () =>
     const after = labelBlockRect(a, g)!;
     expect([after.x - before.x, after.y - before.y]).toEqual([3, -2]);
     const ref = g.prims.find((q) => q.t === "text" && q.role === "xref") as Extract<Prim, { t: "text" }>;
-    expect(ref.at[0]).toBe(4);
+    const was = localGeometry({ ...a, labelAt: undefined }, texts).prims.find((q) => q.t === "text" && q.role === "xref") as Extract<Prim, { t: "text" }>;
+    expect(ref.at[0] - was.at[0]).toBe(3);
     // An unlinked end has no place: its label alone, on the wire's line on a horizontal end.
     a.rot = 270;
     a.labelAt = undefined;
     const lone = localGeometry(a, { tag: "", label: "FAN RUN", xref: "" });
     const lab = lone.prims.find((q) => q.t === "text" && q.role === "label") as Extract<Prim, { t: "text" }>;
-    expect(lab.at[1]).toBeCloseTo((textUnits("tag") * CAP_HEIGHT) / 2, 9);
+    // At 1.8 mm since v0.8 E35.
+    expect(lab.at[1]).toBeCloseTo((textUnits("detail") * CAP_HEIGHT) / 2, 9);
   });
 });
 

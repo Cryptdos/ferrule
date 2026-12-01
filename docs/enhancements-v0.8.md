@@ -213,7 +213,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Letters typed into a terminal's *Number*: the message, and the field back to its number.
 
-- [ ] **E33. A vertical link end prints its wire's label alongside itself.** *Fix. DR-45. From point 111. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E33. A vertical link end prints its wire's label alongside itself.** *Built: PR 201.* *Fix. DR-45. From point 111. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* a wire after a link arrow that's too short draws its number in a very bad place; it basically always conflicts with other symbols. Lengthening the wire and dragging the label along it works, but by hand. A wire that ends in a link end and is too short for its label prints none, and the link end prints it (DR-45): on a vertical end, to its left, reading left to right. The text is about four units long and link ends usually sit in a row three units apart, so it lands on the end beside it. See `qa_pics\Screenshot 2026-12-01 link-label.png`.
 
@@ -226,7 +226,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The screenshot's two ends side by side, each with a short wire; an end pointing up and one pointing down; the same on a printed sheet.
 
-- [ ] **E35. A link end with no label prints its own place, and a label prints smaller.** *Fix. DR-44, DR-41. From point 113. Build 0.7.19. Ruled 1 Dec 2026.*
+- [x] **E35. A link end with no label prints its own place, and a label prints smaller.** *Built: PR 201.* *Fix. DR-44, DR-41. From point 113. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* link ends show their partner's tag but not their own. It's a big confusion: without jumping and the highlight, you can't tell what links to what. A link end prints its partner's place in brackets, `(1-22A)` (DR-44), and nothing says where it is itself. Link ends stopped having tags and went to labels only: a link end has a typed label, and a destination shows its source's (DR-41), so a labelled pair can be matched by reading. One with no label has only the bracket: on the partner's sheet it reads `(2-7)`, and no end on this sheet is marked 2-7 to find.
 

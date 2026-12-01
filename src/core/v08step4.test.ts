@@ -1,9 +1,13 @@
 /** v0.8 round one, step 4: wires, link ends and names on the sheet (design-v0.8.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addPlant, addSupply, connect, placePlantView, setBoundary, setWireColour, updateDistribution, updateElement } from "./ops";
+import { addElement, addPage, addPlant, addSupply, connect, pairLinkEnds, placePlantView, setBoundary, setWireColour, updateDistribution, updateElement } from "./ops";
 import { controlBusbars } from "./testing";
 import { isFieldWire } from "./wires";
+import { localGeometry, textBounds } from "./symbols";
+import { elementTexts } from "./tags";
+import { linkPlace } from "./xref";
+import { textUnits } from "./geometry";
 
 /** An incoming 230 V supply, L brown and N blue, feeding a lamp straight from its arrows. */
 function incoming(colours = true) {
@@ -87,5 +91,88 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
     connect(p, pg, [k.id, "A2"], [x.id, "1"]);
     const panel = p.pages[0]!.segments.find((s) => s.id !== field.id)!;
     expect(panel.colour).toBeUndefined();
+  });
+});
+
+describe("v0.8 E35: a link end with no label prints its own place; a label prints smaller", () => {
+  const texts = (g: ReturnType<typeof localGeometry>) => g.prims.flatMap((x) => (x.t === "text" && x.text ? [x] : []));
+  test("unlabelled ends: each its own place at 2.5 mm over its partner's in brackets at 1.8 mm, centred", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const pg2 = addPage(p, "Two").id;
+    const a = addElement(p, pg, "link", [20, 20]);
+    const b = addElement(p, pg2, "link", [40, 30]);
+    pairLinkEnds(p, a.id, b.id);
+    const ta = elementTexts(a, p);
+    const tb = elementTexts(b, p);
+    expect([ta.own, ta.xref]).toEqual([linkPlace(p.pages[0]!, a), `(${linkPlace(p.pages[1]!, b)})`]);
+    const ga = texts(localGeometry(a, ta));
+    expect(ga.map((x) => [x.text === "{xref}" ? ta.xref : x.text, x.size, x.anchor])).toEqual([
+      [ta.own, textUnits("tag"), "middle"],
+      [ta.xref, textUnits("detail"), "middle"],
+    ]);
+    expect(ga[0]!.at[0]).toBe(ga[1]!.at[0]);
+    expect(ga[0]!.at[1]).toBeLessThan(ga[1]!.at[1]);
+    // Its partner reads the other way round: its own place over this one's.
+    expect([tb.own, tb.xref]).toEqual([linkPlace(p.pages[1]!, b), `(${ta.own})`]);
+    // Two ends in one column: told apart by a letter.
+    const c = addElement(p, pg, "link", [20, 40]);
+    expect(elementTexts(c, p).own).not.toBe(ta.own);
+  });
+
+  test("a label prints at 1.8 mm under the bracket, both centred, its wrapped lines too; no own place", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const a = addElement(p, pg, "link", [20, 20], { label: "TO EPS CONTACTOR" });
+    a.params.labelWidth = 6;
+    for (const rot of [0, 90, 180, 270] as const) {
+      a.rot = rot;
+      const g = texts(localGeometry(a, { tag: "", label: a.label, xref: "(2-26)", own: "1-11" }));
+      expect(g.some((x) => x.text === "1-11")).toBe(false);
+      const labels = g.filter((x) => x.role === "label");
+      expect(labels.length).toBeGreaterThan(1);
+      expect(labels.every((x) => x.size === textUnits("detail") && x.anchor === "middle")).toBe(true);
+      const xs = new Set(g.map((x) => x.at[0]));
+      expect(xs.size).toBe(1);
+    }
+  });
+
+  test("an end not linked yet, with no label: its own place, no bracket", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const a = addElement(p, pg, "link", [20, 20]);
+    const t = elementTexts(a, p);
+    const g = texts(localGeometry(a, t));
+    expect(g.map((x) => x.text)).toEqual([t.own!]);
+  });
+});
+
+describe("v0.8 E33: a vertical link end prints its wire's label alongside itself", () => {
+  test("reading bottom-up against its left side, under a unit wide, from the wire's end away from it", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const a = addElement(p, pg, "link", [20, 20]);
+    const wireLabel = { number: "12-34", colour: "Bn" };
+    for (const rot of [0, 180] as const) {
+      a.rot = rot;
+      const g = localGeometry(a, { tag: "", wireLabel });
+      const wl = g.prims.flatMap((x) => (x.t === "text" && (x.text === "12-34" || x.text === "Bn") ? [x] : []));
+      expect(wl.every((x) => x.vertical)).toBe(true);
+      const boxes = wl.map((x) => textBounds(x));
+      const left = Math.min(...boxes.map((b) => b.x));
+      const right = Math.max(...boxes.map((b) => b.x + b.w));
+      expect(right).toBeLessThanOrEqual(-0.6);
+      // About a unit: the height of a 2.5 mm number on its side.
+      expect(right - left).toBeLessThan(1.05);
+      const top = Math.min(...boxes.map((b) => b.y));
+      const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+      // From level with the wire's end (0) and away from the wire, past the far tip.
+      if (rot === 0) expect([Math.round(top * 100) / 100 >= -0.01, bottom > 1.8]).toEqual([true, true]);
+      else expect([bottom <= 0.01, top < -1.8]).toEqual([true, true]);
+    }
+    // A horizontal end: above it, reading left to right, as before.
+    a.rot = 270;
+    const h = localGeometry(a, { tag: "", wireLabel }).prims.find((x) => x.t === "text" && x.text === "12-34");
+    expect(h && h.t === "text" && !h.vertical && h.at[1] < 0).toBe(true);
   });
 });
