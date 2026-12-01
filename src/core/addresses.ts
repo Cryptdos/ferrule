@@ -160,7 +160,9 @@ export function nextValue(v: string): string {
 export function fillDown(project: Project, netId: string, plantIds: string[], key: string): void {
   const net = project.networks?.find((n) => n.id === netId);
   if (!net) throw new OpError("No such network");
-  const rows = networkMembers(project, net).filter((m) => plantIds.includes(m.item.id));
+  // A row that takes no address (a Modbus RTU bus's master) is passed over (v0.8 E10).
+  const pf = protocolFields(net.protocol);
+  const rows = networkMembers(project, net).filter((m) => plantIds.includes(m.item.id) && !(m.host && pf.masterHasNone));
   const first = rows[0] ? addressOf(rows[0].item, netId)[key] : undefined;
   if (!first) throw new OpError("Type the first one's, then fill down");
   let v = first;

@@ -23,7 +23,6 @@ export const ICONS = {
   select: '<path d="M6 3l12 9-5.5 1L10 19z"/>',
   wire: '<path d="M4 18h5V7h11"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="7" r="1.6"/>',
   table: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 14.5h18M9 5v14"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.8"/><path d="M12 17v.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   collapse: '<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>',
   expand: '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>',

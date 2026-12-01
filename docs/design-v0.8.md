@@ -99,6 +99,9 @@ Point 45 in the user's `review.md` (DB-01 and CP-02 against their drawings) is j
 Judgement calls made while building, each with its step and PR.
 
 - **Step 0 (PR to come):** `docs/mockups/door-plates.svg` said a plate's tag is given *by Renumber* (twice). E1 says a tag is given when the plate is placed and Renumber leaves it alone (the user confirmed at the kickoff: LP1, LP2, LP3; LP2 deleted; the next is LP4). Those two texts are reworded in the repo's copy and its PNG redrawn; the picture in the notes folder is left as it is.
+- **Step 1, PR {PR}:** E30 is built as ruled: with two or more picked on a schematic sheet, a part lines up by the outline of its terminals. *For the user to judge:* a plant view among them lines up by the row of its terminals, so *Align top* with a plant view whose terminals face down puts that row level with the other parts' top terminals, and the view's box sits above them. It reads as intended for *left*, *centre* and *right*; *top* and *bottom* with a plant view may want the body back.
+- **Step 1, PR {PR}:** E14: a picture is made small in the browser (`src/web/pictures.ts`) before it's sent; the server still refuses anything but a picture, and still caps a file at 25 MB as a guard. A GIF is stored as a still WebP like any other picture. In the library's cards and a device's Properties a picture is shown by its name with 🖼, as before; the 📄 for a datasheet is gone with them.
+- **Step 1, PR {PR}:** E11: the help button, its window and its icon are gone; nothing else in the interface pointed to it. WN-25 now says there's no help window.
 
 ## 7. Round two, not built here
 

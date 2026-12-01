@@ -169,7 +169,7 @@ describe("project files anywhere", () => {
 });
 
 describe("device library", () => {
-  test("add, edit, attach a datasheet and a picture, read them back, delete", async () => {
+  test("add, edit, attach a picture (a datasheet is refused), read it back, delete", async () => {
     const { DeviceLibrary } = await import("./devices");
     const devices = new DeviceLibrary(join(dir, "library", "devices"));
     const a = createApp({ storage: new Storage(dir), devices });
@@ -182,26 +182,34 @@ describe("device library", () => {
     const put = await a.request(`/api/devices/${dev.id}`, { method: "PUT", body: JSON.stringify({ h: 100 }), headers: { "content-type": "application/json" } });
     expect((await put.json()).h).toBe(100);
 
+    // v0.8 E14: pictures only. A PDF is refused with the reason.
     const pdf = new TextEncoder().encode("%PDF-1.4 fake");
     const up = await a.request(`/api/devices/${dev.id}/files?name=${encodeURIComponent("Relay datasheet.pdf")}`, { method: "POST", body: pdf });
-    expect(up.status).toBe(201);
-    const pic = await a.request(`/api/devices/${dev.id}/files?name=photo.png`, { method: "POST", body: new Uint8Array([137, 80, 78, 71]) });
+    expect(up.status).toBe(400);
+    expect((await up.json()).error).toMatch(/^Pictures only/);
+    const pic = await a.request(`/api/devices/${dev.id}/files?name=photo.webp`, { method: "POST", body: new Uint8Array([82, 73, 70, 70]) });
+    expect(pic.status).toBe(201);
     const withFiles = await pic.json();
-    expect(withFiles.files.map((f: { name: string; type: string }) => `${f.type}:${f.name}`)).toEqual(["datasheet:Relay datasheet.pdf", "picture:photo.png"]);
+    expect(withFiles.files).toEqual([{ name: "photo.webp", bytes: 4 }]);
     expect((await a.request(`/api/devices/${dev.id}/files?name=evil.exe`, { method: "POST", body: pdf })).status).toBe(400);
 
-    const got = await a.request(`/api/devices/${dev.id}/files/${encodeURIComponent("Relay datasheet.pdf")}`);
-    expect(got.headers.get("content-type")).toBe("application/pdf");
-    expect(await got.text()).toBe("%PDF-1.4 fake");
+    const got = await a.request(`/api/devices/${dev.id}/files/photo.webp`);
+    expect(got.headers.get("content-type")).toBe("image/webp");
 
     // A fresh library object reads the same file back.
     const again = await new DeviceLibrary(join(dir, "library", "devices")).list();
-    expect(again[0]!.files).toHaveLength(2);
+    expect(again[0]!.files).toHaveLength(1);
 
-    await a.request(`/api/devices/${dev.id}/files/photo.png`, { method: "DELETE" });
-    expect((await (await a.request("/api/devices")).json())[0].files).toHaveLength(1);
+    await a.request(`/api/devices/${dev.id}/files/photo.webp`, { method: "DELETE" });
+    expect((await (await a.request("/api/devices")).json())[0].files).toHaveLength(0);
     await a.request(`/api/devices/${dev.id}`, { method: "DELETE" });
     expect(await (await a.request("/api/devices")).json()).toEqual([]);
+  });
+
+  test("a library entry kept with a datasheet is read without it, and the file is left alone", async () => {
+    const { parseDeviceFile } = await import("../core/devices");
+    expect(parseDeviceFile({ name: "Relay datasheet.pdf", type: "datasheet", bytes: 10 })).toBeNull();
+    expect(parseDeviceFile({ name: "photo.jpg", type: "picture", bytes: 10 })).toEqual({ name: "photo.jpg", bytes: 10 });
   });
 
   test("a new project can leave the library out", async () => {

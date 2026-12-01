@@ -1,6 +1,6 @@
 /**
  * The shared device library: `library/devices/devices.json` beside the
- * projects folder, with each device's datasheets and pictures in a folder of
+ * projects folder, with each device's pictures in a folder of
  * its own (`library/devices/<id>/`).
  */
 import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
@@ -11,12 +11,12 @@ import { parseDeviceEntry, type DeviceEntry, type DeviceFile } from "../core/dev
 import { StorageError, slugify } from "./storage";
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
-const FILE_RE = /^[\w][\w .()+-]{0,120}\.(pdf|png|jpe?g|webp|gif)$/i;
-/** Datasheets and pictures, not archives of a whole catalogue. */
+const FILE_RE = /^[\w][\w .()+-]{0,120}\.(png|jpe?g|webp|gif)$/i;
+/** Pictures only (v0.8 E14): the browser makes them small before they come here, so this is only a guard. */
 const MAX_FILE = 25 * 1024 * 1024;
+const PICTURES_ONLY = "Pictures only: PNG, JPEG, WebP or GIF. Datasheets aren't kept in the library: the maker's site has the current one";
 
 export const FILE_TYPES: Record<string, string> = {
-  ".pdf": "application/pdf",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -103,7 +103,7 @@ export class DeviceLibrary {
 
   private filePath(id: string, name: string): string {
     if (!ID_RE.test(id)) throw new StorageError("Invalid device id");
-    if (!FILE_RE.test(name) || name.includes("..")) throw new StorageError("Datasheets and pictures only: PDF, PNG, JPEG, WebP or GIF");
+    if (!FILE_RE.test(name) || name.includes("..")) throw new StorageError(PICTURES_ONLY);
     return join(this.dir, id, name);
   }
 
@@ -112,14 +112,14 @@ export class DeviceLibrary {
     if (data.byteLength > MAX_FILE) throw new StorageError("That file is over 25 MB");
     const clean = name.replace(/[^\w .()+-]/g, "_").replace(/^[^\w]+/, "") || "file";
     const ext = extname(clean).toLowerCase();
-    if (!FILE_TYPES[ext]) throw new StorageError("Datasheets and pictures only: PDF, PNG, JPEG, WebP or GIF");
+    if (!FILE_TYPES[ext]) throw new StorageError(PICTURES_ONLY);
     // Keep names unique within the device.
     let final = clean;
     for (let i = 2; entry.files.some((f) => f.name === final); i++) final = `${clean.slice(0, -ext.length)} (${i})${ext}`;
     const path = this.filePath(id, final);
     await mkdir(join(this.dir, id), { recursive: true });
     await writeFile(path, data);
-    const file: DeviceFile = { name: final, type: ext === ".pdf" ? "datasheet" : "picture", bytes: data.byteLength };
+    const file: DeviceFile = { name: final, bytes: data.byteLength };
     return this.setFiles(id, [...entry.files, file]);
   }
 
