@@ -1,0 +1,112 @@
+# Ferrule v0.8: the plan for round one
+
+v0.8 is built in two rounds (ruled 1 December 2026; `enhancements-v0.8.md`, *The order it's built in*). **This plan is round one only:** the 24 fixes and tweaks found testing build 0.7.19. Round two, the 12 new features, has no plan yet and nothing of it is built here.
+
+Round one runs straight through, with no stop inside it. It ends with a build that has the three examples on the project list, and then it stops for as long as the user's testing takes. The reason for the order: basic drafting has a lot of friction at 0.7.19, and it's to be made very stable before anything new goes on top.
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 rewrites it for v0.8.
+2. `docs/enhancements-v0.8.md`: the list, 37 entries. Read its head (the lock, the two rounds) and the 24 round-one entries. Each has *What's wrong*, what's wanted, *For whoever builds it* and *To look at once built*.
+3. `docs/functional-specification.md`: what build 0.7.19 does, as numbered statements.
+4. The pictures the round-one entries name, in `docs/mockups/`: `door-plates.png` (E1, E5) and `fused-terminals.png` (E27, option B). They're sketches in a stand-in font: read them for layout and sizes, not lettering.
+5. The screenshots the entries name, in `C:\Temp\eCAD\v0.8.0 Notes\qa_pics\`. They show the fault each entry is about. Stage them to look at; they never come into the repo.
+
+**Each entry names where its code is, as read at 0.7.19.** Those were checked against the source when the entry was written, but they're pointers, not a design. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan. Where an entry and its picture disagree, the entry wins.
+- **Build each entry as ruled,** not as it could be improved. A better idea goes in §6 for the user, not into the build.
+- **Round one is these 24 and nothing else:** E1, E5, E8, E9, E10, E11, E13, E14, E15, E16, E17, E24, E25, E26, E27, E28, E29, E30, E31, E32, E33, E35, E36, E37.
+- **Round two isn't built, in whole or in part:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Where a round-one entry names one of them (E1 and E5 *go with* E4; E1's picture is shared with E23), build the round-one entry by itself and leave what belongs to the other.
+- **E3 is struck through** and isn't built, nor anything under *Looked at and left as they are*.
+- **The feature list is locked.** Nothing is added to v0.8 but fixes for what testing finds, and those only as entries the user has logged in the list (E38 on). A new feature or a wider entry waits for v0.9.
+- **A fix logged while the round runs** (a new entry in the folder's `enhancements.md`, marked for round one) is built in the step it belongs to, or in step 5 if that step has merged. Note it in §6.
+- **One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step.
+- **Plant and modules share code** wherever an entry covers both (E24 says so; the same holds for E15, E25 and E31). They drifted apart once and v0.7 E19 brought them back.
+- **No backwards compatibility.** A step that changes what a file holds moves `FORMAT_VERSION` on and rebuilds the examples.
+- **The specification moves with the code,** in the same PR: each statement an entry changes is rewritten to say what the build now does, keeping its ID. A new behaviour gets a new ID at the end of its section.
+- **Standards named in the list are the user's references.** Never write that Ferrule complies with one.
+
+## 3. The order of work
+
+Six steps after step 0.
+
+| Step | Entries | What it is |
+|---|---|---|
+| 0 | | Set up: the list, this plan and round one's pictures into the repo; `CLAUDE.md` rewritten for v0.8 |
+| 1 | E10, E11, E14, E28, E30, E37 | Fixes that move nothing on a printed sheet |
+| 2 | E8, E9, E13, E15, E25, E24 | Marks and plant views |
+| 3 | E31, then E32 | The Terminals window |
+| 4 | E16 with E29; E33 with E35; E36, E26, E27 | Wires, link ends and names on the sheet |
+| 5 | E1, E5 | Label plates and door legends |
+| 6 | E17 | The three examples on the project list; **the build; stop** |
+
+## 4. Each step
+
+**Step 0. Set up.**
+- Copy into the repo: `enhancements.md` as `docs/enhancements-v0.8.md`; this plan as `docs/design-v0.8.md`; `mockups\door-plates.*` and `mockups\fused-terminals.*` into `docs/mockups/`. Look at each picture before it goes in: if anything reads as a real job's, redraw that text as a generic one in its `.svg`.
+- Copy the other way: `docs/functional-specification.md` into the folder as `functional-specification.md`, so the copy synced after each PR is there from the start.
+- Not into the repo: `review.md`, `qa.md`, `test-workbench.md`, `kickoff-v0.8.md`, `serial-footer-test.pdf`, anything in `qa_pics\`, every other picture in `mockups\` (they're round two's and come in with its plan), or anything in `..\v0.9.0 Notes\`.
+- Rewrite `CLAUDE.md` for v0.8. It keeps the rules and the checking notes it has, and changes: this plan and list; the folder `C:\Temp\eCAD\v0.8.0 Notes\`; versions `0.8.<n>`; the lock; the two rounds, with §7 of this plan copied in so round two's stops aren't lost; no stop inside round one; the fixtures as they stand (CP-01, DB-01, CP-02 and BMS-01).
+- The version moves to `0.8.0` in this PR.
+
+**Step 1. Fixes that move nothing on a printed sheet.** Each is small and separate.
+- E28 is a bug in `flowOnPage`: build the entry's case (two lamps' returns and a meter's *Through* point on one neutral) as a test, and check CP-01's 0 V with several coils on.
+- E30 changes what Align lines up. Check the six ways on a contact over a coil, and **a plant view among them:** it lines up by its terminals' edge and not its outline. If that reads badly, note it in §6 for the user; build it as ruled.
+- E37 is a rounding in `updateElement`. E11 takes Help out. E14 takes datasheets out of the library. E10 is one function.
+
+**Step 2. Marks and plant views.** Things on a view move here.
+- **Before changing anything, take print pictures of every sheet of CP-01, DB-01, CP-02 and BMS-01.** After the step, compare: a sheet may differ only where one of this step's entries says it should.
+- E8, E9 and E13 together: every mark has an outline, and the outline is what's backed in white.
+- E15 is a choice per terminal id where it was one flag a view. The box heights don't change.
+- E25 before E24. E25 limits a view's groups to one side or two opposite sides: check the examples' build scripts for a view that mixes sides that meet, and redraw any that does. E24 greys a terminal or channel that's shown on another view, with *Go to*: one piece of code for the plant list and the module list.
+
+**Step 3. The Terminals window.**
+- E31 first. It's the largest entry of the round: a typed number in use swaps; *Clear all numbers* and *Auto number*; a port holds no number. **A terminal can have no number for the first time,** so everything that reads one has to cope: views, schedules, the wire check, Renumber, quick entry, Check. Move `FORMAT_VERSION` on if the file changes. Give it its own PR.
+- E32 after it: a refused edit puts its field back. Try it with something E31 still refuses (letters in *Number*). Look for the same fault in other typed fields and fix those found.
+
+**Step 4. Wires, link ends and names on the sheet.** Things on a sheet move here too.
+- **Take the print pictures again before this step,** and compare after, as in step 2.
+- E16 with E29, in one PR: both change how colour spreads (`recolourFromBars` and the fill when a leg is drawn). A field wire takes no colour and passes none on; an Incoming supply's arrow passes on its conductor's colour, and the leg on the arrow is coloured, the one exception to E16.
+- E33 with E35, in one PR: both redraw the link end's texts. E35's block: a label at 1.8 mm; with no label, the end's own place at 2.5 mm over its partner's bracket; every line centred on the others, wrapped lines too, on vertical and horizontal ends alike. E33's wire label reads bottom-up alongside a vertical end.
+- E36 (a block's or rail's name), E26 (the lamp's colour label) and E27 (the fused terminal's fuse, option B) are each one change in `symbols.ts`.
+
+**Step 5. Label plates and door legends.**
+- E1: every plate is tagged LP1, LP2…, counting on and never reused; where a plate's text won't fit a view, its tag is printed in its place. The file gains the highest number used: move `FORMAT_VERSION` on. The schedule and its export are E4, round two.
+- E5: a door device's *Legend* is Below, Above, Left or Right, and the hole doesn't move.
+
+**Step 6. The examples, and the build.**
+- E17: CP-01, DB-01 and CP-02 each on the project list's example line. They're in the repo already (`src/bench/`, `scripts/build-*.ts`); rebuild them with everything round one changed, and check each opens, prints every sheet, and that Check finds only what its benchmark lists.
+- **Make the build** (the publish job), and check the three examples add and open in the built exe.
+- **Stop, push-notify the user with the release's link, and send the report** (§5 and §6, each step's PRs, anything left unticked and why). Round one is done. Nothing of round two starts without the user's word and its own plan.
+
+## 5. Built as ruled, to be judged in testing
+
+Calls made while the entries were written up that the user hasn't ruled on. Build them as the entry has them; they're judged at the stop.
+
+- ~~**E31:**~~ ruled as written by the user at the kickoff, 1 Dec 2026: a port can't be given a number any more; a terminal with no number shows a dash, prints none and is an error in Check; *Auto number* changes nothing and says so where it would reach a number in use.
+- **E30:** a plant view aligns by its terminals' edge.
+- **E32:** which other typed fields were found with the same fault.
+
+Point 45 in the user's `review.md` (DB-01 and CP-02 against their drawings) is judged on this build too.
+
+## 6. Changed during build
+
+Judgement calls made while building, each with its step and PR.
+
+- **Step 0 (PR to come):** `docs/mockups/door-plates.svg` said a plate's tag is given *by Renumber* (twice). E1 says a tag is given when the plate is placed and Renumber leaves it alone (the user confirmed at the kickoff: LP1, LP2, LP3; LP2 deleted; the next is LP4). Those two texts are reworded in the repo's copy and its PNG redrawn; the picture in the notes folder is left as it is.
+
+## 7. Round two, not built here
+
+Kept in this plan so it isn't lost. Round two gets its own plan when the user asks for one.
+
+- **Entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. With them come `test-workbench.md` and the rest of the pictures in `mockups\`.
+- **E19 (the wires as built) is built first,** on its own, by Fable. Whichever model is building stops before it, notifies the user and waits for the model to be switched; when E19 is merged it stops again, prints CP-02's wire check for the user to judge, and waits for the switch back.
+- **E21 follows E19, also Fable.** E34 is built after E19 and takes its feed from it.
+- **A stop in E6:** once results are kept in the file and the build's lock works, before any form is built. The examples are rebuilt and a smoke test run there, to see there's still a working application.
+- **A project drawn in the round-one build needn't open after round two.**
+- **The user's two own examples** follow after round one, once drafting has little friction; they come in as build scripts from the `.ferrule` files the user sends.

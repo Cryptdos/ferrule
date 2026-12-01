@@ -1,0 +1,631 @@
+# Ferrule v0.8: enhancements
+
+The list for v0.8. It carries on from `..\v0.7.0 Notes\enhancements.md`, which is closed: everything on it (E1–E36) is built, in 0.7.19.
+
+Only decided points are here, ready to build. Remarks made while testing are noted in `qa.md`; each is numbered into `review.md` until it's decided, then moves here (one that's already decisive comes straight here). Entry numbers start again at E1 for v0.8.
+
+**The feature list is locked** (ruled 1 Dec 2026): v0.8 is large enough, and it isn't to grow any further. The only entries added from here are fixes for what QA on 0.7.19 finds and that need patching in v0.8. A new feature, or a widening of an entry that's here, waits for a later version and is parked in `..\v0.9.0 Notes\ideas.md`. Round one of the build was kicked off on 1 Dec 2026 (`design-v0.8.md`); fixes found from then on are logged here the same way.
+
+**A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
+
+37 entries, E1 to E37: 36 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+
+Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
+
+## The order it's built in
+
+**Fixes first, then features** (ruled 1 Dec 2026). *Your ruling:* with this many fixes, all of v0.8's fixes, tweaks and quality-of-life entries are built before any of its new features. It's a massive update and usability is at its toughest right now, so the fixes come first, to a stable build, before the big sprints.
+
+- **The two rounds together are the whole of v0.8:** every entry on this list, and nothing else.
+- **Round one, 24 entries:** E1, E5, E8, E9, E10, E11, E13, E14, E15, E16, E17, E24, E25, E26, E27, E28, E29, E30, E31, E32, E33, E35, E36, E37.
+- **The round-one build has the three examples to work with** (ruled 1 Dec 2026): CP-01, DB-01 and CP-02 on the project list (E17), so round one isn't done without E17. The user's two more follow after round one and beyond (ruled 1 Dec 2026): they're drawn once drafting has little friction, as until it works well they aren't worth the drafting time.
+- **Round one runs straight through, with no stop inside it** (ruled 1 Dec 2026), and ends with a build that has the three examples in it, ready for testing. Its plan is `design-v0.8.md`.
+- **STOP after round one, for as long as it takes** (ruled 1 Dec 2026): the round-one build is used and QA'd, a lot, and what that finds is fixed, until basic drafting is very stable; it has a lot of friction now. Round two isn't expected to follow closely, and starts only on the user's word. Fixes found at the stop go in as entries, under the lock as before. Point 45 (DB-01 and CP-02 against their drawings) is judged there, as E17 puts them on the project list.
+- **Round two, 12 entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Its own stops stand: before and after E19, and in E6.
+- **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two.
+- **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
+
+## How entries are written
+
+- Each entry has a number that's never reused (E1, E2…), its kind, the statements it's about, the build it was found on and the date it was ruled. Where it came from a point in `review.md` (or v0.7's `qa.md`), it names that point's number.
+- **Fix:** it doesn't do what it's meant to. **Tweak:** it does, but it should work differently. **Missing:** it isn't there. **Docs:** the build is right and a document is wrong.
+- `- [ ]` is to build. It's ticked with the PR number when it's merged.
+- An entry that's dropped or replaced stays on the list, struck through, with the reason and no box to tick.
+- **Goes with** names entries to build together or in that order.
+- When an entry is built, its statements in the specification are rewritten in the same PR and keep their IDs.
+
+---
+
+## Drawing
+
+- [ ] **E8. A mark's white backing is its own outline.** *Fix. DE-16. From point 53. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** *Your remark:* the *Other* mark's lozenge doesn't draw the white background behind the symbol correctly. See `qa_pics\Screenshot 2026-11-30 203753.jpg` (TRH on BAT-01). The white is a box narrower than the lozenge and taller than it: it sticks out above and below, and the plant's box line still runs inside the lozenge's round ends up to the letters. DE-16 says white is behind the mark "so the line doesn't run through it".
+
+  - The white behind a mark is the shape of its outline: a circle for a circle, the lozenge for a lozenge, the box for a boxed mark. Nothing white shows outside the outline, and no line shows inside it.
+  - The mark, its size and its place don't change.
+
+  **For whoever builds it.** The backing is `rect(primsBounds(mp))` with `bg: true` where `drawView` places the mark (`symbols.ts`). `primsBounds` sizes an arc only roughly (half its radius either side of its two ends): fine for a hit area, but the lozenge's backing comes out short of its round ends and taller than it. It also skips text. Back each mark with a filled copy of its own outline from `markPrims` instead of a bounding box. Check the change on every mark, on all four edges.
+
+  **Goes with** E9, E13.
+
+- [ ] **E9. The battery mark in a square.** *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** *Your remark:* the battery mark needs a square outline round it, because without one it clashes with the plant's border where it's drawn. The battery is drawn bare (two plates and their leads), and on the box's edge its lines run into the plant's.
+
+  - The battery is drawn in a square 2.2 units across, the size of the power supply's box, with its plates and leads inside.
+  - The valve, the other bare mark, gets a circle (E13).
+
+  **For whoever builds it.** `markPrims`'s `battery` case (`symbols.ts`); the power supply's square is `rect(cx - 1.1, cy - 1.1, 2.2, 2.2)`. With E8 the square is what's backed in white.
+
+  **Goes with** E8, E13.
+
+- [ ] **E13. The valve mark in a circle.** *Tweak. DE-16. From point 52. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the valve is the only bare mark. Dragged onto an edge, and above all onto a corner of the plant's box, it can't be made out: the box's line stops at the bow-tie's ends and it reads strangely.
+
+  - The valve is drawn in a circle 2.2 across, as the fan, pump and damper are. Every mark then has an outline (circle, lozenge or box), and the outline is what's backed in white (E8).
+  - The bow-tie is drawn smaller, to sit inside the circle with its corners clear of it: about 1.6 × 0.9 (from 2.6 × 1.4), the same shape.
+
+  **For whoever builds it.** `markPrims`'s `valve` case (`symbols.ts`): add `circle(cx, cy, r)` as `damper` has, and scale the bow-tie's points (±1.3, ±0.7) to about (±0.8, ±0.43). Check it on every edge and on a corner.
+
+  **Goes with** E8, E9.
+
+- [ ] **E15. A terminal id that fits across is written across.** *Tweak. DR-66. From points 54 and 37. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* a view with any three-character id (Y30, Y40) turns every id on it up its box. That's fine for the longer ones, but a single character such as ⊥ for a common, or a T or an H, reads badly turned 90°: sideways, with no context, it can confuse. See `qa_pics\Screenshot 2026-11-30 204300.jpg` (BAT-01: Y40, ⊥, –V).
+
+  - **Each id is written across if it fits across its box (one or two characters), and up its box only if it doesn't (three or more).** The rule is per terminal, not per view: *if it fits across, it goes across.* On BAT-01: ⊥ and –V across, Y40 up.
+  - Kept simple on purpose: turning only what has to turn means nothing that reads normally is ever turned, and a reader never has to guess which way a short id runs. Two characters across a box were checked in use and are comfortable (point 37).
+  - The boxes stay as tall as the longest id needs, so the view's size and rows don't change.
+
+  **For whoever builds it.** `idsAcross` in `symbols.ts` is one flag for the whole view; make the choice per id (`[...i].length <= 2` across) where each is drawn. The box height (`idH`) is still set by the longest id, as now.
+
+  **To look at once built.** BAT-01's view in a scratch project, rebuilt as in the picture, and a module view with one-, two- and three-character ids together.
+
+- [ ] **E16. A field wire takes no colour and passes none on.** *Tweak. DR-27, DR-23. From point 64. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* field wires still inherit their colours. Since v0.7 E11 they don't print the colour, but the wire's colour is still taken across the terminal. See `qa_pics\Screenshot 2026-11-30 211040.jpg` (31-5 into terminal 1 on X6). That's what E11 ruled; the remark asks for more.
+
+  - **Wire colours stop at the panel.** A field wire's cores are the cable's, not the panel builder's, so a field wire (set as field by hand, or with an end outside the panel boundary, as v0.7 E11 has it) neither takes a colour from what it's connected to nor passes one on through it.
+  - **It has a colour only if one is set on it by hand** (*Core colour*, DR-23), for the odd case that needs it; Colour check shows it uncoloured until then. A colour set by hand on a field wire is still not passed on.
+  - A field wire in a project that exists keeps the colour it has: an inherited colour can't be told from one set by hand. The fixtures are rebuilt, so theirs come out uncoloured.
+
+  **For whoever builds it.** DR-27's spreading of colour is where it stops: a field leg is neither filled nor walked through. `recolourFromBars` (`ops.ts`) and the fill when a leg is drawn; v0.7 E11's test of what's a field wire is the one to use.
+
+  **To look at once built.** CP-02's field wires into X6, and Colour check.
+
+- [ ] **E24. A plant's terminal can't be ticked onto a second view.** *Fix. DR-65, DR-75, CK-9. From point 99. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* if terminals are ticked and shown in one place, they should be prevented from being shown elsewhere: it could easily be done by mistake. A view's Properties list every terminal of the plant under *Terminals shown on this sheet*, each with a tick, and take no account of the plant's other views. The mistake is caught only afterwards, by a Check warning (CK-9). See `qa_pics\Screenshot 2026-12-01 terminals-window.png`.
+
+  - **A terminal shown on another view is unticked and greyed here, with where it is beside it** (*5 · on 23-34*). It can't be ticked while it's there.
+  - ***Go to* takes you to that other view,** selected on its sheet, as *Go to* does for a link end's partner (DR-41). There the terminal is unticked, and it can then be ticked on this view. Without the way there, a greyed box would be a dead end.
+  - CK-9 stays, for what's pasted in or already in a project.
+  - **The same for a module's *Channels shown on this sheet*** (DR-75; ruled 1 Dec 2026): a channel shown on another view is greyed, with where it is and *Go to*.
+  - **Plant and modules share the one piece of code for this** (ruled 1 Dec 2026): they drifted a long way apart before (v0.7 E19 brought their drawing back together), and this mustn't start it again.
+
+  **For whoever builds it.** At 0.7.19 both lists in `Props.svelte` (*Terminals shown on this sheet*, and a module's *Channels shown on this sheet*) already end in the same call, `setPlantViewTerminals` (`ops.ts`). So the rule goes there once (it refuses a terminal another view holds), and one function says where else a terminal is shown, used by both lists for the greying, the place and *Go to*. Where a plant's or module's other views are is already worked out for the brackets after its tag (DR-91, DR-76).
+
+  **To look at once built.** A plant split over two views on CP-02: each view's list, and *Go to*.
+
+- [ ] **E25. A view's terminals face one side, or two opposite sides.** *Tweak. DR-69. From point 100. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark* (judging v0.7 E19, which is doing a very good job): with a point deliberately put on every edge, two break lines at the left and right can't be avoided. See `qa_pics\Screenshot 2026-12-01 four-sides.png`. Each group can face any of the four sides (DR-69), and the breaks are at the two ends of the row of the view's terminals, so wherever groups face two sides that meet at a corner, a break lands on an edge that has terminals on it. Nothing can tidy that.
+
+  - **A view's groups face one side, or two opposite sides:** top and bottom (signals in at the top and motor power out at the bottom, say), or left and right. No other mix is offered: a group's *Terminals on* gives the view's side and the one opposite.
+  - Terminals in at the top and out at the right would be an odd drawing, and takes a great deal of room.
+  - One layout and one drawing whatever the sides, as now (v0.7 E19).
+
+  **For whoever builds it.** The *Terminals on* picks in Properties and where a group's side is set (`ops.ts`); `validate.ts` refuses a view with sides that meet. Check the examples' build scripts for a view that mixes them.
+
+  **To look at once built.** A view with groups on the top and bottom, and one with left and right: the breaks on the free edges.
+
+- [ ] **E26. A lamp's colour label sits nearer the lamp.** *Tweak. PT-8. Raised 1 Dec 2026, decisive. Build 0.7.19.*
+
+  **What's wrong.** *Your remark:* the indicator lamp's colour label needs to be moved in towards the lamp by about half a unit. See `qa_pics\Screenshot 2026-12-01 incoming-colours.png` (*Ye*, beside P1-29).
+
+  - The colour's letters (*Ye*, *Rd*) start about half a unit nearer the lamp's circle than now.
+
+  **For whoever builds it.** The lamp's `draw` in `symbols.ts`: the colour's text is at 1.8 units from the lamp's centre; about 1.3. Check it clears the circle and the *+V* and *−V* names.
+
+  **To look at once built.** A lamp on CP-01, on the sheet and in print.
+
+- [ ] **E27. A fused terminal's fuse is the size of a switched fuse's.** *Tweak. PT (terminal), v0.7 E18. From point 39. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the fused terminal draws too large and doesn't sit with the other two: a large fuse beside a small switched fuse. See `qa_pics\Screenshot 2026-12-01 fused-terminals.png` and `mockups\fused-terminals.png`, B, which was taken.
+
+  - **The fused terminal's fuse is 0.66 of a unit wide and 1.5 long,** as the one on a switched fuse's blade is (it's 1 by 2.3 now), in the middle of its lead.
+  - The knife, the switched fuse and the 3 units of lead above the terminal stay as they are (v0.7 E18). Nothing moves on a sheet and no wire is redrawn.
+
+  **For whoever builds it.** The terminal's `draw` in `symbols.ts`: the fuse's rectangle, `y0 - 2.6` to `y0 - 0.3` and 1 wide today; `y0 - 2.2` to `y0 - 0.7` and 0.66 wide.
+
+  **To look at once built.** A strip with a knife, a fused and a switched-fuse terminal side by side.
+
+- [ ] **E28. Current on a return runs towards the supply.** *Bug. SM-5. From point 104. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* with power through a meter, the current on the neutral is in the wrong direction. See `qa_pics\Recording 2026-12-01 neutral-direction.gif`: two lamps off an incoming L and N, the second through a meter's *Through* points. Measured from the recording: every wire's dashes run the right way but one, the neutral from the meter's N terminal up to the junction (1-26), which runs down into the meter when it should run up, out of it and on to N.
+
+  From the source (`flowOnPage`, `flow.ts`): on each conductor the dashes run *out from where current comes in*, counted in steps from those places. That's right on the live side, where current comes in at one place and fans out. On a return it comes in at every load and leaves at one place, and a wire between two loads' returns is the same number of steps from both, so it falls back on the way the wire was drawn. It isn't the *Through* point's doing: the meter only put a wire between two returns.
+
+  - **On a conductor where current leaves at fewer places than it comes in, the dashes run towards where it leaves,** counted from there. The live side is as now.
+
+  **For whoever builds it.** `flowOnPage`'s depth count: seed it from the ends whose role is *out* when there are fewer of them than *in*, and turn the result round. A test with the recording's circuit.
+
+  **To look at once built.** The recording's circuit, and CP-01's 0 V with several coils on.
+
+- [ ] **E29. Wires take their colours from an Incoming supply.** *Missing. DR-27, PT-21. From point 103. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* colours aren't taken from an incoming supply, with colours set on the supply. A colour is set on a supply's conductor and a power rail on that conductor passes it on, so an Incoming supply should work the same. A leg with no colour takes one from another leg, or a block or rail with one (DR-27); an Incoming supply isn't among them, though it picks a supply whose conductors have colours (PT-21). So wires drawn straight from its arrows, with no rail between, stay uncoloured. See `qa_pics\Screenshot 2026-12-01 incoming-colours.png`.
+
+  - **An Incoming supply's arrow passes on its conductor's colour, as a rail on that conductor does:** to the legs on it and, through them, beyond (DR-27), when a leg is drawn and when the supply's conductor is given or changes its colour.
+  - **The leg on the arrow is itself coloured** (my call in writing it up, kept by you 1 Dec 2026). E19 has that leg as the incoming cable, a field cable, and E16 says a field wire takes no colour and passes none on. This is the one exception: its colour is the supply's conductor's, set under Supplies, and without it nothing beyond could be coloured. It still isn't in the wire check (E19).
+
+  **For whoever builds it.** `recolourFromBars` and the fill when a leg is drawn (`ops.ts`), which read a block's or rail's conductor: an Incoming supply's arrow is one more thing to read, its conductor by the arrow's name. Build it with E16, which changes the same code.
+
+  **To look at once built.** The recording's circuit drawn afresh: brown and blue with nothing set by hand.
+
+- [ ] **E30. Align lines parts up by their terminals.** *Fix. WN-27. From point 109. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* align with contacts and a coil doesn't align the terminals. Align lines up each part's body (`align.ts`), and a body isn't centred on its terminals: a coil's is 1.6 units either side of its lead, a contact's is its lead and the blade to the left of it. So *Align centre* leaves a contact's 13 and 14 one unit to the right of the coil's A1 and A2, and *Align right* two; only *Align left* happens to land them in line. Wires between them then need a jog. See `qa_pics\Screenshot 2026-12-01 align-terminals.png`.
+
+  - **Ruled as written, 1 Dec 2026** (your note: it still reads as an enhancement; it's in all the same). On a schematic sheet, a part that has terminals aligns by them and not by its body: *left* is its leftmost terminal, *right* its rightmost, *centre* midway between the two; *top*, *middle* and *bottom* the same way up and down. A single-pole contact over a coil comes out in line on all three. A three-pole part's *centre* is its middle pole.
+  - **A part with no terminals** (a text, a table, a picture) aligns by its body as now, and so does everything on a GA sheet.
+  - **Lining up with the sheet** (one part picked) stays by the body, so nothing is pushed over the border.
+  - **Distribute is unchanged:** it makes the gaps between bodies equal.
+
+  **For whoever builds it.** `bodyOf` in `align.ts` gives each part's box from `localGeometry(...).body`; the same call returns its `terminals`, so the box becomes the outline of those where there are any. Terminals sit on whole units, so only a *centre* between an even span needs the rounding that's there.
+
+  **To look at once built.** Three contacts and a coil, as in the screenshot, each of the six ways; a three-pole contactor with its coil. **A plant view among them is the one to check:** with terminals on one edge it lines up by that edge's terminals and not its outline, and whether that suits is judged in the build.
+
+- [ ] **E31. A terminal given a number that's in use swaps with it; *Clear all numbers* and *Auto number*.** *Fix. DE-18, DE-19. From point 108. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* two terminals added to a plant came in as 7 and 8. Dragged to the top of the list they stayed 7 and 8, which was fine; but typing 1 over the 7 was refused, because 1 already exists. The Terminals window refuses any number another terminal has (*There's already a terminal 1*, `updatePin` in `ops.ts`), so putting a list into order means parking each number on a spare one first.
+
+  - **Typing a number another terminal has swaps the two.** 7 typed over as 1: that terminal is now 1, and the one that was 1 is 7. Nothing is refused and nothing asked.
+  - **Each terminal keeps everything but its number:** its place in the list, its id, its group, its point and role, where it's shown on a view and the wires on it. Only the two numbers change places, as a single renumbering does today.
+  - **It's one step to undo.**
+  - **Two buttons number a list** (ruled 1 Dec 2026, in place of the one *Renumber from the top* first written here):
+    - ***Clear all numbers*** takes the number off every terminal in the list. A terminal with none shows a dash in *Number*.
+    - ***Auto number*** gives a number only to the terminals that have none, working down the list in counting order. It starts at 1. **Every time it meets a terminal that has a number, it carries on from that number.** A terminal that has a number is never changed by it.
+    - *Your example,* `qa_pics\Screenshot 2026-12-01 auto-number.png`: fourteen terminals, cleared, then 10 typed on the fifth and 25 on the tenth. *Auto number* gives 1, 2, 3, 4, **10**, 11, 12, 13, 14, **25**, 26, 27, 28, 29.
+    - So a list is put in ascending order by dragging the rows, *Clear all numbers*, *Auto number*; and a range is started somewhere else by typing its first number on the row where it starts.
+  - **A port has no number and isn't counted** (ruled 1 Dec 2026: *set ports to -1, and don't count them as numbered*). Both buttons pass over a port, and *Auto number* neither numbers one nor carries on from one. A port has none to give in exchange, so a number in use typed onto it is refused as now.
+  - **Put into v0.8 by the user's ruling,** though the buttons are new: they're the other half of the fix that raised this. The *Sort* button first parked for v0.9 is dropped for them.
+  - **Decided in writing it up, then ruled as written by you on 1 Dec 2026** (at the round-one kickoff):
+    - *A port can't be given a number any more.* Today it needs none but can have one (v0.6 E48). *Set ports to -1* is read as: a port never holds a number, and one it had goes when this is built.
+    - *A terminal can now have no number,* between *Clear all numbers* and *Auto number*, which it never could before (*A terminal needs a number*). While it has none it shows a dash in the list, prints no number on a view, and Check lists it as an error: *K1-23 has a terminal with no number*. Its id, point, views and wires stay with it.
+    - *Auto number never gives out a number that's in use.* Where counting on would reach a number a terminal further down already has (3 typed below a run that counts up to it), nothing is changed and it says which number clashes.
+  - *Generate* and quick entry are unchanged: a run that would reuse a number is still refused (DE-49).
+
+  **For whoever builds it.** `updatePin`: where the number is found in `item.terminals`, rename the other to a spare key, this one to the number, then the other to this one's old number; `renamePin` already carries points, roles, pins, views, wires and conductors. A terminal is kept under its number, and a port with none under a `~name` key (`isUnnumbered`, `freePinKey`): a terminal with no number wants a key of the same kind, so *-1* is the user's way of saying *none*, not a value to store or print. Both buttons are one `apply` each and sit by *Add terminal*. The window is `TerminalsDialog.svelte`, and the MCP tool that renumbers a terminal goes through the same call. Everything that reads a terminal's number (views, schedules, the wire check, Renumber, quick entry) has to cope with there being none.
+
+  **To look at once built.** A plant with eight wired terminals: 7 and 8 dragged to the top and typed over as 1 and 2; the views and wires unchanged but for the numbers. The example above, on fourteen terminals. A module with a port among its terminals, cleared and auto numbered. A list left with a dash, and Check.
+
+- [ ] **E32. A refused edit puts its field back.** *Bug. DE-18. From point 110. Build 0.7.19. Raised 1 Dec 2026, decisive.*
+
+  **What's wrong.** *Your remark:* typing 1 over a terminal's 7 says *There's already a terminal 1*; it doesn't update the terminals and doesn't save the change. See `qa_pics\Screenshot 2026-12-01 terminal-refused.png`: the list reads 1, 8, 1, 2, 3, 4, 5, 6. The refusal is 0.7.19 doing as written (E31 changes it to a swap). The fault is what's left on screen: the terminal is still 7 in the project, and the field goes on showing the 1 that was typed, so the window shows two terminals numbered 1 and a number nothing has. A refused edit leaves the project as it was (`apply` in `editor.svelte.ts`), so nothing tells the field to redraw.
+
+  - **A field whose edit is refused goes back to what the project holds,** as the message is shown: here, back to 7.
+  - **Every field of the Terminals window,** and any other typed field in the application that's found to behave the same way.
+
+  **For whoever builds it.** `TerminalsDialog.svelte`: the inputs are `value={…}` with `onchange` calling `editor.apply`, which returns `false` when refused; the field is set back from the project then. After E31 a number in use no longer refuses, so try it with one that still does: letters in *Number*, or a number in use typed onto a port.
+
+  **To look at once built.** Letters typed into a terminal's *Number*: the message, and the field back to its number.
+
+- [ ] **E33. A vertical link end prints its wire's label alongside itself.** *Fix. DR-45. From point 111. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* a wire after a link arrow that's too short draws its number in a very bad place; it basically always conflicts with other symbols. Lengthening the wire and dragging the label along it works, but by hand. A wire that ends in a link end and is too short for its label prints none, and the link end prints it (DR-45): on a vertical end, to its left, reading left to right. The text is about four units long and link ends usually sit in a row three units apart, so it lands on the end beside it. See `qa_pics\Screenshot 2026-12-01 link-label.png`.
+
+  - **On a vertical end, the wire's label reads bottom-up alongside the end,** as a label does on a vertical wire (DR-24): against the end's left side, starting level with the wire's end of it and running away from the wire, past the end's far tip. Number, then colour, then size and cable, as now.
+  - **It takes under a unit of width however long it is,** so a row of ends three units apart doesn't clash.
+  - **A horizontal end is unchanged:** above it, reading left to right.
+  - **It can still be dragged,** and a wire long enough for its own label still prints it itself.
+
+  **For whoever builds it.** The link end's `draw` in `symbols.ts`, where `t.wireLabel` is placed: a text can be drawn reading up (`vertical`, as a strip's numbers are), and the code that turns a part's texts already handles one.
+
+  **To look at once built.** The screenshot's two ends side by side, each with a short wire; an end pointing up and one pointing down; the same on a printed sheet.
+
+- [ ] **E35. A link end with no label prints its own place, and a label prints smaller.** *Fix. DR-44, DR-41. From point 113. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* link ends show their partner's tag but not their own. It's a big confusion: without jumping and the highlight, you can't tell what links to what. A link end prints its partner's place in brackets, `(1-22A)` (DR-44), and nothing says where it is itself. Link ends stopped having tags and went to labels only: a link end has a typed label, and a destination shows its source's (DR-41), so a labelled pair can be matched by reading. One with no label has only the bracket: on the partner's sheet it reads `(2-7)`, and no end on this sheet is marked 2-7 to find.
+
+  - **Labels stay as the way a pair is named,** and nothing about them changes but their size.
+  - **A link end's label prints at 1.8 mm,** down from 2.5 mm: a label of several words is too big at 2.5.
+  - **A link end with no label falls back to its own place:** `2-7` at 2.5 mm (kept 1 Dec 2026: bigger than the label, but it's the size every part's own tag is, on coils, lamps and modules, so it's consistent), stacked above its partner's place in brackets at 1.8 mm, `(1-22A)`. Its partner, if it has no label either, reads `1-22A` over `(2-7)`.
+  - **One with a label prints the label and the bracket, as now,** and not its own place. A destination showing its source's label counts as having one.
+  - **Its own place is worked out as the partner's is** (DR-44, NU-4): sheet, column and a letter among the link ends in its column, live as it's moved, with no Renumber.
+  - **The block is dragged as one,** as now, so it's moved where a row of ends is tight.
+  - **The block's lines are centred on one another** (ruled 1 Dec 2026): the partner's bracket is centred over the label, and with no label the end's own place is centred over the bracket. Today each line starts from the block's left edge, so a short `(2-26)` sits at the corner of a long label. See `qa_pics\Screenshot 2026-12-01 link-block.png`. **A label that runs to more than one line has its lines centred too,** so `To EPS` sits centred over `Contactor`. **This is for link ends only,** because of how their labels are usually lined up: every other part's tag and label block stays as it is. **The same on a horizontal end** (my call, kept by you 1 Dec 2026), where the block sits past the tip; where the block sits by default doesn't change.
+  - **An end not linked yet, with no label, prints its own place too** (my call, kept by you 1 Dec 2026), struck through as now, with no bracket.
+
+  **For whoever builds it.** `linkPlace` (`xref.ts`) gives an end's place and is what its partner's bracket is made from; the link end's `draw` in `symbols.ts` places the block, its label at `TAG` today. Build it with E33, which moves the wire's label on the same symbol.
+
+  **To look at once built.** The two screenshots' sheets with no labels: each end found from its partner's bracket by reading, with nothing clicked; two ends in one column. Then a pair given a long label.
+
+- [ ] **E36. A block's or rail's name: the number, then the conductor's name small in brackets.** *Tweak. DR-52. From point 114. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* readability on a distribution block is bad. A block on a supply prints its tag, then the conductor's name and its number, all at 2.5 mm: `W1-9 L 1`, `W1-9A N 2` (DR-52). Three things at one size, with only spaces between, don't read as three things. See `qa_pics\Screenshot 2026-12-01 block-name.png`.
+
+  - **The number comes first and the conductor's name follows it in brackets, at 1.8 mm:** `W1-9 1 (L)`, `W1-9A 2 (N)`. The tag and the number stay at 2.5 mm.
+  - *Name at both ends* prints it the same way at both, and each is dragged as now.
+  - **A power rail reads the same way** (my call, kept by you 1 Dec 2026: it reads better): `4 (CCT)` where it's `CCT 4` today. A rail has no tag, so it's the number then the name.
+  - **A local block or rail is unchanged** (kept by you 1 Dec 2026): on no supply (DR-51) it has no number, so whatever name it has stays at 2.5 mm with no brackets, as now.
+
+  **For whoever builds it.** The busbar's `draw` in `symbols.ts`, where the conductor's name and tag are made into the one text.
+
+  **To look at once built.** The screenshot's two blocks; a rail; a block with *Name at both ends*; a local rail.
+
+- [ ] **E37. A label dragged with Ctrl stays where it's dropped.** *Bug. DR-16, DR-52. From point 115. Build 0.7.19. Raised 1 Dec 2026, decisive.*
+
+  **What's wrong.** *Your remark:* even holding Ctrl, a label moves freely but the result still snaps. A part's label block is dragged in half-unit steps, or anywhere with `Ctrl` held (DR-16). The drag does follow the pointer freely (`Canvas.svelte`), but when it's dropped the place is rounded to the half unit as it's stored (`updateElement` in `ops.ts`), so the label jumps to the nearest step on release. A block's or rail's name (DR-52) is rounded the same way.
+
+  - **A label block dropped with `Ctrl` held stays exactly where it was dropped,** and so does a block's or rail's name at either end.
+  - **Without `Ctrl` it moves in half-unit steps, as now.**
+
+  **For whoever builds it.** `updateElement`: `labelAt` and `nameAt` are rounded to halves whatever was asked. The drag already rounds to halves, or to a hundredth with `Ctrl`, before it calls; the stored value keeps the hundredth.
+
+  **To look at once built.** A lamp's label and a rail's name, each dragged with `Ctrl` into a tight space and let go; the same after saving and reopening, and on a printed sheet.
+
+- [ ] **E18. A current transformer, as a part on a wire.** *Missing. DR (parts), LA-33, SC-8. From point 69. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* DB-01's kWh meters have the power pass straight through them (*Through*, v0.7 E26). The other kind takes a reference voltage and measures the current with a CT on the line conductor, and nothing draws a CT. Wanted for an ATS panel example, measuring each supply's import. See `mockups\ct-part.png`, form A.
+
+  - **A new part, *Current transformer*,** dropped onto a wire as a cable screen is. The wire passes through it unbroken and keeps its one number; nothing about the wire changes.
+  - **Drawn as a ring on the wire** (form A), with its two secondary terminals, S1 and S2, off its side, 1 apart, and P1 marked on the side it faces.
+  - **Settings:** *Ratio* (free text, *100/5A*), and which side P1 faces (Flip).
+  - **Its secondary wires are wires like any other,** whether the CT has terminals or flying leads: drawn from S1 and S2, numbered, on the wire list and the markers, and coloured by hand (they're on no supply, so there's no colour to take).
+  - **A device is picked for it** in the Devices view, so it's on the GA and the bill of materials.
+  - **Check warns when S1 or S2 has no wire.** Simulate ignores it: the supply passes, and it switches nothing.
+  - **The meter it feeds is plant, as now:** a plant view with points for its reference voltage and its current inputs. Nothing new is needed for it.
+  - **It's tagged B** (point 69, ruled 1 Dec 2026): it measures, so it takes the class letter the panel thermostat and other sensing parts have (v0.7 E25, E28).
+  - **One part is one CT:** three are placed for three phases. There's no *Poles* setting.
+  - **Check doesn't ask for the secondary to be earthed.** How a secondary is earthed or shorted is the builder's, drawn if wanted.
+
+  **For whoever builds it.** The cable screen (`symbols.ts`, `id: "screen"`) is the model for a part with no body that wires pass through. Unlike the screen it has a tag (`kind`), its two terminals aren't bridged, and it needs a `sizeKey` and a SUITS entry (`ga.ts`) and a group in `devicerows.ts`.
+
+  **To look at once built.** Three CTs on a supply's L1, L2 and L3, their S2s commoned and earthed, their S1s through terminals to a meter's plant view, as in the mock-up.
+
+- [ ] **E19. The wires as built: Ferrule works out the looping.** *Missing. SC-3, SC-5, SC-16, DR-50. From points 73, 76, 79 and 83 to 94. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** The wire check lists each leg as it's drawn. A leg that ends at a tee has the end *(junction)*, and a leg off a rail has the rail's name. Neither is a thing in the panel: a builder can't land a wire on a junction or a drawn rail. The Markers schedule (SC-5) has a marker only at each real end, so the ends a tee or a rail stands for have none. *Your ruling:* Ferrule has to work out where the looping goes; doing it by hand would take far too long.
+
+  - **The drawing doesn't change.** Rails and tees stay as the way a potential is drawn. What changes is the list of wires made from it.
+  - **A distribution block's wires are as drawn:** from one of its ways to a terminal, a way each (v0.5 A23). It has independent terminals, and its device's *Ways* is already checked against them.
+  - **What's looped is what the drawing joins without a part** (made exact 1 Dec 2026, checking every Draft part against this): legs joined at a **tee**, along a **rail**, or by rails of one conductor on different sheets, and carried over a **link end**. Those joins aren't things in the panel.
+    - **A wire drawn from one terminal straight to another is that wire,** and stays as drawn, **until a terminal has more than two** (point 93, ruled 1 Dec 2026). A tee made at a terminal lands every leg on it, which is how parallel loads are drawn (a coil's A1 feeding its lamps). Two wires stay; each further one is carried on to the terminal the last one reached (A1 to the first lamp, the first lamp to the second). Which is *next* follows the chain's order, the layout's first, as everything else here does. Where no arrangement fits, E20 warns and the engineer looks at the drawing.
+    - **A join inside a part is never looped through:** a terminal's two sides, a plant's *Through* point, a connector's plug and socket, an earth block, a distribution block. Ferrule counts the two sides of a terminal as one conductor (a fused or knife terminal too), so without this a chain would run from one side of a fuse to the other. Each side of a terminal is a clamp of its own; what's on one side is looped only with what's on that side.
+    - **A clamp that already holds a drawn wire goes at an end of its chain,** where it needs only one more; a chain has two ends. More such clamps than that is one for E20.
+    - **The chain is steady:** putting one more device on a rail changes only the wires either side of it. The build tests this, since every changed wire is a row to redo.
+  - **Everything so joined, but earth, is looped, terminal to terminal.** Starting from where it's fed (the block's way, the breaker's or supply's terminal: terminal one), the first join is pulled into that terminal; a terminal that has two wires is full, so the next join is taken from the terminal just reached, and so on. The result is a chain, each terminal on it holding one wire in and one out, the last holding one. Which terminal comes next is the chain's order, below.
+  - **How long a chain may be is the user's to set** (points 92 and 94, ruled 1 Dec 2026). Real panels are built with one panel ring or one long radial, so that's what Ferrule makes unless told otherwise.
+    - **In Supplies, each supply has *Most links in a run*:** a number, empty unless set, beside *Ring* (E21). It's the supply's, since a hard-worked supply may want splitting sooner than another; a switched line goes by its supply's.
+    - **Empty: one chain for each of the supply's potentials,** however long (CP-02's 0 V is tapped at 188 terminals), the door's devices at its end unless *Door on its own run* (E21) is ticked; ringed, one ring.
+    - **With a number, a chain is split only between DIN rails,** and only when going on to the next rail would pass the number. So a run is whole rails, as many as fit, and one rail longer than the number stays whole: a rail or the number, whichever is greater. The door's devices count as a rail.
+    - **Each run goes back to the common point:** a terminal of its own in the potential's jumpered group (E21) or a way of its distribution block. *To draw* lists the terminals that needs; Check says when there are too few for the runs the number makes.
+  - **Where a chain starts** (point 83, ruled 1 Dec 2026): at the first point, where the potential is fed. A conductor's rails are joined on every sheet by being that conductor (DR-50), with no wire drawn between them, so the feed is the terminal Simulate energises the potential from with everything switched on: the output of the supply's source or of the breaker that feeds the line; for a switched line, the output of what switches it. Where the conductor has a distribution block, the chain starts from a way of the block, and Check's count of the ways it needs (v0.5 A23) counts that way. A ring (E21) starts and ends at its ring terminals, and the feed's wire runs to them. **Where a standby shares the conductor** (a DC UPS's *Power in/out* point on a power supply's 24 V, E2), **the chain starts from the source that isn't a standby,** the power supply, and the UPS's terminals are one more stop along it (ruled 1 Dec 2026). It costs nothing to tell: a source's point has its form, and a *Power in/out* is passed over. Where a standby is the only source, the chain starts there.
+  - **The chain's order: the GA first, the drawing where there's no GA** (point 76, ruled 1 Dec 2026).
+    - Where every device on the potential is placed on the GA, the chain follows the panel: from the feed, along its DIN rail device by device, then the next rail, each wire going to the nearest device not yet on the chain. A wire isn't run half-way round the panel and back because a module sits out of place in the draft.
+    - **The door's devices are kept together,** at the end of the chain: it crosses to the door once and loops there. They're on their own GA sheet, so they fall together. (Ringed, E21, it crosses twice: out and back.)
+    - Where any device on the potential isn't placed yet, the chain follows the run as drawn (along a rail from its fed end, down each tee as it's met, over a link to the next sheet), and the wire check says so: *looped as drawn: K12-16 isn't on the layout*.
+    - Ties go to the drawing's order, so the same project always gives the same chain. It orders by place only: no wire lengths, no trunking routes.
+    - Moving a device on the layout can re-order a chain. Once a build is locked the layout is locked with it; after an unlock the wires whose ends changed are to redo.
+  - **Earth isn't looped** (point 79, ruled 1 Dec 2026): each earth wire runs by itself from its device to the earth bar, earth block (v0.6 E2) or an earth terminal, so taking one device out never breaks the earth to another. An earth part has a tick, **Looped**, off unless set, for the earth that is to be chained on to the next.
+  - **An earth terminal on a DIN rail needs no wire to the backplate:** it's earthed through the rail it's clipped to. Ferrule lists no wire for that, and none between earth terminals on one rail. A wire drawn onto one is a wire like any other.
+  - **Where an earth wire lands** (point 84, ruled 1 Dec 2026): a wire drawn to an earth symbol goes to the earth block where the project has one, and otherwise to the earth bolt on the chassis (its row says *chassis earth*). Functional and protective earth aren't kept apart: a control panel lands both on the one earth. A leg between a DIN-rail earth terminal and an earth symbol is the rail itself, and no wire.
+  - **A wire with a *Cable* is a core of that cable** (point 85): it keeps the order it's drawn in, as a network's order is its wiring's, and the layout doesn't re-order it. If cables double back, the engineer moves the devices on the GA. A made-up lead (Cat6, USB) has no ferrules: its row is the lead, end to end.
+  - **The incoming supply's cable isn't a panel wire** (point 86): a leg that ends at an *Incoming supply* symbol is a field cable, and isn't in the wire check.
+  - **Breakers fed from one rail are looped with links like anything else** (point 87). A comb busbar fitted in their place is the builder's choice, written under *Departures* on the QC form (`test-workbench.md` §10, ruling 17).
+  - **A wire through a current transformer says so on its row** (point 89, with E18): *through T6-4, P1 towards Q1*, and the picture shows the ring on it, so it's threaded before it's terminated.
+  - **Looping stops at the boundary terminals:** nothing outside the panel is wired in this build; past them the cores are a cable's.
+  - **The wire's number is unchanged:** every wire of the chain carries the potential's one number, as now. Ring terminals and a ring's wires carry it too (the conductor's tag, 4 or 0): nothing is renumbered and there are no sub-numbers. So a transformer's secondary may be 1-12 to its breaker, and from the breaker's output it's 4: into the ring terminals, round the ring and back. Its colour is the colour of the legs it's made from; where they differ, the leg that reaches its far terminal.
+  - **The wire check lists these wires,** each with two terminals for ends, **the Markers schedule has a marker at both ends of each, and the Terminals schedule says what lands on each side of a terminal from them;** and Verify's build order and partners (`test-workbench.md` §10, rulings 10 and 12) are worked from them.
+  - There's no setting a landing by hand: Ferrule carries it. If a drafter needs a wire to land somewhere in particular, it's drawn to that terminal.
+
+  **Built first, and judged before anything is built on it** (ruled 1 Dec 2026): E19 is the first thing built in v0.8's Verify work, on its own. When it's merged, the build prints CP-02's wire check for the user to judge at that stop (*is this how I'd wire it?*) before E21 and Verify go on top. The rest of v0.8 stays one release.
+
+  **STOP before this entry, and again after it** (ruled 1 Dec 2026). E19 is to be built by Fable. Whichever model is building v0.8 stops before starting E19, notifies the user and waits for the model to be switched to Fable; when E19 is merged it stops again, notifies, and waits for the switch back before going on. Carry this into the v0.8 plan's stops and into `CLAUDE.md` when they're written.
+
+  **For whoever builds it.** One function in core that takes a page set's segments and gives the wires as built; `wires` (`testsheets.ts`, where `endName` gives *(junction)*), the Markers schedule (`schedules.ts`) and Verify all read from it. A net is the legs joined at junctions and along bars that aren't a distribution block (`isBar`, `symbol === "rail"`); `blockWays` shows how a block's own wires are counted. Size it before starting: it's the largest piece of Verify, and the fixtures' Markers schedules will all change. **What a sweep of every Draft part found (points 83 to 91) is all ruled, and written in here, in E21 and in `test-workbench.md` §10, ruling 17.**
+
+  **How it sits with what Ferrule has (checked 1 Dec 2026):**
+  - **DIN rails:** the GA already knows which devices are on a rail (it works out each rail's fill). A device on the backplate that's on no rail goes with the nearest one. A project with no GA can't be split by *Most links in a run*: it's one chain in the drawing's order, and Check says the number waits on the layout.
+  - **Doors:** each door-front sheet, leaf or door of a modular door is a door.
+  - **Where a device is:** a GA item names the schematic parts it is (`refs`), a module by its plant, a strip by its terminals. A contact has no item of its own: its place is its coil's device. (CP-02's 0 V has 47 contact terminals, all on relays that are placed.)
+  - **The feed has to be worked out:** Simulate keeps its sources by element (the incoming supply, a transformer, a plant's supply output), not by conductor, so there's no stored *terminal a potential is fed from*. It can be read from Simulate's own graph: with every switch made, the terminal of the looped set nearest a source (`currentFlow` gives each node's distance). Where a set reaches no source, the chain starts at the first terminal in its order.
+  - **Side by side means next to each other in the strip's order,** as the strip is laid on the GA and the terminal block, not consecutive numbers: terminals are numbered by position on the sheet (*X4:13-7*), not 1, 2, 3. The mock-ups' *X4:1* to *4* are for reading only.
+  - **How the fixtures divide** (0.7.19): CP-02's 0 V has 139 terminals on the backplate over 5 DIN rails and 49 on the door; its LT is 50 terminals, all on the door; its CCT has 43 of its 83 in the boundary's terminal block. CP-01's 0 V has 52 of its 121 there. A boundary terminal is a link in the chain on its panel side like any other terminal.
+  - **Cost:** the wires as built are worked out once when the drawing or layout changes and kept, for Check's pass (CK-56), the schedules and Verify to share. CP-02 has 902 legs; the build measures it there.
+  - **The file:** *Ring*, *Most links in a run*, *Door on its own run*, an earth's *Looped* and Verify's results are new in the file, so `FORMAT_VERSION` moves and the examples are rebuilt.
+  - **Simulate** is untouched: jumpers, rings and chains are all one potential to it.
+
+  **Measured on the fixtures at 0.7.19 (1 Dec 2026), running these rules over them:**
+  - A rail-fed potential isn't one `Conductor` record: each leg off a rail is its own, all carrying the distribution's tag. A looped set is found from the rail's distribution (`params.dist`), and from junctions and link ends, not from `segment.conductor`.
+  - CP-02: 902 legs, 440 drawn terminal to terminal and 462 onto a tee, rail, link end or earth. Its looped sets: 0 V 188 terminals, CCT 83, LT 50, 0VDC 35, G and G0 15 each, FCCT 8, +24V 6. CP-01: 0 V 121, 24DC 32. DB-01: L1, L2 and L3 7 each.
+  - CP-02 has 9 coil terminals with two or three wires drawn straight on as well as a tee (a coil's A1 with its lamps in parallel); CP-01 has 1.
+  - Two things this showed, a chain of 188 terminals from one feed and Ferrule's own examples tripping E20, were points 92 and 93, both ruled and written in above.
+
+  **To look at once built.** CP-02's control sheets, whose rails feed a dozen coils each: the 24 V and 0 V as chains in the wire check, no end reading *(junction)* or a rail's name, and every marker with two terminals.
+
+  **Goes with** E6, E20.
+
+- [ ] **E34. A wire is numbered from the end it's fed from.** *Fix. NU-6, DR-45. From point 112. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* a wire comes in from sheet 1 as 1-18A, goes through F2-7 and should become 2-7, but becomes 1-22A. A wire on no terminal and no supply is numbered from its end on the earliest sheet, then the highest on it (NU-6). Through a link pair it's one wire (DR-45), so a wire leaving a fuse on sheet 2 for a contact on sheet 1 is numbered from sheet 1. See `qa_pics\Screenshot 2026-12-01 link-number-sh2.png` and `link-number-sh1.png`.
+
+  - **Such a wire takes its number from where it's fed:** here the fuse's outgoing terminal, so 2-7, on both sheets.
+  - **Terminals and supplies still come first:** a wire on a terminal takes the terminal's number (NU-5), one on a supply the supply's (NU-7). This changes only the rule after those.
+  - ***Fed from* is what E19 works out:** the terminal the potential's chain starts at, so a wire's number and the first row of its chain point at the same place.
+  - **Decided in writing it up, not ruled; say if it's wrong:**
+    - A wire with no feed to find (a signal between two devices, a volt-free loop, a return) keeps today's rule.
+    - **Nothing goes round in a circle** (asked 1 Dec 2026, and checked): the feed is found from what the drawing joins and its supplies, never from a number, and E19 gives every wire of a chain its potential's one number without reading it. So the order is always drawing, then feed, then number.
+  - **E19 is the guide** (ruled 1 Dec 2026: far more time went into its ruling). E34 has no rule of its own for what a feed is: it takes the terminal E19 starts the chain at, however E19 finds it, and where E19 picks between two feeds E34 takes the same one. Two things raised while writing this up are E19's to settle, at its stop, and not decided here: whether the feed is read with every part closed or from a run of Simulate (a wire behind an interlock), and which feed a wire with two takes (a start button in parallel with its holding contact).
+  - **A locked number stays as typed,** and Renumber's table shows every number this changes before anything is applied (NU-2).
+  - **Put into v0.8 by the user's ruling,** though it's a new rule for Renumber: it reads what E19 already computes, and v0.8 is the release where no drawn project carries over.
+
+  **Goes with** E19, and is built after it.
+
+  **For whoever builds it.** Step 3 of the wire numbers in `renumber.ts` picks a conductor's start by sheet, then height; the start becomes E19's feed terminal where there is one.
+
+  **To look at once built.** The screenshots' wire: 2-7. CP-01, DB-01 and CP-02 through Renumber's table, each changed number read against its drawing.
+
+- [ ] **E20. Check: no more than two wires in a terminal's clamp.** *Missing. CK. From point 74. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* only twin ferrules are supported, so a terminal takes two wires at most. Three or more in one terminal points to poor drafting, and should be flagged so the draft is put right: a drafter can always add terminals to double out of.
+
+  - **A new warning:** *K12-16:A1 has 3 wires: a clamp takes two (one twin ferrule). Add a terminal to split it*, with *Show* to the part.
+  - Counted on the wires as built (E19), so a looped potential, one in and one out, never trips it; it catches wires drawn straight onto a terminal that's already full.
+  - It leaves out a distribution block and an earth bar, which have a way for each wire. A jumper bar (E21) isn't a wire and isn't counted.
+  - It comes after E19 has done what it can: wires fanned onto one terminal are carried on along the chain first (point 93), and the warning is for what still doesn't fit.
+  - Two is fixed: it isn't a setting.
+  - **It's two a clamp, one twin ferrule** (point 78, ruled 1 Dec 2026): a device's terminal is one clamp; a terminal block has a clamp each side, each counted on its own, so a block can hold two wires above and two below.
+
+  **Goes with** E19.
+
+- [ ] **E21. Jumper bars on terminals, and rings.** *Missing. DR-50, DR-96, DE-68, CK, AN-1, SC-8. From points 77, 80 and 81. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** A potential looped from terminal to terminal (E19) can be a very long chain, and one loose link drops everything after it. Panels common such potentials on terminals joined by a jumper bar, and ring them: out from one terminal, round the devices, back to another. *Your example:* four terminals for 0 V, *door out, door back, panel out, panel back*. See `mockups\ring-supplies.png` and `mockups\jumper-rings.png`, both redrawn 1 Dec 2026 to this entry as ruled, and accepted as they stand (with a row in *To draw* for each ringed potential, +24V as well as 0V, and the ring's count in Check's info line leaving out its two ring terminals). **`ring-supplies.png` is *Ring* alone:** the supply's three settings, one ring from two terminals. **`jumper-rings.png` has *Door on its own run* ticked as well:** two rings, the door's and the backplate's, from four terminals.
+
+  - **A jumper bar is worked out:** plain terminals side by side in one strip, on the same potential, are joined by one (point 88: not fused or knife terminals; earth terminals are joined by their rail). Boundary terminals are jumpered the same way, and take one wire from the chain. There are no wire links or twin ferrules between jumpered terminals. **Confirmed 1 Dec 2026: terminals that are just adjacent, with no part to place and no tick to set.**
+    - **Where it shows:** as a link drawn across those terminals on the boundary's terminal block and on the strip on the GA; in the Terminals schedule (SC-3), which says a terminal is jumpered and to which; and between two terminal symbols away from the boundary only where they stand next to each other on a sheet.
+    - **On the bill of materials:** *Jumper bar, 4-way*, counted with its strip on the GA sheet the strip is placed on, as the strip's terminals are (SC-8). It has a row in Design's Devices view under *Terminal strips*, so a device can be picked for it.
+  - **A ring leaves from and returns to terminals inside the panel,** never the boundary's: a common point in the panel for its runs to come back to.
+  - **Ring is a tick in Supplies, on a supply,** off unless set, and it covers the whole circuit: its line and its return are ringed together, so a panel is the same throughout (24 V ringed means 0 V ringed). **A switched line (DR-96) isn't ringed with its supply:** it has a tick of its own under it, off unless set, and it can be set only while its supply is ringed (point 81).
+  - **Door on its own run is a tick on the supply** (point 95, ruled 1 Dec 2026), in Supplies beside *Ring* and *Most links in a run*, off unless set. Off, the door's devices are at the end of the supply's run (or of the last run the number makes). Ticked, each door's devices are a run of their own, a chain or a ring as the supply is, from their own terminal at the common point, whatever the number says. So a panel of several compartments and circuits can have each door either straight off its circuit or on a run of its own. A panel with more than one door has a run for each door.
+  - **A ringed conductor's chains each come back, to a different terminal from the one they left:** out from one terminal of the jumpered group, round its devices, back to the next. The feed lands on the other side of the group's first terminal. As remarked: supply in on 1's lower side, door out from 1's upper, door back to 2's upper, all joined by the bar.
+  - **Ferrule says what terminals the runs need and offers them to place:** a potential is one run unless *Most links in a run* (E19) or *Door on its own run* splits it; a ring needs two terminals a run (out and back), a run that isn't ringed one where there's more than one. So a ringed 0 V that's one run needs two; with the door on its own run, four; split into three runs and the door, eight. Where the potential has a distribution block, its ways serve instead, and Check counts them. A conductor that isn't ringed needs none: its chain starts at its feed's own terminal (E19), or at a jumpered group where the drafter has drawn one. Design's *To draw* lists them (*0V ring: 4 terminals, jumpered*) with *Place*, red until they're on a sheet. Ferrule puts nothing on a sheet by itself.
+  - **The group's terminals are labelled with the potential's name only** (*0V*), as any terminal on it would be (ruled 1 Dec 2026). They don't say *out*, *back*, *door* or *panel*: that doesn't fit a terminal's label, and it makes no difference which is which. Which terminal a run leaves from and comes back to is in Verify's rows and in Check's info line.
+  - **Check, an error, when the group is short** (ruled 1 Dec 2026: spare terminals are welcome, so more than the runs need is never an error; the extras are jumpered in with the rest and the runs take the first terminals in strip order)**:** *0 V is set to ring in 2 runs and needs 4 jumpered terminals: X4 has 2.* Its *Show* goes to the row in *To draw*. The terminals aren't a special kind: the group is found by the rule, so deleting one makes it short and the error and the row come back until it's replaced.
+  - **Check, info, for each ringed conductor:** *0 V is one ring of 188 terminals, out from X4:1 and back to X4:2*; or, split: *0 V is ringed in 2 runs from jumpered terminals X4:1 to 4: door out 1, back 2; rail 1 to 3 out 3, back 4.*
+  - **A *Loop diagram* table** under Annotate's *Tables*, headed *LOOPS AND RINGS*: each looped or ringed conductor as built, a box a terminal in the order the wire reaches it, kept up to date as the network diagram is. Its Properties pick which supplies it shows, and its Size. It's the graphic Verify's picked-row picture uses, made once.
+
+  **STOP: built by Fable, straight after E19,** under the same stop (see E19).
+
+  **For whoever builds it.** *To draw* (DE-68) lists plant and modules today; terminals for a run are a new kind of row there, placed as *Place on sheet* places anything (DE-70). It sits on E19's function: a jumpered group becomes where a conductor's chains start and end. The names in the interface (*Ring*, *Loop diagram*, the four terminal names) are as here. Ruled 1 Dec 2026: the table's name, *Loop diagram* (it shows loops, which end at the last device, and rings, which come back); and that its Properties pick which supplies it shows, so a panel with many supplies can split them over two tables.
+
+  **To look at once built.** CP-02's 0 V with *Ring* ticked, first with no number (one ring, two terminals) and then with *Most links in a run* at 30: the *To draw* row, the terminals placed, the strip, the wire check's two rings with their ferrules, Check's info line, and the table on a sheet.
+
+  **Goes with** E19, E20.
+
+## Layout
+
+- [ ] **E1. Label plates: a tag each, and no text where it won't fit.** *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** A plate's text is never drawn smaller than 1.8 mm on paper. On a small-scale door (CP-02's, 1:13.7) fifty legend plates overflow each other. They read on a detail at 1:5.
+
+  - Every label plate is tagged **LP1, LP2…**, shown in its Properties. **The number counts on and is never used twice** (ruled 1 Dec 2026): a plate takes the next number when it's placed, and a deleted plate's number isn't given out again (LP1 and LP2 placed, LP1 deleted: the next is LP3). Renumber leaves plate tags alone and *Lock numbering* has nothing to hold: a tag may already be with the engraver, so it must never come to mean another plate. Ruled the same day: the tag can't be typed over; a plate pasted or duplicated takes the next number; the project keeps the highest number used, and a copy of the project keeps its plates' tags.
+  - On a view where a plate's text won't fit at its engraved height, the text is left off and the plate's tag is printed in its place. The plate's outline stays at true size and in its true position, so whoever builds the panel still has its size and place.
+  - Where the text fits, it's drawn as now. A detail at a larger scale carries the wording.
+  - The tag is the plate's row in the schedule (E4) and the reference to its detail.
+
+  **The picture.** `mockups\door-plates.png` (with E5 and E23), **ruled good 1 Dec 2026**, and with it: a plate keeps its colour and its symbol on a view where its words give way to its tag; a detail made from a plate keeps its letter and takes the tag as its title (*A · LP2*); in Properties the second line's height is beside the first, and the text colour is shown beside *Colour*, not set.
+
+  **Goes with** E4.
+
+- [ ] **E4. A label plate schedule, exported as a dimensioned PDF.** *Missing. LA-9, LA-26. From point 49. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** Label plates are usually made by a supplier (an engraver), as cable markers are, from a drawing of each plate. Ferrule draws plates on the GA but gives nothing to send.
+
+  - **Where it's asked for:** *Export label plates…*, a button on row two of Layout (WN-2), after *Place parts…* (ruled 1 Dec 2026).
+  - **What it sends.** An *Export label plates* PDF: every plate that has to be made, several to a page. **Each plate is drawn at whatever scale fits it on the page, stated beside its tag** (ruled 1 Dec 2026): it needn't be 1:1, since the dimensions carry the size. It's the largest scale that fits, and never larger than 1:1. Each shows its tag (E1), its outline dimensioned, every cut-out with its diameter and centre dimensioned from a corner, and every line of text where it's engraved, with its height. Fifteen plates might be eight pages.
+  - **Every plate has its own row in the schedule and its own drawing,** under its own tag, even where two are the same size and wording (ruled 1 Dec 2026): each is placed on the panel in its own place. There's no merging into one row with a count.
+  - **What's a plate to make.** A plate placed straight on the door, such as a rotary isolator's, is a plate of its own. A device's legend that lies on a bigger plate isn't: it's engraved onto that plate as a caption. So every item in the export is something to make, and nothing is listed twice.
+  - **Inherited from the devices on it.** A device (lamp, push button, selector) is on a plate when its hole's centre falls inside the plate's outline. Each such device's hole becomes a cut-out in the plate, and its own legend becomes a caption on the plate, in the place the legend already sits (E5 says where). Moving a device moves its cut-out and caption with it. The plate's own text stays for a heading (*AHU-01*).
+  - **Cut-outs always given.** Engravers often cut the holes; some panel shops drill them to line up with the door. The export gives them either way.
+  - **Drawn under its devices.** A GA draws by kind, not by the order things were placed: the door, then label plates, then the devices fitted through them, then dimensions. A plate is always under the lamps on it. No layers to manage.
+  - **A detail fitted to a plate.** With the Detail tool picked, a single click on a label plate makes a detail round it with a few millimetres' margin, titled with the plate's tag. Dragging still draws a box, as now.
+
+  **The picture.** `mockups\label-plates.png`: one page of the export, **ruled good 1 Dec 2026:** a schedule at its head (tag, size, colours, engraving, text height, cut-outs, fixing), then each plate with its outline, its cut-outs' centres measured along two edges from the plate's top left corner (the corner the layout measures from), and its text with its height. The page's head and foot are the forms' (project, panel, drawing ref., issue, serial number). The plate colours, the symbol, the fixing holes and the text height for each line it shows are E23.
+
+  **To look at once built.** CP-02's door, with group plates behind its lamps: a triangle of three filter lamps, captions above the top two and below the bottom one.
+
+  **Goes with** E1, E5, E23.
+
+- [ ] **E5. A door device's legend above, below, left or right.** *Tweak. LA-9. From point 50. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** A lamp, push button or selector on a door is drawn as one box (30 × 40 mm by default) with its legend always under the device. Lamps laid out round a plate (a triangle of three, captions above the top two) can't be drawn.
+
+  - A door device has a **Legend** setting: **Below** (as now), **Above**, **Left**, **Right**. Its box is laid out to suit: above and below keep 30 × 40, and at the left or right the box is wider than it's tall (ruled 1 Dec 2026, `mockups\door-plates.png`).
+  - The hole's centre is what dimensions and alignment use, as now: moving the legend doesn't move the hole.
+  - On a plate (E4), the legend is the caption engraved there.
+
+  **Goes with** E4.
+
+- [ ] **E23. Label plates: colours, a symbol, fixing holes, and a text height a line.** *Missing. LA-16, LA-9. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* while the export is being worked on, it's a good time to support colour combinations and symbols on label plates: a danger plate with the warning triangle for voltage is a very common one. A plate today is its size, up to two lines of text at one height, and where the text sits (LA-16). An engraver can't make a plate without knowing its colours, so E4's export isn't complete without them. See `mockups\label-plates.png` (LP1, LP3).
+
+  - **Colour:** a plate has a back colour, picked from five: **White** (as now, and what a new plate starts as), **Yellow**, **Red**, **Green**, **Blue**. Its text is black or white, whichever suits the back: black on white and yellow, white on red, green and blue. The text colour is worked out, not set. The plate is drawn in its colours on the door, in a detail and in the export, and the schedule (E4) has a *Colours* column (*Yellow, black text*).
+  - **Symbol:** a plate has a *Symbol*, None unless picked, from four to start with: **Electrical hazard** (a triangle with a flash), **General warning** (a triangle with an exclamation mark), **Earth**, and **Arrow** (up, down, left or right). It sits at the left of the plate, two thirds of the plate's height, in the text's colour; the text is laid out in what's left, by *Text at* as now.
+  - **Fixing:** *Adhesive* (as now: nothing drawn), **2 holes** (one at each end, at mid height) or **4 holes** (one a corner), with *Hole Ø* in mm (4 unless typed). Ferrule places them, their centres twice the diameter in from the edges, and the export dimensions them with the cut-outs.
+  - **A text height for each line:** a plate's second line has its own *Engraved text height*, the first line's unless typed, so a warning plate can have a large first line and a smaller second.
+  - **A plate's text takes fields** (ruled 1 Dec 2026), as other text does (AN-4): `{project:serialNo}` (E7), a project detail, a plant's tag. At 0.7.19 a plate draws its text as typed (`GaLayer.svelte`), so a field would be engraved as its letters.
+  - **A label plate can go on a door back and on a backplate** as well as a door front (ruled 1 Dec 2026; LA-10 has door fronts only, `ga.ts`): a serial or rating plate inside the door, a warning, a circuit label on the backplate. It's drawn, tagged and exported like any other.
+  - **A plate on a door back is *Adhesive* only:** its fixings would show on the front of the door, so *2 holes* and *4 holes* aren't offered there, and Properties says why.
+  - **Every plate is still a rectangle.** No round plates and no rounded corners.
+  - **Check warns when a cut-out clashes** (ruled 1 Dec 2026): a device's cut-out that runs off its plate's edge, or over a fixing hole or the symbol.
+  - **Not offered:** a conformity mark, which is the maker's own declaration and not Ferrule's to draw, and free artwork or a pasted picture, which an engraver can't work from.
+  - The symbols are drawn in the usual form of each; Ferrule doesn't say a plate meets any standard for safety signs.
+
+  **Ruled 1 Dec 2026:** only a plate on a door front takes cut-outs and captions from the devices on it (E4). **A plate inside the door can't sit where it would back onto a lamp's or another door device's cut-out, so Check warns of the overlap,** with *Show* to the plate; Ferrule doesn't stop it being placed there. The export's schedule (E4) gains a *Where* column (door front, inside the door, backplate), so whoever fits the plates knows where each goes.
+
+  **Ruled 1 Dec 2026, having been decided in the writing up:** the text colour is worked out from the back colour, not picked; there's no black plate; the symbol is at the left only, at two thirds of the plate's height; holes are twice their diameter in from the edges, Ø 4 mm unless typed.
+
+  **For whoever builds it.** `GaItem` (`model.ts`: `textMm`, `textAt`; `validate.ts` reads them), `setGaItem`'s patch in `ops.ts`, `plateTextLayout` (`ga.ts`) and where a plate is drawn in `GaLayer.svelte` (one `fit.size` for both lines today). New fields are new in the file, so `FORMAT_VERSION` moves with E19's. The GA already prints colour (earth terminals are green-yellow, LA-24).
+
+  **To look at once built.** A yellow warning plate with the hazard symbol and two holes on CP-02's door, on the door sheet, in a detail and in the export.
+
+  **Goes with** E1, E4, E5.
+
+- [ ] **E12. The enclosure in the Devices view and on the bill of materials.** *Missing. DE-86, SC-8, AN-19, CK-19, LA-33. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the bill of materials has no line for the panel's enclosure itself. Once a GA is made with an enclosure size, the enclosure should be in the device list, so a device can be picked for it and it goes on the bill of materials.
+
+  - **The Devices view has a row for the enclosure** as soon as the project has a GA sheet that draws one (a backplate or door-front sheet of its own, not a view of another's door, not a detail). One project is one panel (v0.7 E29), so it's one row, in a group of its own, *Enclosure*, listed first. It reads its size from the GA: *Enclosure, 600 × 800 mm*. The row comes and goes with the GA, like a terminal strip's; nothing is set on it until a device is picked.
+  - **A device is picked for it as for any other row,** from the device table, among the devices that suit an enclosure (a new *Enclosure* entry in what a device suits, LA-33), or any device that suits anything.
+  - **The bill of materials has a line for it,** on the sheet that draws the enclosure (the backplate's where there is one): the device's name, maker and part, quantity 1. With none picked it's *Enclosure 600 × 800 mm (no device picked)*, as other parts show their generic size. The Bill of materials table (AN-19) follows.
+  - **Check counts it** among the things with no device yet (CK-19).
+  - **Sizes stay typed by hand** (point 65, ruled 1 Dec 2026). The enclosure device's width × height × depth is typed into the device table from its datasheet, as every device's is (LA-33). Nothing reads a datasheet, and Panel data's *Enclosure* row stays as it's typed (v0.7 E34): neither is filled in from the other.
+  - **Check flags a size that doesn't match** (a new warning): when the enclosure's device is picked and its width × height isn't the GA's enclosure size, *The enclosure's device is 1000 × 1200 mm, the GA draws 1000 × 1800 mm*, with *Show* to its row in the Devices view. The two are compared as typed, so they're typed to the same measure.
+
+  **The picture.** `mockups\enclosure-row.png`, **ruled good 1 Dec 2026,** and with it: the enclosure counts in the existing *no device yet* warning (CK-19) and has none of its own; its bill of materials line has an empty *Tags* cell.
+
+  **For whoever builds it.** The rows are made in `devicerows.ts` (`DeviceRow`, `DEVICE_GROUPS`; a key such as `enclosure` beside `el:`, `strip:` and `plant:`), and the picks are set by `setDevices`. The bill of materials is `billOfMaterials` (`schedules.ts`), which today counts only `gaItems`. The size is `ga.enclosure` (`model.ts`, the inside size); a door view of another sheet (`ga.of`) and a detail sheet don't count.
+
+  **To look at once built.** CP-01, DB-01 and CP-02: the row in the Devices view, the line on the bill of materials before and after a device is picked, and Check's count.
+
+## Simulate and plant
+
+- [ ] **E2. A power point both ways, and "fed from elsewhere".** *Missing. DE-12 onwards, SM-17. From point 47. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** A UPS's DC terminals take the power supply's 24 V in and give the battery's 24 V back out. Ferrule can draw it as mains passing through (*Through*, v0.7 E26), which keeps the wire numbers but drops when the supply does, or as a supply of its own (CP-02 in 0.7.19), which carries on but numbers afresh. Neither is both.
+
+  Two general additions, nothing changed in how forms or terminals work today:
+
+  - **A new point form, Power in/out:** a power point both ways. It's a load, like a *Power input*, whenever something else feeds its terminals, and a source, like a *Power output*, when its conditions say so. A supply's tag, a wire's colour and current carry through its terminals as through any conductor.
+  - **A new condition, fed from elsewhere:** a point reads whether its own terminals are live from something other than itself. It reads only its own terminals, never another plant item: whatever feeds them has to be wired to them on the drawing. Worked out with the point's own output left out, and every other *Power in/out* point's (below), so it doesn't switch itself off and on.
+
+  **A UPS is then drawn as the real unit is wired** (ruled 1 Dec 2026, after checking the simulation at 0.7.19; `mockups\power-in-out.png` and `mockups\ups-conductors.png`):
+
+  - **One pair of DC terminals, in and out.** The power supply's 24 V comes in on them and the UPS's own supply goes out on them: a *Power in/out* point on the power supply's own conductor. There's no separate *DC in* and *DC out*: that isn't how the unit is wired in the panel. The wires keep the conductor's one number.
+  - **The battery is plant of its own, wired to the UPS's battery terminals through an inline fuse.** The UPS's *Battery* point is a *Power input* that senses it. Nothing on the UPS is clicked: pulling the fuse in Simulate is the flat battery.
+  - **The DC point follows *not fed from elsewhere* and *Battery on*.**
+  - **A clicked output can start on:** a tick, *On at rest*, off unless set, on an output that's clicked (one that follows nothing). The battery's *Power output* has it ticked, so the battery is live until its fuse is pulled. Without it a clicked output starts off, as now.
+  - ***Fed from elsewhere* leaves out every *Power in/out* point's output, not only its own:** it means fed by something that isn't itself a standby. It's a fix inside the simulation only, with nothing to draw or set. Without it two such points on one conductor switch each other off and on and never settle, and a standby generator beside a UPS never starts.
+  - **Everything on the conductor stays up,** since a conductor is live or dead as a whole (DR-50): the same wire number past the UPS means the same conductor. That's how the real panel behaves with a UPS wired this way. **A UPS with separate in and out, whose input side feeds other things** (CP-02's mains one: L feeds TX1 too) **stays as it's drawn today,** a supply of its own on its own conductor with its own numbers: its input side has to be able to die. E2 doesn't change it. **And it's the design's intention as well** (the user, 1 Dec 2026, of a 230 V UPS with a plug in and a plug out, inline with the supply): the feed out of a UPS isn't named or numbered as L. It's a kind of switched supply, so it's UL, a conductor of its own, with L coming in from the isolator.
+
+  The same pieces draw a standby generator that starts when the mains aren't feeding its bus, a backup power supply, or a second inverter that takes over when the first drops.
+
+  **For whoever builds it.** The fed-from-elsewhere state is worked out in `pass` (`sim.ts`: the live supplies less the left-out ones, across the point's terminals) and kept like a load's, since a condition's state reads only the simulation's state. The point is a load for its plant's draw while fed (SM-20) and a source while it feeds (SM-21), and it's never a short with what feeds it (the same-distribution test in `pass`). *On at rest* is the `initial` of the output's toggle (`compile`).
+
+  **To look at once built.** A 24 V DC UPS and its battery on a power supply's 24 V: with the supply off the 24 V stays up from the battery on the same wire numbers, and pulling the battery's fuse drops it. It's tried in a test project the user builds once there's a build (ruled 1 Dec 2026): no example gains a DC UPS. CP-02's own UPS is left as it is, its leads in and out being plug-in connections.
+
+- [ ] **E22. A coil can be flagged by hand in Simulate.** *Missing. SM-1, SM-5, SM-11. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* in a real panel a relay can be flagged by hand (its test flag pushed over) to prove what its contacts do, without its coil being powered. Simulate has no way to do that: a coil only pulls in when its circuit energises it (SM-5), and only switches, buttons, selectors, isolators, breakers, fuses and plant outputs can be clicked (SM-1 to SM-4).
+
+  - **Clicking a coil in Simulate flags it:** its contacts go over as if it had pulled in, on every sheet, and stay over until it's clicked again. A coil is outlined in orange as other operable things are.
+  - **A flagged coil is drawn as flagged, not as energised:** a small flag mark on it, and it doesn't turn red unless its circuit is also live. Flagging moves the contacts; it puts no voltage on the coil.
+  - It's listed as flagged under *Coils and lamps* in the floating panel, and *Reset* clears every flag.
+  - A flag only holds a coil in. It can't hold one out against its circuit.
+  - **A timer can be flagged too, both ways** (point 82, ruled 1 Dec 2026). Many real timer relays have no flag, but Simulate is for testing, so it does more than the panel can:
+    - **Click:** flagged as if it were energised. It runs its function and its time (SM-6), its contacts going over when they would; *Next timer* jumps to it as usual.
+    - **Shift+click:** flagged at once, its contacts over now, the time skipped. (As Shift+click latches a push button, SM-2.)
+    - A click on a flagged timer clears it, whichever way it was flagged. The flag mark shows which: running its time, or over at once.
+
+  **For whoever builds it.** `toggle` and `hold` in the simulation's core, which today take switches and plant outputs; a coil's state would be *energised or flagged*. Expectations are judged as they are now, on what the contacts do.
+
+  **To look at once built.** CP-01's fan control sheet: flag the run relay with the supply off, and its contacts on the other sheets go over while the coil stays unlit.
+
+## Design
+
+- [ ] **E10. Fill down passes over a master.** *Fix. DE-59 onwards. From point 61. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** *Your remark:* filling unit ids down a network gives an error when every row is picked and the first is a *master*: "Type the first one's, then fill down". It only works once the master is unpicked, which isn't transparent. See `qa_pics\Screenshot 2026-11-30 205120.jpg`.
+
+  - *Fill down* passes over any picked row that takes no address (a Modbus RTU bus's master, whose cell reads *master*). It counts on from the first picked row that does.
+  - The message is given only when that first row is empty.
+
+  **For whoever builds it.** `fillDown` (`src/core/addresses.ts`) takes the first picked row's value. Leave out the rows the address table already leaves out (`m.host && masterHasNone`, as `asked` is worked out) before taking `rows[0]`.
+
+- [ ] **E14. A library device keeps pictures only, made small.** *Tweak. LA-35. From point 66. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** A device in the shared library holds datasheets (PDF) and pictures, added with *Add files…* (LA-35). Weighed up: nothing in Ferrule reads, checks or exports a datasheet, the handover pack leaves them out (E6), and the maker's site always has the current one. A picture does earn its place: it's optional, and it tells at a glance what a part is, and two parts with like names apart. Today either is kept as uploaded, up to 25 MB, in the library's folder for the device.
+
+  - **Datasheets go.** *Add files…* takes pictures only (*Add pictures…*); a PDF is refused with the reason.
+  - **A picture is made small when it's added:** scaled down so its longer side is at most 1024 px (never up), and stored as WebP. A picture already in the library stays as it is.
+  - **The datasheet code goes with it** (ruled 1 Dec 2026): there's no backwards support before release, so nothing is kept for datasheets. A device's files are pictures, with no type to tell them apart, and a library entry that lists a PDF is read without it. The PDF file itself is left where it is in the library's folder, not deleted: it's the user's file.
+
+  **For whoever builds it.** `src/server/devices.ts` (`FILE_RE`, `FILE_TYPES`, `MAX_FILE`, `type: "datasheet" | "picture"` in `DeviceFile` and `parseDeviceFile`, `src/core/devices.ts`; the words *datasheets and pictures* in messages, comments and LA-35) and *Add files…* in `DeviceProps.svelte`. The server has no image library, so scale and encode in the browser (a canvas, `toBlob("image/webp")`), falling back to JPEG where WebP can't be written. The files are in the library's folder, not the project file (a project's copy of a device, LA-36, carries no files), so this keeps the library small, not the project.
+
+  **To look at once built.** A large phone photo added to a device: its size on disk before and after, and how it reads in the Properties.
+
+## Interface
+
+- [ ] **E11. Help goes, for now.** *Tweak. WN-1, WN-18, WN-25, CK-65. From point 62. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** *Your remark:* the Help window can be tiled, when it should just act like a pop-up. It's also greatly out of date (it still describes the old way of placing, the old R and Flip rules, and docking). Remove it for now, and consider improving it before re-implementing it.
+
+  - The help button and its window go.
+  - Statements that name Help are rewritten. CK-65's sentence stays in the Check window and the README.
+  - **It isn't brought back in v0.8** (point 62, ruled 1 Dec 2026): it was never used, because it didn't help. **Help stays outside the application** (ruled 1 Dec 2026): it's documentation, in the README on GitHub or the like, and never a window in Ferrule again.
+
+  **For whoever builds it.** `HelpDialog.svelte`, its `"help"` dialog name and button in `EditorView.svelte`, and the `help` window store.
+
+- [ ] **E17. All the example projects on the project list.** *Tweak. ST-10. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the project list offers only the CP-01 example. DB-01 and CP-02, drawn in v0.7's step 8, are only in the repo's scripts, so with each build there's no easy way to open them for smoke testing, QA and trying features.
+
+  - **The example line offers each example:** *Add an example: CP-01, DB-01, CP-02*, each a link with a few words on what it is (an air handling unit's control panel with a BMS controller; a three-phase distribution board; a BMS control panel). Each adds a fresh copy to the list under its name (`DB-01.ferrule`…), and adding one that's already there is refused as a taken name is, as ST-10 has it.
+  - A new version's example (ST-10) joins the line, rather than replacing one.
+  - **Two more of the user's own are planned** (1 Dec 2026), for five in all: worked up during v0.7's QA round to show what Ferrule can do and give plenty to test. Like every example they're generic (no names, firms, parts or drawing numbers from a real job), and they come in as build scripts beside the others, so they're rebuilt with every change to the file format. Not built at 0.7.19: QA for this round uses CP-01. **How they come in** (the user, 1 Dec 2026): the user draws each and sends its `.ferrule` file, and it's written up as a build script from that, so the five go into every build. **They follow after round one and beyond** (ruled later the same day): they're drawn once drafting has little friction, in whichever build that is, and round one doesn't wait for them.
+
+  **For whoever builds it.** `examples` in `src/server/main.ts` (today `{ "cp-01": … }`; DB-01 and CP-02 build as `scripts/build-db01.ts` and `scripts/build-cp02.ts` do) and `example()` in `Picker.svelte`, which posts to `/api/examples/cp-01` only; `/api/examples` already lists the names.
+
+  **To look at once built.** The project list in the built exe: each example added and opened.
+
+## Verify
+
+- [ ] **E6. Two stages of testing, each worked through in Ferrule and exported as its record, and a handover pack.** *Missing. SC-1. From point 51. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  **What's wrong.** v0.7's test sheets are printed blank and filled in by hand: nothing a builder or tester does is kept, and nothing comes back out as proof. A Test workbench is only worth having if it gives a panel shop the records that show the panel was checked and tested.
+
+  A panel is checked and tested in two stages, by different people. Each is worked through in Ferrule, its results kept in the project, and exported as a PDF of its own; a third PDF gathers everything for handover. That is the point of the Test workbench.
+
+  - **The workbench is called *Verify*** (ruled 1 Dec 2026), not *Test*: the forms' own word (design verification, routine verification), and it's what the person does, not Ferrule. It's used from the start of the build, not only at test: the wire check is ticked off as each wire goes in, so numbering is locked when the build starts. Its screen is `mockups\test-workbench-1.png`. In the interface the three are *QC*, *FAT* and *Handover*, and the buttons *Finalise QC…*, *Finalise FAT…* and *Handover pack…*; *form 1, 2, 3* is how these notes count them. **Everything about how it works is ruled in `test-workbench.md` §10, and that's what to build from:** the rows and their box (11, 15), the build order (10), partners and ferrules (12), the layout (13), a build's states, drafts and finalising (14), what the finalise prompts ask (21, with `mockups\finalise-qc.png` and `mockups\finalise-fat.png`), *Departures* on the screen, help on hover and the words *wrong* and *failed* (22), changing the drawing mid-build and N/A (15), readings and Test values (6, 7, 9), what sends a row back to redo (5, 8), and the wires it lists (16, with E19 to E21).
+  - **Form 1, the builder's: QC and design verification.** Done once the panel is built and wired, by the builder, before it goes to test. The QC inspection (v0.7's *Inspection* and *Wire check*), and the design verification checklist for a small control assembly, following Annex C of the verification guide (`test-workbench.md` §8): each characteristic with the route taken and its evidence. One project is one panel, so it's done per panel. *Departures* (rulings 17 and 21), on a draft as on the record. Signature boxes for *Built by* and *Checked by (QC)*, their names typed when it's finalised (ruling 21).
+  - **Form 2, the testers': the FAT.** Done by the testers; it doesn't wait for form 1. The routine verification checks, each by name, **without clearances and creepage** (ruled out 1 Dec 2026, `test-workbench.md` §10, ruling 20), so eight: degree of protection; protection against electric shock and the protective circuit's continuity; built-in components; internal circuits and connections; terminals for outside conductors; mechanical operation; dielectric properties; wiring, operational performance and function. Then v0.7's *Insulation and earth*, *Supplies*, *IO check* and *Functions*, the lamp test included, with the live checks ruling 20 adds (phase sequence, residual current devices, instruments). **The forms follow good practice and the user's references; they aren't a claim to IEC 61439-2, which the user isn't working to.** Each row starts blank (not tested) and is ticked when it passes or crossed when it fails, a cross marking it to revisit, or marked N/A; there's no snag list (`test-workbench.md` §10, rulings 3, 11 and 15). Then the instruments used, each with its type, make, model, serial number and next calibration date, typed each time it's finalised (ruling 21); signature boxes for *Tested by* and *Witnessed by*.
+  - **Form 3, the handover pack.** One PDF of everything that went into building the panel: the drawing set (schematics and GAs) at the revision tested, the bill of materials, the schedules (terminals, cables, wire markers, IO and points, network), and forms 1 and 2 as recorded. **It doesn't hold the label plate export** (E4; ruled 1 Dec 2026): that's for building the panel, not for the client. **It holds no makers' datasheets or manuals** (ruled 1 Dec 2026): they'd make it far too large, and the bill of materials names every item's maker and part number, so a manual can be found from it. Nor does the device table get a datasheet link or a place to keep datasheets (point 66): links go stale, and stored PDFs would bloat the project file for nothing the pack uses. A device's *Notes* (LA-33) takes anything a user wants to keep with it.
+  - **Signing is done outside Ferrule.** Ferrule has no user accounts, so the forms print their signature boxes blank, to sign on paper or in a PDF editor. Nothing is locked by a signature: form 2 can be started whether or not form 1 is finished.
+  - **Each points to what was tested:** the drawing set's revision and its status (v0.7 E31), printed on each form.
+  - **None claims conformity.** Each records the checks done and their results. Ferrule never says the panel complies with a standard, and no form is worded as a declaration of conformity. Each record's foot says so (ruling 21).
+
+  **STOP, once results are kept in the file and the build's lock works, and before any form is built on them** (ruled 1 Dec 2026). Everything else in Verify stands on those two: the forms, finalising, new issues and the recheck rule. At the stop the examples are built, the smoke test is run, and the user checks there's still a working application before the build goes on. Carry this into the v0.8 plan's stops and into `CLAUDE.md` when they're written, with E19's. No stop is wanted after the label plates (E1, E4, E5, E23): they stand on little else.
+
+  **Goes with** the Test workbench (`test-workbench.md`), whose questions are all ruled, in its §10.
+
+- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026.*
+
+  **What's wrong.** Nothing ties a record to the panel it was made for. One project is one panel (v0.7 E29), but a project has no number of its own to print on its forms or fix to the panel.
+
+  - **Serial no.** is shown under *Project…* (PR-1), beside the other details, and can't be edited: it's part of the project, so the number on a record always leads back to the project file it came from.
+  - **It's 10 digits, made once at random when the project is created,** and kept in the file. It isn't worked out from the file's contents, which change with every save. It's written as three, four and three digits with hyphens, for reading back: *482-1390-576*, wherever it's shown or printed (the field included).
+  - **A copy is another project, so it gets a new one:** *Save as…*, *Duplicate…* and a project made from a template. *Rename…* keeps it.
+  - **It's printed small on every printed sheet** (and every page of an exported PDF), in the bottom right-hand corner outside the title block, at 1.8 mm: *S/N 482-1390-576*. Anyone holding a sheet can match it to its project.
+  - **It's a field like the other project details:** `{project:serialNo}` in any text (AN-4), so it can go on a label plate, printed and fixed in the panel (inside the door, say), and on a sheet's title block or cover if wanted.
+  - **It's printed on all three forms of E6,** so a record can be matched to the panel built.
+  - **A restored backup keeps it** (point 67, ruled 1 Dec 2026): *Restore…* (ST-25) brings back the same project from an earlier point in time, so its forms still match the plate in the door.
+
+  **The picture.** `mockups\serial-number.png`, **ruled good 1 Dec 2026,** and E7 kept whole after a second look at whether it's wanted: it helps index a project, and it's the one identifier that can't be the same on two copies. The field sits under *Project…* after *Drawing ref.*, greyed. The footer is in the margin below the title block, right-aligned to the frame's edge: at 0.7.19 the title block runs the sheet's full width and ends about 10 mm above the paper's edge, so the number takes unused space and nothing on the sheet moves or changes size. It's nearer the paper's edge than anything else (about 6 mm). **Test printed 1 Dec 2026 from `mockups\serial-footer-test.pdf`: it prints whole, with plenty of room.**
+
+  **The plate in the panel isn't made by Ferrule** (checked against 0.7.19 and ruled 1 Dec 2026): it's a label plate the drafter places, with the field typed in its text. Two things it needs, both in E23: a plate's text takes fields, and a plate can go inside the door or on the backplate.
+
+  **For whoever builds it.** No two numbers need to be unique across the world, only unlikely to repeat in one shop: ten random digits (`crypto.getRandomValues`) are enough. A project made before this has none, and there's none to give one to: a 0.7.19 file doesn't open in 0.8 (below the lock, at the head of this list). The footer is drawn with the sheet's frame, so the print view, PDF export and DXF export (v0.7 E20) all carry it.
+
+  **Goes with** E6.
+
+## Looked at and left as they are
+
+- ~~**E3. A panel switch as a part of its own.**~~ *Looked at and left as it is. From point 48. Build 0.7.19. Ruled 30 Nov 2026.*
+
+  A panel thermostat is a contact with *Operated by* set (v0.7 E25). Since 0.7.19 it's on the GA and the bill of materials as a *Panel switch*, and Check doesn't ask for its coil. Asked whether it should also be its own part in the browser: the contact with its drop-down is how it should stay. Nothing to build.
