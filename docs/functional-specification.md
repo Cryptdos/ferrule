@@ -639,7 +639,7 @@ General arrangement (GA) sheets drawn to scale. Positions and sizes are in milli
 - **LA-13** A controller's modules go side by side in rail order.
 - **LA-14** On a door, lamps, push buttons, keyswitches and an isolator's handle are drawn from their schematic parts.
 - **LA-15** A **Device (no schematic part)** takes its own name (for the bill of materials), tag, size and door cut-out (`22.3` round, or `92 x 92`).
-- **LA-16** **Label plates** are at true size; text may have a second line; *Engraved text height* in mm; the text sits in the middle or at any of eight places round the edge.
+- **LA-16** **Label plates** are at true size; text may have a second line; *Engraved text height* in mm; the text sits in the middle or at any of eight places round the edge. Every plate is tagged **LP1, LP2…** (v0.8 E1), shown in its Properties and not typed: a plate takes the next number when it's placed (pasted or copied too), and a deleted plate's number isn't given out again (LP1, LP2, LP3 placed, LP2 deleted: the next is LP4). The project keeps the highest number given; Renumber and *Lock numbering* leave plate tags alone. On a view where a plate's words won't fit at their engraved height (and never under 1.8 mm on paper), they're left off and its tag is printed in their place, the plate's outline still at true size in its true place; where they fit, they're drawn as before, so a detail at a larger scale carries the wording.
 - **LA-17** **Dimensions**: click each point (snapping to edges and middles), then double-click where the line goes. *Chain* gives the gaps along a run; *Baseline* each distance from the first point. A dimension follows the items it's on when they move.
 - **LA-18** Dragging moves an item in 5 mm steps (`Shift`: 1 mm). Arrow keys nudge 5 mm, `Shift`+arrow 1 mm. `R` rotates. `Del` removes it from the GA (not from the schematic).
 - **LA-19** An item's Properties gives X, Y, width, height, *Rotate*, *Delete*, a link to the schematic part on its sheet, and its device, shown, not set, with *In Design →* to its row in Design's Devices view (DE-86).
@@ -649,6 +649,7 @@ General arrangement (GA) sheets drawn to scale. Positions and sizes are in milli
 - **LA-23** *Split here* on a strip puts that terminal and the rest on a second item on the next rail down; each prints its range (*X1: 1–48*). Deleting the second joins them again.
 - **LA-24** Earth terminals are green-yellow on the GA; fused and disconnect terminals take their own, wider sizes.
 - **LA-25** Notes on a GA are ordinary Text annotations, added in Annotate.
+- **LA-41** A lamp, push button or selector drawn on a door front has a **Legend** setting (v0.8 E5): *Below* (the default), *Above*, *Left* or *Right* of its hole. Above and below, the legend is a band under or over the hole (30 × 40 by default); at the left or right, a strip beside it, so the box is wider than it's tall (52 × 30 for a 30 mm hole). The hole's centre doesn't move when the legend does, and it's what a dimension to the device's middle measures (LA-17); its cut-out on the door back is round the hole's centre, the legend mirrored to the other side as it's seen from inside.
 
 ### Details
 

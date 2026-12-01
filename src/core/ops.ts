@@ -57,7 +57,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, connectedOfColour, fillColours } from "./legcolours";
-import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, moduleGaSize, deviceSize, suitsKey } from "./ga";
+import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey } from "./ga";
 
 export class OpError extends Error {}
 
@@ -2237,7 +2237,11 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
   if (it.kind === "label") {
     it.text ??= "LABEL";
     it.textMm ??= 5;
-  }
+    // Its tag (v0.8 E1): the next number, counting on and never reused, pasted or copied too.
+    project.plateTags = (project.plateTags ?? 0) + 1;
+    it.plateNo = project.plateTags;
+  } else delete it.plateNo;
+  if (it.kind !== "device") delete it.legend;
   // A detail gets the next free letter; a frame shows one detail, once, at the largest scale that fits (design-v0.3 §6).
   if (it.kind === "detail") it.letter = nextDetailLetter(project);
   if (it.kind === "frame") {
@@ -2291,6 +2295,8 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     else delete it.cutout;
   }
   if (patch.textMm !== undefined && patch.textMm > 0) it.textMm = patch.textMm;
+  // A door device's legend (v0.8 E5): its box is laid out to suit, and its hole doesn't move.
+  if ("legend" in patch && it.kind === "device") setDoorLegend(it, patch.legend ?? "below");
   // A label plate's text place (v0.4.x T12): null, or the middle, clears it.
   if ("textAt" in patch && it.kind === "label") {
     if (patch.textAt) it.textAt = patch.textAt;

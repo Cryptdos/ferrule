@@ -13,7 +13,7 @@ import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -91,6 +91,7 @@ export function parseProject(input: unknown): Project {
     // The Inspection sheet's general checks (v0.7 E35): as kept, or a new project's.
     inspectionChecks: Array.isArray(input.inspectionChecks) ? input.inspectionChecks.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim()) : [...DEFAULT_INSPECTION_CHECKS],
     ...(isObj(input.numberingLock) ? { numberingLock: { at: strOr(input.numberingLock.at) } } : {}),
+    ...(typeof input.plateTags === "number" && Number.isInteger(input.plateTags) && input.plateTags > 0 ? { plateTags: input.plateTags } : {}),
     plant: parsePlant(input.plant),
     ...parseSupplies(input.supplies, input.distributions),
     pages: [],
@@ -130,6 +131,9 @@ export function parseProject(input: unknown): Project {
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
   tidyDesign(project);
+  // The highest plate number given is never below a plate's (v0.8 E1), so no tag is given out twice.
+  const plates = project.pages.flatMap((pg) => pg.gaItems ?? []).flatMap((it) => (it.plateNo ? [it.plateNo] : []));
+  if (plates.length) project.plateTags = Math.max(project.plateTags ?? 0, ...plates);
   project.assets = parseAssets(input.assets);
   for (const pg of project.pages) {
     for (const el of pg.elements) {
@@ -674,6 +678,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(typeof it.cutout === "string" && it.cutout.trim() ? { cutout: it.cutout.trim() } : {}),
       ...(typeof it.textMm === "number" && it.textMm > 0 ? { textMm: it.textMm } : {}),
       ...(it.kind === "label" && (TEXT_PLACES as readonly unknown[]).includes(it.textAt) ? { textAt: it.textAt as TextPlace } : {}),
+      ...(it.kind === "label" && typeof it.plateNo === "number" && Number.isInteger(it.plateNo) && it.plateNo > 0 ? { plateNo: it.plateNo } : {}),
+      ...(it.kind === "device" && (it.legend === "above" || it.legend === "left" || it.legend === "right") ? { legend: it.legend as DoorLegend } : {}),
       ...(it.kind === "detail" && typeof it.letter === "string" && it.letter.trim() ? { letter: it.letter.trim() } : {}),
       ...(it.kind === "frame" && typeof it.detail === "string" ? { detail: it.detail } : {}),
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),

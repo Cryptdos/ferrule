@@ -37,8 +37,9 @@ export const FORMAT = "ferrule";
  * 29: v0.7 step 1a, a rail's or block's name at each end can be moved (namesAt).
  * 30: v0.7 step 3a, a terminal's number is a whole number, its name its id; Hide terminal numbers.
  * 31: v0.8 step 3a (E31), a terminal can have no number (kept under `~#1`); a port never holds one.
+ * 32: v0.8 step 5 (E1, E5), a label plate's number and the highest given; a door device's legend side.
  */
-export const FORMAT_VERSION = 31;
+export const FORMAT_VERSION = 32;
 
 export type ParamValue = string | number | boolean;
 
@@ -228,6 +229,15 @@ export interface DoorPane {
 }
 
 /** Something on a GA sheet, in real mm from the enclosure's (or door's) top-left corner, as the sheet sees it. */
+/** Where a door device's legend is, round its hole (v0.8 E5). Below when unset. */
+export type DoorLegend = "above" | "left" | "right";
+export const DOOR_LEGENDS: { value: DoorLegend | "below"; label: string }[] = [
+  { value: "below", label: "Below" },
+  { value: "above", label: "Above" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
+];
+
 export interface GaItem {
   id: string;
   /**
@@ -268,6 +278,10 @@ export interface GaItem {
   textMm?: number;
   /** Where a label plate's text sits (v0.4.x T12): unset, in the middle. */
   textAt?: TextPlace;
+  /** A label plate's number (v0.8 E1): tagged LP1, LP2… Given when it's placed, never typed, never reused. */
+  plateNo?: number;
+  /** A door device's legend (v0.8 E5): unset below its hole, or above, left or right of it. */
+  legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */
   dim?: GaDim;
 }
@@ -969,6 +983,8 @@ export interface Project {
    * is the latest revision's issue when it was turned on. Unset: off.
    */
   numberingLock?: { at: string };
+  /** The highest label plate number given (v0.8 E1): the next plate is one more, so a deleted plate's tag isn't given out again. */
+  plateTags?: number;
   /** The general checks heading the Inspection test sheet (v0.7 E35), one a row, edited under Project…. */
   inspectionChecks: string[];
 }

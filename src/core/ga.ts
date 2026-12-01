@@ -309,7 +309,9 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
     const W = owner.ga!.enclosure.w;
     for (const it of owner.gaItems ?? []) {
       if (it.kind !== "device" && it.kind !== "label") continue;
-      const m = back ? { ...it, x: W - it.x - it.w } : it;
+      // Seen from inside, mirrored: a legend at the left of the front is at the right of the back (v0.8 E5).
+      const legend: GaItem["legend"] = it.legend === "left" ? "right" : it.legend === "right" ? "left" : it.legend;
+      const m: GaItem = back ? { ...it, x: W - it.x - it.w, ...(legend ? { legend } : {}) } : it;
       if (inFrame(m)) out.push({ it: m, own: false, back });
     }
   }
@@ -805,14 +807,30 @@ export const ENCL = "@encl";
 /** An item's start, middle and end along an axis. */
 const along = (it: Pick<GaItem, "x" | "y" | "w" | "h">, axis: "h" | "v") => (axis === "h" ? { a: it.x, len: it.w } : { a: it.y, len: it.h });
 
-/** Where a dimension point is along its axis now: on the item it's attached to, or where it was put. */
-export function dimValue(p: GaDimPoint, axis: "h" | "v", items: Map<string, Pick<GaItem, "x" | "y" | "w" | "h">>, size: { w: number; h: number; x0?: number; y0?: number }): number {
+/**
+ * Where a dimension point is along its axis now: on the item it's attached to, or where it was put.
+ * A door device's middle is its hole's centre (v0.8 E5), whichever side its legend is: `holes` names them.
+ */
+export function dimValue(p: GaDimPoint, axis: "h" | "v", items: Map<string, Pick<GaItem, "x" | "y" | "w" | "h" | "legend">>, size: { w: number; h: number; x0?: number; y0?: number }, holes?: Set<string>): number {
   const k = p.edge === "mid" ? 0.5 : p.edge === "end" ? 1 : 0;
   if (p.item === ENCL) return axis === "h" ? (size.x0 ?? 0) + size.w * k : (size.y0 ?? 0) + size.h * k;
   const it = p.item ? items.get(p.item) : undefined;
   if (!it) return p.v;
+  if (p.edge === "mid" && holes?.has(p.item!)) return doorHoleCentre(it)[axis === "h" ? 0 : 1];
   const { a, len } = along(it, axis);
   return a + len * k;
+}
+
+/** The door devices drawn round a hole (a lamp, push button or selector on a door, v0.8 E5): their middle is the hole's centre. */
+export function doorHoles(project: Project, drawn: DrawnGaItem[]): Set<string> {
+  const els = new Map(project.pages.flatMap((pg) => pg.elements).map((e) => [e.id, e]));
+  const out = new Set<string>();
+  for (const { it } of drawn) {
+    if (it.kind !== "device" || it.part || it.refs?.length !== 1) continue;
+    const s = els.get(it.refs[0]!)?.symbol;
+    if (s === "lamp" || s === "pushbutton" || s === "selector") out.add(it.id);
+  }
+  return out;
 }
 
 export interface DimTarget {
@@ -851,6 +869,7 @@ export function dimTargets(
   size: { w: number; h: number; x0?: number; y0?: number },
   axis: "h" | "v",
   panes: { id: string; x: number; y: number; w: number; h: number }[] = [],
+  holes?: Set<string>,
 ): DimTarget[] {
   const out: DimTarget[] = [];
   const [x0, y0] = [size.x0 ?? 0, size.y0 ?? 0];
@@ -872,7 +891,9 @@ export function dimTargets(
     const { a, len } = along(it, axis);
     const c = axis === "h" ? [it.y, it.y + it.h] : [it.x, it.x + it.w];
     const cross = c as [number, number];
-    out.push({ v: a, item: it.id, edge: "start", cross }, { v: a + len / 2, item: it.id, edge: "mid", cross }, { v: a + len, item: it.id, edge: "end", cross });
+    // A door device's middle is its hole's centre (v0.8 E5).
+    const mid = holes?.has(it.id) ? doorHoleCentre(it)[axis === "h" ? 0 : 1] : a + len / 2;
+    out.push({ v: a, item: it.id, edge: "start", cross }, { v: mid, item: it.id, edge: "mid", cross }, { v: a + len, item: it.id, edge: "end", cross });
   }
   return out;
 }
@@ -978,7 +999,8 @@ export function dimLayout(project: Project, page: Page, it: GaItem, drawn = draw
   const frame = gaFrame(project, page);
   const { size, panes } = dimFrame(project, page);
   const items = new Map<string, Pick<GaItem, "x" | "y" | "w" | "h">>([...drawn.map((x) => [x.it.id, x.it] as const), ...panes.map((p) => [p.id, p] as const)]);
-  const vals = d.points.map((p) => dimValue(p, d.axis, items, size));
+  const holes = isDoorView(page.ga?.view) ? doorHoles(project, drawn) : undefined;
+  const vals = d.points.map((p) => dimValue(p, d.axis, items, size, holes));
   const crossOf = (i: number): [number, number] | null => {
     const p = d.points[i]!;
     if (p.item === ENCL) return d.axis === "h" ? [size.y0, size.y0 + size.h] : [size.x0, size.x0 + size.w];
@@ -1185,3 +1207,74 @@ export const toFrameMm = (v: FrameView, r: { x: number; y: number; w: number; h:
   w: r.w * v.k,
   h: r.h * v.k,
 });
+
+// ---------------------------------------------------------------------------
+// Label plates' tags (v0.8 E1) and door devices' legends (v0.8 E5)
+
+/** A label plate's tag: LP1, LP2… (v0.8 E1). */
+export const plateTag = (it: Pick<GaItem, "plateNo">): string => (it.plateNo ? `LP${it.plateNo}` : "LP?");
+
+/**
+ * Whether a plate's words are drawn on a view (v0.8 E1): at their engraved
+ * height on the view, never under the smallest that prints (1.8 mm), they
+ * must fit inside the plate; where they don't, its tag is printed in their
+ * place. Sizes in the view's own units; `width(text, size)` measures a line.
+ */
+export function plateShowsText(lines: string[], size: number, w: number, h: number, width: (s: string, size: number) => number): boolean {
+  const n = Math.max(1, lines.length);
+  return Math.max(0, ...lines.map((l) => width(l, size))) <= w * 0.92 && n * size * 1.25 <= h * 0.92;
+}
+
+/** Above and below keep 30 × 40 by default: the legend is a band a third of the hole's size. */
+const LEGEND_BAND = 1 / 3;
+/** At the left or right the legend is a strip beside the hole, wider than tall (`mockups/door-plates`): 22 for a 30 mm hole. */
+const LEGEND_STRIP = 22 / 30;
+
+/** A door device's box split into its hole's square and its legend (v0.8 E5), in the item's own units. */
+export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): { hole: { x: number; y: number; w: number; h: number }; legend: { x: number; y: number; w: number; h: number } } {
+  const { x, y, w, h } = it;
+  const side = it.legend ?? "below";
+  if (side === "left" || side === "right") {
+    const lw = Math.min(w * 0.45, Math.max(w - h, w * 0.22));
+    const hole = { x: side === "left" ? x + lw : x, y, w: w - lw, h };
+    return { hole, legend: { x: side === "left" ? x : x + w - lw, y, w: lw, h } };
+  }
+  const lh = Math.min(h * 0.3, Math.max(h - w, h * 0.22));
+  const hole = { x, y: side === "above" ? y + lh : y, w, h: h - lh };
+  return { hole, legend: { x, y: side === "above" ? y : y + h - lh, w, h: lh } };
+}
+
+/** The centre of a door device's hole: what its cut-out is round. Moving the legend doesn't move it (v0.8 E5). */
+export function doorHoleCentre(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): [number, number] {
+  const { hole } = doorDeviceLayout(it);
+  return [hole.x + hole.w / 2, hole.y + hole.h / 2];
+}
+
+/**
+ * Put a door device's legend on another side (v0.8 E5): its box is laid out
+ * to suit (above and below a band under or over the hole; left and right a
+ * strip beside it, the box wider than tall) and moved so the hole's centre
+ * stays where it is.
+ */
+export function setDoorLegend(it: GaItem, side: "below" | "above" | "left" | "right"): void {
+  const now = it.legend ?? "below";
+  if (now === side) return;
+  const [cx, cy] = doorHoleCentre(it);
+  const { hole } = doorDeviceLayout(it);
+  const across = (s: string) => s === "left" || s === "right";
+  if (across(side) !== across(now)) {
+    // The hole keeps its size; the legend goes from a band to a strip, or back.
+    if (across(side)) {
+      it.w = Math.round((hole.w + hole.w * LEGEND_STRIP) * 2) / 2;
+      it.h = Math.round(hole.h * 2) / 2;
+    } else {
+      it.w = Math.round(hole.w * 2) / 2;
+      it.h = Math.round((hole.h + hole.h * LEGEND_BAND) * 2) / 2;
+    }
+  }
+  if (side === "below") delete it.legend;
+  else it.legend = side;
+  const [nx, ny] = doorHoleCentre(it);
+  it.x = Math.round((it.x + cx - nx) * 100) / 100;
+  it.y = Math.round((it.y + cy - ny) * 100) / 100;
+}
