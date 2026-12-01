@@ -69,6 +69,8 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     // On a supply: a block or rail is named after it, with its tag (CCT 4, design-wire-numbering §2).
     const d = typeof el.params.dist === "string" && el.params.dist ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
     t.name = d ? [d.name, d.tag].filter((x) => x !== undefined && x !== "").join(" ") : String(el.params.name ?? "");
+    // Printed number first, the conductor's name small in brackets after it (v0.8 E36): `1 (L)`, `4 (CCT)`.
+    if (d) t.barName = { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
     // A power rail is drawn by its supply's voltage (design-wire-numbering §4b).
     // Worked out from its supply's voltage and system (v0.6 E29): a return at its supply's weight.
     const sup = d ? project.supplies.find((x) => x.id === d.supply) : undefined;

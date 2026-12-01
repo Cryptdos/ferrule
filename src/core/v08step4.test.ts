@@ -176,3 +176,64 @@ describe("v0.8 E33: a vertical link end prints its wire's label alongside itself
     expect(h && h.t === "text" && !h.vertical && h.at[1] < 0).toBe(true);
   });
 });
+
+describe("v0.8 E36: a block's or rail's name, the number then the conductor small in brackets", () => {
+  test("on a supply: tag and number at 2.5 mm, (L) at 1.8 mm, the same at both ends; one box an end", async () => {
+    const { conductor } = await import("./testing");
+    const { endNameRects } = await import("./symbols");
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const d = conductor(p, "Mains", "line");
+    const blk = addElement(p, pg, "busbar", [20, 20], { params: { dist: d.id, bothEnds: true } });
+    const t = elementTexts(blk, p);
+    const g = localGeometry(blk, t);
+    const ends = g.prims.flatMap((x) => (x.t === "text" && x.endName ? [[x.endName, x.text, x.size] as const] : []));
+    expect(ends).toEqual([
+      ["left", String(d.tag), textUnits("tag")],
+      ["left", `(${d.name})`, textUnits("detail")],
+      ["right", String(d.tag), textUnits("tag")],
+      ["right", `(${d.name})`, textUnits("detail")],
+    ]);
+    expect(endNameRects(blk, g).map((r) => r.end)).toEqual(["left", "right"]);
+    // The tag sits before the whole name.
+    const tag = g.prims.find((x) => x.t === "text" && x.role === "tag")!;
+    const first = g.prims.find((x) => x.t === "text" && x.endName === "left")!;
+    expect(tag.t === "text" && first.t === "text" && tag.at[0] < first.at[0]).toBe(true);
+  });
+
+  test("a power rail reads `4 (CCT)`; a local one keeps its own name at 2.5 mm, no brackets", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const { cct } = controlBusbars(p, pg);
+    const g = localGeometry(cct, elementTexts(cct, p));
+    const left = g.prims.flatMap((x) => (x.t === "text" && x.endName === "left" ? [x.text] : []));
+    expect(left[1]).toMatch(/^\(.+\)$/);
+    expect(left[0]).toMatch(/^\d+$/);
+    const local = addElement(p, pg, "rail", [10, 40], { params: { name: "La" } });
+    const lg = localGeometry(local, elementTexts(local, p));
+    expect(lg.prims.flatMap((x) => (x.t === "text" && x.endName ? [[x.text, x.size]] : []))).toEqual([["La", textUnits("tag")]]);
+  });
+});
+
+describe("v0.8 E26, E27: a lamp's colour nearer it; a fused terminal's fuse the size of a switched fuse's", () => {
+  test("the lamp's colour starts 0.3 nearer, clear of its circle", () => {
+    const p = newProject("t");
+    const lamp = addElement(p, p.pages[0]!.id, "lamp", [20, 20], { params: { colour: "Ye" } });
+    const ye = localGeometry(lamp, "").prims.find((x) => x.t === "text" && x.text === "Ye")!;
+    expect(ye.t === "text" && ye.at[0]).toBe(1.5);
+    const circle = localGeometry(lamp, "").prims.find((x) => x.t === "circle")!;
+    expect(circle.t === "circle" && circle.r < 1.5).toBe(true);
+  });
+
+  test("the fuse is 0.66 wide and 1.5 long in the middle of its lead; nothing else moves", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const f = addElement(p, pg, "terminal", [20, 20], { params: { function: "fuse" } });
+    const box = localGeometry(f, "").prims.find((x) => x.t === "line" && x.pts.length === 5)!;
+    const xs = box.t === "line" ? box.pts.map((q) => q[0]) : [];
+    const ys = box.t === "line" ? box.pts.map((q) => q[1]) : [];
+    expect(Math.round((Math.max(...xs) - Math.min(...xs)) * 100) / 100).toBe(0.66);
+    expect(Math.round((Math.max(...ys) - Math.min(...ys)) * 100) / 100).toBe(1.5);
+    expect(localGeometry(f, "").terminals.map((t) => t.at)).toEqual(localGeometry(addElement(p, pg, "terminal", [20, 20], { params: { function: "disconnect" } }), "").terminals.map((t) => t.at));
+  });
+});
