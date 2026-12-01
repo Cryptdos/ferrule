@@ -409,7 +409,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 ## Layout
 
-- [ ] **E1. Label plates: a tag each, and no text where it won't fit.** *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E1. Label plates: a tag each, and no text where it won't fit.** *Built: PR 203.* *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** A plate's text is never drawn smaller than 1.8 mm on paper. On a small-scale door (CP-02's, 1:13.7) fifty legend plates overflow each other. They read on a detail at 1:5.
 
@@ -441,7 +441,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E1, E5, E23.
 
-- [ ] **E5. A door device's legend above, below, left or right.** *Tweak. LA-9. From point 50. Build 0.7.19. Ruled 30 Nov 2026.*
+- [x] **E5. A door device's legend above, below, left or right.** *Built: PR 203.* *Tweak. LA-9. From point 50. Build 0.7.19. Ruled 30 Nov 2026.*
 
   **What's wrong.** A lamp, push button or selector on a door is drawn as one box (30 × 40 mm by default) with its legend always under the device. Lamps laid out round a plate (a triangle of three, captions above the top two) can't be drawn.
 
