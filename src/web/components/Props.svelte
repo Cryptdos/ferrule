@@ -36,10 +36,10 @@
     conductorLabel,
     supplyTree,
   } from "../../core/ops";
-  import { controllerName, moduleTitle } from "../../core/modules";
+  import { controllerName, moduleTitle, shownElsewhere } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
@@ -510,12 +510,12 @@
         <div class="sub">Groups</div>
         {#each groupNames as gname (gname)}
           {@const sd = viewSides(one)}
+          <!-- A group faces the view's side or the one opposite (v0.8 E25). -->
           <label class="inline">{gname}
             <select value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-              <option value="top">Top</option>
-              <option value="bottom">Bottom</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
+              {#each [sd.view, OPPOSITE_SIDE[sd.view]] as side (side)}
+                <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
+              {/each}
             </select>
           </label>
         {/each}
@@ -523,11 +523,15 @@
       {#if item?.module}
         <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
         <div class="sub">Channels shown on this sheet</div>
+        {@const elsewhere = shownElsewhere(editor.project, one)}
         <div class="ticks">
           {#each item.points ?? [] as pt (pt.name)}
-            <label class="check">
+            {@const away = pt.pins.some((t) => shown.has(t)) ? undefined : pt.pins.map((t) => elsewhere.get(t)).find(Boolean)}
+            <!-- A channel shown on another view is greyed here, with where it is and Go to (v0.8 E24). -->
+            <label class="check" class:away={!!away}>
               <input
                 type="checkbox"
+                disabled={!!away}
                 checked={pt.pins.some((t) => shown.has(t))}
                 onchange={(e) => {
                   const on = e.currentTarget.checked;
@@ -539,7 +543,7 @@
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
               />
-              {pt.name}
+              {pt.name}{#if away}<span class="where"> · on {away.address}</span> <button class="link-btn" title="Go to the view it's shown on, to untick it there" onclick={(e) => { e.preventDefault(); editor.goTo(away.el.id); }}>Go to</button>{/if}
             </label>
           {/each}
         </div>
@@ -569,11 +573,15 @@
         {/each}
       {:else if item}
         <div class="sub">Terminals shown on this sheet</div>
+        {@const elsewhere = shownElsewhere(editor.project, one)}
         <div class="ticks">
           {#each item.terminals as t (t)}
-            <label class="check">
+            {@const away = shown.has(t) ? undefined : elsewhere.get(t)}
+            <!-- A terminal shown on another view is greyed here, with where it is and Go to (v0.8 E24). -->
+            <label class="check" class:away={!!away}>
               <input
                 type="checkbox"
+                disabled={!!away}
                 checked={shown.has(t)}
                 onchange={(e) => {
                   const on = e.currentTarget.checked;
@@ -582,7 +590,7 @@
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
               />
-              {terminalLabel(item, t)}
+              {terminalLabel(item, t)}{#if away}<span class="where"> · on {away.address}</span> <button class="link-btn" title="Go to the view it's shown on, to untick it there" onclick={(e) => { e.preventDefault(); editor.goTo(away.el.id); }}>Go to</button>{/if}
             </label>
           {/each}
         </div>
@@ -969,6 +977,17 @@
     flex-direction: row;
     align-items: center;
     gap: 6px;
+  }
+  /* Shown on another view (v0.8 E24): greyed, with where and Go to. */
+  label.check.away {
+    color: #889;
+  }
+  label.check.away .where {
+    margin-left: -4px;
+  }
+  label.check.away .link-btn {
+    padding: 0 6px;
+    font-size: 11px;
   }
   .row {
     font-size: 12px;

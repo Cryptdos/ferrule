@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { newProject, type PinInfo } from "./model";
 import { addPlant, placePlantView, setGroupSide, setViewSide, setViewSpan } from "./ops";
 import { addController, addModule } from "./controllers";
-import { canFlip, localGeometry, PLANT, viewLayout, type Prim } from "./symbols";
+import { canFlip, localGeometry, PLANT, viewLayout } from "./symbols";
 import { elementTexts } from "./tags";
 
 function psu(opts: { pbo?: boolean; mark?: boolean } = {}) {
@@ -70,22 +70,10 @@ describe("v0.7 step 2: E7, terminals on other sides", () => {
     expect(a).toBeCloseTo(b, 6);
   });
 
-  test("MAINS on top and 24V OUT on the left: nothing of one group overlaps the other", () => {
+  test("MAINS on top and 24V OUT on the left is refused since v0.8 E25: sides that meet aren't a mix", () => {
     const { p, pg, item } = psu();
     const v = placePlantView(p, pg, item.id, [20, 20]);
-    setGroupSide(p, pg, v.id, "24V OUT", "left");
-    const lay = viewLayout(v);
-    // The top group's room: its boxes, ids, bracket and name, down to the top band's depth.
-    const top = lay.terms.filter((t) => t.side === "top");
-    const topRoom = { x0: Math.min(...top.map((t) => t.x)) - B / 2, x1: Math.max(...top.map((t) => t.x)) + B / 2, y0: lay.top, y1: lay.top + lay.bands.top };
-    const left = lay.terms.filter((t) => t.side === "left");
-    const leftRoom = { x0: lay.left, x1: lay.left + lay.bands.left, y0: Math.min(...left.map((t) => t.x)) - B / 2, y1: Math.max(...left.map((t) => t.x)) + B / 2 };
-    const apart = topRoom.x0 >= leftRoom.x1 || leftRoom.y0 >= topRoom.y1;
-    expect(apart).toBe(true);
-    // And the drawn group name of the top group is right of the left band.
-    const prims = localGeometry(v, elementTexts(v, p)).prims;
-    const mains = prims.find((x) => x.t === "text" && x.text === "MAINS") as Extract<Prim, { t: "text" }>;
-    expect(mains.at[0]).toBeGreaterThan(lay.left + lay.bands.left);
+    expect(() => setGroupSide(p, pg, v.id, "24V OUT", "left")).toThrow("A group faces the view's side or the one opposite");
   });
 });
 

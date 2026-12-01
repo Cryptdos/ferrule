@@ -14,7 +14,7 @@ import { tidyDesign } from "./design";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
-import { allowedRotation, canFlip, defaultParams, getSymbol } from "./symbols";
+import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
@@ -135,6 +135,12 @@ export function parseProject(input: unknown): Project {
     for (const el of pg.elements) {
       // Plant view settings belong to plant views only.
       if (el.symbol !== "plant-view") for (const k of PLANT_VIEW_KEYS) delete el.params[k];
+      // A view's groups face its side or the one opposite (v0.8 E25): one on a side that meets it isn't kept.
+      else if (typeof el.params.sides === "string") {
+        const { groups } = viewSides(el);
+        if (Object.keys(groups).length) el.params.sides = JSON.stringify(groups);
+        else delete el.params.sides;
+      }
       // Every lamp has a colour: none and clear are white (v0.2.1 note 4).
       if (el.symbol === "lamp") el.params.colour = lampColour(String(el.params.colour ?? ""));
       // Labels are one line, wrapped by their width (note 18); Text keeps its lines.
