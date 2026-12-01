@@ -70,12 +70,15 @@ const suitsFrom = (k: unknown) => {
   return v === "door" ? "" : v;
 };
 
+/** A picture of a device, kept in the shared library (v0.8 E14: pictures only, no datasheets). */
 export interface DeviceFile {
-  /** File name as stored, e.g. "relay-datasheet.pdf". */
+  /** File name as stored, e.g. "relay.webp". */
   name: string;
-  type: "datasheet" | "picture";
   bytes: number;
 }
+
+/** What a device's picture can be stored as. */
+export const PICTURE_RE = /\.(png|jpe?g|webp|gif)$/i;
 
 /** A device in the shared library. */
 export interface DeviceEntry {
@@ -203,8 +206,9 @@ export function parseDeviceFile(v: unknown): DeviceFile | null {
   if (typeof v !== "object" || v === null) return null;
   const o = v as Record<string, unknown>;
   const name = str(o.name);
-  if (!name) return null;
-  return { name, type: o.type === "picture" ? "picture" : "datasheet", bytes: typeof o.bytes === "number" ? o.bytes : 0 };
+  // A file that isn't a picture (a datasheet kept before v0.8 E14) is read without it; the file itself stays in the library's folder.
+  if (!name || !PICTURE_RE.test(name)) return null;
+  return { name, bytes: typeof o.bytes === "number" ? o.bytes : 0 };
 }
 
 export function parseDeviceEntry(v: unknown, id?: string): DeviceEntry {

@@ -13,6 +13,7 @@
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
+  import { smallPicture } from "../pictures";
 
   let { editor, rows }: { editor: Editor; rows: DeviceRow[] } = $props();
 
@@ -85,7 +86,8 @@
   async function addFiles(e: DeviceEntry, files: File[]) {
     await run("files", async () => {
       let x = e;
-      for (const f of files) x = await api.devices.addFile(e.id, f);
+      // Made small first (v0.8 E14); a file that isn't a picture is refused with the reason.
+      for (const f of files) x = await api.devices.addFile(e.id, await smallPicture(f));
       deviceLibrary.put(x);
     });
   }
@@ -204,20 +206,20 @@
     {/if}
     {#if lib}
       <label>Notes <input value={lib.notes} placeholder="e.g. coil 24 V DC, 4 changeover" onchange={(e) => save({ notes: e.currentTarget.value })} /></label>
-      <div class="section">Datasheets and pictures</div>
+      <div class="section">Pictures</div>
       <div class="files">
         {#each lib.files as f (f.name)}
           <span class="file">
-            <a href={api.devices.fileUrl(lib.id, f.name)} target="_blank" rel="noreferrer">{f.type === "datasheet" ? "📄" : "🖼"} {f.name}</a>
-            <button class="x" title="Remove this file" onclick={() => run("rmf", async () => deviceLibrary.put(await api.devices.removeFile(lib.id, f.name)))}>×</button>
+            <a href={api.devices.fileUrl(lib.id, f.name)} target="_blank" rel="noreferrer">🖼 {f.name}</a>
+            <button class="x" title="Remove this picture" onclick={() => run("rmf", async () => deviceLibrary.put(await api.devices.removeFile(lib.id, f.name)))}>×</button>
           </span>
         {/each}
-        <label class="button" title="Add datasheets (PDF) or pictures">
-          {busy === "files" ? "Adding…" : "Add files…"}
+        <label class="button" title="Add pictures of the device: each is made small (1024 px at most) as it's added">
+          {busy === "files" ? "Adding…" : "Add pictures…"}
           <input
             type="file"
             multiple
-            accept=".pdf,image/*"
+            accept="image/*"
             hidden
             onchange={(e) => {
               const files = [...(e.currentTarget.files ?? [])];
@@ -228,10 +230,10 @@
         </label>
       </div>
     {:else if !dev.library}
-      <p class="hint">Datasheets and pictures are kept in the shared library: {useLib ? "put it there with To library to add them." : "this project doesn't use it (Project settings)."}</p>
+      <p class="hint">Pictures are kept in the shared library: {useLib ? "put it there with To library to add them." : "this project doesn't use it (Project settings)."}</p>
     {/if}
     <div class="buttons">
-      {#if !dev.library && useLib}<button disabled={!!busy} onclick={() => void toLibrary(dev)} title="Put it in the shared library, for other projects and for its datasheets and pictures">To library</button>{/if}
+      {#if !dev.library && useLib}<button disabled={!!busy} onclick={() => void toLibrary(dev)} title="Put it in the shared library, for other projects and for its pictures">To library</button>{/if}
       <button class="danger" onclick={() => remove(dev)} title="Take it out of this project: what has it has no device (the shared library keeps its entry)">Delete device</button>
     </div>
   {/key}

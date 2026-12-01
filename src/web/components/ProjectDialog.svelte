@@ -113,7 +113,7 @@
           });
         }}
       />
-      Use the shared device library (sizes, datasheets, pictures)
+      Use the shared device library (sizes, pictures)
     </label>
     <p class="hint">Off: only this project's own devices are offered. Devices already in use stay.</p>
     <h3>Backups</h3>

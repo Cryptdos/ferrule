@@ -145,7 +145,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   await storage.init();
   // The template library sits beside the projects folder.
   const library = new Library(resolve(join(storage.dir, "..", "library")));
-  // The GA device table lives in the library too, with its datasheets and pictures.
+  // The GA device table lives in the library too, with its pictures.
   const devices = new DeviceLibrary(join(library.dir, "devices"));
   // Design templates there too, a folder of their own.
   const designs = new DesignLibrary(join(library.dir, "design"));

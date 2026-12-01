@@ -25,7 +25,7 @@ export const docking = $state<{
  * (Properties, the Simulation panel: they come up by themselves) always float.
  */
 // Terminals is a prompt (v0.7 E16): it always floats.
-export const DOCKABLE = ["plant", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "help"] as const;
+export const DOCKABLE = ["plant", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings"] as const;
 export type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -41,5 +41,4 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   place: "Place parts",
   project: "Project details",
   settings: "Settings",
-  help: "Help",
 };

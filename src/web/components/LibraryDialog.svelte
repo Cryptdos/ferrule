@@ -32,7 +32,7 @@
     if (editor.apply((p) => void useLibraryDevice(p, d))) editor.designPick = { plant: [], device: d.id };
   }
   async function remove(d: DeviceEntry) {
-    if (!confirm(`Delete “${d.name}” from the shared library, with its datasheets and pictures? Projects that use it keep their copy.`)) return;
+    if (!confirm(`Delete “${d.name}” from the shared library, with its pictures? Projects that use it keep their copy.`)) return;
     busy = d.id;
     error = "";
     try {
@@ -62,7 +62,7 @@
     {:else}
       <div class="cards">
         {#each shown as d (d.id)}
-          {@const pic = d.files.find((f) => f.type === "picture")}
+          {@const pic = d.files[0]}
           <div class="card">
             <div class="pic">{#if pic}<img src={api.devices.fileUrl(d.id, pic.name)} alt={d.name} />{:else}<span>No picture</span>{/if}</div>
             <div class="info">

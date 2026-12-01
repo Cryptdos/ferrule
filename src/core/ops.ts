@@ -315,14 +315,16 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   if (patch.zone !== undefined) el.zone = patch.zone;
   // Only as a part turns (v0.6 E5): one that doesn't stays as it's drawn.
   if (patch.rot !== undefined) el.rot = allowedRotation(el.symbol, patch.rot);
+  // Kept to the hundredth: the drag gives half units, or anywhere with Ctrl held, and that's what stays (v0.8 E37).
+  const hundredth = (v: number) => Math.round(v * 100) / 100;
   if (patch.labelAt !== undefined) {
-    if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [Math.round(patch.labelAt[0] * 2) / 2, Math.round(patch.labelAt[1] * 2) / 2];
+    if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [hundredth(patch.labelAt[0]), hundredth(patch.labelAt[1])];
     else delete el.labelAt;
   }
   if (patch.nameAt !== undefined && isBar(el)) {
     const { end, at } = patch.nameAt;
     const names = { ...el.namesAt };
-    if (at && (at[0] || at[1])) names[end] = [Math.round(at[0] * 2) / 2, Math.round(at[1] * 2) / 2];
+    if (at && (at[0] || at[1])) names[end] = [hundredth(at[0]), hundredth(at[1])];
     else delete names[end];
     if (names.left || names.right) el.namesAt = names;
     else delete el.namesAt;

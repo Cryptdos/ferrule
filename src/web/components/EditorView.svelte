@@ -58,7 +58,6 @@
   import TemplatesDialog from "./TemplatesDialog.svelte";
   import SimPanel from "./SimPanel.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
-  import HelpDialog from "./HelpDialog.svelte";
   import Modal, { closeTopmost } from "./Modal.svelte";
   import { Simulator } from "../sim.svelte";
 
@@ -108,7 +107,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
-  type DialogName = "expectations" | "plant" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "library" | "settings" | "place" | "project" | "help";
+  type DialogName = "expectations" | "plant" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "library" | "settings" | "place" | "project";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -626,7 +625,6 @@
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
         <button class="icon" onclick={print} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
-        <button class="icon" class:active={!!open.help} onclick={() => toggle("help")} title="Keyboard and mouse help"><Icon name="help" /></button>
         <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title="Settings, and Status: Claude's connection, Quit Ferrule"><Icon name="gear" /></button>
       </div>
       <span class="status" class:error={editor.saveState === "error"}>{saveText}</span>
@@ -656,7 +654,7 @@
           <span class="hint">Pick a line and place it: Draft opens with it ready to drop on the sheet.</span>
         {:else if editor.designView === "devices"}
           <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked row, made in this project: edit it in Properties" : "A device made in this project: edit it in Properties"}>+ Device</button>
-          <button class:active={!!open.library} onclick={() => toggle("library")} title="Bring a device in from the shared library, with its datasheets and pictures">From the library…</button>
+          <button class:active={!!open.library} onclick={() => toggle("library")} title="Bring a device in from the shared library, with its pictures">From the library…</button>
           <span class="sep"></span>
           <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
             setTicked(e.currentTarget.value);
@@ -811,8 +809,6 @@
     <ProjectDialog {editor} onclose={() => toggle("project")} />
   {:else if name === "settings"}
     <SettingsDialog onclose={() => toggle("settings")} />
-  {:else if name === "help"}
-    <HelpDialog onclose={() => toggle("help")} />
   {/if}
 {/snippet}
 {#snippet tileWindow(name: string, tile: string)}

@@ -74,10 +74,15 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     }
     const kept = list.filter((x) => live.has(x.id));
     if (!kept.length) continue;
-    // Which way along each wire: out from where current comes in.
+    // Which way along each wire: out from where current comes in. On a return, current comes in at every
+    // load and leaves at one place: there it's counted from where it leaves, and turned round (v0.8 E28).
+    const places = (way: "in" | "out") => new Set(kept.flatMap((x) => [x.from, x.to].filter((end) => role(end) === way).map(vertex)));
+    const ins = places("in");
+    const outs = places("out");
+    const back = outs.size > 0 && outs.size < ins.size;
     const depth = new Map<string, number>();
     const queue: string[] = [];
-    for (const x of kept) for (const end of [x.from, x.to]) if (role(end) === "in" && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
+    for (const v of back ? outs : ins) depth.set(v, 0), queue.push(v);
     // Coming from another sheet: in at its link end.
     if (!queue.length) for (const x of kept) for (const end of [x.from, x.to]) if (ends.has(end[0]) && !depth.has(vertex(end))) depth.set(vertex(end), 0), queue.push(vertex(end));
     while (queue.length) {
@@ -93,7 +98,7 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     for (const x of kept) {
       const da = depth.get(vertex(x.from)) ?? 0;
       const db = depth.get(vertex(x.to)) ?? 0;
-      out.set(x.id, db >= da ? 1 : -1);
+      out.set(x.id, (back ? db <= da : db >= da) ? 1 : -1);
     }
   }
   return out;

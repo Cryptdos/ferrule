@@ -10,7 +10,12 @@
  * - Distribute (three or more) keeps the two outer items and makes the gaps
  *   between bodies equal.
  *
- * Edges are an element's body (not its tag or label). Parts move as if
+ * Edges are an element's body (not its tag or label), but with two or more
+ * picked on a schematic sheet, a part that has terminals lines up by them
+ * (v0.8 E30): left is its leftmost terminal, right its rightmost, centre
+ * midway between, and the same up and down; so a contact over a coil comes
+ * out in line. One part lined up with the sheet, a part with no terminals,
+ * distributing, and everything on a GA still go by the body. Parts move as if
  * dragged: to whole grid units, wires following. GA items move in mm on the
  * GA's finer (1 mm) snap.
  */
@@ -85,6 +90,17 @@ function bodyOf(project: Project, el: Project["pages"][number]["elements"][numbe
   return { id: el.id, ...offsetRect(g.body, el.pos) };
 }
 
+/** Where a part's terminals are on the sheet, as a box (v0.8 E30); its body where it has none. */
+function terminalsOf(project: Project, el: Project["pages"][number]["elements"][number]): Box {
+  const g = localGeometry(el, elementTexts(el, project));
+  if (!g.terminals.length) return { id: el.id, ...offsetRect(g.body, el.pos) };
+  const xs = g.terminals.map((t) => t.at[0] + el.pos[0]);
+  const ys = g.terminals.map((t) => t.at[1] + el.pos[1]);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { id: el.id, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 function target(boxes: Box[], usable: Rect, fromBox: boolean): Rect {
   if (boxes.length === 1) return usable;
   return fromBox ? outline(boxes) : boxes[boxes.length - 1]!;
@@ -97,10 +113,9 @@ function target(boxes: Box[], usable: Rect, fromBox: boolean): Rect {
 export function alignElements(project: Project, pageId: string, ids: string[], how: AlignHow, fromBox = false): void {
   const page = project.pages.find((p) => p.id === pageId);
   if (!page) throw new OpError("No such sheet");
-  const boxes = ids.flatMap((id) => {
-    const el = page.elements.find((e) => e.id === id);
-    return el ? [bodyOf(project, el)] : [];
-  });
+  const els = ids.flatMap((id) => page.elements.filter((e) => e.id === id));
+  // One part lines up with the sheet by its body, so nothing is pushed over the border; several line up by their terminals.
+  const boxes = els.map((el) => (els.length === 1 ? bodyOf(project, el) : terminalsOf(project, el)));
   if (!boxes.length) throw new OpError("Pick something to align");
   const deltas = alignDeltas(boxes, how, target(boxes, USABLE, fromBox));
   // The last clicked stays put; the rest line up to it.

@@ -149,7 +149,7 @@
     <button type="button" onclick={() => uploader?.click()} title="Add a .ferrule file from this computer to the projects folder">Upload…</button>
     <input type="file" accept=".ferrule" hidden bind:this={uploader} onchange={upload} />
   </form>
-  <label class="uselib" title="GA sheets can take device sizes, datasheets and pictures from the shared device library. Untick to start this project's device table from scratch.">
+  <label class="uselib" title="GA sheets can take device sizes and pictures from the shared device library. Untick to start this project's device table from scratch.">
     <input type="checkbox" bind:checked={useLibrary} /> Use the shared device library for GA sheets
   </label>
   <p class="example">

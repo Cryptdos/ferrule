@@ -232,7 +232,7 @@
       {#if libEntry?.files.length}
         <div class="files">
           {#each libEntry.files as f (f.name)}
-            <a href={api.devices.fileUrl(libEntry.id, f.name)} target="_blank" rel="noreferrer">{f.type === "datasheet" ? "📄" : "🖼"} {f.name}</a>
+            <a href={api.devices.fileUrl(libEntry.id, f.name)} target="_blank" rel="noreferrer">🖼 {f.name}</a>
           {/each}
         </div>
       {/if}
