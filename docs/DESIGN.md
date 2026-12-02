@@ -471,6 +471,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x2, step 2a (2026-12-02) | E57: a point confirmed by hand is an info finding of its own (CK-77), carrying `unconfirm`; *Back to review* in Check and in the point's Properties calls `confirmWiring(…, false)`. One line a confirmation, so each can be shown and put back |
 | v0.8.x2, step 2b (2026-12-02) | E56: a `ParamDef` can give its field a `step` by how the element is set (an earth block's *Terminals*, 2 on a double strip), and a number field shows what's stored once its edit is done. E58: the Controller view brings the picked module's slot and card into view (`data-module`), as the Plant table its row. E62: `moduleOnRail()` (`Module 3`) is shared by a module view's title row and To draw's module lines |
 | v0.8.x2, step 3a (2026-12-02) | E60: a module's channel is ticked by its own pins (`ownPins`, `channelShown`, `tickChannel` in `modules.ts`): a shared common is kept while any channel using it is; E51's lines and a continuation's range read channels the same way. E61: `placePlantView` shows every terminal on a plant's first view and none on a further one unless named; `duplicateElements` clears a view copy's ticks |
+| v0.8.x2, step 3b (2026-12-02) | E59: a view's *Groups* in Properties is one table (*Group*, *Side*), a small select in each row; nothing in the file changes |
 
 ## 16. Open questions
 

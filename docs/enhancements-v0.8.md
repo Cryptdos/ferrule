@@ -730,7 +730,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A module view on CP-02's sheet 20: *Go to module*: its card in view and picked.
 
-- [ ] **E59. A view's groups' sides in a compact table.** *Tweak. DR-69. From point 124. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+- [x] **E59. A view's groups' sides in a compact table.** *Built: PR 222.* *Tweak. DR-69. From point 124. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
 
   **What's wrong.** A plant or module view's *Groups* is a heading and a full-width select for each group: sixteen on a UIO-16, most of the scrolling in Properties. *Your sketch:* one table, a row a group, its side picked in the row.
 
