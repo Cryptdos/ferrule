@@ -347,6 +347,13 @@ function pointsRange(item: PlantItem, el: Element): string {
   return ma && mb && ma[1] === mb[1] ? `${a}–${mb[2]}` : `${a}–${b}`;
 }
 
+/** A module's number on the rail, as circled on the controller map (v0.4.x T16): `Module 3`, or "" off any rail. */
+export function moduleOnRail(project: Project, item: PlantItem): string {
+  const ctrlOf = controllerOfModule(project, item);
+  const slot = ctrlOf ? ctrlOf.slots.findIndex((s) => s.module === item.id) : -1;
+  return ctrlOf && slot >= 0 ? `Module ${slotAddress(project, ctrlOf, slot)}` : "";
+}
+
 /**
  * A module view's title row (controller.md §5): its tag, its number on the
  * rail (the controller map's circled number, v0.4.x T16), type, maker and
@@ -361,10 +368,8 @@ export function moduleTitle(project: Project, el: Element): string {
   // Split across views: where its other views are, after its tag (v0.6 E28).
   const places = otherViewPlaces(project, el);
   const parts = [places.length ? `${tag} (${places.join(", ")})` : tag];
-  // Its number on the rail, as circled on the controller map (v0.4.x T16).
-  const ctrlOf = controllerOfModule(project, item);
-  const slot = ctrlOf ? ctrlOf.slots.findIndex((s) => s.module === item.id) : -1;
-  if (ctrlOf && slot >= 0) parts.push(`Module ${slotAddress(project, ctrlOf, slot)}`);
+  const at = moduleOnRail(project, item);
+  if (at) parts.push(at);
   parts.push(moduleTypeName(item.module));
   const who = makerModel(project, item);
   if (who) parts.push(who);

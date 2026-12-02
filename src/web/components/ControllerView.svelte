@@ -81,10 +81,19 @@
     if (!d || d.ctrl !== ctrl || d.from === to) return;
     editor.apply((p) => moveSlot(p, ctrl, d.from, to));
   }
+  // The picked module is brought into view, its slot on the rail and its card (v0.8 E58), as the Plant table brings its row (E50).
+  let view: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    const id = editor.designPick.plant[0];
+    if (!id || !view) return;
+    queueMicrotask(() => {
+      for (const el of view?.querySelectorAll(`[data-module="${id}"]`) ?? []) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  });
   const modulePicked = (id: string) => editor.designPick.plant.length === 1 && editor.designPick.plant[0] === id && !editor.designPick.point;
 </script>
 
-<div class="cview">
+<div class="cview" bind:this={view}>
   <div
     class="panel left"
     role="list"
@@ -149,6 +158,7 @@
           {@const m = mods.find((x) => x.id === sl.module)}
           <div
             class="slot"
+            data-module={m?.id}
             role="button"
             class:spare={!m}
             class:picked={m ? modulePicked(m.id) : editor.designPick.controller === c.id && editor.designPick.slot === i}
@@ -185,7 +195,7 @@
           <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
           {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
           {@const used = chans.filter((q) => pointOnChannel(editor.project, { module: m.id, point: q.name })).length}
-          <div class="mod">
+          <div class="mod" data-module={m.id}>
             <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{chans.length ? `${used} of ${chans.length} used` : `${others.length} point${others.length === 1 ? "" : "s"}`}</span></div>
             {#each chans as ch (ch.name)}
               {@const on = pointOnChannel(editor.project, { module: m.id, point: ch.name })}

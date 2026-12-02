@@ -6,16 +6,19 @@
    * with no pins gets them first, from a suggestion you edit.
    */
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
-  import { makerModel, moduleTypeName } from "../../core/modules";
+  import { makerModel, moduleOnRail, moduleTypeName } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { startPlacing } from "../placing";
   import type { Editor } from "../editor.svelte";
+  import type { PlantItem } from "../../core/model";
 
   let { editor }: { editor: Editor } = $props();
 
   const lists = $derived(toDraw(editor.project));
   const plantLeft = $derived(lists.plant.filter((x) => !x.sheets.length));
   const plantDone = $derived(lists.plant.filter((x) => x.sheets.length));
+  /** A module reads as its title row does, its place on the rail first (v0.8 E62): `Module 3 · UIO-16`. */
+  const moduleLine = (item: PlantItem) => [moduleOnRail(editor.project, item), moduleTypeName(item.module!)].filter(Boolean).join(" · ");
   const modsLeft = $derived(lists.modules.filter((x) => !x.sheets.length));
   const modsDone = $derived(lists.modules.filter((x) => x.sheets.length));
   const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length);
@@ -127,7 +130,7 @@
       <div class="row">
         <span class="dot" title="Not drawn yet">●</span>
         <strong>{plantLabel(t.item)}</strong>
-        <span class="what">{moduleTypeName(t.item.module!)}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}</span>
+        <span class="what">{moduleLine(t.item)}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}</span>
         <button disabled={!t.item.terminals.length} onclick={() => startPlacing(editor, t.item)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
       </div>
     {/each}
@@ -135,7 +138,7 @@
       <div class="row">
         <span class="tick">✓</span>
         <strong>{plantLabel(t.item)}</strong>
-        <span class="what dim">{moduleTypeName(t.item.module!)} · {sheets(t.sheets)}</span>
+        <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}</span>
         <button onclick={() => startPlacing(editor, t.item)} title="Another view of it: tick the channels each view shows, to split it across sheets">Place another view</button>
       </div>
     {/each}

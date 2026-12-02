@@ -450,12 +450,19 @@
               type="number"
               min={p.min}
               max={p.max}
+              step={p.step?.(one) ?? 1}
               value={Number(v)}
               oninput={(e) => {
                 // Live while scrolling or typing; one undo step for the lot.
                 const raw = e.currentTarget.value;
                 const n = Number(raw);
                 if (raw !== "" && Number.isFinite(n)) setParam(p.key, Math.min(p.max ?? n, Math.max(p.min ?? n, Math.round(n))), `${one.id}:${p.key}`);
+              }}
+              onchange={(e) => {
+                // Once the edit's done, the field shows what's stored (v0.8 E56: 9 on a double strip is kept as 10).
+                const field = e.currentTarget;
+                const el = one;
+                setTimeout(() => (field.value = String(el.params[p.key] ?? p.default)));
               }}
             />
           {:else}
