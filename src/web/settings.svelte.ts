@@ -15,6 +15,8 @@ export interface Settings {
   paperCustom: string;
   /** What keys 1 to 6 pick on each workbench with a list (v0.6 E20); unset, the first six in the list. */
   partKeys: Partial<Record<"draft" | "annotate" | "layout", string[]>>;
+  /** Check's window shows errors and warnings only (v0.8 E49). */
+  hideInfo: boolean;
 }
 
 /**
@@ -39,7 +41,7 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {} };
+  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {

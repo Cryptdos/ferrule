@@ -185,7 +185,7 @@ export function checkProject(project: Project): Finding[] {
         if (el.symbol === "screen" && w.size) for (const n of names) w.add(n);
         if (w.size === 0) {
           out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || el.symbol} isn't connected`, pageId: page.id, ids: [el.id] });
-        } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && names.some((n) => !w.has(n))) {
+        } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && el.symbol !== "connector-block" && names.some((n) => !w.has(n))) {
           // (A terminal wired on one side only is normal: the other side is a cable by others.)
           const open = names.filter((n) => !w.has(n));
           out.push({
@@ -390,7 +390,8 @@ function undrawnPoint(project: Project, ref: string): string | undefined {
 /**
  * Field IO checks (controller.md §10): expectations that name something
  * missing; dry inputs wired to a live conductor; inputs wired to nothing;
- * outputs wired to nothing (spare); analogue points wired to digital ones.
+ * outputs wired to nothing (spare); a module's channels wired to nothing, counted
+ * on one line (v0.8 E49); analogue points wired to digital ones.
  */
 export function pointChecks(project: Project): Finding[] {
   const out: Finding[] = [];
@@ -434,6 +435,7 @@ export function pointChecks(project: Project): Finding[] {
   const live = new Set(c.supplies.flatMap((s) => s.phases.map(find)));
   // Analogue against digital: which roots have an analogue pin, which a digital one.
   const kinds = new Map<string, Set<"a" | "d">>();
+  let spares = 0;
   for (const item of project.plant) {
     const tag = plantLabel(item);
     const lead = item.module ? `Module ${tag}` : `Plant ${tag}`;
@@ -444,7 +446,12 @@ export function pointChecks(project: Project): Finding[] {
       const own = pt.pins.filter((t) => !(item.points ?? []).some((q) => q !== pt && q.pins.includes(t)));
       const any = (own.length ? own : pt.pins).some((t) => pinWired(item.id, t));
       if (!any) {
-        if (isInputForm(pt.form) && pt.form !== "supply-in") {
+        const reported = (isInputForm(pt.form) && pt.form !== "supply-in") || pt.form === "contact" || pt.form === "powered-out" || pt.form === "analogue-out";
+        // A module's channel with nothing on it is a spare, never a warning (v0.8 E49): counted, and said once below.
+        // A module that isn't drawn is CK-28's, so its channels aren't counted.
+        if (item.module) {
+          if (reported && viewIds(item.id).length) spares++;
+        } else if (isInputForm(pt.form) && pt.form !== "supply-in") {
           out.push({ level: "warning", message: `Input ${pointName(project, item, pt)} isn't wired to anything`, ids: viewIds(item.id) });
         } else if (pt.form === "contact" || pt.form === "powered-out" || pt.form === "analogue-out") {
           out.push({ level: "info", message: `Output ${pointName(project, item, pt)} isn't wired to anything (spare)`, ids: viewIds(item.id) });
@@ -465,6 +472,7 @@ export function pointChecks(project: Project): Finding[] {
       }
     }
   }
+  if (spares) out.push({ level: "info", message: `Spare: ${spares} controller channel${spares === 1 ? "" : "s"}`, ids: [] });
   const mixed = [...kinds.values()].filter((k) => k.size > 1).length;
   if (mixed) {
     out.push({ level: "warning", message: `${mixed} conductor${mixed === 1 ? " joins" : "s join"} an analogue point to a digital one`, ids: [] });

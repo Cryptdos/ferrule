@@ -115,17 +115,16 @@ describe("CP-02 fixture", () => {
     expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B For construction", "C As built"]);
   });
 
-  test("checks: no errors; its warnings only spare inputs; its notes the ones the benchmark lists", () => {
+  test("checks: no errors, no warnings; its notes the ones the benchmark lists, the modules' spares one of them", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
     const warnings = found.filter((m) => m.level === "warning").map((m) => m.message);
-    expect(warnings.length).toBe(14);
-    for (const w of warnings) expect(w).toMatch(/^Input A[\d-]+:(IO|DI)\d+ \(.*\) isn't wired to anything$/);
+    expect(warnings).toEqual([]);
     const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/Sheet \d+(, rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([
       "73 items have a fixed tag or a locked number",
       "a power rail is on no supply, so its wires are numbered by position, not by a supply",
-      "Output … (spare)",
+      "Spare: 17 controller channels",
       "EMERGENCY STOP (S2-47) is drawn in the field but isn't plant in Design's table",
       "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",

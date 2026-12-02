@@ -529,7 +529,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A row of lamps with LT, three units apart, under a row of contacts: the labels on the left clear, LT's wires on the right, and LT's name clear of the next lamp; on the sheet and in print. CP-02's lamps beside their relays.
 
-- [ ] **E45. Current on a supply's own return runs back into the supply, not into its rail.** *Fix. SM-5. From `qa.md` remark 1. The round-one build. Raised and ruled 2 Dec 2026. Follows E28.*
+- [x] **E45. Current on a supply's own return runs back into the supply, not into its rail.** *Built: PR 206.* *Fix. SM-5. From `qa.md` remark 1. The round-one build. Raised and ruled 2 Dec 2026. Follows E28.*
 
   **What's wrong.** *Your remark:* on CP-02 sh. 2 the return current out of the lamp is now correct, along with the return into the transformer's primary. On the secondary side the return current is feeding into the power rail, not back into the transformer.
 
@@ -583,7 +583,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E43.
 
-- [ ] **E48. Check doesn't list an earth block's unused terminals.** *Fix. CK-6, PT-11. Raised and ruled 2 Dec 2026, on the round-one build.*
+- [x] **E48. Check doesn't list an earth block's unused terminals.** *Built: PR 206.* *Fix. CK-6, PT-11. Raised and ruled 2 Dec 2026, on the round-one build.*
 
   **What's wrong.** An earth block with one wire on it gets *Sheet 2: X2-4 terminal 1, 2, 3, 4, 5, 6, 7, E1 not connected*. *Your remark:* redundant warnings for an earth block; there's no need to mark this as a warning. A block is bought by its ways and filled as earths are landed: spare ways are normal, and so is an end point with nothing drawn off it.
 
@@ -595,7 +595,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The remark's block, one wire on terminal 8 and an earth drawn off one end: no finding. The same block with nothing on it: *isn't connected*.
 
-- [ ] **E49. Spares are one info line in Check, and info can be hidden.** *Fix. CK-21, CK-22 and Check's window. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026.*
+- [x] **E49. Spares are one info line in Check, and info can be hidden.** *Built: PR 206.* *Fix. CK-21, CK-22 and Check's window. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026.*
 
   **What's wrong.** Check gives *Input A16-7:IO15 (17-7) isn't wired to anything* as a warning. *Your remark:* an unwired channel that's not allocated in Design isn't an issue. You can freely have spares, for future expansion or just from needing, say, 10 of 16 IO.
 
