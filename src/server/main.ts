@@ -25,6 +25,7 @@ import { loadServerAvoid } from "./avoid";
 import { slugify } from "./storage";
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
+import { buildKs01 } from "../bench/ks01";
 import { buildDb01 } from "../bench/db01";
 import { VERSION } from "../core/version";
 
@@ -172,6 +173,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     "cp-01": async () => buildCp01(await loadServerAvoid()).project,
     "db-01": async () => buildDb01(await loadServerAvoid()).project,
     "cp-02": async () => buildCp02(await loadServerAvoid()).project,
+    "ks-01": async () => buildKs01(await loadServerAvoid()).project,
   };
   // How Claude Desktop would start this Ferrule: the exe, or bun with this script.
   const command = opts.compiled

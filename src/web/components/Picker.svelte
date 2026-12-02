@@ -113,6 +113,7 @@
     "cp-01": "an air handling unit's control panel with a BMS controller",
     "db-01": "a three-phase distribution board",
     "cp-02": "a BMS control panel",
+    "ks-01": "test cases, one theme a sheet, each saying what to check",
   };
   let examples: string[] = $state([]);
   fetch("/api/examples")

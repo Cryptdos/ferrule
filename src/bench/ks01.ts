@@ -1,0 +1,411 @@
+/**
+ * The KS-01 fixture (docs/benchmark-ks01.md, v0.8 E70): a kitchen-sink
+ * project of scenarios and edge cases, one theme a sheet, to test every
+ * build against. Each sheet carries a Text note, *What to check*, saying what
+ * it should do; its tests (ks01.test.ts) hold every expected result, so a
+ * build that changes one fails. Generic, like the other examples.
+ *
+ *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71).
+ *  2. No source, nothing live (E55).
+ *  3. Field wires and colour (E43, E47, E65, E68).
+ *  4. Numbers (E66; through plant).
+ *  5. Plant and module views (E51, E60, E61).
+ *  6. Check (E48, E49, E57, CK-21, a lone link end).
+ *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
+ *
+ * A later fix that's a case on a drawing adds its case here, in the PR that
+ * builds it.
+ */
+import type { Avoid } from "libavoid-js";
+import { addController, addModule } from "../core/controllers";
+import { allocate } from "../core/design";
+import { refreshConductors } from "../core/conductors";
+import { type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import type { ModulePattern } from "../core/modules";
+import {
+  addElement,
+  addPage,
+  addPlant,
+  addSection,
+  addSupply,
+  conductorsOf,
+  connect,
+  linkContact,
+  pairLinkEnds,
+  placePlantView,
+  setBoundary,
+  updateElement,
+  updateProjectInfo,
+} from "../core/ops";
+import { renumber } from "../core/renumber";
+import { routePage } from "../core/routing";
+import { confirmWiring } from "../core/wiring";
+
+export interface Ks01 {
+  project: Project;
+  /** Sheets by theme. */
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text", Page>;
+  /** Parts by a short name, for tests. */
+  parts: Record<string, Element>;
+  /** Wires by a short name, for tests. */
+  wires: Record<string, Segment>;
+  /** Plant by a short name. */
+  plant: Record<string, PlantItem>;
+}
+
+const BOUNDARY = 62;
+
+export function buildKs01(avoid: Avoid | null): Ks01 {
+  const p = newProject("KS-01");
+  updateProjectInfo(p, {
+    title: "Kitchen sink",
+    panelName: "KS-01 TEST PANEL",
+    client: "Example Client",
+    drawingNo: "KS01-E",
+    jobNo: "J0001",
+  });
+  const parts: Record<string, Element> = {};
+  const wires: Record<string, Segment> = {};
+  const plant: Record<string, PlantItem> = {};
+
+  // Supplies: mains in, 24 V DC controls from a transformer, and a spare 24 V supply nothing feeds (sheet 2).
+  const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
+  const controls = addSupply(p, { name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "24V", colour: "Rd" }, { name: "0V", colour: "Bk" }] });
+  const spare = addSupply(p, { name: "Spare 24V", voltage: 24, system: "dc", conductors: [{ name: "S24", colour: "Rd" }, { name: "S0V", colour: "Bk" }] });
+  const [L, N] = conductorsOf(p, mains.id);
+  const [V24, V0] = conductorsOf(p, controls.id);
+  const [S24, S0] = conductorsOf(p, spare.id);
+
+  let page = p.pages[0]!;
+  const add = (symbol: string, x: number, y: number, opts: { label?: string; params?: Record<string, ParamValue>; rot?: 0 | 90 | 180 | 270 } = {}) =>
+    addElement(p, page.id, symbol, [x, y], opts);
+  const w = (a: [Element, string], b: [Element, string]) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
+  const rail = (dist: string, x: number, y: number, length: number) => add("rail", x, y, { params: { dist, length } });
+  const note = (x: number, y: number, lines: string[]) => add("text", x, y, { label: ["WHAT TO CHECK", ...lines].join("\n"), params: { width: 60 } });
+  const sheet = (title: string) => {
+    page = addPage(p, title);
+    addSection(p, page.id, title.toUpperCase(), [2, 2, 146, 86]);
+    return page;
+  };
+
+  // ---------------------------------------------------------------- 1. Current
+  page.title = "Current";
+  addSection(p, page.id, "CURRENT, AS SIMULATE DRAWS IT", [2, 2, 146, 86]);
+  const current = page;
+  const rL = rail(L!.id, 6, 22, 40);
+  const rN = rail(N!.id, 6, 25, 40);
+  const r24 = rail(V24!.id, 4, 42, 140);
+  const r0 = rail(V0!.id, 4, 58, 140);
+  const inc = add("supply", 8, 6, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
+  const q1 = add("isolator", 8, 12, { label: "INCOMER", params: { poles: 2 } });
+  parts.inc = inc;
+  wires.incL = w([inc, "L"], [q1, "1"]);
+  wires.incN = w([inc, "N"], [q1, "3"]);
+  w([q1, "2"], [rL, "2"]);
+  w([q1, "4"], [rN, "4"]);
+  const tx = add("transformer", 30, 28, { params: { rating: "230/24V 100VA" } });
+  parts.tx = tx;
+  w([rL, String(tx.pos[0] - 6)], [tx, "P1"]);
+  w([tx, "P2"], [rN, String(tx.pos[0] - 4)]);
+  // The secondary through a breaker on each side (E52), S1 drawn from the transformer and S2 to it (E45).
+  const fS = add("isolator", 30, 35, { label: "SECONDARY", params: { function: "breaker", poles: 2 } });
+  parts.secondary = fS;
+  w([tx, "S1"], [fS, "1"]);
+  w([fS, "3"], [tx, "S2"]);
+  wires.s1 = w([fS, "2"], [r24, "30"]);
+  wires.s2 = w([r0, "32"], [fS, "4"]);
+  // Three lamps fed from the rail, drawn each way (E53), returning on one shared terminal (E28).
+  const ret = add("terminal", 74, 54, { params: { strip: "X0" } });
+  const lamps = [44, 54, 64].map((x, i) => add("lamp", x, 49, { label: `LAMP ${i + 1}` }));
+  lamps.forEach((l, i) => {
+    wires[`feed${i + 1}`] = i === 1 ? w([r24, String(l.pos[0] - 4)], [l, "+V"]) : w([l, "+V"], [r24, String(l.pos[0] - 4)]);
+    w([l, "-V"], [ret, "1"]);
+  });
+  parts.lamp1 = lamps[0]!;
+  wires.shared = w([ret, "2"], [r0, "62"]);
+  // A lamp lit through its lamp test terminal (E54).
+  const lt = add("pushbutton", 84, 34, { label: "LAMP TEST" });
+  const ltLamp = add("lamp", 90, 52, { label: "TESTED", params: { testPin: true } });
+  parts.lampTest = lt;
+  parts.ltLamp = ltLamp;
+  w([r24, "80"], [lt, "13"]);
+  wires.lt = w([lt, "14"], [ltLamp, "LT"]);
+  // Its +V through a contact of FAULT, so at rest it's dark until the lamp test is held.
+  const kFault = add("contact", 90, 45);
+  w([r24, "86"], [kFault, "13"]);
+  w([kFault, "14"], [ltLamp, "+V"]);
+  wires.ltReturn = w([ltLamp, "-V"], [r0, "82"]);
+  // A plant's two contacts fed from one terminal, one made (E71).
+  setBoundary(p, page.id, BOUNDARY);
+  const lift = addPlant(p, "", "Lift alarms", ["1", "2", "3", "4"], {
+    prefix: "U",
+    points: [
+      { name: "Fault", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } },
+      { name: "Alarm", form: "contact", pins: ["3", "4"], roles: { "3": "common", "4": "no" } },
+    ],
+  });
+  plant.lift = lift;
+  const lv = placePlantView(p, page.id, lift.id, [100, 74]);
+  const xa = add("terminal", 100, BOUNDARY);
+  const xb = add("terminal", 103, BOUNDARY);
+  const xc = add("terminal", 106, BOUNDARY);
+  const xd = add("terminal", 109, BOUNDARY);
+  const k1 = add("coil", 103, 50, { label: "FAULT" });
+  const k2 = add("coil", 113, 50, { label: "ALARM" });
+  parts.k1 = k1;
+  parts.k2 = k2;
+  linkContact(p, kFault.id, k1.id);
+  w([r24, "93"], [xa, "1"]);
+  wires.feedLink = w([xa, "1"], [xc, "1"]);
+  wires.feedA = w([xa, "2"], [lv, "1"]);
+  wires.feedB = w([xc, "2"], [lv, "3"]);
+  wires.backA = w([lv, "2"], [xb, "2"]);
+  wires.backB = w([lv, "4"], [xd, "2"]);
+  w([xb, "1"], [k1, "A1"]);
+  w([xd, "1"], [k2, "A1"]);
+  w([k1, "A2"], [r0, "99"]);
+  w([k2, "A2"], [r0, "109"]);
+  note(116, 64, [
+    "Simulate, at rest: the transformer feeds 24V and 0V;",
+    "lamps 1 to 3 run down from the rail, however drawn;",
+    "their returns run into X0 and on to 0V.",
+    "Secondary breaker opened: nothing runs on S1 or S2.",
+    "Lamp test held: TESTED lights, its LT wire runs.",
+    "Lift Fault made: only its feed and return run,",
+    "not the link on to Alarm's terminal.",
+  ]);
+
+  // ---------------------------------------------------------------- 2. No source
+  const nosource = sheet("No source");
+  const s24 = rail(S24!.id, 4, 20, 100);
+  const s0 = rail(S0!.id, 4, 60, 100);
+  const dead = add("lamp", 40, 40, { label: "NEVER LIT" });
+  parts.dead = dead;
+  w([s24, "36"], [dead, "+V"]);
+  w([dead, "-V"], [s0, "36"]);
+  note(80, 30, ["Spare 24V has no source drawn: nothing on it is live,", "NEVER LIT stays dark in Simulate,", "and Check says nothing supplies S24."]);
+
+  // ---------------------------------------------------------------- 3. Field wires and colour
+  const field = sheet("Field wires and colour");
+  setBoundary(p, page.id, BOUNDARY);
+  const f24 = rail(V24!.id, 4, 10, 140);
+  const f0 = rail(V0!.id, 4, 56, 140);
+  // A link below the boundary between two boundary terminals' field sides (E65).
+  const fa = add("terminal", 20, BOUNDARY);
+  const fb = add("terminal", 24, BOUNDARY);
+  w([f24, "16"], [fa, "1"]);
+  wires.boundaryLink = w([fa, "2"], [fb, "2"]);
+  const lamp3 = add("lamp", 30, 38, { label: "LOOPED" });
+  wires.loopBack = w([fb, "1"], [lamp3, "+V"]);
+  w([lamp3, "-V"], [f0, "26"]);
+  // 24 V out to a field contact and back to a coil (E43).
+  const fs = addPlant(p, "", "Flow switch", ["1", "2"], { prefix: "B", points: [{ name: "Flow", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
+  plant.flow = fs;
+  const fsv = placePlantView(p, page.id, fs.id, [44, 72]);
+  const fc = add("terminal", 44, BOUNDARY);
+  const fd = add("terminal", 47, BOUNDARY);
+  const kf = add("coil", 53, 38, { label: "FLOW PROVEN" });
+  wires.out = w([f24, "40"], [fc, "1"]);
+  wires.fieldOut = w([fc, "2"], [fsv, "1"]);
+  wires.fieldBack = w([fsv, "2"], [fd, "2"]);
+  wires.back = w([fd, "1"], [kf, "A1"]);
+  w([kf, "A2"], [f0, "49"]);
+  // A plant's analogue output back: no colour (E43).
+  const tt = addPlant(p, "", "Temperature sensor", ["1", "2"], { prefix: "B", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"] }] });
+  plant.temp = tt;
+  const ttv = placePlantView(p, page.id, tt.id, [70, 72]);
+  const te = add("terminal", 70, BOUNDARY);
+  const tf = add("terminal", 73, BOUNDARY);
+  const tlink = add("link", 76, 40, { label: "TO CONTROLLER" });
+  wires.analogueField = w([ttv, "1"], [te, "2"]);
+  wires.analogueBack = w([te, "1"], [tlink, "1"]);
+  w([ttv, "2"], [tf, "2"]);
+  w([tf, "1"], [f0, "69"]);
+  note(92, 20, [
+    "Dashed, unnumbered, uncoloured: the link between the",
+    "two terminals' field sides (bottom), the flow switch's",
+    "and the sensor's wires. LOOPED's wire is red; FLOW PROVEN's",
+    "A1 wire is red, carried through the field loop.",
+    "The sensor's wire back takes no colour.",
+    "A dashed wire can't be given a colour.",
+    "Sheet 1's incoming legs are dashed too.",
+  ]);
+
+  // ---------------------------------------------------------------- 4. Numbers
+  const numbers = sheet("Numbers");
+  setBoundary(p, page.id, BOUNDARY);
+  const n24 = rail(V24!.id, 4, 10, 140);
+  const n0 = rail(V0!.id, 4, 56, 140);
+  // Out on one boundary terminal, linked below the boundary, back in on the next and onto 0 V (E66).
+  // On Spare 24V, which nothing feeds, so the short it makes doesn't stop Simulate on the other sheets.
+  const ns24 = rail(S24!.id, 4, 14, 30);
+  const ns0 = rail(S0!.id, 4, 52, 30);
+  const na = add("terminal", 20, BOUNDARY);
+  const nb = add("terminal", 23, BOUNDARY);
+  wires.numOut = w([ns24, "16"], [na, "1"]);
+  wires.numLink = w([na, "2"], [nb, "2"]);
+  wires.numBack = w([nb, "1"], [ns0, "19"]);
+  // Out through plant and back: its own number either side.
+  const ps = addPlant(p, "", "Pressure switch", ["1", "2"], { prefix: "B", points: [{ name: "Pressure", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
+  plant.pressure = ps;
+  const psv = placePlantView(p, page.id, ps.id, [50, 72]);
+  const nc = add("terminal", 50, BOUNDARY);
+  const nd = add("terminal", 53, BOUNDARY);
+  const kp = add("coil", 59, 38, { label: "PRESSURE OK" });
+  wires.plantOut = w([n24, "46"], [nc, "1"]);
+  w([nc, "2"], [psv, "1"]);
+  w([psv, "2"], [nd, "2"]);
+  wires.plantBack = w([nd, "1"], [kp, "A1"]);
+  w([kp, "A2"], [n0, "55"]);
+  note(80, 20, [
+    "S24 out to the left-hand terminal and the wire back",
+    "onto S0V keep their own rails' numbers: the link below",
+    "the boundary doesn't carry S24's across. Check says",
+    "S24 is joined to S0V: deliberate. (On Spare 24V, which",
+    "nothing feeds, so its short doesn't stop Simulate.)",
+    "Through the pressure switch: its own number either side.",
+  ]);
+
+  // ---------------------------------------------------------------- 5. Plant and module views
+  const views = sheet("Plant and module views");
+  const ctrl = addController(p, "Test controller");
+  const uioPattern: Partial<ModulePattern> = { ids: "IO C", group: "IO#", roles: { IO: "input", C: "common" } };
+  const uio = addModule(p, ctrl.id, { type: "uio", channels: 8, pattern: uioPattern });
+  const di = addModule(p, ctrl.id, { type: "di", channels: 8, pattern: { ids: "DI C", group: "DI#", roles: { DI: "input", C: "common" } } });
+  plant.uio = uio;
+  plant.di = di;
+  // The UIO over two views: its first four channels here, the rest beside them (E51, E60).
+  const half = (from: number, to: number) => (uio.points ?? []).slice(from, to).flatMap((q) => q.pins);
+  parts.uioA = placePlantView(p, page.id, uio.id, [10, 26], [...new Set(half(0, 4))]);
+  parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], [...new Set(half(4, 8))].filter((t) => !half(0, 4).includes(t)));
+  // A further view placed with nothing named starts empty (E61).
+  parts.diFirst = placePlantView(p, page.id, di.id, [10, 54]);
+  parts.diEmpty = placePlantView(p, page.id, di.id, [80, 54]);
+  // DI1 carries on to sheet 6's door switch, through a link end.
+  const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
+  w([parts.diFirst, "1"], [fromDoor, "1"]);
+  // A plant on three views.
+  const fan = addPlant(p, "", "Supply fan", ["U", "V", "W", "PE", "1", "2", "3", "4"], {
+    prefix: "U",
+    points: [
+      { name: "Run", form: "powered-in", pins: ["1", "2"] },
+      { name: "Fault", form: "contact", pins: ["3", "4"], roles: { "3": "common", "4": "no" } },
+    ],
+  });
+  plant.fan = fan;
+  parts.fanPower = placePlantView(p, page.id, fan.id, [10, 74], ["U", "V", "W", "PE"]);
+  parts.fanRun = placePlantView(p, page.id, fan.id, [40, 74], ["1", "2"]);
+  parts.fanFault = placePlantView(p, page.id, fan.id, [64, 74], ["3", "4"]);
+  note(96, 66, [
+    "The UIO's view on the left: one line, On … : IO5–IO8.",
+    "Untick its channels one by one: it shrinks to nothing,",
+    "each C going with the last channel that uses it.",
+    "The DI's second view is empty, with no Check finding.",
+    "The fan on three views: two lines on each.",
+  ]);
+
+  // ---------------------------------------------------------------- 6. Check
+  const check = sheet("Check");
+  setBoundary(p, page.id, BOUNDARY);
+  const c24 = rail(V24!.id, 4, 10, 140);
+  const c0 = rail(V0!.id, 4, 50, 140);
+  // An earth block with one wire on terminal 8 and an earth drawn off one end (E48).
+  const eb = add("connector-block", 20, 20, { params: { terminals: 10, strip: "double" } });
+  const earth = add("earth", 30, 40);
+  parts.earthBlock = eb;
+  w([eb, "E2"], [earth, "E"]);
+  const scr = add("terminal", 40, 20, { params: { function: "earth" } });
+  w([scr, "1"], [eb, "8"]);
+  // A point to review, confirmed by hand (E57): a DI channel through a relay contact and a switch.
+  const sw = addPlant(p, "", "Door switch", ["1", "2"], { prefix: "B", points: [{ name: "Open", form: "contact", pins: ["1", "2"], roles: { "1": "common", "2": "no" } }] });
+  plant.door = sw;
+  allocate(p, sw.id, "Open", { module: di.id, point: (di.points ?? [])[0]!.name });
+  const swv = placePlantView(p, page.id, sw.id, [60, 72]);
+  const ca = add("terminal", 60, BOUNDARY);
+  const cb = add("terminal", 63, BOUNDARY);
+  const hand = add("selector", 67, 36, { label: "INHIBIT" });
+  const dil = add("link", 67, 20, { label: "TO DI1" });
+  pairLinkEnds(p, dil.id, fromDoor.id);
+  w([c24, "56"], [ca, "1"]);
+  w([ca, "2"], [swv, "1"]);
+  w([swv, "2"], [cb, "2"]);
+  w([cb, "1"], [hand, "13"]);
+  w([hand, "14"], [dil, "1"]);
+  // An unwired plant input (CK-21), and a link end with no partner, both kept on purpose.
+  const pump = addPlant(p, "", "Pump", ["1", "2"], { prefix: "U", points: [{ name: "Enable", form: "powered-in", pins: ["1", "2"] }] });
+  plant.pump = pump;
+  placePlantView(p, page.id, pump.id, [90, 72]);
+  const lone = add("link", 110, 30, { label: "NOWHERE" });
+  parts.lone = lone;
+  w([c24, "106"], [lone, "1"]);
+  void c0;
+  note(96, 40, [
+    "Check: no finding for the earth block's spare ways;",
+    "one line, Spare: n controller channels;",
+    "the door switch confirmed by hand, an info line with",
+    "Back to review; the pump's Enable unwired (a warning);",
+    "NOWHERE has no partner (a warning). Both deliberate.",
+  ]);
+
+  // ---------------------------------------------------------------- 7. Text on the sheet
+  const text = sheet("Text on the sheet");
+  const t24 = rail(V24!.id, 4, 10, 100);
+  const t0 = rail(V0!.id, 4, 76, 100);
+  const tl = rail(L!.id, 4, 14, 40);
+  const tn = rail(N!.id, 4, 18, 40);
+  // Rated parts, each rating dragged from its label (E40).
+  const fu = add("fuse", 12, 28, { label: "SUPPLY", params: { rating: "2A" } });
+  const ttx = add("transformer", 24, 28, { label: "CONTROLS", params: { rating: "230/24V 63VA" } });
+  const mot = add("motor", 36, 44, { label: "EXTRACT FAN", params: { rating: "0.37kW 1.1A FLC" } });
+  updateElement(p, page.id, fu.id, { ratingAt: [0, 3] });
+  updateElement(p, page.id, ttx.id, { ratingAt: [0, 4] });
+  updateElement(p, page.id, mot.id, { ratingAt: [0, 3] });
+  w([tl, "8"], [fu, "1"]);
+  w([fu, "2"], [ttx, "P1"]);
+  w([ttx, "P2"], [tn, "22"]);
+  parts.fuse = fu;
+  // Labels at 1.8 mm under the tag, one wrapped (E41); a row of lamps with LT, their texts clear (E44).
+  const lampsLt = [58, 66, 74].map((x) => add("lamp", x, 50, { label: x === 63 ? "A LONG LABEL THAT WRAPS" : "RUN", params: { testPin: true } }));
+  updateElement(p, page.id, lampsLt[1]!.id, { params: { labelWidth: 6 } });
+  for (const l of lampsLt) {
+    w([t24, String(l.pos[0] - 4)], [l, "+V"]);
+    w([l, "-V"], [t0, String(l.pos[0] - 4)]);
+  }
+  // A coil and its contact, the contact table dragged (E42, E46).
+  const kc = add("coil", 90, 60, { label: "RUN RELAY" });
+  const kk = add("contact", 90, 30);
+  linkContact(p, kk.id, kc.id);
+  w([t24, "86"], [kk, "13"]);
+  w([kk, "14"], [kc, "A1"]);
+  w([kc, "A2"], [t0, "86"]);
+  updateElement(p, page.id, kc.id, { params: { xrefDx: 4, xrefDy: -6 } });
+  parts.tableCoil = kc;
+  // A cable screen, dashed, its cable text under its label (E67).
+  const scr2 = add("screen", 110, 40, { label: "SENSOR CABLE", params: { span: 6, cable: "2C 0.75 mm² SCREENED" } });
+  parts.screen = scr2;
+  // A Wire sizes table with rows of its own (E38).
+  const sizes = addElement(p, page.id, "wiresizes", [110, 50], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  parts.sizes = sizes;
+  note(6, 52, [
+    "Ratings stand apart from their labels, dragged (fuse,",
+    "transformer, motor). Labels at 1.8 mm under the tag;",
+    "the middle lamp's wraps. A row of lamps with LT, clear.",
+    "Rail names line up in a column at the left ends.",
+    "RUN RELAY's contact table dragged clear.",
+    "The screen dashed, its cable under its label.",
+    "Wire sizes: supplies, then Signals and External voltages.",
+  ]);
+
+  for (const pg of p.pages) routePage(avoid, pg);
+  renumber(p);
+  refreshConductors(p);
+  // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
+  confirmWiring(p, sw.id, "Open");
+  return {
+    project: p,
+    sheets: { current, nosource, field, numbers, views, check, text },
+    parts,
+    wires,
+    plant,
+  };
+}
