@@ -131,6 +131,11 @@ Judgement calls made while building, each with its step and PR.
 - *E47:* *Show colour* on a field wire is greyed and unticked, and shows whether it has a colour or not; *Core colour* shows *None* there, as the colour isn't used. *Show colour* ticked on a field wire in a file is kept but prints nothing.
 - *E47:* Colour check draws a field wire as uncoloured (hatched grey), as E16 had it for one with none.
 
+**Step 5, first PR (PR 211).**
+- *E41:* *closed up* is worked out, not picked: the label's baseline is raised by the difference between a 2.5 mm and a 1.8 mm cap height (about 0.28 units), so the gap above its letters is what it was. The earth block's tag sits that much nearer its label. The cable screen's cable line (already 1.8 mm) follows its label at the 1.8 mm line pitch.
+- *E41:* the timer coil's label goes the same way. An Incoming supply's label (free text by its arrows, with no tag to its left) and a plain box's are left as they are, as they aren't a part's label under its tag.
+- *E41:* print pictures: 29 of 95 sheets moved, each only at part labels. Check's *label overlaps* findings on the four fixtures are unchanged, so no label now sits on something it didn't before. A one-line label that wrapped at 2.5 mm may now fit on one line (CP-02 sheet 2's *EMERGENCY STOP*).
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.

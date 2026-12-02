@@ -241,12 +241,22 @@ function bool(el: Element, key: string, fallback: boolean): boolean {
 }
 
 /**
+ * A part's label prints at 1.8 mm under its 2.5 mm tag (v0.8 E41), closed up
+ * to suit: it sits this much higher than a 2.5 mm line would, so the gap over
+ * it is the same.
+ */
+const LABEL_CLOSE = (TAG - DETAIL) * CAP_HEIGHT;
+/** Where a part's label goes under the tag and cross-reference: the line a 2.5 mm label had, closed up (v0.8 E41). */
+const LABEL_Y = 3.0 - LABEL_CLOSE;
+
+/**
  * Tag on the left of a vertical symbol, its cross-reference under it, and
- * the label under that. An empty cross-reference closes up.
+ * the label under that, at 1.8 mm (v0.8 E41), each ending against the part.
+ * An empty cross-reference closes up.
  */
 function tagAndLabel(x: number, el: Element): Prim[] {
   const out: Prim[] = [text(x, 0.5, "{tag}", TAG, "end", "tag"), { ...text(x, 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim];
-  if (el.label) out.push(text(x, 3.0, "{label}", TAG, "end", "label"));
+  if (el.label) out.push(text(x, LABEL_Y, "{label}", DETAIL, "end", "label"));
   return out;
 }
 
@@ -1187,7 +1197,7 @@ const SYMBOLS: SymbolDef[] = [
             // Part of the label block, so dragging the label takes it along.
             { ...(text(tx, 1.75, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
           ];
-          if (el.label) prims.push(text(tx, 3.0, "{label}", TAG, "end", "label"));
+          if (el.label) prims.push(text(tx, LABEL_Y, "{label}", DETAIL, "end", "label"));
           return { prims, terminals: vterms("A1", "A2"), body: { x: -2.8, y: -1.1, w: 4.4, h: 2.2 } };
       }
       return {
@@ -1493,8 +1503,9 @@ const SYMBOLS: SymbolDef[] = [
       // Its tag and label at the block's top left, clear of its terminals and end points.
       const tx = body.x - 0.5;
       const ty = body.y - 0.4;
-      if (el.label) prims.push({ t: "text", at: [tx, ty], text: "{label}", size: TAG, anchor: "end", role: "label", placed: true });
-      prims.push({ t: "text", at: [tx, el.label ? ty - TAG * 1.25 : ty], text: "{tag}", size: TAG, anchor: "end", role: "tag", placed: true });
+      // The label at 1.8 mm under the tag, closed up to suit (v0.8 E41).
+      if (el.label) prims.push({ t: "text", at: [tx, ty], text: "{label}", size: DETAIL, anchor: "end", role: "label", placed: true });
+      prims.push({ t: "text", at: [tx, el.label ? ty - (TAG * 1.25 - LABEL_CLOSE) : ty], text: "{tag}", size: TAG, anchor: "end", role: "tag", placed: true });
       return { prims, terminals, body };
     },
   },
@@ -1912,9 +1923,10 @@ const SYMBOLS: SymbolDef[] = [
         { name: "E", at: [x1, 0], dir: "right" },
         { name: "E2", at: [x0, 0], dir: "left" },
       ];
-      if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", TAG, "end", "label"));
+      // Its label at 1.8 mm (v0.8 E41), the cable under it.
+      if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", DETAIL, "end", "label"));
       const cable = str(el, "cable", "");
-      if (cable) prims.push(text(x0 - 0.5, el.label ? 0.45 + TAG * LINE : 0.45, cable, DETAIL, "end", "note"));
+      if (cable) prims.push(text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"));
       // No body: the wires pass through the screen.
       return { prims, terminals, body: { x: cx, y: 0, w: 0, h: 0 } };
     },

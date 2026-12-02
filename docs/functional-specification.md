@@ -191,7 +191,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 
 - **SH-11** Every sheet is A4 landscape with a frame, 75 columns numbered below the frame every ten (10, 20 … 70) with ticks every five, and unlabelled ticks up the sides. There are no rows.
 - **SH-12** The drawing area is 150 × 90 units. Parts snap to the grid.
-- **SH-13** All drawing text is osifont. Sizes on paper: title 5 mm, heading 3.5 mm, tags, labels and terminal, pin and wire numbers 2.5 mm, notes 2.5 mm, detail (cross-references, pin ids, colours, ratings, contact tables) 1.8 mm. Nothing prints smaller than 1.8 mm.
+- **SH-13** All drawing text is osifont. Sizes on paper: title 5 mm, heading 3.5 mm, tags and terminal, pin and wire numbers 2.5 mm, notes 2.5 mm, detail (cross-references, pin ids, colours, ratings, contact tables, and a part's label under its tag, v0.8 E41) 1.8 mm. A code is 2.5 mm; words can be 1.8 mm. Nothing prints smaller than 1.8 mm.
 - **SH-14** Line weights on paper: symbols and wires 0.25 mm; a power rail 0.35 mm on an extra-low-voltage supply (up to 50 V AC or 120 V DC, as BS 7671, worked out from the supply's voltage and system, DR-49) and 0.5 mm on a low-voltage one; the terminal block and plant outlines 0.5 mm; distribution blocks and the frame 0.7 mm.
 - **SH-15** The title block along the bottom shows the logo; *Project*, *Panel name* and the sheet's title; then three rows: *Sheet x of y*, job no. and checked by and date (three equal cells), drawing ref. and drawn by and date (two equal cells), and client (the whole width); and the revisions: along their top a band with *Status* and the latest revision's status, large (none with no revisions); under it the latest four, newest at the bottom, each its issue, date, drawn by and its own status (v0.7 E31). Text too long for its cell is squeezed to fit.
 
@@ -422,7 +422,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 - **DR-13** Properties for one part shows its name, sheet, column and position; *Tag* and *Tag fixed*, and while *Lock numbering* is on *Released from Lock numbering* (NU-9); *Label* and *Label width*; its own settings; *Rotation*; and on a sheet with a boundary, *In panel* or *Field (below boundary)*.
 - **DR-14** A setting that doesn't apply to the part as it's set is greyed and reads what it's fixed to.
 - **DR-15** A label is one line unless *Label width* is set, which wraps it.
-- **DR-16** A part's labels (tag, label, a timer's function and maker's code; a plant view's text under its box) move as one block: select the part and drag them: they go anywhere, to fit a tight space, and stay exactly where they're let go, on the sheet, in print and after saving (v0.8 E37, E42); with `Ctrl` held they move in half-unit steps, to line them up (v0.8 E42). A part's **rating** is a block of its own (v0.8 E40): on the isolator (an overload relay's *Setting*), the fuse, the transformer and the motor, it's dragged by itself, the same way, and dragging the label leaves it where it is, and the other way round. *Label back to its place* puts both back.
+- **DR-16** A part's tag prints at 2.5 mm and its label under it at 1.8 mm, closed up to suit its smaller size, both ending against the part (v0.8 E41): on every part with its tag and label to its left (contacts, push buttons, selectors, isolators and breakers, fuses, coils, lamps, the motor, the transformer and the rest drawn the same way, the earth block, and the cable screen's label with its cable under it); a label with a *Label width* wraps at that size. A socket outlet's, a block's or rail's, a plant or module view's text and Annotate's box are as they were, and a terminal's and a link end's are already 1.8 mm. A part's labels (tag, label, a timer's function and maker's code; a plant view's text under its box) move as one block: select the part and drag them: they go anywhere, to fit a tight space, and stay exactly where they're let go, on the sheet, in print and after saving (v0.8 E37, E42); with `Ctrl` held they move in half-unit steps, to line them up (v0.8 E42). A part's **rating** is a block of its own (v0.8 E40): on the isolator (an overload relay's *Setting*), the fuse, the transformer and the motor, it's dragged by itself, the same way, and dragging the label leaves it where it is, and the other way round. *Label back to its place* puts both back.
 - **DR-17** With several things selected, Properties gives the count; with terminals among them, *Terminal strip* and *Show the strip identifier beside them* for them all; with hand-routed wires among them, *Reset wire routes*.
 
 ### Wires
@@ -538,7 +538,7 @@ The electrical drawing: parts, wires, rails, plant views, numbering and links. I
 
 ## 7. Parts (PT)
 
-Tag prefixes follow IEC 81346-2 as applied in `docs/designations.md`. Untagged parts show `K?`, `S?`… until Renumber.
+Tag prefixes follow IEC 81346-2 as applied in `docs/designations.md`. Untagged parts show `K?`, `S?`… until Renumber. Every part below with its tag and label to its left prints its label at 1.8 mm under its 2.5 mm tag (DR-16, v0.8 E41).
 
 | ID | Part | Prefix | Settings | Expected |
 |---|---|---|---|---|

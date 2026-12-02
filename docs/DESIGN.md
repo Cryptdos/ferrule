@@ -462,6 +462,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x, step 3a (2026-12-02) | E42: a label block, a rail's or block's end names and a contact table go anywhere when dragged, `Ctrl` snapping to half units (`labeldrag.ts`). E46: a contact table is dragged only once its coil is selected; a click on a row still jumps, elsewhere on the table selects the coil |
 | v0.8.x, step 3b (2026-12-02) | E40: a part's rating is a block of its own (`ratingText`, `ratingAt`, `ratingBlockRect`), dragged apart from its label on the isolator's overload setting, the fuse, the transformer and the motor; *Label back to its place* puts both back; Check's label overlap looks at both blocks. File format 33 |
 | v0.8.x, step 4 (2026-12-02) | E43: a field leg joins its ends in the colour graph, taking no colour and giving none, so the panel's colour is carried through a field loop across a point that switches; the leg on an Incoming supply's arrow is a field leg like any other (E29's exception goes). E47: a field wire can't be given a colour: refused in `setWireColour`, taken off when *Kind* is set to *Field wire* and when a file is read; one that's field only by where it's drawn keeps it unused; its colour fields greyed |
+| v0.8.x, step 5a (2026-12-02) | E41: a part's label at 1.8 mm under its 2.5 mm tag, closed up by the difference in their cap heights (`LABEL_CLOSE`), both ending against the part: `tagAndLabel`, the timer coil, the earth block and the cable screen |
 
 ## 16. Open questions
 

@@ -1,0 +1,69 @@
+/**
+ * v0.8.x step 5: text on the sheet. A part's label at 1.8 mm under its tag
+ * (E41).
+ */
+import { describe, expect, test } from "bun:test";
+import { textUnits } from "./geometry";
+import { newProject } from "./model";
+import { addElement } from "./ops";
+import { localGeometry } from "./symbols";
+import { CAP_HEIGHT } from "./textwidth";
+
+const TAG = textUnits("tag");
+const DETAIL = textUnits("detail");
+const texts = (g: ReturnType<typeof localGeometry>) => g.prims.flatMap((x) => (x.t === "text" && x.text ? [x] : []));
+
+function geo(symbol: string, params: Record<string, string | number | boolean> = {}, label = "PANEL LIVE", xref?: string) {
+  const p = newProject("t");
+  const el = addElement(p, p.pages[0]!.id, symbol, [40, 40], { label, params });
+  return { el, g: localGeometry(el, { tag: "P1-1", label, ...(xref ? { xref } : {}) }) };
+}
+
+describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-justified", () => {
+  for (const symbol of ["lamp", "contact", "pushbutton", "selector", "isolator", "fuse", "coil", "motor", "transformer"]) {
+    test(`${symbol}: the tag 2.5 mm, the label 1.8 mm, both ending at one x, the label closed up`, () => {
+      const { g } = geo(symbol);
+      const tag = texts(g).find((x) => x.role === "tag")!;
+      const label = texts(g).find((x) => x.role === "label")!;
+      expect(tag.size).toBe(TAG);
+      expect(label.size).toBe(DETAIL);
+      expect(label.anchor).toBe("end");
+      expect(tag.anchor).toBe("end");
+      expect(label.at[0]).toBe(tag.at[0]);
+      // With no cross-reference, the label's top sits as far under the tag as a 2.5 mm label's did.
+      const gap = label.at[1] - DETAIL * CAP_HEIGHT - tag.at[1];
+      expect(gap).toBeCloseTo(3.0 - 1.25 - TAG * CAP_HEIGHT - 0.5, 6);
+    });
+  }
+
+  test("a timer coil's label the same, under its function", () => {
+    const { g } = geo("coil", { type: "timer", timer: "TON", time: "5s" });
+    expect(texts(g).find((x) => x.role === "label")!.size).toBe(DETAIL);
+  });
+
+  test("a wrapped label wraps at the smaller size", () => {
+    const p = newProject("t");
+    const el = addElement(p, p.pages[0]!.id, "lamp", [40, 40], { label: "CONTROL CIRCUIT HEALTHY", params: { labelWidth: 8 } });
+    const lines = texts(localGeometry(el, { tag: "P1-1", label: el.label })).filter((x) => x.role === "label");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.every((x) => x.size === DETAIL)).toBe(true);
+    expect(lines[1]!.at[1] - lines[0]!.at[1]).toBeCloseTo(DETAIL * 1.25, 6);
+  });
+
+  test("the earth block: its label 1.8 mm under its tag, closed up; the cable screen's label 1.8 mm, its cable under it", () => {
+    const { g } = geo("connector-block", { terminals: 6 }, "EARTH");
+    const tag = texts(g).find((x) => x.role === "tag")!;
+    const label = texts(g).find((x) => x.role === "label")!;
+    expect([tag.size, label.size]).toEqual([TAG, DETAIL]);
+    expect(label.at[1] - tag.at[1]).toBeCloseTo(TAG * 1.25 - (TAG - DETAIL) * CAP_HEIGHT, 6);
+    const s = geo("screen", { cable: "CY 2x1.0" }, "SCREEN");
+    const sl = texts(s.g).find((x) => x.role === "label")!;
+    const note = texts(s.g).find((x) => x.text === "CY 2x1.0")!;
+    expect(sl.size).toBe(DETAIL);
+    expect(note.at[1] - sl.at[1]).toBeCloseTo(DETAIL * 1.25, 6);
+  });
+
+  test("left as it is: a socket outlet's label, centred under it at 2.5 mm", () => {
+    expect(texts(geo("socket").g).find((x) => x.role === "label")!.size).toBe(TAG);
+  });
+});
