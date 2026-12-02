@@ -4,7 +4,9 @@ import { checkProject } from "./checks";
 import { addController, addModule } from "./controllers";
 import { allocate } from "./design";
 import { newProject } from "./model";
-import { addElement, addPlant, connect, placePlantView } from "./ops";
+import { addElement, addPlant, connect, placePlantView, updateElement } from "./ops";
+import { requireSymbol } from "./symbols";
+import { moduleOnRail, moduleTitle } from "./modules";
 import { refreshConductors } from "./conductors";
 import { confirmWiring } from "./wiring";
 
@@ -63,4 +65,38 @@ describe("v0.8 E57: what's confirmed by hand is kept as info in Check, and can b
     expect(confirmed()).toHaveLength(0);
   });
 
+});
+
+describe("v0.8 E56: an earth block's Terminals field steps as its strip does, and shows what's stored", () => {
+  test("a double strip steps in twos and keeps an even count (9 is stored as 10); a single strip steps by one", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const def = requireSymbol("connector-block").params.find((x) => x.key === "terminals")!;
+    const blk = addElement(p, pg, "connector-block", [20, 20], { params: { terminals: 10, strip: "double" } });
+    expect(def.step?.(blk)).toBe(2);
+    updateElement(p, pg, blk.id, { params: { terminals: 9 } });
+    expect(blk.params.terminals).toBe(10);
+    updateElement(p, pg, blk.id, { params: { terminals: 8 } });
+    expect(blk.params.terminals).toBe(8);
+    updateElement(p, pg, blk.id, { params: { strip: "single" } });
+    expect(def.step?.(blk)).toBe(1);
+    updateElement(p, pg, blk.id, { params: { terminals: 9 } });
+    expect(blk.params.terminals).toBe(9);
+  });
+});
+
+describe("v0.8 E62: To draw says which module", () => {
+  test("a module reads its place on the rail, as its title row does: two of a type told apart", () => {
+    const p = newProject("t");
+    const c = addController(p, "Panel controller");
+    const a = addModule(p, c.id, { type: "di", channels: 16 });
+    const b = addModule(p, c.id, { type: "di", channels: 16 });
+    const [la, lb] = [a, b].map((m) => moduleOnRail(p, m));
+    expect(la).toMatch(/^Module \d+$/);
+    expect(lb).toMatch(/^Module \d+$/);
+    expect(la).not.toBe(lb);
+    // The title row reads the same words.
+    const v = placePlantView(p, p.pages[0]!.id, b.id, [20, 4]);
+    expect(moduleTitle(p, v)).toContain(`${lb} · `);
+  });
 });

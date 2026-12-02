@@ -91,6 +91,8 @@ export interface ParamDef {
   options?: { value: string; label: string }[];
   min?: number;
   max?: number;
+  /** A number's step in its field, by how the element is set (v0.8 E56: a double strip goes in twos). */
+  step?: (el: Element) => number;
   default: ParamValue;
   /** Only applies when this returns true (otherwise shown greyed out, or not at all with `hideOff`). */
   when?: (el: Element, project?: Project) => boolean;
@@ -1427,7 +1429,7 @@ const SYMBOLS: SymbolDef[] = [
     noRotate: true,
     params: [
       // 2 to 24 (v0.6 E2); a double strip has an even count and goes up in twos.
-      { key: "terminals", label: "Terminals", type: "number", min: 2, max: 24, default: 2 },
+      { key: "terminals", label: "Terminals", type: "number", min: 2, max: 24, default: 2, step: (el) => (el.params.strip === "single" ? 1 : 2) },
       {
         key: "strip",
         label: "Strip",

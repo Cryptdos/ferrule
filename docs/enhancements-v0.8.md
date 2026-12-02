@@ -696,7 +696,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A new project with two 24 V rails and a lamp: nothing lit, and Simulate's message. An Incoming supply added and a PSU drawn: lit. The four examples: as before.
 
-- [ ] **E56. An earth block's Terminals field shows the count it has.** *Fix. PT-11. From point 120. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E56. An earth block's Terminals field shows the count it has.** *Built: PR 220.* *Fix. PT-11. From point 120. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** On a double strip, the arrow down from 10 shows 9, but the block stays at 10; reopening Properties shows the even count (`Screenshot 2026-12-02 184400.jpg`).
 
@@ -720,7 +720,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02: a to-review point confirmed: its warning goes and an info line comes; *Show*; *Back to review*: the warning again. An edit at one end: back to review by itself.
 
-- [ ] **E58. Go to module brings the module into view.** *Fix. DR-99. From point 123. Build 0.8.20. Ruled 2 Dec 2026. Follows E50.*
+- [x] **E58. Go to module brings the module into view.** *Built: PR 220.* *Fix. DR-99. From point 123. Build 0.8.20. Ruled 2 Dec 2026. Follows E50.*
 
   **What's wrong.** *Go to plant* opens Design's Plant table scrolled to the row; *Go to module* picks the module in the Controller view but leaves it where it is, off screen on a long rail.
 
@@ -763,7 +763,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A16-7 on sheet 17 duplicated: the copy empty, no Check finding, both views' lines right. A second view of a fan placed: empty. A first view: all.
 
-- [ ] **E62. To draw says which module.** *Tweak. DE (To draw). From point 127. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+- [x] **E62. To draw says which module.** *Built: PR 220.* *Tweak. DE (To draw). From point 127. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
 
   **What's wrong.** A module's line in *To draw* gives its tag and type (*A?-? UIO-16*); with two of a type you can't tell which it is.
 
