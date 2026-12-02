@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { labelDrag, tableRelease } from "../labeldrag";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
   import Atlas from "./Atlas.svelte";
@@ -125,7 +126,7 @@
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
-    | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number }
+    | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
     | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
     | { kind: "mark"; id: string; t: number }
@@ -356,7 +357,7 @@
     return null;
   }
 
-  /** A coil's contact table under the pointer: drag it to move it, click a row to go to that contact. */
+  /** A coil's contact table under the pointer: drag it to move it once the coil is selected, click a row to go to that contact. */
   function hitTable(pt: Vec): { coil: Element; at: Vec; row: number } | null {
     if (bench !== "draft") return null;
     for (let i = page.elements.length - 1; i >= 0; i--) {
@@ -1006,7 +1007,8 @@
     // Select tool. A coil's contact table sits outside the coil, so check it first.
     const table = hitTable(pt);
     if (table) {
-      gesture = { kind: "table", coil: table.coil.id, start: pt, at: table.at, delta: [0, 0], row: table.row };
+      // Dragged only once its coil is selected (v0.8 E46); a click still goes to a row's contact, or selects the coil.
+      gesture = { kind: "table", coil: table.coil.id, start: pt, at: table.at, delta: [0, 0], row: table.row, movable: editor.selection.includes(table.coil.id), moved: false };
       return;
     }
     // A selected arrow's or polygon's corner handles move that corner.
@@ -1109,16 +1111,14 @@
         g.t = nearestOnOutline(lay, [pointer[0] - el.pos[0], pointer[1] - el.pos[1]]);
       }
     } else if (g.kind === "labelblock" || g.kind === "endname") {
-      // Half-unit steps; with Ctrl held, anywhere, to wiggle a label into a tight space.
-      const free = e.ctrlKey || e.metaKey;
-      const step = (v: number) => (free ? Math.round(v * 100) / 100 : Math.round(v * 2) / 2);
-      g.delta = [step(pointer[0] - g.start[0]), step(pointer[1] - g.start[1])];
+      g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
     } else if (g.kind === "wiretext") {
       const seg = page.segments.find((x) => x.id === g.seg);
       if (seg) g.f = fractionAlong(routeOf(page, seg), pointer);
     } else if (g.kind === "table") {
-      // Half-unit steps: the table is text, it doesn't need to sit on the grid.
-      g.delta = [Math.round((pointer[0] - g.start[0]) * 2) / 2, Math.round((pointer[1] - g.start[1]) * 2) / 2];
+      // As a label is (v0.8 E42); nothing moves until its coil is selected (E46).
+      if (Math.hypot(pointer[0] - g.start[0], pointer[1] - g.start[1]) > 0.3) g.moved = true;
+      if (g.movable) g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
     } else if (g.kind === "boundary") {
       g.y = Math.round(Math.max(0, Math.min(AREA_UNITS.h, pointer[1])));
     }
@@ -1316,13 +1316,15 @@
       const rect = sectionPreview({ ...g, kind: g.kind === "cloudsize" ? "secsize" : "secmove" });
       editor.apply((p) => updateCloud(p, g.id, { rect }));
     } else if (g.kind === "table") {
-      if (g.delta[0] || g.delta[1]) {
-        const at: Vec = [g.at[0] + g.delta[0], g.at[1] + g.delta[1]];
+      const done = tableRelease(g);
+      if (done === "move") {
+        // Kept to the hundredth, as a label's place is (v0.8 E37, E42).
+        const at: Vec = [Math.round((g.at[0] + g.delta[0]) * 100) / 100, Math.round((g.at[1] + g.delta[1]) * 100) / 100];
         editor.apply((p) => updateElement(p, editor.pageId, g.coil, { params: { xrefDx: at[0], xrefDy: at[1] } }));
-      } else {
-        // A click on a row goes to that contact.
+      } else if (done !== "none") {
+        // A click on a row goes to that contact; elsewhere on the table, it selects the coil.
         const coil = page.elements.find((e) => e.id === g.coil);
-        const row = coil && g.row >= 0 ? contactRows(editor.project, coil)[g.row] : undefined;
+        const row = coil && done === "row" ? contactRows(editor.project, coil)[g.row] : undefined;
         if (row) editor.goTo(row.id);
         else editor.selection = [g.coil];
       }
@@ -1569,7 +1571,8 @@
     const sz = resizable();
     if (sz && Math.abs(pointer[0] - sz.corner[0]) < 0.9 && Math.abs(pointer[1] - sz.corner[1]) < 0.9) return "nwse";
     if (hitPoint(pointer)) return "move";
-    if (hitTable(pointer)) return "move";
+    const tb = hitTable(pointer);
+    if (tb && editor.selection.includes(tb.coil.id)) return "move";
     const s = hitCloud(pointer) ?? hitSection(pointer);
     if (!s) return "";
     if (s.part === "move") return "move";

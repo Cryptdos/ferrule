@@ -481,7 +481,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01's lamps and a control sheet of contacts and coils, on the sheet and in print: a one-line label, a wrapped one, and one dragged. A row of lamps three units apart.
 
-- [ ] **E42. A label is dragged freely, and `Ctrl` snaps it.** *Tweak. DR-16, DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Turns round how E37 and v0.7 E13 have it.*
+- [x] **E42. A label is dragged freely, and `Ctrl` snaps it.** *Built: PR 208.* *Tweak. DR-16, DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Turns round how E37 and v0.7 E13 have it.*
 
   **What's wrong.** A dragged label moves in half-unit steps, and holding `Ctrl` lets it go anywhere (DR-16). *Your remark:* I find myself basically always aligning a label manually, to reduce conflicts as much as possible. So the key is held nearly every time.
 
@@ -550,7 +550,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2 with the lamp on: the 0 V from the rail into S2, and the 24 V out of S1 into its rail. The same with the two wires redrawn from the rail to the transformer. A sheet with only the rails on it: unchanged.
 
-- [ ] **E46. A coil's contact table is dragged only once its coil is selected.** *Fix. DR-35. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
+- [x] **E46. A coil's contact table is dragged only once its coil is selected.** *Built: PR 208.* *Fix. DR-35. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
 
   **What's wrong.** *Your remark:* the contact table is movable without first selecting the coil. Is this consistent? It isn't. A part's label block, a rail's or block's end name and a plant view's mark are each dragged only once their part is selected. The contact table is dragged with nothing selected, and dragging it doesn't select the coil.
 

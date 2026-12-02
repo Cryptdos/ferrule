@@ -116,6 +116,10 @@ Judgement calls made while building, each with its step and PR.
 - *E50:* the Terminals window's test reads the source (`src/web/terminalsopen.test.ts`): the editor's runes don't run under `bun test`. Checked in the browser as well.
 - *E51:* a run written as a range is three or more that follow one another in the list (*IO1–IO8*, *1–3*); two are written with a comma (*7, 8*).
 
+**Step 3, first PR (PR 208).**
+- *E42, E46:* the drag rule and what letting go of a contact table does are in `src/web/labeldrag.ts`, so they're tested; `Canvas.svelte` calls them. A drag counts as one once the pointer has gone 0.3 units: a table dragged with its coil not selected does nothing when let go (it doesn't jump to a row or select the coil).
+- *E42:* no hint in the interface named the key; the specification's keyboard and mouse table gains a line for it, and the README says it.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.
