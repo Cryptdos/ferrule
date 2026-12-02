@@ -24,7 +24,7 @@ import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { viewsOf } from "./modules";
-import { changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
+import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
 import { netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -114,6 +114,8 @@ export interface Circuit {
   outputs: Map<string, (s: SimState) => boolean>;
   /** Every point by ref: its form, for the panel and expectations. */
   points: Map<string, { form: string; plant: string; name: string }>;
+  /** A plant view's pins joined inside it, a *Through* point's In and Out (v0.7 E26): each pin's group, by `view\u0000pin`. */
+  viewGroups: Map<string, string>;
   /** Whether each thing a condition can name is on, by ref. */
   states: Map<string, (s: SimState) => boolean>;
 }
@@ -158,6 +160,7 @@ export function compile(project: Project): Circuit {
   const inputs: Input[] = [];
   const timers = new Map<string, { delay: number; mode: TimerMode }>();
   const names = new Map<string, string>();
+  const viewGroups = new Map<string, string>();
   const supply = new Set<string>();
   const ret = new Set<string>();
   const supplies: Supply[] = [];
@@ -303,6 +306,7 @@ export function compile(project: Project): Circuit {
           for (const t of String(el.params.show ?? "").split(",").filter(Boolean)) {
             links.push({ a: n(el, t), b: pinNode(item.id, t), el: el.id, src: el.id, closed: () => true, fixed: true });
           }
+          for (const g of requireSymbol(el.symbol).bridged?.(el, project) ?? []) for (const t of g) viewGroups.set(`${el.id}\u0000${t}`, `${el.id}\u0000${g.join(",")}`);
           break;
         }
         case "coil":
@@ -445,7 +449,7 @@ export function compile(project: Project): Circuit {
     else if (!states.has(l.el)) states.set(l.el, (s) => !!s.energised[l.el]);
   }
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
-  return { links, loads, supply, ret, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states };
+  return { links, loads, supply, ret, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups };
 }
 
 /** A device's own pin, whichever views show it. */
@@ -587,7 +591,7 @@ export interface FlowEdge {
  * lower count to a higher.
  */
 /** Where counts on the return side start, back from the return (v0.7 E17): above any count from a phase. */
-const RETURN_COUNT = 1_000_000;
+export const RETURN_COUNT = 1_000_000;
 
 export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number> } {
   const uf = new UF();
@@ -597,7 +601,11 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   for (const l of c.loads) {
     // A dry input's loop is the plant's own voltage, not the panel's current.
     if (l.kind === "dry") continue;
-    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) all.push({ a: l.a, b: l.b, el: l.el, load: true });
+    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) {
+      all.push({ a: l.a, b: l.b, el: l.el, load: true });
+      // Lit through its test terminal: a load from LT to -V too.
+      if (l.kind === "lamp" && l.test) all.push({ a: l.test, b: l.b, el: l.el, load: true });
+    }
   }
   const live = liveSupplies(c, s, uf);
   for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
@@ -623,7 +631,8 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
       got.push(e);
       if (e === until) break;
     }
-    if (got.some((e) => all[e]!.virtual)) for (const e of got) flowing.add(e);
+    // A loop, not a supply's own edge standing alone (a bridge): its secondary isolated, nothing flows.
+    if (got.length > 1 && got.some((e) => all[e]!.virtual)) for (const e of got) flowing.add(e);
   };
   for (const root of adj.keys()) {
     if (disc.has(root)) continue;

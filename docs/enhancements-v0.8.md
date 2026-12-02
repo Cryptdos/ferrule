@@ -655,7 +655,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The remark's module view: one line, *On 16-7: IO1–IO8*, one button, and the list starting at IO11. A plant on three views: two lines on each. *Go to*, there and back.
 
-- [ ] **E52. A transformer's return shows no current while its secondary is isolated.** *Fix. SM-5. From point 116. Build 0.8.20. Ruled 2 Dec 2026. Follows E45.*
+- [x] **E52. A transformer's return shows no current while its secondary is isolated.** *Built: PR 217.* *Fix. SM-5. From point 116. Build 0.8.20. Ruled 2 Dec 2026. Follows E45.*
 
   **What's wrong.** CP-02 sh. 2 with F2-14A open: S1's wire stops, but S2's wire to the 0 V rail still shows dashes. The same on TX2 (sh. 14). Putting a switch in the circuit hides it. It was there before E45, drawn the other way.
 
@@ -665,7 +665,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2 and sh. 14, each with its secondary's breaker open: no dashes on S1 or S2. Closed again: as E45 has it.
 
-- [ ] **E53. Current runs from a rail whichever way its wire was drawn.** *Fix. SM-5. From point 117. Build 0.8.20. Ruled 2 Dec 2026. Follows E28 and E45.*
+- [x] **E53. Current runs from a rail whichever way its wire was drawn.** *Built: PR 217.* *Fix. SM-5. From point 117. Build 0.8.20. Ruled 2 Dec 2026. Follows E28 and E45.*
 
   **What's wrong.** Three lamps fed from the CCT rail, their feeds drawn from the lamp to the rail: the first lamp's dashes run up into the rail, the other two run down (`v0.8.20 qa_pics\Recording 2026-12-02 184020.gif`). With a switch in the first feed all three are right (`184205.gif`). A sensor's 24 V from the first tap of a rail does the same.
 
@@ -675,7 +675,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The recording's three lamps, their feeds drawn both ways: all run down. `no-24v-with-incoming-supply.ferrule`'s sensor feed: from the rail. CP-02 sh. 2: unchanged from E45.
 
-- [ ] **E54. Current shown through a lamp's test terminal.** *Fix. SM-5, PT-8. From point 118. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E54. Current shown through a lamp's test terminal.** *Built: PR 217.* *Fix. SM-5, PT-8. From point 118. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** Lamps lit through LT show no dashes on their LT wires or their −V returns (`Screenshot 2026-12-02 201019.jpg`, `201135.jpg`, `201306.jpg`).
 
@@ -874,7 +874,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 added from the project list in the built exe; each sheet's note against what Simulate and Check show; its Check list against the benchmark doc.
 
-- [ ] **E71. Current runs only to a plant's terminals that carry it.** *Fix. SM-5. From point 137. Build 0.8.20. Raised 2 Dec 2026, decisive. Goes with E52 to E54.*
+- [x] **E71. Current runs only to a plant's terminals that carry it.** *Built: PR 217.* *Fix. SM-5. From point 137. Build 0.8.20. Raised 2 Dec 2026, decisive. Goes with E52 to E54.*
 
   **What's wrong.** A plant with two volt-free inputs fed from one terminal (4-29 linked on to 4-33): with the left one made, current runs from 4-29 into 1, out of 2 and into 4-30, as it should, but it's also drawn running from the link into 4-33, though the right-hand contact is open and nothing goes on to 4-34 (your screenshot, 2 Dec 2026).
 

@@ -5,7 +5,7 @@
  * wire that goes nowhere is red and still.
  */
 import type { Page } from "./model";
-import { currentFlow, type Circuit, type SimState } from "./sim";
+import { currentFlow, RETURN_COUNT, type Circuit, type SimState } from "./sim";
 
 /** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
 export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
@@ -52,8 +52,16 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     if (list) list.push(x);
     else byConductor.set(x.conductor, [x]);
   }
-  // On one wire every terminal of a part is the same point: a terminal strip, a tee, a plant view.
-  const vertex = ([id]: [string, string]) => id;
+  // A plant or module view's pins carry current each by itself: which of them do, on each conductor.
+  const views = new Set(page.elements.filter((e) => e.symbol === "plant-view").map((e) => e.id));
+  const viewPins = new Set<string>();
+  for (const e of edges) {
+    if (!views.has(e.el)) continue;
+    for (const pin of [e.a, e.b]) if (pin.startsWith("pin:")) viewPins.add(`${e.el}\u0000${pin.slice(pin.lastIndexOf(":") + 1)}`);
+  }
+  // On one wire every terminal of a part is the same point: a terminal strip, a tee. A plant view's pins aren't:
+  // a pin that carries no current is an end of its own, so a branch to it goes nowhere.
+  const vertex = ([id, t]: [string, string]) => (views.has(id) ? (c.viewGroups?.get(`${id}\u0000${t}`) ?? `${id}\u0000${t}`) : id);
   // A link end carries the wire on to another sheet: current passes through it.
   const ends = new Set(page.elements.filter((e) => e.symbol === "link").map((e) => e.id));
   // Blocks and rails standing in for the supply: where its phase is, current comes in from them.
@@ -70,7 +78,16 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     const ways = new Set(sources.map((id) => active.get(id)));
     const turned = ways.size === 1 ? (ways.has("in") ? "out" : ways.has("out") ? "in" : undefined) : undefined;
     const bar = sources.length ? turned : dist.get(cond) === 0 ? "in" : returns.has(cond) ? "out" : undefined;
-    const role = (end: [string, string]) => (bar && bars.has(end[0]) ? bar : (active.get(end[0]) ?? (ends.has(end[0]) ? "both" : undefined)));
+    // A rail passing current along itself is "both" where current goes in and on: its side says which it is here.
+    const side = (dist.get(cond) ?? 0) < RETURN_COUNT / 2 ? "in" : "out";
+    const role = (end: [string, string]) => {
+      // A pin carrying no current has no role; a Through point's pins pass it on, as a terminal does (v0.7 E26).
+      if (views.has(end[0]) && !viewPins.has(`${end[0]}\u0000${end[1]}`)) return c.viewGroups?.has(`${end[0]}\u0000${end[1]}`) ? active.get(end[0]) : undefined;
+      if (bar && bars.has(end[0])) return bar;
+      const r = active.get(end[0]);
+      if (r === "both" && bars.has(end[0])) return side;
+      return r ?? (ends.has(end[0]) ? "both" : undefined);
+    };
     // Prune the branches that go nowhere: an end on nothing that carries current, met by one wire only.
     const live = new Set(list.map((x) => x.id));
     for (let changed = true; changed; ) {
