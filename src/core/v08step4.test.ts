@@ -178,7 +178,7 @@ describe("v0.8 E33: a vertical link end prints its wire's label alongside itself
 });
 
 describe("v0.8 E36: a block's or rail's name, the number then the conductor small in brackets", () => {
-  test("on a supply: tag and number at 2.5 mm, (L) at 1.8 mm, the same at both ends; one box an end", async () => {
+  test("on a supply: tag and number at 2.5 mm, (L) at 1.8 mm, the number next to the bar at both ends (v0.8 E39); one box an end", async () => {
     const { conductor } = await import("./testing");
     const { endNameRects } = await import("./symbols");
     const p = newProject("t");
@@ -189,8 +189,8 @@ describe("v0.8 E36: a block's or rail's name, the number then the conductor smal
     const g = localGeometry(blk, t);
     const ends = g.prims.flatMap((x) => (x.t === "text" && x.endName ? [[x.endName, x.text, x.size] as const] : []));
     expect(ends).toEqual([
-      ["left", String(d.tag), textUnits("tag")],
       ["left", `(${d.name})`, textUnits("detail")],
+      ["left", String(d.tag), textUnits("tag")],
       ["right", String(d.tag), textUnits("tag")],
       ["right", `(${d.name})`, textUnits("detail")],
     ]);
@@ -201,14 +201,14 @@ describe("v0.8 E36: a block's or rail's name, the number then the conductor smal
     expect(tag.t === "text" && first.t === "text" && tag.at[0] < first.at[0]).toBe(true);
   });
 
-  test("a power rail reads `4 (CCT)`; a local one keeps its own name at 2.5 mm, no brackets", () => {
+  test("a power rail reads `(CCT) 4` at its left end (v0.8 E39); a local one keeps its own name at 2.5 mm, no brackets", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const { cct } = controlBusbars(p, pg);
     const g = localGeometry(cct, elementTexts(cct, p));
     const left = g.prims.flatMap((x) => (x.t === "text" && x.endName === "left" ? [x.text] : []));
-    expect(left[1]).toMatch(/^\(.+\)$/);
-    expect(left[0]).toMatch(/^\d+$/);
+    expect(left[0]).toMatch(/^\(.+\)$/);
+    expect(left[1]).toMatch(/^\d+$/);
     const local = addElement(p, pg, "rail", [10, 40], { params: { name: "La" } });
     const lg = localGeometry(local, elementTexts(local, p));
     expect(lg.prims.flatMap((x) => (x.t === "text" && x.endName ? [[x.text, x.size]] : []))).toEqual([["La", textUnits("tag")]]);

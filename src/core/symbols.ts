@@ -2479,8 +2479,8 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   // Each end's name can be dragged to its own place (v0.7 E13); the tag stays where it was.
   const [lx, ly] = el.namesAt?.left ?? [0, 0];
   const [rx, ry] = el.namesAt?.right ?? [0, 0];
-  // On a supply (v0.8 E36): its number at 2.5 mm, then its conductor's name small in brackets, `1 (L)`;
-  // a local one's name as it is. Each run's width, for the tag before it and the right end's order.
+  // On a supply (v0.8 E36): its number at 2.5 mm and its conductor's name small in brackets, `(L) 1` at the left end and
+  // `1 (L)` at the right (v0.8 E39); a local one's name as it is. Each run's width, for the tag before it.
   const parts: { s: string; size: number }[] = t?.barName ? [...(t.barName.number ? [{ s: t.barName.number, size: TAG }] : []), { s: `(${t.barName.conductor})`, size: DETAIL }] : name ? [{ s: name, size: TAG }] : [];
   const GAP = 0.45;
   const widths = parts.map((q) => textWidth(q.s, q.size));
@@ -2488,12 +2488,15 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   const endTexts = (end: "left" | "right"): Prim[] => {
     const out: Prim[] = [];
     // Laid out left to right from where the name starts: before the left end, after the right one.
+    // The number is next to the bar at both ends (v0.8 E39): at the left end the name in brackets comes first, `(FCCT) 9`;
+    // at the right end the number first, `9 (FCCT)`. A local name is one run either way.
+    const order = end === "left" ? [...parts.keys()].reverse() : [...parts.keys()];
     let x = end === "left" ? -0.8 + lx - nameW : len + 0.8 + rx;
     const y = 0.45 + (end === "left" ? ly : ry);
-    parts.forEach((q, i) => {
-      out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end } as Prim);
+    for (const i of order) {
+      out.push({ ...text(x, y, parts[i]!.s, parts[i]!.size, "start", "note"), endName: end } as Prim);
       x += widths[i]! + GAP;
-    });
+    }
     return out;
   };
   return {
