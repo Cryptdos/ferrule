@@ -580,17 +580,26 @@
       {#if groupNames.length > 1}
         <!-- Each group of terminals on a side of its own (v0.4.x T15): power on top, control below. -->
         <div class="sub">Groups</div>
-        {#each groupNames as gname (gname)}
-          {@const sd = viewSides(one)}
-          <!-- A group faces the view's side or the one opposite (v0.8 E25). -->
-          <label class="inline">{gname}
-            <select value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-              {#each [sd.view, OPPOSITE_SIDE[sd.view]] as side (side)}
-                <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
-              {/each}
-            </select>
-          </label>
-        {/each}
+        <!-- One compact table, a row a group, plant and module views alike (v0.8 E59). -->
+        {@const sd = viewSides(one)}
+        <table class="groups">
+          <thead><tr><th>Group</th><th>Side</th></tr></thead>
+          <tbody>
+            {#each groupNames as gname (gname)}
+              <tr>
+                <td>{gname}</td>
+                <td>
+                  <!-- A group faces the view's side or the one opposite (v0.8 E25). -->
+                  <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
+                    {#each [sd.view, OPPOSITE_SIDE[sd.view]] as side (side)}
+                      <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
+                    {/each}
+                  </select>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
       {/if}
       {#if item?.module}
         <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
@@ -1141,10 +1150,26 @@
     text-align: center;
     cursor: help;
   }
-  label.inline {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
+  table.groups {
+    border-collapse: collapse;
+    font-size: 12px;
+    width: 100%;
+  }
+  table.groups th {
+    text-align: left;
+    font-weight: 600;
+    color: #556;
+    padding: 0 4px 2px 0;
+  }
+  table.groups td {
+    padding: 1px 4px 1px 0;
+    border-top: 1px solid #eef0f2;
+  }
+  table.groups td:last-child {
+    width: 1%;
+  }
+  table.groups select {
+    font-size: 12px;
+    padding: 1px 2px;
   }
 </style>
