@@ -741,7 +741,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's A16-7 on sheet 16: sixteen rows in a short table; a group put on the top and back.
 
-- [ ] **E60. A channel is shown by its own terminals; a shared common goes with the last of its channels.** *Fix. DR-75. From point 125. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E60. A channel is shown by its own terminals; a shared common goes with the last of its channels.** *Built: PR 221.* *Fix. DR-75. From point 125. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** On a module view, unticked channels stay drawn, and with every channel unticked they're all still drawn (`Screenshot 2026-12-02 191927.jpg`, `193003.jpg`).
 
@@ -752,7 +752,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A16-7: IO9 to IO16 unticked one by one, the view shrinking each time to nothing; a pair ticked back with its C.
 
-- [ ] **E61. A further view of plant or a module starts with nothing ticked.** *Fix. DR-65, DR-75. From point 126. Build 0.8.20. Ruled 2 Dec 2026, by your note. Follows E24 and E51.*
+- [x] **E61. A further view of plant or a module starts with nothing ticked.** *Built: PR 221.* *Fix. DR-65, DR-75. From point 126. Build 0.8.20. Ruled 2 Dec 2026, by your note. Follows E24 and E51.*
 
   **What's wrong.** Placing another view of plant or a module ticks every terminal, and duplicating or pasting a view copies its ticks, so two views show the same terminals, which E24 forbids by hand. From that: *Terminal IO (19) is shown on 17-7: untick it there first*, *terminal 13 is shown on more than one sheet (17, 17)*, and the duplicate missing from E51's lines. *Your note:* a duplicated module should have its IO unticked, and another view should be placed with no IO selected, to make the least conflict.
 

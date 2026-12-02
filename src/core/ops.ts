@@ -49,7 +49,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
-import { moduleType, moduleTypeName, shownElsewhere } from "./modules";
+import { moduleType, moduleTypeName, shownElsewhere, viewsOf } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
@@ -389,6 +389,8 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
+    // A copy of a plant or module view is a further view: it starts with nothing ticked (v0.8 E61).
+    if (copy.symbol === "plant-view") copy.params.show = "";
     page.elements.push(copy);
     out.push(copy.id);
   }
@@ -1585,8 +1587,9 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // A panel device is inside the panel (v0.4.x T3): never below the boundary.
   const pg = getPage(project, pageId);
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
-  // Terminals named by their numbers, or by ids only one has (v0.7 E4).
-  const shown = (show ?? item.terminals).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
+  // The first view shows every terminal; a further one starts with none (v0.8 E61), so no two views show the same.
+  // Terminals named are shown as named, by their numbers or by ids only one has (v0.7 E4).
+  const shown = (show ?? (viewsOf(project, plantId).length ? [] : item.terminals)).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
