@@ -803,7 +803,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The screenshot's link, dashed; a wire from a boundary terminal's panel side, solid as before.
 
-- [ ] **E66. A field link straight between two panel terminals doesn't carry a number across.** *Tweak. NU-5, NU-7. From point 131. Build 0.8.20. Ruled 2 Dec 2026; narrowed at the cross-check and ruled so, 2 Dec 2026.*
+- [x] **E66. A field link straight between two panel terminals doesn't carry a number across.** *Built: PR 226.* *Tweak. NU-5, NU-7. From point 131. Build 0.8.20. Ruled 2 Dec 2026; narrowed at the cross-check and ruled so, 2 Dec 2026.*
 
   **What's wrong.** In your test, a field wire below the boundary links 1-38's field side to 1-39's, and the wire from 1-39 onto the 0 V rail took the +V rail's *1*: one conductor through the link (*Conductor joins 6 terminals*). *Your ruling:* from the panel's and the potentials' point of view, the wire is leaving from 2 onto 1-39, so it's *2*, not *1-39*; it isn't coming back into the panel, it's heading out on 1-38 and 1-39.
 

@@ -3,6 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
 import { addElement, addSupply, connect, setBoundary, setWireColour } from "./ops";
 import { parseProject } from "./validate";
+import { controlBusbars } from "./testing";
+import { renumber } from "./renumber";
+import { refreshConductors } from "./conductors";
+import * as sim from "./sim";
 import { isFieldWire } from "./wires";
 
 describe("v0.8 E65: a wire on a boundary terminal's field side is a field wire", () => {
@@ -54,5 +58,43 @@ describe("v0.8 E68: the legs on an Incoming supply's arrows are field wires", ()
     const raw = JSON.parse(JSON.stringify(p));
     raw.pages[0].segments[0].colour = "Bn";
     expect(parseProject(raw).pages[0]!.segments[0]!.colour).toBeUndefined();
+  });
+});
+
+describe("v0.8 E66: a field link straight between two panel terminals doesn't carry a number across", () => {
+  /** +V out on 1-38, linked below the boundary to 1-39, and 1-39 back onto 0 V (your test). */
+  function link() {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const { cct, ov } = controlBusbars(p, pg);
+    setBoundary(p, pg, 50);
+    const t38 = addElement(p, pg, "terminal", [38, 50]);
+    const t39 = addElement(p, pg, "terminal", [41, 50]);
+    const out = connect(p, pg, [cct.id, "38"], [t38.id, "1"]);
+    const lk = connect(p, pg, [t38.id, "2"], [t39.id, "2"]);
+    const back = connect(p, pg, [t39.id, "1"], [ov.id, "41"]);
+    renumber(p);
+    const num = (seg: { conductor: string }) => p.conductors.find((c) => c.id === seg.conductor)!.number;
+    return { p, out, lk, back, num, page: p.pages[0]! };
+  }
+  test("each side keeps its own potential's number: out on +V's, back onto 0 V's", () => {
+    const { p, out, lk, back, num, page } = link();
+    expect(isFieldWire(page, lk)).toBe(true);
+    const tag = (n: string) => String(p.distributions.find((d) => d.name === n)!.tag);
+    expect(num(out)).toBe(tag("CCT"));
+    expect(num(back)).toBe(tag("0V"));
+    expect(out.conductor).not.toBe(back.conductor);
+    // The link is its first end's.
+    expect(lk.conductor).toBe(out.conductor);
+  });
+  test("Simulate still goes through it: the link shorts +V to 0 V", () => {
+    const { p } = link();
+    expect(sim.initialState(sim.compile(p)).short).toBe(true);
+  });
+  test("set to Panel wiring by hand, it's an ordinary wire again and joins them", () => {
+    const { p, lk, out, back } = link();
+    lk.field = false;
+    refreshConductors(p);
+    expect(out.conductor).toBe(back.conductor);
   });
 });

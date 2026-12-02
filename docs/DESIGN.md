@@ -475,6 +475,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x2, step 4a (2026-12-02) | E63: `tableRelease` has no *select* outcome: a click on a contact table off its rows does nothing. E64: the selected coil's table is boxed as a label block (`tableBlock` in `Canvas.svelte`), moving with the drag; it takes the place of the band drawn while dragging |
 | v0.8.x2, step 4b (2026-12-02) | E67: a cable screen's *Dashed* defaults to ticked; its cable text is `block: true`, so it's in the label block. Every screen on the examples sets *Dashed* itself, so nothing printed moves |
 | v0.8.x2, step 5a (2026-12-02) | E65 and E68: `fieldEnd()` (`wires.ts`) says when a wire's end is in the field: a part below the boundary, an Incoming supply's arrow, or the field side (below) of a terminal on the boundary's block. `isFieldWire` and `validate.ts`'s colour drop both use it. A wire set to *Panel wiring* refills its colour (`setWireKind`). The examples' ten incoming legs go dashed, unnumbered and uncoloured; nothing else moves |
+| v0.8.x2, step 5b (2026-12-02) | E66: `isFieldLink()` (`conductors.ts`): a field wire whose ends are both on parts in the panel doesn't join conductors in `refreshConductors` (it takes its first end's) and is a join in `netJoins`, so Simulate and the supply checks still see through it. `wiring.ts`'s nets don't read `netJoins`: a point wired through such a link is left to review. No example has one; nothing printed moves |
 
 ## 16. Open questions
 
