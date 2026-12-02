@@ -773,7 +773,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A controller with two DI-16s, neither drawn: two lines told apart.
 
-- [ ] **E63. A click on a contact table off its rows does nothing.** *Tweak. DR-35. From point 128. Build 0.8.20. Ruled 2 Dec 2026. Changes E46.*
+- [x] **E63. A click on a contact table off its rows does nothing.** *Built: PR 223.* *Tweak. DR-35. From point 128. Build 0.8.20. Ruled 2 Dec 2026. Changes E46.*
 
   **What's wrong.** E46's call: a click on the table that isn't on a row selects its coil. *Your ruling:* remove it; a click on a label doesn't select its part, so this shouldn't either.
 
@@ -783,7 +783,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Nothing selected: a click off the rows, nothing; on a row, its contact.
 
-- [ ] **E64. A selected coil boxes its contact table.** *Tweak. DR-35. From point 129. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+- [x] **E64. A selected coil boxes its contact table.** *Built: PR 223.* *Tweak. DR-35. From point 129. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
 
   **What's wrong.** A selected part shows a blue box round its label block (and its rating, E40), which says it can be dragged; the contact table, dragged once its coil is selected (E46), shows none.
 
