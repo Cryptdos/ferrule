@@ -36,7 +36,7 @@
     conductorLabel,
     supplyTree,
   } from "../../core/ops";
-  import { controllerName, moduleTitle, shownElsewhere } from "../../core/modules";
+  import { controllerName, elsewhereByView, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
@@ -100,6 +100,16 @@
     ),
   );
 </script>
+
+<!-- What's shown on the plant's or module's other views, one line a view with one Go to (v0.8 E51). -->
+{#snippet onOtherViews(lines: { at: { el: { id: string }; address: string }; text: string }[])}
+  {#each lines as l (l.at.el.id)}
+    <div class="elsewhere">
+      <span>On {l.at.address}: {l.text}</span>
+      <button class="link-btn" title="Go to that view" onclick={() => editor.goTo(l.at.el.id)}>Go to</button>
+    </div>
+  {/each}
+{/snippet}
 
 <div class="props">
   {#if one && def}
@@ -471,6 +481,18 @@
       {@const item = editor.project.plant.find((x) => x.id === one.params.plant)}
       {@const shown = new Set(String(one.params.show ?? "").split(",").filter(Boolean))}
       <div class="sub">{item ? (item.module ? moduleTitle(editor.project, one) : `${plantLabel(item)} ${item.description}`) : "Plant item missing"}</div>
+      {#if item}
+        <!-- Straight to its row in Design (v0.8 E50): plant on the Plant view, a module on the Controller view. -->
+        <button
+          class="goto-plant"
+          title={item.module ? "Open Design's Controller view with this module picked" : "Open Design's Plant view with this plant picked"}
+          onclick={() => {
+            editor.mode = "design";
+            editor.designView = item.module ? "controller" : "plant";
+            editor.designPick = { plant: [item.id] };
+          }}>{item.module ? "Go to module" : "Go to plant"}</button
+        >
+      {/if}
       {@const least = viewLeastWidth(one)}
       <!-- A chosen width (v0.4.x T2): its groups spread with equal gaps, so each drops straight to what it wires to.
            The box holds the width drawn, edge to edge, and starts at its least (v0.6 E6). -->
@@ -523,15 +545,14 @@
       {#if item?.module}
         <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
         <div class="sub">Channels shown on this sheet</div>
-        {@const elsewhere = shownElsewhere(editor.project, one)}
+        {@const other = elsewhereByView(editor.project, one, item.points ?? [])}
+        {@render onOtherViews(other.lines)}
         <div class="ticks">
-          {#each item.points ?? [] as pt (pt.name)}
-            {@const away = pt.pins.some((t) => shown.has(t)) ? undefined : pt.pins.map((t) => elsewhere.get(t)).find(Boolean)}
-            <!-- A channel shown on another view is greyed here, with where it is and Go to (v0.8 E24). -->
-            <label class="check" class:away={!!away}>
+          {#each item.points ?? [] as pt, i (pt.name)}
+            {#if !other.away.has(i)}
+            <label class="check">
               <input
                 type="checkbox"
-                disabled={!!away}
                 checked={pt.pins.some((t) => shown.has(t))}
                 onchange={(e) => {
                   const on = e.currentTarget.checked;
@@ -543,8 +564,9 @@
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
               />
-              {pt.name}{#if away}<span class="where"> · on {away.address}</span> <button class="link-btn" title="Go to the view it's shown on, to untick it there" onclick={(e) => { e.preventDefault(); editor.goTo(away.el.id); }}>Go to</button>{/if}
+              {pt.name}
             </label>
+            {/if}
           {/each}
         </div>
         <p class="hint">A view that leaves channels out has a break at that edge. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
@@ -573,15 +595,14 @@
         {/each}
       {:else if item}
         <div class="sub">Terminals shown on this sheet</div>
-        {@const elsewhere = shownElsewhere(editor.project, one)}
+        {@const other = elsewhereByView(editor.project, one, item.terminals.map((t) => ({ name: terminalLabel(item, t), pins: [t] })))}
+        {@render onOtherViews(other.lines)}
         <div class="ticks">
-          {#each item.terminals as t (t)}
-            {@const away = shown.has(t) ? undefined : elsewhere.get(t)}
-            <!-- A terminal shown on another view is greyed here, with where it is and Go to (v0.8 E24). -->
-            <label class="check" class:away={!!away}>
+          {#each item.terminals as t, i (t)}
+            {#if !other.away.has(i)}
+            <label class="check">
               <input
                 type="checkbox"
-                disabled={!!away}
                 checked={shown.has(t)}
                 onchange={(e) => {
                   const on = e.currentTarget.checked;
@@ -590,11 +611,12 @@
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
               />
-              {terminalLabel(item, t)}{#if away}<span class="where"> · on {away.address}</span> <button class="link-btn" title="Go to the view it's shown on, to untick it there" onclick={(e) => { e.preventDefault(); editor.goTo(away.el.id); }}>Go to</button>{/if}
+              {terminalLabel(item, t)}
             </label>
+            {/if}
           {/each}
         </div>
-        <p class="hint">Hidden terminals give the box a break line. The plant itself is edited in Design; its terminals under Terminals….</p>
+        <p class="hint">Hidden terminals give the box a break line. Its terminals are under Terminals….</p>
         {#if item.points?.length}
           <div class="sub">Points</div>
           {#each item.points as pt (pt.name)}
@@ -978,16 +1000,17 @@
     align-items: center;
     gap: 6px;
   }
-  /* Shown on another view (v0.8 E24): greyed, with where and Go to. */
-  label.check.away {
-    color: #889;
+  /* Shown on another view (v0.8 E51): one line a view, with Go to. */
+  .elsewhere {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 12px;
+    color: #667;
+    margin: 2px 0;
   }
-  label.check.away .where {
-    margin-left: -4px;
-  }
-  label.check.away .link-btn {
-    padding: 0 6px;
-    font-size: 11px;
+  .goto-plant {
+    margin: 2px 0 6px;
   }
   .row {
     font-size: 12px;

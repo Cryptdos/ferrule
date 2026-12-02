@@ -243,6 +243,50 @@ export function shownElsewhere(project: Project, view: Element): Map<string, Vie
   return out;
 }
 
+/**
+ * What of a plant item or module is shown on its other views, one line a view
+ * (v0.8 E51): plant's terminals and a module's channels by the one piece of code.
+ * `items` is the view's tick list in its order, each with the terminals it
+ * stands for; an item not shown here whose terminal is on another view goes
+ * under that view. The views in drawing order (DR-91); a view with none of
+ * these on it isn't listed. `away` is the places in `items` left out of the tick list.
+ */
+export function elsewhereByView<T extends { name: string; pins: readonly string[] }>(
+  project: Project,
+  view: Element,
+  items: readonly T[],
+): { lines: { at: ViewAt; text: string }[]; away: Set<number> } {
+  const shown = new Set(String(view.params.show ?? "").split(",").filter(Boolean));
+  const where = shownElsewhere(project, view);
+  const on = new Map<string, number[]>();
+  const away = new Set<number>();
+  items.forEach((it, i) => {
+    if (it.pins.some((t) => shown.has(t))) return;
+    const at = it.pins.map((t) => where.get(t)).find(Boolean);
+    if (!at) return;
+    away.add(i);
+    on.set(at.el.id, [...(on.get(at.el.id) ?? []), i]);
+  });
+  const lines = viewsOf(project, String(view.params.plant ?? ""))
+    .filter((v) => on.has(v.el.id))
+    .map((at) => ({ at, text: runs(on.get(at.el.id)!.map((i) => [i, items[i]!.name] as const)) }));
+  return { lines, away };
+}
+
+/** Names in list order, a run of three or more that follow one another in the list written as a range (`IO1–IO8`), the rest with commas. */
+function runs(list: readonly (readonly [number, string])[]): string {
+  const out: string[] = [];
+  let i = 0;
+  while (i < list.length) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1]![0] === list[j]![0] + 1) j++;
+    if (j - i >= 2) out.push(`${list[i]![1]}–${list[j]![1]}`);
+    else for (let k = i; k <= j; k++) out.push(list[k]![1]);
+    i = j + 1;
+  }
+  return out.join(", ");
+}
+
 export function viewsOf(project: Project, plantId: string): ViewAt[] {
   const out: ViewAt[] = [];
   for (const page of project.pages) {
