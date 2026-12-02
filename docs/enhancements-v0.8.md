@@ -8,7 +8,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-51 entries, E1 to E51: 50 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 on are out of QA on the round-one build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+71 entries, E1 to E71: 70 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build; E52 on are out of QA on build 0.8.20, the first fix build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -22,6 +22,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **Round one runs straight through, with no stop inside it** (ruled 1 Dec 2026), and ends with a build that has the three examples in it, ready for testing. Its plan is `design-v0.8.md`.
 - **STOP after round one, for as long as it takes** (ruled 1 Dec 2026): the round-one build is used and QA'd, a lot, and what that finds is fixed, until basic drafting is very stable; it has a lot of friction now. Round two isn't expected to follow closely, and starts only on the user's word. Fixes found at the stop go in as entries, under the lock as before. Point 45 (DB-01 and CP-02 against their drawings) is judged there, as E17 puts them on the project list.
 - **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md`; testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
+- **Found testing build 0.8.20, for the second fix build:** E52 to E71, twenty entries: E52 to E69 from points 116 to 136 (`review.md`), E70, the kitchen-sink project, asked for with them, and E71 from point 137, found while the plan waited; ruled 2 Dec 2026 (E71 decisive as raised). They go out as one fix build on the user's word, by a plan of its own. E52 to E54 and E71 come with a patch already tried (`qa-116-118.patch`). Point 122 is parked for v0.9; points 132 and 135 are closed as they are.
 - **Round two, 12 entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Its own stops stand: before and after E19, and in E6.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two.
 - **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
@@ -653,6 +654,236 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** Read at the round-one build (PR 204). `Props.svelte`, the two lists (*Channels shown on this sheet* and *Terminals shown on this sheet*): each row works out `away` from `shownElsewhere` (`modules.ts`), a map from a terminal to the view it's on, and draws the row greyed with its button. Group that map by view once, draw the lines from it, and leave those rows out of the list. Nothing in the file changes. DR-65 and DR-75 are rewritten.
 
   **To look at once built.** The remark's module view: one line, *On 16-7: IO1–IO8*, one button, and the list starting at IO11. A plant on three views: two lines on each. *Go to*, there and back.
+
+- [ ] **E52. A transformer's return shows no current while its secondary is isolated.** *Fix. SM-5. From point 116. Build 0.8.20. Ruled 2 Dec 2026. Follows E45.*
+
+  **What's wrong.** CP-02 sh. 2 with F2-14A open: S1's wire stops, but S2's wire to the 0 V rail still shows dashes. The same on TX2 (sh. 14). Putting a switch in the circuit hides it. It was there before E45, drawn the other way.
+
+  - **A supply's return carries current only on a complete loop.** With its secondary isolated, nothing flows on S1 or S2.
+
+  **For whoever builds it.** Read at 0.8.20. `currentFlow` (`sim.ts`) counts a block of the circuit as flowing if it holds a supply's own edge (phase to return). With the breaker open, that edge is alone in its block, a bridge, and still counts. A block flows only with more than one edge. It's in `qa-116-118.patch` in the user's folder, tried on a scratch copy of 0.8.20 with the whole suite passing (E45's eight cases included); apply it or build the same. SM-5 is rewritten.
+
+  **To look at once built.** CP-02 sh. 2 and sh. 14, each with its secondary's breaker open: no dashes on S1 or S2. Closed again: as E45 has it.
+
+- [ ] **E53. Current runs from a rail whichever way its wire was drawn.** *Fix. SM-5. From point 117. Build 0.8.20. Ruled 2 Dec 2026. Follows E28 and E45.*
+
+  **What's wrong.** Three lamps fed from the CCT rail, their feeds drawn from the lamp to the rail: the first lamp's dashes run up into the rail, the other two run down (`v0.8.20 qa_pics\Recording 2026-12-02 184020.gif`). With a switch in the first feed all three are right (`184205.gif`). A sensor's 24 V from the first tap of a rail does the same.
+
+  - **On a block or rail on a supply's phase, current comes out of the rail; on its return, it goes into the rail,** on every wire tapped off it, whichever way it was drawn.
+
+  **For whoever builds it.** Read at 0.8.20. `flowOnPage` (`flow.ts`): a rail passes current from one tap to the next, so on a tap in the chain it's both where current comes in and where it goes on (`both`). The rail stands in as where current comes in only on the one conductor the counts start from (`dist === 0`), so on the first tap nothing does, and the wire runs the way it was drawn. A rail that's `both` takes its side's role: in on the phase side (counts under `RETURN_COUNT`), out on the return side. In `qa-116-118.patch`. SM-5 is rewritten.
+
+  **To look at once built.** The recording's three lamps, their feeds drawn both ways: all run down. `no-24v-with-incoming-supply.ferrule`'s sensor feed: from the rail. CP-02 sh. 2: unchanged from E45.
+
+- [ ] **E54. Current shown through a lamp's test terminal.** *Fix. SM-5, PT-8. From point 118. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** Lamps lit through LT show no dashes on their LT wires or their −V returns (`Screenshot 2026-12-02 201019.jpg`, `201135.jpg`, `201306.jpg`).
+
+  - **A lamp lit through its test terminal carries current from LT to −V,** as one lit through +V carries it from +V.
+
+  **For whoever builds it.** Read at 0.8.20. A lamp is a load from +V to −V in the current-flow graph (`sim.ts`); its test terminal (`test`) lights it, but there's no load from LT, so no loop through LT is found. A lit lamp with a test terminal is also a load from LT to −V. In `qa-116-118.patch`. SM-5 is rewritten.
+
+  **To look at once built.** `erroneous-24v-with-incoming-supply.ferrule`: A, B and C's LT wires run from the rail through each lamp. CP-02's lamp test held: every LT wire flows.
+
+- [ ] **E55. Nothing is live unless a drawn source feeds it.** *Tweak. SM-13, SM-15. From point 119. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** With no Incoming supply part anywhere in a project, blocks and rails stand in as the supply (v0.4.x, for quick mock-ups): 24 V rails are live with nothing feeding them, until an Incoming supply is drawn anywhere. *Your ruling:* drop it. A mock-up isn't hard to give a supply, and the rule could bring conflicts into the logic if it stayed.
+
+  - **Power comes only from a drawn source:** an Incoming supply, a transformer once its primary is energised, a plant power output.
+  - **With no source at all, Simulate says so:** *Nothing supplies this project: draw an Incoming supply* (my wording, as the option was put to you).
+
+  **For whoever builds it.** Read at 0.8.20. `compile` (`sim.ts`), after the plant supplies: `if (!hasIncoming)` makes blocks and rails on a feeding conductor the source and those on a return the return, as the supply `rails`. That goes. E45's and E53's handling of a rail standing in for its supply on a sheet the source isn't on stays: that's about a drawn source on another sheet. Tests that simulate rails with no source drawn (`controlBusbars` with no supply) gain one, or a helper that adds one; the four examples all draw an Incoming supply. CK-17 (a conductor nothing supplies) is unchanged. SM-13 and SM-15 are rewritten.
+
+  **To look at once built.** A new project with two 24 V rails and a lamp: nothing lit, and Simulate's message. An Incoming supply added and a PSU drawn: lit. The four examples: as before.
+
+- [ ] **E56. An earth block's Terminals field shows the count it has.** *Fix. PT-11. From point 120. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** On a double strip, the arrow down from 10 shows 9, but the block stays at 10; reopening Properties shows the even count (`Screenshot 2026-12-02 184400.jpg`).
+
+  - **On a double strip the field steps in twos,** and after any change it shows what's stored.
+
+  **For whoever builds it.** Read at 0.8.20. A double strip's count is rounded up to even (`normaliseParams`, `ops.ts`, v0.6 E2): 9 is stored as 10, nothing changes, so the field isn't redrawn. E32's family (a field shows what's stored after a change). The *Terminals* field's step is 2 while *Strip* is *Double*. PT-11 is rewritten.
+
+  **To look at once built.** A double strip of 10: down to 8, up to 10, typed 9 shows 10. A single strip: steps by one.
+
+- [ ] **E57. What's confirmed by hand is kept as info in Check, and can be put back.** *Tweak. CK-32, CK-40, DE-23. From point 121. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** *Confirm by hand* takes a to-review point's warning away, and nothing in Check says it was confirmed or by what. *Your ruling:* keep it, but turn it into a record in info that says what was checked by hand, so it can be verified from the info, or overturned back into a warning if it was marked by mistake; Check keeps the source of truth.
+
+  - **Each point confirmed by hand is an info line:** what it is and its channel, *confirmed by hand* (*UPS-01 Fault to A20-7:DI4: confirmed by hand*), with *Show*.
+  - **Each line has *Back to review*,** which takes the confirmation off: the point is CK-32's warning again.
+  - **A confirmation still goes back to review by itself** when the wiring at either end changes (CK-40), and its info line goes with it.
+
+  *My calls, not ruled:* one line a confirmation, not one line for all of them, so each can be shown and put back; the button's name, *Back to review*; the same button in the point's Properties in Design, where it's confirmed.
+
+  **For whoever builds it.** Read at 0.8.20. `confirmWiring` (`wiring.ts`) sets the point's `confirmed`; `checks.ts`, the CK-32 loop, skips a confirmed point. It pushes an info finding for it instead, with the point's ids and an action that clears `confirmed` (as `confirm` carries the action today, `ChecksDialog.svelte`). *Hide info* (E49) hides these with the rest. CK-32 and CK-40 are rewritten, and a new statement at the end of Check's section says what the line is.
+
+  **To look at once built.** CP-02: a to-review point confirmed: its warning goes and an info line comes; *Show*; *Back to review*: the warning again. An edit at one end: back to review by itself.
+
+- [ ] **E58. Go to module brings the module into view.** *Fix. DR-99. From point 123. Build 0.8.20. Ruled 2 Dec 2026. Follows E50.*
+
+  **What's wrong.** *Go to plant* opens Design's Plant table scrolled to the row; *Go to module* picks the module in the Controller view but leaves it where it is, off screen on a long rail.
+
+  - **The Controller view brings the picked module into view,** as the Plant table brings its row.
+
+  **For whoever builds it.** Read at 0.8.20. `DesignTable.svelte` scrolls the picked plant's row into view (an effect on `designPick`, E50); `ControllerView.svelte` gets the same, on the module's card. DR-99 is rewritten.
+
+  **To look at once built.** A module view on CP-02's sheet 20: *Go to module*: its card in view and picked.
+
+- [ ] **E59. A view's groups' sides in a compact table.** *Tweak. DR-69. From point 124. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+
+  **What's wrong.** A plant or module view's *Groups* is a heading and a full-width select for each group: sixteen on a UIO-16, most of the scrolling in Properties. *Your sketch:* one table, a row a group, its side picked in the row.
+
+  - ***Groups* is a table: *Group* and *Side*, a row a group,** the side a small select in the row offering what it offers now (the view's side or the one opposite, E25).
+  - Plant views and module views alike, by the one piece of code.
+
+  **For whoever builds it.** Read at 0.8.20. `Props.svelte`, the plant view's part: `groupNames` and the `{#each}` of labelled selects under *Groups*. Nothing in the file changes. DR-69 is rewritten.
+
+  **To look at once built.** CP-02's A16-7 on sheet 16: sixteen rows in a short table; a group put on the top and back.
+
+- [ ] **E60. A channel is shown by its own terminals; a shared common goes with the last of its channels.** *Fix. DR-75. From point 125. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** On a module view, unticked channels stay drawn, and with every channel unticked they're all still drawn (`Screenshot 2026-12-02 191927.jpg`, `193003.jpg`).
+
+  - **A channel is ticked when its own terminals are shown,** not its shared common.
+  - **A shared common is shown while any channel that uses it is,** and goes with the last of them. It has no tick of its own (your question: that's intended).
+
+  **For whoever builds it.** Read at 0.8.20, reproduced on CP-02's A16-7: `Props.svelte`, *Channels shown on this sheet*: a channel counts as shown if **any** of its pins is, and a UIO's C is shared by two channels (IO9 13/14, IO10 15/14). Untick IO9, then IO10: IO9 counts as shown through 14, and 13 comes back. Use each channel's own pins (those no other channel has) for the tick, as Check already does (CK-21's *a shared common doesn't make a point wired*); keep a common while any channel using it is kept. Plant points with a shared common go by the same code. DR-75 is rewritten.
+
+  **To look at once built.** A16-7: IO9 to IO16 unticked one by one, the view shrinking each time to nothing; a pair ticked back with its C.
+
+- [ ] **E61. A further view of plant or a module starts with nothing ticked.** *Fix. DR-65, DR-75. From point 126. Build 0.8.20. Ruled 2 Dec 2026, by your note. Follows E24 and E51.*
+
+  **What's wrong.** Placing another view of plant or a module ticks every terminal, and duplicating or pasting a view copies its ticks, so two views show the same terminals, which E24 forbids by hand. From that: *Terminal IO (19) is shown on 17-7: untick it there first*, *terminal 13 is shown on more than one sheet (17, 17)*, and the duplicate missing from E51's lines. *Your note:* a duplicated module should have its IO unticked, and another view should be placed with no IO selected, to make the least conflict.
+
+  - **The first view of plant or a module shows every terminal,** as now.
+  - **Any further view starts with none ticked,** placed from the Plant list or To draw, duplicated or pasted.
+
+  **For whoever builds it.** Read at 0.8.20. `placePlantView` (`ops.ts`) defaults `show` to every terminal; `duplicateElements` and paste copy `params.show`. With another view of the item already drawn, `show` starts empty (a script that names terminals still gets them, through E24's refusal). DR-65 and DR-75 are rewritten.
+
+  **To look at once built.** A16-7 on sheet 17 duplicated: the copy empty, no Check finding, both views' lines right. A second view of a fan placed: empty. A first view: all.
+
+- [ ] **E62. To draw says which module.** *Tweak. DE (To draw). From point 127. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+
+  **What's wrong.** A module's line in *To draw* gives its tag and type (*A?-? UIO-16*); with two of a type you can't tell which it is.
+
+  - **A module's line reads as its title row does: *Module 3 · UIO-16*,** its slot on the rail first.
+
+  **For whoever builds it.** Read at 0.8.20. `ToDrawView.svelte` from `toDraw` (`design.ts`); the slot is the module's place on its controller's rail (`moduleTitle`, `modules.ts`, has the wording). The To draw statements are rewritten.
+
+  **To look at once built.** A controller with two DI-16s, neither drawn: two lines told apart.
+
+- [ ] **E63. A click on a contact table off its rows does nothing.** *Tweak. DR-35. From point 128. Build 0.8.20. Ruled 2 Dec 2026. Changes E46.*
+
+  **What's wrong.** E46's call: a click on the table that isn't on a row selects its coil. *Your ruling:* remove it; a click on a label doesn't select its part, so this shouldn't either.
+
+  - **A click on the table off its rows does nothing.** A click on a row still goes to its contact; the table is still dragged only once its coil is selected.
+
+  **For whoever builds it.** Read at 0.8.20. `tableRelease` (`src/web/labeldrag.ts`): the `"select"` outcome goes (it does nothing), and its test turns round. DR-35 is rewritten.
+
+  **To look at once built.** Nothing selected: a click off the rows, nothing; on a row, its contact.
+
+- [ ] **E64. A selected coil boxes its contact table.** *Tweak. DR-35. From point 129. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+
+  **What's wrong.** A selected part shows a blue box round its label block (and its rating, E40), which says it can be dragged; the contact table, dragged once its coil is selected (E46), shows none.
+
+  - **While its coil is selected, the table has the same box,** moving with it as it's dragged.
+
+  **For whoever builds it.** Read at 0.8.20. `Canvas.svelte`: the `labelBlock` and `ratingBlock` rects; the table's rect is `contactTableRect` at `contactTableAt`, as `hitTable` finds it. DR-35 is rewritten.
+
+  **To look at once built.** CP-02 sh. 2: K2-37 selected, its table boxed; dragged, the box with it.
+
+- [ ] **E65. A wire on a boundary terminal's field side is a field wire.** *Fix. DR-31, DR-24. From point 130. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** A link below the boundary from 1-38's field side to 1-39's is drawn solid, and *Kind* says panel (`Screenshot 2026-12-02 193657.jpg`).
+
+  - **A wire with an end on the field side of a terminal in the boundary's block is a field wire,** unless *Kind* says *Panel*: dashed, unnumbered, no colour, the panel's colour carried through it (E43).
+
+  **For whoever builds it.** Read at 0.8.20. `isFieldWire` (`wires.ts`): field by `seg.field`, else an end on a part whose zone is external. A boundary terminal (`onBlock`) is internal, so a wire between two of them is never field. Its field side is the connection below the block (the plant side, `2` on CP-02's strips); check the terminal's geometry for which. DR-31 is rewritten.
+
+  **To look at once built.** The screenshot's link, dashed; a wire from a boundary terminal's panel side, solid as before.
+
+- [ ] **E66. A field link straight between two panel terminals doesn't carry a number across.** *Tweak. NU-5, NU-7. From point 131. Build 0.8.20. Ruled 2 Dec 2026; narrowed at the cross-check and ruled so, 2 Dec 2026.*
+
+  **What's wrong.** In your test, a field wire below the boundary links 1-38's field side to 1-39's, and the wire from 1-39 onto the 0 V rail took the +V rail's *1*: one conductor through the link (*Conductor joins 6 terminals*). *Your ruling:* from the panel's and the potentials' point of view, the wire is leaving from 2 onto 1-39, so it's *2*, not *1-39*; it isn't coming back into the panel, it's heading out on 1-38 and 1-39.
+
+  - **A field wire with no field part on it, straight between two panel terminals (or any two parts in the panel), doesn't join their numbers.** Each side is numbered by its own potential in the panel, by NU-5 to NU-7: 1-39 onto the 0 V rail is *2*.
+  - **Simulate, Check and colour still go through it** (E43): only the number stops.
+  - **Through field plant, nothing changes:** a wire out to a plant's terminal and one back from another are already two conductors, as the plant is a part (your note: *this works as intended when going into plant*).
+
+  *Narrowed at the cross-check, and ruled so by you, 2 Dec 2026:* the first reading, a conductor stops at **every** field wire, would split every field wire from the boundary terminal it lands on. Check's plant checks (CK-21's *isn't wired to anything*, CK-32's *wired straight to its channel*) and the load and supply checks read those conductors and would all have to be rewritten to see through, for no change in a number: through plant the numbers are already apart. Only a field link that joins two panel nets with nothing in the field between merges numbers, which is the case you raised.
+
+  **For whoever builds it.** Read at 0.8.20. `refreshConductors` (`conductors.ts`): a wire joins the conductors at its ends. A field wire (`isFieldWire`, with E65 and E68) both of whose ends are on parts in the panel doesn't join them: it belongs to its first end's conductor, and is listed in `netJoins` as a join (as a block's or rail's wires are), so Simulate (`sim.ts`) and the supply checks (`supplies.ts`), which read `netJoins`, still see it. `wiring.ts`'s nets (CK-32) don't read `netJoins`; a plant point wired through such a link is an edge case, left to review. None of the four examples has such a link: their numbers don't change. NU-5 and NU-7 are rewritten.
+
+  **To look at once built.** The test file: 1-39 to the 0 V rail is *2*, 1-38's side *1*; Simulate shows the short through the link as before. CP-02: Renumber changes nothing.
+
+- [ ] **E67. A cable screen is dashed when placed, and its cable text drags with its label.** *Tweak. PT-20. From point 134. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+
+  **What's wrong.** A new cable screen is drawn solid until *Dashed* is ticked; and its *Cable* text can't be dragged.
+
+  - **A new screen has *Dashed* ticked.** Unticked, it's solid, as now.
+  - **Its cable text is part of its label block,** dragged with its label (DR-16).
+
+  **For whoever builds it.** Read at 0.8.20. `symbols.ts`, the screen (`id: "screen"`): `dashed`'s default, and the cable line drawn as a `note` outside the block (`block: true` puts it in). PT-20 is rewritten.
+
+  **To look at once built.** A screen placed: dashed. Its label and cable dragged together.
+
+- [ ] **E68. The legs on an Incoming supply's arrows are field wires.** *Tweak. DR-31, DR-27, PT-21. From point 133. Build 0.8.20. Ruled 2 Dec 2026. Follows E47.*
+
+  **What's wrong.** With the arrows drawn above the boundary, their legs are panel wires, coloured and numbered (`Screenshot 2026-12-02 200327.jpg`). E47 made the incoming cable a field wire *like any other*, and it was built as any other: field by *Kind*, or by being below the boundary. *Your ruling:* incoming legs are always field cables in a real panel, so that's the default; a drafter who wants one as a panel wire can set it.
+
+  - **A wire on an Incoming supply's arrow is a field wire,** wherever it's drawn: dashed, unnumbered, no colour, the arrow's colour carried through it to the panel beyond (E43, E47).
+  - ***Kind* set to *Panel wiring* makes it a panel wire,** as for any wire.
+
+  **For whoever builds it.** Read at 0.8.20. `isFieldWire` (`wires.ts`): with no `seg.field`, an end on an Incoming supply (`symbol === "supply"`) makes it field, as an end on a part below the boundary does. Built with E65, which adds the boundary terminal's field side to the same test. CP-02 sh. 2's 2-7 and 2-8 and the other examples' incoming legs lose their numbers and colours on the drawing: their print pictures change there, and Renumber stops numbering them. DR-31 and PT-21 are rewritten.
+
+  **To look at once built.** CP-02 sh. 2: the incoming legs dashed and unnumbered, brown and blue above the isolator. A leg set to *Panel wiring*: numbered and coloured again.
+
+- [ ] **E69. Export PDF uses the browser Ferrule is open in.** *Fix. ST (Export PDF). From point 136. Build 0.8.20. Ruled 2 Dec 2026.*
+
+  **What's wrong.** *Export PDF* always made its PDF with Edge, whichever browser the app was open in, and on your PC Edge quits without printing (*msedge.exe … couldn't make the PDF: it stopped with code 0 without writing a file*). With `FERRULE_BROWSER` set to Helium it works. *Your ask:* export with whichever browser engine it's called from: open in Edge, use Edge; in Helium, Helium.
+
+  - **Export makes its PDF with the browser the app is open in,** where Ferrule can find that browser on the PC.
+  - **If that fails, it tries the other Chromium browsers it finds before giving up,** and the message names each one it tried.
+
+  *My calls, not ruled:* what Ferrule can know and what it can't. The server makes the PDF by running a browser in the background, so it needs that browser's program on disk. From the page it can tell Edge from Chrome, but Helium, Brave and the rest say they're Chrome. Ferrule opens the app in the PC's **default browser**, so that's the one it's in: Ferrule takes the default browser from Windows (the program the PC opens web links with) and uses it when it's Chromium-based. So: `FERRULE_BROWSER` if it's set; then the default browser; then Edge if the page says it's Edge, Chrome if Chrome; then the rest of the list. A default browser that isn't Chromium-based (Firefox) is skipped, as it can't print this way.
+
+  **For whoever builds it.** Read at 0.8.20. `src/server/pdf.ts`: `candidates()` is a fixed list, Edge first, and `run` tries only the first found. The default browser on Windows is the `ProgId` under `HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice` and that ProgId's `shell\open\command` (`reg query`, no new dependency); on Linux `xdg-settings get default-web-browser`. The page's user agent comes with the request (`/api/projects/:id/pdf`). `run` loops over the candidates until one writes the file. The order is tested as a list; the registry read is checked on Windows by you (CI's exe job only smoke-tests). The README and the Export PDF statement are rewritten.
+
+  **To look at once built.** On your PC, the app open in Helium (your default): *Export PDF* works with `FERRULE_BROWSER` unset. Edge made the default again: it tries Edge, then the others, and says which it tried.
+
+- [ ] **E70. A kitchen-sink project, KS-01: the scenarios and edge cases, checked build to build.** *Missing. ST-10 (the examples), the fixtures. Raised and ruled 2 Dec 2026, for the second fix build.*
+
+  **What's wrong.** Each fix build is tested by hand on the three examples and on scratch projects drawn for the day (`v0.8.20 qa_pics\*.ferrule`), and a case found once isn't kept. *Your ask:* a kitchen-sink file with the different scenarios and edge cases, so every build can be stress-tested against the same file; E65 and E66 among them.
+
+  - **A fifth fixture, KS-01,** built like the others: its code in `src/bench/`, a build script in `scripts/`, its tests, and a benchmark doc listing what each sheet holds and what it should do.
+  - **One theme a sheet, and each sheet says what to look for:** a Text note on the sheet, *What to check*, with the result expected (*the three lamps' feeds all run down*, *1-39 onto 0 V is 2*).
+  - **Its tests hold every expected result,** so a build that changes one fails CI. Its Check findings are listed in the benchmark doc and pinned in a test, the deliberate ones included.
+  - **On the project list's example line, after CP-02,** so it's added and opened in the built exe as they are (E17).
+
+  *My calls, not ruled:* the sheets to start with, below; each later fix that's a case on a drawing adds its case to KS-01 in the PR that builds it; it's generic like the examples (no names, firms or parts).
+  1. **Current, as Simulate draws it:** a transformer on its rails, its secondary breaker opened (E52); three lamps fed from a rail, drawn each way (E53); lamps lit through LT (E54); a return shared by several loads (E28); S1 and S2 drawn each way (E45); a plant's two contacts fed from one terminal, one made (E71).
+  2. **No source, nothing live:** rails on a supply nothing feeds, a lamp on them, never lit, and CK-17 says so (E55).
+  3. **Field wires and colour:** an Incoming supply's legs above the boundary (E68); a field link between two boundary terminals (E65); 24 V out to a field contact and back to a coil (E43); a plant's analogue output back (E43); a field wire's colour refused (E47).
+  4. **Numbers:** the field link from the +V rail out on 1-38 and back on 1-39 onto 0 V: *1* and *2* (E66); a wire through plant, its own number either side.
+  5. **Plant and module views:** a UIO module over two views with shared commons, channels unticked to nothing (E60); a second view empty (E61); the lines for other views (E51); a plant on three views.
+  6. **Check:** an earth block with spare ways (E48); spare channels (E49); a to-review point confirmed by hand (E57); an unwired plant input (CK-21), a link end with no partner, kept as deliberate findings.
+  7. **Text on the sheet:** each rated part with its rating dragged (E40); labels at 1.8 mm, one wrapped (E41); lamps with LT three units apart (E44); a stack of rails with names of different lengths (E39); a coil's contact table dragged (E42, E46); a cable screen (E67); a Wire sizes table with rows of its own (E38).
+
+  **For whoever builds it.** The four fixtures are the pattern (`src/bench/cp02.ts` and `cp02.test.ts`, `scripts/build-cp02.ts`, `docs/benchmark-cp02.md`). The project list's examples are named in `src/server/main.ts` (E17). Built last in the build, once E52 to E69 are in, so its expected results are the fixed ones. The quality-of-life test: it adds a test project, and no data, file change, check or behaviour to the application. `CLAUDE.md`'s list of fixtures gains it.
+
+  **To look at once built.** KS-01 added from the project list in the built exe; each sheet's note against what Simulate and Check show; its Check list against the benchmark doc.
+
+- [ ] **E71. Current runs only to a plant's terminals that carry it.** *Fix. SM-5. From point 137. Build 0.8.20. Raised 2 Dec 2026, decisive. Goes with E52 to E54.*
+
+  **What's wrong.** A plant with two volt-free inputs fed from one terminal (4-29 linked on to 4-33): with the left one made, current runs from 4-29 into 1, out of 2 and into 4-30, as it should, but it's also drawn running from the link into 4-33, though the right-hand contact is open and nothing goes on to 4-34 (your screenshot, 2 Dec 2026).
+
+  - **On a plant or module view, current is drawn only to a terminal that carries it.** A wire on the same feed to a terminal whose contact or load isn't passing current is a branch that goes nowhere, and shows none.
+  - **A Through point's terminals still pass current on,** as a terminal strip's do (v0.7 E26).
+
+  **For whoever builds it.** Read at 0.8.20. `flowOnPage` (`flow.ts`) treats every terminal of a part as one point on a wire (`vertex` is the element's id alone), right for a terminal strip or a tee but not for a plant view: there, 4-33's wire meets 4-29's at the view, and the view carries current, so the wire isn't pruned as a dead end. The fix: a view's terminals are each a point of their own, joined only where they're one point in the plant (a Through point's, `bridged()` in `symbols.ts`, collected by `compile` as `viewGroups`), and a terminal no flowing edge reaches has no role, so its branch is pruned. In `qa-116-118.patch`, with E52 to E54. SM-5 is rewritten.
+
+  **To look at once built.** Your case rebuilt: each input made in turn, then both: only the made contact's feed and return run. CP-02 sh. 29 and CP-01 sh. 13 and 15 at rest: a valve's 24 V runs to its power terminal, not to its *Open* end switch (S1), which is open at rest. DB-01's Through point: as before.
 
 ## Layout
 
