@@ -458,6 +458,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8 round one, step 5 (2026-12-01) | E1: label plates tagged LP1, LP2… counting on, never reused (`plateNo`, the project's `plateTags`); the tag printed where the words won't fit at their engraved height. E5: a door device's *Legend* below, above, left or right, its box laid out round a hole that doesn't move (`doorDeviceLayout`, `setDoorLegend`). File format 32 |
 | v0.8 round one, step 6 (2026-12-01) | E17: CP-01, DB-01 and CP-02 on the project list's example line, each added under its name; a new version's example joins them. The round-one build is made here |
 | v0.8.x, step 1 (2026-12-02) | E45: Simulate's current goes to the source first, then a rail: a block or rail stands in for the supply only on a sheet its own terminal isn't on. E48: an earth block's unused terminals aren't listed by Check. E49: a module's unwired channels are one info line, *Spare: n controller channels*, with no *Show*; *Hide info* in Check's window, kept as a setting |
+| v0.8.x, step 2 (2026-12-02) | E50: *Go to plant* (*Go to module*) in a view's Properties, to its row in Design. E51: terminals and channels on another view leave the tick list, one line a view with one *Go to* (`elsewhereByView`, plant and modules alike) |
 
 ## 16. Open questions
 

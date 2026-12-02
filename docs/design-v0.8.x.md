@@ -110,6 +110,12 @@ Judgement calls made while building, each with its step and PR.
 - *E49:* with no findings at all it still says *No problems found*; with only info and info hidden, *No errors or warnings*.
 - Found while looking, not this build's: CP-02's cover sheet has its *Rails* heading printed over the first line of its notes (as at 0.8.9).
 
+**Step 2 (PR 207).**
+- *E50:* a module view's button reads *Go to module*, as it goes to a module and not to plant; it's otherwise the same button and code. It picks the module as clicking it in the Controller view does (`designPick` with the module), not by its controller and slot.
+- *E50:* Design's Plant table now brings the picked plant's row into view when it's picked (`DesignTable.svelte`), so *Go to plant* opens on its row; Check's *Show* on a Design finding gains the same. A row in a folded system stays folded.
+- *E50:* the Terminals window's test reads the source (`src/web/terminalsopen.test.ts`): the editor's runes don't run under `bun test`. Checked in the browser as well.
+- *E51:* a run written as a range is three or more that follow one another in the list (*IO1–IO8*, *1–3*); two are written with a comma (*7, 8*).
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.

@@ -34,6 +34,14 @@
     }
   }
 
+  // The picked plant's row is brought into view (v0.8 E50): Go to plant and Check's Show open Design on it.
+  let scroller: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    const id = editor.designPick.plant[0];
+    if (!id || !scroller) return;
+    queueMicrotask(() => scroller?.querySelector(`[data-plant="${id}"]`)?.scrollIntoView({ block: "nearest" }));
+  });
+
   /** A folded system's one line: how many, and how they connect when that's shared. */
   function summary(plant: PlantItem[]): string {
     const n = plant.length;
@@ -55,7 +63,7 @@
     <span class="title">Plant and points</span>
     <span class="hint">this panel only</span>
   </div>
-  <div class="scroll">
+  <div class="scroll" bind:this={scroller}>
     <table>
       <thead>
         <tr><th>Tag</th><th>Description</th><th>By</th><th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th></tr>
@@ -86,7 +94,7 @@
                 {@const t = pt ? pointType(pt.form) : undefined}
                 {@const plantPicked = picked && (!editor.designPick.point || editor.designPick.plant.length > 1)}
                 {@const pointPicked = picked && !!pt && editor.designPick.point === pt.name && editor.designPick.plant.length === 1}
-                <tr class="row" class:first={i === 0} onclick={(e) => pickPlant(e, p.id, pt?.name)}>
+                <tr class="row" class:first={i === 0} data-plant={i === 0 ? p.id : undefined} onclick={(e) => pickPlant(e, p.id, pt?.name)}>
                   <!-- The tag and description pick the plant itself (A69). -->
                   <td class="tag" class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? plantLabel(p) : ""}</td>
                   <td class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? p.description : ""}</td>

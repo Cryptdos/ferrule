@@ -621,7 +621,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's Check: one *Spare* line, and no warning for a channel. A plant's unused fault contact: its info line, as now. *Hide info* ticked: errors and warnings only; closed and opened again, still ticked. A point allocated to a channel with no wire on it: CK-32, once.
 
-- [ ] **E50. *Go to plant*, from a plant view's Properties.** *Missing. DR-65 onwards. From point 101, parked for v0.9 on 1 Dec 2026 and taken into v0.8 on 2 Dec 2026 as a quality-of-life improvement.*
+- [x] **E50. *Go to plant*, from a plant view's Properties.** *Built: PR 207.* *Missing. DR-65 onwards. From point 101, parked for v0.9 on 1 Dec 2026 and taken into v0.8 on 2 Dec 2026 as a quality-of-life improvement.*
 
   **What's wrong.** A plant view's Properties says *The plant itself is edited in Design*, and leaves you to go there and find it. *Your remark* (point 101): a button that takes you straight to the plant's entry in Design, for quick updates.
 
@@ -635,7 +635,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant view picked on CP-02: *Go to plant*, and Design opens on its row. The same from a module view. Terminals… opened in Design, then back to Draft: still open.
 
-- [ ] **E51. Terminals and channels on another view: one line a view, with one *Go to*.** *Tweak. DR-65, DR-75. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026. Follows E24.*
+- [x] **E51. Terminals and channels on another view: one line a view, with one *Go to*.** *Built: PR 207.* *Tweak. DR-65, DR-75. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026. Follows E24.*
 
   **What's wrong.** As E24 built it, a channel shown on another of a module's views is greyed in *Channels shown on this sheet*, with where it is and a *Go to* of its own. *Your remark:* it shows a button for each IO point: IO1 to IO8, each *on 16-7*, eight buttons to the one view.
 
