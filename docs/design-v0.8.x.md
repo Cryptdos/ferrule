@@ -151,6 +151,12 @@ Judgement calls made while building, each with its step and PR.
 - *E38:* the examples keep their rows as added rows (CP-02: *Signals* Wh 0.5, *Earth* GnYe 2.5; DB-01: *Signals* with none, *Earth* GnYe 2.5): the print pictures are identical before and after.
 - *E38, for you to decide:* Claude's tools (`mcp-tools.ts`) could set the old fields as a part's params; they have nothing for the rows, so a table placed through them starts with *Signals* and its rows are edited by hand. Giving them the rows would be a new tool option, so it's left for your word.
 
+**Step 7 (PR 215).**
+- The four fixtures rebuilt from `main` open, print all 95 sheets, and Check finds what their benchmarks list (CP-01 and CP-02 now with no warnings, their spare channels one info line each; DB-01 none; BMS-01 its one device warning, as before).
+- The README's `drawing-sheet.png` (CP-01 sheet 10) retaken: the returns' colours, the labels at 1.8 mm and the rails' left ends. `terminal-block.png` isn't retaken: it doesn't match any sheet of the four fixtures as they print now, so where it was taken from couldn't be found; its screen's text is now 1.8 mm on the sheet. The editor pictures still show the help button (as round one left them) and don't show this build's Properties or Check changes.
+- Found while looking, as at 0.8.9 and not this build's: CP-01's rails start so near the frame that the left-end name runs onto it (now its `(24DC)`, before its `3`); CP-02's cover sheet prints its *Rails* heading over the first line of its notes.
+- `app.test.ts`'s examples test (building CP-02 and DB-01 without the router) ran close to its 5 s limit here and once went over, on `main` as well as on the branch; CI passed it every time.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.
