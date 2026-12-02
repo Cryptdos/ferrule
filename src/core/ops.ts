@@ -52,7 +52,7 @@ import { moduleType, moduleTypeName, shownElsewhere } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
-import { isOrthogonal, routeOf, simplifyRoute } from "./wires";
+import { isFieldWire, isOrthogonal, routeOf, simplifyRoute } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
@@ -543,6 +543,8 @@ export function setWireKind(
     const seg = getSegment(page, id);
     if (opts.field === null) delete seg.field;
     else if (opts.field !== undefined) seg.field = opts.field;
+    // Set to a field wire by hand, it loses its colour (v0.8 E47): a field wire takes none.
+    if (opts.field === true) delete seg.colour;
     if (opts.showNumber === null) delete seg.showNumber;
     else if (opts.showNumber !== undefined) seg.showNumber = opts.showNumber;
     if (opts.showColour === null) delete seg.showColour;
@@ -951,6 +953,8 @@ export function setWireColour(project: Project, pageId: string, ids: string[], c
   const page = getPage(project, pageId);
   const legs = ids.map((id) => getSegment(page, id));
   const c = colour.trim() ? colourCode(colour) : "";
+  // A field wire can't be given a colour (v0.8 E47); taking one off is allowed.
+  if (c && legs.some((s) => isFieldWire(page, s))) throw new Error("A field wire takes no colour: its cores are the cable's");
   const also = new Set<string>();
   if (opts.connected) {
     for (const leg of legs) if (leg.colour && leg.colour !== c) for (const id of connectedOfColour(project, { legs: [leg.id] }, leg.colour)) also.add(id);

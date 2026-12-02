@@ -436,7 +436,8 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
-    const colour = (s.showColour ?? colourByDefault(page, s)) ? colourText(s.colour) || undefined : undefined;
+    // A field wire's colour never prints (v0.8 E47): one left on a wire that's a field wire by where it's drawn isn't used.
+    const colour = (s.showColour ?? colourByDefault(page, s)) && !isFieldWire(page, s) ? colourText(s.colour) || undefined : undefined;
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;

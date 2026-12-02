@@ -737,12 +737,13 @@
         <datalist id="wire-sizes-props">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
       </label>
       {#if sz.printed}<p class="hint">Its own size: printed after its colour.</p>{/if}
-      <!-- Held by this leg (v0.6 E4); connected wires with none take it. -->
-      <label>
-        Core colour
-        <ColourSelect value={seg.colour} onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)} />
-      </label>
       {@const isField = isFieldWire(page, seg)}
+      <!-- Held by this leg (v0.6 E4); connected wires with none take it. A field wire takes none (v0.8 E47): greyed, and why. -->
+      <label class:greyed={isField}>
+        Core colour
+        <ColourSelect value={isField ? undefined : seg.colour} disabled={isField} onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)} />
+      </label>
+      {#if isField}<p class="hint">A field wire takes no colour: its cores are the cable's. The panel's colour is carried through it.</p>{/if}
       <label>
         Kind
         <select
@@ -781,20 +782,21 @@
               ? " (printed once per sheet, on its longest run)"
               : ""}
       </label>
-      {#if seg.colour}
-        <!-- A field wire's colour isn't printed unless asked for (v0.7 E11), as its number isn't. -->
+      {#if seg.colour || isField}
+        <!-- A field wire's colour is never printed (v0.8 E47): greyed with its colour. -->
         {@const usualColour = !isField}
-        <label class="check">
+        <label class="check" class:greyed={isField}>
           <input
             type="checkbox"
-            checked={seg.showColour ?? usualColour}
+            disabled={isField}
+            checked={isField ? false : (seg.showColour ?? usualColour)}
             onchange={(e) => {
               const v = e.currentTarget.checked;
               const id = seg.id;
               editor.apply((p) => setWireKind(p, editor.pageId, [id], { showColour: v === usualColour ? null : v }));
             }}
           />
-          Show colour{isField ? " (field wires don't, usually)" : ""}
+          Show colour
         </label>
       {/if}
       <p class="hint">
@@ -999,6 +1001,10 @@
     flex-direction: row;
     align-items: center;
     gap: 6px;
+  }
+  /* A field wire's colour fields (v0.8 E47): greyed, with a line saying why. */
+  label.greyed {
+    color: #889;
   }
   /* Shown on another view (v0.8 E51): one line a view, with Go to. */
   .elsewhere {

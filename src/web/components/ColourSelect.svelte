@@ -13,7 +13,8 @@
     value,
     onchange,
     title,
-  }: { value: string | undefined; onchange: (code: string) => void; title?: string } = $props();
+    disabled = false,
+  }: { value: string | undefined; onchange: (code: string) => void; title?: string; disabled?: boolean } = $props();
 
   const parts = $derived(coreParts(value));
   const odd = $derived(!!parts.main && !WIRE_COLOURS.some((c) => c.code === parts.main));
@@ -28,6 +29,7 @@
 <span class="core">
   <select
     value={parts.main}
+    {disabled}
     title={title ?? "Core colour"}
     onchange={(e) => pick(e.currentTarget, coreCode(e.currentTarget.value, parts.stripe), parts.main)}
   >
@@ -44,7 +46,7 @@
     value={parts.stripe}
     title="Stripe"
     aria-label="Stripe"
-    disabled={!parts.main || parts.main === "GnYe" || odd}
+    disabled={disabled || !parts.main || parts.main === "GnYe" || odd}
     onchange={(e) => pick(e.currentTarget, coreCode(parts.main, e.currentTarget.value), parts.stripe)}
   >
     <option value="">No stripe</option>

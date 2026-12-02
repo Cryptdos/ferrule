@@ -574,6 +574,9 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       if (typeof s.id !== "string" || !ref(s.from) || !ref(s.to)) {
         throw new ProjectFormatError(`Wire ${j + 1} on page ${i + 1} is malformed`);
       }
+      // A field wire takes no colour (v0.8 E47): one it has is dropped as it's read. Field as isFieldWire has it: set so, or an end outside the boundary.
+      const external = (id: string) => elements.find((e) => e.id === id)?.zone === "external";
+      const isField = typeof s.field === "boolean" ? s.field : external((s.from as string[])[0]!) || external((s.to as string[])[0]!);
       return {
         id: s.id,
         conductor: strOr(s.conductor),
@@ -583,7 +586,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         points: arr(s.points).filter(isVec),
         ...(typeof s.field === "boolean" ? { field: s.field } : {}),
         ...(typeof s.showNumber === "boolean" ? { showNumber: s.showNumber } : {}),
-        ...(typeof s.colour === "string" && s.colour ? { colour: colourCode(s.colour) } : {}),
+        ...(typeof s.colour === "string" && s.colour && !isField ? { colour: colourCode(s.colour) } : {}),
         ...(typeof s.showColour === "boolean" ? { showColour: s.showColour } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
       };

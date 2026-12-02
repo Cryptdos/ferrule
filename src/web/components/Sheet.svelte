@@ -159,7 +159,8 @@
         <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
       {/if}
       {#if colourCheck}
-        {@const css = coreCss(seg.colour)}
+        <!-- A field wire shows uncoloured: a colour left on one isn't used (v0.8 E47). -->
+        {@const css = field.has(seg.id) ? [] : coreCss(seg.colour)}
         {@const line = drawn}
         {#if !css.length}
           <!-- No colour set: drawn hatched grey, so it stands out. -->

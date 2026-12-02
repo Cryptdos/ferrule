@@ -125,6 +125,12 @@ Judgement calls made while building, each with its step and PR.
 - *E40:* Check's *label overlaps* finding looks at a part's label block and its rating, each on its own, where it looked at the two as one box: the same finding, no new one. The examples' findings are unchanged.
 - *E40:* while dragged, the rating's box moves with the pointer and the text follows when it's let go, as a label block's does.
 
+**Step 4 (PR 210).**
+- *E43:* a field leg drawn last starts a fill from its two ends, so the panel wire beyond it takes the colour whichever order the loop is drawn in.
+- *E43:* the print pictures moved where `design-v0.8.md` §6 (step 4) listed: CP-02 sheets 2 to 13, 20, 26, 27 and 29, CP-01 sheets 10, 13, 15 to 20 and 25 to 29, and BMS-01 sheets 2 and 4, each a return taking its colour letters again. Nothing else moved. The incoming cables print no colour, as field wires didn't already, so no sheet changed for them. Where a return's label now has its colour, a few run across a part's label on CP-01 sheet 10 (*HEALTHY*, *OVERRIDE*); they're for E41's step, or to drag clear.
+- *E47:* *Show colour* on a field wire is greyed and unticked, and shows whether it has a colour or not; *Core colour* shows *None* there, as the colour isn't used. *Show colour* ticked on a field wire in a file is kept but prints nothing.
+- *E47:* Colour check draws a field wire as uncoloured (hatched grey), as E16 had it for one with none.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.
