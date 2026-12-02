@@ -16,6 +16,10 @@
     updateCloud,
     resetRoute,
     setWireKind,
+    addWireSizeRow,
+    deleteWireSizeRow,
+    moveWireSizeRow,
+    updateWireSizeRow,
     setWireLabelAt,
     setFlip,
     rotateElements,
@@ -222,6 +226,45 @@
             ? "Everything placed on the GA sheets, as the bill of materials in Schedules lists it: each device by the device picked for it in Design, terminals, label plates, DIN rail and trunking. It keeps itself up to date."
             : "One of each part drawn in the project, by name. It keeps itself up to date."}
       </p>
+    {:else if one.symbol === "wiresizes"}
+      <!-- The supplies' rows keep themselves up to date; under them, rows added here (v0.8 E38): printed text, read by nothing. -->
+      <p class="hint">Each supply's conductor is listed, kept up to date. Under them, rows of your own:</p>
+      <div class="sizerows">
+        {#each one.sizeRows ?? [] as row, i (i)}
+          {@const id = one.id}
+          <div class="sizerow">
+            <input
+              class="name"
+              value={row.name}
+              placeholder="Signals, External voltages…"
+              title="What the row is"
+              onchange={(e) => {
+                const v = e.currentTarget.value;
+                editor.apply((p) => updateWireSizeRow(p, editor.pageId, id, i, { name: v }));
+              }}
+            />
+            <ColourSelect value={row.colour} onchange={(v) => editor.apply((p) => updateWireSizeRow(p, editor.pageId, id, i, { colour: v }))} />
+            <input
+              class="size"
+              list="wire-sizes-rows"
+              value={row.size}
+              placeholder="Size"
+              title="Its size (mm²), or empty where it varies"
+              onchange={(e) => {
+                const v = e.currentTarget.value;
+                editor.apply((p) => updateWireSizeRow(p, editor.pageId, id, i, { size: v }));
+              }}
+            />
+            <button class="icon-btn" title="Up" disabled={i === 0} onclick={() => editor.apply((p) => moveWireSizeRow(p, editor.pageId, id, i, -1))}>↑</button>
+            <button class="icon-btn" title="Down" disabled={i === (one.sizeRows?.length ?? 0) - 1} onclick={() => editor.apply((p) => moveWireSizeRow(p, editor.pageId, id, i, 1))}>↓</button>
+            <button class="danger icon-btn" title="Delete the row" onclick={() => editor.apply((p) => deleteWireSizeRow(p, editor.pageId, id, i))}>✕</button>
+          </div>
+        {/each}
+        <datalist id="wire-sizes-rows">{#each WIRE_SIZES as sz (sz)}<option value={sz}></option>{/each}</datalist>
+      </div>
+      <div class="buttons">
+        <button onclick={() => { const id = one.id; editor.apply((p) => addWireSizeRow(p, editor.pageId, id)); }}>Add row</button>
+      </div>
     {:else if one.symbol === "image"}
       <!-- A picture is placed like any part; its file is chosen here (T2). -->
       {@const shown = String(one.params.asset ?? "")}
@@ -1001,6 +1044,27 @@
     flex-direction: row;
     align-items: center;
     gap: 6px;
+  }
+  /* A Wire sizes table's own rows (v0.8 E38): name, colour and stripe, size, then up, down and delete. */
+  .sizerows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sizerow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.5em auto auto auto;
+    gap: 3px;
+    align-items: center;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eef0f2;
+  }
+  /* The name across the top; the colour pair, size and buttons under it. */
+  .sizerow .name {
+    grid-column: 1 / -1;
+  }
+  .sizerow .icon-btn {
+    padding: 0 5px;
   }
   /* A field wire's colour fields (v0.8 E47): greyed, with a line saying why. */
   label.greyed {

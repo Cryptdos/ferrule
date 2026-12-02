@@ -163,7 +163,7 @@ export function buildDb01(avoid: Avoid | null): Db01 {
 
   // --- Drawing helpers ---------------------------------------------------------------------
   let page: Page = p.pages[0]!;
-  const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue> } = {}) =>
+  const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue>; sizeRows?: { name: string; colour: string; size: string }[] } = {}) =>
     addElement(p, page.id, symbol, [x, y], opts);
   const w = (a: End, b: End) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
@@ -207,7 +207,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // ===========================================================================
   // Sheet 1: cover. The wire sizes and colours, the field terminal note, the title.
   page.title = "Cover sheet";
-  add("wiresizes", 6, 6, { params: { earthColour: "GnYe", earthSize: "2.5" } });
+  // The rows it printed before v0.8 E38, kept as rows added by hand.
+  add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "", size: "" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
   text(6, 30, "## Cable colours\nPhases brown, black or grey by phase (Bn, Bk, Gy). Neutral blue (Bu). Earth green and yellow.\nCommunication cables to suit their data rates.", "note", "start", 70);
   text(84, 6, "## Field terminals\nIdentified from left to right, read from the cable's end.", "note", "start", 60);
   text(75, 50, "{project:title}", "title", "middle");

@@ -414,7 +414,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E19, E20.
 
-- [ ] **E38. The Wire sizes table: rows the user adds, in place of *Signals* and *Earth*.** *Tweak. AN-21. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
+- [x] **E38. The Wire sizes table: rows the user adds, in place of *Signals* and *Earth*.** *Built: PR 214.* *Tweak. AN-21. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
 
   **What's wrong.** *Your remark:* the table lists every supply's conductor, then two more rows set in its Properties, *Signals* and *Earth*. Earth is redundant: it's only ever GnYe, and its size varies greatly by use. There may also be external signals or external voltages, which you put in violet. So two fixed rows don't cover every type of wire in a panel.
 

@@ -556,6 +556,15 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(isVec(e.labelAt) && (e.labelAt[0] || e.labelAt[1]) ? { labelAt: [e.labelAt[0], e.labelAt[1]] as [number, number] } : {}),
       ...(isVec(e.ratingAt) && (e.ratingAt[0] || e.ratingAt[1]) ? { ratingAt: [e.ratingAt[0], e.ratingAt[1]] as [number, number] } : {}),
       ...namesAtOf(e.namesAt),
+      ...(e.symbol === "wiresizes" && Array.isArray(e.sizeRows)
+        ? {
+            sizeRows: e.sizeRows.filter(isObj).map((r) => ({
+              name: strOr(r.name),
+              colour: typeof r.colour === "string" && r.colour ? colourCode(r.colour) : "",
+              size: strOr(r.size),
+            })),
+          }
+        : {}),
       zone: e.zone === "external" ? ("external" as const) : ("internal" as const),
       params: isObj(e.params)
         ? (Object.fromEntries(

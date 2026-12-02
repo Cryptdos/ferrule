@@ -465,6 +465,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x, step 5a (2026-12-02) | E41: a part's label at 1.8 mm under its 2.5 mm tag, closed up by the difference in their cap heights (`LABEL_CLOSE`), both ending against the part: `tagAndLabel`, the timer coil, the earth block and the cable screen |
 | v0.8.x, step 5b (2026-12-02) | E44: a lamp's test terminal on its right, LT as it was turned over left to right; its tag and label where a plain lamp has them. CP-02's lamps tap LT two units to their right, its control sheets' rails and section two units longer to leave room at their end |
 | v0.8.x, step 5c (2026-12-02) | E39: a block's or rail's left end reads `(FCCT) 9`, the number next to the bar; the right end stays `9 (FCCT)` |
+| v0.8.x, step 6 (2026-12-02) | E38: the Wire sizes table's *Signals* and *Earth* fields go; under the supplies' rows it holds rows the user adds (`sizeRows` on the element: a name, a colour from the pickers, a size that can be empty), edited as a list in its Properties. Printed text only. File format 34 |
 
 ## 16. Open questions
 

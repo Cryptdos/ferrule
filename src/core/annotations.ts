@@ -457,18 +457,18 @@ export function panelDataTable(rows: { name: string; value: string }[], size: nu
 
 /**
  * The Wire sizes table's rows: each supply's conductor, as its tag, supply and
- * name, its colour and size; then the typed rows for signals and earth.
+ * name, its colour and size; then the rows added by hand, in their order
+ * (v0.8 E38), each its name, colour (as a wire's label prints it) and size,
+ * empty if it has none.
  */
 export function wireSizeRows(project: Project, el: Element): string[][] {
   const mm = sizeText;
-  const typed = (k: string) => String(el.params[k] ?? "").trim();
   const rows = project.supplies.flatMap((s) =>
     project.distributions
       .filter((d) => d.supply === s.id)
       .map((d) => [[d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(d.size ?? "")]),
   );
-  rows.push(["Signals", colourText(typed("signalsColour")), mm(cleanSize(typed("signalsSize")))]);
-  rows.push(["Earth", colourText(typed("earthColour")), mm(cleanSize(typed("earthSize")))]);
+  for (const r of el.sizeRows ?? []) rows.push([r.name, colourText(r.colour), mm(cleanSize(r.size))]);
   return rows;
 }
 
