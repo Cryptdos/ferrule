@@ -1250,13 +1250,14 @@ const SYMBOLS: SymbolDef[] = [
       ];
       const terminals = vterms("+V", "-V");
       if (test) {
-        // Test terminal beside the supply, on the same side, so both wire from above.
+        // Test terminal beside the supply, on the same side, so both wire from above; on the lamp's right (v0.8 E44),
+        // as it was on its left turned over, so the tag and label on the left keep a plain lamp's places.
         // Enters the bulb from the side, clear of the cross.
-        prims.push(line([-2, -3], [-2, -1.4], [-r * 0.87, -r * 0.5]), term(-2.45, -2.2, "LT", "end"));
-        terminals.unshift({ name: "LT", at: [-2, -3], dir: "up" });
+        prims.push(line([2, -3], [2, -1.4], [r * 0.87, -r * 0.5]), term(2.45, -2.2, "LT", "start"));
+        terminals.unshift({ name: "LT", at: [2, -3], dir: "up" });
       }
-      prims.push(...tagAndLabel(test ? -2.4 : -1.8, el));
-      return { prims, terminals, body: { x: test ? -2 : -r, y: -r, w: test ? 2 + r : 2 * r, h: 2 * r } };
+      prims.push(...tagAndLabel(-1.8, el));
+      return { prims, terminals, body: { x: -r, y: -r, w: test ? r + 2 : 2 * r, h: 2 * r } };
     },
   },
   {

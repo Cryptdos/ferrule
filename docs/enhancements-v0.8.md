@@ -514,7 +514,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The remark's circuit: 3-47 red, the dashed wires uncoloured in Colour check. CP-02's alarm returns. A wire back from a plant's analogue output: no colour. The out wire recoloured with *All of them*.
 
-- [ ] **E44. A lamp's test terminal is on its right.** *Tweak. PT-8. Raised and ruled 2 Dec 2026, on the round-one build.*
+- [x] **E44. A lamp's test terminal is on its right.** *Built: PR 212.* *Tweak. PT-8. Raised and ruled 2 Dec 2026, on the round-one build.*
 
   **What's wrong.** A lamp's test terminal (LT) is drawn to the left of the lamp. *Your remark:* it conflicts with the default places of contact labels and the like, as nearly all text defaults to the left.
 
