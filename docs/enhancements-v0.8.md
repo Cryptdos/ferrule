@@ -817,7 +817,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The test file: 1-39 to the 0 V rail is *2*, 1-38's side *1*; Simulate shows the short through the link as before. CP-02: Renumber changes nothing.
 
-- [ ] **E67. A cable screen is dashed when placed, and its cable text drags with its label.** *Tweak. PT-20. From point 134. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
+- [x] **E67. A cable screen is dashed when placed, and its cable text drags with its label.** *Built: PR 224.* *Tweak. PT-20. From point 134. Build 0.8.20. Ruled 2 Dec 2026, as a quality-of-life improvement.*
 
   **What's wrong.** A new cable screen is drawn solid until *Dashed* is ticked; and its *Cable* text can't be dragged.
 
