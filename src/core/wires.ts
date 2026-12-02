@@ -210,11 +210,26 @@ export function wireLabelSpot(points: Vec[], minLength = 3): { at: Vec; vertical
   return { at: vertical ? [mid[0] - 0.35, mid[1]] : [mid[0], mid[1] - 0.35], vertical };
 }
 
-/** Is this a field wire (out to plant)? Set by hand, or because an end is outside the panel boundary. */
+/**
+ * Is a wire's end out in the field: on a part outside the panel boundary, on an Incoming
+ * supply's arrow (v0.8 E68: the incoming cable), or on the field side of a terminal in the
+ * boundary's block, the connection below it (v0.8 E65)?
+ */
+export function fieldEnd(el: Element | undefined, terminal: string): boolean {
+  if (!el) return false;
+  if (el.zone === "external" || el.symbol === "supply") return true;
+  if (el.symbol === "terminal" && el.params.onBlock === true) {
+    const at = terminalPoint(el, terminal);
+    return !!at && at[1] > el.pos[1];
+  }
+  return false;
+}
+
+/** Is this a field wire (out to plant)? Set by hand (*Kind*), or by an end in the field (`fieldEnd`). */
 export function isFieldWire(page: Page, seg: Segment): boolean {
   if (seg.field !== undefined) return seg.field;
-  const ext = (id: string) => page.elements.find((e) => e.id === id)?.zone === "external";
-  return ext(seg.from[0]) || ext(seg.to[0]);
+  const end = ([id, t]: TerminalRef) => fieldEnd(page.elements.find((e) => e.id === id), t);
+  return end(seg.from) || end(seg.to);
 }
 
 /** Is this part an earth: the earth symbol, or a terminal of the Earth type (9, 24)? */
