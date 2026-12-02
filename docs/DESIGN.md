@@ -466,6 +466,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x, step 5b (2026-12-02) | E44: a lamp's test terminal on its right, LT as it was turned over left to right; its tag and label where a plain lamp has them. CP-02's lamps tap LT two units to their right, its control sheets' rails and section two units longer to leave room at their end |
 | v0.8.x, step 5c (2026-12-02) | E39: a block's or rail's left end reads `(FCCT) 9`, the number next to the bar; the right end stays `9 (FCCT)` |
 | v0.8.x, step 6 (2026-12-02) | E38: the Wire sizes table's *Signals* and *Earth* fields go; under the supplies' rows it holds rows the user adds (`sizeRows` on the element: a name, a colour from the pickers, a size that can be empty), edited as a list in its Properties. Printed text only. File format 34 |
+| v0.8.x2, step 1a (2026-12-02) | E52: a supply's own edge standing alone in the current graph (a bridge, its loop broken) isn't a loop: with a transformer's secondary isolated nothing flows on S1 or S2. E53: a rail that's *both* where current comes in and goes on takes its conductor's side (`RETURN_COUNT / 2`), so loads fed from a rail run down from it however their wires were drawn. E54: a lit lamp with LT is a load from LT to −V too. E71: in `flowOnPage` a plant view's pins are each a vertex (`viewGroups` from `compile` joins a *Through* point's), and a pin no flowing edge reaches has no role, so a branch to an open contact on a shared feed is pruned |
 
 ## 16. Open questions
 
