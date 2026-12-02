@@ -86,3 +86,41 @@ describe("v0.8 E44: a lamp's test terminal is on its right", () => {
     expect(withLt.g.body.x).toBe(plain.g.body.x);
   });
 });
+
+describe("v0.8 E39: a block's or rail's name at its left end, the conductor's name in brackets then the number", () => {
+  test("a stack of rails with names of different lengths: the numbers in a column against the rails' left ends", async () => {
+    const { controlBusbars } = await import("./testing");
+    const { elementTexts } = await import("./tags");
+    const { textWidth: tw } = await import("./textwidth");
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const rails = Object.values(controlBusbars(p, pg));
+    const ends = rails.map((r) => {
+      const left = texts(localGeometry(r, elementTexts(r, p))).filter((x) => x.endName === "left");
+      const num = left[left.length - 1]!;
+      return { first: left[0]!.text, numEnd: num.at[0] + tw(num.text, num.size) };
+    });
+    for (const e of ends) expect(e.first).toMatch(/^\(.+\)$/);
+    // Every number ends the same distance from its rail's left end.
+    for (const e of ends) expect(e.numEnd).toBeCloseTo(-0.8, 6);
+  });
+
+  test("a block with a tag: the tag, then (L), then the number; the right end stays number first; a dragged end keeps its order", async () => {
+    const { conductor } = await import("./testing");
+    const { elementTexts } = await import("./tags");
+    const { updateElement } = await import("./ops");
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const d = conductor(p, "Mains", "line");
+    const blk = addElement(p, pg, "busbar", [20, 20], { params: { dist: d.id, bothEnds: true } });
+    updateElement(p, pg, blk.id, { nameAt: { end: "left", at: [-1, 2] } });
+    const g = texts(localGeometry(blk, elementTexts(blk, p)));
+    const tag = g.find((x) => x.role === "tag")!;
+    const left = g.filter((x) => x.endName === "left");
+    const right = g.filter((x) => x.endName === "right");
+    expect(left.map((x) => x.text)).toEqual([`(${d.name})`, String(d.tag)]);
+    expect(right.map((x) => x.text)).toEqual([String(d.tag), `(${d.name})`]);
+    expect(left[0]!.at[0]).toBeLessThan(left[1]!.at[0]);
+    expect(tag.at[0]).toBeLessThan(left[0]!.at[0] + 1);
+  });
+});

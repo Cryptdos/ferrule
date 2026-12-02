@@ -433,7 +433,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A table on CP-02 with its supplies' rows, then *Signals* and an *External voltages* row in violet with no size; the rows reordered and one deleted; the same in print.
 
-- [ ] **E39. A block's or rail's name at its left end: the conductor's name in brackets, then the number.** *Tweak. DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Changes E36.*
+- [x] **E39. A block's or rail's name at its left end: the conductor's name in brackets, then the number.** *Built: PR 213.* *Tweak. DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Changes E36.*
 
   **What's wrong.** As E36 built it, a rail's left end reads `9 (FCCT)`: the number, then the name, then the rail. The name's length decides where the number sits, so down a stack of rails the numbers don't line up (`3 (CCT)`, `9 (FCCT)`, `10 (PCCT)`, `11 (LT)`), and the name stands between the number and the rail it numbers.
 

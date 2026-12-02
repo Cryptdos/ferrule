@@ -464,6 +464,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x, step 4 (2026-12-02) | E43: a field leg joins its ends in the colour graph, taking no colour and giving none, so the panel's colour is carried through a field loop across a point that switches; the leg on an Incoming supply's arrow is a field leg like any other (E29's exception goes). E47: a field wire can't be given a colour: refused in `setWireColour`, taken off when *Kind* is set to *Field wire* and when a file is read; one that's field only by where it's drawn keeps it unused; its colour fields greyed |
 | v0.8.x, step 5a (2026-12-02) | E41: a part's label at 1.8 mm under its 2.5 mm tag, closed up by the difference in their cap heights (`LABEL_CLOSE`), both ending against the part: `tagAndLabel`, the timer coil, the earth block and the cable screen |
 | v0.8.x, step 5b (2026-12-02) | E44: a lamp's test terminal on its right, LT as it was turned over left to right; its tag and label where a plain lamp has them. CP-02's lamps tap LT two units to their right, its control sheets' rails and section two units longer to leave room at their end |
+| v0.8.x, step 5c (2026-12-02) | E39: a block's or rail's left end reads `(FCCT) 9`, the number next to the bar; the right end stays `9 (FCCT)` |
 
 ## 16. Open questions
 
