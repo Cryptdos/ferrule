@@ -852,7 +852,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** On your PC, the app open in Helium (your default): *Export PDF* works with `FERRULE_BROWSER` unset. Edge made the default again: it tries Edge, then the others, and says which it tried.
 
-- [ ] **E70. A kitchen-sink project, KS-01: the scenarios and edge cases, checked build to build.** *Missing. ST-10 (the examples), the fixtures. Raised and ruled 2 Dec 2026, for the second fix build.*
+- [x] **E70. A kitchen-sink project, KS-01: the scenarios and edge cases, checked build to build.** *Built: PR 228.* *Missing. ST-10 (the examples), the fixtures. Raised and ruled 2 Dec 2026, for the second fix build.*
 
   **What's wrong.** Each fix build is tested by hand on the three examples and on scratch projects drawn for the day (`v0.8.20 qa_pics\*.ferrule`), and a case found once isn't kept. *Your ask:* a kitchen-sink file with the different scenarios and edge cases, so every build can be stress-tested against the same file; E65 and E66 among them.
 

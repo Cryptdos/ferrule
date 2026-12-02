@@ -1,0 +1,38 @@
+# Fixture: KS-01 kitchen sink
+
+A fixture beside CP-01, DB-01, CP-02 and BMS-01 (`src/bench/ks01.ts`, written to a file by `scripts/build-ks01.ts`, checked by `src/bench/ks01.test.ts`). An example on the project list since v0.8 E70, after CP-02.
+
+**What it's for:** testing every build against the same file. Each sheet takes one theme, holds the scenarios and edge cases found in testing, and carries a Text note, *What to check*, with the results expected. Its tests hold every one of them, so a build that changes one fails CI. A later fix that's a case on a drawing adds its case here, in the PR that builds it.
+
+Generic, like the other examples: no names, firms, parts or drawing numbers. Drawn entirely through the core operations; tags, terminal and wire numbers come from Renumber.
+
+## Supplies
+
+| Supply | Conductors | What |
+|---|---|---|
+| Mains | L (Bn), N (Bu) | In on sheet 1 through an Incoming supply and a two-pole isolator |
+| Controls | 24V (Rd), 0V (Bk) | From sheet 1's transformer through a two-pole breaker |
+| Spare 24V | S24 (Rd), S0V (Bk) | Nothing feeds it, on purpose (sheets 2 and 4) |
+
+## Sheets
+
+| Sheet | Theme | What's on it | What to check |
+|---|---|---|---|
+| 1 | Current, as Simulate draws it | The incomer; a transformer on L and N, its secondary through a breaker onto 24V and 0V, S1 drawn from the transformer and S2 to it; three lamps fed from 24V, one feed drawn from the rail and two towards it, returning through one terminal (X0) to 0V; a lamp lit through its lamp test terminal by a push button, its +V through a contact of FAULT; a lift's two volt-free contacts below the boundary fed from one terminal linked on to another, each back to a coil | At rest the lamps run down from the rail however drawn (E53), their returns into X0 and on (E28). The breaker opened: nothing on S1 or S2 (E52). Lamp test held: TESTED lit, its LT wire running (E54). Lift Fault made: only its feed and return run, not the link on to Alarm's terminal (E71) |
+| 2 | No source, nothing live | Spare 24V's rails and a lamp | NEVER LIT stays dark; Check says nothing supplies S24 (E55) |
+| 3 | Field wires and colour | A link below the boundary between two boundary terminals' field sides, on to a lamp; 24V out to a flow switch's contact and back to a coil; a temperature sensor's analogue output back to a link end | The link and the loops out to plant are dashed, unnumbered and uncoloured (E65); sheet 1's incoming legs too (E68). The wire on from the link and the coil's A1 wire are red, carried through (E43). The sensor's wire back takes no colour (E43). A dashed wire can't be coloured (E47) |
+| 4 | Numbers | S24 out on a boundary terminal, linked below the boundary to the next, and back onto S0V; 24V out through a pressure switch and back to a coil | Out reads S24's tag and back S0V's: the link doesn't carry the number across (E66). Through the pressure switch, its own number either side. On Spare 24V, which nothing feeds, so its short doesn't stop Simulate on the other sheets |
+| 5 | Plant and module views | A UIO-8 over two views, channels 1–4 and 5–8, the commons shared in pairs; a DI-8 placed twice, the second view with nothing named; a supply fan on three views | The UIO's left view has one line, *IO5–IO8*; unticked channel by channel it shrinks to nothing, each C going with the last channel that uses it (E51, E60). The DI's second view is empty, with no Check finding (E61). The fan: two lines on each view |
+| 6 | Check | An earth block of 10, one wire on terminal 8 and an earth off one end; a door switch through a selector to DI1 (via a link pair to sheet 5), confirmed by hand; a pump with its Enable unwired; a link end with no partner | No finding for the earth block's spare ways (E48); spares as one info line (E49); the door switch an info line with *Back to review* (E57); the pump's Enable and NOWHERE are warnings, deliberate |
+| 7 | Text on the sheet | A fuse, a transformer and a motor, each rating dragged from its label; a row of lamps with LT, one label wrapped; rails of different name lengths; a coil whose contact table is dragged; a cable screen with its cable text; a Wire sizes table with rows of its own | Ratings apart (E40); labels at 1.8 mm, one wrapped (E41); LT on the right, texts clear (E44); rail numbers in a column at the left ends (E39); the table where it was dragged (E42, E46); the screen dashed, its cable with its label (E67); Signals and External voltages under the supplies (E38) |
+
+## Check
+
+Every finding, pinned in `src/bench/__snapshots__/ks01.test.ts.snap` (numbers written `#`). The deliberate ones, and the incidental ones a test sheet carries:
+
+- **Error:** *Sheet 2: Spare 24V S24 is joined to Spare 24V S0V*: sheet 4's link, deliberate.
+- **Warnings, deliberate:** *S24 feeds 1 part and nothing supplies it* and the same for S0V (sheet 2); *Input Pump Enable … isn't wired to anything* (CK-21); *a link end isn't linked to another* on sheet 6 (NOWHERE).
+- **Warnings, incidental:** coils with no contacts (sheets 1, 3, 4); sheet 3's TO CONTROLLER link end has no partner; sheet 7's lamps' LT terminals and the screen aren't connected; plant points that go to a channel and have none (the controller is there for sheets 5 and 6 only); the fan's Run unwired.
+- **Info:** the fan's Fault, a spare; *Spare: 15 controller channels*; *Door switch Open … to A…:DI1: confirmed by hand*; loads that don't say what supply they take.
+
+A change in this list is a change in Check: read it before updating the snapshot (`bun test --update-snapshots src/bench/ks01.test.ts`).

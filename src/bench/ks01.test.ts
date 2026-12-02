@@ -1,0 +1,216 @@
+/**
+ * The KS-01 fixture (v0.8 E70, docs/benchmark-ks01.md): every sheet's *What
+ * to check*, held as a test, so a build that changes one fails.
+ */
+import { describe, expect, test } from "bun:test";
+import { AvoidLib } from "libavoid-js";
+import { checkProject } from "../core/checks";
+import { flowOnPage } from "../core/flow";
+import { AREA_UNITS } from "../core/geometry";
+import type { Element, Page, Segment } from "../core/model";
+import { channelShown, elsewhereByView, ownPins, tickChannel } from "../core/modules";
+import { setPlantViewTerminals, setWireColour } from "../core/ops";
+import { pointRef } from "../core/points";
+import * as sim from "../core/sim";
+import { localGeometry, textBounds } from "../core/symbols";
+import { elementTexts } from "../core/tags";
+import { terminalLabel } from "../core/terminals";
+import { parseProject } from "../core/validate";
+import { isFieldWire } from "../core/wires";
+import { buildKs01 } from "./ks01";
+
+await AvoidLib.load();
+const ks = buildKs01(AvoidLib.getInstance());
+const { project: p, sheets, parts, wires, plant } = ks;
+const numberOf = (s: Segment) => p.conductors.find((c) => c.id === s.conductor)!.number;
+const tagOf = (name: string) => String(p.distributions.find((d) => d.name === name)!.tag);
+
+/** 1: current runs from→to as drawn; -1 against; undefined: none shown. */
+function flowing(page: Page, state: sim.SimState) {
+  const c = sim.compile(p);
+  const f = flowOnPage(page, c, state);
+  return (s: Segment) => f.get(s.id);
+}
+/** Which way along a wire, from the part `a` it touches: 1 away from it, -1 towards it. */
+const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined ? undefined : s.from[0] === a.id ? v : -v);
+
+describe("KS-01 fixture", () => {
+  test("seven sheets, each with its What to check note", () => {
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet"]);
+    for (const pg of p.pages) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
+  });
+
+  test("every part and wire sits inside the drawing area", () => {
+    const out: string[] = [];
+    for (const pg of p.pages) {
+      for (const e of pg.elements) {
+        const b = localGeometry(e, elementTexts(e, p)).bbox;
+        const [x0, y0, x1, y1] = [e.pos[0] + b.x, e.pos[1] + b.y, e.pos[0] + b.x + b.w, e.pos[1] + b.y + b.h];
+        if (x0 < -0.01 || y0 < -0.01 || x1 > AREA_UNITS.w + 0.01 || y1 > AREA_UNITS.h + 0.01) out.push(`sheet ${pg.number} ${e.symbol} ${e.tag}`);
+      }
+      for (const s of pg.segments) for (const [x, y] of s.points) if (x < 0 || y < 0 || x > AREA_UNITS.w || y > AREA_UNITS.h) out.push(`sheet ${pg.number} wire`);
+    }
+    expect(out).toEqual([]);
+  });
+
+  test("it round-trips through a file", () => {
+    const back = parseProject(JSON.parse(JSON.stringify(p)));
+    expect(back.pages.length).toBe(7);
+    expect(back.conductors.length).toBe(p.conductors.length);
+  });
+});
+
+describe("KS-01 sheet 1: current, as Simulate draws it", () => {
+  const page = sheets.current;
+  const c = sim.compile(p);
+  const rest = sim.initialState(c);
+  test("at rest: the lamps lit, each fed down from the rail however drawn (E53), returning through X0 (E28)", () => {
+    const f = flowing(page, rest);
+    for (const n of [1, 2, 3]) {
+      const s = wires[`feed${n}`]!;
+      const rail = page.elements.find((e) => e.id === (s.from[0] === s.to[0] ? "" : page.elements.find((x) => x.id === s.from[0])!.symbol === "rail" ? s.from[0] : s.to[0]))!;
+      expect(away(s, f(s), rail)).toBe(1);
+    }
+    expect(rest.lamps[parts.lamp1!.id]).toBe(true);
+    expect(f(wires.shared!)).toBeDefined();
+  });
+  test("the transformer's secondary feeds the rails; opened, nothing runs on S1 or S2 (E52)", () => {
+    expect(flowing(page, rest)(wires.s1!)).toBeDefined();
+    const off = sim.toggle(c, rest, parts.secondary!.id);
+    const f = flowing(page, off);
+    expect(f(wires.s1!)).toBeUndefined();
+    expect(f(wires.s2!)).toBeUndefined();
+  });
+  test("TESTED is dark at rest, and lit with its LT wire running while the lamp test is held (E54)", () => {
+    expect(rest.lamps[parts.ltLamp!.id]).toBeFalsy();
+    const held = sim.hold(c, rest, parts.lampTest!.id, true);
+    expect(held.lamps[parts.ltLamp!.id]).toBe(true);
+    const f = flowing(page, held);
+    expect(f(wires.lt!)).toBeDefined();
+    expect(f(wires.ltReturn!)).toBeDefined();
+  });
+  test("Lift Fault made: only its feed and return run, not the link on to Alarm's terminal (E71)", () => {
+    const s = sim.toggle(c, rest, pointRef(plant.lift!.id, "Fault"));
+    expect(s.energised[parts.k1!.id]).toBe(true);
+    expect(s.energised[parts.k2!.id]).toBeFalsy();
+    const f = flowing(page, s);
+    expect(f(wires.feedA!)).toBeDefined();
+    expect(f(wires.backA!)).toBeDefined();
+    expect(f(wires.feedLink!)).toBeUndefined();
+    expect(f(wires.feedB!)).toBeUndefined();
+    expect(f(wires.backB!)).toBeUndefined();
+  });
+});
+
+describe("KS-01 sheet 2: no source, nothing live (E55)", () => {
+  test("NEVER LIT stays dark, and Check says nothing supplies S24", () => {
+    const s = sim.initialState(sim.compile(p));
+    expect(s.lamps[parts.dead!.id]).toBeFalsy();
+    expect(checkProject(p).some((f) => /^S24 feeds \d+ parts? and nothing supplies it$/.test(f.message))).toBe(true);
+  });
+});
+
+describe("KS-01 sheet 3: field wires and colour", () => {
+  const page = sheets.field;
+  test("field wires: the link between boundary terminals' field sides (E65), the loops out to plant, the incoming legs on sheet 1 (E68)", () => {
+    for (const s of [wires.boundaryLink!, wires.fieldOut!, wires.fieldBack!, wires.analogueField!]) {
+      expect(isFieldWire(page, s)).toBe(true);
+      expect(s.colour).toBeUndefined();
+    }
+    for (const s of [wires.incL!, wires.incN!]) {
+      expect(isFieldWire(sheets.current, s)).toBe(true);
+      expect(s.colour).toBeUndefined();
+    }
+  });
+  test("24V's red carried through the field loops (E43); the sensor's wire back takes none", () => {
+    expect(wires.out!.colour).toBe("Rd");
+    expect(wires.back!.colour).toBe("Rd");
+    expect(wires.loopBack!.colour).toBe("Rd");
+    expect(wires.analogueBack!.colour).toBeUndefined();
+  });
+  test("a field wire can't be given a colour (E47)", () => {
+    const copy = parseProject(JSON.parse(JSON.stringify(p)));
+    const pg = copy.pages[2]!;
+    expect(() => setWireColour(copy, pg.id, [wires.boundaryLink!.id], "Bn")).toThrow(/field wire takes no colour/);
+  });
+});
+
+describe("KS-01 sheet 4: numbers", () => {
+  test("the link below the boundary doesn't carry S24's number across: out is S24's, back onto S0V is S0V's (E66)", () => {
+    expect(numberOf(wires.numOut!)).toBe(tagOf("S24"));
+    expect(numberOf(wires.numBack!)).toBe(tagOf("S0V"));
+    expect(wires.numLink!.conductor).toBe(wires.numOut!.conductor);
+  });
+  test("through the pressure switch: its own number either side", () => {
+    expect(numberOf(wires.plantOut!)).toBe(tagOf("24V"));
+    expect(numberOf(wires.plantBack!)).not.toBe(tagOf("24V"));
+    expect(numberOf(wires.plantBack!)).toMatch(/^4-\d+$/);
+  });
+});
+
+describe("KS-01 sheet 5: plant and module views", () => {
+  const items = (v: Element) => (plant.uio!.points ?? []).map((q) => ({ name: q.name, pins: ownPins(plant.uio!, q) }));
+  test("the UIO's left view: one line for the other, IO5–IO8 (E51)", () => {
+    const lines = elsewhereByView(p, parts.uioA!, items(parts.uioA!)).lines;
+    expect(lines.map((l) => l.text)).toEqual(["IO5–IO8"]);
+  });
+  test("its channels unticked one by one, the view shrinks to nothing, each C going with its last channel (E60)", () => {
+    const copy = parseProject(JSON.parse(JSON.stringify(p)));
+    const pg = copy.pages[4]!;
+    const view = pg.elements.find((e) => e.id === parts.uioA!.id)!;
+    const uio = copy.plant.find((x) => x.id === plant.uio!.id)!;
+    const shown = () => new Set(String(view.params.show ?? "").split(",").filter(Boolean));
+    for (const q of (uio.points ?? []).filter((x) => channelShown(uio, x, shown()))) setPlantViewTerminals(copy, pg.id, view.id, tickChannel(uio, shown(), q, false));
+    expect(shown().size).toBe(0);
+  });
+  test("the DI's second view starts empty, with no Check finding for it (E61)", () => {
+    expect(parts.diEmpty!.params.show).toBe("");
+    expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
+  });
+  test("the fan on three views: two lines on each", () => {
+    const fan = plant.fan!;
+    for (const v of [parts.fanPower!, parts.fanRun!, parts.fanFault!]) {
+      const lines = elsewhereByView(p, v, fan.terminals.map((t) => ({ name: terminalLabel(fan, t), pins: [t] }))).lines;
+      expect(lines).toHaveLength(2);
+    }
+  });
+});
+
+describe("KS-01 sheet 6 and the whole project: Check", () => {
+  const findings = checkProject(p);
+  test("the earth block's spare ways aren't listed (E48)", () => {
+    expect(findings.some((f) => f.ids.includes(parts.earthBlock!.id))).toBe(false);
+  });
+  test("spare channels are one info line (E49); the door switch's confirmation is another (E57)", () => {
+    expect(findings.filter((f) => f.message.startsWith("Spare: "))).toHaveLength(1);
+    const confirmed = findings.filter((f) => f.unconfirm);
+    expect(confirmed).toHaveLength(1);
+    expect(confirmed[0]!.message).toMatch(/^Door switch Open \(B6-\d+\) to A\S+:DI1: confirmed by hand$/);
+  });
+  test("its findings, as the benchmark doc lists them", () => {
+    // Pinned whole: a build that changes Check's findings on KS-01 shows here.
+    expect(findings.map((f) => `${f.level}: ${f.message.replace(/\d+-\d+/g, "#")}`)).toMatchSnapshot();
+  });
+});
+
+describe("KS-01 sheet 7: text on the sheet", () => {
+  test("ratings dragged apart from their labels (E40); the screen dashed, its cable in its label block (E67); the table dragged (E46)", () => {
+    expect(parts.fuse!.ratingAt).toEqual([0, 3]);
+    expect(parts.screen!.params.dashed).toBe(true);
+    expect(parts.tableCoil!.params.xrefDx).toBe(4);
+  });
+  test("the Wire sizes table: rows of its own after the supplies' (E38)", () => {
+    expect(parts.sizes!.sizeRows?.map((r) => r.name)).toEqual(["Signals", "External voltages"]);
+  });
+  test("the rail names' numbers line up at the left ends (E39)", () => {
+    const rails = sheets.text.elements.filter((e) => e.symbol === "rail");
+    const xs = rails.map((r) => {
+      const g = localGeometry(r, elementTexts(r, p));
+      const num = g.prims.find((q) => q.t === "text" && q.endName === "left" && /^\d+$/.test(q.text))!;
+      // Its right edge, against the bar.
+      const b = num.t === "text" ? textBounds(num) : null;
+      return r.pos[0] + (b ? b.x + b.w : 0);
+    });
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.1);
+  });
+});

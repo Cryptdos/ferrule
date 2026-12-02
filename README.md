@@ -154,7 +154,7 @@ bun test
 | `src/core` | Shared model: geometry, symbols, operations, numbering, loading. Used by the UI, the server and (later) the MCP tools. |
 | `src/server` | Bun + Hono server: project storage and the API, serves the UI. |
 | `src/web` | Svelte UI, drawing in SVG. |
-| `src/bench` | Example projects built through the core operations: CP-01 (the example on the project list, `bun scripts/build-cp01.ts out.ferrule`) BMS-01, a generic BMS panel used as a before-and-after fixture (`bun scripts/build-bms01.ts out.ferrule`); DB-01, a three-phase distribution board (`bun scripts/build-db01.ts out.ferrule`); and CP-02, a BMS control panel (`bun scripts/build-cp02.ts out.ferrule`), both fixtures for the tests. |
+| `src/bench` | Example projects built through the core operations: CP-01 (the example on the project list, `bun scripts/build-cp01.ts out.ferrule`) BMS-01, a generic BMS panel used as a before-and-after fixture (`bun scripts/build-bms01.ts out.ferrule`); DB-01, a three-phase distribution board (`bun scripts/build-db01.ts out.ferrule`); CP-02, a BMS control panel (`bun scripts/build-cp02.ts out.ferrule`), both fixtures for the tests; and KS-01, the kitchen sink of test cases (`bun scripts/build-ks01.ts out.ferrule`). |
 
 Drawings use [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering, LGPL-3 with font exception), bundled in `src/web/fonts`. It is the only font on drawings and is embedded in the PDFs.
 
@@ -162,7 +162,7 @@ Wire routing uses [libavoid-js](https://github.com/Aksem/libavoid-js) (LGPL-2.1-
 
 ## Using the editor
 
-To see what a finished set looks like, add an example from the project list: **CP-01** (an air handling unit's control panel with a BMS controller), **DB-01** (a three-phase distribution board) or **CP-02** (a BMS control panel).
+To see what a finished set looks like, add an example from the project list: **CP-01** (an air handling unit's control panel with a BMS controller), **DB-01** (a three-phase distribution board) or **CP-02** (a BMS control panel). **KS-01** is a kitchen sink of test cases, one theme a sheet, each sheet saying what to check, to try a new build against.
 
 **The window:** the top bar has two rows. The first has the project list, the project's title, the workbenches, and icons for *Project…* (title block, logo, revisions), *Save as*, *Export PDF*, *Export DXF*, *Print* and **Settings** (hover any icon for its name). In a narrow window the title shortens, then the workbench buttons go to icons, and the second row wraps onto another line. The second is in the same order on every workbench: undo and redo, the view (Fit, Split), its tools (Select first, then Wire in Draft), then its menus (Renumber, Templates, Plant, Supplies, Table, Check, Expectations…, Schedules; in Design, its views and their buttons). A menu's button opens its window and, clicked again, closes it. The drawing fills the rest of the window, with three see-through panels floating over it:
 
