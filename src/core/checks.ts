@@ -37,6 +37,8 @@ export interface Finding {
   design?: { plant: string; point?: string };
   /** A point whose wiring to its channel is to review: it can be confirmed by hand. */
   confirm?: { plant: string; point: string };
+  /** A point confirmed by hand (v0.8 E57): *Back to review* takes the confirmation off. */
+  unconfirm?: { plant: string; point: string };
   /** A row in Design's Devices view it's about (v0.5 A31): Show goes there. */
   devices?: string;
   /** An expectation it's about (v0.6 E19): Show opens it, in the Expectations window. */
@@ -813,6 +815,15 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
           ids: viewsOf(project, plant.id).map((v) => v.el.id),
           design: { plant: plant.id, point: point.name },
           confirm: { plant: plant.id, point: point.name },
+        });
+      } else if (w.kind === "confirmed") {
+        // Kept as a record of what was checked by hand (v0.8 E57), so it can be verified or put back.
+        out.push({
+          level: "info",
+          message: `${pointName(project, plant, point)} to ${on}: confirmed by hand`,
+          ids: viewsOf(project, plant.id).map((v) => v.el.id),
+          design: { plant: plant.id, point: point.name },
+          unconfirm: { plant: plant.id, point: point.name },
         });
       }
     }

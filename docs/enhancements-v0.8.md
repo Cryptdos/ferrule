@@ -706,7 +706,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A double strip of 10: down to 8, up to 10, typed 9 shows 10. A single strip: steps by one.
 
-- [ ] **E57. What's confirmed by hand is kept as info in Check, and can be put back.** *Tweak. CK-32, CK-40, DE-23. From point 121. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E57. What's confirmed by hand is kept as info in Check, and can be put back.** *Built: PR 219.* *Tweak. CK-32, CK-40, DE-23. From point 121. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** *Confirm by hand* takes a to-review point's warning away, and nothing in Check says it was confirmed or by what. *Your ruling:* keep it, but turn it into a record in info that says what was checked by hand, so it can be verified from the info, or overturned back into a warning if it was marked by mistake; Check keeps the source of truth.
 
