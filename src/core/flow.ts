@@ -13,6 +13,12 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
   const { edges, dist } = currentFlow(c, s);
   if (!edges.length) return out;
   const returns = new Set(edges.filter((e) => e.virtual).map((e) => e.b));
+  // The supplies whose own terminal is on each conductor: its phase, or its return.
+  const sourceOn = new Map<string, Set<string>>();
+  for (const e of edges) {
+    if (!e.virtual) continue;
+    for (const n of [e.a, e.b]) sourceOn.set(n, (sourceOn.get(n) ?? new Set()).add(e.el));
+  }
   // What carries current at each node, and whether current comes in through it or goes on.
   const at = new Map<string, Map<string, "in" | "out" | "both">>();
   const mark = (node: string, el: string, way: "in" | "out") => {
@@ -56,7 +62,14 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     const active = at.get(cond)!;
     // The parts on this wire that carry current: a wire's end on one of them is where current enters or leaves.
     // A block or rail on the supply's phase is where current comes in; on its return, where it goes back.
-    const bar = dist.get(cond) === 0 ? "in" : returns.has(cond) ? "out" : undefined;
+    // Source first, then rail: where the supply's own terminal is on this conductor on this sheet, a block or rail
+    // is a piece of the wire, with whatever current it carries.
+    const src = sourceOn.get(cond);
+    const sources = src ? [...new Set(list.flatMap((x) => [x.from[0], x.to[0]]).filter((id) => src.has(id)))] : [];
+    // Out of the source and on along the bar; or back along the bar and into the source.
+    const ways = new Set(sources.map((id) => active.get(id)));
+    const turned = ways.size === 1 ? (ways.has("in") ? "out" : ways.has("out") ? "in" : undefined) : undefined;
+    const bar = sources.length ? turned : dist.get(cond) === 0 ? "in" : returns.has(cond) ? "out" : undefined;
     const role = (end: [string, string]) => (bar && bars.has(end[0]) ? bar : (active.get(end[0]) ?? (ends.has(end[0]) ? "both" : undefined)));
     // Prune the branches that go nowhere: an end on nothing that carries current, met by one wire only.
     const live = new Set(list.map((x) => x.id));

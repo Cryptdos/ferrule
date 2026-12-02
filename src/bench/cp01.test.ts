@@ -127,13 +127,12 @@ describe("CP-01 example", () => {
     expect(msgs.filter((m) => /goes to a channel and has none|isn't wired straight/.test(m))).toEqual([]);
   });
 
-  test("checks: no errors, and the only warnings are the third DI module's spare inputs", () => {
+  test("checks: no errors, no warnings; the modules' spare channels one info line (v0.8 E49)", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
-    const warnings = found.filter((m) => m.level === "warning").map((m) => m.message);
-    const spareModule = displayTag(sheet(29).elements.find((e) => e.symbol === "plant-view")!, p);
-    expect(warnings.length).toBe(11);
-    for (const w of warnings) expect(w).toMatch(new RegExp(`^Input ${spareModule}:DI(6|7|8|9|1[0-6])( \\(.*\\))? isn't wired to anything$`));
+    expect(found.filter((m) => m.level === "warning").map((m) => m.message)).toEqual([]);
+    const spare = found.filter((m) => /^Spare:/.test(m.message));
+    expect(spare.map((m) => `${m.level} ${m.message} ${m.ids.length}`)).toEqual(["info Spare: 23 controller channels 0"]);
   });
 
   test("the door has its lamps, its touchscreen and its label plates; the backplate has every panel part", () => {

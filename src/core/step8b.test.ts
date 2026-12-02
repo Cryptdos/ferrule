@@ -158,8 +158,9 @@ describe("controllers and modules", () => {
     s = toggle(cc, s, sw.id);
     expect(cc.states.get(pointRef(di.id, "DI1"))!(s)).toBe(true);
     expect(judge(cc, s, e)).toBe("ok");
-    // DI2 isn't wired: a warning, worded for a module.
-    expect(checkProject(p).some((f) => f.message === "Input A1-31:DI2 isn't wired to anything")).toBe(true);
+    // DI2 isn't wired: a module's channel is a spare, counted on one info line (v0.8 E49).
+    expect(checkProject(p).some((f) => /A1-31:DI2 isn't wired/.test(f.message))).toBe(false);
+    expect(checkProject(p).some((f) => f.level === "info" && /^Spare: \d+ controller channels?$/.test(f.message))).toBe(true);
   });
 
   test("rail order, spare slots and bus addresses", () => {

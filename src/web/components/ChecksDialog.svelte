@@ -2,18 +2,21 @@
   import { confirmWiring } from "../../core/wiring";
   import { countFindings, findingCounts } from "../checkcount";
   import type { Editor } from "../editor.svelte";
+  import { saveSettings, settings } from "../settings.svelte";
   import Modal from "./Modal.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
   /** Worked out by the editor a moment after an edit (v0.6 E31). */
-  const all = $derived(editor.findings);
-  const counts = $derived(findingCounts(all));
+  const every = $derived(editor.findings);
+  const counts = $derived(findingCounts(every));
+  /** *Hide info* (v0.8 E49), remembered as a setting: All is then the errors and warnings, and Info keeps its number. */
+  const all = $derived(settings.hideInfo ? every.filter((f) => f.level !== "info") : every);
   /** The row of counts is the filter: one kind at a time, or all. It starts on All each time the window opens. */
   let kind: "all" | "error" | "warning" | "info" = $state("all");
   // A kind that empties (its last finding fixed) goes back to All.
   $effect(() => {
-    if (kind !== "all" && counts[kind] === 0) kind = "all";
+    if (kind !== "all" && (counts[kind] === 0 || (kind === "info" && settings.hideInfo))) kind = "all";
   });
   const findings = $derived(kind === "all" ? all : all.filter((f) => f.level === kind));
   const KINDS = [
@@ -30,11 +33,21 @@
   <div class="tabs counts" role="group" aria-label="Show">
     {#each KINDS as [k, name] (k)}
       {@const n = k === "all" ? all.length : counts[k]}
-      <button class={k} class:active={kind === k} disabled={k !== "all" && n === 0} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
+      <button class={k} class:active={kind === k} disabled={k !== "all" && (n === 0 || (k === "info" && settings.hideInfo))} title={k === "all" ? countFindings(all) : undefined} onclick={() => (kind = k)}>{name} <span class="n">{n}</span></button>
     {/each}
     {#if kind !== "all"}<span class="showing">Showing {findings.length} of {all.length}</span>{/if}
+    <label class="hide"
+      ><input
+        type="checkbox"
+        checked={settings.hideInfo}
+        onchange={(e) => {
+          settings.hideInfo = e.currentTarget.checked;
+          saveSettings();
+        }}
+      /> Hide info</label
+    >
   </div>
-  {#if all.length === 0}<p class="summary">No problems found.</p>{/if}
+  {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{/if}
   <ul>
     {#each findings as f, i (i)}
       <li class={f.level}>
@@ -157,6 +170,13 @@
   }
   .counts button:disabled .n {
     color: inherit;
+  }
+  .hide {
+    margin-left: auto;
+    font-size: 12px;
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
   }
   .showing {
     font-size: 12px;

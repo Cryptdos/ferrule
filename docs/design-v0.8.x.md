@@ -104,7 +104,11 @@ To judge by eye on the build: E41's labels closed up under their tags across the
 
 Judgement calls made while building, each with its step and PR.
 
-*(None yet.)*
+**Step 1 (PR 206).**
+- *E45:* `e45-source-first.patch` applied as it was, with its test (`src/core/v08e45.test.ts`).
+- *E49:* with *Hide info* ticked, *Info* keeps its number and is greyed, as a kind with none is, so it can't be picked; if it was the kind showing, the list goes back to *All*. The spares' line reads *Spare: 17 controller channels* (*1 controller channel* for one). It's counted from every point a module's channel would have been reported for before (an input but a supply in; a contact, powered or analogue output), on modules with at least one view.
+- *E49:* with no findings at all it still says *No problems found*; with only info and info hidden, *No errors or warnings*.
+- Found while looking, not this build's: CP-02's cover sheet has its *Rails* heading printed over the first line of its notes (as at 0.8.9).
 
 ## 7. After this build
 
