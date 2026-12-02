@@ -1332,12 +1332,11 @@
         // Kept to the hundredth, as a label's place is (v0.8 E37, E42).
         const at: Vec = [Math.round((g.at[0] + g.delta[0]) * 100) / 100, Math.round((g.at[1] + g.delta[1]) * 100) / 100];
         editor.apply((p) => updateElement(p, editor.pageId, g.coil, { params: { xrefDx: at[0], xrefDy: at[1] } }));
-      } else if (done !== "none") {
-        // A click on a row goes to that contact; elsewhere on the table, it selects the coil.
+      } else if (done === "row") {
+        // A click on a row goes to that contact; elsewhere on the table it does nothing (v0.8 E63).
         const coil = page.elements.find((e) => e.id === g.coil);
-        const row = coil && done === "row" ? contactRows(editor.project, coil)[g.row] : undefined;
+        const row = coil ? contactRows(editor.project, coil)[g.row] : undefined;
         if (row) editor.goTo(row.id);
-        else editor.selection = [g.coil];
       }
     } else if (g.kind === "boundary" && g.y !== page.boundaryY) {
       const y = g.y;
@@ -1584,13 +1583,19 @@
     return g?.kind === "wiretext" && g.seg === seg.id ? g.f : null;
   };
 
-  const tablePreview = $derived.by(() => {
+  /** The selected coil's contact table, boxed as a label block is (v0.8 E64), and moving with it as it's dragged. */
+  const tableBlock = $derived.by(() => {
+    void editor.selection;
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;
+    const coil = page.elements.find((e) => e.id === editor.selection[0]);
+    const geo = coil && isMaster(coil) ? geoms.get(coil.id) : undefined;
+    const rows = coil ? contactRows(editor.project, coil).length : 0;
+    if (!coil || !geo || !rows) return null;
     const g = gesture as Gesture;
-    if (g?.kind !== "table" || (!g.delta[0] && !g.delta[1])) return null;
-    const coil = page.elements.find((e) => e.id === g.coil);
-    if (!coil) return null;
-    const r = contactTableRect(contactRows(editor.project, coil).length, [g.at[0] + g.delta[0], g.at[1] + g.delta[1]]);
-    return { x: coil.pos[0] + r.x, y: coil.pos[1] + r.y, w: r.w, h: r.h };
+    const moving = g?.kind === "table" && g.coil === coil.id && !!(g.delta[0] || g.delta[1]);
+    const at = contactTableAt(coil, geo.body, rows);
+    const r = contactTableRect(rows, moving ? [g.at[0] + g.delta[0], g.at[1] + g.delta[1]] : at);
+    return { x: coil.pos[0] + r.x, y: coil.pos[1] + r.y, w: r.w, h: r.h, moving };
   });
 
   /** Resize cursors over section edges, a move cursor over labels and contact tables. */
@@ -1907,6 +1912,10 @@
         <!-- A selected plant view's mark: drag it round the box's outline (v0.7 E6). -->
         <circle class="labelblock" class:moving={markHandle.moving} cx={markHandle.x} cy={markHandle.y} r="1.6" />
       {/if}
+      {#if tableBlock}
+        <!-- A selected coil's contact table: drag it by itself (v0.8 E46, E64). -->
+        <rect class="labelblock" class:moving={tableBlock.moving} x={tableBlock.x - 0.25} y={tableBlock.y - 0.2} width={tableBlock.w + 0.5} height={tableBlock.h + 0.4} />
+      {/if}
       {#if ratingBlock}
         <!-- A selected part's rating: drag it by itself (v0.8 E40). -->
         <rect class="labelblock" class:moving={ratingBlock.moving} x={ratingBlock.x - 0.25} y={ratingBlock.y - 0.2} width={ratingBlock.w + 0.5} height={ratingBlock.h + 0.4} />
@@ -2014,9 +2023,6 @@
       {/if}
       {#if cloudPreview}
         <path class="cloud-ghost" d={cloudPath(cloudPreview)} />
-      {/if}
-      {#if tablePreview}
-        <rect class="band" x={tablePreview.x} y={tablePreview.y} width={tablePreview.w} height={tablePreview.h} />
       {/if}
       {#if ghost}
         <g class="ghost"><ElementView el={ghost} project={editor.project} /></g>
