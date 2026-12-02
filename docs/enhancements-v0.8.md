@@ -465,7 +465,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2's transformer: the rating dragged below the secondary and the label left beside the primary; each with `Ctrl`; saved, reopened and printed; *Label back to its place*. The same on a breaker, a fuse and a motor.
 
-- [ ] **E41. A part's label prints at 1.8 mm under its tag, both right-justified.** *Tweak. DR-16, PT-8 and the other parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
+- [x] **E41. A part's label prints at 1.8 mm under its tag, both right-justified.** *Built: PR 211.* *Tweak. DR-16, PT-8 and the other parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
 
   **What's wrong.** A part's label (a lamp's *PANEL LIVE*) prints at 2.5 mm, the size of its tag. *Your ruling:* it follows the convention set for a link end (E35): the tag at 2.5 mm, and below it the label at 1.8 mm. It's the rule the sizes already go by: a code is 2.5 mm, words can be 1.8 mm (v0.7, 30 Nov 2026). Raised on the lamp, and *ruled the same day for the other parts too,* to keep the one convention.
 
