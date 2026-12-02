@@ -4,11 +4,11 @@ The list for v0.8. It carries on from `..\v0.7.0 Notes\enhancements.md`, which i
 
 Only decided points are here, ready to build. Remarks made while testing are noted in `qa.md`; each is numbered into `review.md` until it's decided, then moves here (one that's already decisive comes straight here). Entry numbers start again at E1 for v0.8.
 
-**The feature list is locked** (ruled 1 Dec 2026): v0.8 is large enough, and it isn't to grow any further. The only entries added from here are fixes for what QA on 0.7.19 finds and that need patching in v0.8. A new feature, or a widening of an entry that's here, waits for a later version and is parked in `..\v0.9.0 Notes\ideas.md`. Round one of the build was kicked off on 1 Dec 2026 (`design-v0.8.md`); fixes found from then on are logged here the same way.
+**The feature list is locked** (ruled 1 Dec 2026): v0.8 is large enough, and it isn't to grow any further. The only entries added from here are fixes for what QA on 0.7.19 finds and that need patching in v0.8. A new feature, or a widening of an entry that's here, waits for a later version and is parked in `..\v0.9.0 Notes\ideas.md`. Round one of the build was kicked off on 1 Dec 2026 (`design-v0.8.md`); fixes found from then on are logged here the same way. **Every tweak or fix out of QA goes in as an entry** (ruled 2 Dec 2026), unless it's judged a new feature when it's written up, which is said to the user and parked in `ideas.md`. **A quality-of-life improvement can come in at the round-one stop** (ruled 2 Dec 2026, in place of 1 Dec's *conveniences are parked*): round one is to end as a solid, functional build with good quality of life and low friction. The test for one: it smooths a way of working that's in the build already; it brings no new data, file change, check or behaviour of its own to be tested; and it's small. What fails that is still parked (the check on a supply's protective device was, the same day: a new judgement about the drawing).
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-37 entries, E1 to E37: 36 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+51 entries, E1 to E51: 50 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 on are out of QA on the round-one build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -21,6 +21,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **The round-one build has the three examples to work with** (ruled 1 Dec 2026): CP-01, DB-01 and CP-02 on the project list (E17), so round one isn't done without E17. The user's two more follow after round one and beyond (ruled 1 Dec 2026): they're drawn once drafting has little friction, as until it works well they aren't worth the drafting time.
 - **Round one runs straight through, with no stop inside it** (ruled 1 Dec 2026), and ends with a build that has the three examples in it, ready for testing. Its plan is `design-v0.8.md`.
 - **STOP after round one, for as long as it takes** (ruled 1 Dec 2026): the round-one build is used and QA'd, a lot, and what that finds is fixed, until basic drafting is very stable; it has a lot of friction now. Round two isn't expected to follow closely, and starts only on the user's word. Fixes found at the stop go in as entries, under the lock as before. Point 45 (DB-01 and CP-02 against their drawings) is judged there, as E17 puts them on the project list.
+- **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md`; testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
 - **Round two, 12 entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Its own stops stand: before and after E19, and in E6.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two.
 - **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
@@ -95,6 +96,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's field wires into X6, and Colour check.
 
+  *Its* passes none on *is changed by E43 (2 Dec 2026): a field wire still takes no colour, but the panel's colour is carried through it. Its colour set by hand is taken away by E47.*
+
 - [x] **E24. A plant's terminal can't be ticked onto a second view.** *Built: PR 197.* *Fix. DR-65, DR-75, CK-9. From point 99. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* if terminals are ticked and shown in one place, they should be prevented from being shown elsewhere: it could easily be done by mistake. A view's Properties list every terminal of the plant under *Terminals shown on this sheet*, each with a tick, and take no account of the plant's other views. The mistake is caught only afterwards, by a Check warning (CK-9). See `qa_pics\Screenshot 2026-12-01 terminals-window.png`.
@@ -164,6 +167,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** `recolourFromBars` and the fill when a leg is drawn (`ops.ts`), which read a block's or rail's conductor: an Incoming supply's arrow is one more thing to read, its conductor by the arrow's name. Build it with E16, which changes the same code.
 
   **To look at once built.** The recording's circuit drawn afresh: brown and blue with nothing set by hand.
+
+  *The leg on the arrow being coloured is taken away by E47 (2 Dec 2026); the arrow's colour reaches the panel through it by E43.*
 
 - [x] **E30. Align lines parts up by their terminals.** *Built: PR 196.* *Fix. WN-27. From point 109. Build 0.7.19. Ruled 1 Dec 2026.*
 
@@ -255,6 +260,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** The busbar's `draw` in `symbols.ts`, where the conductor's name and tag are made into the one text.
 
   **To look at once built.** The screenshot's two blocks; a rail; a block with *Name at both ends*; a local rail.
+
+  *Its order at the left-hand end is turned round by E39 (2 Dec 2026).*
 
 - [x] **E37. A label dragged with Ctrl stays where it's dropped.** *Built: PR 196.* *Bug. DR-16, DR-52. From point 115. Build 0.7.19. Raised 1 Dec 2026, decisive.*
 
@@ -406,6 +413,246 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **To look at once built.** CP-02's 0 V with *Ring* ticked, first with no number (one ring, two terminals) and then with *Most links in a run* at 30: the *To draw* row, the terminals placed, the strip, the wire check's two rings with their ferrules, Check's info line, and the table on a sheet.
 
   **Goes with** E19, E20.
+
+- [ ] **E38. The Wire sizes table: rows the user adds, in place of *Signals* and *Earth*.** *Tweak. AN-21. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the table lists every supply's conductor, then two more rows set in its Properties, *Signals* and *Earth*. Earth is redundant: it's only ever GnYe, and its size varies greatly by use. There may also be external signals or external voltages, which you put in violet. So two fixed rows don't cover every type of wire in a panel.
+
+  - **The supplies' rows stay as they are,** one a conductor, kept up to date by the table.
+  - **Under them, rows the user adds** in the table's Properties: add, delete and reorder. *Your ruling:* free rows give the flexibility that's needed.
+  - **A row is a name, a colour and a size.** The name is typed (*Signals*, *External voltages*).
+  - **There's no *Earth* row.** Anyone who wants one adds it.
+  - **A row is printed text and nothing more.** It sets no wire's colour or size, and nothing reads it. A wire type that wires are assigned to and take a colour from is *Wire colours by function* again (taken out in v0.6, E3) and isn't wanted.
+
+  *My calls, kept by you 2 Dec 2026:*
+  - The colour is picked from the list a wire's *Core colour* has, with *Stripe*, so the table prints the letters a wire's label does (`Vi`).
+  - A size can be left empty, and its cell prints nothing: for a type whose size varies.
+  - A new table starts with one row, *Signals*, as it has now, which can be deleted like any other.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). The rows are made in `wireSizeRows` (`annotations.ts`): the supplies' conductors, then two pushed by name, *Signals* and *Earth*, from four typed fields on the part (`signalsColour`, `signalsSize`, `earthColour`, `earthSize`; `symbols.ts`, `id: "wiresizes"`). Those four go, and the part holds a list of rows instead. **A part's fields are text, number, select or tick only:** there's no list among them yet, so how the rows are kept and edited in Properties is to be worked out in the build, in keeping with a list that's there already (the revision list's rows are the nearest). The colours are typed today and put through `colourText`; picking them is the call above, with the pair of pickers a wire and a conductor already share (`ColourSelect.svelte`). DB-01 (`src/bench/db01.ts`) and CP-02 (`cp02.ts`) each place the table with the old fields, and `v07step5.test.ts` tests them: all three change. *My call, not ruled:* the examples keep the rows they print today, as added rows (CP-02's *Signals* and *Earth*, DB-01's the same), so their sheets don't change and the added rows are exercised. The file changes: move `FORMAT_VERSION` on and rebuild the examples. AN-21 is rewritten.
+
+  **To look at once built.** A table on CP-02 with its supplies' rows, then *Signals* and an *External voltages* row in violet with no size; the rows reordered and one deleted; the same in print.
+
+- [ ] **E39. A block's or rail's name at its left end: the conductor's name in brackets, then the number.** *Tweak. DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Changes E36.*
+
+  **What's wrong.** As E36 built it, a rail's left end reads `9 (FCCT)`: the number, then the name, then the rail. The name's length decides where the number sits, so down a stack of rails the numbers don't line up (`3 (CCT)`, `9 (FCCT)`, `10 (PCCT)`, `11 (LT)`), and the name stands between the number and the rail it numbers.
+
+  - **At the left-hand end the name comes first and the number is next to the rail:** `(FCCT) 9`. *Your ruling:* the 9 is less ambiguous right next to the rail, and it reads as you'd say it: power rail for CCT, number 9.
+  - **The sizes don't change:** the number at 2.5 mm, the name in brackets at 1.8 mm.
+  - **A block reads the same way,** its tag before them as now: `W1-9 (L) 1`.
+  - **A local block or rail is unchanged,** as in E36.
+
+  - **The right-hand end stays as it is,** `9 (FCCT)` (my call, kept by you 2 Dec 2026: the number stays next to the rail). With *Name at both ends* the number is then next to the rail at both ends, and the two ends mirror each other.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). The busbar's `draw` in `symbols.ts`: `parts` is the number then the bracketed name, and `endTexts` lays them out left to right for either end. For the left end the order is turned round; the right end's is kept. The two texts are still dragged as one (`endNameRects`). The examples' rails all have *Name at both ends*, so every power sheet of CP-01, DB-01, CP-02 and BMS-01 changes at its left edge and nowhere else: compare print pictures before and after. DR-52 is rewritten.
+
+  **To look at once built.** A stack of four rails with names of different lengths: the numbers in a column against the rails' left ends. A block with a tag. A rail with *Name at both ends*. One end dragged.
+
+- [ ] **E40. A part's rating is dragged apart from its label.** *Tweak. DR-16, PT-13 and the other rated parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
+
+  **What's wrong.** A part's tag, label and rating move as one block (DR-16), though the rating is drawn on the part's other side. Raised on the transformer. *Your ruling:* the label and the rating are to be draggable separately, on every part for consistency: these are separate labels, and they need to be positioned separately.
+
+  - **A part's rating is a block of its own:** dragged by itself as a label is, freely, with `Ctrl` to snap (E42), and it stays where it's dropped (E37).
+  - **Dragging the label leaves the rating where it is,** and the other way round.
+  - **It's every part that prints a rating:** the isolator and breaker (an overload's *Setting* with them), the fuse, the transformer and the motor.
+
+  *My calls, kept by you 2 Dec 2026:*
+  - The tag stays with the label, as one block: two blocks on a part, not three.
+  - *Label back to its place* puts both back.
+  - A timer's function and maker's code stay in the label's block: they're drawn under the tag, on its side.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). Each of those parts' `draw` in `symbols.ts` pushes its rating as a `note` with `block: true`, which is what puts it in the one block with the tag and label; the block's place is the part's `labelAt` (`model.ts`), and it's picked up as `selectedLabelBlock` (`Canvas.svelte`). A rail's or block's two ends are the model for two places on one part (`namesAt`, v0.7 E13; `endNameRects`; the `endname` gesture). One piece of code for all four parts, not one each. The file gains the rating's place: move `FORMAT_VERSION` on and rebuild the examples. DR-16 and the parts' rows are rewritten.
+
+  **To look at once built.** CP-02 sh. 2's transformer: the rating dragged below the secondary and the label left beside the primary; each with `Ctrl`; saved, reopened and printed; *Label back to its place*. The same on a breaker, a fuse and a motor.
+
+- [ ] **E41. A part's label prints at 1.8 mm under its tag, both right-justified.** *Tweak. DR-16, PT-8 and the other parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
+
+  **What's wrong.** A part's label (a lamp's *PANEL LIVE*) prints at 2.5 mm, the size of its tag. *Your ruling:* it follows the convention set for a link end (E35): the tag at 2.5 mm, and below it the label at 1.8 mm. It's the rule the sizes already go by: a code is 2.5 mm, words can be 1.8 mm (v0.7, 30 Nov 2026). Raised on the lamp, and *ruled the same day for the other parts too,* to keep the one convention.
+
+  - **The tag stays at 2.5 mm; the label under it is 1.8 mm.**
+  - **Both stay right-justified** (your ruling): the convention is labels to the left of a part, so the tag and the label each end against the part, as they do now. It isn't a link end's centring.
+  - **It's every part that has its tag and label to its left:** contacts, push buttons, selectors, isolators and breakers, fuses, coils, lamps, the motor, the transformer and the rest drawn the same way, with the earth block and the cable screen.
+  - **They still move as one block** (DR-16).
+
+  - **The label is closed up under the tag** to suit its smaller size, and not left at the 2.5 mm line's place (my call, kept by you 2 Dec 2026).
+  - **Left as they are** (my call, kept by you 2 Dec 2026), as their labels aren't to the left under a tag: a socket outlet's (centred under it), a block's or rail's (along its middle), a plant or module view's text under its box, and Annotate's box. A terminal's is 1.8 mm already, and a link end's is E35's.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `tagAndLabel` in `symbols.ts` draws the tag at `TAG`, the cross-reference at `DETAIL` and the label at `TAG`, all anchored `end`, for the fifteen parts that call it: the label becomes `DETAIL` there, once. Three parts draw the same layout by themselves and change with it: the coil, the earth block (`connector-block`) and the cable screen. A label that wraps (its *Label width*) wraps at the smaller size, as E35's does. Nearly every sheet of the examples moves: compare print pictures before and after, and look for a label that now sits on something. The parts' rows in the specification are rewritten.
+
+  **To look at once built.** CP-01's lamps and a control sheet of contacts and coils, on the sheet and in print: a one-line label, a wrapped one, and one dragged. A row of lamps three units apart.
+
+- [ ] **E42. A label is dragged freely, and `Ctrl` snaps it.** *Tweak. DR-16, DR-52. Raised and ruled 2 Dec 2026, on the round-one build. Turns round how E37 and v0.7 E13 have it.*
+
+  **What's wrong.** A dragged label moves in half-unit steps, and holding `Ctrl` lets it go anywhere (DR-16). *Your remark:* I find myself basically always aligning a label manually, to reduce conflicts as much as possible. So the key is held nearly every time.
+
+  - **A label goes anywhere when it's dragged, with nothing held.** It stays exactly where it's dropped, on the sheet, in print and after saving, as E37 has it for a `Ctrl` drop today.
+  - **With `Ctrl` held it moves in half-unit steps,** as it does now without.
+  - **It's a part's label block and a rail's or block's end names,** which share the one rule today, and a part's rating once it's dragged by itself (E40).
+
+  - **A coil's contact table follows the same rule** (ruled 2 Dec 2026: it follows the rule other parts' labels have). Today it only moves in half-unit steps and `Ctrl` does nothing. That it's dragged only with its coil selected is E46.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `Canvas.svelte`, the pointer's move: for the `labelblock` and `endname` gestures `free` is `Ctrl` or `Meta` held, and it's turned round; the `table` gesture has its own half-unit line beside it, and the table's place is kept as the coil's `xrefDx` and `xrefDy`, which hold whatever they're given. E37's rounding in `updateElement` already keeps a free place as it's dropped. The hints that name the key (Properties, the status line, wherever one says *hold Ctrl*) are reworded. A wire's label slides along its wire and isn't part of this. DR-16 and DR-52 are rewritten.
+
+  **To look at once built.** A lamp's label, a rail's name and a coil's contact table, each dragged with nothing held into a tight space, then with `Ctrl`; saved, reopened and printed.
+
+- [ ] **E43. A panel wire's colour is carried through a field wire.** *Fix. DR-27. From `qa.md` remark 3. The round-one build. Ruled 2 Dec 2026. Changes E16.*
+
+  **What's wrong.** 24 V goes out of the panel to a field contact and comes back switched, and the wire coming back has no colour: on the round-one build 3-46 goes out red to a plant's terminal 1, and 3-47, back from its terminal 2 to a coil's A1, is uncoloured. *Your remark:* it's not really a signal, it's a switched 24 V, so it should still be red. It's the rule colour already goes by in the panel: through a switch it's the same potential, the colour in is the colour out (DR-27, v0.6).
+
+  It's E16's doing and not the plant's. Colour already crosses the pins of a plant's point that switches, as it crosses a contact. But E16 has a field wire neither filled nor walked through, so the colour never reaches the plant, nor the wire back. The build flagged it to judge (`design-v0.8.md` §6, step 4): the alarm returns on CP-02's sheets 2 to 13, 20, 26, 27 and 29, CP-01's sheets 10, 13, 15 to 20 and 25 to 29, and two on BMS-01.
+
+  - **A field wire still takes no colour.** Its cores are the cable's, and it prints none and shows none in Colour check, as E16 has it.
+  - **The panel's colour is carried through it.** A panel wire reached through a field wire, across a point that switches and back through a field wire, takes the colour that went out.
+  - **Only where colour would cross in the panel.** A point that doesn't switch ends it, as a load does: a wire back from a plant's signal output takes nothing.
+
+  *My calls, kept by you 2 Dec 2026:*
+  - When a panel wire's colour is changed and *All of them* is asked (DR-28), the wires beyond the field loop are among them; the field wire never is.
+  - A wire back that's reached by two different colours is left as it is, as anywhere else. *Your words:* don't try to solve a race condition here.
+  - ~~A colour set by hand on a field wire is still not passed on.~~ A field wire can't be given a colour at all (E47).
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `legcolours.ts`, where the graph is made: a field leg is skipped outright (`if (isFieldWire(page, s) && …) continue`), so its two ends are never joined. It's to join its ends without being a leg that's filled or that gives a colour. E29's leg on an Incoming supply's arrow becomes a field leg like any other (E47, built with this). E16's tests of a field wire taking and showing no colour still hold; the one that has nothing beyond it coloured turns round. The examples are rebuilt and their returns take their colours again: compare print pictures before and after, and nothing else should move. DR-27 is rewritten.
+
+  **To look at once built.** The remark's circuit: 3-47 red, the dashed wires uncoloured in Colour check. CP-02's alarm returns. A wire back from a plant's analogue output: no colour. The out wire recoloured with *All of them*.
+
+- [ ] **E44. A lamp's test terminal is on its right.** *Tweak. PT-8. Raised and ruled 2 Dec 2026, on the round-one build.*
+
+  **What's wrong.** A lamp's test terminal (LT) is drawn to the left of the lamp. *Your remark:* it conflicts with the default places of contact labels and the like, as nearly all text defaults to the left.
+
+  - **LT is to the right of the lamp,** entering the bulb from that side.
+  - **The lamp's tag and label start where a lamp without LT has them:** they're no longer pushed out to clear it.
+
+  - **As in your sketch,** `qa_pics\Sketch 2026-12-02 lamp-test-right.png` (crude, and its *LT* is mirrored: read it for where things sit, not its lettering): LT's line comes down beside +V's and turns into the bulb's upper right; +V's name sits between the two lines; LT's name is on the right of its own; the colour and −V are where they are now.
+
+  - **LT is where it is now, turned over left to right** (my call, kept by you 2 Dec 2026: consistent, as if LT were flipped): the same 2 units from +V, the same shape. +V's name is moved only if it doesn't clear LT's line there.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). The lamp's `draw` in `symbols.ts`: with `testPin`, a line from `[-2, -3]` into the bulb's upper left, the name `LT` at its left, the terminal at `[-2, -3]`, the body widened to the left and `tagAndLabel` moved from −1.8 to −2.4. All of that is mirrored, and `tagAndLabel` stays at −1.8. On the right are +V's name (from 0.45) and the colour (`LAMP_COLOUR_X`, 1.5, v0.8 E26). CP-02's lamps are made by one helper (`lamp`, `cp02.ts`), each with LT and a wire to the LT rail tapped two units to its left (`tap(R.lt, x - 2)`): that tap moves two units to its right, on every lamp, so every sheet of CP-02 with a lamp changes there, and its test changes. PT-8 is rewritten.
+
+  **To look at once built.** A row of lamps with LT, three units apart, under a row of contacts: the labels on the left clear, LT's wires on the right, and LT's name clear of the next lamp; on the sheet and in print. CP-02's lamps beside their relays.
+
+- [ ] **E45. Current on a supply's own return runs back into the supply, not into its rail.** *Fix. SM-5. From `qa.md` remark 1. The round-one build. Raised and ruled 2 Dec 2026. Follows E28.*
+
+  **What's wrong.** *Your remark:* on CP-02 sh. 2 the return current out of the lamp is now correct, along with the return into the transformer's primary. On the secondary side the return current is feeding into the power rail, not back into the transformer.
+
+  From the source, **run and confirmed 2 Dec 2026** on the round-one build (`flowOnPage`, `flow.ts`): on each conductor the dashes are counted from the places current comes in, or on a return from the places it leaves (E28). A block or rail on a supply's return is always counted as a place current leaves, *standing in for the supply*. That's right on a sheet the supply isn't on. On the sheet it is on, its own terminal is a place current leaves too, so the wire from the transformer's S2 to the 0 V rail has a leaving place at both ends. The two ends count the same, and the wire falls back on the way it was drawn. CP-02's script draws that wire from the transformer to the rail, which is the remark. The live side is the same shape: a wire from S1 straight onto a rail runs the way it was drawn.
+
+  - **Returning current goes to the source first, then to a rail** (your ruling, 2 Dec 2026). On a sheet where the supply's own terminal is on the conductor, that terminal is where current leaves, and a block or rail on it is a piece of the wire like any other.
+  - **A block or rail stands in for the supply only on a sheet the supply's terminal isn't on.**
+
+  *My call, not ruled:* the live side goes by the same order turned round: current comes out of the source first, and out of a rail only on a sheet the source isn't on. (Tested with the return, below: the one change does both.)
+
+  **Checked by running it** (2 Dec 2026, a copy of the repo at PR 204; nothing pushed):
+  - *The fault, as built:* a transformer on rails with two lamps, its S1 and S2 wires drawn each way round, with and without an Incoming supply drawn: eight cases, and the build has the dashes right in two of them.
+  - *The change:* `e45-source-first.patch` in this folder, fourteen lines added to `flow.ts` and one changed, and the eight cases as a test. With it all eight are right.
+  - *Nothing else moves:* the whole suite passes with it (756 tests, the type check clean). Over every sheet of CP-01, DB-01, CP-02 and BMS-01 at rest, 211 wires carry current and two change direction: CP-02 sh. 2, TX1's S2 to the 0 V rail, and CP-02 sh. 14, TX2's S2 to its rail, the same fault on the network transformer.
+  - *Not checked:* the sheets with switches thrown, beyond what the suite does; and it hasn't been looked at in the browser.
+
+  **For whoever builds it.** Apply `e45-source-first.patch`, or build the same: in `flowOnPage`, `bar` gives every block or rail on the conductor the role `in` (the phase) or `out` (a return), and `role` prefers it to what the part itself carries. Where a part whose own edge is the supply's (`virtual`) has an end on the conductor on this sheet, the bar takes the opposite of that part's role instead: current out of the source goes on along the bar, and current back along the bar goes into the source. The first try, giving the bar no role there, left one case wrong: with no Incoming supply drawn, the rails stand in as a supply themselves and the bar's own count is level. The Incoming supply's side was right in the remark and is unchanged.
+
+  **To look at once built.** CP-02 sh. 2 with the lamp on: the 0 V from the rail into S2, and the 24 V out of S1 into its rail. The same with the two wires redrawn from the rail to the transformer. A sheet with only the rails on it: unchanged.
+
+- [ ] **E46. A coil's contact table is dragged only once its coil is selected.** *Fix. DR-35. From `qa.md` remark 2. The round-one build. Ruled 2 Dec 2026.*
+
+  **What's wrong.** *Your remark:* the contact table is movable without first selecting the coil. Is this consistent? It isn't. A part's label block, a rail's or block's end name and a plant view's mark are each dragged only once their part is selected. The contact table is dragged with nothing selected, and dragging it doesn't select the coil.
+
+  - **The contact table follows the rule other parts' labels have** (your ruling): it's dragged once its coil is selected, and not before.
+  - **It's dragged freely, and `Ctrl` snaps it,** as a label is (E42).
+
+  *My calls, kept by you 2 Dec 2026:*
+  - A click on a row still goes to that contact with nothing selected, as now: it's a click and not a drag.
+  - A click on the table that isn't on a row selects its coil, so the next drag moves it.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `Canvas.svelte`, the pointer going down with the Select tool: `hitTable` is tried for any coil, selected or not, and starts the `table` gesture; `selectedLabelBlock` and `selectedEndNames` are the model, each looking only at the selection. The move cursor over a table (`Resize cursors over section edges, a move cursor over labels and contact tables`) shows only when its coil is selected. The hint in Properties (*Drag the contact table on the drawing to move it*) is still true. DR-35 is rewritten.
+
+  **To look at once built.** A coil with a table: dragged with nothing selected, nothing moves; the coil selected, it moves; a row clicked with nothing selected, it goes to the contact.
+
+- [ ] **E47. A field wire can't be given a colour.** *Tweak. DR-23, DR-27, DR-92. Raised and ruled 2 Dec 2026, with E43. Changes E16.*
+
+  **What's wrong.** E16 left a field wire one way to have a colour: set by hand in its Properties, *for the odd case that needs it*. *Your ruling:* colour selection is disabled for a field wire. We don't want to incentivise being able to decide a colour for a field wire: it's outside the scope of the panel.
+
+  - **A field wire's *Core colour* and *Stripe* can't be set.** It has no colour, by hand or otherwise.
+  - **The panel's colour still passes through it** (E43), and it still prints none and shows none in Colour check (E16).
+
+  - **The two fields are shown greyed on a field wire, with a line saying why,** and not hidden; *Show colour* is greyed with them (my call, kept by you 2 Dec 2026).
+  - **A wire that has a colour and becomes a field wire loses it** (its *Kind* set, or an end moved outside the boundary), and a file with a coloured field wire is read with that colour dropped (my call, kept by you 2 Dec 2026).
+  - *Narrowed at the cross-check, 2 Dec 2026, and not ruled:* a wire is a field wire by its *Kind* or just by where its ends are (`isFieldWire`), so a part dragged below the boundary and back, or the boundary moved, would strip every colour set by hand on the way. So: **the colour is taken off when *Kind* is set to *Field wire* by hand, and when a file is read. A wire that's a field wire only by where it's drawn has its colour left alone and simply not used** (not printed, not shown, not passed on, its fields greyed), and has it again if it comes back into the panel.
+  - **The incoming supply's cable is a field wire like any other** (your ruling, confirmed 2 Dec 2026: it will basically always be a field wire, as it goes into an isolator). So it has no colour either, and **E29's one exception goes:** the leg on an Incoming supply's arrow is no longer coloured. The arrow still gives its conductor's colour, and with E43 that's carried through the dashed leg and the isolator to the panel wires beyond, brown and blue above the isolator, as on your drawing.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). The pair of pickers is `ColourSelect.svelte`, used in a wire's Properties (`Props.svelte`); what's a field wire is `isFieldWire` (v0.7 E11's test, the one `legcolours.ts` uses). The change that sets a leg's colour refuses it on a field leg, so a script or a paste can't set one either, and the refusal puts the field back (E32). `validate.ts` drops a field leg's colour as it reads. In `legcolours.ts` the test that keeps a leg on a supply's arrow in the graph as a coloured leg (`onSupply`, v0.8 E29) goes with E43's change: that leg joins its ends and takes nothing, like any field leg, and the arrow's `given` colour stays. DR-23, DR-27, DR-92 and PT-21 are rewritten.
+
+  **To look at once built.** A field wire's Properties: the colour greyed. A coloured panel wire dragged across the boundary: its colour gone. An Incoming supply into an isolator: the dashed legs uncoloured, brown and blue above the isolator with nothing set by hand.
+
+  **Goes with** E43.
+
+- [ ] **E48. Check doesn't list an earth block's unused terminals.** *Fix. CK-6, PT-11. Raised and ruled 2 Dec 2026, on the round-one build.*
+
+  **What's wrong.** An earth block with one wire on it gets *Sheet 2: X2-4 terminal 1, 2, 3, 4, 5, 6, 7, E1 not connected*. *Your remark:* redundant warnings for an earth block; there's no need to mark this as a warning. A block is bought by its ways and filled as earths are landed: spare ways are normal, and so is an end point with nothing drawn off it.
+
+  - **An earth block's terminals and end points with nothing on them aren't reported.**
+
+  - **An earth block with nothing on it at all is still reported** (*X2-4 isn't connected*), as any part is (my call, kept by you 2 Dec 2026: it's a normal check).
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `checks.ts`, CK-6: a part with some terminals wired and some not gets *terminal … not connected*, with a changeover contact and a terminal already left out (*a terminal wired on one side only is normal*). The earth block (`connector-block`) joins them. The *isn't connected* finding above it is untouched. CK-6 is rewritten.
+
+  **To look at once built.** The remark's block, one wire on terminal 8 and an earth drawn off one end: no finding. The same block with nothing on it: *isn't connected*.
+
+- [ ] **E49. Spares are one info line in Check, and info can be hidden.** *Fix. CK-21, CK-22 and Check's window. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026.*
+
+  **What's wrong.** Check gives *Input A16-7:IO15 (17-7) isn't wired to anything* as a warning. *Your remark:* an unwired channel that's not allocated in Design isn't an issue. You can freely have spares, for future expansion or just from needing, say, 10 of 16 IO.
+
+  *Your note, the same day, and a rule for Check from here on:* an abundance of unnecessary warnings stops users resolving the warnings (alert fatigue). When every minor detail is flagged, the ones that matter are lost in the noise.
+
+  From the source: a point with none of its pins wired is a warning if it's an input (CK-21) and info, *(spare)*, if it's an output (CK-22), one line each, and a controller's module is put through the same rule as plant. So a spare channel is a warning or not by which way it faces. A channel that *is* allocated and isn't wired is reported already, from the point's side: *an allocated point isn't wired straight to its channel* (CK-32).
+
+  - **A module's channel with nothing on it is a spare, never a warning,** input or output.
+  - **All the modules' spare channels are grouped into one info line,** which says how many (*Spare: 12 controller channels*), and only those: plant isn't in it. *Your ruling:* that's all we care about seeing in Check, how many spares; Check is a good place to look for it.
+  - **Check's window gets a tick box that hides info,** so a user can work on errors and warnings only and still clear the list.
+  - **An allocated channel that isn't wired is CK-32's,** as now.
+  - **Field plant's unwired input is still a warning** (my call, kept by you 2 Dec 2026: unwired plant usually speaks to something missing).
+  - **Field plant's unwired output stays as it is: an info line each, marked *(spare)*** (CK-22; my call, kept by you 2 Dec 2026). An output is an offer and plenty go unused (a fault contact, a running signal nobody takes); a warning for each could only be cleared by wiring it or taking the point off the plant.
+
+  - **The tick box is *Hide info*,** beside the row of counts, and it's remembered as a setting, as settings are and windows aren't. Ticked, *All* is the errors and warnings and *Info* still shows its number (my call, kept by you 2 Dec 2026).
+  - **A list with only info left, and info hidden, says *No errors or warnings*** (my call, kept by you 2 Dec 2026).
+
+  - **The one line has no *Show*** (your ruling, 2 Dec 2026: spares here are intended, so there's nothing to go and put right).
+
+  *My call, not ruled:* the row of counts is otherwise as it is: one kind at a time, starting on *All*.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `checks.ts`, the loop over `project.plant` and each item's points, where *isn't wired to anything* is pushed: `item.module` says it's a module. A module's unwired points are counted there and pushed as one finding after the loop, with no ids, so it has no *Show*; plant's two findings are left as they are. A module that isn't drawn is CK-28's, said once: its channels aren't counted as spares, as they aren't reported today. `ChecksDialog.svelte`: `kind` is the filter, one of all, error, warning, info, and `findings` is derived from it; the tick box is a second condition on that. A test that an allocated point on an unwired channel still gets CK-32. The examples' benchmarks list what Check finds on each: their lists change. CK-21, CK-22 and the head of the Check section are rewritten.
+
+  **To look at once built.** CP-02's Check: one *Spare* line, and no warning for a channel. A plant's unused fault contact: its info line, as now. *Hide info* ticked: errors and warnings only; closed and opened again, still ticked. A point allocated to a channel with no wire on it: CK-32, once.
+
+- [ ] **E50. *Go to plant*, from a plant view's Properties.** *Missing. DR-65 onwards. From point 101, parked for v0.9 on 1 Dec 2026 and taken into v0.8 on 2 Dec 2026 as a quality-of-life improvement.*
+
+  **What's wrong.** A plant view's Properties says *The plant itself is edited in Design*, and leaves you to go there and find it. *Your remark* (point 101): a button that takes you straight to the plant's entry in Design, for quick updates.
+
+  - **A plant view's Properties has *Go to plant*:** it opens Design on the Plant view with that plant picked, as Check's *Show* does for a Design finding.
+  - **The Terminals window, opened in Design, stays open when the workbench changes** (point 101: it wasn't intended, and it's to be kept).
+
+  - **A module view has the same button,** to its module in Design's Controller view: plant and modules share what covers both (my call, kept by you 2 Dec 2026).
+  - It replaces the hint's first half (*The plant itself is edited in Design*); *its terminals under Terminals…* stays (my call, kept by you 2 Dec 2026).
+
+  **For whoever builds it.** Read at the round-one build (PR 204). The jump is there already: `ChecksDialog.svelte` sets `editor.mode = "design"`, `editor.designView = "plant"` and `editor.designPick` to the plant. For a module it's `editor.designView = "controller"` with the pick's `controller` and `slot`. `Props.svelte`, the plant view's part, beside the hint. Nothing in the file changes. The Terminals window staying open is as built: a test that keeps it so. DR-65's group of statements gains one.
+
+  **To look at once built.** A plant view picked on CP-02: *Go to plant*, and Design opens on its row. The same from a module view. Terminals… opened in Design, then back to Draft: still open.
+
+- [ ] **E51. Terminals and channels on another view: one line a view, with one *Go to*.** *Tweak. DR-65, DR-75. From `qa.md`, 2 Dec 2026. The round-one build. Ruled 2 Dec 2026. Follows E24.*
+
+  **What's wrong.** As E24 built it, a channel shown on another of a module's views is greyed in *Channels shown on this sheet*, with where it is and a *Go to* of its own. *Your remark:* it shows a button for each IO point: IO1 to IO8, each *on 16-7*, eight buttons to the one view.
+
+  - **A terminal or channel shown on another view comes out of the tick list.** The list holds only what can be ticked here.
+  - **Above the list, one line for each other view,** with what's on it and one *Go to*: *On 16-7: IO1–IO8*.
+  - **A plant view's terminals and a module view's channels alike,** by the one piece of code (E24).
+  - Those lines are also the list of the plant's or module's other views, each with its jump, so a view needs no other *Also on* line.
+
+  *My calls, kept by you 2 Dec 2026:*
+  - A run of terminals or channels that follow one another in the list is written as a range (*IO1–IO8*); the rest are written out with commas.
+  - The lines are in drawing order, as the places after a view's tag are (DR-91).
+  - A view with nothing of the plant's on it yet isn't listed: there's nothing to say is there. It's still printed after the tag.
+  - E24's refusal (*Terminal 3 is shown on 1-16: untick it there first*) stays in the change itself, for a paste or a script; nothing in Properties can raise it any more.
+
+  **For whoever builds it.** Read at the round-one build (PR 204). `Props.svelte`, the two lists (*Channels shown on this sheet* and *Terminals shown on this sheet*): each row works out `away` from `shownElsewhere` (`modules.ts`), a map from a terminal to the view it's on, and draws the row greyed with its button. Group that map by view once, draw the lines from it, and leave those rows out of the list. Nothing in the file changes. DR-65 and DR-75 are rewritten.
+
+  **To look at once built.** The remark's module view: one line, *On 16-7: IO1–IO8*, one button, and the list starting at IO11. A plant on three views: two lines on each. *Go to*, there and back.
 
 ## Layout
 
