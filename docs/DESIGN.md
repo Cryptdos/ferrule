@@ -473,6 +473,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x2, step 3a (2026-12-02) | E60: a module's channel is ticked by its own pins (`ownPins`, `channelShown`, `tickChannel` in `modules.ts`): a shared common is kept while any channel using it is; E51's lines and a continuation's range read channels the same way. E61: `placePlantView` shows every terminal on a plant's first view and none on a further one unless named; `duplicateElements` clears a view copy's ticks |
 | v0.8.x2, step 3b (2026-12-02) | E59: a view's *Groups* in Properties is one table (*Group*, *Side*), a small select in each row; nothing in the file changes |
 | v0.8.x2, step 4a (2026-12-02) | E63: `tableRelease` has no *select* outcome: a click on a contact table off its rows does nothing. E64: the selected coil's table is boxed as a label block (`tableBlock` in `Canvas.svelte`), moving with the drag; it takes the place of the band drawn while dragging |
+| v0.8.x2, step 4b (2026-12-02) | E67: a cable screen's *Dashed* defaults to ticked; its cable text is `block: true`, so it's in the label block. Every screen on the examples sets *Dashed* itself, so nothing printed moves |
 
 ## 16. Open questions
 

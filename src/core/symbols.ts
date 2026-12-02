@@ -1893,7 +1893,8 @@ const SYMBOLS: SymbolDef[] = [
     palette: true,
     params: [
       { key: "span", label: "Width across the cores (units)", type: "number", min: 1, max: 60, default: 3 },
-      { key: "dashed", label: "Dashed", type: "bool", default: false },
+      // Dashed when placed (v0.8 E67); unticked, it's drawn solid.
+      { key: "dashed", label: "Dashed", type: "bool", default: true },
       // The cable its cores are in (v0.6 E48): printed beside it, and Schedules lists it with them.
       { key: "cable", label: "Cable", type: "text", default: "", placeholder: "e.g. 2-pair screened" },
     ],
@@ -1921,15 +1922,15 @@ const SYMBOLS: SymbolDef[] = [
         ...corner(x0 + r, y0 + r, 180),
       ];
       outline.push(outline[0]!);
-      const prims: Prim[] = [{ t: "line", pts: outline, ...(bool(el, "dashed", false) ? { dash: true } : {}) }];
+      const prims: Prim[] = [{ t: "line", pts: outline, ...(bool(el, "dashed", true) ? { dash: true } : {}) }];
       const terminals: TerminalDef[] = [
         { name: "E", at: [x1, 0], dir: "right" },
         { name: "E2", at: [x0, 0], dir: "left" },
       ];
-      // Its label at 1.8 mm (v0.8 E41), the cable under it.
+      // Its label at 1.8 mm (v0.8 E41), the cable under it, in its label block: dragged with it (v0.8 E67).
       if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", DETAIL, "end", "label"));
       const cable = str(el, "cable", "");
-      if (cable) prims.push(text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"));
+      if (cable) prims.push({ ...text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"), block: true } as Prim);
       // No body: the wires pass through the screen.
       return { prims, terminals, body: { x: cx, y: 0, w: 0, h: 0 } };
     },
