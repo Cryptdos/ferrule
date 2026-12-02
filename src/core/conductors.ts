@@ -13,7 +13,8 @@
  * number of each conductor that still exists (matched by the terminals it
  * shares with its old self), so numbers don't jump about while drawing.
  */
-import { type Conductor, type Distribution, type Project, type TerminalRef, newId, sizeText } from "./model";
+import { type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
+import { fieldEnd } from "./wires";
 import { isBar, requireSymbol } from "./symbols";
 
 const key = (r: TerminalRef) => `${r[0]}\u0000${r[1]}`;
@@ -66,7 +67,12 @@ export function refreshConductors(project: Project): void {
     for (const seg of page.segments) {
       const a = key(seg.from);
       const b = key(seg.to);
-      uf.union(a, b);
+      // A field link straight between two parts in the panel doesn't carry a number across (v0.8 E66):
+      // it's its first end's, and joins the two only electrically (netJoins).
+      if (isFieldLink(page, seg, byId)) {
+        uf.add(a);
+        uf.add(b);
+      } else uf.union(a, b);
       segKey.set(seg.id, a);
       for (const r of [seg.from, seg.to]) {
         if (!wired.has(r[0])) wired.set(r[0], new Set());
@@ -138,6 +144,23 @@ export function refreshConductors(project: Project): void {
 }
 
 /**
+ * A field wire with no field part on it, straight between two parts in the panel
+ * (v0.8 E66): two boundary terminals' field sides linked below the boundary.
+ * Each side keeps its own number; Simulate and the supply checks still see it
+ * through `netJoins`. Through plant, nothing changes: a plant's terminals are a
+ * part of their own, so wires out to it and back are already two conductors.
+ */
+export function isFieldLink(page: Page, seg: Segment, byId?: ReadonlyMap<string, Element>): boolean {
+  const el = (id: string) => (byId ? byId.get(id) : page.elements.find((e) => e.id === id));
+  const a = el(seg.from[0]);
+  const b = el(seg.to[0]);
+  const inPanel = (x: Element | undefined) => !!x && x.zone !== "external" && x.symbol !== "supply" && x.symbol !== "link";
+  if (!inPanel(a) || !inPanel(b)) return false;
+  // Both ends in the panel: field only if set so, or an end on a boundary terminal's field side (E65).
+  return seg.field !== undefined ? seg.field : fieldEnd(a, seg.from[1]) || fieldEnd(b, seg.to[1]);
+}
+
+/**
  * The supply a wire is on (v0.5 A23): a block or rail it lands on is
  * assigned one with a tag. Every wire on it carries that number.
  */
@@ -196,5 +219,10 @@ export function netJoins(project: Project): { a: TerminalRef; b: TerminalRef; el
   }
   // Only blocks and rails join a distribution: an incoming supply or a plant's supply out
   // is wired to its block like anything else (v0.5 A57).
+  // A field link between panel parts joins them electrically, its numbers apart (v0.8 E66).
+  for (const page of project.pages) {
+    const byId = new Map(page.elements.map((e) => [e.id, e]));
+    for (const seg of page.segments) if (isFieldLink(page, seg, byId)) out.push({ a: seg.from, b: seg.to, el: seg.id });
+  }
   return out;
 }

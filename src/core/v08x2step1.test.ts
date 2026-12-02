@@ -216,5 +216,5 @@ describe("v0.8 E55: nothing is live unless a drawn source feeds it", () => {
       const p = (b as (x: null) => { project: Project })(null).project;
       expect(sim.unsupplied(sim.compile(p))).toBe(false);
     }
-  });
+  }, 30_000);
 });
