@@ -16,11 +16,13 @@
  * legs on it but doesn't join them to each other, and so does an Incoming
  * supply's arrow, its conductor's colour (v0.8 E29).
  *
- * Wire colours stop at the panel (v0.8 E16): a field wire (set as field by
- * hand, or with an end outside the panel boundary) is neither filled nor
- * walked through, so it takes no colour and passes none on, even one set on
- * it by hand. The one exception is a leg on an Incoming supply's arrow: the
- * incoming cable takes its conductor's colour, so what's beyond it can.
+ * A field wire (set as field by hand, or with an end outside the panel
+ * boundary) takes no colour (v0.8 E16, E47), but the panel's colour is
+ * carried through it (v0.8 E43): it joins its two ends, as a tee does, and is
+ * never a leg that's filled or that gives a colour, so a panel wire out to a
+ * field contact and the one back from it are one colour. The leg on an
+ * Incoming supply's arrow is a field leg like any other; the arrow still
+ * gives its conductor's colour, carried through it to the panel beyond.
  */
 import type { Project, Segment } from "./model";
 import { isBar, poleMates, requireSymbol } from "./symbols";
@@ -42,6 +44,8 @@ interface ColourGraph {
   given: Map<string, string>;
   /** The block or rail an end group is on. */
   barAt: Map<string, string>;
+  /** A field leg's two ends (v0.8 E43): it joins them, and isn't a leg itself. */
+  fieldEnds: Map<string, [string, string]>;
 }
 
 /** The project's legs and what joins them. */
@@ -71,14 +75,16 @@ function colourGraph(project: Project): ColourGraph {
   const given = new Map<string, string>();
   const barOf = new Map<string, string>();
   const legs = new Map<string, Segment>();
+  const field: Segment[] = [];
   for (const page of project.pages) {
     const byId = new Map(page.elements.map((e) => [e.id, e]));
     const wired = new Map<string, Set<string>>();
-    const onSupply = (id: string) => byId.get(id)?.symbol === "supply";
     for (const s of page.segments) {
-      // A field wire is left out (v0.8 E16), but for the leg on an Incoming supply's arrow (v0.8 E29).
-      if (isFieldWire(page, s) && !onSupply(s.from[0]) && !onSupply(s.to[0])) continue;
-      legs.set(s.id, s);
+      // A field wire joins its ends and is no leg of its own (v0.8 E43, E47).
+      if (isFieldWire(page, s)) {
+        union(key(s.from[0], s.from[1]), key(s.to[0], s.to[1]));
+        field.push(s);
+      } else legs.set(s.id, s);
       for (const [el, t] of [s.from, s.to]) {
         add(key(el, t));
         if (!wired.has(el)) wired.set(el, new Set());
@@ -128,7 +134,8 @@ function colourGraph(project: Project): ColourGraph {
   }
   for (const [k, c] of given) givenAt.set(find(k), c);
   for (const [k, b] of barOf) barAt.set(find(k), b);
-  return { legs, ends, legsAt, given: givenAt, barAt };
+  const fieldEnds = new Map<string, [string, string]>(field.map((s) => [s.id, [find(key(s.from[0], s.from[1])), find(key(s.to[0], s.to[1]))]]));
+  return { legs, ends, legsAt, given: givenAt, barAt, fieldEnds };
 }
 
 /** Where a fill or a search starts: legs, and blocks or rails. */
@@ -139,7 +146,8 @@ export interface ColourSeed {
 
 function seedGroups(g: ColourGraph, seed: ColourSeed): string[] {
   const out: string[] = [];
-  for (const id of seed.legs ?? []) out.push(...(g.ends.get(id) ?? []));
+  // A field leg just drawn starts a fill from its ends (v0.8 E43): it fills nothing itself.
+  for (const id of seed.legs ?? []) out.push(...(g.ends.get(id) ?? g.fieldEnds.get(id) ?? []));
   const bars = new Set(seed.bars ?? []);
   if (bars.size) for (const [grp, b] of g.barAt) if (bars.has(b)) out.push(grp);
   return out;

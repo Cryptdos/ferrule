@@ -43,7 +43,7 @@ describe("v0.8 E29: wires take their colours from an Incoming supply", () => {
     expect(leg.colour).toBe("Bn");
   });
 
-  test("the leg on the arrow is coloured even below the panel boundary: the one exception to E16", () => {
+  test("below the panel boundary, the leg on the arrow is a field leg like any other (v0.8 E47): uncoloured, the colour carried through it (E43)", () => {
     const { p, pg, sup, lamp } = incoming();
     // The supply comes in from below the panel boundary: the incoming cable is a field leg.
     sup.pos = [20, 70];
@@ -53,7 +53,7 @@ describe("v0.8 E29: wires take their colours from an Incoming supply", () => {
     connect(p, pg, [term.id, "2"], [lamp.id, "+V"]);
     const segs = p.pages[0]!.segments;
     expect(segs.map((x) => isFieldWire(p.pages[0]!, x))).toEqual([true, false]);
-    expect(segs.map((x) => x.colour)).toEqual(["Bn", "Bn"]);
+    expect(segs.map((x) => x.colour)).toEqual([undefined, "Bn"]);
   });
 });
 
@@ -76,7 +76,7 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
     expect(field.colour).toBeUndefined();
   });
 
-  test("a colour set by hand on a field wire is kept, and not passed on", () => {
+  test("a field wire can't be given a colour by hand (v0.8 E47)", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     setBoundary(p, pg, 50);
@@ -86,8 +86,8 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
     const k = addElement(p, pg, "coil", [40, 30]);
     connect(p, pg, [x.id, "2"], [v.id, "1"]);
     const field = p.pages[0]!.segments[0]!;
-    setWireColour(p, pg, [field.id], "Gy");
-    expect(field.colour).toBe("Gy");
+    expect(() => setWireColour(p, pg, [field.id], "Gy")).toThrow(/field wire takes no colour/);
+    expect(field.colour).toBeUndefined();
     connect(p, pg, [k.id, "A2"], [x.id, "1"]);
     const panel = p.pages[0]!.segments.find((s) => s.id !== field.id)!;
     expect(panel.colour).toBeUndefined();

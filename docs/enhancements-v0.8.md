@@ -495,7 +495,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A lamp's label, a rail's name and a coil's contact table, each dragged with nothing held into a tight space, then with `Ctrl`; saved, reopened and printed.
 
-- [ ] **E43. A panel wire's colour is carried through a field wire.** *Fix. DR-27. From `qa.md` remark 3. The round-one build. Ruled 2 Dec 2026. Changes E16.*
+- [x] **E43. A panel wire's colour is carried through a field wire.** *Built: PR 210.* *Fix. DR-27. From `qa.md` remark 3. The round-one build. Ruled 2 Dec 2026. Changes E16.*
 
   **What's wrong.** 24 V goes out of the panel to a field contact and comes back switched, and the wire coming back has no colour: on the round-one build 3-46 goes out red to a plant's terminal 1, and 3-47, back from its terminal 2 to a coil's A1, is uncoloured. *Your remark:* it's not really a signal, it's a switched 24 V, so it should still be red. It's the rule colour already goes by in the panel: through a switch it's the same potential, the colour in is the colour out (DR-27, v0.6).
 
@@ -565,7 +565,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A coil with a table: dragged with nothing selected, nothing moves; the coil selected, it moves; a row clicked with nothing selected, it goes to the contact.
 
-- [ ] **E47. A field wire can't be given a colour.** *Tweak. DR-23, DR-27, DR-92. Raised and ruled 2 Dec 2026, with E43. Changes E16.*
+- [x] **E47. A field wire can't be given a colour.** *Built: PR 210.* *Tweak. DR-23, DR-27, DR-92. Raised and ruled 2 Dec 2026, with E43. Changes E16.*
 
   **What's wrong.** E16 left a field wire one way to have a colour: set by hand in its Properties, *for the odd case that needs it*. *Your ruling:* colour selection is disabled for a field wire. We don't want to incentivise being able to decide a colour for a field wire: it's outside the scope of the panel.
 

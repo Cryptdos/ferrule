@@ -52,7 +52,7 @@ describe("v0.7 step 1", () => {
     expect(parseProject(JSON.parse(JSON.stringify(p))).plant[0]!.mark).toBe("usage-meter");
   });
 
-  test("E11: a field wire prints no colour unless Show colour is ticked; a panel wire prints it", () => {
+  test("E11, as v0.8 E47 has it: a field wire prints no colour, Show colour or not; a panel wire prints it", () => {
     const { p, pg } = project();
     setBoundary(p, pg, 60);
     const a = addElement(p, pg, "terminal", [20, 40]);
@@ -62,14 +62,17 @@ describe("v0.7 step 1", () => {
     const panel = connect(p, pg, [a.id, "2"], [b.id, "1"]);
     const out = connect(p, pg, [c.id, "2"], [field.id, "1"]);
     panel.colour = "Bn";
+    // Left on a wire that's a field wire by where it's drawn (v0.8 E47): kept, and not used.
     out.colour = "Bn";
     const page = p.pages[0]!;
     expect(legLabels(p, page).get(panel.id)?.colour).toBe("Bn");
     expect(legLabels(p, page).get(out.id)?.colour).toBeUndefined();
-    // Asked for on the field wire, it prints; and it's kept through a save.
+    // Asked for on the field wire, it still doesn't print (v0.8 E47); the tick is kept through a save, the colour isn't.
     setWireKind(p, pg, [out.id], { showColour: true });
-    expect(legLabels(p, page).get(out.id)?.colour).toBe("Bn");
-    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments.find((s) => s.id === out.id)!.showColour).toBe(true);
+    expect(legLabels(p, page).get(out.id)?.colour).toBeUndefined();
+    const read = parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments.find((s) => s.id === out.id)!;
+    expect(read.showColour).toBe(true);
+    expect(read.colour).toBeUndefined();
     // Held back on a panel wire by hand, as before.
     setWireKind(p, pg, [panel.id], { showColour: false });
     expect(legLabels(p, page).get(panel.id)?.colour).toBeUndefined();
