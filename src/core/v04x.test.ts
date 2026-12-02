@@ -274,11 +274,11 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     expect(f2.some((m) => /^24DC feeds \d+ parts and nothing supplies it$/.test(m))).toBe(true);
   });
 
-  test("F2: the legacy rule stays quiet: no Incoming supply part, rails named for a supply feed it", () => {
+  test("F2: with no Incoming supply part, nothing stands in for one: its rails' loads are fed by nothing (v0.8 E55)", () => {
     const { project: p } = fresh();
     for (const pg of p.pages) pg.elements = pg.elements.filter((e) => e.symbol !== "supply");
     refreshConductors(p);
-    expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(false);
+    expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(true);
   });
 });
 

@@ -685,7 +685,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** `erroneous-24v-with-incoming-supply.ferrule`: A, B and C's LT wires run from the rail through each lamp. CP-02's lamp test held: every LT wire flows.
 
-- [ ] **E55. Nothing is live unless a drawn source feeds it.** *Tweak. SM-13, SM-15. From point 119. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E55. Nothing is live unless a drawn source feeds it.** *Built: PR 218.* *Tweak. SM-13, SM-15. From point 119. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** With no Incoming supply part anywhere in a project, blocks and rails stand in as the supply (v0.4.x, for quick mock-ups): 24 V rails are live with nothing feeding them, until an Incoming supply is drawn anywhere. *Your ruling:* drop it. A mock-up isn't hard to give a supply, and the rule could bring conflicts into the logic if it stayed.
 

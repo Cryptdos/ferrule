@@ -699,9 +699,9 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 
 ### Power
 
-- **SM-13** Power comes from **Incoming supply** parts and from transformers once their primaries are energised. Phases are kept separate.
+- **SM-13** Power comes only from a drawn source: **Incoming supply** parts, transformers once their primaries are energised, and a plant's power output (v0.8 E55). Nothing stands in for a source: with none drawn nothing is live, and Simulate says *Nothing supplies this project: draw an Incoming supply.* Phases are kept separate.
 - **SM-14** A short between phases, or two supplies feeding one conductor, is reported.
-- **SM-15** An Incoming supply's Line, L1 to L3 and +V feed, and -V feeds against M; its Neutral, 0V or M is the return. With no Incoming supply part, blocks and rails on a conductor that feeds are the supply and those on a return the return, except a conductor that a plant's supply out reaches by wire (through fuses and switches, whichever way they're set): that plant is its source, so switching it off takes those rails down. A switched line (DR-96) is never a source: it's live only while something switches it from its line.
+- **SM-15** An Incoming supply's Line, L1 to L3 and +V feed, and -V feeds against M; its Neutral, 0V or M is the return. A conductor that a plant's supply out reaches by wire (through fuses and switches, whichever way they're set) is that plant's: it's its source, so switching it off takes those rails down; nothing else on it is (v0.8 E55: blocks and rails no longer stand in for a supply when no Incoming supply is drawn). A switched line (DR-96) is never a source: it's live only while something switches it from its line.
 - **SM-16** A plant **power output** feeds what it's wired to, like any other source: an inverter, PSU or UPS is wired to its block or rail, and picks no supply. Two sources wired to one conductor (a battery and the UPS it backs) feed it together, which isn't a short.
 
 ### Plant

@@ -7,6 +7,10 @@ import { controlBusbars } from "./testing";
 import * as sim from "./sim";
 import { flowOnPage } from "./flow";
 import { pointRef } from "./points";
+import { checkProject } from "./checks";
+import { buildCp01 } from "../bench/cp01";
+import { buildDb01 } from "../bench/db01";
+import { buildBms01 } from "../bench/bms01";
 
 /** 1: current runs a -> b on the wire between them; -1: b -> a; undefined: none shown. */
 function direction(page: Page, f: Map<string, 1 | -1>, a: string, b: string, pa?: string, pb?: string) {
@@ -166,5 +170,51 @@ describe("v0.8 E71: current runs only to a plant's terminals that carry it", () 
       expect(f.has(power.id)).toBe(true);
     }
     expect(checked).toBe(4);
+  });
+});
+
+describe("v0.8 E55: nothing is live unless a drawn source feeds it", () => {
+  test("rails and a lamp with no source: nothing lit, Simulate says so, Check says nothing supplies it; an Incoming supply drawn lights it", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const { cct, ov } = controlBusbars(p, pg, 10, 80, 140, true);
+    const lamp = addElement(p, pg, "lamp", [40, 40]);
+    connect(p, pg, [cct.id, "40"], [lamp.id, "+V"]);
+    connect(p, pg, [lamp.id, "-V"], [ov.id, "40"]);
+    let c = sim.compile(p);
+    expect(sim.initialState(c).lamps[lamp.id]).toBeFalsy();
+    expect(sim.initialState(c).live.length).toBe(0);
+    expect(sim.unsupplied(c)).toBe(true);
+    expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(true);
+    const supply = p.supplies.find((x) => x.name === "Controls")!;
+    const inc = addElement(p, pg, "supply", [144, 45], { params: { supply: supply.id } });
+    connect(p, pg, [inc.id, "+V"], [cct.id, "140"]);
+    connect(p, pg, [inc.id, "0V"], [ov.id, "140"]);
+    c = sim.compile(p);
+    expect(sim.initialState(c).lamps[lamp.id]).toBe(true);
+    expect(sim.unsupplied(c)).toBe(false);
+    expect(checkProject(p).some((f) => /nothing supplies it/.test(f.message))).toBe(false);
+  });
+
+  test("a transformer alone isn't a source: with nothing on its primary, Simulate still says nothing supplies the project", () => {
+    const p = newProject("t");
+    const pg = p.pages[0]!.id;
+    const { cct, ov } = controlBusbars(p, pg, 10, 80, 140, true);
+    const t = addElement(p, pg, "transformer", [10, 40]);
+    connect(p, pg, [t.id, "S1"], [cct.id, "10"]);
+    connect(p, pg, [t.id, "S2"], [ov.id, "13"]);
+    const lamp = addElement(p, pg, "lamp", [40, 40]);
+    connect(p, pg, [cct.id, "40"], [lamp.id, "+V"]);
+    connect(p, pg, [lamp.id, "-V"], [ov.id, "40"]);
+    const c = sim.compile(p);
+    expect(sim.unsupplied(c)).toBe(true);
+    expect(sim.initialState(c).lamps[lamp.id]).toBeFalsy();
+  });
+
+  test("the four examples each draw their own supply", () => {
+    for (const b of [buildCp01, buildDb01, buildCp02, buildBms01]) {
+      const p = (b as (x: null) => { project: Project })(null).project;
+      expect(sim.unsupplied(sim.compile(p))).toBe(false);
+    }
   });
 });

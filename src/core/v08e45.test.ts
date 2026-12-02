@@ -5,7 +5,7 @@ import { addElement, addSupply, connect, conductorsOf, updateDistribution } from
 import * as sim from "./sim";
 import { flowOnPage } from "./flow";
 
-function build(s1FromTx: boolean, s2FromTx: boolean, incoming = true) {
+function build(s1FromTx: boolean, s2FromTx: boolean) {
   const p = newProject("t");
   const page = p.pages[0]!;
   const pg = page.id;
@@ -16,11 +16,9 @@ function build(s1FromTx: boolean, s2FromTx: boolean, incoming = true) {
   for (const [d, name] of [[L, "L"], [N, "N"], [CCT, "CCT"], [OV, "0V"]] as const) updateDistribution(p, d!.id, { name });
   const rail = (dist: string, y: number) => addElement(p, pg, "rail", [0, y], { params: { dist, length: 140 } });
   const r = { L: rail(L!.id, 6), N: rail(N!.id, 86), CCT: rail(CCT!.id, 14), OV: rail(OV!.id, 78) };
-  if (incoming) {
-    const inc = addElement(p, pg, "supply", [10, 50], { params: { supply: mains.id } });
-    connect(p, pg, [inc.id, "L"], [r.L.id, "10"]);
-    connect(p, pg, [inc.id, "N"], [r.N.id, "13"]);
-  }
+  const inc = addElement(p, pg, "supply", [10, 50], { params: { supply: mains.id } });
+  connect(p, pg, [inc.id, "L"], [r.L.id, "10"]);
+  connect(p, pg, [inc.id, "N"], [r.N.id, "13"]);
   const t = addElement(p, pg, "transformer", [80, 40]);
   connect(p, pg, [r.L.id, "80"], [t.id, "P1"]);
   connect(p, pg, [t.id, "P2"], [r.N.id, "83"]);
@@ -42,9 +40,10 @@ function build(s1FromTx: boolean, s2FromTx: boolean, incoming = true) {
 }
 
 describe("v0.8 E45: current runs to the source first, then a rail", () => {
-  for (const inc of [true, false]) for (const s1 of [true, false]) for (const s2 of [true, false]) {
-    test(`${inc ? "incoming supply drawn" : "no incoming supply"}: S1 wire drawn ${s1 ? "from" : "to"} the transformer, S2 wire drawn ${s2 ? "from" : "to"} it`, () => {
-      const { dir, t, r, h1, h2, lit } = build(s1, s2, inc);
+  // With no Incoming supply drawn nothing is live (v0.8 E55), so the four cases without one went with that rule.
+  for (const s1 of [true, false]) for (const s2 of [true, false]) {
+    test(`S1 wire drawn ${s1 ? "from" : "to"} the transformer, S2 wire drawn ${s2 ? "from" : "to"} it`, () => {
+      const { dir, t, r, h1, h2, lit } = build(s1, s2);
       expect(lit).toBe(true);
       expect(dir(r.L.id, t.id)).toBe(1); // mains into P1
       expect(dir(t.id, r.N.id)).toBe(1); // P2 back to N

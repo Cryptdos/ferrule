@@ -24,7 +24,7 @@ import { elementGives, plantGives } from "./supplies";
 export const DEFAULT_EFFICIENCY = 0.85;
 
 export interface SupplyLoad {
-  /** The circuit's supply id: an element, a plant point's ref, or "rails". */
+  /** The circuit's supply id: an element or a plant point's ref. */
   id: string;
   name: string;
   /** What it gives: its voltage, for the amps, whether or not AC or DC is picked yet (v0.6 E30). */
@@ -120,8 +120,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const uf = new UF();
     for (const l of c.links) if (mode === "worst" || l.closed(state!)) uf.union(l.a, l.b);
     const supplies = c.supplies.filter((s) => mode === "worst" || !s.when || !!state!.energised[s.when]);
-    // The stand-in drawn from rails last: a real source on them takes their loads.
-    const order = [...supplies.filter((s) => s.el !== "rails"), ...supplies.filter((s) => s.el === "rails")].map((s) => ({ s, ph: new Set(s.phases.map((p) => uf.find(p))) }));
+    const order = supplies.map((s) => ({ s, ph: new Set(s.phases.map((p) => uf.find(p))) }));
     const byLoad = new Map<string, string>();
     const reached: string[] = [];
     for (const l of c.loads) {
@@ -168,7 +167,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const ratingVa = el ? (el.symbol === "transformer" ? positive(deviceOf(project, el.device)?.ratingVa) : undefined) : positive(deviceOf(project, p?.item.device)?.ratingVa);
     out.push({
       id: s.el,
-      name: s.el === "rails" ? "the power rails" : (c.names.get(s.el) ?? s.el),
+      name: c.names.get(s.el) ?? s.el,
       ...(gives ? { gives } : {}),
       ...(ratingVa ? { ratingVa } : {}),
       ...(live ? { liveVa: live.totals.get(s.el) ?? 0 } : {}),

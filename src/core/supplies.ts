@@ -147,7 +147,7 @@ function reach(project: Project, c = compile(project)): Reach {
     }
     return {
       el: s.el,
-      name: s.el === "rails" ? "the power rails" : (c.names.get(s.el) ?? s.el),
+      name: c.names.get(s.el) ?? s.el,
       ...(gives ? { gives } : {}),
       phases: new Set(s.phases.map((n) => uf.find(n))),
       rets: new Set(s.ret.map((n) => uf.find(n))),
@@ -284,7 +284,7 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
     for (const o of onb) bySupply.set(o.supply.id, { ...(bySupply.get(o.supply.id) ?? { s: o.supply }), b: o.dist.role });
     const fed = [...bySupply.values()].filter((x) => x.a && x.b && x.a !== x.b && (roleFeeds(x.a) || roleFeeds(x.b)));
     // Or, on no supply's conductors at all, from a transformer or a power supply wired straight to it.
-    const from = ona.length || onb.length ? [] : r.supplies.filter((s) => s.el !== "rails" && ends.some((e) => s.phases.has(e)));
+    const from = ona.length || onb.length ? [] : r.supplies.filter((s) => ends.some((e) => s.phases.has(e)));
     if (!fed.length && (ona.length || onb.length)) continue;
     if (!fed.length && !from.length) continue;
     if (!takes.length) {
@@ -437,8 +437,8 @@ export function supplyJoins(project: Project): { message: string; conductors: st
 /**
  * F2: a distribution whose conductors carry loads that nothing supplies:
  * *24DC feeds 14 parts and nothing supplies it.* A return (N, 0 V) is
- * supplied when a supply's return is on it. A drawing with no Incoming
- * supply part is fed by its rails, as Simulate has it, so it's quiet.
+ * supplied when a supply's return is on it. Only a drawn source supplies
+ * anything (v0.8 E55).
  */
 export function distributionChecks(project: Project, c = compile(project)): SupplyFinding[] {
   const out: SupplyFinding[] = [];

@@ -6,6 +6,7 @@
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
   import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
+  import { unsupplied } from "../../core/sim";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
 
@@ -66,6 +67,7 @@
     <button onclick={() => sim.waitForTimer()} title="Jump to when the next timer finishes">Next timer</button>
     <button onclick={() => sim.reset()}>Reset</button>
   </div>
+  {#if unsupplied(sim.circuit)}<div class="fault">Nothing supplies this project: draw an Incoming supply.</div>{/if}
   {#if s.short}<div class="fault">Short circuit: the supply is shorted to 0V through closed contacts.</div>{/if}
   {#if s.unstable}<div class="fault">The circuit doesn't settle: relays chatter.</div>{/if}
   {#each neverBroken as e (e.id)}<div class="fault">{describeExpectation(editor.project, e, list)}: it's happened.</div>{/each}

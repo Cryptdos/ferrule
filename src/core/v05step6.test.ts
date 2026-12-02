@@ -63,7 +63,8 @@ describe("step 6a: a supply's tag", () => {
 
   test("a supply wire landing on a terminal keeps the supply's number, and its markers say it; the terminal keeps its own", () => {
     const { p, pg } = sheet();
-    const { cct } = controlBusbars(p, pg, 10, 60);
+    // Not simulated: the rails alone, so the markers are the one wire's.
+    const { cct } = controlBusbars(p, pg, 10, 60, 140, true);
     const t = addElement(p, pg, "terminal", [30, 30]);
     connect(p, pg, [cct.id, "30"], [t.id, "1"]);
     renumber(p);
@@ -209,10 +210,10 @@ describe("step 6b: blocks and rails", () => {
 });
 
 describe("step 6c: a supply is joined only by its wires (A57)", () => {
-  test("with no Incoming supply, a distribution a plant's supply out reaches by wire is that plant's, not stood in for by its blocks", () => {
+  test("a distribution a plant's supply out reaches by wire is that plant's", () => {
     const { p, pg } = sheet();
-    const L = conductor(p, "L", "line", { voltage: 230 });
-    const N = conductor(p, "N", "neutral", { voltage: 230 });
+    const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L" }, { name: "N" }] });
+    const [L, N] = conductorsOf(p, mains.id) as [ReturnType<typeof conductor>, ReturnType<typeof conductor>];
     const V24 = conductor(p, "24DC", "dc+", { voltage: 24 });
     const V0 = conductor(p, "0V", "dc0", { voltage: 0 });
     const psu = addPlant(p, "", "Power supply", ["L", "N", "+", "-"], {
@@ -228,6 +229,10 @@ describe("step 6c: a supply is joined only by its wires (A57)", () => {
     const q = addElement(p, pg, "isolator", [20, 16], { params: { function: "breaker", poles: 2 } });
     connect(p, pg, [bL.id, "16"], [q.id, "1"]);
     connect(p, pg, [bN.id, "19"], [q.id, "3"]);
+    // Mains drawn coming in (v0.8 E55: only a drawn source feeds anything).
+    const inc = addElement(p, pg, "supply", [4, 2], { params: { supply: mains.id } });
+    connect(p, pg, [inc.id, "L"], [bL.id, "2"]);
+    connect(p, pg, [inc.id, "N"], [bN.id, "5"]);
     const v = placePlantView(p, pg, psu.id, [20, 30]);
     connect(p, pg, [q.id, "2"], [v.id, "L"]);
     connect(p, pg, [q.id, "4"], [v.id, "N"]);
