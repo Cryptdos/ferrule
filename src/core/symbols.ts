@@ -2033,7 +2033,7 @@ const SYMBOLS: SymbolDef[] = [
     },
   },
   {
-    // Each supply's conductor's colour and size, and the typed signals and earth (v0.7 E33). It keeps itself up to date.
+    // Each supply's conductor's colour and size (v0.7 E33), kept up to date, then rows added by hand (v0.8 E38).
     id: "wiresizes",
     turnsText: true,
     bench: "annotate",
@@ -2041,10 +2041,6 @@ const SYMBOLS: SymbolDef[] = [
     group: "Tables",
     palette: true,
     params: [
-      { key: "signalsColour", label: "Signals: colour", type: "text", default: "", placeholder: "e.g. Pk" },
-      { key: "signalsSize", label: "Signals: size (mm²)", type: "text", default: "", placeholder: "e.g. 0.75" },
-      { key: "earthColour", label: "Earth: colour", type: "text", default: "", placeholder: "e.g. GnYe" },
-      { key: "earthSize", label: "Earth: size (mm²)", type: "text", default: "", placeholder: "e.g. 2.5" },
       {
         key: "size",
         label: "Size",

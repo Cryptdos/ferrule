@@ -57,13 +57,13 @@ describe("v0.8 E40: a part's rating is dragged apart from its label", () => {
     });
   }
 
-  test("its place is saved and read back; the file format is 33", () => {
+  test("its place is saved and read back; the file format moved on (33 at E40)", () => {
     const { p, pg, el } = place("transformer", { rating: "230/24V 300VA" });
     updateElement(p, pg, el.id, { ratingAt: [0.123, 4.5] });
     expect(el.ratingAt).toEqual([0.12, 4.5]);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.pages[0]!.elements.find((e) => e.id === el.id)!.ratingAt).toEqual([0.12, 4.5]);
-    expect(FORMAT_VERSION).toBe(33);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(33);
   });
 
   test("a timer's function stays in the label's block; a part with no rating has no rating block", () => {

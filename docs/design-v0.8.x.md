@@ -144,6 +144,13 @@ Judgement calls made while building, each with its step and PR.
 **Step 5, third PR (PR 213).**
 - *E39:* print pictures: 67 of 95 sheets moved, each only at a block's or rail's left-end name (on CP-01 sheet 9 and CP-02 sheet 14 that's rails that start mid-sheet). Check's findings are unchanged.
 
+**Step 6 (PR 214).**
+- *E38, how the rows are kept:* a part's fields are text, number, select or tick only, so the rows aren't fields: they're a list on the table itself (`sizeRows`, beside `labelAt` and `namesAt`), read and written like any other part of the file, and changed by four small changes (add, edit, move, delete), each one step to undo.
+- *E38, how they're edited:* in the table's Properties under its line about the supplies, a row each: its name across the top, and under it the colour and stripe pickers a wire uses, the size (typed, with the usual sizes offered), ↑, ↓ and ✕; *Add row* under them adds an empty row at the end. It follows the revision list (rows of fields, ✕ on each, *Add* under), with ↑ ↓ as the network's device list has them. The table's *Size* stays a field as before.
+- *E38:* violet on the colour list is `Vt` (the code a wire's *Core colour* has), so an *External voltages* row prints `Vt`; the entry's `Vi` was the idea, not the code.
+- *E38:* the examples keep their rows as added rows (CP-02: *Signals* Wh 0.5, *Earth* GnYe 2.5; DB-01: *Signals* with none, *Earth* GnYe 2.5): the print pictures are identical before and after.
+- *E38, for you to decide:* Claude's tools (`mcp-tools.ts`) could set the old fields as a part's params; they have nothing for the rows, so a table placed through them starts with *Signals* and its rows are edited by hand. Giving them the rows would be a new tool option, so it's left for your word.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.

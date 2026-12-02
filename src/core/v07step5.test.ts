@@ -152,10 +152,10 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     expect(wireSize(p, c)).toEqual({ size: "0.75", printed: "0.75mm²" });
   });
 
-  test("a Wire sizes table: each supply's conductor with its tag, name, colour and size, Signals and Earth typed, Unless marked on the wire", () => {
+  test("a Wire sizes table: each supply's conductor with its tag, name, colour and size, rows added by hand (v0.8 E38), Unless marked on the wire", () => {
     const { p, pg, cct } = circuit();
     updateDistribution(p, cct.params.dist as string, { size: "1.0", colour: "Og" });
-    const el = addElement(p, pg, "wiresizes", [10, 10], { params: { signalsColour: "Pk", signalsSize: "0.75", earthColour: "GnYe", earthSize: "2.5" } });
+    const el = addElement(p, pg, "wiresizes", [10, 10], { sizeRows: [{ name: "Signals", colour: "Pk", size: "0.75" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
     expect([requireSymbol("wiresizes").name, requireSymbol("wiresizes").group]).toEqual(["Wire sizes", "Tables"]);
     const drawn = texts(el, p);
     const d = p.distributions.find((x) => x.id === cct.params.dist)!;

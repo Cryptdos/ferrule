@@ -42,6 +42,7 @@ import {
   type Section,
   type Segment,
   type TerminalRef,
+  type WireSizeRow,
   clone,
   cleanSize,
   newId,
@@ -79,6 +80,8 @@ export interface AddElementOptions {
   rot?: Rotation;
   zone?: Element["zone"];
   params?: Record<string, ParamValue>;
+  /** A Wire sizes table's rows added by hand (v0.8 E38); a new one starts with *Signals*. */
+  sizeRows?: WireSizeRow[];
 }
 
 /** Lamp colours written the usual way whatever the case they came in ("GN" → "Gn"). */
@@ -139,6 +142,8 @@ export function addElement(
     links: [],
   };
   if (symbol !== "plant-view") for (const k of PLANT_VIEW_KEYS) delete el.params[k];
+  // A Wire sizes table starts with one row of its own, Signals, deleted like any other (v0.8 E38).
+  if (symbol === "wiresizes") el.sizeRows = (opts.sizeRows ?? [{ name: "Signals", colour: "", size: "" }]).map((r) => ({ name: r.name, colour: r.colour ? colourCode(r.colour) : "", size: r.size }));
   // A label written on lines wraps at its widest line instead (v0.2.1 note 18).
   if (symbol !== "text" && opts.label?.includes("\n") && opts.params?.labelWidth === undefined) el.params.labelWidth = labelWidthFor(opts.label, project);
   // A terminal placed with no strip typed follows the one before it (A51), at the next Renumber.
@@ -521,6 +526,38 @@ export function resetRoute(project: Project, pageId: string, ids: string[]): voi
  * (numbers on panel wires, not field or earth wires; colour on panel wires,
  * not field wires, v0.7 E11).
  */
+/**
+ * A Wire sizes table's rows added by hand (v0.8 E38): added at the end, a
+ * field changed, deleted, or moved up or down one. Printed text only.
+ */
+export function addWireSizeRow(project: Project, pageId: string, id: string, row: Partial<WireSizeRow> = {}): void {
+  const el = wireSizesTable(project, pageId, id);
+  el.sizeRows = [...(el.sizeRows ?? []), { name: row.name ?? "", colour: row.colour ? colourCode(row.colour) : "", size: row.size ?? "" }];
+}
+export function updateWireSizeRow(project: Project, pageId: string, id: string, i: number, patch: Partial<WireSizeRow>): void {
+  const r = wireSizesTable(project, pageId, id).sizeRows?.[i];
+  if (!r) throw new OpError(`The table has no row ${i + 1}`);
+  if (patch.name !== undefined) r.name = patch.name.trim();
+  if (patch.colour !== undefined) r.colour = patch.colour.trim() ? colourCode(patch.colour) : "";
+  if (patch.size !== undefined) r.size = patch.size.trim();
+}
+export function deleteWireSizeRow(project: Project, pageId: string, id: string, i: number): void {
+  const el = wireSizesTable(project, pageId, id);
+  if (!el.sizeRows?.[i]) throw new OpError(`The table has no row ${i + 1}`);
+  el.sizeRows.splice(i, 1);
+}
+export function moveWireSizeRow(project: Project, pageId: string, id: string, i: number, by: -1 | 1): void {
+  const rows = wireSizesTable(project, pageId, id).sizeRows ?? [];
+  const j = i + by;
+  if (!rows[i] || j < 0 || j >= rows.length) return;
+  [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+}
+function wireSizesTable(project: Project, pageId: string, id: string): Element {
+  const el = getElement(getPage(project, pageId), id);
+  if (el.symbol !== "wiresizes") throw new OpError("That isn't a Wire sizes table");
+  return el;
+}
+
 /**
  * Slide a wire's label along it (v0.5 A26): number and colour as one, at a
  * fraction 0–1 of its drawn length, kept through re-routing; null puts it back

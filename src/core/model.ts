@@ -39,8 +39,9 @@ export const FORMAT = "ferrule";
  * 31: v0.8 step 3a (E31), a terminal can have no number (kept under `~#1`); a port never holds one.
  * 32: v0.8 step 5 (E1, E5), a label plate's number and the highest given; a door device's legend side.
  * 33: v0.8.x step 3 (E40), a part's rating has a place of its own (ratingAt).
+ * 34: v0.8.x step 6 (E38), a Wire sizes table holds rows added by hand (sizeRows), in place of its Signals and Earth fields.
  */
-export const FORMAT_VERSION = 33;
+export const FORMAT_VERSION = 34;
 
 export type ParamValue = string | number | boolean;
 
@@ -54,6 +55,13 @@ export interface ProjectInfo {
   drawnDate: string;
   checkedBy: string;
   checkedDate: string;
+}
+
+/** A row of a Wire sizes table added by hand (v0.8 E38): a name, a colour (as a wire's, `BuWh`) and a size that can be empty. */
+export interface WireSizeRow {
+  name: string;
+  colour: string;
+  size: string;
 }
 
 export interface Element {
@@ -76,6 +84,8 @@ export interface Element {
   ratingAt?: Vec;
   /** A power rail's or distribution block's name at each end, moved by this much from its place (v0.7 E13). */
   namesAt?: { left?: Vec; right?: Vec };
+  /** A Wire sizes table's rows added by hand, under its supplies' (v0.8 E38): printed text, read by nothing. */
+  sizeRows?: WireSizeRow[];
   /** Symbol-specific settings (lamp colour, rail label, pole count…). */
   params: Record<string, ParamValue>;
   /** Linked elements (coil ↔ contacts). Filled in by milestone 4. */

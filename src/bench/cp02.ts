@@ -364,7 +364,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
 
   // --- Drawing helpers -----------------------------------------------------------------------
   let page: Page = p.pages[0]!;
-  const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue> } = {}) =>
+  const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue>; sizeRows?: { name: string; colour: string; size: string }[] } = {}) =>
     addElement(p, page.id, symbol, [x, y], opts);
   const w = (a: End, b: End) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
@@ -492,7 +492,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // ===========================================================================
   // Sheet 1: cover.
   page.title = "Cover sheet";
-  add("wiresizes", 6, 6, { params: { signalsColour: "Wh", signalsSize: "0.5", earthColour: "GnYe", earthSize: "2.5" } });
+  // The rows it printed before v0.8 E38, kept as rows added by hand.
+  add("wiresizes", 6, 6, { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "Earth", colour: "GnYe", size: "2.5" }] });
   addElement(p, page.id, "text", [6, 40], {
     params: { width: 66 },
     label: [
