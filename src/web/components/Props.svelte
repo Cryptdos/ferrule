@@ -40,7 +40,7 @@
     conductorLabel,
     supplyTree,
   } from "../../core/ops";
-  import { controllerName, elsewhereByView, moduleTitle } from "../../core/modules";
+  import { channelShown, controllerName, elsewhereByView, moduleTitle, ownPins, tickChannel } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
@@ -595,7 +595,8 @@
       {#if item?.module}
         <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
         <div class="sub">Channels shown on this sheet</div>
-        {@const other = elsewhereByView(editor.project, one, item.points ?? [])}
+        <!-- A channel goes by its own terminals, not a common it shares (v0.8 E60). -->
+        {@const other = elsewhereByView(editor.project, one, (item.points ?? []).map((q) => ({ name: q.name, pins: ownPins(item, q) })))}
         {@render onOtherViews(other.lines)}
         <div class="ticks">
           {#each item.points ?? [] as pt, i (pt.name)}
@@ -603,13 +604,9 @@
             <label class="check">
               <input
                 type="checkbox"
-                checked={pt.pins.some((t) => shown.has(t))}
+                checked={channelShown(item, pt, shown)}
                 onchange={(e) => {
-                  const on = e.currentTarget.checked;
-                  const keepPts = (item.points ?? []).filter((q) => (q === pt ? on : q.pins.some((t) => shown.has(t))));
-                  const pins = new Set(keepPts.flatMap((q) => q.pins));
-                  // Pins in no point (a host's spare terminals) stay as they were.
-                  const next = item.terminals.filter((t) => pins.has(t) || (!item.points?.some((q) => q.pins.includes(t)) && shown.has(t)));
+                  const next = tickChannel(item, shown, pt, e.currentTarget.checked);
                   const id = one.id;
                   editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
                 }}
@@ -621,7 +618,7 @@
         </div>
         <p class="hint">A view that leaves channels out has a break at that edge. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
         <div class="sub">Labels</div>
-        {#each (item.points ?? []).filter((q) => q.pins.some((t) => shown.has(t))) as pt (pt.name)}
+        {#each (item.points ?? []).filter((q) => channelShown(item, q, shown)) as pt (pt.name)}
           {#if pointOnChannel(editor.project, { module: item.id, point: pt.name })}
           <label class="joblabel">
             {pt.name}

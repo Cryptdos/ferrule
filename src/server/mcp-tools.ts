@@ -916,7 +916,7 @@ export const TOOLS: Tool[] = [
   {
     name: "place_plant_view",
     description:
-      "Place a view of a plant item or a controller's module showing some of its terminals (default all), x, y being its first terminal. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it). Split a module across views and sheets by giving each view some channels' pins.",
+      "Place a view of a plant item or a controller's module showing some of its terminals, x, y being its first terminal. With 'terminals' left out, the first view of it shows every terminal and any further view none, so no two views show the same: give a further view its terminals. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it). Split a module across views and sheets by giving each view some channels' pins.",
     inputSchema: obj(
       {
         project,

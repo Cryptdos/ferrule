@@ -273,6 +273,34 @@ export function elsewhereByView<T extends { name: string; pins: readonly string[
   return { lines, away };
 }
 
+/**
+ * A channel's own pins (v0.8 E60): those no other channel of its module has,
+ * so a shared common isn't one. A channel with none of its own goes by all
+ * its pins.
+ */
+export function ownPins(item: PlantItem, pt: IoPoint): string[] {
+  const own = pt.pins.filter((t) => !(item.points ?? []).some((q) => q !== pt && q.pins.includes(t)));
+  return own.length ? own : [...pt.pins];
+}
+
+/** Is a channel shown on a view: by its own pins, not a common it shares (v0.8 E60). */
+export function channelShown(item: PlantItem, pt: IoPoint, shown: ReadonlySet<string>): boolean {
+  return ownPins(item, pt).some((t) => shown.has(t));
+}
+
+/**
+ * The terminals a module view shows once a channel is ticked or unticked
+ * (v0.8 E60): every pin of each channel still ticked, so a shared common
+ * stays while any channel that uses it does and goes with the last of them.
+ * Pins in no channel (a host's spare terminals) stay as they were.
+ */
+export function tickChannel(item: PlantItem, shown: ReadonlySet<string>, pt: IoPoint, on: boolean): string[] {
+  const points = item.points ?? [];
+  const keep = points.filter((q) => (q === pt ? on : channelShown(item, q, shown)));
+  const pins = new Set(keep.flatMap((q) => q.pins));
+  return item.terminals.filter((t) => pins.has(t) || (!points.some((q) => q.pins.includes(t)) && shown.has(t)));
+}
+
 /** Names in list order, a run of three or more that follow one another in the list written as a range (`IO1–IO8`), the rest with commas. */
 function runs(list: readonly (readonly [number, string])[]): string {
   const out: string[] = [];
@@ -337,7 +365,7 @@ export function pointLabel(project: Project, item: PlantItem, point: IoPoint, vi
 /** "DO5–8" (or "DO5–IO2"): the first and last points a view shows. */
 function pointsRange(item: PlantItem, el: Element): string {
   const show = new Set(shownPins(el));
-  const names = (item.points ?? []).filter((p) => p.pins.some((t) => show.has(t))).map((p) => p.name);
+  const names = (item.points ?? []).filter((p) => channelShown(item, p, show)).map((p) => p.name);
   if (!names.length) return "";
   const a = names[0]!;
   const b = names[names.length - 1]!;
