@@ -839,7 +839,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2: the incoming legs dashed and unnumbered, brown and blue above the isolator. A leg set to *Panel wiring*: numbered and coloured again.
 
-- [ ] **E69. Export PDF uses the browser Ferrule is open in.** *Fix. ST (Export PDF). From point 136. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E69. Export PDF uses the browser Ferrule is open in.** *Built: PR 227.* *Fix. ST (Export PDF). From point 136. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** *Export PDF* always made its PDF with Edge, whichever browser the app was open in, and on your PC Edge quits without printing (*msedge.exe … couldn't make the PDF: it stopped with code 0 without writing a file*). With `FERRULE_BROWSER` set to Helium it works. *Your ask:* export with whichever browser engine it's called from: open in Edge, use Edge; in Helium, Helium.
 
