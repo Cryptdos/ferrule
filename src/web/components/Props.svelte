@@ -432,10 +432,10 @@
         {/if}
       </p>
     {/if}
-    {#if one.labelAt}
-      <!-- Its label block was dragged clear (v0.4.x T14). -->
+    {#if one.labelAt || one.ratingAt}
+      <!-- Its label block or its rating was dragged clear (v0.4.x T14, v0.8 E40): both go back. -->
       <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null })); }}>Label back to its place</button>
+        <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null, ratingAt: null })); }}>Label back to its place</button>
       </div>
     {/if}
     {#if one.symbol === "link" && one.params.turned === true}
