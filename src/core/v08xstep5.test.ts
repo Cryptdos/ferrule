@@ -7,7 +7,7 @@ import { textUnits } from "./geometry";
 import { newProject } from "./model";
 import { addElement } from "./ops";
 import { localGeometry } from "./symbols";
-import { CAP_HEIGHT } from "./textwidth";
+import { CAP_HEIGHT, textWidth } from "./textwidth";
 
 const TAG = textUnits("tag");
 const DETAIL = textUnits("detail");
@@ -65,5 +65,24 @@ describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-ju
 
   test("left as it is: a socket outlet's label, centred under it at 2.5 mm", () => {
     expect(texts(geo("socket").g).find((x) => x.role === "label")!.size).toBe(TAG);
+  });
+});
+
+describe("v0.8 E44: a lamp's test terminal is on its right", () => {
+  test("LT 2 units right of +V, entering the bulb from the right; the tag and label where a plain lamp has them; +V's name clear of LT's line", () => {
+    const withLt = geo("lamp", { testPin: true });
+    const plain = geo("lamp");
+    const lt = withLt.g.terminals.find((t) => t.name === "LT")!;
+    expect(lt.at).toEqual([2, -3]);
+    expect(lt.dir).toBe("up");
+    const ltName = texts(withLt.g).find((x) => x.text === "LT")!;
+    expect(ltName.anchor).toBe("start");
+    expect(ltName.at[0]).toBeGreaterThan(2);
+    const pos = (g: typeof plain.g) => texts(g).filter((x) => x.role === "tag" || x.role === "label").map((x) => [x.at[0], x.at[1]]);
+    expect(pos(withLt.g)).toEqual(pos(plain.g));
+    // +V's name, from 0.45, ends before LT's line at 2.
+    const pv = texts(withLt.g).find((x) => x.text === "+V")!;
+    expect(pv.at[0] + textWidth("+V", pv.size)).toBeLessThan(2);
+    expect(withLt.g.body.x).toBe(plain.g.body.x);
   });
 });

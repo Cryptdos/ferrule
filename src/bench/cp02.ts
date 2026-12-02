@@ -414,13 +414,14 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const controlSheet = (title: string, boundary = true) => {
     page = addPage(p, title);
     if (boundary) setBoundary(p, page.id, B);
-    addSection(p, page.id, title.toUpperCase(), [2, 2, 146, (boundary ? B : 88) - 4]);
+    // The rails run two units further right, and the section with them, so a lamp at their end taps LT on its right (v0.8 E44).
+    addSection(p, page.id, title.toUpperCase(), [2, 2, 147, (boundary ? B : 88) - 4]);
     R = {
-      cct: rail(D.CCT, 10, Y.cct, 132),
-      fcct: rail(D.FCCT, 10, Y.fcct, 132),
-      pcct: rail(D.PCCT, 10, Y.pcct, 132),
-      lt: rail(D.LT, 10, Y.lt, 132),
-      v0: rail(D.V0, 10, Y.v0, 132),
+      cct: rail(D.CCT, 10, Y.cct, 134),
+      fcct: rail(D.FCCT, 10, Y.fcct, 134),
+      pcct: rail(D.PCCT, 10, Y.pcct, 134),
+      lt: rail(D.LT, 10, Y.lt, 134),
+      v0: rail(D.V0, 10, Y.v0, 134),
     };
     return page;
   };
@@ -430,11 +431,11 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     w([k, "A2"], tap(R.v0, x));
     return k;
   };
-  /** A lamp on the 0 V rail, with its lamp test terminal on the LT rail. */
+  /** A lamp on the 0 V rail, with its lamp test terminal on the LT rail, tapped on its right (v0.8 E44). */
   const lamp = (x: number, label: string, colour = "Rd") => {
     const h = add("lamp", x, LAMP_Y, { label, params: { colour, testPin: true } });
     w([h, "-V"], tap(R.v0, x));
-    w(tap(R.lt, x - 2), [h, "LT"]);
+    w(tap(R.lt, x + 2), [h, "LT"]);
     return h;
   };
   /** A lamp fed from CCT through a contact of a relay. */

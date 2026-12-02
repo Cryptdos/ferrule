@@ -136,6 +136,11 @@ Judgement calls made while building, each with its step and PR.
 - *E41:* the timer coil's label goes the same way. An Incoming supply's label (free text by its arrows, with no tag to its left) and a plain box's are left as they are, as they aren't a part's label under its tag.
 - *E41:* print pictures: 29 of 95 sheets moved, each only at part labels. Check's *label overlaps* findings on the four fixtures are unchanged, so no label now sits on something it didn't before. A one-line label that wrapped at 2.5 mm may now fit on one line (CP-02 sheet 2's *EMERGENCY STOP*).
 
+**Step 5, second PR (PR 212).**
+- *E44:* +V's name clears LT's line (it ends about 1.2 units right of the lamp, LT's line is at 2), so it isn't moved.
+- *E44, CP-02:* five lamps sit at the control rails' right end (x 142: lifts 1–3 and 4–6, the two air handling units, extract fans), where a tap two units to their right is past the rails. **The control sheets' five rails are two units longer (to 144) and their section box one unit wider**, so every control sheet's right-hand rail names move two units right, still inside the section. The other ways tried were worse: bringing those lamps in two units ran their −V wires through their relays' contact tables and renumbered their tags; tapping LT at the rails' end put a dot on the CCT wire's crossing.
+- *E44, to judge by eye:* each LT wire's label (`11 Rd`) now reads up between the lamp's contact and its LT line, beside the contact's *13*; and where a lamp's neighbour is three units away, LT's name sits close to the next lamp's +V line, as it sat close to the one before when it was on the left.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.

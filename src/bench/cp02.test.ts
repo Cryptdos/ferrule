@@ -231,6 +231,13 @@ describe("CP-02 simulation", () => {
   test("the lamp test lights every lamp while it's held", () => {
     const lamps = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "lamp" && e.params.testPin === true);
     expect(lamps.length).toBeGreaterThan(40);
+    // Each lamp's test terminal on its right, wired straight up to the LT rail two units right of the lamp (v0.8 E44).
+    for (const pg of p.pages)
+      for (const l of pg.elements.filter((e) => e.symbol === "lamp" && e.params.testPin === true)) {
+        const seg = pg.segments.find((sg) => (sg.to[0] === l.id && sg.to[1] === "LT") || (sg.from[0] === l.id && sg.from[1] === "LT"))!;
+        const rail = pg.elements.find((e) => e.id === (seg.from[0] === l.id ? seg.to[0] : seg.from[0]))!;
+        expect(rail.pos[0] + Number(seg.from[0] === l.id ? seg.to[1] : seg.from[1])).toBe(l.pos[0] + 2);
+      }
     const s = hold(c, initialState(c), X.pbLT!.id, true);
     expect(lamps.filter((l) => !s.lamps[l.id]).map((l) => l.label)).toEqual([]);
   });
