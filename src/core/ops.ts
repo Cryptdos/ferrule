@@ -315,7 +315,7 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   if (patch.zone !== undefined) el.zone = patch.zone;
   // Only as a part turns (v0.6 E5): one that doesn't stays as it's drawn.
   if (patch.rot !== undefined) el.rot = allowedRotation(el.symbol, patch.rot);
-  // Kept to the hundredth: the drag gives half units, or anywhere with Ctrl held, and that's what stays (v0.8 E37).
+  // Kept to the hundredth: the drag goes anywhere, or in half units with Ctrl held, and that's what stays (v0.8 E37, E42).
   const hundredth = (v: number) => Math.round(v * 100) / 100;
   if (patch.labelAt !== undefined) {
     if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [hundredth(patch.labelAt[0]), hundredth(patch.labelAt[1])];
