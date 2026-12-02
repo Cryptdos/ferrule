@@ -554,6 +554,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       rot,
       ...(e.flip === true ? { flip: true } : {}),
       ...(isVec(e.labelAt) && (e.labelAt[0] || e.labelAt[1]) ? { labelAt: [e.labelAt[0], e.labelAt[1]] as [number, number] } : {}),
+      ...(isVec(e.ratingAt) && (e.ratingAt[0] || e.ratingAt[1]) ? { ratingAt: [e.ratingAt[0], e.ratingAt[1]] as [number, number] } : {}),
       ...namesAtOf(e.namesAt),
       zone: e.zone === "external" ? ("external" as const) : ("internal" as const),
       params: isObj(e.params)

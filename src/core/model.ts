@@ -38,8 +38,9 @@ export const FORMAT = "ferrule";
  * 30: v0.7 step 3a, a terminal's number is a whole number, its name its id; Hide terminal numbers.
  * 31: v0.8 step 3a (E31), a terminal can have no number (kept under `~#1`); a port never holds one.
  * 32: v0.8 step 5 (E1, E5), a label plate's number and the highest given; a door device's legend side.
+ * 33: v0.8.x step 3 (E40), a part's rating has a place of its own (ratingAt).
  */
-export const FORMAT_VERSION = 32;
+export const FORMAT_VERSION = 33;
 
 export type ParamValue = string | number | boolean;
 
@@ -69,8 +70,10 @@ export interface Element {
   /** Flipped top to bottom (before rotating): a contact drawn upside down still reads right. */
   flip?: boolean;
   zone: "internal" | "external";
-  /** Its label block (tag, label, rating; a plant view's text under its box) moved by this much from its place (v0.4.x T14). */
+  /** Its label block (tag and label; a plant view's text under its box) moved by this much from its place (v0.4.x T14). */
   labelAt?: Vec;
+  /** Its rating, a block of its own, moved by this much from its place (v0.8 E40). */
+  ratingAt?: Vec;
   /** A power rail's or distribution block's name at each end, moved by this much from its place (v0.7 E13). */
   namesAt?: { left?: Vec; right?: Vec };
   /** Symbol-specific settings (lamp colour, rail label, pole count…). */

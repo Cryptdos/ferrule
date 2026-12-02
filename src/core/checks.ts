@@ -11,7 +11,7 @@ import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
-import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf } from "./conductors";
 import { blockWays } from "./wires";
@@ -719,14 +719,16 @@ export function labelOverlaps(project: Project): Finding[] {
       .map((el) => {
         const g = localGeometry(el, elementTexts(el, project));
         const b = g.body;
-        return { el, body: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, block: labelBlockRect(el, g) };
+        // A part's label block and its rating, each a block of its own (v0.8 E40).
+        const blocks = [labelBlockRect(el, g), ratingBlockRect(el, g)].filter((r): r is NonNullable<typeof r> => !!r);
+        return { el, body: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, blocks };
       });
     const said = new Set<string>();
     for (const a of parts) {
-      if (!a.block) continue;
+      if (!a.blocks.length) continue;
       for (const b of parts) {
         if (a === b) continue;
-        const hit = over(a.block, b.body) || (!!b.block && over(a.block, b.block));
+        const hit = a.blocks.some((ab) => over(ab, b.body) || b.blocks.some((bb) => over(ab, bb)));
         if (!hit) continue;
         const key = [a.el.id, b.el.id].sort().join("|");
         if (said.has(key)) continue;

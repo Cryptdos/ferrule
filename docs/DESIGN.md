@@ -460,6 +460,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x, step 1 (2026-12-02) | E45: Simulate's current goes to the source first, then a rail: a block or rail stands in for the supply only on a sheet its own terminal isn't on. E48: an earth block's unused terminals aren't listed by Check. E49: a module's unwired channels are one info line, *Spare: n controller channels*, with no *Show*; *Hide info* in Check's window, kept as a setting |
 | v0.8.x, step 2 (2026-12-02) | E50: *Go to plant* (*Go to module*) in a view's Properties, to its row in Design. E51: terminals and channels on another view leave the tick list, one line a view with one *Go to* (`elsewhereByView`, plant and modules alike) |
 | v0.8.x, step 3a (2026-12-02) | E42: a label block, a rail's or block's end names and a contact table go anywhere when dragged, `Ctrl` snapping to half units (`labeldrag.ts`). E46: a contact table is dragged only once its coil is selected; a click on a row still jumps, elsewhere on the table selects the coil |
+| v0.8.x, step 3b (2026-12-02) | E40: a part's rating is a block of its own (`ratingText`, `ratingAt`, `ratingBlockRect`), dragged apart from its label on the isolator's overload setting, the fuse, the transformer and the motor; *Label back to its place* puts both back; Check's label overlap looks at both blocks. File format 33 |
 
 ## 16. Open questions
 

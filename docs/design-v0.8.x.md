@@ -120,6 +120,11 @@ Judgement calls made while building, each with its step and PR.
 - *E42, E46:* the drag rule and what letting go of a contact table does are in `src/web/labeldrag.ts`, so they're tested; `Canvas.svelte` calls them. A drag counts as one once the pointer has gone 0.3 units: a table dragged with its coil not selected does nothing when let go (it doesn't jump to a row or select the coil).
 - *E42:* no hint in the interface named the key; the specification's keyboard and mouse table gains a line for it, and the README says it.
 
+**Step 3, second PR (PR 209).**
+- *E40:* the isolator's only rating is an overload relay's *Setting* (a breaker's or isolator's current is its label, as in the examples), so the four parts are the overload, the fuse, the transformer and the motor. One function draws the rating for all four (`ratingText`), and the place is the element's `ratingAt`, beside `labelAt`.
+- *E40:* Check's *label overlaps* finding looks at a part's label block and its rating, each on its own, where it looked at the two as one box: the same finding, no new one. The examples' findings are unchanged.
+- *E40:* while dragged, the rating's box moves with the pointer and the text follows when it's let go, as a label block's does.
+
 ## 7. After this build
 
 - **Testing carries on** on this build, by `qa-round-one.md` in the user's folder: its entry-by-entry list for round one's 24, the examples against their drawings (point 45), and the friction pass. Most of it is still to do.

@@ -289,6 +289,8 @@ export interface ElementPatch {
   params?: Record<string, ParamValue>;
   /** Move its label block by this much from its place; null puts it back (v0.4.x T14). */
   labelAt?: Vec | null;
+  /** The rating's place (v0.8 E40); null puts it back. */
+  ratingAt?: Vec | null;
   /** Move a rail's or block's name at one end by this much from its place; null puts it back (v0.7 E13). */
   nameAt?: { end: "left" | "right"; at: Vec | null };
 }
@@ -320,6 +322,10 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   if (patch.labelAt !== undefined) {
     if (patch.labelAt && (patch.labelAt[0] || patch.labelAt[1])) el.labelAt = [hundredth(patch.labelAt[0]), hundredth(patch.labelAt[1])];
     else delete el.labelAt;
+  }
+  if (patch.ratingAt !== undefined) {
+    if (patch.ratingAt && (patch.ratingAt[0] || patch.ratingAt[1])) el.ratingAt = [hundredth(patch.ratingAt[0]), hundredth(patch.ratingAt[1])];
+    else delete el.ratingAt;
   }
   if (patch.nameAt !== undefined && isBar(el)) {
     const { end, at } = patch.nameAt;

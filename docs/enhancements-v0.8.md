@@ -448,7 +448,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A stack of four rails with names of different lengths: the numbers in a column against the rails' left ends. A block with a tag. A rail with *Name at both ends*. One end dragged.
 
-- [ ] **E40. A part's rating is dragged apart from its label.** *Tweak. DR-16, PT-13 and the other rated parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
+- [x] **E40. A part's rating is dragged apart from its label.** *Built: PR 209.* *Tweak. DR-16, PT-13 and the other rated parts' rows. Raised and ruled 2 Dec 2026, on the round-one build.*
 
   **What's wrong.** A part's tag, label and rating move as one block (DR-16), though the rating is drawn on the part's other side. Raised on the transformer. *Your ruling:* the label and the rating are to be draggable separately, on every part for consistency: these are separate labels, and they need to be positioned separately.
 

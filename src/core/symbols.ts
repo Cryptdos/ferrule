@@ -63,6 +63,8 @@ export type Prim =
       stay?: boolean;
       /** A rail's or block's name at that end, dragged by itself (v0.7 E13). */
       endName?: "left" | "right";
+      /** A part's rating, a block of its own, dragged apart from its label (v0.8 E40). */
+      rating?: boolean;
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -1066,7 +1068,7 @@ const SYMBOLS: SymbolDef[] = [
       if (fn === "overload") {
         if (isolatorAux(el).length) prims.push(dashed([0.9, 0], [lastMid, 0]));
         const rating = str(el, "rating", "");
-        if (rating) prims.push({ ...text(lastX + 1.2, -1.8, rating, DETAIL, "start", "note"), block: true } as Prim);
+        if (rating) prims.push(ratingText(lastX + 1.2, -1.8, rating));
         prims.push(...tagAndLabel(-1.6, el));
         return { prims, terminals, body: { x: -0.9, y: -1.9, w: lastX + 2.3, h: 3.4 } };
       }
@@ -1113,7 +1115,7 @@ const SYMBOLS: SymbolDef[] = [
         terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
       }
       if (poles > 1) prims.push(dashed([0.6, 0], [(poles - 1) * 3 - 0.6, 0]));
-      if (rating) prims.push({ ...text((poles - 1) * 3 + 1, 0.45, rating, DETAIL, "start", "note"), block: true } as Prim);
+      if (rating) prims.push(ratingText((poles - 1) * 3 + 1, 0.45, rating));
       prims.push(...tagAndLabel(-1.2, el));
       return { prims, terminals, body: { x: -0.6, y: -1.6, w: (poles - 1) * 3 + 1.2, h: 3.2 } };
     },
@@ -1577,7 +1579,7 @@ const SYMBOLS: SymbolDef[] = [
           circle(mid, 2.85, 0.32),
         );
       }
-      if (rating) prims.push({ ...text(5.6, -1.2, rating, DETAIL, "start", "note"), block: true } as Prim);
+      if (rating) prims.push(ratingText(5.6, -1.2, rating));
       return {
         prims,
         terminals: [
@@ -1647,7 +1649,7 @@ const SYMBOLS: SymbolDef[] = [
       } else {
         prims.push(text(0, 0.3, "M", 2.2, "middle", "note"), text(0, 2, one ? "1~" : "3~", 1.3, "middle", "note"));
       }
-      if (rating) prims.push({ ...text(4.1, 2.5, rating, DETAIL, "start", "note"), block: true } as Prim);
+      if (rating) prims.push(ratingText(4.1, 2.5, rating));
       prims.push(...tagAndLabel(-4.2, el));
       return {
         prims,
@@ -3137,7 +3139,7 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   // (a selector's position names) are left exactly where they were. Terminal numbers go with
   // their terminals and still read the right way up.
   const flipped = drawnFlip(el);
-  const keep = (p: Prim): boolean => (p.t === "text" && !p.placed && !p.vertical && inLabelBlock(p)) || ((p.t === "text" || p.t === "poly") && !!p.stay);
+  const keep = (p: Prim): boolean => (p.t === "text" && !p.placed && !p.vertical && (inLabelBlock(p) || !!p.rating)) || ((p.t === "text" || p.t === "poly") && !!p.stay);
   // Text that turns reads up the page, its first line on the left (A29).
   const turned = !!def.turnsText && el.rot !== 0;
   const rotated = raw.map((p) =>
@@ -3169,6 +3171,14 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
     for (let i = 0; i < prims.length; i++) {
       const q = prims[i]!;
       if (q.t === "text" && inLabelBlock(q)) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
+    }
+  }
+  // The rating moved by hand, by itself (v0.8 E40).
+  if (el.ratingAt && (el.ratingAt[0] || el.ratingAt[1])) {
+    const [dx, dy] = el.ratingAt;
+    for (let i = 0; i < prims.length; i++) {
+      const q = prims[i]!;
+      if (q.t === "text" && q.rating) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
     }
   }
   const terminals = d.terminals.map((t) => ({
@@ -3313,9 +3323,17 @@ export function connectorNames(el: Element): string[] {
   return Array.from({ length: n }, (_, i) => String(i + 1));
 }
 
-/** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked. */
+/** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked; not a rating (v0.8 E40). */
 // A text with block: false stays where it's drawn though it's a tag: a boundary terminal's number in its cell (v0.7 E5).
-export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
+export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => !p.rating && p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
+
+/**
+ * A part's rating (v0.8 E40): the isolator's overload setting, the fuse's, the transformer's and the
+ * motor's, one piece of code. A block of its own, beside the label block, dragged by itself (`ratingAt`).
+ */
+export function ratingText(x: number, y: number, rating: string): Prim {
+  return { ...text(x, y, rating, DETAIL, "start", "note"), rating: true } as Prim;
+}
 
 /** A rail's or block's names at its ends on the sheet (v0.7 E13): the box round each, to drag it by. */
 export function endNameRects(el: Element, g: Geometry): { end: "left" | "right"; r: Rect }[] {
@@ -3331,11 +3349,20 @@ export function endNameRects(el: Element, g: Geometry): { end: "left" | "right";
   return [...byEnd].map(([end, r]) => ({ end, r }));
 }
 
-/** An element's label block on the sheet: the box round its tags, labels and ratings, or null if it has none. */
+/** An element's label block on the sheet: the box round its tags and labels, or null if it has none. */
 export function labelBlockRect(el: Element, g: Geometry): Rect | null {
+  return blockRect(el, g, inLabelBlock);
+}
+
+/** An element's rating on the sheet (v0.8 E40): the box round it, to drag it by, or null if it has none. */
+export function ratingBlockRect(el: Element, g: Geometry): Rect | null {
+  return blockRect(el, g, (p) => !!p.rating);
+}
+
+function blockRect(el: Element, g: Geometry, which: (p: Extract<Prim, { t: "text" }>) => boolean): Rect | null {
   let r: Rect | null = null;
   for (const p of g.prims) {
-    if (p.t !== "text" || !inLabelBlock(p) || !p.text) continue;
+    if (p.t !== "text" || !which(p) || !p.text) continue;
     const b = textBounds(p);
     if (b) r = r ? unionRect(r, b) : b;
   }

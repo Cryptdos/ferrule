@@ -42,7 +42,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
   import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
@@ -128,6 +128,7 @@
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
+    | { kind: "ratingblock"; id: string; start: Vec; from: Vec; delta: Vec }
     | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
     | { kind: "mark"; id: string; t: number }
     | { kind: "wiretext"; seg: string; f: number }
@@ -998,6 +999,12 @@
       gesture = { kind: "endname", id: en.el.id, end: en.end, start: pt, from: en.el.namesAt?.[en.end] ?? [0, 0], delta: [0, 0] };
       return;
     }
+    // The selected part's rating moves by itself (v0.8 E40).
+    const rb = selectedRatingBlock();
+    if (rb && pointInRect(pt, rb.r, 0.2)) {
+      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? [0, 0], delta: [0, 0] };
+      return;
+    }
     // The selected part's label block moves as one (v0.4.x T14).
     const lb = selectedLabelBlock();
     if (lb && pointInRect(pt, { x: lb.r.x, y: lb.r.y, w: lb.r.w, h: lb.r.h }, 0.2)) {
@@ -1110,7 +1117,7 @@
         const lay = viewLayout(el);
         g.t = nearestOnOutline(lay, [pointer[0] - el.pos[0], pointer[1] - el.pos[1]]);
       }
-    } else if (g.kind === "labelblock" || g.kind === "endname") {
+    } else if (g.kind === "labelblock" || g.kind === "ratingblock" || g.kind === "endname") {
       g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
     } else if (g.kind === "wiretext") {
       const seg = page.segments.find((x) => x.id === g.seg);
@@ -1220,6 +1227,10 @@
     if (!g) return;
     if (g.kind === "labelblock") {
       if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { labelAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
+      return;
+    }
+    if (g.kind === "ratingblock") {
+      if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { ratingAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
       return;
     }
     if (g.kind === "mark") {
@@ -1507,6 +1518,23 @@
     const r = labelBlockRect(el, g);
     return r ? { el, r } : null;
   }
+  /** The one selected part's rating, a block of its own (v0.8 E40). */
+  function selectedRatingBlock(): { el: Element; r: { x: number; y: number; w: number; h: number } } | null {
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;
+    const el = page.elements.find((x) => x.id === editor.selection[0]);
+    const g = el ? geoms.get(el.id) : undefined;
+    if (!el || !g) return null;
+    const r = ratingBlockRect(el, g);
+    return r ? { el, r } : null;
+  }
+  const ratingBlock = $derived.by(() => {
+    void editor.selection;
+    const rb = selectedRatingBlock();
+    if (!rb) return null;
+    const g = gesture as Gesture;
+    const d = g?.kind === "ratingblock" ? g.delta : [0, 0];
+    return { x: rb.r.x + d[0], y: rb.r.y + d[1], w: rb.r.w, h: rb.r.h, moving: g?.kind === "ratingblock" };
+  });
   /** The one selected plant view's mark (v0.7 E6): where it is on the sheet, and its place round the outline. */
   function selectedMark(): { el: Element; at: Vec; t: number } | null {
     if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;
@@ -1878,6 +1906,10 @@
       {#if markHandle}
         <!-- A selected plant view's mark: drag it round the box's outline (v0.7 E6). -->
         <circle class="labelblock" class:moving={markHandle.moving} cx={markHandle.x} cy={markHandle.y} r="1.6" />
+      {/if}
+      {#if ratingBlock}
+        <!-- A selected part's rating: drag it by itself (v0.8 E40). -->
+        <rect class="labelblock" class:moving={ratingBlock.moving} x={ratingBlock.x - 0.25} y={ratingBlock.y - 0.2} width={ratingBlock.w + 0.5} height={ratingBlock.h + 0.4} />
       {/if}
       {#each endNames as n, i (i)}
         <!-- A selected rail's or block's name at an end: drag it by itself (v0.7 E13). -->
