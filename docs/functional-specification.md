@@ -249,7 +249,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 - **DE-21** *Goes to*: **Channel** (wired straight to a controller channel), **Channel, via relay** (the plant switches a relay whose contact switches the channel, or the reverse for an output), or **Panel only** (used in the panel's own circuits; never needs a channel).
 - **DE-22** A supply or powered point's Properties set no voltage or load: they say that what it takes and draws, or gives with its rating, is its plant's device's, with *Devices →* (DE-89).
-- **DE-23** An allocated point shows how it's wired to its channel: *✓ Wired straight to its channel*; *✓ Wired to its channel via K…*; *✓ Wired: confirmed by hand* (with *Undo*); *Not wired straight to its channel: check the drawing* (with *Confirm by hand*); or *Not drawn yet*.
+- **DE-23** An allocated point shows how it's wired to its channel: *✓ Wired straight to its channel*; *✓ Wired to its channel via K…*; *✓ Wired: confirmed by hand* (with *Back to review*, v0.8 E57); *Not wired straight to its channel: check the drawing* (with *Confirm by hand*); or *Not drawn yet*.
 - **DE-92** Each terminal of a point has a **role**, picked by hand from a drop-down beside it in the point's Properties, from those its form offers. A terminal reads as its number, then the maker's id where it has one (`3 · 11`); the id stays what's printed (11, 12, 14; Y, G, G0) and isn't read by the simulator. Nothing fills a role in, from the name or the order: a point's terminals start with none.
 
   | Form | Roles |
@@ -800,7 +800,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-29** | warning | A module has no terminals: *Generate…* or *Terminals…* |
 | **CK-30** | info | Plant in Design's table isn't drawn yet (comms-only plant excepted) |
 | **CK-31** | warning | A point goes to a channel and has none (once there's a controller) |
-| **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand* |
+| **CK-32** | warning | An allocated point isn't wired straight to its channel: check, then *Confirm by hand*. Once confirmed it's CK-77's info line instead |
 | **CK-33** | warning | Plant marked *In the panel* is drawn below the boundary |
 | **CK-34** | info | Equipment drawn in the field isn't plant in Design's table (local isolators and cable screens excepted) |
 | **CK-35** | | ~~An interlock fails; is never on; isn't proved yet; isn't drawn; or has too many sequences~~ *Withdrawn in v0.6 (E19): CK-59 keeps the not drawn* |
@@ -824,7 +824,8 @@ Design's findings appear only once a project uses Design.
 - **CK-37** **Direct:** the point's wire reaches the channel's own pin. Supply rails and an input's shared common don't count.
 - **CK-38** **Via one relay:** the point's wire reaches a relay's coil and a contact of that same relay reaches the channel's own pin (or the reverse for an output). Shown as *✓ via K8-37*.
 - **CK-39** **To review:** anything else: two relays in a row, a switch or timer between, contacts combined.
-- **CK-40** *Confirm by hand* marks a to-review point as wired. The confirmation is kept against the wiring at both ends as it was: change either end and it's back to review by itself; changes elsewhere leave it alone.
+- **CK-40** *Confirm by hand* marks a to-review point as wired. The confirmation is kept against the wiring at both ends as it was: change either end and it's back to review by itself; changes elsewhere leave it alone. Its info line (CK-77) goes with it.
+- **CK-77** Each point confirmed by hand is an info line in Check (v0.8 E57), one a confirmation: *Flow switch flow (FS1) to A3-23:DI1: confirmed by hand*, with *Show* and *Back to review*, which takes the confirmation off so the point is CK-32's warning again. The same *Back to review* is beside *✓ Wired: confirmed by hand* in the point's Properties in Design. As info, *Hide info* hides it and the Check button's count (CK-56) leaves it out.
 
 ### Layout
 
