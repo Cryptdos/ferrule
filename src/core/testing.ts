@@ -1,10 +1,12 @@
 /**
  * For tests: a control circuit's CCT and 0V busbars, each on its own
- * distribution, as most simulation tests need. With no Incoming supply drawn
- * they're the supply and return.
+ * distribution, as most simulation tests need, fed by an Incoming supply of
+ * their own off the sheet's edge (v0.8 E55: only a drawn source feeds
+ * anything). `bare` leaves the supply out.
  */
 import type { Distribution, Element, PinRole, Project } from "./model";
-import { addElement, addSupply, conductorsOf, updateDistribution } from "./ops";
+import { addElement, addSupply, connect, conductorsOf, updateDistribution } from "./ops";
+import { terminalNames } from "./symbols";
 
 /** A 24 V DC Controls supply, its +V named CCT and its 0V 0V, made once. */
 export function controls(project: Project): { cct: Distribution; ov: Distribution } {
@@ -13,10 +15,17 @@ export function controls(project: Project): { cct: Distribution; ov: Distributio
   return { cct: cct!, ov: ov! };
 }
 
-export function controlBusbars(project: Project, pageId: string, top = 10, bottom = 80, length = 140): { cct: Element; ov: Element } {
+export function controlBusbars(project: Project, pageId: string, top = 10, bottom = 80, length = 140, bare = false): { cct: Element; ov: Element } {
   const d = controls(project);
   const cct = addElement(project, pageId, "rail", [0, top], { params: { dist: d.cct.id, length } });
   const ov = addElement(project, pageId, "rail", [0, bottom], { params: { dist: d.ov.id, length } });
+  if (!bare) {
+    const supply = project.supplies.find((x) => x.name === "Controls")!;
+    const inc = addElement(project, pageId, "supply", [length + 4, Math.round((top + bottom) / 2)], { params: { supply: supply.id } });
+    const [plus, zero] = terminalNames(inc);
+    connect(project, pageId, [inc.id, plus!], [cct.id, String(length)]);
+    connect(project, pageId, [inc.id, zero!], [ov.id, String(length)]);
+  }
   return { cct, ov };
 }
 

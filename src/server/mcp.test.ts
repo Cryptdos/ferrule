@@ -164,15 +164,20 @@ describe("MCP simulation", () => {
     const project = (await call("create_project", { name: "Sim Panel" })).data.id;
     const add = async (symbol: string, x: number, y: number, params = {}) =>
       (await call("add_element", { project, sheet: 1, symbol, x, y, params })).data;
-    const [cd, od] = (await call("add_supply", { project, name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "CCT" }, { name: "0V" }] })).data[0].conductors;
+    const sup = (await call("add_supply", { project, name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "CCT" }, { name: "0V" }] })).data[0];
+    const [cd, od] = sup.conductors;
     const cct = await add("rail", 0, 10, { dist: cd.id, length: 140 });
     const ov = await add("rail", 0, 80, { dist: od.id, length: 140 });
+    // Only a drawn source feeds anything (v0.8 E55).
+    const inc = await add("supply", 144, 45, { supply: sup.id });
     const s1 = await add("selector", 20, 30);
     const s2 = await add("selector", 60, 30);
     const q1 = await add("coil", 20, 70, { type: "contactor" });
     const q2 = await add("coil", 60, 70, { type: "contactor" });
     const c = (f: [string, string], t: [string, string]) =>
       call("connect", { project, sheet: 1, from: { element: f[0], terminal: f[1] }, to: { element: t[0], terminal: t[1] } });
+    await c([inc.id, "+V"], [cct.id, "140"]);
+    await c([inc.id, "0V"], [ov.id, "140"]);
     await c([cct.id, "20"], [s1.id, "13"]);
     await c([s1.id, "14"], [q1.id, "A1"]);
     await c([q1.id, "A2"], [ov.id, "20"]);

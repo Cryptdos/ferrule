@@ -154,12 +154,10 @@ describe("after v0.6: switched lines (E49)", () => {
     expect(checkProject(straight).filter((m) => /LT|joined/.test(m.message)).map((m) => [m.level, m.message])).toEqual([["warning", "Sheet 1: Controls LT is wired straight to CCT: nothing switches it"]]);
   });
 
-  test("not a source with no Incoming supply drawn; deleted, its rails go local; a system change keeps it on its line", async () => {
-    const { deleteSwitchedLine, deleteElements, updateSupply, supplyTree, addSwitchedLine } = await import("./ops");
+  test("not a source of its own, live only through its switch; deleted, its rails go local; a system change keeps it on its line", async () => {
+    const { deleteSwitchedLine, updateSupply, supplyTree, addSwitchedLine } = await import("./ops");
     const { compile, initialState, hold } = await import("./sim");
     const { p, s, lt, sw, lamp, rl, cct } = await lampTest();
-    const inc = p.pages[0]!.elements.find((e) => e.symbol === "supply")!;
-    deleteElements(p, p.pages[0]!.id, [inc.id]);
     const c = compile(p);
     expect(initialState(c).lamps[lamp.id]).toBeFalsy();
     expect(hold(c, initialState(c), sw.id, true).lamps[lamp.id]).toBe(true);

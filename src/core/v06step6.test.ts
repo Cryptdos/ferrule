@@ -160,7 +160,8 @@ describe("v0.6 step 6: E17, current flowing", () => {
     const c = sim.compile(p);
     const s = sim.initialState(c);
     expect(flowOnPage(page, c, s).size).toBe(0);
-    expect(page.segments.some((x) => s.live.includes(x.conductor))).toBe(false);
+    // The lamp's own wires (the supply's feed to CCT is live, as it should be).
+    expect(page.segments.filter((x) => x.from[0] === h.id || x.to[0] === h.id).some((x) => s.live.includes(x.conductor))).toBe(false);
   });
 });
 

@@ -151,21 +151,22 @@ describe("wire labels the drafter can hide", () => {
   });
 });
 
-describe("simulating without an Incoming supply", () => {
-  test("CCT and 0V distributions are the supply; a transformer also feeding them isn't a short", () => {
+describe("simulating with no source drawn (v0.8 E55)", () => {
+  test("rails on a supply nothing feeds are dead: a lamp on them isn't lit, and a transformer with nothing on its primary feeds nothing", () => {
     const { p, pg } = project();
     const cct = conductor(p, "CCT", "line", { voltage: 24 });
     const ov = conductor(p, "0V", "neutral");
     const c = addElement(p, pg, "rail", [0, 30], { params: { dist: cct.id, length: 100 } });
     const o = addElement(p, pg, "rail", [0, 80], { params: { dist: ov.id, length: 100 } });
-    const t = addElement(p, pg, "transformer", [10, 15]);
-    connect(p, pg, [t.id, "S1"], [c.id, "10"]);
-    connect(p, pg, [t.id, "S2"], [o.id, "13"]);
     const h = addElement(p, pg, "lamp", [40, 55]);
     connect(p, pg, [c.id, "40"], [h.id, "+V"]);
     connect(p, pg, [h.id, "-V"], [o.id, "40"]);
+    expect(initialState(compile(p)).lamps[h.id]).toBeFalsy();
+    const t = addElement(p, pg, "transformer", [10, 15]);
+    connect(p, pg, [t.id, "S1"], [c.id, "10"]);
+    connect(p, pg, [t.id, "S2"], [o.id, "13"]);
     const s = initialState(compile(p));
-    expect(s.lamps[h.id]).toBe(true);
+    expect(s.lamps[h.id]).toBeFalsy();
     expect(s.short).toBe(false);
   });
 });

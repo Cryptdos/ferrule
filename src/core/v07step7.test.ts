@@ -94,7 +94,7 @@ describe("v0.7 step 7: E35, test sheets", () => {
     p.project.drawingNo = "EX-1";
     updateRevision(p, 0, { status: "For construction" });
     const pg = p.pages[0]!.id;
-    const { cct, ov } = controlBusbars(p, pg, 10, 80);
+    const { cct, ov } = controlBusbars(p, pg, 10, 80, 140, true);
     const k = addElement(p, pg, "coil", [40, 45]);
     connect(p, pg, [cct.id, "40"], [k.id, "A1"]);
     connect(p, pg, [k.id, "A2"], [ov.id, "40"]);

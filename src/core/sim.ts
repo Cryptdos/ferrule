@@ -7,8 +7,8 @@
  *
  * Power comes from supplies: an Incoming supply part (its phases against
  * its neutral, or + against -), and a transformer's secondary once its
- * primary is energised. A drawing with no Incoming supply part is fed, as
- * before, by rails named CCT or 24V against a rail named 0V. A load is
+ * primary is energised, and a plant's power output: only a drawn source
+ * (v0.8 E55; nothing stands in for one). A load is
  * energised when its ends reach a phase and the return of the same supply
  * (or two different phases) through closed links. Contacts follow their
  * coils, so the circuit is solved again until nothing changes. Timers run
@@ -72,7 +72,7 @@ export interface Input {
 
 /** A source of power: phases (or +) against a return (N or -). */
 export interface Supply {
-  /** The element it comes from: an Incoming supply, a transformer, or "rails". */
+  /** The element it comes from: an Incoming supply, a transformer, or a plant output's ref. */
   el: string;
   phases: string[];
   ret: string[];
@@ -104,8 +104,6 @@ export interface Circuit {
   /** For drawing: is each switching element operated (contact closed/opened, button pressed)? */
   ops: Map<string, (s: SimState) => boolean>;
   loads: Load[];
-  supply: Set<string>;
-  ret: Set<string>;
   inputs: Input[];
   /** Timer settings by element id: delay in seconds and mode. */
   timers: Map<string, { delay: number; mode: TimerMode }>;
@@ -161,8 +159,6 @@ export function compile(project: Project): Circuit {
   const timers = new Map<string, { delay: number; mode: TimerMode }>();
   const names = new Map<string, string>();
   const viewGroups = new Map<string, string>();
-  const supply = new Set<string>();
-  const ret = new Set<string>();
   const supplies: Supply[] = [];
   const followers: Follower[] = [];
   const ops = new Map<string, (s: SimState) => boolean>();
@@ -170,8 +166,7 @@ export function compile(project: Project): Circuit {
   const outputs = new Map<string, (s: SimState) => boolean>();
   const points = new Map<string, { form: string; plant: string; name: string }>();
   const states = new Map<string, (s: SimState) => boolean>();
-  const hasIncoming = project.pages.some((pg) => pg.elements.some((e) => e.symbol === "supply"));
-  /** A node of each distribution's blocks and rails, the first found: with no Incoming supply part, what can stand in. */
+  /** A node of each distribution's blocks and rails, the first found: what a plant supply out reaches. */
   const barNode = new Map<string, string>();
   /** Plant supply outs: their supply's index, and the pin each feeds from (v0.5 A57: wired like anything else). */
   const plantOuts: { i: number; sig: string; com?: string }[] = [];
@@ -207,8 +202,7 @@ export function compile(project: Project): Circuit {
         case "rail": {
           const conds = project.conductors.filter((c) => c.terminals.some(([id]) => id === el.id)).map((c) => c.id);
           conds.forEach((c) => railNodes.add(c));
-          // One node per distribution is enough: the rest are joined to it. Whether its
-          // blocks stand in as the supply is settled once the wiring is known (below).
+          // One node per distribution is enough: the rest are joined to it.
           const d = project.distributions.find((x) => x.id === el.params.dist);
           const first = conds[0];
           if (d && first && !barNode.has(d.id)) barNode.set(d.id, first);
@@ -415,28 +409,10 @@ export function compile(project: Project): Circuit {
   // together, which isn't a short.
   const wiring = new UF();
   for (const l of links) wiring.union(l.a, l.b);
-  const fedByPlant = new Set<string>();
   for (const o of plantOuts) {
-    const reach = (from: string) => [...barNode].filter(([, at]) => wiring.find(at) === wiring.find(from)).map(([d]) => d);
-    const fed = reach(o.sig);
-    if (fed[0]) supplies[o.i]!.dist = fed[0];
-    for (const d of [...fed, ...(o.com ? reach(o.com) : [])]) fedByPlant.add(d);
+    const reach = [...barNode].filter(([, at]) => wiring.find(at) === wiring.find(o.sig)).map(([d]) => d);
+    if (reach[0]) supplies[o.i]!.dist = reach[0];
   }
-  // Without an Incoming supply part, busbars on a line or DC + distribution are the supply,
-  // and those on a neutral or DC 0 V distribution the return, as drawn: except where a plant
-  // supply out reaches them by wire, which is their source, so switching it off takes them down.
-  if (!hasIncoming) {
-    for (const [id, at] of barNode) {
-      const d = project.distributions.find((x) => x.id === id)!;
-      if (fedByPlant.has(id)) continue;
-      // A switched line (E49) isn't a source: it's live only while something switches it from its line.
-      if (d.from) continue;
-      // By the conductor's role in its supply (v0.6 E29): Line, L1 to L3, +V and -V feed; Neutral, 0V and M return.
-      if (roleFeeds(d.role)) supply.add(at);
-      else ret.add(at);
-    }
-  }
-  if (supply.size && ret.size) supplies.push({ el: "rails", phases: [...supply], ret: [...ret] });
   // What each part's "on" is, for conditions: energised, lit, closed, operated.
   for (const [id, fn] of ops) {
     const el = byId.get(id);
@@ -449,7 +425,7 @@ export function compile(project: Project): Circuit {
     else if (!states.has(l.el)) states.set(l.el, (s) => !!s.energised[l.el]);
   }
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
-  return { links, loads, supply, ret, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups };
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups };
 }
 
 /** A device's own pin, whichever views show it. */
@@ -528,9 +504,7 @@ function pass(c: Circuit, s: SimState) {
       const ph = x.phases.map((p) => uf.find(p));
       return ph.some((p) => x.ret.some((r) => uf.find(r) === p)) || new Set(ph).size < ph.length;
     }) ||
-    // (The stand-in supply drawn from busbars isn't a real source: a transformer feeding them isn't a short.)
     live.some((x, i) =>
-      x.el !== "rails" &&
       x.phases.some((p) => {
         const r = uf.find(p);
         const other = fedBy.get(r);
@@ -592,6 +566,15 @@ export interface FlowEdge {
  */
 /** Where counts on the return side start, back from the return (v0.7 E17): above any count from a phase. */
 export const RETURN_COUNT = 1_000_000;
+
+/**
+ * Nothing could ever feed the project (v0.8 E55): it has something to power
+ * but no source of its own, an Incoming supply or a plant's power output (a
+ * transformer only passes on what its primary is given).
+ */
+export function unsupplied(c: Circuit): boolean {
+  return c.loads.length > 0 && !c.supplies.some((x) => !x.primary);
+}
 
 export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number> } {
   const uf = new UF();
