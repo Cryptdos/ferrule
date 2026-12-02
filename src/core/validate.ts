@@ -18,6 +18,7 @@ import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from ".
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
+import { fieldEnd } from "./wires";
 
 export class ProjectFormatError extends Error {}
 
@@ -583,9 +584,9 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       if (typeof s.id !== "string" || !ref(s.from) || !ref(s.to)) {
         throw new ProjectFormatError(`Wire ${j + 1} on page ${i + 1} is malformed`);
       }
-      // A field wire takes no colour (v0.8 E47): one it has is dropped as it's read. Field as isFieldWire has it: set so, or an end outside the boundary.
-      const external = (id: string) => elements.find((e) => e.id === id)?.zone === "external";
-      const isField = typeof s.field === "boolean" ? s.field : external((s.from as string[])[0]!) || external((s.to as string[])[0]!);
+      // A field wire takes no colour (v0.8 E47): one it has is dropped as it's read. Field as isFieldWire has it (the one test, `fieldEnd`).
+      const end = (r: string[]) => fieldEnd(elements.find((e) => e.id === r[0]), r[1]!);
+      const isField = typeof s.field === "boolean" ? s.field : end(s.from as string[]) || end(s.to as string[]);
       return {
         id: s.id,
         conductor: strOr(s.conductor),

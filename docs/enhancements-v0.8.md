@@ -793,7 +793,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2: K2-37 selected, its table boxed; dragged, the box with it.
 
-- [ ] **E65. A wire on a boundary terminal's field side is a field wire.** *Fix. DR-31, DR-24. From point 130. Build 0.8.20. Ruled 2 Dec 2026.*
+- [x] **E65. A wire on a boundary terminal's field side is a field wire.** *Built: PR 225.* *Fix. DR-31, DR-24. From point 130. Build 0.8.20. Ruled 2 Dec 2026.*
 
   **What's wrong.** A link below the boundary from 1-38's field side to 1-39's is drawn solid, and *Kind* says panel (`Screenshot 2026-12-02 193657.jpg`).
 
@@ -828,7 +828,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A screen placed: dashed. Its label and cable dragged together.
 
-- [ ] **E68. The legs on an Incoming supply's arrows are field wires.** *Tweak. DR-31, DR-27, PT-21. From point 133. Build 0.8.20. Ruled 2 Dec 2026. Follows E47.*
+- [x] **E68. The legs on an Incoming supply's arrows are field wires.** *Built: PR 225.* *Tweak. DR-31, DR-27, PT-21. From point 133. Build 0.8.20. Ruled 2 Dec 2026. Follows E47.*
 
   **What's wrong.** With the arrows drawn above the boundary, their legs are panel wires, coloured and numbered (`Screenshot 2026-12-02 200327.jpg`). E47 made the incoming cable a field wire *like any other*, and it was built as any other: field by *Kind*, or by being below the boundary. *Your ruling:* incoming legs are always field cables in a real panel, so that's the default; a drafter who wants one as a panel wire can set it.
 

@@ -1,7 +1,7 @@
 /** v0.8 round one, step 4: wires, link ends and names on the sheet (design-v0.8.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addPage, addPlant, addSupply, connect, pairLinkEnds, placePlantView, setBoundary, setWireColour, updateDistribution, updateElement } from "./ops";
+import { addElement, addPage, addPlant, addSupply, connect, pairLinkEnds, placePlantView, setBoundary, setWireColour, setWireKind, updateDistribution, updateElement } from "./ops";
 import { controlBusbars } from "./testing";
 import { isFieldWire } from "./wires";
 import { localGeometry, textBounds } from "./symbols";
@@ -20,37 +20,55 @@ function incoming(colours = true) {
 }
 
 describe("v0.8 E29: wires take their colours from an Incoming supply", () => {
-  test("legs drawn from its arrows take its conductors' colours, and pass them on", () => {
+  // The legs on its arrows are field wires (v0.8 E68): uncoloured, the arrow's colour carried through them (E43).
+  test("legs drawn from its arrows are field legs, uncoloured; the panel wires beyond take its conductors' colours", () => {
     const { p, pg, sup, lamp } = incoming();
+    const fuse = addElement(p, pg, "fuse", [20, 25]);
+    const ret = addElement(p, pg, "terminal", [30, 25]);
+    connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
+    connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
+    connect(p, pg, [lamp.id, "-V"], [ret.id, "1"]);
+    connect(p, pg, [ret.id, "2"], [sup.id, "N"]);
+    const seg = (a: string, b: string) => p.pages[0]!.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!;
+    expect(isFieldWire(p.pages[0]!, seg(sup.id, fuse.id))).toBe(true);
+    expect(seg(sup.id, fuse.id).colour).toBeUndefined();
+    // On through the fuse, as DR-27 has it.
+    expect(seg(fuse.id, lamp.id).colour).toBe("Bn");
+    expect(seg(ret.id, sup.id).colour).toBeUndefined();
+    expect(seg(lamp.id, ret.id).colour).toBe("Bu");
+  });
+
+  test("given its colour afterwards, the supply's conductor colours the panel wires beyond its legs", () => {
+    const { p, pg, s, sup, lamp } = incoming(false);
     const fuse = addElement(p, pg, "fuse", [20, 25]);
     connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
     connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
-    connect(p, pg, [lamp.id, "-V"], [sup.id, "N"]);
-    const colourOf = (a: string, b: string) => p.pages[0]!.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!.colour;
-    expect(colourOf(sup.id, fuse.id)).toBe("Bn");
-    // On through the fuse, as DR-27 has it.
-    expect(colourOf(fuse.id, lamp.id)).toBe("Bn");
-    expect(colourOf(lamp.id, sup.id)).toBe("Bu");
-  });
-
-  test("given its colour afterwards, the supply's conductor colours the legs on its arrow", () => {
-    const { p, pg, s, sup, lamp } = incoming(false);
-    connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
-    const leg = p.pages[0]!.segments[0]!;
-    expect(leg.colour).toBeUndefined();
+    const [leg, beyond] = p.pages[0]!.segments;
+    expect(beyond!.colour).toBeUndefined();
     const d = p.distributions.find((x) => x.supply === s.id && x.role === "line")!;
     updateDistribution(p, d.id, { colour: "Bn" });
+    expect(leg!.colour).toBeUndefined();
+    expect(beyond!.colour).toBe("Bn");
+  });
+
+  test("a leg on the arrow set to Panel wiring is a panel wire again, coloured from its arrow", () => {
+    const { p, pg, sup, lamp } = incoming();
+    connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
+    const leg = p.pages[0]!.segments[0]!;
+    expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
+    expect(leg.colour).toBeUndefined();
+    setWireKind(p, pg, [leg.id], { field: false });
+    expect(isFieldWire(p.pages[0]!, leg)).toBe(false);
     expect(leg.colour).toBe("Bn");
   });
 
-  test("below the panel boundary, the leg on the arrow is a field leg like any other (v0.8 E47): uncoloured, the colour carried through it (E43)", () => {
+  test("below the panel boundary too: the leg on the arrow is a field leg, the colour carried through it (E43)", () => {
     const { p, pg, sup, lamp } = incoming();
-    // The supply comes in from below the panel boundary: the incoming cable is a field leg.
     sup.pos = [20, 70];
     setBoundary(p, pg, 50);
     const term = addElement(p, pg, "terminal", [20, 50]);
-    connect(p, pg, [sup.id, "L"], [term.id, "1"]);
-    connect(p, pg, [term.id, "2"], [lamp.id, "+V"]);
+    connect(p, pg, [sup.id, "L"], [term.id, "2"]);
+    connect(p, pg, [term.id, "1"], [lamp.id, "+V"]);
     const segs = p.pages[0]!.segments;
     expect(segs.map((x) => isFieldWire(p.pages[0]!, x))).toEqual([true, false]);
     expect(segs.map((x) => x.colour)).toEqual([undefined, "Bn"]);
@@ -61,7 +79,7 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
   test("a field wire off a coloured rail stays uncoloured, and passes nothing to the panel wire beyond it", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
-    const { cct } = controlBusbars(p, pg);
+    const { cct } = controlBusbars(p, pg, 10, 80, 140, true);
     updateDistribution(p, String(cct.params.dist), { colour: "Or" });
     setBoundary(p, pg, 50);
     const fan = addPlant(p, "U1", "Fan", ["1", "2"]);
