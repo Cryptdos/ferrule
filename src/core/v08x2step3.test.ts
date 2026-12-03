@@ -1,5 +1,7 @@
 /** v0.8 x2 step 3: E60 (a channel by its own terminals), E61 (a further view starts empty), E59. */
 import { describe, expect, test } from "bun:test";
+/** Building CP-02 takes longer than bun\'s 5 s default on a slow machine (v0.8.x3 step 0). */
+const CP02_TIMEOUT = 30_000;
 import { buildCp02 } from "../bench/cp02";
 import { checkProject } from "./checks";
 import { newProject } from "./model";
@@ -37,7 +39,7 @@ describe("v0.8 E60: a channel is shown by its own terminals; a shared common goe
     const pt = (item.points ?? []).find((q) => q.pins.some((t) => shared.includes(t)))!;
     setPlantViewTerminals(p, page.id, view.id, tickChannel(item, shownOf(view), pt, true));
     expect([...shownOf(view)].sort()).toEqual([...pt.pins].sort());
-  });
+  }, CP02_TIMEOUT);
 });
 
 describe("v0.8 E61: a further view of plant or a module starts with nothing ticked", () => {
@@ -74,5 +76,5 @@ describe("v0.8 E61: a further view of plant or a module starts with nothing tick
     const [copy] = duplicateElements(p, page.id, [view.id], [0, 30]);
     expect(page.elements.find((e) => e.id === copy)!.params.show).toBe("");
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
-  });
+  }, CP02_TIMEOUT);
 });

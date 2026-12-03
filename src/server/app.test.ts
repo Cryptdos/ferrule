@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+/** Building CP-02 takes longer than bun\'s 5 s default on a slow machine (v0.8.x3 step 0). */
+const CP02_TIMEOUT = 30_000;
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -141,7 +143,7 @@ describe("examples", () => {
       expect(p.pages).toHaveLength(sheets);
       expect((await a.request(`/api/examples/${name}`, { method: "POST" })).status).toBe(409);
     }
-  });
+  }, CP02_TIMEOUT);
 });
 
 describe("project files anywhere", () => {

@@ -123,9 +123,9 @@ Judgement calls made while building, each with its step and PR.
 
 Kept in this plan so it isn't lost. Round two gets its own plan when the user asks for one.
 
-- **Entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. With them come `test-workbench.md` and the rest of the pictures in `mockups\`.
+- **Entries:** E2, E4, E7, E12, E18, E19, E20, E21, E23. E22 and E34 (with E19's feed) went into the third fix build and E6 (Verify) to v0.9, all ruled 3 Dec 2026 (`enhancements.md`, *The order it's built in*). `test-workbench.md` and its pictures go with E6, to v0.9; the rest of the pictures in `mockups\` come with round two.
 - **E19 (the wires as built) is built first,** on its own, by Fable. Whichever model is building stops before it, notifies the user and waits for the model to be switched; when E19 is merged it stops again, prints CP-02's wire check for the user to judge, and waits for the switch back.
-- **E21 follows E19, also Fable.** E34 is built after E19 and takes its feed from it.
-- **A stop in E6:** once results are kept in the file and the build's lock works, before any form is built. The examples are rebuilt and a smoke test run there, to see there's still a working application.
+- **E21 follows E19, also Fable.** E19's feed is built already, with E34, in the third fix build: E19's chains start from it.
+- ~~**A stop in E6.**~~ Goes with E6, to v0.9 (ruled 3 Dec 2026).
 - **A project drawn in the round-one build needn't open after round two.**
 - **The user's two own examples** follow after round one, once drafting has little friction; they come in as build scripts from the `.ferrule` files the user sends.
