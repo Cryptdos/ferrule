@@ -8,7 +8,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-71 entries, E1 to E71: 70 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build; E52 on are out of QA on build 0.8.20, the first fix build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+75 entries, E1 to E75: 74 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build; E52 on are out of QA on build 0.8.20, the first fix build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -23,6 +23,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **STOP after round one, for as long as it takes** (ruled 1 Dec 2026): the round-one build is used and QA'd, a lot, and what that finds is fixed, until basic drafting is very stable; it has a lot of friction now. Round two isn't expected to follow closely, and starts only on the user's word. Fixes found at the stop go in as entries, under the lock as before. Point 45 (DB-01 and CP-02 against their drawings) is judged there, as E17 puts them on the project list.
 - **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md`; testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
 - **Found testing build 0.8.20, for the second fix build:** E52 to E71, twenty entries: E52 to E69 from points 116 to 136 (`review.md`), E70, the kitchen-sink project, asked for with them, and E71 from point 137, found while the plan waited; ruled 2 Dec 2026 (E71 decisive as raised). They go out as one fix build on the user's word, by a plan of its own. E52 to E54 and E71 come with a patch already tried (`qa-116-118.patch`). Point 122 is parked for v0.9; points 132 and 135 are closed as they are.
+- **Found testing build 0.8.33:** E72 (point 138), raised 3 Dec 2026 before testing and ruled after it: E69 reverted whole, built on its own in PR 229. E73 (point 139), a fix: CK-53 naming the wrong sheet since E66. E74 (point 140), a fix: a wire into a terminal that faces away from it routed along a rail. E75 (point 141), a fix: contacts numbered as the relays, contactors and timers in the field are.
 - **Round two, 12 entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Its own stops stand: before and after E19, and in E6.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two.
 - **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
@@ -884,6 +885,72 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** Read at 0.8.20. `flowOnPage` (`flow.ts`) treats every terminal of a part as one point on a wire (`vertex` is the element's id alone), right for a terminal strip or a tee but not for a plant view: there, 4-33's wire meets 4-29's at the view, and the view carries current, so the wire isn't pruned as a dead end. The fix: a view's terminals are each a point of their own, joined only where they're one point in the plant (a Through point's, `bridged()` in `symbols.ts`, collected by `compile` as `viewGroups`), and a terminal no flowing edge reaches has no role, so its branch is pruned. In `qa-116-118.patch`, with E52 to E54. SM-5 is rewritten.
 
   **To look at once built.** Your case rebuilt: each input made in turn, then both: only the made contact's feed and return run. CP-02 sh. 29 and CP-01 sh. 13 and 15 at rest: a valve's 24 V runs to its power terminal, not to its *Open* end switch (S1), which is open at rest. DB-01's Through point: as before.
+
+- [x] **E72. Export PDF without the default-browser read, unless E69's proves flawless.** *Built: PR 229.* *Tweak. SC-10. From point 138. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026 after testing: E69 taken out whole. Follows E69.*
+
+  **What's wrong.** E69 finds the PC's default browser to make the PDF with: on Windows it reads the registry (the https `UserChoice` and its open command), on Linux `xdg-settings`. *Your note:* it sounds too complicated for what it does. Export PDF is a simple function, and a browser that won't print isn't Ferrule's to work round at length. If it works flawlessly in testing it may stay; if not, it goes.
+
+  - **If QA on 0.8.33 finds any fault in it, the default-browser read goes:** no registry or `xdg-settings` read, no list of browsers that aren't Chromium-based.
+  - **What stays** is plain: `FERRULE_BROWSER` first; then Edge if the page says it's Edge, Chrome if it says Chrome; then the others found, each tried in turn until one writes the file, the message naming each one tried. A browser Ferrule can't find by itself (Helium) is named with `FERRULE_BROWSER`, as it was at 0.8.20.
+  - **If it works without fault, E72 is dropped,** struck through with the reason.
+
+  *My call, not ruled:* keep the loop and the page's family when the read goes. They're a few lines, read nothing from the PC, and are what stopped one failing browser ending the export. The alternative is back to 0.8.20 exactly (Edge first, the first found only). Say which at the ruling.
+
+  **For whoever builds it.** Read at 0.8.33. `src/server/pdf.ts`: `defaultBrowser()`, `regValue()`, `programOf()` and `NOT_CHROMIUM` go; `candidates()` loses its `defaultBrowser` option; `browsersFor()` stops calling it. `v08x2step6.test.ts`'s default-browser and command-line cases go; the order and loop tests stay. SC-10, the README's two lines on Export PDF and the decisions table are rewritten.
+
+  **To look at once built.** On your PC: the app in Edge, export works or names each browser tried; in Helium with `FERRULE_BROWSER` set to it, export works.
+
+  *Ruled 3 Dec 2026, after testing 0.8.33:* it isn't flawless. With the app in Helium, export still went to Edge and failed (*msedge.exe … couldn't make the PDF: it stopped with code 0 without writing a file*). *Your ruling:* revert E69's code whole, back to 0.8.20's export: `FERRULE_BROWSER` if set, else Edge, then Chrome, the first found. The loop and the page's family go too, not only the default-browser read. A browser that won't print is outside Ferrule's remit, and isn't worked round in its code. `FERRULE_BROWSER` names Helium where Edge won't print. Built in PR 229, on its own, at your word.
+
+- [ ] **E73. Supplies joined through a field link: Check names the sheet the link is on.** *Fix. CK-53. From point 139. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
+
+  **What's wrong.** KS-01: the link on sheet 4 joins S24 to S0V, and Check says *Sheet 2: Spare 24V S24 is joined to Spare 24V S0V*. Sheet 2 is only the first sheet with a wire on either supply. Its lamp is wired correctly, and one wire on S24 or S0V there is enough to take the finding there, with the lamp's own wire unconnected. Remove both and it says sheet 4. *Show* goes to the wrong sheet as well.
+
+  - **A join of supplies names the sheet of the wire that makes it,** and *Show* picks that wire. That holds whether the join is a wire on two supplies' conductors at once or, since E66, a field link between them.
+
+  **For whoever builds it.** Read at 0.8.33. `supplyJoins` (`supplies.ts`) finds the wires that make the join as the conductors on both supplies (`both`). Before E66 a field link merged S24 and S0V into one conductor, and that was it. Since E66 the link keeps them apart and joins them only through `netJoins`, so no conductor is on both. `both` comes back empty and the fallback, every conductor of the joined group, takes in every S24 and S0V wire in the project. `supplyJoinChecks` then reports the first sheet holding any of them. The fix: when `both` is empty, the wires that make the join are the field links (`isFieldLink`, `conductors.ts`) between the group's conductors, and the finding takes their sheet and ids. KS-01's snapshot moves from *Sheet 2:* to *Sheet 4:*, and the benchmark doc with it. CK-53 is rewritten.
+
+  **To look at once built.** KS-01: *Sheet 4: Spare 24V S24 is joined to Spare 24V S0V*, *Show* on the link. A join by an ordinary wire, as before.
+
+- [ ] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026.*
+
+  **What's wrong.** KS-01 sh. 3: 3-24 comes up from its boundary terminal to FLOW PROVEN's A1, which is on top of the coil. It runs all the way up to the 24V rail, along the rail over the coil, and down into A1 (your screenshots, 3 Dec 2026). Redrawn, it does the same. Moving the rail drags the wire's run with it. Moved low, the coil gets a short loop just above A1, as it should. The same has been on CP-01 sh. 10 all along: the healthy and override returns run up to the top rail and along it. On a printed sheet, a wire along a rail can't be told from the rail.
+
+  - **A wire into a terminal that faces away from where it comes from turns just past the terminal's stub,** clear of the part's tag, label and contact table. It doesn't run along or turn on a rail or busbar it isn't wired to.
+
+  **For whoever builds it.** Read at 0.8.33. `routePage` (`src/core/routing.ts`): each connector end is held to its terminal's direction (`dirFlags`, A1 *up*). The router only turns on lines that something gives it: an obstacle's edge, or another connector's end. Rails aren't obstacles (`NOT_OBSTACLES`), but the wires tapping them end on the rail's line. With nothing between the coil and the rail, the first line above A1 to turn on is the rail's, so the route goes up to it and along it. `repairRoutes` doesn't catch it, as it only judges a route against other wires and parts.
+
+  *Two fixes tried on a scratch copy, neither good enough as it stands (my notes, not ruled):*
+  1. **Rails as lines no route may run along or turn on** (in `repairRoutes`' judge). The case is fixed (3-24 turns at y 34). But the fallback routes it then picks ignore text, so CP-01 sh. 10's returns run through tags and contact table headers. 12 sheets moved.
+  2. **A stub facing away from the other end may turn any way** (`ConnDirAll` at the stub). The router keeps avoiding text, the case is fixed, and CP-01 sh. 10's returns loop just above their coils. But 32 sheets move across the examples, mostly CP-02's alarm sheets. Some are tidier, some now cross a contact table's header.
+
+  Either needs a judgement of the examples sheet by sheet, so it's a fix with print pictures before and after, and every moved sheet looked at. The second looks the better start. The KS-01 case goes in its tests.
+
+  *Your ruling, 3 Dec 2026:* sheets that move are acceptable where the result is as intended, and the examples are regenerated if need be. Validate on one example first.
+
+  **How it's built:**
+  1. **A measure first.** A scan over every fixture's routes counts three faults: a run along, or a turn on, a rail or busbar the wire isn't wired to; a run through a part's tag, label, rating or contact table; a crossing of two wires. Run on 0.8.33, it gives the starting count and finds every case like 3-24, not only the ones seen.
+  2. **The fix.** The second approach, with contact tables made obstacles for the router as tags already are, so loops above a coil keep off its table. `repairRoutes` also rejects a run along a rail it isn't wired to, and its fallback routes are judged against text and tables as well as parts.
+  3. **Tests.** KS-01 sh. 3's case. Across all five fixtures, no wire along a rail it isn't wired to.
+  4. **One example first: CP-01**, which carries the known case (sh. 10). Print every sheet before and after, rerun the scan, and send you every moved sheet side by side with the scan's counts. **Stop** for your judgement.
+  5. **Then the rest:** DB-01, CP-02, BMS-01 and KS-01, the same way, every moved sheet looked at. One sent to you only where a result isn't plainly better.
+
+  **To look at once built.** KS-01 sh. 3: 3-24 turns just above A1. CP-01 sh. 10: no return along the top rail. Every moved sheet on the examples, side by side with 0.8.33.
+
+- [ ] **E75. Contacts are numbered as the relays, contactors and timers in the field are.** *Fix. DR-34, PT-1. From point 141. Build 0.8.33. Ruled 3 Dec 2026.*
+
+  **What's wrong.** A normally open contact on a relay prints 13/14 (33/34 on pole 3), a normally closed one 21/22. That's the numbering of dedicated contacts, as on a contactor or an auxiliary block. The relays fitted in panels, on DIN-rail bases, in fan coils and the like, are almost always changeover, and their base has no 13 or 33. A changeover pole is n1 common, n2 normally closed, n4 normally open (a 4-pole plug-in relay's base, for one, is 11/12/14 to 41/42/44). Drawn with a normally open contact, a changeover relay's sheet names screws that aren't there. Ferrule's changeover contact already numbers n1/n2/n4. Only the normally open and normally closed contacts disagree with the part.
+
+  *Your ruling:* whatever it changes to, it's consistent, and consistent with what's typically seen in the field, for relays, contactors and timers alike.
+
+  - **On a relay (K):** every pole is numbered as a changeover. A normally open contact prints n1/n4 (11/14, 21/24…), a normally closed one n1/n2, and a changeover n1/n2/n4 as now. The symbol still shows which side is used.
+  - **On a contactor (Q):** as now. Dedicated contacts: normally open n3/n4 (13/14), normally closed n1/n2 (21/22), and the main poles 1/2, 3/4, 5/6. A control relay built like a contactor, with dedicated 13/14 and 21/22, is drawn on a coil typed *Contactor*.
+  - **On a timer (K):** a timer relay in the field is a changeover too. A timed changeover is n5/n6/n8 (15/16/18, 25/26/28), a timed normally open n5/n8, a timed normally closed n5/n6. An instantaneous contact on a timer is numbered as a relay's, n1/n2/n4. (At 0.8.33 a timed normally open prints 17/18: the dedicated scheme.)
+  - **Poles are counted as now** (Renumber, DR-34). Only the second digit changes, by the coil's type.
+
+  **For whoever builds it.** Read at 0.8.33. `symbols.ts`, the contact's `draw`: `contactTerms(["13", "14"] …)` for a normally open, `["21", "22"]` for a normally closed, and the timed marks (`15`/`16`, `17`/`18`, `15`/`16`/`18`) at the `timed` flag. The coil's type comes with the contact's texts as `timed` does today; it needs the coil's kind (relay, contactor or timer) the same way. The contact's terminal names are what wires land on, so a wire on a relay's normally open contact moves from terminal *13* to *11*. Wire numbers are by conductor and don't change, but every contact on a relay in the examples does: rebuild them, with print pictures before and after and every moved sheet looked at (the contact tables under the coils move with them). Check's pole count (CK-55) is unchanged. DR-34 and PT-1 are rewritten, and a KS-01 sheet gains a relay, a contactor and a timer, each with a normally open, a normally closed and a changeover contact.
+
+  **To look at once built.** A relay with a normally open, a normally closed and a changeover: 11/14, 21/22, 31/32/34. The same on a contactor: 13/14, 21/22, and its changeover as now. A timer: 15/18, 25/26, 35/36/38, and an instantaneous one 41/44. CP-02's alarm relays against a 4-pole changeover base's markings.
 
 ## Layout
 
