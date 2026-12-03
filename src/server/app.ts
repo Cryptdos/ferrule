@@ -207,8 +207,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const id = c.req.param("id");
     const project = await storage.load(id);
     if (!pdf || !selfUrl) throw new PdfError("PDF export isn't available on this server");
-    // Printed with the browser asking, where it can be found (v0.8 E69).
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}`, { userAgent: c.req.header("user-agent") });
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}`);
     const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
