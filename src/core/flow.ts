@@ -11,8 +11,24 @@ import { currentFlow, RETURN_COUNT, type Circuit, type SimState } from "./sim";
 /** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
 export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
   const out = new Map<string, 1 | -1>();
-  const { edges, dist } = currentFlow(c, s);
-  if (!edges.length) return out;
+  const flow = currentFlow(c, s);
+  const dist = flow.dist;
+  if (!flow.edges.length) return out;
+  // A closed openable terminal carrying current (v0.8 E80) joins its two pieces again: drawn as the one
+  // conductor they are on the drawing, as if it weren't there. Opened, its pieces are apart.
+  const joinedTo = new Map<string, string>();
+  const root = (n: string): string => {
+    let r = n;
+    while (joinedTo.has(r)) r = joinedTo.get(r)!;
+    return r;
+  };
+  for (const e of flow.edges) {
+    if (!e.zero) continue;
+    const [a, b] = [root(e.a), root(e.b)];
+    // The conductor's own id (no "~") stands for the pieces, as it has their count.
+    if (a !== b) a.includes("~") ? joinedTo.set(a, b) : joinedTo.set(b, a);
+  }
+  const edges = flow.edges.filter((e) => !e.zero).map((e) => (joinedTo.size ? { ...e, a: root(e.a), b: root(e.b) } : e));
   const returns = new Set(edges.filter((e) => e.virtual).map((e) => e.b));
   // The supplies whose own terminal is on each conductor: its phase, or its return.
   const sourceOn = new Map<string, Set<string>>();
@@ -46,12 +62,14 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     mark(e.a, e.el, da < db ? "out" : "in");
     mark(e.b, e.el, da < db ? "in" : "out");
   }
-  const segs = page.segments.filter((x) => at.has(x.conductor));
+  // Each wire's node: its conductor, or its piece of it beside an openable terminal (v0.8 E80).
+  const nodeOf = (x: (typeof page.segments)[number]) => root(c.wireNode?.get(x.id) ?? x.conductor);
+  const segs = page.segments.filter((x) => at.has(nodeOf(x)));
   const byConductor = new Map<string, typeof segs>();
   for (const x of segs) {
-    const list = byConductor.get(x.conductor);
+    const list = byConductor.get(nodeOf(x));
     if (list) list.push(x);
-    else byConductor.set(x.conductor, [x]);
+    else byConductor.set(nodeOf(x), [x]);
   }
   // A plant or module view's pins carry current each by itself: which of them do, on each conductor.
   const views = new Set(page.elements.filter((e) => e.symbol === "plant-view").map((e) => e.id));

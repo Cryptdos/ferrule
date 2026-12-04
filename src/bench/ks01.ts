@@ -5,7 +5,7 @@
  * it should do; its tests (ks01.test.ts) hold every expected result, so a
  * build that changes one fails. Generic, like the other examples.
  *
- *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E81).
+ *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
  *  2. No source, nothing live (E55).
  *  3. Field wires and colour (E43, E47, E65, E68); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant).
@@ -187,6 +187,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const hv = placePlantView(p, page.id, heater.id, [104, 26]);
   parts.heater = hv;
   (["L1", "L2", "L3", "N"] as const).forEach((t) => (wires[`heater${t}`] = w([inc3, t], [hv, t])));
+  // A fused terminal on a lamp's feed (E80): clicked open in Simulate, the lamp drops.
+  const u24 = rail(V24!.id, 118, 12, 26);
+  const u0 = rail(V0!.id, 118, 36, 26);
+  const xf = add("terminal", 132, 20, { params: { strip: "X0", function: "fuse" } });
+  const fusedLamp = add("lamp", 132, 29, { label: "FUSED" });
+  parts.fusedTerminal = xf;
+  parts.fusedLamp = fusedLamp;
+  wires.fusedFeed = w([u24, "14"], [xf, "1"]);
+  wires.fusedOn = w([xf, "2"], [fusedLamp, "+V"]);
+  w([fusedLamp, "-V"], [u0, "14"]);
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
@@ -196,6 +206,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Lift Fault made: its feed and return run, not Alarm's.",
     "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
     "Duct heater: L1, L2, L3 and N all run.",
+    "The fused terminal clicked open: FUSED goes out.",
   ]);
 
   // ---------------------------------------------------------------- 2. No source

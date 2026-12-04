@@ -47,7 +47,7 @@
     sectionRects?: Map<string, [number, number, number, number]> | null;
     /** Temporary boundary height while dragging. */
     boundary?: number | null;
-    /** Simulation: conductors connected to the supply. */
+    /** Simulation: wires connected to the supply, by id (each by its node, v0.8 E80). */
     live?: Set<string> | null;
     /** Simulation: wires carrying current, 1 along their route, -1 against it (v0.6 E17). */
     flow?: Map<string, 1 | -1> | null;
@@ -153,7 +153,7 @@
       {@const drawn = (fan?.points ?? pts).map((p) => p.join(",")).join(" ")}
       {@const c = condById.get(seg.conductor)}
       <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
-      <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.conductor)} points={drawn} />
+      <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
       {#if flow?.has(seg.id)}
         <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). -->
         <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />

@@ -1310,14 +1310,20 @@ const SYMBOLS: SymbolDef[] = [
       // times the size it was, in 3 units of wire where it had 2 (v0.7 E18).
       const top = fn === "plain" || fn === "earth" ? -half : -half - 3;
       const y0 = -half; // where the terminal itself starts
+      // Opened in Simulate (v0.8 E80): a fused terminal drawn blown, as a fuse is (SM-4); a knife or
+      // switched fuse terminal with its blade swung right out.
+      const opened = opOf(el);
       if (fn === "fuse") {
         // IEC fuse: a rectangle with the conductor through it, the size of a switched fuse's on its
         // blade (v0.8 E27): 0.66 wide and 1.5 long, in the middle of its lead.
-        prims.push(line([0, top], [0, y0]), line([-0.33, y0 - 2.2], [0.33, y0 - 2.2], [0.33, y0 - 0.7], [-0.33, y0 - 0.7], [-0.33, y0 - 2.2]));
+        const rectP = line([-0.33, y0 - 2.2], [0.33, y0 - 2.2], [0.33, y0 - 0.7], [-0.33, y0 - 0.7], [-0.33, y0 - 2.2]);
+        if (opened)
+          prims.push(line([0, top], [0, y0 - 1.75]), line([0, y0 - 1.15], [0, y0]), line([-0.33, y0 - 2.2], [0.33, y0 - 0.7]), line([0.33, y0 - 2.2], [-0.33, y0 - 0.7]), rectP);
+        else prims.push(line([0, top], [0, y0]), rectP);
       } else if (fn === "disconnect" || fn === "fuse-disconnect") {
         // Knife link drawn open, hinged at the bottom; a switched fuse carries the fuse on the blade.
         const pivot: Vec = [0, y0 - 0.375];
-        const tip: Vec = [-0.75, y0 - 2.4];
+        const tip: Vec = opened ? [-1.9, y0 - 1.3] : [-0.75, y0 - 2.4];
         prims.push(line([0, top], [0, y0 - 2.4]), line([-0.45, y0 - 2.4], [0.45, y0 - 2.4]), line(pivot, [0, y0]), line(pivot, tip), { t: "circle", c: pivot, r: 0.18, fill: true });
         if (fn === "fuse-disconnect") {
           const dx = tip[0] - pivot[0];
