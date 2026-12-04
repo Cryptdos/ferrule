@@ -40,8 +40,9 @@ export const FORMAT = "ferrule";
  * 32: v0.8 step 5 (E1, E5), a label plate's number and the highest given; a door device's legend side.
  * 33: v0.8.x step 3 (E40), a part's rating has a place of its own (ratingAt).
  * 34: v0.8.x step 6 (E38), a Wire sizes table holds rows added by hand (sizeRows), in place of its Signals and Earth fields.
+ * 35: v0.8.x4 step 1a (E92), a leg says whether its colour was set by hand (colourSet); one that doesn't is *Auto*.
  */
-export const FORMAT_VERSION = 34;
+export const FORMAT_VERSION = 35;
 
 export type ParamValue = string | number | boolean;
 
@@ -121,8 +122,11 @@ export interface Segment {
   /**
    * This leg's core colour (v0.6 E4), as an IEC 60757 code written "Bu",
    * "GnYe"…: a leg is one drawn wire, and each holds its own. Unset: none.
+   * Filled in from what it's connected to (`fillColours`) unless set by hand (v0.8 E92).
    */
   colour?: string;
+  /** Its colour (or none) was set by hand (v0.8 E92): nothing automatic changes it. Unset: *Auto*. */
+  colourSet?: boolean;
   /** Print the core colour here. Unset: printed on a panel wire that has one, not on a field wire (v0.7 E11). */
   showColour?: boolean;
   /** Where its label (number, then colour) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */

@@ -127,7 +127,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     expect(common.colour).toBeUndefined();
   });
 
-  test("across a linked pair of link ends, and a leg cleared by hand stays clear until something connected is given a colour", () => {
+  test("across a linked pair of link ends; a leg set to none by hand stays clear, given back to *Auto* it fills (v0.8 E92)", () => {
     const { p, pg } = sheet();
     const pg2 = addPage(p, "Two").id;
     const k = addElement(p, pg, "contact", [20, 20]);
@@ -146,12 +146,15 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     const y = addElement(p, pg, "lamp", [80, 40]);
     connect(p, pg, [x.id, "-V"], [y.id, "+V"]);
     expect(inn.colour).toBeUndefined();
-    // Given a colour again where it's connected: it fills.
+    // Set to none by hand, it stays clear when what it's connected to changes (v0.8 E92).
     setWireColour(p, pg, [out.id], "Bn");
+    expect(inn.colour).toBeUndefined();
+    // Given back to *Auto*: it fills.
+    setWireColour(p, pg2, [inn.id], null);
     expect(inn.colour).toBe("Bn");
   });
 
-  test("the pop-up: the connected legs that had the old colour, and not one set to something else", () => {
+  test("the pop-up asks about legs set by hand (v0.8 E92); *Auto* legs follow, and not one set to something else", () => {
     const { p, pg, page, rail, j, e, zero } = earthTee();
     const tee = connect(p, pg, [j.id, "j"], [e.id, "E"]);
     setWireColour(p, pg, [tee.id], "GnYe");
@@ -163,7 +166,10 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     updateDistribution(p, zero.id, { colour: "Bk" });
     expect(legs.map((s) => s.colour)).toEqual(["Bk", "Bk"]);
     expect(tee.colour).toBe("GnYe");
-    // Changing one leg: the other black one is connected and black.
+    // Both *Auto*: nothing to ask; the second follows the first when it's set by hand (v0.8 E92).
+    expect(wiresAlsoRecoloured(p, pg, legs[0]!.id)).toEqual([]);
+    // Both set by hand black: changing one asks about the other.
+    setWireColour(p, pg, legs.map((s) => s.id), "Bk");
     expect(wiresAlsoRecoloured(p, pg, legs[0]!.id)).toEqual([legs[1]!.id]);
     setWireColour(p, pg, [legs[0]!.id], "Gy", { connected: true });
     expect(legs.map((s) => s.colour)).toEqual(["Gy", "Gy"]);

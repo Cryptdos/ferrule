@@ -46,7 +46,7 @@ describe("v0.8 E38: the Wire sizes table's rows are the user's", () => {
     expect(() => deleteWireSizeRow(p, pg, el.id, 5)).toThrow(/no row 6/);
   });
 
-  test("the rows are saved and read back; the file format is 34", () => {
+  test("the rows are saved and read back; the file format is 34 or later", () => {
     const { p, pg, el } = table();
     addWireSizeRow(p, pg, el.id, { name: "External voltages", colour: "Vt" });
     const back = parseProject(JSON.parse(JSON.stringify(p)));
@@ -54,7 +54,7 @@ describe("v0.8 E38: the Wire sizes table's rows are the user's", () => {
       { name: "Signals", colour: "", size: "" },
       { name: "External voltages", colour: "Vt", size: "" },
     ]);
-    expect(FORMAT_VERSION).toBe(34);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(34);
   });
 
   test("a row is printed text and nothing more: it colours no wire", () => {

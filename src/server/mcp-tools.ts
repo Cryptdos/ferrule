@@ -887,7 +887,7 @@ export const TOOLS: Tool[] = [
   {
     name: "label_wire",
     description:
-      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), its own size where it differs from its supply's, the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe). Colour is held by each wire drawn between two ends (a leg); a leg with none takes the colour of what it's connected to when it's drawn or when that's given a colour, and passes it on. With connected true, the connected wires that had this one's old colour change too. Empty strings clear.",
+      "Set what's printed along a wire: its conductor's number (locked so Renumber keeps it), its own size where it differs from its supply's, the cable it's in (free text, e.g. Cat6, printed beside its label and listed in the cables schedule), and this wire's core colour (IEC 60757 code, e.g. Bu, Bn, GnYe), set by hand: nothing automatic changes it after. Colour is held by each wire drawn between two ends (a leg); a leg not set by hand is Auto: it takes the colour of what it's connected to and follows it when that changes, and passes it on. An empty colour gives it back to Auto. With connected true, the connected wires set by hand that had this one's old colour change too. Empty number, cable and size clear them.",
     inputSchema: obj(
       {
         project,
@@ -908,9 +908,9 @@ export const TOOLS: Tool[] = [
         if (typeof a.cable === "string") op.setConductorCable(p, seg.conductor, a.cable);
         if (typeof a.size === "string") op.setConductorSize(p, seg.conductor, a.size);
         const page = p.pages.find((pg) => pg.segments.includes(seg))!;
-        const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour, { connected: a.connected === true }) : [];
+        const changed = typeof a.colour === "string" ? op.setWireColour(p, page.id, [seg.id], a.colour.trim() ? a.colour : null, { connected: a.connected === true }) : [];
         const c = p.conductors.find((x) => x.id === seg.conductor)!;
-        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), ...(c.size ? { size: c.size } : {}), colour: seg.colour, recoloured: changed.length };
+        return { conductor: c.id, number: c.number, ...(c.cable ? { cable: c.cable } : {}), ...(c.size ? { size: c.size } : {}), colour: seg.colour, colourSetByHand: !!seg.colourSet, recoloured: changed.length };
       }),
   },
   {

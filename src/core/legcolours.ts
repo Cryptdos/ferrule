@@ -9,6 +9,13 @@
  * it on in turn. A leg with a colour is never changed by it, and one with no
  * colour connected to two different colours is left as it is.
  *
+ * A leg's colour is *Auto* or set by hand (v0.8 E92, `colourSet`). An *Auto*
+ * colour follows what gave it: when a block, rail, conductor or leg changes
+ * colour, or a leg goes, the *Auto* legs that had its old colour through *Auto*
+ * legs are cleared and filled again (`refollow`). A colour set by hand is never
+ * changed by anything automatic. The colour stays written on the leg, so
+ * every reader of it is unchanged.
+ *
  * Connected: joined directly (at a tee, through a terminal, across a linked
  * pair of link ends, on an earth block), or across the poles DR-27 lists (a
  * contact, push button, selector, isolator or fuse, and the pins of a point
@@ -17,7 +24,7 @@
  * supply's arrow, its conductor's colour (v0.8 E29).
  *
  * A field wire (set as field by hand, or with an end outside the panel
- * boundary) takes no colour (v0.8 E16, E47), but the panel's colour is
+ * boundary) takes no colour by itself, its *Auto* is none (v0.8 E16, E92), but the panel's colour is
  * carried through it (v0.8 E43): it joins its two ends, as a tee does, and is
  * never a leg that's filled or that gives a colour, so a panel wire out to a
  * field contact and the one back from it are one colour. The leg on an
@@ -159,13 +166,32 @@ function seedGroups(g: ColourGraph, seed: ColourSeed): string[] {
  * one colour it's connected to, a wave at a time, so a leg two colours reach
  * stays as it is. Returns the legs coloured.
  */
-export function fillColours(project: Project, seed: ColourSeed): string[] {
+export function fillColours(project: Project, seed: ColourSeed, opts: { barsFirst?: boolean } = {}): string[] {
   const g = colourGraph(project);
+  // Refilled (v0.8 E92): blocks, rails and arrows fill first, legs set by hand then fill what's left,
+  // so a leg set by hand (an earth tee) doesn't take over the legs a supply colours.
+  const got = opts.barsFirst ? fillPlan(g, seed, new Set(), { hand: false }) : new Map<Segment, string>();
+  for (const [s, c] of fillPlan(g, seed, new Set(), { done: got })) got.set(s, c);
+  for (const [s, c] of got) s.colour = c;
+  return [...got.keys()].map((s) => s.id);
+}
+
+/**
+ * What `fillColours` would give, without changing anything: `blank` names
+ * legs to count as having no colour (what *Auto* would give a leg set by
+ * hand, v0.8 E92).
+ */
+function fillPlan(g: ColourGraph, seed: ColourSeed, blank: Set<string>, opts: { hand?: boolean; done?: Map<Segment, string> } = {}): Map<Segment, string> {
+  const got = new Map<Segment, string>(opts.done ?? []);
+  const own = (s: Segment) => (blank.has(s.id) ? "" : s.colourSet && opts.hand === false ? "" : (s.colour ?? ""));
+  const colourOf = (s: Segment) => got.get(s) ?? own(s);
   const region = new Set<string>();
   const queue = seedGroups(g, seed);
+  // A leg set by hand is never filled (v0.8 E92), even to none: it gives its colour, or nothing.
+  const fills = (s: Segment) => !got.has(s) && !(s.colour && !blank.has(s.id)) && (!s.colourSet || blank.has(s.id));
   for (const id of seed.legs ?? []) {
     const s = g.legs.get(id);
-    if (s && !s.colour) region.add(id);
+    if (s && fills(s)) region.add(id);
   }
   const seen = new Set<string>();
   while (queue.length) {
@@ -173,44 +199,99 @@ export function fillColours(project: Project, seed: ColourSeed): string[] {
     if (seen.has(grp)) continue;
     seen.add(grp);
     for (const id of g.legsAt.get(grp) ?? []) {
-      // A leg with a colour gives it; it isn't passed through.
-      if (g.legs.get(id)!.colour) continue;
+      // A leg with a colour, or set by hand, gives it; it isn't passed through.
+      if (!fills(g.legs.get(id)!)) continue;
       region.add(id);
       for (const e of g.ends.get(id)!) if (!seen.has(e)) queue.push(e);
     }
   }
-  const coloured: string[] = [];
   for (;;) {
     const take: [Segment, string][] = [];
     for (const id of region) {
       const s = g.legs.get(id)!;
-      if (s.colour) continue;
+      if (!fills(s)) continue;
       const cs = new Set<string>();
       for (const e of new Set(g.ends.get(id)!)) {
         const c = g.given.get(e);
         if (c) cs.add(c);
         for (const o of g.legsAt.get(e) ?? []) {
-          const oc = o === id ? "" : g.legs.get(o)!.colour;
+          const oc = o === id ? "" : colourOf(g.legs.get(o)!);
           if (oc) cs.add(oc);
         }
       }
       if (cs.size === 1) take.push([s, [...cs][0]!]);
     }
     if (!take.length) break;
-    for (const [s, c] of take) {
-      s.colour = c;
-      coloured.push(s.id);
+    for (const [s, c] of take) got.set(s, c);
+  }
+  return got;
+}
+
+/** What *Auto* gives a leg (v0.8 E92): what it'd take if it had no colour, empty for none. A field leg's is none. */
+export function autoColourOfLeg(project: Project, id: string): string {
+  const g = colourGraph(project);
+  if (!g.legs.has(id)) return "";
+  return fillPlan(g, { legs: [id] }, new Set([id])).get(g.legs.get(id)!) ?? "";
+}
+
+/**
+ * *Auto* follows what gave it (v0.8 E92): the *Auto* legs connected to `seed`
+ * through *Auto* legs that had `from` lose it, and fill again from what
+ * they're connected to now, unless something else still gives them `from`
+ * (a block, rail or arrow, or a leg set by hand, not in the seed): then
+ * they keep it. Call once the change is made, with the colour the seed had.
+ * Returns the legs cleared.
+ */
+export function refollow(project: Project, seed: ColourSeed, from: string): string[] {
+  const g = colourGraph(project);
+  const seedLegs = new Set(seed.legs ?? []);
+  const seedBars = new Set(seed.bars ?? []);
+  const cleared = new Set<string>();
+  if (from) {
+    // Each run of *Auto* legs that had `from`, reached from the seed, on its own.
+    const done = new Set<string>();
+    for (const start of seedGroups(g, seed)) {
+      const run = new Set<string>();
+      let fed = false;
+      const queue = [start];
+      const seen = new Set<string>();
+      while (queue.length) {
+        const grp = queue.pop()!;
+        if (seen.has(grp)) continue;
+        seen.add(grp);
+        // Still given `from` here by a block or rail not in the seed?
+        if (g.given.get(grp) === from && !seedBars.has(g.barAt.get(grp) ?? "")) fed = true;
+        for (const id of g.legsAt.get(grp) ?? []) {
+          if (seedLegs.has(id) || done.has(id)) continue;
+          const s = g.legs.get(id)!;
+          if (s.colour !== from) continue;
+          if (s.colourSet) {
+            fed = true;
+            continue;
+          }
+          run.add(id);
+          for (const e of g.ends.get(id)!) if (!seen.has(e)) queue.push(e);
+        }
+      }
+      for (const id of run) done.add(id);
+      if (!fed) for (const id of run) cleared.add(id);
     }
   }
-  return coloured;
+  for (const id of seedLegs) {
+    const s = g.legs.get(id);
+    if (s && !s.colourSet && s.colour === from) cleared.add(id);
+  }
+  for (const id of cleared) delete g.legs.get(id)!.colour;
+  fillColours(project, { legs: [...cleared, ...seedLegs], bars: seed.bars }, { barsFirst: true });
+  return [...cleared];
 }
 
 /**
  * The legs connected to a leg, block or rail that are the given colour (E4's
- * pop-up): reached through legs of that colour, so a leg set to something
+ * pop-up; `only` those set by hand, or reached through *Auto* legs alone, v0.8 E92): reached through legs of that colour, so a leg set to something
  * else, and what's beyond it, is left alone. The starting legs aren't counted.
  */
-export function connectedOfColour(project: Project, seed: ColourSeed, colour: string): string[] {
+export function connectedOfColour(project: Project, seed: ColourSeed, colour: string, opts: { only?: "hand" | "auto" } = {}): string[] {
   if (!colour) return [];
   const g = colourGraph(project);
   const start = new Set(seed.legs ?? []);
@@ -222,10 +303,14 @@ export function connectedOfColour(project: Project, seed: ColourSeed, colour: st
     if (seen.has(grp)) continue;
     seen.add(grp);
     for (const id of g.legsAt.get(grp) ?? []) {
-      if (start.has(id) || out.has(id) || g.legs.get(id)!.colour !== colour) continue;
+      const s = g.legs.get(id)!;
+      if (start.has(id) || out.has(id) || s.colour !== colour) continue;
+      // Following *Auto* (v0.8 E92): reached through *Auto* legs only.
+      if (opts.only === "auto" && s.colourSet) continue;
       out.add(id);
       for (const e of g.ends.get(id)!) if (!seen.has(e)) queue.push(e);
     }
   }
-  return [...out];
+  // DR-28's question asks only about legs set by hand (v0.8 E92): *Auto* legs follow by themselves.
+  return [...out].filter((id) => opts.only !== "hand" || g.legs.get(id)!.colourSet);
 }
