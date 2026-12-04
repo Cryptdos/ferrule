@@ -271,30 +271,43 @@ function poleMarks(el: Element, base: [string, string]): [string, string] {
 
 /** A block cell's number: 1.05 units (≈1.5 mm, clear of the cell walls), smaller only if it won't fit up the cell. */
 
-const vterms = (a: string, b: string, half = 3): TerminalDef[] => [
+/**
+ * In-line parts are 4 units from terminal to terminal (v0.8 E95, was 6): the
+ * leads and the blade are shorter; heads, boxes and marks keep their size.
+ */
+const HALF = 2;
+/** The fixed contacts, where a blade starts and meets. */
+const FIX = 1;
+/** Terminal numbers beside the top and bottom leads (baselines), at 1.8 mm. */
+const TN_TOP = -1.3;
+const TN_BOT = 2.0;
+
+const vterms = (a: string, b: string, half = HALF): TerminalDef[] => [
   { name: a, at: [0, -half], dir: "up" },
   { name: b, at: [0, half], dir: "down" },
 ];
 
-// Contact shapes, vertical, terminals at y = ±3. The blade pivots at the
-// bottom fixed contact (0, 1.5).
+// Contact shapes, vertical, terminals at y = ±2 (v0.8 E95). The blade pivots
+// at the bottom fixed contact (0, 1).
 
 // `op`: drawn operated (simulating): a NO closed, an NC open.
 function noContact(dx = 0, op = false): Prim[] {
-  return [line([dx, -3], [dx, -1.5]), line([dx, 1.5], [dx, 3]), op ? line([dx, 1.5], [dx - 0.25, -1.5]) : line([dx, 1.5], [dx - 1.2, -1.6])];
+  return [line([dx, -HALF], [dx, -FIX]), line([dx, FIX], [dx, HALF]), op ? line([dx, FIX], [dx - 0.2, -FIX]) : line([dx, FIX], [dx - 1.1, -1.15])];
 }
 function ncContact(dx = 0, op = false): Prim[] {
   return [
-    line([dx, -3], [dx, -1.5], [dx + 1.1, -1.5]),
-    line([dx, 1.5], [dx, 3]),
-    op ? line([dx, 1.5], [dx - 1.0, -1.5]) : line([dx, 1.5], [dx + 1.3, -1.8]),
+    line([dx, -HALF], [dx, -FIX], [dx + 1.1, -FIX]),
+    line([dx, FIX], [dx, HALF]),
+    op ? line([dx, FIX], [dx - 0.9, -FIX]) : line([dx, FIX], [dx + 1.3, -1.25]),
   ];
 }
 /** Is this element drawn operated? Set only while simulating. */
 const opOf = (el: Element) => el.params.__op === true;
+/** How far a changeover's tag drops, below its NC side's number (closed up with the shorter leads, v0.8 E95). */
+const CO_DROP = 0.7;
 /** Blade midpoint, where operators and timing marks attach. */
-const NO_MID: Vec = [-0.6, 0];
-const NC_MID: Vec = [0.65, -0.15];
+const NO_MID: Vec = [-0.55, 0];
+const NC_MID: Vec = [0.65, -0.1];
 
 /**
  * Terminal names are fixed (wires refer to them); the printed marks follow
@@ -304,7 +317,7 @@ const NC_MID: Vec = [0.65, -0.15];
 function contactTerms(labels: [string, string], el?: Element, names: [string, string] = labels): { prims: Prim[]; terminals: TerminalDef[] } {
   const marks = el ? poleMarks(el, labels) : labels;
   return {
-    prims: [term(0.45, -2.2, marks[0]), term(0.45, 2.9, marks[1])],
+    prims: [term(0.45, TN_TOP, marks[0]), term(0.45, TN_BOT, marks[1])],
     terminals: vterms(names[0], names[1]),
   };
 }
@@ -493,18 +506,18 @@ function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef
   let terminals: TerminalDef[];
   if (kind === "co") {
     prims.push(
-      line([0, -3], [0, -1.5]),
-      line([-2, -3], [-2, -1.5], [-0.9, -1.5]),
-      line([0, 1.5], [0, 3]),
-      op ? line([0, 1.5], [-0.25, -1.5]) : line([0, 1.5], [-1.1, -1.7]),
-      term(0.45, -2.2, poleMarks(el, ["14", "11"])[0]),
-      term(-2.45, -2.2, poleMarks(el, ["12", "11"])[0], "end"),
-      term(0.45, 2.9, poleMarks(el, ["14", "11"])[1]),
+      line([0, -HALF], [0, -FIX]),
+      line([-2, -HALF], [-2, -FIX], [-0.9, -FIX]),
+      line([0, FIX], [0, HALF]),
+      op ? line([0, FIX], [-0.2, -FIX]) : line([0, FIX], [-1.1, -1.2]),
+      term(0.45, TN_TOP, poleMarks(el, ["14", "11"])[0]),
+      term(-2.45, TN_TOP, poleMarks(el, ["12", "11"])[0], "end"),
+      term(0.45, TN_BOT, poleMarks(el, ["14", "11"])[1]),
     );
     terminals = [
-      { name: "12", at: [-2, -3], dir: "up" },
-      { name: "14", at: [0, -3], dir: "up" },
-      { name: "11", at: [0, 3], dir: "down" },
+      { name: "12", at: [-2, -HALF], dir: "up" },
+      { name: "14", at: [0, -HALF], dir: "up" },
+      { name: "11", at: [0, HALF], dir: "down" },
     ];
   } else {
     const c = contactTerms(kind === "nc" ? ["21", "22"] : ["13", "14"], el);
@@ -534,8 +547,8 @@ function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef
   }
   // A changeover's tag drops below its 12, unless a head stands it out past it.
   const drop = kind === "co" && by === "position";
-  prims.push(...tagAndLabel(left - 0.4, el).map((p) => (drop && p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + 1.2] as Vec } : p)));
-  return { prims, terminals, body: { x: left, y: -1.9, w: (kind === "nc" ? 1.4 : 0.1) - left, h: 3.4 } };
+  prims.push(...tagAndLabel(left - 0.4, el).map((p) => (drop && p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + CO_DROP] as Vec } : p)));
+  return { prims, terminals, body: { x: left, y: -1.3, w: (kind === "nc" ? 1.4 : 0.1) - left, h: 2.3 } };
 }
 
 /** A contact's kind (v0.5 A36): one Contact part, normally open, normally closed or changeover. */
@@ -728,7 +741,7 @@ const SYMBOLS: SymbolDef[] = [
           return {
             prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(NC_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el)],
             terminals: c.terminals,
-            body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -0.1, y: -1.9, w: timed ? (timed === "on-off" ? 5.0 : 4.1) : 1.5, h: 3.4 },
+            body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -0.1, y: -1.3, w: timed ? (timed === "on-off" ? 5.0 : 4.1) : 1.5, h: 2.3 },
           };
         }
         case "co": {
@@ -737,23 +750,23 @@ const SYMBOLS: SymbolDef[] = [
           const mk = contactMarkMap(el, t?.coil, !!timed);
           return {
             prims: [
-              line([0, -3], [0, -1.5]),
-              line([-2, -3], [-2, -1.5], [-0.9, -1.5]),
-              line([0, 1.5], [0, 3]),
-              opOf(el) ? line([0, 1.5], [-0.25, -1.5]) : line([0, 1.5], [-1.1, -1.7]),
+              line([0, -HALF], [0, -FIX]),
+              line([-2, -HALF], [-2, -FIX], [-0.9, -FIX]),
+              line([0, FIX], [0, HALF]),
+              opOf(el) ? line([0, FIX], [-0.2, -FIX]) : line([0, FIX], [-1.1, -1.2]),
               // The timing mark goes out past the NC fixed contact.
               ...(timed ? timingMark([-0.55, 0], -3.2, timed) : []),
-              term(0.45, -2.2, mk["14"]!),
-              term(-2.45, -2.2, mk["12"]!, "end"),
-              term(0.45, 2.9, mk["11"]!),
-              ...tagAndLabel(timed ? -4.2 : -2.6, el).map((p) => (p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + 1.2] as Vec } : p)),
+              term(0.45, TN_TOP, mk["14"]!),
+              term(-2.45, TN_TOP, mk["12"]!, "end"),
+              term(0.45, TN_BOT, mk["11"]!),
+              ...tagAndLabel(timed ? -4.2 : -2.6, el).map((p) => (p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + CO_DROP] as Vec } : p)),
             ],
             terminals: [
-              { name: "12", at: [-2, -3], dir: "up" },
-              { name: "14", at: [0, -3], dir: "up" },
-              { name: "11", at: [0, 3], dir: "down" },
+              { name: "12", at: [-2, -HALF], dir: "up" },
+              { name: "14", at: [0, -HALF], dir: "up" },
+              { name: "11", at: [0, HALF], dir: "down" },
             ],
-            body: { x: timed ? -3.8 : -2, y: -1.8, w: timed ? 3.9 : 2.1, h: 3.3 },
+            body: { x: timed ? -3.8 : -2, y: -1.3, w: timed ? 3.9 : 2.1, h: 2.3 },
           };
         }
         default: {
@@ -764,7 +777,7 @@ const SYMBOLS: SymbolDef[] = [
             // On- and off-delay draws two arcs, reaching 0.9 further out: the tag stands clear of it.
             prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(NO_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el)],
             terminals: c.terminals,
-            body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -1.3, y: -1.7, w: timed ? (timed === "on-off" ? 3.7 : 2.8) : 1.4, h: 3.2 },
+            body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -1.3, y: -1.25, w: timed ? (timed === "on-off" ? 3.7 : 2.8) : 1.4, h: 2.25 },
           };
         }
       }
@@ -817,19 +830,21 @@ const SYMBOLS: SymbolDef[] = [
         const x = i * 3;
         const k = i + 1;
         if (nc) {
-          prims.push(...ncContact(x, op), term(x + 0.45, -2.2, `${k}1`), term(x + 0.45, 2.9, `${k}2`));
-          terminals.push({ name: `${k}1`, at: [x, -3], dir: "up" }, { name: `${k}2`, at: [x, 3], dir: "down" });
+          prims.push(...ncContact(x, op), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
+          terminals.push({ name: `${k}1`, at: [x, -HALF], dir: "up" }, { name: `${k}2`, at: [x, HALF], dir: "down" });
           lastMid = [x + NC_MID[0], 0];
         } else {
-          prims.push(...noContact(x, op), term(x + 0.45, -2.2, `${k}3`), term(x + 0.45, 2.9, `${k}4`));
-          terminals.push({ name: `${k}3`, at: [x, -3], dir: "up" }, { name: `${k}4`, at: [x, 3], dir: "down" });
+          prims.push(...noContact(x, op), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`));
+          terminals.push({ name: `${k}3`, at: [x, -HALF], dir: "up" }, { name: `${k}4`, at: [x, HALF], dir: "down" });
           lastMid = [x + NO_MID[0], 0];
         }
       });
       const head = str(el, "head", "push");
       const drawn = head === "estop" ? estopHead(-2.4) : head === "key" ? keyHead(-2.4) : pushHead(-2.4);
-      prims.push(dashed([-2.4, 0], lastMid), ...drawn, ...tagAndLabel(-3.2, el));
-      return { prims, terminals, body: { x: -2.8, y: -1.9, w: (poles.length - 1) * 3 + 4.2, h: 3.4 } };
+      // The tag stands clear of the head (v0.8 E95): left of an emergency stop's mushroom and a key's bow.
+      const left = head === "estop" ? -3.95 : head === "key" ? -3.5 : -2.8;
+      prims.push(dashed([-2.4, 0], lastMid), ...drawn, ...tagAndLabel(left - 0.4, el));
+      return { prims, terminals, body: { x: left, y: -1.3, w: (poles.length - 1) * 3 + 1.4 - left, h: 2.3 } };
     },
   },
   {
@@ -931,46 +946,46 @@ const SYMBOLS: SymbolDef[] = [
         if (p.kind === "co" && three) {
           // A common in the middle under a contact either side: I side left, II side right; open in 0.
           const t = changeoverTerms(k, true);
-          const blade = at === 1 ? [x - 1.85, -1.55] : at === 2 ? [x - 0.15, -1.55] : [x - 1, -1.2];
+          const blade = at === 1 ? [x - 1.85, -1.05] : at === 2 ? [x - 0.15, -1.05] : [x - 1, -0.8];
           prims.push(
-            line([x - 2, -3], [x - 2, -1.5], [x - 1.55, -1.5]),
-            line([x, -3], [x, -1.5], [x - 0.45, -1.5]),
-            line([x - 1, 3], [x - 1, 1.5]),
-            line([x - 1, 1.5], blade as Vec),
-            term(x - 2.45, -2.2, t.first, "end"),
-            term(x + 0.45, -2.2, t.second),
-            term(x - 0.55, 2.9, t.com),
+            line([x - 2, -HALF], [x - 2, -FIX], [x - 1.55, -FIX]),
+            line([x, -HALF], [x, -FIX], [x - 0.45, -FIX]),
+            line([x - 1, HALF], [x - 1, FIX]),
+            line([x - 1, FIX], blade as Vec),
+            term(x - 2.45, TN_TOP, t.first, "end"),
+            term(x + 0.45, TN_TOP, t.second),
+            term(x - 0.55, TN_BOT, t.com),
           );
           terminals.push(
-            { name: t.first, at: [x - 2, -3], dir: "up" },
-            { name: t.second, at: [x, -3], dir: "up" },
-            { name: t.com, at: [x - 1, 3], dir: "down" },
+            { name: t.first, at: [x - 2, -HALF], dir: "up" },
+            { name: t.second, at: [x, -HALF], dir: "up" },
+            { name: t.com, at: [x - 1, HALF], dir: "down" },
           );
           lastMid = [x - 1, 0];
         } else if (p.kind === "co") {
           prims.push(
-            line([x, -3], [x, -1.5]),
-            line([x - 2, -3], [x - 2, -1.5], [x - 0.9, -1.5]),
-            line([x, 1.5], [x, 3]),
-            closedNow(p) ? line([x, 1.5], [x - 0.25, -1.5]) : line([x, 1.5], [x - 1.1, -1.7]),
-            term(x + 0.45, -2.2, `${k}4`),
-            term(x - 2.45, -2.2, `${k}2`, "end"),
-            term(x + 0.45, 2.9, `${k}1`),
+            line([x, -HALF], [x, -FIX]),
+            line([x - 2, -HALF], [x - 2, -FIX], [x - 0.9, -FIX]),
+            line([x, FIX], [x, HALF]),
+            closedNow(p) ? line([x, FIX], [x - 0.2, -FIX]) : line([x, FIX], [x - 1.1, -1.2]),
+            term(x + 0.45, TN_TOP, `${k}4`),
+            term(x - 2.45, TN_TOP, `${k}2`, "end"),
+            term(x + 0.45, TN_BOT, `${k}1`),
           );
           terminals.push(
-            { name: `${k}2`, at: [x - 2, -3], dir: "up" },
-            { name: `${k}4`, at: [x, -3], dir: "up" },
-            { name: `${k}1`, at: [x, 3], dir: "down" },
+            { name: `${k}2`, at: [x - 2, -HALF], dir: "up" },
+            { name: `${k}4`, at: [x, -HALF], dir: "up" },
+            { name: `${k}1`, at: [x, HALF], dir: "down" },
           );
           lastMid = [x - 0.55, -0.1];
         } else if (p.kind === "nc") {
           // Drawn closed at rest; open in the positions that open it.
-          prims.push(...ncContact(x, at !== null && !closedNow(p)), term(x + 0.45, -2.2, `${k}1`), term(x + 0.45, 2.9, `${k}2`));
-          terminals.push({ name: `${k}1`, at: [x, -3], dir: "up" }, { name: `${k}2`, at: [x, 3], dir: "down" });
+          prims.push(...ncContact(x, at !== null && !closedNow(p)), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
+          terminals.push({ name: `${k}1`, at: [x, -HALF], dir: "up" }, { name: `${k}2`, at: [x, HALF], dir: "down" });
           lastMid = [x + NC_MID[0], 0];
         } else {
-          prims.push(...noContact(x, closedNow(p)), term(x + 0.45, -2.2, `${k}3`), term(x + 0.45, 2.9, `${k}4`));
-          terminals.push({ name: `${k}3`, at: [x, -3], dir: "up" }, { name: `${k}4`, at: [x, 3], dir: "down" });
+          prims.push(...noContact(x, closedNow(p)), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`));
+          terminals.push({ name: `${k}3`, at: [x, -HALF], dir: "up" }, { name: `${k}4`, at: [x, HALF], dir: "down" });
           lastMid = [x + NO_MID[0], 0];
         }
       });
@@ -984,7 +999,7 @@ const SYMBOLS: SymbolDef[] = [
       const widths = names.map((n) => textWidth(n.name, DETAIL));
       const total = widths.reduce((a, b) => a + b, 0) + textWidth(dash, DETAIL) * (names.length - 1);
       // Ends just right of the head and runs left, under the tag and label, clear of the poles and their numbers.
-      const ly = 3.1;
+      const ly = 2.6;
       let lx = hx + 0.3 - total;
       names.forEach((n, i) => {
         if (i) {
@@ -998,7 +1013,7 @@ const SYMBOLS: SymbolDef[] = [
         lx += widths[i]!;
       });
       prims.push(...tagAndLabel(hx - 1.6, el));
-      return { prims, terminals, body: { x: hx - 0.5, y: -1.9, w: x - hx + 1.9, h: 3.4 } };
+      return { prims, terminals, body: { x: hx - 0.5, y: -1.3, w: x - hx + 1.9, h: 2.3 } };
     },
   },
   {
@@ -1062,37 +1077,41 @@ const SYMBOLS: SymbolDef[] = [
         if (fn === "overload") {
           const tripped = opOf(el);
           prims.push(
-            line([x, -3], [x, -0.5], [x - 0.45, -0.5], [x - 0.45, 0.5], [x, 0.5], [x, 3]),
+            // The box keeps its size (v0.8 E95): the leads shorten and the numbers stand aside of it.
+            line([x, -HALF], [x, -0.5], [x - 0.45, -0.5], [x - 0.45, 0.5], [x, 0.5], [x, HALF]),
             rect(x - 0.9, -1.3, 1.8, 2.6),
             ...(tripped ? [line([x - 1.1, -1.5], [x + 1.1, 1.5])] : []),
-            term(x + 0.45, -2.2, a),
-            term(x + 0.45, 2.9, b),
+            term(x + 1.15, TN_TOP, a),
+            term(x + 1.15, TN_BOT, b),
           );
-          terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
+          terminals.push({ name: a, at: [x, -HALF], dir: "up" }, { name: b, at: [x, HALF], dir: "down" });
           continue;
         }
         prims.push(...noContact(x, opOf(el)));
         // A motor protection breaker (v0.7 E23): a breaker with the thermal mark on its pole.
         if (fn === "mpcb") prims.push(...thermalMark(x + 1.05, 0.9));
-        if (fn === "isolator") prims.push(line([x - 0.5, -1.5], [x + 0.5, -1.5]));
+        if (fn === "isolator") prims.push(line([x - 0.5, -FIX], [x + 0.5, -FIX]));
         // IEC contactor function: a small arc at the fixed contact.
-        if (fn === "contactor") prims.push({ t: "arc", from: [x, -1.5], to: [x, -0.5], r: 0.5, sweep: 1 });
-        // Circuit breaker function: a cross at the fixed contact.
-        if (fn === "breaker" || fn === "rcd" || fn === "mpcb") prims.push(line([x - 0.4, -1.9], [x + 0.4, -1.1]), line([x - 0.4, -1.1], [x + 0.4, -1.9]));
-        prims.push(term(x + 0.45, -2.2, a), term(x + 0.45, 2.9, b));
-        terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
+        if (fn === "contactor") prims.push({ t: "arc", from: [x, -FIX], to: [x, -FIX + 1], r: 0.5, sweep: 1 });
+        // Circuit breaker function: a cross at the fixed contact; its number stands aside of it (v0.8 E95).
+        const crossed = fn === "breaker" || fn === "rcd" || fn === "mpcb";
+        if (crossed) prims.push(line([x - 0.4, -FIX - 0.4], [x + 0.4, -FIX + 0.4]), line([x - 0.4, -FIX + 0.4], [x + 0.4, -FIX - 0.4]));
+        prims.push(term(x + (crossed ? 0.75 : 0.45), TN_TOP, a), term(x + 0.45, TN_BOT, b));
+        terminals.push({ name: a, at: [x, -HALF], dir: "up" }, { name: b, at: [x, HALF], dir: "down" });
       }
       let lastX = (poles - 1) * gap;
       let lastMid = lastX + NO_MID[0];
       for (const [i, p] of isolatorAux(el).entries()) {
         const x = (poles + i) * gap + 1;
-        prims.push(...(p.nc ? ncContact(x, opOf(el)) : noContact(x, opOf(el))), term(x + 0.45, -2.2, p.a), term(x + 0.45, 2.9, p.b));
-        terminals.push({ name: p.a, at: [x, -3], dir: "up" }, { name: p.b, at: [x, 3], dir: "down" });
+        prims.push(...(p.nc ? ncContact(x, opOf(el)) : noContact(x, opOf(el))), term(x + 0.45, TN_TOP, p.a), term(x + 0.45, TN_BOT, p.b));
+        terminals.push({ name: p.a, at: [x, -HALF], dir: "up" }, { name: p.b, at: [x, HALF], dir: "down" });
         lastX = x;
         lastMid = x + (p.nc ? NC_MID[0] : NO_MID[0]);
       }
-      // An RCD (v0.4.x M1): the residual current mark, a core round every pole's lead below the contacts.
-      if (fn === "rcd") prims.push({ t: "ellipse", c: [((poles - 1) * gap) / 2, 1.85], rx: ((poles - 1) * gap) / 2 + 0.8, ry: 0.32 }, dashed([(poles - 1) * gap + 0.8, 1.85], [lastMid + 0.6, 1.85], [lastMid + 0.6, 0]));
+      // An RCD (v0.4.x M1): the residual current mark, a core round every pole at the foot of its
+      // blade, flatter, clear of the numbers under it (v0.8 E95).
+      const ry = 0.95;
+      if (fn === "rcd") prims.push({ t: "ellipse", c: [((poles - 1) * gap) / 2, ry], rx: ((poles - 1) * gap) / 2 + 0.8, ry: 0.25 }, dashed([(poles - 1) * gap + 0.8, ry], [lastMid + 0.6, ry], [lastMid + 0.6, 0]));
       // Only a switch-disconnector has a handle of its own; a contactor is worked by its coil.
       // Every isolator has a handle (A47): an operator that isn't one of the three is drawn as rotary.
       const set = str(el, "operator", "turn");
@@ -1102,9 +1121,9 @@ const SYMBOLS: SymbolDef[] = [
       if (fn === "overload") {
         if (isolatorAux(el).length) prims.push(dashed([0.9, 0], [lastMid, 0]));
         const rating = str(el, "rating", "");
-        if (rating) prims.push(ratingText(lastX + 1.2, -1.8, rating));
+        if (rating) prims.push(ratingText(lastX + 1.2, 0.45, rating));
         prims.push(...tagAndLabel(-1.6, el));
-        return { prims, terminals, body: { x: -0.9, y: -1.9, w: lastX + 2.3, h: 3.4 } };
+        return { prims, terminals, body: { x: -0.9, y: -1.5, w: lastX + 2.3, h: 3.0 } };
       }
       prims.push(dashed([op === "none" ? NO_MID[0] : hx, 0], [lastMid, 0]));
       if (op === "turn" || op === "door") prims.push(...turnHead(hx));
@@ -1112,7 +1131,7 @@ const SYMBOLS: SymbolDef[] = [
       if (op === "door") prims.push(line([hx + 0.6, -0.7], [hx + 0.6, 0.7]));
       if (op === "key") prims.push(...keyHead(hx));
       prims.push(...tagAndLabel(op === "none" ? -1.6 : -3.2, el));
-      return { prims, terminals, body: { x: op === "none" ? -1.3 : -2.9, y: -1.9, w: lastX + (op === "none" ? 2.7 : 4.3), h: 3.4 } };
+      return { prims, terminals, body: { x: op === "none" ? -1.3 : -2.9, y: -1.3, w: lastX + (op === "none" ? 2.7 : 4.3), h: 2.3 } };
     },
   },
   {
@@ -1140,13 +1159,14 @@ const SYMBOLS: SymbolDef[] = [
         const blown = opOf(el);
         prims.push(
           ...(blown
-            ? [line([x, -3], [x, -0.7]), line([x, 0.7], [x, 3]), line([x - 0.6, -1.6], [x + 0.6, 1.6]), line([x + 0.6, -1.6], [x - 0.6, 1.6])]
-            : [line([x, -3], [x, 3])]),
+            ? [line([x, -HALF], [x, -0.7]), line([x, 0.7], [x, HALF]), line([x - 0.6, -1.6], [x + 0.6, 1.6]), line([x + 0.6, -1.6], [x - 0.6, 1.6])]
+            : [line([x, -HALF], [x, HALF])]),
+          // The carrier keeps its size (v0.8 E95): the leads shorten and the numbers stand aside of it.
           rect(x - 0.6, -1.6, 1.2, 3.2),
-          term(x + 0.45, -2.2, a),
-          term(x + 0.45, 2.9, b),
+          term(x + 0.85, TN_TOP, a),
+          term(x + 0.85, TN_BOT, b),
         );
-        terminals.push({ name: a, at: [x, -3], dir: "up" }, { name: b, at: [x, 3], dir: "down" });
+        terminals.push({ name: a, at: [x, -HALF], dir: "up" }, { name: b, at: [x, HALF], dir: "down" });
       }
       if (poles > 1) prims.push(dashed([0.6, 0], [(poles - 1) * 3 - 0.6, 0]));
       if (rating) prims.push(ratingText((poles - 1) * 3 + 1, 0.45, rating));
@@ -1211,12 +1231,12 @@ const SYMBOLS: SymbolDef[] = [
           const fn = [mode.short, time, code ? `(${code})` : ""].filter(Boolean).join(" ");
           const tx = -3.3;
           const prims: Prim[] = [
-            line([0, -3], [0, -1.1]),
-            line([0, 1.1], [0, 3]),
+            line([0, -HALF], [0, -1.1]),
+            line([0, 1.1], [0, HALF]),
             rect(-1.6, -1.1, 3.2, 2.2),
             ...mark,
-            term(0.45, -1.6, "A1"),
-            term(0.45, 2.9, "A2"),
+            term(0.45, TN_TOP, "A1"),
+            term(0.45, TN_BOT, "A2"),
             text(tx, 0.5, "{tag}", TAG, "end", "tag"),
             // Part of the label block, so dragging the label takes it along.
             { ...(text(tx, 1.75, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
@@ -1226,11 +1246,11 @@ const SYMBOLS: SymbolDef[] = [
       }
       return {
         prims: [
-          line([0, -3], [0, -1.1]),
-          line([0, 1.1], [0, 3]),
+          line([0, -HALF], [0, -1.1]),
+          line([0, 1.1], [0, HALF]),
           rect(-1.6, -1.1, 3.2, 2.2),
-          term(0.45, -1.6, "A1"),
-          term(0.45, 2.9, "A2"),
+          term(0.45, TN_TOP, "A1"),
+          term(0.45, TN_BOT, "A2"),
           ...tagAndLabel(-2.1, el),
         ],
         terminals: vterms("A1", "A2"),
@@ -1257,18 +1277,18 @@ const SYMBOLS: SymbolDef[] = [
     ],
     kind: () => "lamp",
     draw(el) {
-      const r = 1.3;
+      const r = LAMP_R;
       const d = r * Math.SQRT1_2;
       const colour = str(el, "colour", "Wh");
       const test = bool(el, "testPin", false);
       const prims: Prim[] = [
-        line([0, -3], [0, -r]),
-        line([0, r], [0, 3]),
+        line([0, -HALF], [0, -r]),
+        line([0, r], [0, HALF]),
         circle(0, 0, r),
         line([-d, -d], [d, d]),
         line([-d, d], [d, -d]),
-        term(0.45, -2.2, "+V"),
-        term(0.45, 2.9, "-V"),
+        term(0.45, TN_TOP, "+V"),
+        term(0.45, TN_BOT, "-V"),
         // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle and of +V and -V.
         ...(colour ? [text(LAMP_COLOUR_X, 0.45, colour, DETAIL, "start", "note")] : []),
       ];
@@ -1277,8 +1297,8 @@ const SYMBOLS: SymbolDef[] = [
         // Test terminal beside the supply, on the same side, so both wire from above; on the lamp's right (v0.8 E44),
         // as it was on its left turned over, so the tag and label on the left keep a plain lamp's places.
         // Enters the bulb from the side, clear of the cross.
-        prims.push(line([2, -3], [2, -1.4], [r * 0.87, -r * 0.5]), term(2.45, -2.2, "LT", "start"));
-        terminals.unshift({ name: "LT", at: [2, -3], dir: "up" });
+        prims.push(line([2, -HALF], [2, -1.2], [r * 0.87, -r * 0.5]), term(2.45, TN_TOP, "LT", "start"));
+        terminals.unshift({ name: "LT", at: [2, -HALF], dir: "up" });
       }
       prims.push(...tagAndLabel(-1.8, el));
       return { prims, terminals, body: { x: -r, y: -r, w: test ? r + 2 : 2 * r, h: 2 * r } };
@@ -2484,7 +2504,9 @@ const SYMBOLS: SymbolDef[] = [
 ];
 
 /** Where a lamp's colour starts, from its centre (v0.8 E26: nearer than the 1.8 it was). */
-export const LAMP_COLOUR_X = 1.5;
+export const LAMP_COLOUR_X = 1.2;
+/** A lamp's radius: 2 units across (v0.8 E95, was 2.6). */
+const LAMP_R = 1.0;
 
 /** Distribution blocks and power rails: whole-unit taps, a name, a distribution. */
 function barParams(): ParamDef[] {

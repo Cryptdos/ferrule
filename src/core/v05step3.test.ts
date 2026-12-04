@@ -48,15 +48,15 @@ describe("v0.5 step 4b: the Selector", () => {
     const { localGeometry } = await import("./symbols");
     const { p, pg } = setup();
     const s = addElement(p, pg, "selector", [40, 30], { params: { positions: "3", poles: 2, pole1: "I", pole2: "II" } });
-    // A pole's blade: NO open slants to x - 1.2, closed to x - 0.25 (pole 1 at x 0, pole 2 at x 3).
+    // A pole's blade, from its fixed contact at y 1 (v0.8 E95): NO open slants to x - 1.1, closed to x - 0.2 (pole 1 at x 0, pole 2 at x 3).
     const blades = (pos: number | null) =>
       localGeometry({ ...s, params: { ...s.params, ...(pos === null ? {} : { __pos: pos }) } }, "S1")
-        .prims.filter((x) => x.t === "line" && x.pts.length === 2 && x.pts[0]![1] === 1.5 && x.pts[1]![1] < 0)
+        .prims.filter((x) => x.t === "line" && x.pts.length === 2 && x.pts[0]![1] === 1 && x.pts[1]![1] < 0)
         .map((x) => (x.t === "line" ? Math.round((x.pts[1]![0] - x.pts[0]![0]) * 100) / 100 : 0));
-    expect(blades(null)).toEqual([-1.2, -1.2]);
-    expect(blades(1)).toEqual([-0.25, -1.2]);
-    expect(blades(2)).toEqual([-1.2, -0.25]);
-    expect(blades(0)).toEqual([-1.2, -1.2]);
+    expect(blades(null)).toEqual([-1.1, -1.1]);
+    expect(blades(1)).toEqual([-0.2, -1.1]);
+    expect(blades(2)).toEqual([-1.1, -0.2]);
+    expect(blades(0)).toEqual([-1.1, -1.1]);
   });
 
   test("A43: changeover is the whole switch, so no set-up gives two terminals one number; Check names any that does", async () => {

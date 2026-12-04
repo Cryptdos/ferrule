@@ -63,6 +63,7 @@ import {
   updateRevision,
   wire,
   setWireKind,
+  setManualRoute,
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -88,8 +89,13 @@ const Y = { cct: 5, fcct: 7, pcct: 9, lt: 11, v0: 52 };
 // Coils and lamps sit on the 0 V rail; the contacts that feed lamps above them.
 const COIL_Y = 46;
 // Lamps above the coils' contact lists, which are drawn beside each coil.
-const LAMP_Y = 32;
-const LAMP_CONTACT_Y = 21;
+const LAMP_Y = 30;
+const LAMP_CONTACT_Y = 23;
+/**
+ * Parts set a unit or two off their row (v0.8 E95), by sheet, part and x: with the parts at 4 units, these
+ * keep their wires as clear of other parts' text as they were at 6.
+ */
+const NUDGE: Record<string, number> = { "3:coil:20": -2, "11:coil:30": -1, "11:coil:62": 1, "12:coil:62": 1, "29:coil:66": -1 };
 // A relay's lamp is this far right of its coil, clear of the coil's contact list.
 const LAMP_DX = 12;
 // Module sheets: the boundary, and their field devices under it.
@@ -366,7 +372,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // --- Drawing helpers -----------------------------------------------------------------------
   let page: Page = p.pages[0]!;
   const add = (symbol: string, x: number, y: number, opts: { rot?: 0 | 90 | 180 | 270; label?: string; params?: Record<string, ParamValue>; sizeRows?: { name: string; colour: string; size: string }[] } = {}) =>
-    addElement(p, page.id, symbol, [x, y], opts);
+    addElement(p, page.id, symbol, [x, y + (NUDGE[`${p.pages.indexOf(page) + 1}:${symbol}:${x}`] ?? 0)], opts);
   const w = (a: End, b: End) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
   const rail = (d: { id: string }, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
@@ -655,11 +661,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const dp3 = view(HP_DP[2]!, 120, F);
   const kDP3 = relayFrom(dp3, "1", "2", 128, "HP-02\nFLOW");
   {
-    const ch = [contact(xOf(hp2, "1") - 3, 20, kHeat), contact(xOf(hp2, "1") - 3, 30, kDP3)];
+    // Each pair a chain 7 apart (v0.8 E95), the second clear of the cooling lamp's label.
+    const ch = [contact(xOf(hp2, "1") - 3, 20, kHeat), contact(xOf(hp2, "1") - 3, 27, kDP3)];
     w([ch[0]!, ends(ch[0]!)[1]], [ch[1]!, ends(ch[1]!)[0]]);
     out([ch[0]!, ends(ch[0]!)[0]], hp2, "1", "disconnect");
     out([ch[1]!, ends(ch[1]!)[1]], hp2, "2", "disconnect");
-    const cc = [contact(xOf(hp2, "3") + 3, 20, kCool), contact(xOf(hp2, "3") + 3, 30, kDP3)];
+    const cc = [contact(xOf(hp2, "3") + 3, 20, kCool), contact(xOf(hp2, "3") + 3, 27, kDP3)];
     w([cc[0]!, ends(cc[0]!)[1]], [cc[1]!, ends(cc[1]!)[0]]);
     out([cc[0]!, ends(cc[0]!)[0]], hp2, "3", "disconnect");
     out([cc[1]!, ends(cc[1]!)[1]], hp2, "4", "disconnect");
@@ -697,6 +704,14 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     const fault = alarm(v, "3", "4", x0 + 34, `EF-0${i + 1}\nFAULT`, `EF-0${i + 1}\nFAULT`);
     const dv = view(EF_DP[i]!, x0 + 46, F);
     const kFlow = relayFrom(dv, "1", "2", x0 + 52, `EF-0${i + 1}\nFLOW`);
+    // The flow switch's feed comes down under the fault lamp's column (v0.8 E95): drawn round by hand, as
+    // the router drew it at 6 units, left of the relays on the first fan and right on the second.
+    if (i < 2) {
+      const x = xOf(dv, "1");
+      const feed = page.segments.find((s) => s.to[1] === "1" && page.elements.find((e) => e.id === s.to[0])?.pos[0] === x && page.elements.find((e) => e.id === s.from[0])?.symbol === "rail")!;
+      const jog = i === 0 ? x - 7 : x + 4;
+      setManualRoute(p, page.id, feed.id, [[x, Y.cct], [jog, Y.cct], [jog, B - 8 + i], [x, B - 8 + i], [x, B - 2]]);
+    }
     // Flow failed: enabled, and the flow switch not made.
     const cF = contact(x0 + 64, LAMP_CONTACT_Y, kFlow, "nc");
     w([run.k, "A1"], [cF, ends(cF)[0]]);

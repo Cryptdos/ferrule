@@ -232,7 +232,8 @@ describe("v0.8 E26, E27: a lamp's colour nearer it; a fused terminal's fuse the 
     const p = newProject("t");
     const lamp = addElement(p, p.pages[0]!.id, "lamp", [20, 20], { params: { colour: "Ye" } });
     const ye = localGeometry(lamp, "").prims.find((x) => x.t === "text" && x.text === "Ye")!;
-    expect(ye.t === "text" && ye.at[0]).toBe(1.5);
+    // 0.2 clear of the circle, which is 2 units across (v0.8 E95; 1.5 for a circle of 2.6 at E26).
+    expect(ye.t === "text" && ye.at[0]).toBe(1.2);
     const circle = localGeometry(lamp, "").prims.find((x) => x.t === "circle")!;
     expect(circle.t === "circle" && circle.r < 1.5).toBe(true);
   });

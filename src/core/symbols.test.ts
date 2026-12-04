@@ -38,10 +38,11 @@ describe("symbol library", () => {
   });
 
   test("rotation turns terminals clockwise about the origin", () => {
-    expect(terminalPoint(el("coil"), "A1")).toEqual([10, 17]);
-    expect(terminalPoint(el("coil", 90), "A1")).toEqual([13, 20]);
-    expect(terminalPoint(el("coil", 180), "A1")).toEqual([10, 23]);
-    expect(terminalPoint(el("coil", 270), "A1")).toEqual([7, 20]);
+    // A coil's terminals are 2 units from its middle (v0.8 E95).
+    expect(terminalPoint(el("coil"), "A1")).toEqual([10, 18]);
+    expect(terminalPoint(el("coil", 90), "A1")).toEqual([12, 20]);
+    expect(terminalPoint(el("coil", 180), "A1")).toEqual([10, 22]);
+    expect(terminalPoint(el("coil", 270), "A1")).toEqual([8, 20]);
   });
 
   test("rails can be tapped at every unit along their length", () => {

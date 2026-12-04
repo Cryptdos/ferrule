@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
-import { AREA_UNITS } from "../core/geometry";
+import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
 import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
 import { duplicateElements, placePlantView, setViewChannels, setWireColour } from "../core/ops";
@@ -18,7 +18,7 @@ import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
 import { contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
-import { isFieldWire, legLabels } from "../core/wires";
+import { isFieldWire, legLabels, wireTexts } from "../core/wires";
 import { buildKs01 } from "./ks01";
 
 await AvoidLib.load();
@@ -37,8 +37,8 @@ function flowing(page: Page, state: sim.SimState) {
 const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined ? undefined : s.from[0] === a.id ? v : -v);
 
 describe("KS-01 fixture", () => {
-  test("eight sheets, each with its What to check note", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts"]);
+  test("nine sheets, each with its What to check note", () => {
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units"]);
     for (const pg of p.pages) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -57,7 +57,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(8);
+    expect(back.pages.length).toBe(9);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -353,5 +353,69 @@ describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75,
     const ends = rows.flatMap((r) => [r[2]!, r[3]!]).filter((x) => x.startsWith(`${tag}:`));
     // The coil's A1 and A2 share its tag; its contacts' ends read as printed, never 13 or 12.
     expect(new Set(ends)).toEqual(new Set(["A1", "A2", "11", "14", "21", "22", "31", "32", "34"].map((m) => `${tag}:${m}`)));
+  });
+});
+
+describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
+  const strokes = (e: Element) => localGeometry(e, elementTexts(e, p)).prims.filter((q) => q.t !== "text");
+  test("contacts, buttons, coils, lamps and breakers are 4 units from terminal to terminal", () => {
+    for (const e of sheets.chain.elements.filter((x) => ["contact", "pushbutton", "coil", "lamp", "isolator"].includes(x.symbol))) {
+      const ys = localGeometry(e, "").terminals.map((t) => t.at[1]);
+      expect(Math.max(...ys) - Math.min(...ys)).toBe(4);
+    }
+  });
+  test("an interlock chain of six between the rails, 7 units apart", () => {
+    const chain = sheets.chain.elements.filter((e) => e.pos[0] === parts.chain!.pos[0] && (e.symbol === "contact" || e.symbol === "coil")).map((e) => e.pos[1]).sort((a, b) => a - b);
+    expect(chain).toHaveLength(6);
+    expect(chain.slice(1).map((y, i) => y - chain[i]!)).toEqual([7, 7, 7, 7, 7]);
+  });
+  test("no text touches a part's lines: tags, labels, terminal numbers, nor a wire's number and colour", () => {
+    const pg = sheets.chain;
+    const IN = ["contact", "pushbutton", "coil", "lamp", "isolator"];
+    const parts9 = pg.elements.filter((e) => IN.includes(e.symbol));
+    // A segment into a box (shrunk a hair), by clipping.
+    const hits = (a: [number, number], b: [number, number], r: { x: number; y: number; w: number; h: number }) => {
+      const e = 0.04;
+      const [x0, x1, y0, y1] = [r.x + e, r.x + r.w - e, r.y + e, r.y + r.h - e];
+      let [t0, t1] = [0, 1];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      for (const [pp, q] of [[-dx, a[0] - x0], [dx, x1 - a[0]], [-dy, a[1] - y0], [dy, y1 - a[1]]] as [number, number][]) {
+        if (Math.abs(pp) < 1e-12) {
+          if (q < 0) return false;
+          continue;
+        }
+        const t = q / pp;
+        if (pp < 0) t0 = Math.max(t0, t);
+        else t1 = Math.min(t1, t);
+        if (t0 > t1) return false;
+      }
+      return true;
+    };
+    const lines = parts9.flatMap((e) =>
+      strokes(e).flatMap((q) => {
+        const pts = q.t === "line" ? q.pts : q.t === "poly" ? [...q.pts, q.pts[0]!] : q.t === "circle" ? Array.from({ length: 33 }, (_, i) => [q.c[0] + q.r * Math.cos((i / 32) * 2 * Math.PI), q.c[1] + q.r * Math.sin((i / 32) * 2 * Math.PI)] as [number, number]) : [];
+        return pts.length ? [pts.map((v) => [e.pos[0] + v[0], e.pos[1] + v[1]] as [number, number])] : [];
+      }),
+    );
+    const boxes = parts9.flatMap((e) => localGeometry(e, elementTexts(e, p)).prims.flatMap((q) => (q.t === "text" && q.text.trim() ? [{ s: q.text, r: ((b) => ({ ...b, x: b.x + e.pos[0], y: b.y + e.pos[1] }))(textBounds(q)) }] : [])));
+    const labels = legLabels(p, pg);
+    for (const seg of pg.segments) {
+      const l = labels.get(seg.id);
+      if (!l) continue;
+      for (const t of wireTexts(seg.points, { ...l, labelAt: seg.labelAt })) boxes.push({ s: t.text, r: textBounds({ t: "text", at: t.at, text: t.text, size: textUnits(t.size), anchor: t.anchor, role: "note", vertical: t.vertical }) });
+    }
+    const touching = boxes.filter((b) => lines.some((pts) => pts.slice(1).some((q, i) => hits(pts[i]!, q, b.r)))).map((b) => b.s);
+    expect(touching).toEqual([]);
+  });
+  test("the emergency stop's and the key's tags stand clear of their heads; the breaker's 1 beside its cross", () => {
+    const tagRight = (e: Element) => {
+      const t = localGeometry(e, elementTexts(e, p)).prims.find((q) => q.t === "text" && q.role === "tag")!;
+      return t.t === "text" ? textBounds(t).x + textBounds(t).w : 0;
+    };
+    const leftmost = (e: Element) => Math.min(...strokes(e).flatMap((q) => (q.t === "line" || q.t === "poly" ? q.pts.map((v) => v[0]) : q.t === "circle" ? [q.c[0] - q.r] : q.t === "arc" ? [q.from[0] - q.r] : [])));
+    expect(tagRight(parts.estop!)).toBeLessThan(leftmost(parts.estop!));
+    expect(tagRight(parts.key!)).toBeLessThan(leftmost(parts.key!));
+    const one = localGeometry(parts.mcb!, "").prims.find((q) => q.t === "text" && q.text === "1")!;
+    expect(one.t === "text" && one.at[0]).toBeGreaterThan(0.4);
   });
 });

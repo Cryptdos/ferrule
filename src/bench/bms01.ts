@@ -409,9 +409,10 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   let c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
   const faView = view(FA, 12, FIELD);
   const fosView = view(FOS, 36, FIELD);
-  const kfHealthy = add("coil", 12, 52, { label: "FIRE ALARM\nHEALTHY RELAY" });
-  const kfStage2 = add("coil", 24, 52, { label: "FIRE ALARM\nSTAGE TWO RELAY" });
-  const kfOverride = add("coil", 36, 52, { label: "FIREMANS\nOVERRIDE RELAY" });
+  // Their labels on two short lines, clear of the coil to the left (v0.8 E95: nothing touches a part).
+  const kfHealthy = add("coil", 12, 52, { label: "FIRE ALARM\nHEALTHY" });
+  const kfStage2 = add("coil", 24, 52, { label: "STAGE TWO\nALARM" });
+  const kfOverride = add("coil", 36, 52, { label: "FIREMANS\nOVERRIDE" });
   field(tap(c24, 12), [kfHealthy, "A1"], faView, "1", "2", 12);
   // The stage two pair is the view's second group, wired straight down onto it.
   const stage2X = terminalPoint(faView, "3")![0];
