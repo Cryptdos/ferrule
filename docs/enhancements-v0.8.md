@@ -1141,7 +1141,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant drawn: *Place another view* isn't offered; `Ctrl+D` on its view says why. KS-01's fan: one view. Cut and paste a plant view: it moves.
 
-- [ ] **E89. A view's terminals face any sides again, and a break goes only on an edge with no terminals.** *Tweak. DR-69, DR-65. Raised and ruled 4 Dec 2026, reading site drawings. Turns round E25.*
+- [x] **E89. A view's terminals face any sides again, and a break goes only on an edge with no terminals.** *Built: PR 249.* *Tweak. DR-69, DR-65. Raised and ruled 4 Dec 2026, reading site drawings. Turns round E25.*
 
   **What's wrong.** E25 allowed a view's groups only one side, or two opposite sides, because the breaks sit at the left and right ends of a top or bottom view (the top and bottom of a side one) whatever its sides, so where two sides meet at a corner a break lands on an edge with terminals. Real drawings use corner layouts: an energy meter with its comms on top and its current transformers at the right.
 
