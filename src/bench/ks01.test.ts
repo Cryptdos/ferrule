@@ -132,6 +132,30 @@ describe("KS-01 sheet 1: a lamp's current on the side that lights it (E77), and 
   });
 });
 
+describe("KS-01 sheet 1: a fused terminal opened in Simulate (E80)", () => {
+  const page = sheets.current;
+  const c = sim.compile(p);
+  const rest = sim.initialState(c);
+  test("closed, FUSED is lit and its feed runs through the terminal; clicked open, it drops; clicked again, back", () => {
+    expect(rest.lamps[parts.fusedLamp!.id]).toBe(true);
+    const f = flowing(page, rest);
+    expect(f(wires.fusedFeed!)).toBeDefined();
+    expect(f(wires.fusedOn!)).toBeDefined();
+    const open = sim.toggle(c, rest, parts.fusedTerminal!.id);
+    expect(open.lamps[parts.fusedLamp!.id]).toBe(false);
+    expect(sim.operatedNow(c, open)[parts.fusedTerminal!.id]).toBe(true);
+    const fo = flowing(page, open);
+    expect(fo(wires.fusedOn!)).toBeUndefined();
+    // Past it, nothing's live; before it, the rail's side still is.
+    expect(open.live.includes(c.wireNode.get(wires.fusedOn!.id)!)).toBe(false);
+    expect(open.live.includes(c.wireNode.get(wires.fusedFeed!.id)!)).toBe(true);
+    expect(sim.toggle(c, open, parts.fusedTerminal!.id).lamps[parts.fusedLamp!.id]).toBe(true);
+  });
+  test("one conductor on the drawing: the terminal's two sides keep one number", () => {
+    expect(numberOf(wires.fusedFeed!)).toBe(numberOf(wires.fusedOn!));
+  });
+});
+
 describe("KS-01 sheet 2: no source, nothing live (E55)", () => {
   test("NEVER LIT stays dark, and Check says nothing supplies S24", () => {
     const s = sim.initialState(sim.compile(p));

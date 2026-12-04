@@ -74,7 +74,7 @@
   <p class="hint">
     Click switches, selectors and plant outputs on the drawing (outlined in orange). A push button is held while the mouse is
     down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil
-    unpowered (Shift+click puts a timer over at once). Plant inputs turn green when they see what's expected, red when they
+    unpowered (Shift+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they
     don't. Double-click a contact or link end to follow it.
   </p>
 

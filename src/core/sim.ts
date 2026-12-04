@@ -26,7 +26,7 @@ import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, po
 import { viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
-import { netJoins } from "./conductors";
+import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
 
 // ---------------------------------------------------------------------------
@@ -120,6 +120,20 @@ export interface Circuit {
   states: Map<string, (s: SimState) => boolean>;
   /** Coils and timer coils, which can be flagged by hand (v0.8 E22). */
   flaggable: Set<string>;
+  /**
+   * Each wire's node, by its id (v0.8 E80): its conductor, or the piece of it on its side of an
+   * openable terminal. What reads a wire's conductor as its node in Simulate reads this.
+   */
+  wireNode: Map<string, string>;
+  /** Each wired terminal's node, by `element:terminal`. */
+  nodes: Map<string, string>;
+  /** The openable terminals (v0.8 E80): closed, each is one conductor again for drawing. */
+  openable: Set<string>;
+}
+
+/** A terminal that can be opened in Simulate (v0.8 E80): a fused, knife or switched fuse terminal. */
+export function isOpenableTerminal(el: Element): boolean {
+  return el.symbol === "terminal" && ["fuse", "disconnect", "fuse-disconnect"].includes(String(el.params.function ?? "plain"));
 }
 
 export interface SimState {
@@ -161,6 +175,23 @@ export function parseDelay(text: unknown): number {
 export function compile(project: Project): Circuit {
   const node = new Map<string, string>();
   for (const c of project.conductors) for (const [id, t] of c.terminals) node.set(`${id}:${t}`, c.id);
+  // An openable terminal's two sides are parted (v0.8 E80): each piece its wires make with the terminal's
+  // bridge left out is a node of its own, joined by a link that opens. A conductor that isn't parted keeps
+  // its id as its node, so a project without one compiles as it always has; the drawing, its numbers and
+  // Check don't change.
+  if (project.pages.some((pg) => pg.elements.some(isOpenableTerminal))) {
+    const pieces = new Map<string, number>();
+    for (const g of joinGroups(project, isOpenableTerminal).groups) {
+      const keys = g.map((k) => k.replace("\u0000", ":"));
+      const cond = keys.map((k) => node.get(k)).find((x) => x !== undefined);
+      if (!cond) continue;
+      const n = pieces.get(cond) ?? 0;
+      pieces.set(cond, n + 1);
+      if (n) for (const k of keys) node.set(k, `${cond}~${n + 1}`);
+    }
+  }
+  const wireNode = new Map<string, string>();
+  for (const pg of project.pages) for (const x of pg.segments) wireNode.set(x.id, node.get(`${x.from[0]}:${x.from[1]}`) ?? x.conductor);
   const n = (el: Element, t: string) => node.get(`${el.id}:${t}`) ?? `${el.id}:${t}`;
 
   const links: Link[] = [];
@@ -212,7 +243,7 @@ export function compile(project: Project): Circuit {
       switch (el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol === "coil" && isTimerCoil(el) ? "timer-coil" : el.symbol) {
         case "busbar":
         case "rail": {
-          const conds = project.conductors.filter((c) => c.terminals.some(([id]) => id === el.id)).map((c) => c.id);
+          const conds = [...new Set(project.conductors.flatMap((c) => c.terminals.filter(([id]) => id === el.id).map(([id, t]) => node.get(`${id}:${t}`) ?? c.id)))];
           conds.forEach((c) => railNodes.add(c));
           // One node per distribution is enough: the rest are joined to it.
           const d = project.distributions.find((x) => x.id === el.params.dist);
@@ -293,6 +324,16 @@ export function compile(project: Project): Circuit {
           ops.set(el.id, closed);
           for (const a of isolatorAux(el)) link(el, a.a, a.b, a.nc ? (s) => !closed(s) : closed);
           if (!coilDriven) inputs.push({ el: el.id, kind: "toggle", label: el.label || "Isolator / breaker", initial: 1 });
+          break;
+        }
+        case "terminal": {
+          // A fused, knife or switched fuse terminal opens in Simulate (v0.8 E80), as a fuse is blown:
+          // clicked open, clicked closed, drawn open while open. Nothing is kept in the file.
+          if (!isOpenableTerminal(el)) break;
+          const closed = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
+          link(el, "1", "2", closed);
+          ops.set(el.id, (s) => !closed(s));
+          inputs.push({ el: el.id, kind: "toggle", label: el.label || "Terminal (click to open)", initial: 1 });
           break;
         }
         case "fuse": {
@@ -449,7 +490,8 @@ export function compile(project: Project): Circuit {
   }
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
   const flaggable = new Set(loads.filter((l) => l.kind === "coil" || l.kind === "timer").map((l) => l.el));
-  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable };
+  const openable = new Set(project.pages.flatMap((pg) => pg.elements.filter(isOpenableTerminal).map((e) => e.id)));
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable };
 }
 
 /** A device's own pin, whichever views show it. */
@@ -577,6 +619,8 @@ export interface FlowEdge {
   virtual?: true;
   /** A load (a lamp, a coil, a plant point that takes power), as against a closed link (v0.7 E17). */
   load?: true;
+  /** A closed openable terminal (v0.8 E80): its two sides one conductor, no hop between them. */
+  zero?: true;
 }
 
 /**
@@ -604,7 +648,7 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   const uf = new UF();
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
-  const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el }));
+  const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el, ...(c.openable?.has(l.el) ? { zero: true as const } : {}) }));
   const liveNow = new Set(s.live);
   for (const l of c.loads) {
     // A dry input's loop is the plant's own voltage, not the panel's current.
@@ -684,50 +728,53 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   }
   const edges = [...flowing].map((i) => all[i]!);
   // Hops from the phases, along what carries current.
+  // A closed openable terminal's two sides are no hop apart (v0.8 E80): counted as the one conductor they
+  // are on the drawing, so the counts are as they'd be without it.
   const dist = new Map<string, number>();
-  const queue: string[] = [];
-  const near = new Map<string, string[]>();
+  const near = new Map<string, [string, number][]>();
   for (const e of edges) {
     if (e.virtual) continue;
     for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
       const list = near.get(v);
-      if (list) list.push(w);
-      else near.set(v, [w]);
+      if (list) list.push([w, e.zero ? 0 : 1]);
+      else near.set(v, [[w, e.zero ? 0 : 1]]);
     }
   }
-  for (const x of live) for (const p of x.phases) if (!dist.has(p) && near.has(p)) dist.set(p, 0), queue.push(p);
-  while (queue.length) {
-    const v = queue.shift()!;
-    for (const w of near.get(v) ?? []) {
-      if (dist.has(w)) continue;
-      dist.set(w, dist.get(v)! + 1);
-      queue.push(w);
+  const spread = (from: Map<string, number>, adj: Map<string, [string, number][]>, stop?: Set<string>) => {
+    // Breadth first, a no-hop step taken before the others (a 0-1 search); without one, the plain count.
+    const queue = [...from.keys()];
+    for (let i = 0; i < queue.length; ) {
+      const v = queue[i++]!;
+      const d = from.get(v)!;
+      for (const [w, step] of adj.get(v) ?? []) {
+        if (stop?.has(w)) continue;
+        const was = from.get(w);
+        if (was !== undefined && was <= d + step) continue;
+        from.set(w, d + step);
+        if (step) queue.push(w);
+        else queue.splice(i, 0, w);
+      }
     }
-  }
+  };
+  for (const x of live) for (const p of x.phases) if (!dist.has(p) && near.has(p)) dist.set(p, 0);
+  spread(dist, near);
   // On the return side of the loads, current runs towards the return (v0.7 E17): what's
   // reached from a supply's return without passing through a load is counted back from
   // the return, so its direction never depends on how many parts another load has on its
   // line side. The counts there sit above every count from the phases.
-  const back = new Map<string, string[]>();
+  const back = new Map<string, [string, number][]>();
   for (const e of edges) {
     if (e.virtual || e.load) continue;
     for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
       const list = back.get(v);
-      if (list) list.push(w);
-      else back.set(v, [w]);
+      if (list) list.push([w, e.zero ? 0 : 1]);
+      else back.set(v, [[w, e.zero ? 0 : 1]]);
     }
   }
   const phases = new Set(live.flatMap((x) => x.phases));
   const fromReturn = new Map<string, number>();
-  for (const x of live) for (const r of x.ret) if (!fromReturn.has(r) && near.has(r) && !phases.has(r)) fromReturn.set(r, 0), queue.push(r);
-  while (queue.length) {
-    const v = queue.shift()!;
-    for (const w of back.get(v) ?? []) {
-      if (fromReturn.has(w) || phases.has(w)) continue;
-      fromReturn.set(w, fromReturn.get(v)! + 1);
-      queue.push(w);
-    }
-  }
+  for (const x of live) for (const r of x.ret) if (!fromReturn.has(r) && near.has(r) && !phases.has(r)) fromReturn.set(r, 0);
+  spread(fromReturn, back, phases);
   for (const [v, n] of fromReturn) dist.set(v, RETURN_COUNT - n);
   return { edges, dist };
 }

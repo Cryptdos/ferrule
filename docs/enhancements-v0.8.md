@@ -1012,7 +1012,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The tee above: both ways round into +V. KS-01 sh. 1: as before.
 
-- [ ] **E80. A fused or switched terminal can be opened in Simulate, as a fuse or switch can.** *Tweak. SM-1, SM-4, PT-9. From point 146. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: into the third fix build, Simulate parting the sides itself, (a).*
+- [x] **E80. A fused or switched terminal can be opened in Simulate, as a fuse or switch can.** *Built: PR 234.* *Tweak. SM-1, SM-4, PT-9. From point 146. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: into the third fix build, Simulate parting the sides itself, (a).*
 
   **What's wrong.** *Your remark:* a fused terminal, a knife disconnect terminal or a switched fuse terminal can't be opened in Simulate, as a fuse, breaker or switch can (SM-1 to SM-4). Opening one is how a panel is fault-found: pull the fuse or open the knife and see what drops.
 

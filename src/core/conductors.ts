@@ -56,7 +56,15 @@ class UnionFind {
   }
 }
 
-export function refreshConductors(project: Project): void {
+/**
+ * What's joined (v0.8 E80): the groups of terminals that wires, a part's
+ * bridges (a terminal's two sides, a busbar's taps, a plant view's joined
+ * pins) and linked link ends make one, each a list of `id\u0000terminal`
+ * keys, and a key on each wire. One function for the conductors and for
+ * Simulate: Simulate leaves the bridges of the parts `unbridged` says out, so
+ * an openable terminal's two sides are pieces of their own.
+ */
+export function joinGroups(project: Project, unbridged?: (el: Element) => boolean): { groups: string[][]; segKey: Map<string, string> } {
   const uf = new UnionFind();
   /** Segment id → a terminal key on it, to label the segment afterwards. */
   const segKey = new Map<string, string>();
@@ -82,7 +90,7 @@ export function refreshConductors(project: Project): void {
     // Pass the potential through terminal blocks, rails and busbars.
     for (const [elId, names] of wired) {
       const el = byId.get(elId);
-      if (!el) continue;
+      if (!el || unbridged?.(el)) continue;
       const bridged = requireSymbol(el.symbol).bridged?.(el, project) ?? [];
       for (const group of bridged) {
         const present = group.filter((n) => names.has(n));
@@ -102,14 +110,17 @@ export function refreshConductors(project: Project): void {
       }
     }
   }
+  return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey };
+}
 
+export function refreshConductors(project: Project): void {
+  const { groups, segKey } = joinGroups(project);
   const old = project.conductors;
   const oldOf = new Map<string, Conductor>();
   for (const c of old) for (const t of c.terminals) oldOf.set(key(t), c);
 
   const used = new Set<string>();
   const next: Conductor[] = [];
-  const groups = uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!));
   const groupOf = new Map<string, Conductor>();
   for (const group of groups) {
     // Reuse the old conductor this group shares most terminals with.

@@ -1694,6 +1694,8 @@
   });
 
   const simLive = $derived(sim ? new Set(sim.state.live) : null);
+  /** The live wires on this sheet: each by its node, its conductor or its piece beside an openable terminal (v0.8 E80). */
+  const simLiveWires = $derived(sim && simLive ? new Set(page.segments.filter((x) => simLive.has(sim.circuit.wireNode.get(x.id) ?? x.conductor)).map((x) => x.id)) : null);
   /** Wires carrying current now, and which way (v0.6 E17): dashes move along them. */
   const simFlow = $derived(sim ? flowOnPage(page, sim.circuit, sim.state) : null);
   const simOps = $derived(sim ? sim.ops : null);
@@ -1710,7 +1712,7 @@
     const out: { x1: number; y1: number; x2: number; y2: number; bar: boolean }[] = [];
     for (const el of page.elements) {
       if (!isBar(el)) continue;
-      if (!editor.project.conductors.some((x) => x.terminals.some(([id]) => id === el.id) && simLive.has(x.id))) continue;
+      if (!editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)))) continue;
       const len = Number(el.params.length) || 0;
       const v = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
       out.push({ x1: el.pos[0], y1: el.pos[1], x2: el.pos[0] + v[0]! * len, y2: el.pos[1] + v[1]! * len, bar: el.symbol === "busbar" });
@@ -1797,7 +1799,7 @@
     routes={previewRoutes}
     {sectionRects}
     boundary={boundaryPreview}
-    live={simLive}
+    live={simLiveWires}
     flow={simFlow}
     ops={simOps}
     positions={simPositions}
