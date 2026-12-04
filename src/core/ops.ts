@@ -53,7 +53,7 @@ import { moduleType, moduleTypeName, shownElsewhere, viewsOf } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
-import { isFieldWire, isOrthogonal, routeOf, simplifyRoute } from "./wires";
+import { isFieldWire, isOrthogonal, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
@@ -356,6 +356,22 @@ export function updateElement(project: Project, pageId: string, id: string, patc
     for (const other of el.links) {
       const o = project.pages.flatMap((p) => p.elements).find((e) => e.id === other);
       if (o) o.params.source = el.params.source === false;
+    }
+  }
+  // A change that takes a terminal off the part takes the wires on it with it (v0.8 E76), as an
+  // unticked view terminal's go (DR-65): poles, a contact's kind, a lamp's test terminal and the like.
+  if (patch.params) {
+    const page = getPage(project, pageId);
+    // An earth block is a case apart (v0.6 E2): a wired terminal is never dropped, its count kept up to it.
+    if (el.symbol === "connector-block") {
+      const wired = page.segments.flatMap((s) => [s.from, s.to]).filter((r) => r[0] === el.id).map((r) => Number(r[1])).filter((n) => Number.isInteger(n));
+      const top = Math.max(0, ...wired);
+      if (top > (typeof el.params.terminals === "number" ? el.params.terminals : 2)) el.params = normaliseParams(el.symbol, { ...el.params, terminals: top });
+    }
+    const gone = new Set(wiresOffPart(page, el).map((s) => s.id));
+    if (gone.size) {
+      page.segments = page.segments.filter((s) => !gone.has(s.id));
+      refreshConductors(project);
     }
   }
 }
