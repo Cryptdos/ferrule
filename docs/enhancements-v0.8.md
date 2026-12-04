@@ -1182,7 +1182,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A wire off a red rail: *Auto · Rd*. Change the rail to orange: the wire follows. Pick blue on it, then change the rail back: it stays blue. Set it to *Field*: blue kept and printed; *Auto*: none. A 0.8.48 project: refused, naming the Ferrule it needs.
 
-- [ ] **E93. KS-01: a selector's wire numbered from the column of the terminal it's fed from.** *Test case. NU-6. Raised 4 Dec 2026, flagged after E34 and not seen as an issue.*
+- [x] **E93. KS-01: a selector's wire numbered from the column of the terminal it's fed from.** *Built: PR 253.* *Test case. NU-6. Raised 4 Dec 2026, flagged after E34 and not seen as an issue.*
 
   **What it's for.** E34 numbers a wire from the column of the terminal it's fed from, not the column of its part's tag. For most parts they're the same column (*F2-7* feeds *2-7*), but a selector or switch whose poles stand in different columns can give a number a column off its tag: on CP-02, S8-19A's terminal 12 feeds *8-18A*. *Your ruling:* not an issue, kept as it is, and put on KS-01 to judge in testing.
 

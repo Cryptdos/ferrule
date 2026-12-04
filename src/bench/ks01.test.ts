@@ -419,3 +419,12 @@ describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
     expect(one.t === "text" && one.at[0]).toBeGreaterThan(0.4);
   });
 });
+
+describe("KS-01 sheet 4: a selector's wire numbered from the column of the terminal it's fed from (E93)", () => {
+  test("MODE's AUTO pole stands a column right of its tag; the wire on to AUTO takes the pole's column, the first pole's the tag's", () => {
+    const tag = parts.modeSelector!.tag;
+    const col = tag.split("-")[1]!;
+    expect(numberOf(wires.selectorFirstPole!)).toBe(`4-${col}`);
+    expect(numberOf(wires.selectorPole!)).toBe(`4-${Number(col) + 1}`);
+  });
+});

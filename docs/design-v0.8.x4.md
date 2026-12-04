@@ -202,6 +202,11 @@ Judgement calls made while building, each with its step and PR.
 - **Nothing printed moves:** the prints of all five fixtures are as at step 5.
 - Looked at in the browser: a note dragged across KS-01 sh. 7 draws a guide when its top meets the Wire sizes table's.
 
+**Step 7, PR 253 (E93).**
+- **KS-01 sh. 4:** MODE, a three-position selector (HAND–OFF–AUTO), left of the pressure switch's rung. Its tag is S4-20. Its first pole, in the tag's column, lights HAND (*4-20*). Its second, a column right, feeds AUTO's coil (*4-21*), numbered from the pole's column as E34 has it. The note asks whether it reads right against the tag.
+- AUTO's coil has no contacts: one more incidental warning in Check's snapshot (the benchmark lists coils with no contacts as incidental), and two more loads that don't say their supply.
+- **Prints:** only KS-01 sh. 4 moved, by its case. No code changes.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.
