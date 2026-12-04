@@ -1155,7 +1155,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant with groups on the top and right and power by others: its break on the left. The same with groups on all four sides: the words on their own, dragged. A split module with a corner layout: its breaks on the free edges.
 
-- [ ] **E90. A field wire prints a colour set on it by hand; by default it has none.** *Tweak. DR-23, DR-25, DR-27, DR-33. Raised and ruled 4 Dec 2026. Turns round E47.*
+- [x] **E90. A field wire prints a colour set on it by hand; by default it has none.** *Built: PR 246.* *Tweak. DR-23, DR-25, DR-27, DR-33. Raised and ruled 4 Dec 2026. Turns round E47.*
 
   **What's wrong.** E47 took colour away from field wires altogether. *Your remark:* drawing heat meters on a page with the network cables between them, those cables are field cables, but you'd give their cores colours, to keep to a standard for RS485 cores (*Bu/Wh*, *Wh/Bu*).
 
