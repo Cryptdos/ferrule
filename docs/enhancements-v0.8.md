@@ -1238,7 +1238,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A 24 V DC UPS and its battery on a power supply's 24 V: with the supply off the 24 V stays up from the battery on the same wire numbers, and pulling the battery's fuse drops it. It's tried in a test project the user builds once there's a build (ruled 1 Dec 2026): no example gains a DC UPS. CP-02's own UPS is left as it is, its leads in and out being plug-in connections.
 
-- [ ] **E22. A coil can be flagged by hand in Simulate.** *Missing. SM-1, SM-5, SM-11. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026. Moved from round two into the third fix build, ruled 3 Dec 2026.*
+- [x] **E22. A coil can be flagged by hand in Simulate.** *Built: PR 232.* *Missing. SM-1, SM-5, SM-11. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026. Moved from round two into the third fix build, ruled 3 Dec 2026.*
 
   **What's wrong.** *Your remark:* in a real panel a relay can be flagged by hand (its test flag pushed over) to prove what its contacts do, without its coil being powered. Simulate has no way to do that: a coil only pulls in when its circuit energises it (SM-5), and only switches, buttons, selectors, isolators, breakers, fuses and plant outputs can be clicked (SM-1 to SM-4).
 

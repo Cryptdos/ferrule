@@ -712,7 +712,7 @@
       {/if}
       {#if editor.mode === "simulate"}
         <span class="sep"></span>
-        <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing; double-click to follow a link. Editing is off.</span>
+        <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Editing is off.</span>
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
