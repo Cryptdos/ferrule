@@ -53,6 +53,8 @@ interface Load {
   b: string;
   /** A lamp's test terminal: lights it too, against the same return. */
   test?: string;
+  /** A Power input's further Lines (v0.8 E81): drawn carrying current against the same return while it's on. */
+  more?: string[];
 }
 
 /** Timer functions the simulator knows (symbols.ts TIMER_FUNCTIONS). */
@@ -355,6 +357,17 @@ export function compile(project: Project): Circuit {
         const { sig, ret } = signalPins(pt);
         const back = ret ? pn(ret) : pt.form === "powered-in" || pt.form === "analogue-in" ? common : undefined;
         if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
+        // A *Power input* with more than one Line (v0.8 E81): each further Line is drawn as a load of
+        // its own against the same return, so current shows on every phase. Whether it's powered is
+        // still read from its first Line. With no Neutral, its first two Lines are the load, the
+        // rest drawn against the second.
+        if (pt.form === "supply-in") {
+          const lines = pt.pins.filter((t) => pt.roles?.[t] === "line");
+          const main = loads.find((l) => l.el === key);
+          if (main && lines.length > 1) main.more = lines.slice(1).map(pn);
+          else if (!main && !back && lines.length >= 2)
+            loads.push({ el: key, kind: "plant", a: pn(lines[0]!), b: pn(lines[1]!), ...(lines.length > 2 ? { more: lines.slice(2).map(pn) } : {}) });
+        }
         if (supplyPin && back) {
           loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back });
           states.set(key, (s) => !!s.energised[key] && !!s.energised[`${key}:supply`]);
@@ -581,17 +594,28 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
   const all: FlowEdge[] = closed.map((l) => ({ a: l.a, b: l.b, el: l.el }));
+  const liveNow = new Set(s.live);
   for (const l of c.loads) {
     // A dry input's loop is the plant's own voltage, not the panel's current.
     if (l.kind === "dry") continue;
-    if (l.kind === "lamp" ? s.lamps[l.el] : s.energised[l.el]) {
-      all.push({ a: l.a, b: l.b, el: l.el, load: true });
-      // Lit through its test terminal: a load from LT to -V too.
-      if (l.kind === "lamp" && l.test) all.push({ a: l.test, b: l.b, el: l.el, load: true });
+    if (l.kind === "lamp") {
+      if (!s.lamps[l.el]) continue;
+      // A lamp carries current only on the side that lights it (v0.8 E77): +V while +V is
+      // live, its test terminal while LT is, both when both are.
+      const viaTest = !!l.test && liveNow.has(l.test);
+      // Lit with neither side live (wired the other way round, across a return): its +V as before.
+      if (liveNow.has(l.a) || !viaTest) all.push({ a: l.a, b: l.b, el: l.el, load: true });
+      if (viaTest) all.push({ a: l.test!, b: l.b, el: l.el, load: true });
+      continue;
     }
+    if (!s.energised[l.el]) continue;
+    all.push({ a: l.a, b: l.b, el: l.el, load: true });
+    for (const m of l.more ?? []) if (liveNow.has(m)) all.push({ a: m, b: l.b, el: l.el, load: true });
   }
   const live = liveSupplies(c, s, uf);
   for (const x of live) for (const p of x.phases) for (const r of x.ret) all.push({ a: p, b: r, el: x.el, virtual: true });
+  // A supply with no return (three phases, no Neutral): its phases against each other (v0.8 E81).
+  for (const x of live) if (!x.ret.length) for (let i = 1; i < x.phases.length; i++) all.push({ a: x.phases[i - 1]!, b: x.phases[i]!, el: x.el, virtual: true });
   // Blocks by Tarjan's method, kept on a stack of edges, without recursion.
   const adj = new Map<string, number[]>();
   all.forEach((e, i) => {
