@@ -16,7 +16,7 @@
 import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
 import { roleFeeds, systemOf, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
-import { netJoins } from "./conductors";
+import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList } from "./devices";
 import { compile, type Circuit } from "./sim";
 
@@ -382,7 +382,7 @@ function returnChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
  * (0V to 0V, N to 0V) is bonding and says nothing. A join through a contact,
  * button, selector or isolator is Simulate's, as a short.
  */
-export function supplyJoins(project: Project): { message: string; conductors: string[]; level?: "warning" }[] {
+export function supplyJoins(project: Project): { message: string; conductors: string[]; wires?: string[]; level?: "warning" }[] {
   const wires = conductorsOnWires(project);
   const uf = new UF();
   const condOf = new Map<string, string>();
@@ -410,7 +410,7 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     for (const o of wires.get(c.id) ?? []) if (!g.on.some((x) => x.dist.id === o.dist.id)) g.on.push(o);
     groups.set(root, g);
   }
-  const out: { message: string; conductors: string[]; level?: "warning" }[] = [];
+  const out: { message: string; conductors: string[]; wires?: string[]; level?: "warning" }[] = [];
   for (const g of groups.values()) {
     // Named from the higher voltage's side: *Mains L is joined to Controls CCT*.
     const feed = g.on.filter(feeds).sort((a, b) => b.supply.voltage - a.supply.voltage)[0];
@@ -429,7 +429,25 @@ export function supplyJoins(project: Project): { message: string; conductors: st
     }
     // The wires that make the join: those on both, else every wire of the joined group (a join through a fuse).
     const both = g.conductors.filter((c) => (wires.get(c) ?? []).some((o) => o.dist.id === feed.dist.id) && (wires.get(c) ?? []).some((o) => o.dist.id === other.dist.id));
-    out.push({ message: `${named(feed)} is joined to ${named(other)}`, conductors: both.length ? both : g.conductors });
+    // Since v0.8 E66 a field link joins two conductors without being on both: when it's what makes the
+    // join, it's the wire named, with its sheet (v0.8 E73).
+    const links = both.length ? [] : fieldLinksIn(project, new Set(g.conductors), condOf);
+    out.push({ message: `${named(feed)} is joined to ${named(other)}`, conductors: both.length ? both : g.conductors, ...(links.length ? { wires: links } : {}) });
+  }
+  return out;
+}
+
+/** The field links (v0.8 E66) between conductors of a joined group, by wire id. */
+function fieldLinksIn(project: Project, conds: Set<string>, condOf: Map<string, string>): string[] {
+  const out: string[] = [];
+  for (const pg of project.pages) {
+    const byId = new Map(pg.elements.map((e) => [e.id, e]));
+    for (const seg of pg.segments) {
+      if (!isFieldLink(pg, seg, byId)) continue;
+      const a = condOf.get(`${seg.from[0]}\u0000${seg.from[1]}`);
+      const b = condOf.get(`${seg.to[0]}\u0000${seg.to[1]}`);
+      if (a && b && a !== b && conds.has(a) && conds.has(b)) out.push(seg.id);
+    }
   }
   return out;
 }

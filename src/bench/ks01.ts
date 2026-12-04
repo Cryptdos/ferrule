@@ -310,8 +310,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(80, 20, [
     "S24 out to the left-hand terminal and the wire back",
     "onto S0V keep their own rails' numbers: the link below",
-    "the boundary doesn't carry S24's across. Check says",
-    "S24 is joined to S0V: deliberate. (On Spare 24V, which",
+    "the boundary doesn't carry S24's across. Check says, on",
+    "this sheet, S24 is joined to S0V: deliberate. (On Spare 24V, which",
     "nothing feeds, so its short doesn't stop Simulate.)",
     "Through the pressure switch: its own number either side.",
   ]);
