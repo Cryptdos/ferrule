@@ -168,6 +168,34 @@ Judgement calls made while building, each with its step and PR.
 - **KS-01 sheet 9, new:** the chain of six on a plant page, the hand-designed parts, the plug and socket. Its test checks the sizes, the chain's step, and that no text touches a part, wire labels included. Check's snapshot only counts 3 more loads.
 - **README:** `drawing-sheet.png` (CP-01 sheet 10) retaken.
 
+**Step 5, PR {N} (E74's rework), through its gate.**
+- **Built on PR 238's change, in a new PR.** E74's commit, picked onto `main` after E95. PR 238 is closed with a line pointing here.
+- **The repairs.** A wire the router runs along a rail it isn't wired to, or turns far past a stub facing away from its other end, is repaired alone. The router isn't run a second time; the repairs' own simple routes are used instead (out of each end, across and in, turning just past the stub). Each keeps clear of:
+  - parts and contact tables;
+  - every piece of text by its printed size: tags, labels, ratings, terminal numbers.
+- **Kept only where no worse.** As the rework note says, a repair is compared with the route it would replace and dropped, keeping the old, where it:
+  - runs along a rail where the old didn't, or hugs a rail or a part's outline;
+  - runs through more text or other wires' numbers, or puts its own number over a tag or a part;
+  - crosses more rails or wires;
+  - runs much longer (half again, and 4 units).
+  The tests for E74 say *no more wires along a rail than at 0.8.55*, with the named cases fixed, not *none*: a few repairs are dropped (CP-01 sh. 10 keeps 1, CP-02 1, BMS-01 2, KS-01 1).
+- **Why the router isn't run again:** given a stub free to turn any way, it broke ties differently from run to run, and so did the measure of a label holding a plant's tag field (its width followed the field's random id). Both are gone: the fixtures route the same every time (the scan was rerun three times, identical).
+- **The route scan** counts a wire through its own parts' text from now on. E74's *before* (0.8.55) was rescanned that way.
+- **The gate: passed.** No sheet's count went up. Totals (rail, text, crossings), before → after:
+  - CP-01: 11, 26, 231 → 1, 26, 231.
+  - CP-02: 4, 67, 310 → 1, 63, 286.
+  - BMS-01: 2, 14, 26, unchanged.
+  - KS-01: 2, 4, 3 → 1, 3, 3.
+  - DB-01: none either side.
+- **20 sheets moved,** each looked at: CP-01 sh. 8, 10, 13, 15, 17 to 20; CP-02 sh. 4 to 7 and 9 to 13; KS-01 sh. 3, 6 and 7.
+  - The returns loop just above their coils (CP-01 sh. 10, 13, 15; CP-02's alarm sheets).
+  - CP-01's link-ins on sh. 17 to 20 turn by their contacts, not up at the rail.
+  - KS-01 sh. 3's 3-24 turns just above FLOW PROVEN's A1, and sh. 7's fuse goes round clear of its numbers.
+  - Some returns now run in the gap between the 0 V rail and the terminal block (CP-02 sh. 4, 5, 7, 9, 10, 12), clear of both.
+  - **For you to judge:** KS-01 sh. 3's 3-24 runs close beside the coil's right side. CP-02 sh. 11's 11-50A now runs over the lamps, between two wires' numbers and colours rather than across them. On CP-02 sh. 9 and 10 a loop's number sits by the coil's tag as it did before.
+  - Every moved sheet is saved side by side and close up, with the counts, in `v0.8.x4 E74\`.
+- **DR-21** rewritten.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.
