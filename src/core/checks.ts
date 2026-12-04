@@ -211,10 +211,20 @@ function checkAll(project: Project): Finding[] {
 
       if (el.symbol === "plant-view" && typeof el.params.plant === "string") {
         const map = shownOn.get(el.params.plant) ?? new Map<string, string[]>();
-        for (const t of String(el.params.show ?? "").split(",").filter(Boolean)) {
+        const shows = String(el.params.show ?? "").split(",").filter(Boolean);
+        for (const t of shows) {
           map.set(t, [...(map.get(t) ?? []), page.id]);
         }
         shownOn.set(el.params.plant, map);
+        // A view showing no terminals (v0.8 E86): plant and module views alike, ticked by channel or by terminal.
+        const item = project.plant.find((x) => x.id === el.params.plant);
+        if (item && !shows.length)
+          out.push({
+            level: "info",
+            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows no terminals: tick its ${item.module ? "channels" : "terminals"}, or delete it`,
+            pageId: page.id,
+            ids: [el.id],
+          });
       }
     }
   }

@@ -1083,7 +1083,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02: draw a few wires with short pauses between; no stall after the pause. The Check count still updates.
 
-- [ ] **E85. A common shared by channels on different views is drawn once, on one view.** *Fix. DR-65, PT (plant views), CK-9. From point 153. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: one terminal, drawn once, no drawn reference. Follows E60, E24, E51.*
+- [x] **E85. A common shared by channels on different views is drawn once, on one view.** *Built: PR 241.* *Fix. DR-65, PT (plant views), CK-9. From point 153. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: one terminal, drawn once, no drawn reference. Follows E60, E24, E51.*
 
   **What's wrong.** KS-01 sh. 5, the UIO: IO3 and IO4 share one common, C (5). On the left view IO3 is unticked and IO4 kept, so C stays there with IO4, as E60 has it. Two faults (your screenshots, 3 Dec 2026):
   - **C is drawn under IO3's heading,** though IO3 isn't shown on that view.
@@ -1104,7 +1104,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sh. 5: IO3 ticked on the right view, its C staying on the left under IO4's heading; the right view's Properties line names C (5). CP-02 sh. 16's A16-7 split the same way.
 
-- [ ] **E86. Check says when a plant or module view shows no terminals.** *Fix. CK. From point 154. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: an info line. Follows E61.*
+- [x] **E86. Check says when a plant or module view shows no terminals.** *Built: PR 241.* *Fix. CK. From point 154. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: an info line. Follows E61.*
 
   **What's wrong.** Since E61 a further view starts with nothing ticked, so a view can be left on a sheet showing nothing: KS-01 sh. 5's second DI view. Check says nothing about it (*your note:* no check states that there are no terminals on this module view).
 

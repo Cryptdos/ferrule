@@ -22,7 +22,7 @@ import { addController, addModule } from "../core/controllers";
 import { allocate } from "../core/design";
 import { refreshConductors } from "../core/conductors";
 import { type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
-import type { ModulePattern } from "../core/modules";
+import { tickChannel, type ModulePattern } from "../core/modules";
 import {
   addElement,
   addPage,
@@ -35,6 +35,7 @@ import {
   pairLinkEnds,
   placePlantView,
   setBoundary,
+  setPlantViewTerminals,
   updateElement,
   updateProjectInfo,
   setWireKind,
@@ -333,6 +334,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const half = (from: number, to: number) => (uio.points ?? []).slice(from, to).flatMap((q) => q.pins);
   parts.uioA = placePlantView(p, page.id, uio.id, [10, 26], [...new Set(half(0, 4))]);
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], [...new Set(half(4, 8))].filter((t) => !half(0, 4).includes(t)));
+  // IO3 moved to the right view: its common C (5) stays on the left with IO4, under IO4's heading (E85).
+  const io3 = uio.points!.find((q) => q.name === "IO3")!;
+  const shownOf = (el: Element) => new Set(String(el.params.show ?? "").split(",").filter(Boolean));
+  setPlantViewTerminals(p, page.id, parts.uioA.id, tickChannel(uio, shownOf(parts.uioA), io3, false));
+  setPlantViewTerminals(p, page.id, parts.uioB.id, tickChannel(uio, shownOf(parts.uioB), io3, true));
   // A further view placed with nothing named starts empty (E61).
   parts.diFirst = placePlantView(p, page.id, di.id, [10, 54]);
   parts.diEmpty = placePlantView(p, page.id, di.id, [80, 54]);
@@ -352,10 +358,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.fanRun = placePlantView(p, page.id, fan.id, [40, 74], ["1", "2"]);
   parts.fanFault = placePlantView(p, page.id, fan.id, [64, 74], ["3", "4"]);
   note(96, 66, [
-    "The UIO's view on the left: one line, On … : IO5–IO8.",
-    "Untick its channels one by one: it shrinks to nothing,",
-    "each C going with the last channel that uses it.",
-    "The DI's second view is empty, with no Check finding.",
+    "The UIO's left view: On … : IO3, IO5–IO8. IO3 is on the",
+    "right; its C (5) stays here under IO4 (right: … C (5)).",
+    "Untick IO4 here: C (5) moves to the right, with IO3.",
+    "The DI's second view is empty: an info line in Check.",
     "The fan on three views: two lines on each.",
   ]);
 

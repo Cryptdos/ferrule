@@ -8,7 +8,7 @@ import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
-import { channelShown, elsewhereByView, ownPins, tickChannel } from "../core/modules";
+import { channelItems, channelShown, elsewhereByView, tickChannel } from "../core/modules";
 import { setPlantViewTerminals, setWireColour } from "../core/ops";
 import { pointRef } from "../core/points";
 import * as sim from "../core/sim";
@@ -239,10 +239,14 @@ describe("KS-01 sheet 4: numbers", () => {
 });
 
 describe("KS-01 sheet 5: plant and module views", () => {
-  const items = (v: Element) => (plant.uio!.points ?? []).map((q) => ({ name: q.name, pins: ownPins(plant.uio!, q) }));
-  test("the UIO's left view: one line for the other, IO5–IO8 (E51)", () => {
+  const items = (v: Element) => channelItems(plant.uio!, v, (t) => terminalLabel(plant.uio!, t));
+  test("the UIO's left view: one line for the other, IO3, IO5–IO8 (E51, E85)", () => {
     const lines = elsewhereByView(p, parts.uioA!, items(parts.uioA!)).lines;
-    expect(lines.map((l) => l.text)).toEqual(["IO5–IO8"]);
+    expect(lines.map((l) => l.text)).toEqual(["IO3, IO5–IO8"]);
+  });
+  test("the UIO's right view: IO3 here, its C (5) on the left with IO4, named on its line (E85)", () => {
+    const lines = elsewhereByView(p, parts.uioB!, items(parts.uioB!)).lines;
+    expect(lines.map((l) => l.text)).toEqual(["IO1, IO2, IO4, C (5)"]);
   });
   test("its channels unticked one by one, the view shrinks to nothing, each C going with its last channel (E60)", () => {
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
@@ -253,7 +257,7 @@ describe("KS-01 sheet 5: plant and module views", () => {
     for (const q of (uio.points ?? []).filter((x) => channelShown(uio, x, shown()))) setPlantViewTerminals(copy, pg.id, view.id, tickChannel(uio, shown(), q, false));
     expect(shown().size).toBe(0);
   });
-  test("the DI's second view starts empty, with no Check finding for it (E61)", () => {
+  test("the DI's second view starts empty, with no Check finding for a terminal on two sheets (E61); Check's info line says it shows none (E86)", () => {
     expect(parts.diEmpty!.params.show).toBe("");
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });

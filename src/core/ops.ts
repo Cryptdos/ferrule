@@ -49,7 +49,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
-import { moduleType, moduleTypeName, shownElsewhere, viewsOf } from "./modules";
+import { channelShown, moduleType, moduleTypeName, placeCommons, sharedPins, shownElsewhere, viewsOf } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
@@ -239,6 +239,7 @@ export function setFlip(project: Project, pageId: string, ids: string[], on: boo
 export function deleteElements(project: Project, pageId: string, ids: string[]): void {
   const page = getPage(project, pageId);
   const gone = new Set(ids);
+  passOnCommons(project, page.elements.filter((e) => gone.has(e.id)));
   page.elements = page.elements.filter((e) => !gone.has(e.id));
   page.segments = page.segments.filter((s) => !gone.has(s.from[0]) && !gone.has(s.to[0]));
   for (const pg of project.pages) for (const el of pg.elements) el.links = el.links.filter((l) => !gone.has(l));
@@ -250,6 +251,18 @@ export function deleteElements(project: Project, pageId: string, ids: string[]):
 
 // ---------------------------------------------------------------------------
 // Pictures
+
+/** A plant or module view deleted hands its shared commons on to another view showing a channel on them (v0.8 E85). */
+function passOnCommons(project: Project, els: Element[]): void {
+  for (const el of els) {
+    if (el.symbol !== "plant-view") continue;
+    const item = project.plant.find((x) => x.id === el.params.plant);
+    if (!item) continue;
+    placeCommons(project, el, item, null);
+    el.params.show = "";
+  }
+  if (els.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
+}
 
 /** Keep a picture in the project. Returns its id. The same picture twice is kept once. */
 export function addAsset(project: Project, asset: Asset): string {
@@ -781,6 +794,7 @@ export function deletePage(project: Project, pageId: string): void {
   getPage(project, pageId);
   if (project.pages.length === 1) throw new OpError("A project needs at least one page");
   const gone = project.pages.find((p) => p.id === pageId)!;
+  passOnCommons(project, gone.elements);
   project.pages = project.pages.filter((p) => p.id !== pageId);
   // Door views of a door that's gone: a front keeps its place as a door of its own; a back is left for Check to flag.
   for (const p of project.pages) {
@@ -1073,8 +1087,20 @@ const cleanTerminals = (list: string[]) => [...new Set(list.map((t) => t.trim())
  * per pin its number as printed, its id, and the label under its run (its
  * group, else its point's name). JSON: [[pin, printed, id, label], …].
  */
-export function plantPinsParam(item: PlantItem, project?: Project): string {
+export function plantPinsParam(item: PlantItem, project?: Project, shown?: ReadonlySet<string>): string {
   const pointOf = pointOfPin(item);
+  // A shared common goes under the heading of a channel on it that the view shows (v0.8 E85),
+  // where it's headed by a channel (its group a point's name, or none); a group typed by hand stays.
+  const heading = new Map<string, string>();
+  if (shown)
+    for (const t of sharedPins(item)) {
+      const q = (item.points ?? []).find((x) => x.pins.includes(t) && channelShown(item, x, shown));
+      const group = item.pins?.[t]?.group;
+      if (q && (!group || (item.points ?? []).some((x) => x.name === group && x.pins.includes(t)))) {
+        pointOf.set(t, q.name);
+        heading.set(t, q.name);
+      }
+    }
   // A module's labels follow the points on its channels (design-v0.4 §4).
   const labelOf = new Map((item.points ?? []).map((p) => [p.name, project ? channelLabel(project, item, p) : (p.label ?? "")]));
   return JSON.stringify(
@@ -1082,7 +1108,7 @@ export function plantPinsParam(item: PlantItem, project?: Project): string {
       const point = pointOf.get(t) ?? "";
       const info = item.pins?.[t];
       // Its number as printed (a port kept under its name has none), its id (v0.7 E4).
-      const row = [t, terminalNumber(t), info?.id ?? "", info?.group || point];
+      const row = [t, terminalNumber(t), info?.id ?? "", heading.get(t) || info?.group || point];
       // A module also prints each point's job label along its wire: [.., point, label].
       if (item.module) row.push(point, labelOf.get(point) ?? "");
       // A port (v0.6 E48): what it's shown as, after the module's two.
@@ -1629,9 +1655,11 @@ export function setPlantViewTerminals(project: Project, pageId: string, elId: st
   const el = getElement(getPage(project, pageId), elId);
   if (el.symbol !== "plant-view") throw new OpError("That isn't a plant view");
   const item = project.plant.find((x) => x.id === el.params.plant);
-  const next = cleanTerminals(item ? show.map((t) => keyOfTerminal(item, t)) : show);
+  const asked = cleanTerminals(item ? show.map((t) => keyOfTerminal(item, t)) : show);
   // A terminal shown on another of its views can't be ticked here too (v0.8 E24); one already on both (pasted in) stays, for Check (CK-9).
   const had = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
+  // A shared common stays on its home, and moves on when its home shows no channel on it (v0.8 E85).
+  const next = item ? placeCommons(project, el, item, asked) : asked;
   const elsewhere = shownElsewhere(project, el);
   const taken = next.filter((t) => !had.has(t) && elsewhere.has(t));
   if (taken.length) {
@@ -1726,7 +1754,7 @@ export function syncPlantViews(project: Project): void {
       el.params.pdesc = item?.description ?? "";
       // `{address}` in its Information line: its address on its network (v0.7 E22).
       el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
-      el.params.ppins = item ? plantPinsParam(item, project) : "[]";
+      el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
       delete el.params.pgroups;
       el.params.pbo = item?.powerByOthers === true;
       // Hide terminal numbers (v0.7 E4).
