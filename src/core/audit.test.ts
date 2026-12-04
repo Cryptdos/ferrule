@@ -27,7 +27,7 @@ describe("parts list", () => {
 });
 
 describe("contacts follow their timer (6, 32, 76)", () => {
-  test("a contact on a TON timer closes after the delay, shows the delay mark and prints 17-18; Instantaneous doesn't", () => {
+  test("a contact on a TON timer closes after the delay, shows the delay mark and prints 15-18 (v0.8 E75); Instantaneous prints a relay's 11-14", () => {
     const { p, add, w, top, bottom } = ladder();
     const sw = add("selector", 20, 30);
     const t = add("coil", 20, 70, { type: "timer", time: "5s", mode: "on" });
@@ -52,7 +52,8 @@ describe("contacts follow their timer (6, 32, 76)", () => {
     // The mark (two stems and an arc) on the timed contact only.
     const arcs = (el: typeof timed) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "arc").length;
     expect([arcs(timed), arcs(inst)]).toEqual([1, 0]);
-    expect(contactTable(p, t).map((r) => r[1])).toEqual(["17-18", "13-14"]);
+    // A timer's timed contact n5/n8, its instantaneous one as a relay's, n1/n4 (v0.8 E75).
+    expect(contactTable(p, t).map((r) => r[1])).toEqual(["15-18", "11-14"]);
   });
 });
 

@@ -1238,7 +1238,8 @@ describe("step 15: relay pins from the part (M4; wire colour by function went in
     const { project: p } = fresh();
     const coil = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && slavesOf(p, e).length === 4)!;
     const iec = contactTable(p, coil).map((r) => r[1]);
-    expect(iec).toEqual(["13-14", "23-24", "33-34", "43-44"]);
+    // A relay's poles numbered as a changeover's (v0.8 E75): normally open n1/n4.
+    expect(iec).toEqual(["11-14", "21-24", "31-34", "41-44"]);
     p.devices!.push({ id: "rly", name: "Relay 2CO", maker: "", part: "", kind: "relay", w: 27, h: 80, d: 0, library: false, poles: 2 });
     coil.device = "rly";
     // Its numbers don't change with a device.

@@ -551,6 +551,26 @@ export function coilType(el: Element): CoilType {
   return v === "contactor" || v === "timer" ? v : "relay";
 }
 export const isTimerCoil = (el: Element): boolean => el.symbol === "coil" && coilType(el) === "timer";
+
+/**
+ * A contact's printed marks, by terminal (v0.8 E75): the one place they're worked out, for the
+ * contact's drawing, its coil's contact table and wherever a terminal is named in words (E83). The
+ * terminal names stay 13/14, 21/22 and 11/12/14, whatever is printed. The pole (Renumber, DR-34)
+ * gives the first digit; the second goes by its coil's type, as the devices in the field are
+ * numbered. On a relay every pole is a changeover: normally open n1/n4, closed n1/n2, changeover
+ * n1/n2/n4. On a contactor, dedicated contacts: open n3/n4, closed n1/n2, changeover n1/n2/n4. A
+ * timer's timed contacts n5/n8, n5/n6 and n5/n6/n8; its instantaneous ones as a relay's. A contact
+ * with no coil, as a contactor's. Unnumbered, a pole is 1, or 2 for a closed contact not timed.
+ */
+export function contactMarkMap(el: Element, coil: CoilType | undefined, timed: boolean): Record<string, string> {
+  const kind = contactKind(el);
+  const pole = num(el, "pole", 0, 0, 9) || (kind === "nc" && !timed ? 2 : 1);
+  const [o, c, co] = timed ? [[5, 8], [5, 6], [5, 6, 8]] : coil === "relay" || coil === "timer" ? [[1, 4], [1, 2], [1, 2, 4]] : [[3, 4], [1, 2], [1, 2, 4]];
+  const m = (d: number) => `${pole}${d}`;
+  if (kind === "nc") return { "21": m(c![0]!), "22": m(c![1]!) };
+  if (kind === "co") return { "11": m(co![0]!), "12": m(co![1]!), "14": m(co![2]!) };
+  return { "13": m(o![0]!), "14": m(o![1]!) };
+}
 /** How a contact's kind is named, in the legend and the contact table. */
 export const CONTACT_NAMES: Record<ContactKind, string> = { no: "Contact NO", nc: "Contact NC", co: "Changeover contact" };
 export const COIL_NAMES: Record<CoilType, string> = { relay: "Relay coil", contactor: "Contactor coil", timer: "Timer coil" };
@@ -703,7 +723,8 @@ const SYMBOLS: SymbolDef[] = [
       switch (contactKind(el)) {
         case "nc": {
           const timed = t?.timed;
-          const c = contactTerms(timed ? ["15", "16"] : ["21", "22"], el, ["21", "22"]);
+          const mk = contactMarkMap(el, t?.coil, !!timed);
+          const c = contactTerms([mk["21"]!, mk["22"]!], undefined, ["21", "22"]);
           return {
             prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(NC_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el)],
             terminals: c.terminals,
@@ -712,8 +733,8 @@ const SYMBOLS: SymbolDef[] = [
         }
         case "co": {
           const timed = t?.timed;
-          // Printed marks: 11 common, 12 NC, 14 NO; a timed changeover 15, 16, 18.
-          const [m12, m14, m11] = timed ? ["16", "18", "15"] : ["12", "14", "11"];
+          // Printed marks (v0.8 E75): common, NC and NO, numbered as the coil's kind of device is.
+          const mk = contactMarkMap(el, t?.coil, !!timed);
           return {
             prims: [
               line([0, -3], [0, -1.5]),
@@ -722,9 +743,9 @@ const SYMBOLS: SymbolDef[] = [
               opOf(el) ? line([0, 1.5], [-0.25, -1.5]) : line([0, 1.5], [-1.1, -1.7]),
               // The timing mark goes out past the NC fixed contact.
               ...(timed ? timingMark([-0.55, 0], -3.2, timed) : []),
-              term(0.45, -2.2, poleMarks(el, [m14, m11])[0]),
-              term(-2.45, -2.2, poleMarks(el, [m12, m11])[0], "end"),
-              term(0.45, 2.9, poleMarks(el, [m14, m11])[1]),
+              term(0.45, -2.2, mk["14"]!),
+              term(-2.45, -2.2, mk["12"]!, "end"),
+              term(0.45, 2.9, mk["11"]!),
               ...tagAndLabel(timed ? -4.2 : -2.6, el).map((p) => (p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + 1.2] as Vec } : p)),
             ],
             terminals: [
@@ -737,7 +758,8 @@ const SYMBOLS: SymbolDef[] = [
         }
         default: {
           const timed = t?.timed;
-          const c = contactTerms(timed ? ["17", "18"] : ["13", "14"], el, ["13", "14"]);
+          const mk = contactMarkMap(el, t?.coil, !!timed);
+          const c = contactTerms([mk["13"]!, mk["14"]!], undefined, ["13", "14"]);
           return {
             // On- and off-delay draws two arcs, reaching 0.9 further out: the tag stands clear of it.
             prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(NO_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el)],
@@ -3111,6 +3133,8 @@ export interface GeometryText {
   band?: "elv" | "lv";
   /** A contact timed by its timer coil: the coil's function (on, off, on-off…), so the delay mark is drawn. */
   timed?: string;
+  /** A contact's coil's type (v0.8 E75): its marks are numbered as that kind of device's are. */
+  coil?: CoilType;
   /** A controller map's boxes. */
   modules?: MapEntry[];
   /** A network diagram's networks and devices. */
