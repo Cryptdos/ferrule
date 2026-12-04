@@ -35,6 +35,7 @@ import {
   pairLinkEnds,
   placePlantView,
   setBoundary,
+  setGroupSide,
   updateElement,
   updateProjectInfo,
   setWireColour,
@@ -383,6 +384,21 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   });
   plant.fan = fan;
   parts.fan = placePlantView(p, page.id, fan.id, [10, 74]);
+  // Corner layouts (E89): a meter with its comms on top and its CTs at the right, power by others, its break on
+  // the free left edge; and one with a group on every side, no break, POWER BY OTHERS a block of its own.
+  const meterPins = { A: { group: "COMMS" }, B: { group: "COMMS" }, S1: { group: "CT" }, S2: { group: "CT" }, P1: { group: "PULSE" }, P2: { group: "PULSE" }, L: { group: "SUPPLY" }, N: { group: "SUPPLY" } };
+  const cornerMeter = (desc: string, x: number, y: number, sides: Record<string, "top" | "right" | "bottom" | "left">) => {
+    const it = addPlant(p, "", desc, Object.keys(meterPins), { prefix: "P", pins: meterPins, powerByOthers: true });
+    const v = placePlantView(p, page.id, it.id, [x, y]);
+    for (const [g, sd] of Object.entries(sides)) setGroupSide(p, page.id, v.id, g, sd);
+    return { it, v };
+  };
+  const corner = cornerMeter("Energy meter, corner", 104, 14, { CT: "right" });
+  plant.cornerMeter = corner.it;
+  parts.cornerMeter = corner.v;
+  const every = cornerMeter("Energy meter, every side", 108, 38, { CT: "right", PULSE: "left", SUPPLY: "bottom" });
+  plant.everySideMeter = every.it;
+  parts.everySideMeter = every.v;
   note(96, 66, [
     "The UIO as runs: IO1–IO3 left, IO4–IO8 right. C (5),",
     "IO3's and IO4's, is drawn once, on the left with IO3;",
@@ -390,6 +406,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The DI's second view is blank: an info line in Check.",
     "The fan on one view with all its terminals: plant is",
     "drawn once. Ctrl+D on it says so (E88).",
+    "The meters (E89): top and right, its break on the free",
+    "left; every side, no break, POWER BY OTHERS dragged",
+    "by itself.",
   ]);
 
   // ---------------------------------------------------------------- 6. Check

@@ -139,6 +139,13 @@ Judgement calls made while building, each with its step and PR.
 - **Claude's tools:** `place_plant_view` takes `channels`; a new `set_view_channels` sets a view's *Channels*.
 - **Fixtures:** every split module was already a contiguous run (8 and 8, or 4 and 4), so CP-01, CP-02 and BMS-01 draw exactly as before. KS-01 sh. 5's UIO is IO1–IO3 and IO4–IO8; its DI's second view is blank.
 
+**Step 3, PR 249 (E89).**
+- **Sides:** a group faces any of the four sides again (*Properties*, each group's *Side*). Changing the view's own side keeps a group set to a side of its own where it is; the rest follow the view.
+- **Which edge takes the breaks and the words.** A module's breaks go on the row-start and row-end edges, and only where no group faces them. The words *Plant: …* and *Module: …* go on the first free edge of: row start, row end, the edge opposite the view's side, then the view's own side. With no edge free (a terminal group on every side), the words are drawn as the part's rating is, by the top-left corner outside the box, so they're never on a terminal's leg.
+- **The mark** (the tag at the box) goes on a free edge too, going round from the one opposite the view's side. A mark set by hand (*Mark at*) is kept.
+- **KS-01 sh. 5:** two meters right of the fan, as the case: one with its CT terminals on the right and the rest at the top (a corner layout), one with terminals on every side (the words by the corner). The note says what to check.
+- **Prints:** only KS-01 sh. 5 moved, by the new case.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.

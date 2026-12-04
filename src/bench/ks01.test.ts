@@ -12,7 +12,7 @@ import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
 import { duplicateElements, placePlantView, setViewChannels, setWireColour } from "../core/ops";
 import { pointRef } from "../core/points";
 import * as sim from "../core/sim";
-import { localGeometry, textBounds } from "../core/symbols";
+import { localGeometry, textBounds, viewLayout } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
@@ -275,6 +275,19 @@ describe("KS-01 sheet 5: plant and module views", () => {
   test("the DI's second view starts empty, with no Check finding for a terminal on two sheets (E61); Check's info line says it shows none (E86)", () => {
     expect(parts.diEmpty!.params.show).toBe("");
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
+  });
+  test("corner layouts (E89): top and right, its break on the left; every side, no break and the words a block of their own", () => {
+    const zigzags = (el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "line" && x.pts.length > 4);
+    const corner = parts.cornerMeter!;
+    const lay = viewLayout(corner);
+    expect(new Set(lay.terms.map((t) => t.side))).toEqual(new Set(["top", "right"]));
+    const z = zigzags(corner);
+    expect(z).toHaveLength(1);
+    expect(z[0]!.t === "line" && z[0]!.pts.every((q) => Math.abs(q[0] - lay.left) < 0.6)).toBe(true);
+    const every = parts.everySideMeter!;
+    expect(new Set(viewLayout(every).terms.map((t) => t.side))).toEqual(new Set(["top", "right", "bottom", "left"]));
+    expect(zigzags(every)).toHaveLength(0);
+    expect(localGeometry(every, elementTexts(every, p)).prims.filter((x) => x.t === "text" && /POWER BY|OTHERS/.test(x.text)).every((x) => x.t === "text" && x.rating)).toBe(true);
   });
   test("the fan on one view with all its terminals: plant is drawn once (E88)", () => {
     const fan = plant.fan!;

@@ -45,7 +45,7 @@
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
+  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
@@ -591,9 +591,9 @@
               <tr>
                 <td>{gname}</td>
                 <td>
-                  <!-- A group faces the view's side or the one opposite (v0.8 E25). -->
+                  <!-- A group faces any side (v0.8 E89, turning round E25). -->
                   <select aria-label="{gname}: side" value={sd.groups[gname] ?? sd.view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setGroupSide(p, editor.pageId, id, gname, v)); }}>
-                    {#each [sd.view, OPPOSITE_SIDE[sd.view]] as side (side)}
+                    {#each [sd.view, ...(["top", "right", "bottom", "left"] as const).filter((x) => x !== sd.view)] as side (side)}
                       <option value={side}>{side[0]!.toUpperCase() + side.slice(1)}</option>
                     {/each}
                   </select>

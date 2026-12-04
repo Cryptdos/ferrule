@@ -48,7 +48,7 @@ import {
   newId,
   plantLabel,
 } from "./model";
-import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, channelsFree, firstFreeChannel, moduleType, moduleTypeName, runFromTerminals, runTerminals, sharedPins, tidyRuns, viewsOf } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
@@ -1794,12 +1794,12 @@ export function setViewSide(project: Project, pageId: string, id: string, side: 
   const el = getElement(getPage(project, pageId), id);
   if (el.symbol !== "plant-view") throw new OpError("Only a plant or module view has sides");
   const usual = el.params.pmod ? "bottom" : "top";
-  const { view: was, groups } = viewSides(el);
+  const { groups } = viewSides(el);
   if (!side || side === usual) delete el.params.side;
   else el.params.side = side;
-  // A group that faced the opposite side faces the new opposite (v0.8 E25): the groups stay on one side or two opposite.
+  // A group set to a side of its own keeps it (v0.8 E89: any sides); the rest follow the view's side.
   const now = viewSides(el).view;
-  const next = Object.fromEntries(Object.entries(groups).filter(([, s]) => s === OPPOSITE_SIDE[was]).map(([g]) => [g, OPPOSITE_SIDE[now]]));
+  const next = Object.fromEntries(Object.entries(groups).filter(([, s]) => s !== now));
   if (Object.keys(next).length) el.params.sides = JSON.stringify(next);
   else delete el.params.sides;
 }
@@ -1809,8 +1809,7 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   const el = getElement(getPage(project, pageId), id);
   if (el.symbol !== "plant-view") throw new OpError("Only a plant or module view has sides");
   const { view, groups } = viewSides(el);
-  // A view's groups face one side, or two opposite sides (v0.8 E25): its own, or the one opposite.
-  if (side && side !== view && side !== OPPOSITE_SIDE[view]) throw new OpError(`A group faces the view's side or the one opposite: ${view} or ${OPPOSITE_SIDE[view]}`);
+  // A group faces any side (v0.8 E89, turning round E25); its break goes only on a free edge.
   const next = { ...groups };
   if (!side || side === view) delete next[group];
   else next[group] = side;
