@@ -82,7 +82,7 @@ describe("MCP tools", () => {
     expect(wire.number).toBe("1-16");
     // Routed on the server: a straight drop.
     const saved = await storage.load(project);
-    expect(saved.pages[0]!.segments.find((s) => s.id === wire.id)!.points).toEqual([[30, 33], [30, 54]]);
+    expect(saved.pages[0]!.segments.find((s) => s.id === wire.id)!.points).toEqual([[30, 32], [30, 55]]); // terminals 2 units from the middle (v0.8 E95)
     const checks = (await call("check", { project })).data;
     expect(checks.some((f: { message: string }) => f.message.includes("coil K1-16 has no contacts"))).toBe(true);
   });

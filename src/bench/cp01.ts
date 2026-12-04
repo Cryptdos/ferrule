@@ -576,7 +576,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const fPsu = add("isolator", 54, 16, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(bL, 54), [fPsu, "1"]);
   w(tap(bN, 57), [fPsu, "3"]);
-  const hLive = add("lamp", 68, 30, { label: "PANEL LIVE", params: { colour: "Wh" } });
+  const hLive = add("lamp", 68, 32, { label: "PANEL LIVE", params: { colour: "Wh" } });
   w([fPsu, "2"], [hLive, "+V"]);
   w([hLive, "-V"], [fPsu, "4"]);
   const psu = view(PSU, 54, 46);
@@ -886,7 +886,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   /** A volt-free input: a panel contact between the channel and 0 V. */
   const panelInput = (s: ModSheet, m: PlantItem, ch: string, of: Element) => {
     const x = slot(11) + 7;
-    const c = contact(x, 44, of);
+    // Two units higher on sheet 26 (v0.8 E95): its wires to the controller's inputs stay as clear as at 6 units.
+    const c = contact(x, page.title === "Digital inputs 1, part 2" ? 42 : 44, of);
     colour([w([s.mv, chPins(m, ch)[0]!], [c, "13"])], "Pk");
     w([c, "14"], tap(s.v0, x));
     ret0(s, m, ch);

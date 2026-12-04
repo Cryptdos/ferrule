@@ -42,7 +42,7 @@ describe("lamps", () => {
     expect(terminalNames(t)).toEqual(["LT", "+V", "-V"]);
     const g = localGeometry(t, "");
     const tt = g.terminals.find((x) => x.name === "LT")!;
-    expect(tt.at[1]).toBe(-3);
+    expect(tt.at[1]).toBe(-2); // in line with +V (v0.8 E95)
     expect(tt.dir).toBe("up");
   });
 

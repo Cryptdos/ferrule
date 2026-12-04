@@ -303,7 +303,7 @@ describe("sprint 1: straight wires stay straight", () => {
     routePage(await loadServerAvoid(), page);
     expect(n.points).toEqual([
       [16, 89],
-      [16, 60],
+      [16, 59], // the isolator's 2 is 2 units under its middle (v0.8 E95)
     ]);
   });
 });

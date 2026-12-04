@@ -13,6 +13,7 @@
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
  *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
  *  8. Contacts, numbered by their coil's type (E75, E83).
+ *  9. In-line parts at 4 units, and an interlock chain of six on a plant page (E95).
  *
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
@@ -44,12 +45,13 @@ import {
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
+import { terminalPoint } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain", Page>;
   /** Parts by a short name, for tests. */
   parts: Record<string, Element>;
   /** Wires by a short name, for tests. */
@@ -115,7 +117,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([rL, String(tx.pos[0] - 6)], [tx, "P1"]);
   w([tx, "P2"], [rN, String(tx.pos[0] - 4)]);
   // The secondary through a breaker on each side (E52), S1 drawn from the transformer and S2 to it (E45).
-  const fS = add("isolator", 30, 35, { label: "SECONDARY", params: { function: "breaker", poles: 2 } });
+  const fS = add("isolator", 30, 34, { label: "SECONDARY", params: { function: "breaker", poles: 2 } });
   parts.secondary = fS;
   w([tx, "S1"], [fS, "1"]);
   w([fS, "3"], [tx, "S2"]);
@@ -123,7 +125,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.s2 = w([r0, "32"], [fS, "4"]);
   // Three lamps fed from the rail, drawn each way (E53), returning on one shared terminal (E28).
   const ret = add("terminal", 74, 54, { params: { strip: "X0" } });
-  const lamps = [44, 54, 64].map((x, i) => add("lamp", x, 49, { label: `LAMP ${i + 1}` }));
+  const lamps = [44, 54, 64].map((x, i) => add("lamp", x, 48, { label: `LAMP ${i + 1}` }));
   lamps.forEach((l, i) => {
     wires[`feed${i + 1}`] = i === 1 ? w([r24, String(l.pos[0] - 4)], [l, "+V"]) : w([l, "+V"], [r24, String(l.pos[0] - 4)]);
     w([l, "-V"], [ret, "1"]);
@@ -131,7 +133,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.lamp1 = lamps[0]!;
   wires.shared = w([ret, "2"], [r0, "62"]);
   // A lamp lit through its lamp test terminal (E54).
-  const lt = add("pushbutton", 84, 34, { label: "LAMP TEST" });
+  const lt = add("pushbutton", 84, 36, { label: "LAMP TEST" });
   const ltLamp = add("lamp", 90, 52, { label: "TESTED", params: { testPin: true } });
   parts.lampTest = lt;
   parts.ltLamp = ltLamp;
@@ -540,6 +542,95 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The wire check and terminal plans name each contact's end by the mark it prints.",
   ]);
 
+  // ---------------------------------------------------------------- 9. In-line parts at 4 units (E95)
+  // A plant page: the plant and its boundary terminals at the bottom, and between the rails an interlock chain
+  // of six parts, five switches worked by what they sense and the enable relay, each 4 units from terminal to
+  // terminal, the gaps as short as a wire's number and colour still fit beside them. The relay's contact
+  // enables the plant; a second rung carries the parts drawn anew: an emergency stop, a key switch, a breaker.
+  const chain = sheet("In-line parts at 4 units");
+  setBoundary(p, page.id, BOUNDARY);
+  const h24 = rail(V24!.id, 4, 8, 140);
+  const h0 = rail(V0!.id, 4, 52, 140);
+  const PITCH = 7;
+  const sensed = [
+    { by: "pressure", contact: "no", label: "PRESSURE\nHEALTHY" },
+    { by: "temperature", contact: "nc", label: "FROST\nSTAT" },
+    { by: "flow", contact: "no", label: "AIRFLOW" },
+    { by: "level", contact: "nc", label: "CONDENSATE\nHIGH" },
+    { by: "position", contact: "no", label: "DOOR\nCLOSED" },
+  ] as const;
+  const sensors = sensed.map((x, i) => add("contact", 16, 12 + i * PITCH, { label: x.label, params: { contact: x.contact, operatedBy: x.by } }));
+  const enable = add("coil", 16, 12 + sensed.length * PITCH, { label: "PLANT\nENABLE" });
+  parts.chain = sensors[0]!;
+  parts.enable = enable;
+  w([h24, "12"], [sensors[0]!, sensors[0]!.params.contact === "nc" ? "21" : "13"]);
+  const top = (c: Element) => (c.params.contact === "nc" ? "21" : "13");
+  const bottom = (c: Element) => (c.params.contact === "nc" ? "22" : "14");
+  for (let i = 1; i < sensors.length; i++) wires[`chain${i}`] = w([sensors[i - 1]!, bottom(sensors[i - 1]!)], [sensors[i]!, top(sensors[i]!)]);
+  w([sensors.at(-1)!, bottom(sensors.at(-1)!)], [enable, "A1"]);
+  w([enable, "A2"], [h0, "12"]);
+  // The relay's contact out through two boundary terminals to the plant's enable.
+  const ahu = addPlant(p, "", "Air handling unit", ["EN1", "EN2"], { prefix: "U" });
+  plant.ahu = ahu;
+  const av = placePlantView(p, page.id, ahu.id, [36, 74]);
+  const en = add("contact", terminalPoint(av, "EN1")![0], 30);
+  linkContact(p, en.id, enable.id);
+  const x1 = add("terminal", terminalPoint(av, "EN1")![0], BOUNDARY);
+  const x2 = add("terminal", terminalPoint(av, "EN2")![0], BOUNDARY);
+  w([h24, String(en.pos[0] - 4)], [en, "13"]);
+  w([en, "14"], [x1, "1"]);
+  w([x1, "2"], [av, "EN1"]);
+  w([av, "EN2"], [x2, "2"]);
+  w([x2, "1"], [h0, String(x2.pos[0] - 4)]);
+  // The parts drawn anew (E95): an emergency stop and a key switch in a chain to a relay, its lamp through a
+  // breaker, and a residual current breaker on a pair of rails of its own.
+  // A step of 8 here: the longer numbers (9-41A) need the room.
+  const stop = add("pushbutton", 80, 13, { label: "EMERGENCY\nSTOP", params: { head: "estop", pole1: "nc" } });
+  const key = add("pushbutton", 80, 21, { label: "KEY\nSWITCH", params: { head: "key" } });
+  const run = add("coil", 80, 29, { label: "RUN" });
+  parts.estop = stop;
+  parts.key = key;
+  w([h24, "76"], [stop, "11"]);
+  w([stop, "12"], [key, "13"]);
+  w([key, "14"], [run, "A1"]);
+  w([run, "A2"], [h0, "76"]);
+  const runLamp = add("lamp", 96, 34, { label: "RUNNING", params: { colour: "Gn" } });
+  const runC = add("contact", 96, 20);
+  linkContact(p, runC.id, run.id);
+  const mcb = add("isolator", 96, 13, { label: "2A TYPE B", params: { function: "breaker", poles: 1, operator: "none" } });
+  parts.mcb = mcb;
+  w([h24, "92"], [mcb, "1"]);
+  w([mcb, "2"], [runC, "13"]);
+  w([runC, "14"], [runLamp, "+V"]);
+  w([runLamp, "-V"], [h0, "92"]);
+  const rcd = add("isolator", 120, 28, { label: "30mA RCD", params: { function: "rcd", poles: 2, operator: "none" } });
+  parts.rcd = rcd;
+  const rcdL = rail(L!.id, 112, 20, 30);
+  const rcdN = rail(N!.id, 112, 22, 30);
+  w([rcdL, "8"], [rcd, "1"]);
+  w([rcdN, "11"], [rcd, "3"]);
+  // A plug and socket between, which E95 doesn't name: its ways are still 6 units long, for you to judge.
+  const plug = add("plug-socket", 120, 36, { label: "FLYING LEAD" });
+  parts.plug = plug;
+  const socket = add("socket", 120, 47, { label: "SERVICE SOCKET" });
+  w([rcd, "2"], [plug, "S1"]);
+  w([rcd, "4"], [plug, "S2"]);
+  w([plug, "P1"], [socket, "L"]);
+  w([plug, "P2"], [socket, "N"]);
+  w([socket, "E"], [add("earth", 132, 40, { params: { type: "protective" } }), "E"]);
+  note(96, 66, [
+    "Contacts, buttons, coils, lamps and breakers are 4 units",
+    "from terminal to terminal, their heads, boxes and marks",
+    "their size (E95). Nothing touches: terminal numbers clear",
+    "of every body; the breaker's 1 beside its cross; the",
+    "RCD's ring under the blades; the emergency stop's and the",
+    "key's tags clear of their heads.",
+    "The chain of six fits between the rails, 7 units apart:",
+    "each gap holds its wire's number and colour.",
+    "FLYING LEAD, a plug and socket, isn't named in E95: it",
+    "stays 6 units. Shorten it too, or leave it?",
+  ]);
+
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
@@ -547,7 +638,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain },
     parts,
     wires,
     plant,

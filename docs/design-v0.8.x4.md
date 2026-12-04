@@ -146,6 +146,28 @@ Judgement calls made while building, each with its step and PR.
 - **KS-01 sh. 5:** two meters right of the fan, as the case: one with its CT terminals on the right and the rest at the top (a corner layout), one with terminals on every side (the words by the corner). The note says what to check.
 - **Prints:** only KS-01 sh. 5 moved, by the new case.
 
+**Step 4, PR {N} (E95), through its gate.**
+- **The parts.** Contacts of every kind, push buttons, selectors, the isolator family (isolator, contactor main contacts, breaker, RCD, overload, motor protection breaker, with their auxiliaries), fuses, coils and lamps: terminals at ±2, fixed contacts at ±1, the blade shorter. One set of constants in `symbols.ts` for all of them, so they can't drift apart.
+- **Boxes keep their size, as the entry says,** where the picture shows some shorter: the coil's box, a fuse's carrier (3.2 units) and an overload's box (2.6). Their leads take the difference, and the fuse's and the overload's terminal numbers stand beside the box, not above it. The lamp's circle is 2 across; its colour 1.2 from its centre.
+- **The three designed by hand:** the RCD's ring at the foot of the blades, flatter, clear of 2 and 4 under it; the breaker's top number 0.75 out, beside its cross; the emergency stop's and the key switch's tags left of the mushroom and the key's bow.
+- **The plug and socket** is 6 units from terminal to terminal too, but isn't in the entry's list of parts shortened or of parts left alone. Left at 6, and put on KS-01 sheet 9 as a case (*FLYING LEAD*): shorten it too, or leave it?
+- **DR-8 isn't changed:** what turns and flips is as it was. PT-2, PT-4, PT-5 and PT-8 are rewritten; PT-24 is new.
+- **The gap in a chain, and how many parts fit. For you to judge.** A wire's number and colour read up a vertical wire, so the gap holds the label's length less what runs beside the leads (about a unit at each end). The gap is 3 units for *9-9A Rd* (parts 7 apart) and 4 for *9-41A Rd* (8 apart). KS-01 sheet 9 has the chain of six at 7 apart: it fits rails 44 units apart, about 81 mm, not 74. The entry's *a third more* reads as if the numbers ran across the wire.
+- **The re-lay.** The examples keep their parts' places, so each part shrinks about its middle and its wires grow a unit at each end. Where that made the router's routes worse, the layout was changed:
+  - **CP-01:** sheet 8's PANEL LIVE lamp 2 lower; sheet 26's input contacts 2 higher.
+  - **CP-02:** the lamps' row at 30 (was 32) and their contacts' at 23 (was 21). Five parts sit a unit or two off their row (`NUDGE`, by sheet). Sheet 8's two contact pairs are a chain 7 apart (20 and 27, was 20 and 30), clear of the cooling lamp's label; Check had found that overlap.
+  - **CP-02 sheet 11:** two feeds are drawn by hand, as the router drew them at 6 units. The fault lamp's column stands over the flow switch's feed, and every other place tried for the switch, its relay or the feed put the feed through a tag. **A layout call for you.**
+  - **KS-01 sheet 1:** the secondary breaker 1 higher, its wires back to none; the lamps 1 higher; the lamp test button 2 lower.
+  - **BMS-01 sheet 2:** the three fire alarm coils' labels on two short lines. Before, two ran over the next coil.
+- **The gate: passed.**
+  - The route scan's three counts went up on no sheet. They went down on CP-02 sheets 8, 9, 10, 11, 12 and 29 and KS-01 sheet 1.
+  - No part's text touches a part. Before there were 5: CP-02's emergency stop's tag and label, K8-65's tag on a lamp, and BMS-01's two coil labels.
+  - A wire's number or colour on a part: 30 before, 14 after, none new. These are CP-02's module sheets 20 to 26, sheet 2 and sheet 29, each where it was.
+  - Every sheet is saved side by side, with its counts, in `v0.8.x4 E95\` (and `scan counts.md`).
+  - The route scan (PR 238's) and a measure of text touching parts were run for the gate only. Neither is in this PR.
+- **KS-01 sheet 9, new:** the chain of six on a plant page, the hand-designed parts, the plug and socket. Its test checks the sizes, the chain's step, and that no text touches a part, wire labels included. Check's snapshot only counts 3 more loads.
+- **README:** `drawing-sheet.png` (CP-01 sheet 10) retaken.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.

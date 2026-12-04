@@ -60,8 +60,9 @@ describe("wiring", () => {
     connect(p, pg, [s.id, "14"], [k.id, "A1"]);
     routePage(avoid, page);
     expect(page.segments.map((w) => w.points)).toEqual([
-      [[20, 10], [20, 17]],
-      [[20, 23], [20, 27]],
+      // In-line parts' terminals are 2 units from their middles (v0.8 E95).
+      [[20, 10], [20, 18]],
+      [[20, 22], [20, 28]],
     ]);
   });
 
@@ -76,8 +77,8 @@ describe("wiring", () => {
     connect(p, pg, [c.id, "14"], [d.id, "A1"]);
     routePage(avoid, page);
     expect(page.segments.map((w) => w.points)).toEqual([
-      [[20, 23], [20, 37]],
-      [[23, 23], [23, 37]],
+      [[20, 22], [20, 38]],
+      [[23, 22], [23, 38]],
     ]);
   });
 
@@ -89,8 +90,8 @@ describe("wiring", () => {
     connect(p, pg, [a.id, "A2"], [b.id, "A1"]);
     routePage(avoid, page);
     const pts = page.segments[0]!.points;
-    expect(pts[0]).toEqual([10, 23]);
-    expect(pts[pts.length - 1]).toEqual([30, 37]);
+    expect(pts[0]).toEqual([10, 22]);
+    expect(pts[pts.length - 1]).toEqual([30, 38]);
     expect(isOrthogonal(pts)).toBe(true);
     expect(pts.every(([x, y]) => Number.isInteger(x) && Number.isInteger(y))).toBe(true);
     // Never through the motor (circle radius 3 about 20,30).
@@ -110,16 +111,16 @@ describe("wiring", () => {
     const b = addElement(p, pg, "lamp", [30, 40]);
     const w = connect(p, pg, [a.id, "A2"], [b.id, "+V"]);
     routePage(avoid, page);
-    const manual: Vec[] = [[10, 23], [10, 30], [30, 30], [30, 37]];
+    const manual: Vec[] = [[10, 22], [10, 30], [30, 30], [30, 38]];
     setManualRoute(p, pg, w.id, manual);
     moveElements(p, pg, [b.id], [4, 0]);
     routePage(avoid, page);
     expect(w.route).toBe("manual");
-    expect(w.points).toEqual([[10, 23], [10, 30], [34, 30], [34, 37]]);
+    expect(w.points).toEqual([[10, 22], [10, 30], [34, 30], [34, 38]]);
     resetRoute(p, pg, [w.id]);
     routePage(avoid, page);
     expect(w.route).toBe("auto");
-    expect(w.points[w.points.length - 1]).toEqual([34, 37]);
+    expect(w.points[w.points.length - 1]).toEqual([34, 38]);
   });
 
   test("manual routes must be square and on the terminals", () => {
@@ -205,6 +206,6 @@ describe("rail taps", () => {
     moveElements(p, pg, [h.id], [10, 0]);
     routePage(avoid, page);
     expect(w.to).toEqual([rail.id, "50"]);
-    expect(w.points).toEqual([[50, 63], [50, 70]]);
+    expect(w.points).toEqual([[50, 62], [50, 70]]);
   });
 });

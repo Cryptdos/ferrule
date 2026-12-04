@@ -73,7 +73,7 @@ describe("v0.8 E44: a lamp's test terminal is on its right", () => {
     const withLt = geo("lamp", { testPin: true });
     const plain = geo("lamp");
     const lt = withLt.g.terminals.find((t) => t.name === "LT")!;
-    expect(lt.at).toEqual([2, -3]);
+    expect(lt.at).toEqual([2, -2]); // in line with +V, 2 units up (v0.8 E95)
     expect(lt.dir).toBe("up");
     const ltName = texts(withLt.g).find((x) => x.text === "LT")!;
     expect(ltName.anchor).toBe("start");
