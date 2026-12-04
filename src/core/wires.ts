@@ -267,7 +267,8 @@ export function numberByDefault(page: Page, seg: Segment, earth: Set<string>): b
  * still held, shown in Colour check and passed on; only the label holds it back.
  */
 export function colourByDefault(page: Page, seg: Segment): boolean {
-  return !isFieldWire(page, seg);
+  // A field wire prints a colour set on it by hand (v0.8 E90); by itself it has none.
+  return !isFieldWire(page, seg) || !!seg.colourSet;
 }
 
 /**
@@ -452,8 +453,8 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
-    // A field wire's colour never prints (v0.8 E47): one left on a wire that's a field wire by where it's drawn isn't used.
-    const colour = (s.showColour ?? colourByDefault(page, s)) && !isFieldWire(page, s) ? colourText(s.colour) || undefined : undefined;
+    // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
+    const colour = (s.showColour ?? colourByDefault(page, s)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;

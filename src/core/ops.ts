@@ -636,10 +636,11 @@ export function setWireKind(
   }
   // Its kind changed, *Auto* does its job: a field wire's is none, a panel wire's what it's connected to.
   // A colour set by hand stays either way (v0.8 E92; E68's and E82's refill as *Auto*).
-  for (const id of ids) {
-    const seg = getSegment(page, id);
-    if (!seg.colourSet && isFieldWire(page, seg)) delete seg.colour;
-  }
+  if (opts.field !== undefined)
+    for (const id of ids) {
+      const seg = getSegment(page, id);
+      if (!seg.colourSet && isFieldWire(page, seg)) delete seg.colour;
+    }
   if (opts.field === false || opts.field === null) fillColours(project, { legs: ids });
 }
 
@@ -1048,8 +1049,7 @@ export function setWireColour(project: Project, pageId: string, ids: string[], c
   const page = getPage(project, pageId);
   const legs = ids.map((id) => getSegment(page, id));
   const c = colour === null ? null : colour.trim() ? colourCode(colour) : "";
-  // A field wire can't be given a colour (v0.8 E47); taking one off is allowed.
-  if (c && legs.some((s) => isFieldWire(page, s))) throw new Error("A field wire takes no colour: its cores are the cable's");
+  // A field wire can be given a colour by hand (v0.8 E90, turning round E47): it prints, and passes nothing on.
   const also = new Set<string>();
   if (opts.connected && c !== null) {
     for (const leg of legs) if (leg.colour && leg.colour !== c) for (const id of connectedOfColour(project, { legs: [leg.id] }, leg.colour, { only: "hand" })) also.add(id);

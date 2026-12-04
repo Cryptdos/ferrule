@@ -61,7 +61,9 @@ describe("v0.8 E68, turned round by E82: an Incoming supply's legs are field wir
     const seg = p.pages[0]!.segments[0]!;
     expect(isFieldWire(p.pages[0]!, seg)).toBe(true);
     expect(seg.colour).toBeUndefined();
-    expect(() => setWireColour(p, pg, [leg.id], "Bn")).toThrow(/field wire takes no colour/);
+    // Its cores can be coloured by hand (v0.8 E90).
+    setWireColour(p, pg, [leg.id], "Bn");
+    expect(seg.colour).toBe("Bn");
   });
 });
 

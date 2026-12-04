@@ -3,7 +3,7 @@
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
-  import { blockWays, earthConductors, isFieldWire, routeOf, showsNumberByDefault } from "../../core/wires";
+  import { blockWays, colourByDefault, earthConductors, isFieldWire, routeOf, showsNumberByDefault } from "../../core/wires";
   import {
     deleteElements,
     deleteSegments,
@@ -796,19 +796,18 @@
       </label>
       {#if sz.printed}<p class="hint">Its own size: printed after its colour.</p>{/if}
       {@const isField = isFieldWire(page, seg)}
-      <!-- Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire takes none (v0.8 E47): greyed, and why. -->
-      <label class:greyed={isField}>
+      <!-- Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire's *Auto* is none; one set by hand prints (v0.8 E90). -->
+      <label>
         Core colour
         <ColourSelect
-          value={isField ? undefined : seg.colour}
-          disabled={isField}
-          auto={isField ? undefined : autoColourOf(editor.project, editor.pageId, seg.id)}
+          value={isField && !seg.colourSet ? undefined : seg.colour}
+          auto={autoColourOf(editor.project, editor.pageId, seg.id)}
           isAuto={!seg.colourSet}
           onauto={() => wireColourToAuto(editor, editor.pageId, seg.id)}
           onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)}
         />
       </label>
-      {#if isField}<p class="hint">A field wire takes no colour: its cores are the cable's. The panel's colour is carried through it.</p>{/if}
+      {#if isField}<p class="hint">A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it.</p>{/if}
       <label>
         Kind
         <select
@@ -847,14 +846,13 @@
               ? " (printed once per sheet, on its longest run)"
               : ""}
       </label>
-      {#if seg.colour || isField}
-        <!-- A field wire's colour is never printed (v0.8 E47): greyed with its colour. -->
-        {@const usualColour = !isField}
-        <label class="check" class:greyed={isField}>
+      {#if seg.colour && (!isField || seg.colourSet)}
+        <!-- A field wire prints a colour set by hand (v0.8 E90), as a panel wire prints its own. -->
+        {@const usualColour = colourByDefault(page, seg)}
+        <label class="check">
           <input
             type="checkbox"
-            disabled={isField}
-            checked={isField ? false : (seg.showColour ?? usualColour)}
+            checked={seg.showColour ?? usualColour}
             onchange={(e) => {
               const v = e.currentTarget.checked;
               const id = seg.id;
@@ -1087,10 +1085,6 @@
   }
   .sizerow .icon-btn {
     padding: 0 5px;
-  }
-  /* A field wire's colour fields (v0.8 E47): greyed, with a line saying why. */
-  label.greyed {
-    color: #889;
   }
   /* Shown on another view (v0.8 E51): one line a view, with Go to. */
   .elsewhere {

@@ -88,7 +88,7 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
     expect(field.colour).toBeUndefined();
   });
 
-  test("a field wire can't be given a colour by hand (v0.8 E47)", () => {
+  test("a field wire takes a colour by hand (v0.8 E90, turning round E47), and passes it to nothing", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     setBoundary(p, pg, 50);
@@ -98,8 +98,8 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
     const k = addElement(p, pg, "coil", [40, 30]);
     connect(p, pg, [x.id, "2"], [v.id, "1"]);
     const field = p.pages[0]!.segments[0]!;
-    expect(() => setWireColour(p, pg, [field.id], "Gy")).toThrow(/field wire takes no colour/);
-    expect(field.colour).toBeUndefined();
+    setWireColour(p, pg, [field.id], "Gy");
+    expect(field.colour).toBe("Gy");
     connect(p, pg, [k.id, "A2"], [x.id, "1"]);
     const panel = p.pages[0]!.segments.find((s) => s.id !== field.id)!;
     expect(panel.colour).toBeUndefined();

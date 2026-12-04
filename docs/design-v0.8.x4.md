@@ -113,6 +113,11 @@ Judgement calls made while building, each with its step and PR.
 - **E47's refusal, greying and drop on reading** stay until E90 (the next PR), as the plan splits them. What E92 changes now: *Kind* set to *Field* no longer takes a colour set by hand off, and a file keeps a colour set by hand on a field wire.
 - **Claude's `set_wire`:** a colour sets it by hand; an empty colour gives it back to *Auto*. Its answer says whether the colour is set by hand.
 
+**Step 1, PR 246 (E90).**
+- **What prints on a field wire:** a colour set by hand only. A wire that's a field wire only by where it's drawn may still hold an *Auto* colour from before (it comes back in the panel, as DR-27 had it). That colour isn't printed, isn't shown in Colour check, and isn't put on its markers: E90 says *by default it has none*.
+- **Markers' *Colour* column** lists a field core's colour set by hand. The entry doesn't name markers, but they print what the wire's label prints.
+- **KS-01 sh. 3:** two heat meters below the boundary, joined by an RS485 cable, A *Bu/Wh* and B *Wh/Bu*, set by hand. The two cores run a unit apart, so the A core's label is slid onto its drop (*Label at*), as a drafter would, clear of the B core's run.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.

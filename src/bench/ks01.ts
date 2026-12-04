@@ -7,7 +7,7 @@
  *
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
  *  2. No source, nothing live (E55).
- *  3. Field wires and colour (E43, E47, E65; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
+ *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
@@ -38,7 +38,9 @@ import {
   setPlantViewTerminals,
   updateElement,
   updateProjectInfo,
+  setWireColour,
   setWireKind,
+  setWireLabelAt,
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -275,13 +277,28 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.ringBack = w([rb, "1"], [ringLamp, "+V"]);
   w([ringLamp, "-V"], [f0, "128"]);
   parts.looped = lamp3;
+  // A field cable between two devices, its cores coloured by hand (E90): RS485 Bu/Wh and Wh/Bu.
+  const meter = (desc: string) => addPlant(p, "", desc, ["A", "B"], { prefix: "P", points: [{ name: "RS485", form: "comms", pins: ["A", "B"] }] });
+  const hm1 = meter("Heat meter 1");
+  const hm2 = meter("Heat meter 2");
+  plant.heatMeter1 = hm1;
+  plant.heatMeter2 = hm2;
+  const hv1 = placePlantView(p, page.id, hm1.id, [92, 76]);
+  const hv2 = placePlantView(p, page.id, hm2.id, [118, 76]);
+  wires.rs485A = w([hv1, "A"], [hv2, "A"]);
+  wires.rs485B = w([hv1, "B"], [hv2, "B"]);
+  setWireColour(p, page.id, [wires.rs485A.id], "BuWh");
+  setWireColour(p, page.id, [wires.rs485B.id], "WhBu");
+  // The A core's label slid onto its drop, clear of the B core running a unit above it.
+  setWireLabelAt(p, page.id, wires.rs485A.id, 0.06);
   note(92, 20, [
     "Dashed, unnumbered, uncoloured: the link between the",
     "two terminals' field sides (bottom), the flow switch's",
     "and the sensor's wires. LOOPED's wire is red; FLOW PROVEN's",
     "A1 wire is red, carried through the field loop.",
     "The sensor's wire back takes no colour.",
-    "A dashed wire can't be given a colour.",
+    "The heat meters' RS485 cable: dashed, its cores",
+    "coloured by hand, printing Bu/Wh and Wh/Bu (E90).",
     "Sheet 1's incoming legs are dashed too: set by hand.",
     "Simulate: LOOPED's current runs from the rail, through",
     "the link and into +V; RING's both ways round into +V.",
