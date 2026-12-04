@@ -8,7 +8,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-87 entries, E1 to E87: 85 to build in v0.8, one looked at and left as it is (E3), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 on out of QA on build 0.8.33, the second. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+95 entries, E1 to E95: 93 to build in v0.8, one looked at and left as it is (E3), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 on out of QA on build 0.8.48, the third, and site drawings read against it. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -24,6 +24,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md` (built as PRs 205 to 215, build 0.8.20); testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
 - **Found testing build 0.8.20, for the second fix build:** E52 to E71, twenty entries: E52 to E69 from points 116 to 136 (`review.md`), E70, the kitchen-sink project, asked for with them, and E71 from point 137, found while the plan waited; ruled 2 Dec 2026 (E71 decisive as raised). They went out as one fix build, by the plan `design-v0.8.x2.md` (built as PRs 216 to 228, build 0.8.33). E52 to E54 and E71 come with a patch already tried (`qa-116-118.patch`). Point 122 is parked for v0.9; points 132 and 135 are closed as they are.
 - **Found testing build 0.8.33:** E72 (point 138), raised 3 Dec 2026 before testing and ruled after it: E69 reverted whole, built on its own in PR 229. E73 (point 139), a fix: CK-53 naming the wrong sheet since E66. E74 (point 140), a fix: a wire into a terminal that faces away from it routed along a rail. E75 (point 141), a fix: contacts numbered as the relays, contactors and timers in the field are. E76 (point 142), a fix: wires left on terminals a part no longer has. E77 (point 143), a fix: current drawn on a dead lamp-test wire. E78 and E79 (point 144), fixes: no current drawn through a field link, and current drawn the wrong way round a ring of wires. E80 (point 146), a tweak: a fused or switched terminal opened in Simulate; ruled 3 Dec 2026 into the third fix build, Simulate parting its sides itself. Point 145 is folded into E77. E81 (point 147), a fix: current drawn on L1 only of a three-phase load. E82 (point 148), ruled 3 Dec 2026: E68's incoming legs reverted, a leg a field wire only when set by hand. E83 (point 149), a fix found reading them against each other: the wire list names a contact's terminal by pole 1's name, not its printed mark. E22 (flagging a coil in Simulate) comes in from round two with them, ruled 3 Dec 2026: small, and no change to the file. **They go out as the third fix build** (ruled 3 Dec 2026), by the plan `design-v0.8.x3.md`, on the user's word once testing 0.8.33 is done; its testing done, its last findings are E85 to E87. E34 (a wire numbered from where it's fed) comes in from round two too, at the end, with E19's feed: ruled 3 Dec 2026 for a solid drafting experience. E84 (point 152), a fix: editing hitches, from Check on the drawing's thread and parts searched for on every sheet. From the rest of testing 0.8.33: E85 (point 153), a fix: a common shared by channels on different views, drawn once on one view; E86 (point 154), a fix: Check's info line for a view showing no terminals; E87 (point 155), a tweak: a screen's cable text dragged by itself. Points 150 and 151 closed (`review.md`).
+- **Found testing build 0.8.48 and reading site drawings against it, 4 Dec 2026, for the fourth fix build:** E88 (plant drawn once; modules still split), E89 (any sides again, a break only on a free edge; turns round E25), E90 (a field wire's colour set by hand; turns round E47) E91 (snap guides, and Align keeping a group together on a plate) and E92 (a colour set by hand never overridden; *Auto* in the colour list) E93 (a KS-01 case) E94 (a module view shows a number of channels, in sequence; turns round E60's ticking for modules) and E95 (in-line parts 4 units from terminal to terminal; built first). **Ruled the same day:** no file is kept from one build to the next before release; anything made on these builds is a test file, and a change to the format just moves it on. And a point Claude flags that you don't see as an issue goes on KS-01 as a case, so it's judged in testing rather than argued now. Ruled the same day; built on your word, by a plan of their own. **E74's rework goes in the same build** (ruled 4 Dec 2026), and **its QA is merged with what's left of 0.8.48's** (`qa-v0.8.48.md`): one test pass on the fourth build.
 - **Read against each other, 3 Dec 2026** (the fixes so far, E22 and E73 to E83, before the user's QA of 0.8.33 is done; each entry's *From the sweep* note says what changed in it):
   - **E75 needs no file change.** Contacts' terminal names stay as they are and only the printed marks change, as a timed contact's do already. That also keeps E76's drop-on-reading off every relay contact. E83, found in the same reading, goes in E75's PR.
   - **Simulate's current, in order:** the loads first (E77, E81, and E22 keeping *flagged* apart from *energised*), then which way it's drawn (E78 with E79, in `flow.ts`).
@@ -929,6 +930,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - [ ] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026, without a stop.*
 
+  **Held back from the third fix build, reworked in the fourth** (ruled 4 Dec 2026). Built in PR 238, which its gate held back: on CP-02 sh. 11 two rerouted wires ran through lamps' tags and 11-11 along the top of the terminal block, and on KS-01 sh. 1 two loops swung wide across the 0V rail (side by side in `v0.8.x3 E74\`). The rework, on PR 238 brought up to date: its repairs keep clear of every part's text, the wire's own parts' included; a repair that crosses a rail, adds crossings or runs much longer than the route it replaces is thrown out and the old route kept; and the gate is read sheet by sheet, so no sheet's count goes up. It merges into the fourth fix build so it's tested there.
+
   **What's wrong.** KS-01 sh. 3: 3-24 comes up from its boundary terminal to FLOW PROVEN's A1, which is on top of the coil. It runs all the way up to the 24V rail, along the rail over the coil, and down into A1 (your screenshots, 3 Dec 2026). Redrawn, it does the same. Moving the rail drags the wire's run with it. Moved low, the coil gets a short loop just above A1, as it should. The same has been on CP-01 sh. 10 all along: the healthy and override returns run up to the top rail and along it. On a printed sheet, a wire along a rail can't be told from the rail.
 
   - **A wire into a terminal that faces away from where it comes from turns just past the terminal's stub,** clear of the part's tag, label and contact table. It doesn't run along or turn on a rail or busbar it isn't wired to.
@@ -1125,6 +1128,102 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A screen with a label and a cable: drag each by itself. Save, reopen, print.
 
+- [ ] **E88. Plant is drawn once, on one view with all its terminals; only modules split.** *Fix. DE-72, DR-65, DR-75, DR-91. Raised and ruled 4 Dec 2026, reading site drawings against build 0.8.48. Changes E24, E51 and E85 for plant; modules as they are.*
+
+  **What's wrong.** *Your ruling:* splitting plant across pages is bad practice. Too often you think you have everything for a piece of plant and then find part of it tucked on another page. A plant's terminals always fit on one view: even a drive with run, status, fault and speed, or plant with eight points, fits across a sheet of 75 columns, and very large kit talks over comms. Plant with more than will fit is split into two plant items by name (*Chiller 1 controls*, *Chiller 1 alarms*), where the split is plain in Design. Modules must still split: a 16-channel module doesn't fit a sheet and still reach all its plant.
+
+  - **A plant item has one view.** *Place another view* is offered for modules only, wherever it's offered today (Design, To draw, the Plant list). A plant view copied or duplicated while its plant is still drawn isn't placed, with a line saying plant is drawn once; cut and pasted, it moves.
+  - **A plant view shows every terminal of its plant.** There's no *Terminals shown on this sheet* list for plant, no line for its other views, and no bracket after its tag. Its only break is *power by others* (E89).
+  - **Nothing is kept for an older file with plant on two views:** the file format moves on with E92 (ruled 4 Dec 2026, files before release are test files), so such a file doesn't open, and Ferrule never makes one. No Check finding is needed.
+  - **Modules are as they are:** channels ticked view by view, the split edge, the bracket after the tag and the lines in Properties (E24, E51), and a shared common drawn once on its home (E85).
+
+  **For whoever builds it.** Read at 0.8.48. *Place another view* (`DesignView.svelte`, `Props.svelte`, To draw) and `placePlantView` (`ops.ts`); paste and duplicate (`ops.ts`, ~409, which empties a pasted view's ticks). `syncPlantViews` gives a plant view every terminal; `setPlantViewTerminals` and `placeCommons` (E85) then serve modules only, though they stay one piece of code. *Integration check, 4 Dec 2026:* To draw's *Another view of it, showing chosen terminals* button (`ToDrawView.svelte`) goes for plant; Claude's place-view tool (`mcp-tools.ts`) takes no terminals for plant; Check's *Plant … terminal … not shown on any sheet* can no longer fire for plant, and E86's line no longer for a plant view. **The examples:** KS-01 sh. 5's fan is on three views and becomes one, its note reworded; CP-02 has plant split over two views (E24's case) that becomes one; check every build script for a second view of plant. The tests for E24, E51 and E85 on plant turn round or go.
+
+  **To look at once built.** A plant drawn: *Place another view* isn't offered; `Ctrl+D` on its view says why. KS-01's fan: one view. Cut and paste a plant view: it moves.
+
+- [ ] **E89. A view's terminals face any sides again, and a break goes only on an edge with no terminals.** *Tweak. DR-69, DR-65. Raised and ruled 4 Dec 2026, reading site drawings. Turns round E25.*
+
+  **What's wrong.** E25 allowed a view's groups only one side, or two opposite sides, because the breaks sit at the left and right ends of a top or bottom view (the top and bottom of a side one) whatever its sides, so where two sides meet at a corner a break lands on an edge with terminals. Real drawings use corner layouts: an energy meter with its comms on top and its current transformers at the right.
+
+  - **A group's *Terminals on* offers all four sides again,** in any mix, and a file with sides that meet is read as drawn.
+  - **A break is drawn only on an edge with no terminals.**
+  - **Plant's only break is *power by others*** (E88). It goes on a free edge: of two or more, the one where the row of terminals starts. **With no free edge, *POWER BY OTHERS* is a label of its own,** dragged by itself as a rating is, and *Label back to its place* puts it back.
+  - **A module's split edge is at the ends of its row of terminals,** as now: on a corner layout those ends fall on the free edges. An end that falls on an edge with terminals has no break, and with no free edge there's none; the bracket after the module's tag always says where the rest is (DR-91).
+  - *Integration check, 4 Dec 2026:* **a plant's mark** (DE-16) starts at the middle of the edge opposite the view's own side, which may now have terminals: it starts on a free edge instead (the opposite edge if free, else the first free edge going round), and with none, where it does today, to be slid round by hand. The tag and description stay as placed today and are moved by hand where they land on wires (as v0.7 ruled).
+
+  **For whoever builds it.** Read at 0.8.48. The view's box in `symbols.ts` (~3915): the breaks are placed by `rowAcross`, on the left and right or the top and bottom, whatever the sides. The sides offered in Properties' *Groups* table (`Props.svelte`) and `ops.ts`; `validate.ts` reads a group on a side that meets the view's as on the view's side, which goes. E25's tests turn round. Print pictures: nothing moves on the examples, which have no corner layouts, but what E88 changes.
+
+  **To look at once built.** A plant with groups on the top and right and power by others: its break on the left. The same with groups on all four sides: the words on their own, dragged. A split module with a corner layout: its breaks on the free edges.
+
+- [ ] **E90. A field wire prints a colour set on it by hand; by default it has none.** *Tweak. DR-23, DR-25, DR-27, DR-33. Raised and ruled 4 Dec 2026. Turns round E47.*
+
+  **What's wrong.** E47 took colour away from field wires altogether. *Your remark:* drawing heat meters on a page with the network cables between them, those cables are field cables, but you'd give their cores colours, to keep to a standard for RS485 cores (*Bu/Wh*, *Wh/Bu*).
+
+  - **A field wire takes no colour by itself, and prints none,** as now: none from a rail, block, arrow or another leg. The panel's colour still passes through it (E43).
+  - **Its *Core colour* and *Stripe* can be set by hand again,** and a colour set prints on its label (`Bu/Wh`) and shows in Colour check. Set back to none, it has none.
+  - **E47's other rules go with it:** a colour set by hand isn't taken off when *Kind* is set to *Field wire*, nor when a file is read (ruled 4 Dec 2026: it can always be cleared by hand).
+  - Its number prints as now: only with *Show number*.
+
+  **For whoever builds it.** Read at 0.8.48. E47's changes: the greyed pickers (`ColourSelect.svelte` in `Props.svelte`), the refusal in the change that sets a leg's colour, the drop in `validate.ts`, and in `legcolours.ts` a field leg's own colour (set by hand) used, still taking nothing from what it's joined to. KS-01: a field cable between two devices with its cores coloured by hand.
+
+  **To look at once built.** Two devices below the boundary joined by a field wire, *Core colour* Bu, *Stripe* Wh: it prints *Bu/Wh*. A field wire off a coloured rail: no colour.
+
+- [ ] **E92. A colour set by hand is never overridden; a wire's colour reads *Auto* until one is.** *Tweak. DR-23, DR-27, DR-28, DR-33. Raised and ruled 4 Dec 2026. Goes with E90; settles E82's refill.*
+
+  **What's wrong.** A leg's colour is filled in when it's drawn (DR-27) and written onto the leg, just as one picked by hand is, so nothing knows which was chosen. That's why E47 stripped colour off a wire set to *Field*, and why setting a wire back to *Panel wiring* refills its colour (E82): neither can tell a colour you chose from one it was given. *Your ruling:* a colour set by hand is never overridden by anything automatic, either way; a colour not set by hand just follows its rules.
+
+  - **A leg's colour is *Auto* or set by hand.** *Auto* follows DR-27 (what it's joined to: a rail, block, arrow or another leg) and changes when they do; on a field wire, *Auto* is no colour (E90).
+  - **The colour list starts with *Auto*,** showing what it gives (*Auto · Rd*, *Auto · none*). Picking a colour sets it by hand; picking *Auto* gives it back.
+  - **Nothing automatic changes a colour set by hand:** a new wire drawn to it, its *Kind* changed, the rail's or supply's colour changed, a file read. E82's refill becomes *Auto* doing its job.
+  - **DR-28's question** (*Change the 6 connected wires that are Og as well?*) asks only about legs set by hand: *Auto* legs follow by themselves.
+  - **The file format moves on** (ruled 4 Dec 2026): a project from 0.8.48 doesn't open, as files before release are test files only. The examples and KS-01 are rebuilt.
+
+  **For whoever builds it.** Read at 0.8.48. Colours are written by `fillColours` (`legcolours.ts`) and set by `setWireKind` (`ops.ts`, the E68/E82 refill) and the colour change behind DR-28; the list is `ColourSelect.svelte`. *Integration check, 4 Dec 2026:* `seg.colour` is read in 19 files (labels, schedules, Colour check, markers, Simulate's panel, the GA layer, Claude's tools), so **the leg keeps its colour as now, and gains a flag saying it was set by hand;** an *Auto* leg's colour is refilled by `fillColours` whenever what it's joined to changes, so every reader is unchanged. Claude's `set_wire` tool (`mcp-tools.ts`) setting a colour sets it by hand; giving none gives *Auto* back. `FORMAT_VERSION` moves on and the example scripts are rerun; nothing reads an older file. E90 is built on this.
+
+  **To look at once built.** A wire off a red rail: *Auto · Rd*. Change the rail to orange: the wire follows. Pick blue on it, then change the rail back: it stays blue. Set it to *Field*: blue kept and printed; *Auto*: none. A 0.8.48 project: refused, naming the Ferrule it needs.
+
+- [ ] **E93. KS-01: a selector's wire numbered from the column of the terminal it's fed from.** *Test case. NU-6. Raised 4 Dec 2026, flagged after E34 and not seen as an issue.*
+
+  **What it's for.** E34 numbers a wire from the column of the terminal it's fed from, not the column of its part's tag. For most parts they're the same column (*F2-7* feeds *2-7*), but a selector or switch whose poles stand in different columns can give a number a column off its tag: on CP-02, S8-19A's terminal 12 feeds *8-18A*. *Your ruling:* not an issue, kept as it is, and put on KS-01 to judge in testing.
+
+  - **KS-01 gains the case:** a selector whose pole in a column next to its tag's feeds a wire on to a coil, its number from the pole's column; the note says so, and the case is in KS-01's tests and benchmark.
+  - **Nothing else changes.**
+
+  **To look at once built.** KS-01: the selector's wire number against its tag. Judge whether it reads right.
+
+- [ ] **E94. A module view shows a number of channels, in sequence after those already drawn; nothing else.** *Fix. DR-65, DR-75, DE-72. Raised and ruled 4 Dec 2026. Changes E24, E51, E60 and E85 for modules; goes with E88.*
+
+  **What's wrong.** A module's views take any channels ticked one by one (E60), so a view can leave a channel out of the middle, and its title, a run from first to last (*IO3–8*), then says a channel is there that isn't. *Your ruling:* that freedom only makes trouble; there's no reason to leave out a channel in sequence. A module is split for one reason: a 16-way module fits a sheet, but its plant doesn't, so a view carries, say, six or eight channels and their plant, and the next view the next ones.
+
+  - **One setting on a module view: *Channels*, how many it shows,** picked from a list in Properties. There's no list of channels to tick, and no *From* or *To*.
+  - **A view placed starts blank** (as E61 has it, with E86's line in Check), and picking a number gives it that many channels in sequence, **starting at the first channel no other view has drawn.** A 16-way module: the first view set to 6 shows IO1–IO6; the next view placed, set to 6, shows IO7–IO12; one more, set to 4, IO13–IO16.
+  - **The list offers no more than are free:** from the view's first channel to the next view's, or to the module's end. A view keeps its first channel when its number changes, so a view after it never moves and its wires stay put.
+  - **Every channel in a view's run is drawn,** spares too. **To draw** says what's not drawn yet (*IO13–IO16 not drawn*), and *Place another view* is there to draw it.
+  - **The title's run is always true,** and Properties' line for the other views reads the same way (*On 5-6: IO1–IO6*).
+  - **A common shared by channels either side of a split** is drawn once, on the view with the first channel that uses it (E85, as built), and named on the other view's line (*C (5)*).
+  - **The split edge stays** on each end of a run that leaves channels out (E89), and the bracket after the tag says where the rest is.
+
+  **For whoever builds it.** Read at 0.8.48. A module view holds its first channel and its count, its terminals (`params.show`) worked out from them; `tickChannel`, the channel list in `Props.svelte` and E24's refusal go for modules, as E88 takes plant's list; `channelItems` and `placeCommons` (E85) work on runs. To draw lists what's not drawn (`ToDrawView.svelte`: its *tick the channels each view shows* button text goes). *Integration check, 4 Dec 2026:* **a module's pattern or channel count changed** (`controllers.ts`, the two places that keep a view *showing every pin*) shortens a run that would pass the module's end, and keeps runs from overlapping; **Claude's place-view tool** (`mcp-tools.ts`, *showing some of its terminals*) takes a count for a module; **Check's *terminal … not shown on any sheet*** stays for a module part drawn (To draw says the same, as it does today); **E86's line** reads *Sheet 5: A5-6A's view shows no channels: set its Channels, or delete it* (my call: there's nothing to tick). The file format moves on again (a view now holds its first channel and a count). **KS-01 sh. 5:** the UIO's views become 3 and 5 channels (IO1–IO3, IO4–IO8), so IO3 and IO4's common C (5) crosses the split and is drawn once, on the first; the note says so. CP-02's split modules rebuilt as counts.
+
+  **To look at once built.** A 16-way module placed: blank. *Channels* 6: IO1–IO6; To draw shows IO7–IO16; *Place another view*, 6: IO7–IO12. The first view's list offers no more than 6. KS-01 sh. 5: C (5) on the first view only, named on the second's line.
+
+- [ ] **E95. In-line parts are 4 units from terminal to terminal, not 6.** *Tweak. PT (the parts' drawings), DR-8. Raised and ruled 4 Dec 2026, from two panel builders' drawings read against build 0.8.48.*
+
+  **What's wrong.** *Your remark:* other drawings fit far more relays, contacts and lamps on a rung. On a plant page the bottom is the plant and its boundary terminals, and the controls have perhaps 70% of what's left: four or five parts between the rails, too few for an interlock chain (a fire alarm healthy, a pressure unit healthy, an enable). Measured at the same scale, the parts' bodies are about the same size as on those drawings (a relay coil about 6 × 4 mm on all three, tags 2.5 mm), and the lamp about 40% bigger. What costs the height is the spacing: every in-line part is 6 units (about 11 mm) from terminal to terminal, theirs about 7.5 mm, and each wire between parts needs room for its number and colour.
+
+  - **Every part whose terminals are 6 units apart is 4 units** (about 7.4 mm): contacts (NO, NC, changeover, timed, and those worked by pressure, temperature, level, flow or position), push buttons (push, emergency stop, key, more than one pole), selectors (every position count, pole count and changeover), the isolator family (isolator, contactor main contacts, MCB, RCD, overload, motor breaker, with their auxiliary poles), fuses, coils (relay, contactor, timers) and lamps.
+  - **The leads and the moving blade get shorter; actuators, heads, boxes and marks stay their size,** so a button still reads as a button. **The coil's box is unchanged** (your ruling): only its leads shorten. **The lamp's circle comes down** from 2.6 units across to 2.
+  - **Three are designed, not just shortened:** the RCD's ring, which no longer fits round the poles' short leads (moved to the top leads, or smaller and lower); the MCB's cross, which crowds the top terminal's number (the number moves aside); and the emergency stop's and key switch's tags, which sit over the mushroom and the key's circle (as they do at 0.8.48), moved clear.
+  - **Terminal numbers stay at 1.8 mm and clear of every body;** text sizes and the grid don't change.
+  - **The gap between two parts in a chain is tightened** as far as a wire's number and colour still fit, so the shorter parts gain the room they should: about a third more parts on a rung (five to six on a rung about 74 mm tall, six to eight on one about 90 mm).
+  - Terminals, the transformer, the motor, socket outlets and plant are unchanged: their terminals aren't 6 units apart.
+
+  **The picture.** `mockups\part-sizes.png`: every part and its variants now and shortened, drawn from Ferrule's own drawings, actuators kept whole. A sketch of the change, not the finished parts: the three above are drawn as they are.
+
+  **For whoever builds it.** Read at 0.8.48. Each part's `draw` in `symbols.ts` (terminals at ±3 to ±2, bodies and text placed to suit); every build script's layouts (the five fixtures and KS-01's cases) re-laid for the new sizes, since parts placed 8 units apart can now sit 6 apart; print pictures of every sheet before and after, side by side, saved in `v0.8.x4 E95\` for you to judge, as E74's were. *Integration check, 4 Dec 2026:* the lamp's colour letters (E26, at 1.3 units from the centre for a radius of 1.3) move in with the smaller circle; a selector's position names under it and every part's terminal numbers are placed for the shorter leads; plant views, terminals and GA footprints are untouched (a device's size on a GA is the device's, not its symbol's); no part placed by code assumes 6 units (Design places plant views only). **Built in the fourth build before E74's rework,** so the router is judged on the new sizes. The file format moves on with E92.
+
+  **To look at once built.** KS-01 and CP-02 against their before pictures: every part reads, nothing touches, and an interlock chain of six fits between the rails on a plant page.
+
 ## Layout
 
 - [x] **E1. Label plates: a tag each, and no text where it won't fit.** *Built: PR 203.* *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
@@ -1301,6 +1400,17 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** `examples` in `src/server/main.ts` (today `{ "cp-01": … }`; DB-01 and CP-02 build as `scripts/build-db01.ts` and `scripts/build-cp02.ts` do) and `example()` in `Picker.svelte`, which posts to `/api/examples/cp-01` only; `/api/examples` already lists the names.
 
   **To look at once built.** The project list in the built exe: each example added and opened.
+
+- [ ] **E91. Snap guides while dragging, and Align keeps a group together on a label plate.** *Tweak. WN-27, LA-16. Raised and ruled 4 Dec 2026.*
+
+  **What's wrong.** *Your remark:* centring two lamps, level with each other, on a label plate takes working out by hand. Align centres each thing picked on its own, so picking both lamps then the plate puts both lamps on the plate's centre, one on the other, and picking all three with a box does the same against their outline.
+
+  - **Snap guides,** in Layout and Annotate, where things are placed freely: while a selection is dragged, its edges and centre lines snap to another item's edges and centre lines close by, with a thin guide drawn while they match. Draft keeps its grid.
+  - **Align keeps a group together on a plate:** with two or more picked and a label plate clicked last, the rest move as one block, lined up with the plate by the block's outline, so two lamps level with each other centre on the plate as a pair and keep their gap.
+
+  **For whoever builds it.** Read at 0.8.48. Align and distribute (WN-27) and the drag in `Canvas.svelte`. Nothing in the file.
+
+  **To look at once built.** A door front: two lamps level and a plate. Drag the pair: a guide when their centre meets the plate's. Pick the lamps, then the plate, and *Align centre*: they move together, centred on it.
 
 ## Verify
 
