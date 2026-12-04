@@ -8,7 +8,7 @@
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
  *  2. No source, nothing live (E55).
  *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
- *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34).
+ *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34; a selector's pole a column off its tag, E93).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
  *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
@@ -344,6 +344,21 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([fk, "A2"], [n0, "124"]);
   parts.feedFuse = ff;
   parts.fedContact = fkc;
+  // A selector's wire numbered from the column of the terminal it's fed from (E93): AUTO, its second pole,
+  // stands a column right of the selector's tag, and the wire on to the coil takes that pole's column, as
+  // E34 has it, not the tag's. Not seen as an issue; here to be judged.
+  const sel = add("selector", 38, 24, { label: "MODE", params: { positions: "3", poles: 2, pole1: "I", pole2: "II", pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+  const ka = add("coil", 41, 44, { label: "AUTO" });
+  parts.modeSelector = sel;
+  parts.autoCoil = ka;
+  w([n24, "37"], [sel, "23"]);
+  wires.selectorPole = w([sel, "24"], [ka, "A1"]);
+  w([ka, "A2"], [n0, "37"]);
+  // Its first pole, in the tag's own column, lights HAND: numbered from that column, as the tag is.
+  const handLamp = add("lamp", 30, 40, { label: "HAND", params: { colour: "Wh" } });
+  w([n24, "34"], [sel, "13"]);
+  wires.selectorFirstPole = w([sel, "14"], [handLamp, "+V"]);
+  w([handLamp, "-V"], [n0, "26"]);
   // With FEED on the sheet the router takes 4-27 off the 24V rail, straight up to PRESSURE OK's A1:
   // its label goes to the right of the coil, clear of the wire's number.
   updateElement(p, page.id, kp.id, { labelAt: [13, 0] });
@@ -356,6 +371,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Through the pressure switch: its own number either side.",
     "FEED's outgoing wire: numbered from the fuse, where it's",
     "fed, not from the contact's end further left (E34).",
+    "MODE's AUTO pole stands a column right of its tag: the",
+    "wire on to AUTO is numbered from the pole's column (E34,",
+    "E93). Does it read right against MODE's tag?",
   ]);
 
   // ---------------------------------------------------------------- 5. Plant and module views
