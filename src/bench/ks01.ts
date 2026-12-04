@@ -7,7 +7,7 @@
  *
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E81).
  *  2. No source, nothing live (E55).
- *  3. Field wires and colour (E43, E47, E65, E68).
+ *  3. Field wires and colour (E43, E47, E65, E68); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
@@ -216,7 +216,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A link below the boundary between two boundary terminals' field sides (E65).
   const fa = add("terminal", 20, BOUNDARY);
   const fb = add("terminal", 24, BOUNDARY);
-  w([f24, "16"], [fa, "1"]);
+  wires.loopOut = w([f24, "16"], [fa, "1"]);
   wires.boundaryLink = w([fa, "2"], [fb, "2"]);
   const lamp3 = add("lamp", 30, 38, { label: "LOOPED" });
   wires.loopBack = w([fb, "1"], [lamp3, "+V"]);
@@ -244,6 +244,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.analogueBack = w([te, "1"], [tlink, "1"]);
   w([ttv, "2"], [tf, "2"]);
   w([tf, "1"], [f0, "69"]);
+  // A ring (E79): a tee off the wire to a boundary terminal straight to RING's +V, and round through the
+  // terminal, a link below the boundary and the next terminal into +V too.
+  const ra = add("terminal", 140, BOUNDARY);
+  const rb = add("terminal", 136, BOUNDARY);
+  const ringLamp = add("lamp", 132, 40, { label: "RING" });
+  const tee = add("junction", 140, 24);
+  parts.ring = ringLamp;
+  wires.ringFeed = w([f24, "136"], [tee, "j"]);
+  wires.ringTee = w([tee, "j"], [ringLamp, "+V"]);
+  wires.ringOut = w([tee, "j"], [ra, "1"]);
+  wires.ringLink = w([ra, "2"], [rb, "2"]);
+  wires.ringBack = w([rb, "1"], [ringLamp, "+V"]);
+  w([ringLamp, "-V"], [f0, "128"]);
+  parts.looped = lamp3;
   note(92, 20, [
     "Dashed, unnumbered, uncoloured: the link between the",
     "two terminals' field sides (bottom), the flow switch's",
@@ -252,6 +266,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "The sensor's wire back takes no colour.",
     "A dashed wire can't be given a colour.",
     "Sheet 1's incoming legs are dashed too.",
+    "Simulate: LOOPED's current runs from the rail, through",
+    "the link and into +V; RING's both ways round into +V.",
   ]);
 
   // ---------------------------------------------------------------- 4. Numbers

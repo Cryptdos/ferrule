@@ -165,6 +165,30 @@ describe("KS-01 sheet 3: field wires and colour", () => {
   });
 });
 
+describe("KS-01 sheet 3: current through a field link (E78) and round a ring (E79)", () => {
+  const page = sheets.field;
+  const c = sim.compile(p);
+  const rest = sim.initialState(c);
+  const f = flowing(page, rest);
+  const rail = page.elements.find((e) => e.symbol === "rail" && page.segments.some((x) => x.id === wires.loopOut!.id && (x.from[0] === e.id || x.to[0] === e.id)))!;
+  const terminalOf = (s: Segment, side: "from" | "to") => page.elements.find((e) => e.id === s[side][0])!;
+  test("LOOPED: current from the rail into the terminal, along the link, and on into +V", () => {
+    expect(rest.lamps[parts.looped!.id]).toBe(true);
+    expect(away(wires.loopOut!, f(wires.loopOut!), rail)).toBe(1);
+    expect(away(wires.boundaryLink!, f(wires.boundaryLink!), terminalOf(wires.loopOut!, "to"))).toBe(1);
+    expect(away(wires.loopBack!, f(wires.loopBack!), parts.looped!)).toBe(-1);
+  });
+  test("RING: fed both ways round, every wire runs towards +V", () => {
+    expect(rest.lamps[parts.ring!.id]).toBe(true);
+    const tee = terminalOf(wires.ringTee!, "from");
+    expect(away(wires.ringFeed!, f(wires.ringFeed!), rail)).toBe(1);
+    expect(away(wires.ringTee!, f(wires.ringTee!), tee)).toBe(1);
+    expect(away(wires.ringOut!, f(wires.ringOut!), tee)).toBe(1);
+    expect(away(wires.ringLink!, f(wires.ringLink!), terminalOf(wires.ringOut!, "to"))).toBe(1);
+    expect(away(wires.ringBack!, f(wires.ringBack!), parts.ring!)).toBe(-1);
+  });
+});
+
 describe("KS-01 sheet 4: numbers", () => {
   test("the link below the boundary doesn't carry S24's number across: out is S24's, back onto S0V is S0V's (E66)", () => {
     expect(numberOf(wires.numOut!)).toBe(tagOf("S24"));

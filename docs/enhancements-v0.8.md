@@ -992,7 +992,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sh. 2 at rest: no dashes on the LT wires; lamp test held: dashes on all three. CP-02 sh. 11, lamp test held: dashes on the LT wires and returns, none on the +V wires.
 
-- [ ] **E78. Current is drawn through a field link between panel terminals.** *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
+- [x] **E78. Current is drawn through a field link between panel terminals.** *Built: PR 233.* *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
 
   **What's wrong.** KS-01 sh. 3: 24V out on 3-11, linked below the boundary to 3-13, and on to LOOPED's +V. LOOPED is lit, but no current is drawn on the wire from the rail, the link, or the wire on to +V; only on its return (your screenshots, 3 Dec 2026). Reproduced.
 
@@ -1002,7 +1002,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sh. 3 at rest: dashes from the 24V rail through 3-11, along the link, and up into LOOPED's +V.
 
-- [ ] **E79. Current is drawn the right way round a ring of wires.** *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's done ruled 3 Dec 2026, as tried. Follows E28, E53.*
+- [x] **E79. Current is drawn the right way round a ring of wires.** *Built: PR 233.* *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's done ruled 3 Dec 2026, as tried. Follows E28, E53.*
 
   **What's wrong.** KS-01 sh. 3, with a tee off the wire to 3-11 straight to LOOPED's +V: the lamp is fed two ways, round a ring. Current is drawn running out of +V into the 3-13 wire, against the flow (your recording, 3 Dec 2026). Reproduced. It isn't E66's: with the link made a panel wire, so the whole ring is one wire, it's drawn the same way.
 
