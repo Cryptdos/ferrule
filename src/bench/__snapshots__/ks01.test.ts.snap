@@ -2,7 +2,7 @@
 
 exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchmark doc lists them 1`] = `
 [
-  "error: Sheet 2: Spare 24V S24 is joined to Spare 24V S0V",
+  "error: Sheet 4: Spare 24V S24 is joined to Spare 24V S0V",
   "warning: Sheet 1: coil K# has no contacts",
   "warning: Sheet 3: coil K# has no contacts",
   "warning: Sheet 3: a link end isn't linked to another (struck through until it is)",

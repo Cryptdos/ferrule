@@ -213,6 +213,15 @@ describe("KS-01 sheet 3: current through a field link (E78) and round a ring (E7
   });
 });
 
+describe("KS-01 sheet 4: a join of supplies through a field link names the link's sheet (E73)", () => {
+  test("Sheet 4: Spare 24V S24 is joined to Spare 24V S0V, Show picking the link", () => {
+    const f = checkProject(p).find((x) => /S24 is joined to Spare 24V S0V/.test(x.message))!;
+    expect(f.message).toMatch(/^Sheet 4: /);
+    expect(f.pageId).toBe(sheets.numbers.id);
+    expect(f.ids).toEqual([wires.numLink!.id]);
+  });
+});
+
 describe("KS-01 sheet 4: numbers", () => {
   test("the link below the boundary doesn't carry S24's number across: out is S24's, back onto S0V is S0V's (E66)", () => {
     expect(numberOf(wires.numOut!)).toBe(tagOf("S24"));

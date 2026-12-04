@@ -917,7 +917,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   *Ruled 3 Dec 2026, after testing 0.8.33:* it isn't flawless. With the app in Helium, export still went to Edge and failed (*msedge.exe … couldn't make the PDF: it stopped with code 0 without writing a file*). *Your ruling:* revert E69's code whole, back to 0.8.20's export: `FERRULE_BROWSER` if set, else Edge, then Chrome, the first found. The loop and the page's family go too, not only the default-browser read. A browser that won't print is outside Ferrule's remit, and isn't worked round in its code. `FERRULE_BROWSER` names Helium where Edge won't print. Built in PR 229, on its own, at your word.
 
-- [ ] **E73. Supplies joined through a field link: Check names the sheet the link is on.** *Fix. CK-53. From point 139. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
+- [x] **E73. Supplies joined through a field link: Check names the sheet the link is on.** *Built: PR 235.* *Fix. CK-53. From point 139. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
 
   **What's wrong.** KS-01: the link on sheet 4 joins S24 to S0V, and Check says *Sheet 2: Spare 24V S24 is joined to Spare 24V S0V*. Sheet 2 is only the first sheet with a wire on either supply. Its lamp is wired correctly, and one wire on S24 or S0V there is enough to take the finding there, with the lamp's own wire unconnected. Remove both and it says sheet 4. *Show* goes to the wrong sheet as well.
 

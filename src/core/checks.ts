@@ -9,7 +9,7 @@ import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
-import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project } from "./model";
+import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
@@ -581,12 +581,14 @@ export function portChecks(project: Project): Finding[] {
  */
 export function supplyJoinChecks(project: Project): Finding[] {
   return supplyJoins(project).map((j) => {
-    const page = project.pages.find((pg) => !pg.ga && pg.segments.some((s) => j.conductors.includes(s.conductor)));
+    // The wires that make the join: on two supplies' conductors at once, or a field link between them (v0.8 E73).
+    const on = (s: Segment) => (j.wires ? j.wires.includes(s.id) : j.conductors.includes(s.conductor));
+    const page = project.pages.find((pg) => !pg.ga && pg.segments.some(on));
     return {
       level: j.level ?? ("error" as const),
       message: `${page ? `Sheet ${page.number}: ` : ""}${j.message}`,
       ...(page ? { pageId: page.id } : {}),
-      ids: page ? page.segments.filter((s) => j.conductors.includes(s.conductor)).map((s) => s.id) : [],
+      ids: page ? page.segments.filter(on).map((s) => s.id) : [],
     };
   });
 }
