@@ -968,7 +968,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A relay with a normally open, a normally closed and a changeover: 11/14, 21/22, 31/32/34. The same on a contactor: 13/14, 21/22, and its changeover as now. A timer: 15/18, 25/26, 35/36/38, and an instantaneous one 41/44. CP-02's alarm relays against a 4-pole changeover base's markings, and the wire list saying the same marks (E83).
 
-- [ ] **E76. A part's wires go with a terminal it no longer has.** *Fix. DR-65, PT. From point 142. Build 0.8.33. Raised 3 Dec 2026, decisive; ruled 3 Dec 2026: the wires go.*
+- [x] **E76. A part's wires go with a terminal it no longer has.** *Built: PR 236.* *Fix. DR-65, PT. From point 142. Build 0.8.33. Raised 3 Dec 2026, decisive; ruled 3 Dec 2026: the wires go.*
 
   **What's wrong.** KS-01 sh. 1: SECONDARY, a two-pole breaker, set to one pole. Its terminals 3 and 4 go, but the wires on them stay, ending in mid-air (your screenshot, 3 Dec 2026). Reproduced: the two wires stay on terminals *3* and *4*, which the breaker no longer has. Check says nothing, Simulate ignores them, and the file saves and reopens with them.
 

@@ -18,7 +18,8 @@ import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from ".
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
 import { colourCode, lampColour } from "./wirecolours";
-import { fieldEnd } from "./wires";
+import { fieldEnd, wiresOffPart } from "./wires";
+import { refreshConductors } from "./conductors";
 
 export class ProjectFormatError extends Error {}
 
@@ -191,6 +192,16 @@ export function parseProject(input: unknown): Project {
   }
   if (input.useDeviceLibrary === false) project.useDeviceLibrary = false;
   project.conductors = parseConductors(input.conductors);
+  // A wire on a terminal its part no longer has (v0.8 E76), from a file saved before such wires went with
+  // the change: dropped as it's read, and the conductors worked out again (numbers kept).
+  let dropped = false;
+  for (const pg of project.pages) {
+    const gone = new Set(pg.elements.flatMap((el) => wiresOffPart(pg, el).map((x) => x.id)));
+    if (!gone.size) continue;
+    pg.segments = pg.segments.filter((x) => !gone.has(x.id));
+    dropped = true;
+  }
+  if (dropped) refreshConductors(project);
   return project;
 }
 

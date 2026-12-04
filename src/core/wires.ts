@@ -6,7 +6,7 @@
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Vec } from "./geometry";
 import type { Element, Page, Project, Segment, TerminalRef } from "./model";
-import { isBar, terminalDir, terminalPoint } from "./symbols";
+import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { textWidth } from "./textwidth";
 import { colourText } from "./wirecolours";
 import { wireSize } from "./conductors";
@@ -723,4 +723,15 @@ export function fannedTextAt(at: Vec, f: Fanned | undefined): Vec {
     if (at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1) return [at[0] + m.d[0], at[1] + m.d[1]];
   }
   return at;
+}
+
+/**
+ * The wires on a part's terminals it no longer has (v0.8 E76): after a change
+ * that takes a terminal off (poles, a contact's kind, a lamp's test terminal),
+ * or in a file saved before they were taken with it. A plant or module view's
+ * terminals are its ticked ones, read from its params.
+ */
+export function wiresOffPart(page: Page, el: Element): Segment[] {
+  if (getSymbol(el.symbol) === undefined) return [];
+  return page.segments.filter((s) => [s.from, s.to].some((r) => r[0] === el.id && !terminalPoint(el, r[1])));
 }
