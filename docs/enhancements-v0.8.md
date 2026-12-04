@@ -928,7 +928,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: *Sheet 4: Spare 24V S24 is joined to Spare 24V S0V*, *Show* on the link. A join by an ordinary wire, as before.
 
-- [ ] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026, without a stop.*
+- [x] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Built: PR 251.* *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026, without a stop.*
 
   **Held back from the third fix build, reworked in the fourth** (ruled 4 Dec 2026). Built in PR 238, which its gate held back: on CP-02 sh. 11 two rerouted wires ran through lamps' tags and 11-11 along the top of the terminal block, and on KS-01 sh. 1 two loops swung wide across the 0V rail (side by side in `v0.8.x3 E74\`). The rework, on PR 238 brought up to date: its repairs keep clear of every part's text, the wire's own parts' included; a repair that crosses a rail, adds crossings or runs much longer than the route it replaces is thrown out and the old route kept; and the gate is read sheet by sheet, so no sheet's count goes up. It merges into the fourth fix build so it's tested there.
 
