@@ -1191,7 +1191,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: the selector's wire number against its tag. Judge whether it reads right.
 
-- [ ] **E94. A module view shows a number of channels, in sequence after those already drawn; nothing else.** *Fix. DR-65, DR-75, DE-72. Raised and ruled 4 Dec 2026. Changes E24, E51, E60 and E85 for modules; goes with E88.*
+- [x] **E94. A module view shows a number of channels, in sequence after those already drawn; nothing else.** *Built: PR 248.* *Fix. DR-65, DR-75, DE-72. Raised and ruled 4 Dec 2026. Changes E24, E51, E60 and E85 for modules; goes with E88.*
 
   **What's wrong.** A module's views take any channels ticked one by one (E60), so a view can leave a channel out of the middle, and its title, a run from first to last (*IO3–8*), then says a channel is there that isn't. *Your ruling:* that freedom only makes trouble; there's no reason to leave out a channel in sequence. A module is split for one reason: a 16-way module fits a sheet, but its plant doesn't, so a view carries, say, six or eight channels and their plant, and the next view the next ones.
 
