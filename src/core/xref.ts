@@ -10,7 +10,7 @@
 import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry";
 import type { Element, Page, Project } from "./model";
 import { collisionSuffix } from "./numbering";
-import { contactKind, isolatorAux, isTimerCoil, type Prim } from "./symbols";
+import { coilType, contactKind, contactMarkMap, isolatorAux, isTimerCoil, type CoilType, type Prim } from "./symbols";
 
 export const MASTER_SYMBOLS = new Set(["coil"]);
 const SLAVE_SYMBOLS = new Set(["contact"]);
@@ -116,25 +116,33 @@ export function isTimed(project: Project, el: Element): boolean {
   return !!m && isTimerCoil(m);
 }
 
-/** Printed terminal marks of a contact, e.g. "23-24"; a timed one "17-18". Draft numbers them; a device doesn't change them (v0.5 A70). */
-export function contactMarks(el: Element, timed = false): string {
-  const pole = typeof el.params.pole === "number" && el.params.pole > 0 ? String(el.params.pole) : "";
-  const pair = (a: string, b: string) => (pole ? `${pole}${a[1]}-${pole}${b[1]}` : `${a}-${b}`);
-  switch (el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol) {
-    case "contact-no":
-      return timed ? pair("17", "18") : pair("13", "14");
-    case "contact-nc":
-      return timed ? pair("15", "16") : pair("21", "22");
-    case "contact-co":
-      if (timed) return pole ? `${pole}5-${pole}6/${pole}8` : "15-16/18";
-      return pole ? `${pole}1-${pole}2/${pole}4` : "11-12/14";
-    case "isolator": {
-      const n = typeof el.params.poles === "number" ? el.params.poles : 3;
-      return `1-${2 * n}`;
-    }
-    default:
-      return "";
+/**
+ * Printed terminal marks of a contact, e.g. "21-24"; a timed one "15-18". Draft numbers its pole; its
+ * coil's type numbers the rest (v0.8 E75, `contactMarkMap`); a device doesn't change them (v0.5 A70).
+ */
+export function contactMarks(el: Element, coil?: CoilType, timed = false): string {
+  if (el.symbol === "isolator") {
+    const n = typeof el.params.poles === "number" ? el.params.poles : 3;
+    return `1-${2 * n}`;
   }
+  if (el.symbol !== "contact") return "";
+  const m = contactMarkMap(el, coil, timed);
+  if (contactKind(el) === "co") return `${m["11"]}-${m["12"]}/${m["14"]}`;
+  const [a, b] = Object.values(m);
+  return `${a}-${b}`;
+}
+
+/** A contact's marks as its coil has them in the project (v0.8 E75). */
+export function contactMarksIn(project: Project, el: Element): string {
+  const m = masterOf(project, el)?.el;
+  return contactMarks(el, m?.symbol === "coil" ? coilType(m) : undefined, isTimed(project, el));
+}
+
+/** The mark printed beside one of a contact's terminals, as its coil has it (v0.8 E83); undefined for anything else. */
+export function contactMarkAt(project: Project, el: Element, terminal: string): string | undefined {
+  if (el.symbol !== "contact") return undefined;
+  const m = masterOf(project, el)?.el;
+  return contactMarkMap(el, m?.symbol === "coil" ? coilType(m) : undefined, isTimed(project, el))[terminal];
 }
 
 /** Rows of a coil's contact table: type, marks, where. A contactor's auxiliary contacts get a row each. */
@@ -148,7 +156,7 @@ export function contactRows(project: Project, el: Element): { row: [string, stri
   return slavesOf(project, el).flatMap((s) => {
     const where = address(s.page, s.el.pos, here);
     const rows: { row: [string, string, string]; id: string }[] = [
-      { row: [contactType(s.el), contactMarks(s.el, isTimed(project, s.el)), where], id: s.el.id },
+      { row: [contactType(s.el), contactMarksIn(project, s.el), where], id: s.el.id },
     ];
     if (s.el.symbol === "isolator") {
       for (const a of isolatorAux(s.el)) rows.push({ row: [a.nc ? "NC" : "NO", `${a.a}-${a.b}`, where], id: s.el.id });

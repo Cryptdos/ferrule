@@ -16,6 +16,8 @@ import { localGeometry, textBounds } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
+import { contactTable } from "../core/xref";
+import { testSheets } from "../core/testsheets";
 import { isFieldWire } from "../core/wires";
 import { buildKs01 } from "./ks01";
 
@@ -35,8 +37,8 @@ function flowing(page: Page, state: sim.SimState) {
 const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined ? undefined : s.from[0] === a.id ? v : -v);
 
 describe("KS-01 fixture", () => {
-  test("seven sheets, each with its What to check note", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet"]);
+  test("eight sheets, each with its What to check note", () => {
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts"]);
     for (const pg of p.pages) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -55,7 +57,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(7);
+    expect(back.pages.length).toBe(8);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -300,5 +302,20 @@ describe("KS-01 sheet 7: text on the sheet", () => {
       return r.pos[0] + (b ? b.x + b.w : 0);
     });
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.1);
+  });
+});
+
+describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83)", () => {
+  test("relay 11/14, 21/22, 31/32/34; contactor 13/14, 21/22, 31/32/34; timer 15/18, 25/26, 35/36/38", () => {
+    expect(contactTable(p, parts.relay!).map((r) => r[1])).toEqual(["11-14", "21-22", "31-32/34"]);
+    expect(contactTable(p, parts.contactor!).map((r) => r[1])).toEqual(["13-14", "21-22", "31-32/34"]);
+    expect(contactTable(p, parts.timer!).map((r) => r[1])).toEqual(["15-18", "25-26", "35-36/38"]);
+  });
+  test("the wire check names each contact's end by the mark it prints", () => {
+    const rows = testSheets(p).find((x) => x.key === "wires")!.rows;
+    const tag = elementTexts(parts.relayCo!, p).tag;
+    const ends = rows.flatMap((r) => [r[2]!, r[3]!]).filter((x) => x.startsWith(`${tag}:`));
+    // The coil's A1 and A2 share its tag; its contacts' ends read as printed, never 13 or 12.
+    expect(new Set(ends)).toEqual(new Set(["A1", "A2", "11", "14", "21", "22", "31", "32", "34"].map((m) => `${tag}:${m}`)));
   });
 });
