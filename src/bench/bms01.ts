@@ -44,6 +44,7 @@ import {
   setBoundary,
   updateProjectInfo,
   updateRevision,
+  setWireKind,
 } from "../core/ops";
 import { pointRef } from "../core/points";
 import { newDeviceFor } from "../core/devicerows";
@@ -329,8 +330,9 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   addSection(p, page.id, "INCOMING SUPPLY AND 24 V DC", [2, 2, 146, 84]);
   const inc = add("supply", 14, 8, { label: "230V 1PH+N 50Hz SUPPLY", params: { supply: mains.id } });
   const qMain = add("isolator", 14, 18, { label: "32A MAIN ISOLATOR", params: { poles: 2, aux: 0, operator: "door" } });
-  w([inc, "L"], [qMain, "1"]);
-  w([inc, "N"], [qMain, "3"]);
+  const legs = [w([inc, "L"], [qMain, "1"]), w([inc, "N"], [qMain, "3"])];
+  // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
+  setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
   const bL = bus(D.L, 10, 28, 60);
   const bN = bus(D.N, 10, 31, 60);
   w([qMain, "2"], tap(bL, 14));

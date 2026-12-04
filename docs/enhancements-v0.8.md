@@ -1043,7 +1043,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** DB-01 way 1: L1, L2 and L3 run through the breaker, the meter and the terminals, N back. DB-01's other ways and the other examples in Simulate: as before.
 
-- [ ] **E82. An Incoming supply's legs are field wires only when set by hand: E68's legs reverted.** *Tweak. DR-30, DR-31, NU-7, PT-21. From point 148. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: (c), reverted. Follows E68.*
+- [x] **E82. An Incoming supply's legs are field wires only when set by hand: E68's legs reverted.** *Built: PR 237.* *Tweak. DR-30, DR-31, NU-7, PT-21. From point 148. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: (c), reverted. Follows E68.*
 
   **What's seen.** An Incoming supply's Line and Neutral land on one transformer's P1 and P2, and two wires loop on from there to a second transformer's P1 and P2. The legs from the arrows are dashed, as E68 made them; the loops are solid, numbered and coloured (your screenshot, 3 Dec 2026). *Your remark:* they're out of the incoming supply and aren't marked as field cables. If it isn't a simple fix, the incoming legs go back to being ordinary wires, *Kind* set by hand, for consistency and reliability.
 

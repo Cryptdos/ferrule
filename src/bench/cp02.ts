@@ -62,6 +62,7 @@ import {
   updateProjectInfo,
   updateRevision,
   wire,
+  setWireKind,
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -531,8 +532,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const inc = add("supply", 12, 42, { params: { supply: mains.id } });
   setFlip(p, page.id, [inc.id], true);
   text(4, 48, "230V 1PH+N 50Hz SUPPLY\n(BY OTHERS), IN AT THE TOP");
-  w([inc, "L"], [qInc, "2"]);
-  w([inc, "N"], [qInc, "4"]);
+  const legs = [w([inc, "L"], [qInc, "2"]), w([inc, "N"], [qInc, "4"])];
+  // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
+  setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
   w([qInc, "1"], tap(bL, 12));
   w([qInc, "3"], tap(bN, 15));
   // The control transformer, a breaker on each side, and the panel live lamp.

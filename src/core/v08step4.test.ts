@@ -20,41 +20,35 @@ function incoming(colours = true) {
 }
 
 describe("v0.8 E29: wires take their colours from an Incoming supply", () => {
-  // The legs on its arrows are field wires (v0.8 E68): uncoloured, the arrow's colour carried through them (E43).
-  test("legs drawn from its arrows are field legs, uncoloured; the panel wires beyond take its conductors' colours", () => {
+  // The legs on its arrows are ordinary panel wires again (v0.8 E82, E68 reverted), as at 0.8.20.
+  test("legs drawn from its arrows take its conductors' colours, and pass them on", () => {
     const { p, pg, sup, lamp } = incoming();
     const fuse = addElement(p, pg, "fuse", [20, 25]);
-    const ret = addElement(p, pg, "terminal", [30, 25]);
     connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
     connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
-    connect(p, pg, [lamp.id, "-V"], [ret.id, "1"]);
-    connect(p, pg, [ret.id, "2"], [sup.id, "N"]);
-    const seg = (a: string, b: string) => p.pages[0]!.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!;
-    expect(isFieldWire(p.pages[0]!, seg(sup.id, fuse.id))).toBe(true);
-    expect(seg(sup.id, fuse.id).colour).toBeUndefined();
+    connect(p, pg, [lamp.id, "-V"], [sup.id, "N"]);
+    const colourOf = (a: string, b: string) => p.pages[0]!.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!.colour;
+    expect(colourOf(sup.id, fuse.id)).toBe("Bn");
     // On through the fuse, as DR-27 has it.
-    expect(seg(fuse.id, lamp.id).colour).toBe("Bn");
-    expect(seg(ret.id, sup.id).colour).toBeUndefined();
-    expect(seg(lamp.id, ret.id).colour).toBe("Bu");
+    expect(colourOf(fuse.id, lamp.id)).toBe("Bn");
+    expect(colourOf(lamp.id, sup.id)).toBe("Bu");
   });
 
-  test("given its colour afterwards, the supply's conductor colours the panel wires beyond its legs", () => {
+  test("given its colour afterwards, the supply's conductor colours the legs on its arrow", () => {
     const { p, pg, s, sup, lamp } = incoming(false);
-    const fuse = addElement(p, pg, "fuse", [20, 25]);
-    connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
-    connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
-    const [leg, beyond] = p.pages[0]!.segments;
-    expect(beyond!.colour).toBeUndefined();
+    connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
+    const leg = p.pages[0]!.segments[0]!;
+    expect(leg.colour).toBeUndefined();
     const d = p.distributions.find((x) => x.supply === s.id && x.role === "line")!;
     updateDistribution(p, d.id, { colour: "Bn" });
-    expect(leg!.colour).toBeUndefined();
-    expect(beyond!.colour).toBe("Bn");
+    expect(leg.colour).toBe("Bn");
   });
 
-  test("a leg on the arrow set to Panel wiring is a panel wire again, coloured from its arrow", () => {
+  test("a leg set to Field by hand loses its colour; set back to Panel wiring, it's coloured from its arrow again", () => {
     const { p, pg, sup, lamp } = incoming();
     connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
     const leg = p.pages[0]!.segments[0]!;
+    setWireKind(p, pg, [leg.id], { field: true });
     expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
     expect(leg.colour).toBeUndefined();
     setWireKind(p, pg, [leg.id], { field: false });
