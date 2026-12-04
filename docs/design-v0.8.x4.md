@@ -196,7 +196,7 @@ Judgement calls made while building, each with its step and PR.
   - Every moved sheet is saved side by side and close up, with the counts, in `v0.8.x4 E74\`.
 - **DR-21** rewritten.
 
-**Step 6, PR {N} (E91).**
+**Step 6, PR 252 (E91).**
 - **Snap guides** in Layout and Annotate. The dragged selection's outline (its edges and centre lines) snaps to the nearest of another item's edges and centre lines within about 8 pixels on screen, so the reach is the same at any zoom. A thin magenta guide is drawn along each line that matches, from one item to the other. Layout moves by the half millimetre as before, Annotate by whole units; in Annotate a centre line on a half unit matches to the grid's nearest. Draft keeps its grid. Through a detail frame, no snapping (the frame's items move on their own sheet).
 - **Align with a plate:** two or more picked on a GA with a label plate clicked last move as one block, lined up with the plate by their outline, for any of the six aligns. Picked with a box (no click order), or with something else last, it's as before. Statements: WN-27 rewritten, WN-31 new.
 - **Nothing printed moves:** the prints of all five fixtures are as at step 5.
