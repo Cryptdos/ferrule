@@ -1,6 +1,7 @@
 /**
  * v0.8.x step 4: colour through field wires. A panel wire's colour is carried
- * through a field wire (E43); a field wire can't be given a colour (E47).
+ * through a field wire (E43); a field wire can't be given a colour (E47; turned
+ * round by v0.8.x4's E90: its colour set by hand).
  */
 import { describe, expect, test } from "bun:test";
 import { newProject, type Segment } from "./model";
@@ -67,15 +68,17 @@ describe("v0.8 E43: a panel wire's colour is carried through a field wire", () =
   });
 });
 
-describe("v0.8 E47: a field wire can't be given a colour", () => {
-  test("setting one is refused; clearing is allowed", () => {
-    const { p, pg, fieldOut } = loop();
-    expect(() => setWireColour(p, pg, [fieldOut.id], "Gy")).toThrow(/field wire takes no colour/);
+describe("v0.8 E47, as E90 turns it round: a field wire's colour is set by hand or none", () => {
+  test("set by hand, kept and passed to nothing; cleared by hand, none", () => {
+    const { p, pg, fieldOut, back } = loop();
+    setWireColour(p, pg, [fieldOut.id], "Gy");
+    expect(fieldOut.colour).toBe("Gy");
+    expect(back.colour).toBe("Rd");
+    setWireColour(p, pg, [fieldOut.id], "");
     expect(fieldOut.colour).toBeUndefined();
-    expect(() => setWireColour(p, pg, [fieldOut.id], "")).not.toThrow();
   });
 
-  test("set to Field wire by hand, a wire loses its colour", () => {
+  test("set to Field wire by hand, a wire loses an *Auto* colour", () => {
     const { p, pg, back } = loop();
     expect(back.colour).toBe("Rd");
     setWireKind(p, pg, [back.id], { field: true });

@@ -349,7 +349,8 @@ export function wireMarkers(project: Project): MarkerRow[] {
       const real = (e: (typeof ends)[number]) => e.el!.symbol !== "junction" && e.el!.symbol !== "link";
       // Which end of a field core is in the field: a device out there, not the terminal.
       const fieldEnd = field ? (ends.find((e) => real(e) && e.el!.zone === "external" && e.el!.symbol !== "terminal") ?? ends.find((e) => real(e) && e.el!.symbol !== "terminal")) : undefined;
-      const colour = colourText(seg.colour);
+      // A field core's colour only where it's set by hand (v0.8 E90).
+      const colour = field && !seg.colourSet ? "" : colourText(seg.colour);
       const size = cond ? wireSize(project, cond).size : "";
       for (const e of ends) {
         if (!real(e)) continue;

@@ -18,7 +18,7 @@ import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
 import { contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
-import { isFieldWire } from "../core/wires";
+import { isFieldWire, legLabels } from "../core/wires";
 import { buildKs01 } from "./ks01";
 
 await AvoidLib.load();
@@ -185,10 +185,19 @@ describe("KS-01 sheet 3: field wires and colour", () => {
     expect(wires.loopBack!.colour).toBe("Rd");
     expect(wires.analogueBack!.colour).toBeUndefined();
   });
-  test("a field wire can't be given a colour (E47)", () => {
+  test("a field wire takes a colour set by hand and prints it; by itself it has none (E90)", () => {
+    const pg = sheets.field;
+    const labels = legLabels(p, pg);
+    expect(isFieldWire(pg, wires.rs485A!)).toBe(true);
+    expect(labels.get(wires.rs485A!.id)?.colour).toBe("Bu/Wh");
+    expect(labels.get(wires.rs485B!.id)?.colour).toBe("Wh/Bu");
+    expect(labels.get(wires.rs485A!.id)?.number).toBeUndefined();
+    expect(wires.boundaryLink!.colour).toBeUndefined();
+    // Set back to none by hand: none.
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
-    const pg = copy.pages[2]!;
-    expect(() => setWireColour(copy, pg.id, [wires.boundaryLink!.id], "Bn")).toThrow(/field wire takes no colour/);
+    const cpg = copy.pages[2]!;
+    setWireColour(copy, cpg.id, [wires.rs485A!.id], "");
+    expect(legLabels(copy, cpg).get(wires.rs485A!.id)?.colour).toBeUndefined();
   });
 });
 
