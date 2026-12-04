@@ -953,7 +953,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sh. 3: 3-24 turns just above A1. CP-01 sh. 10: no return along the top rail. Every moved sheet on the examples, side by side with 0.8.33.
 
-- [ ] **E75. Contacts are numbered as the relays, contactors and timers in the field are.** *Fix. DR-34, PT-1. From point 141. Build 0.8.33. Ruled 3 Dec 2026.*
+- [x] **E75. Contacts are numbered as the relays, contactors and timers in the field are.** *Built: PR 239.* *Fix. DR-34, PT-1. From point 141. Build 0.8.33. Ruled 3 Dec 2026.*
 
   **What's wrong.** A normally open contact on a relay prints 13/14 (33/34 on pole 3), a normally closed one 21/22. That's the numbering of dedicated contacts, as on a contactor or an auxiliary block. The relays fitted in panels, on DIN-rail bases, in fan coils and the like, are almost always changeover, and their base has no 13 or 33. A changeover pole is n1 common, n2 normally closed, n4 normally open (a 4-pole plug-in relay's base, for one, is 11/12/14 to 41/42/44). Drawn with a normally open contact, a changeover relay's sheet names screws that aren't there. Ferrule's changeover contact already numbers n1/n2/n4. Only the normally open and normally closed contacts disagree with the part.
 
@@ -1059,7 +1059,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A new Incoming supply's legs: solid, numbered, coloured from the arrow. *Kind* to *Field*: dashed, unnumbered, uncoloured. The examples' legs: dashed as before. Your transformer loops: solid, as now.
 
-- [ ] **E83. The wire list names a contact's terminal by its printed mark.** *Fix. SC (wire list), DR-34. From point 149. Build 0.8.33. Found in the sweep, 3 Dec 2026, decisive. Goes with E75.*
+- [x] **E83. The wire list names a contact's terminal by its printed mark.** *Built: PR 239.* *Fix. SC (wire list), DR-34. From point 149. Build 0.8.33. Found in the sweep, 3 Dec 2026, decisive. Goes with E75.*
 
   **What's wrong.** The wire list names a contact's end by its terminal's name, which is pole 1's: CP-02's K2-37 is drawn 23/24, but the wire list says *K2-37:13* and *K2-37:14*. A timed contact drawn 17/18 is listed as 13/14 the same way. 108 contact ends on CP-02 are listed with numbers the sheet doesn't show. Found reading E75 against the code; there since poles were numbered.
 

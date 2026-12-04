@@ -8,7 +8,7 @@ import { rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts } from "./tags";
-import { address } from "./xref";
+import { address, contactMarkAt } from "./xref";
 import { gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
@@ -88,7 +88,8 @@ export function endName(project: Project, el: Element | undefined, term: string)
   // A plant's terminal by what it's called (v0.7 E4): its id, told apart where it's repeated.
   const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
   if (item) return `${tag || el.symbol}:${terminalLabel(item, term)}`;
-  return `${tag || el.symbol}:${printedPin(term)}`;
+  // A contact's terminal by the mark printed beside it (v0.8 E83): K2-37:23, not its terminal's name.
+  return `${tag || el.symbol}:${contactMarkAt(project, el, term) ?? printedPin(term)}`;
 }
 
 function wireNumber(project: Project, seg: Segment): string {
@@ -534,7 +535,7 @@ function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page
     } else if (e.symbol === "earth") out.push({ name: "Earth" });
     else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
     else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });
-    else out.push({ name: `${displayTag(e, project) || e.symbol}:${t}` });
+    else out.push({ name: `${displayTag(e, project) || e.symbol}:${contactMarkAt(project, e, t) ?? t}` });
   }
   return out;
 }

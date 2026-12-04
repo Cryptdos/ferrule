@@ -12,6 +12,7 @@
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
  *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
+ *  8. Contacts, numbered by their coil's type (E75, E83).
  *
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
@@ -45,7 +46,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts", Page>;
   /** Parts by a short name, for tests. */
   parts: Record<string, Element>;
   /** Wires by a short name, for tests. */
@@ -450,6 +451,42 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Wire sizes: supplies, then Signals and External voltages.",
   ]);
 
+  // ---------------------------------------------------------------- 8. Contacts
+  // A relay, a contactor and a timer, each with a normally open, a normally closed and a changeover
+  // contact (E75): numbered as the devices in the field are. Open and closed in a chain to one lamp;
+  // the changeover's two sides each from the rail, its common to another.
+  const contacts = sheet("Contacts");
+  const k24 = rail(V24!.id, 4, 10, 140);
+  const k0 = rail(V0!.id, 4, 70, 140);
+  for (const [i, type] of (["relay", "contactor", "timer"] as const).entries()) {
+    const x = 14 + 46 * i;
+    const coil = add("coil", x, 40, { label: type === "relay" ? "RELAY" : type === "contactor" ? "CONTACTOR" : "TIMER", params: type === "relay" ? {} : type === "timer" ? { type, time: "5s" } : { type } });
+    parts[type] = coil;
+    w([k24, String(x - 4)], [coil, "A1"]);
+    w([coil, "A2"], [k0, String(x - 4)]);
+    const no = add("contact", x + 16, 22, { params: { contact: "no" } });
+    const nc = add("contact", x + 16, 46, { params: { contact: "nc" } });
+    const co = add("contact", x + 28, 30, { params: { contact: "co" } });
+    const made = add("lamp", x + 16, 56, { label: "CHAIN" });
+    const other = add("lamp", x + 28, 56, { label: "EITHER" });
+    for (const c of [no, nc, co]) linkContact(p, c.id, coil.id);
+    parts[`${type}No`] = no;
+    parts[`${type}Nc`] = nc;
+    parts[`${type}Co`] = co;
+    w([k24, String(x + 12)], [no, "13"]);
+    w([no, "14"], [nc, "21"]);
+    w([nc, "22"], [made, "+V"]);
+    w([k24, String(x + 22)], [co, "12"]);
+    w([k24, String(x + 24)], [co, "14"]);
+    w([co, "11"], [other, "+V"]);
+    w([made, "-V"], [k0, String(x + 12)]);
+    w([other, "-V"], [k0, String(x + 24)]);
+  }
+  note(6, 76, [
+    "Relay: 11/14, 21/22, 31/32/34. Contactor: 13/14, 21/22, 31/32/34. Timer: 15/18, 25/26, 35/36/38.",
+    "The wire check and terminal plans name each contact's end by the mark it prints.",
+  ]);
+
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
@@ -457,7 +494,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts },
     parts,
     wires,
     plant,

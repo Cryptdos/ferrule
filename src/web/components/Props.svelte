@@ -42,7 +42,7 @@
   } from "../../core/ops";
   import { channelShown, controllerName, elsewhereByView, moduleTitle, ownPins, tickChannel } from "../../core/modules";
   import { readImage } from "../images";
-  import { address, contactMarks, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
+  import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour } from "../colourask";
@@ -172,7 +172,7 @@
       {/if}
       {#each slaves as s (s.el.id)}
         <button class="link-btn" onclick={() => editor.goTo(s.el.id)}>
-          {contactType(s.el)} {contactMarks(s.el, false)} at {address(s.page, s.el.pos)} →
+          {contactType(s.el)} {contactMarksIn(editor.project, s.el)} at {address(s.page, s.el.pos)} →
         </button>
       {/each}
     {/if}
