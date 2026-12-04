@@ -1114,7 +1114,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's Check: the info line for sh. 5's empty DI view; *Show* goes to it.
 
-- [ ] **E87. A cable screen's cable text is a block of its own, dragged by itself, as a rating is.** *Tweak. PT-20. From point 155. Build 0.8.33. Raised 3 Dec 2026, decisive. Turns round E67's second half.*
+- [x] **E87. A cable screen's cable text is a block of its own, dragged by itself, as a rating is.** *Built: PR 242.* *Tweak. PT-20. From point 155. Build 0.8.33. Raised 3 Dec 2026, decisive. Turns round E67's second half.*
 
   **What's wrong.** E67 put a screen's cable text into its label block, so it drags with the label. *Your remark, testing it:* it was better apart, as a transformer's label and its rating are (E40).
 

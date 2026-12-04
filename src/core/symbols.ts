@@ -1955,10 +1955,11 @@ const SYMBOLS: SymbolDef[] = [
         { name: "E", at: [x1, 0], dir: "right" },
         { name: "E2", at: [x0, 0], dir: "left" },
       ];
-      // Its label at 1.8 mm (v0.8 E41), the cable under it, in its label block: dragged with it (v0.8 E67).
+      // Its label at 1.8 mm (v0.8 E41). The cable under it is a block of its own, as a rating is,
+      // dragged by itself (v0.8 E87, turning round E67's second half).
       if (el.label) prims.push(text(x0 - 0.5, 0.45, "{label}", DETAIL, "end", "label"));
       const cable = str(el, "cable", "");
-      if (cable) prims.push({ ...text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"), block: true } as Prim);
+      if (cable) prims.push({ ...text(x0 - 0.5, el.label ? 0.45 + DETAIL * LINE : 0.45, cable, DETAIL, "end", "note"), rating: true } as Prim);
       // No body: the wires pass through the screen.
       return { prims, terminals, body: { x: cx, y: 0, w: 0, h: 0 } };
     },

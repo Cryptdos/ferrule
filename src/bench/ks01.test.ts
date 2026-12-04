@@ -288,9 +288,11 @@ describe("KS-01 sheet 6 and the whole project: Check", () => {
 });
 
 describe("KS-01 sheet 7: text on the sheet", () => {
-  test("ratings dragged apart from their labels (E40); the screen dashed, its cable in its label block (E67); the table dragged (E46)", () => {
+  test("ratings dragged apart from their labels (E40); the screen dashed (E67), its cable dragged by itself (E87); the table dragged (E46)", () => {
     expect(parts.fuse!.ratingAt).toEqual([0, 3]);
     expect(parts.screen!.params.dashed).toBe(true);
+    expect(parts.screen!.ratingAt).toEqual([0, 2]);
+    expect(parts.screen!.labelAt ?? null).toBeNull();
     expect(parts.tableCoil!.params.xrefDx).toBe(4);
   });
   test("the Wire sizes table: rows of its own after the supplies' (E38)", () => {

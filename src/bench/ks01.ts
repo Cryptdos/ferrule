@@ -441,8 +441,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([kc, "A2"], [t0, "86"]);
   updateElement(p, page.id, kc.id, { params: { xrefDx: 4, xrefDy: -6 } });
   parts.tableCoil = kc;
-  // A cable screen, dashed, its cable text under its label (E67).
+  // A cable screen, dashed (E67), its cable text a block of its own, dragged apart from its label (E87).
   const scr2 = add("screen", 110, 40, { label: "SENSOR CABLE", params: { span: 6, cable: "2C 0.75 mm² SCREENED" } });
+  updateElement(p, page.id, scr2.id, { ratingAt: [0, 2] });
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   const sizes = addElement(p, page.id, "wiresizes", [110, 50], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
@@ -453,7 +454,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "the middle lamp's wraps. A row of lamps with LT, clear.",
     "Rail names line up in a column at the left ends.",
     "RUN RELAY's contact table dragged clear.",
-    "The screen dashed, its cable under its label.",
+    "The screen dashed, its cable dragged below its label.",
     "Wire sizes: supplies, then Signals and External voltages.",
   ]);
 
