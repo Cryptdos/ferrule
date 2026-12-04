@@ -7,6 +7,8 @@
  * - Two or more align to the last one clicked, which stays put (v0.5 A54);
  *   a box selection has no click order, so it aligns to the outline around
  *   them all.
+ * - On a GA, two or more with a label plate clicked last move as one block,
+ *   lined up with the plate by their outline (v0.8 E91).
  * - Distribute (three or more) keeps the two outer items and makes the gaps
  *   between bodies equal.
  *
@@ -157,6 +159,18 @@ function gaBoxes(project: Project, pageId: string, ids: string[]): { boxes: Box[
 export function alignGaItems(project: Project, pageId: string, ids: string[], how: AlignHow, fromBox = false): void {
   const { boxes, usable } = gaBoxes(project, pageId, ids);
   if (!boxes.length) throw new OpError("Pick something to align");
+  // Two or more with a label plate clicked last (v0.8 E91): the rest move as one block, lined up with the
+  // plate by the block's outline, so two lamps level with each other centre on it as a pair and keep their gap.
+  const last = boxes[boxes.length - 1]!;
+  const plate = !fromBox && boxes.length >= 3 && project.pages.find((p) => p.id === pageId)?.gaItems?.find((i) => i.id === last.id)?.kind === "label";
+  if (plate) {
+    const rest = boxes.slice(0, -1);
+    const block = { id: "", ...outline(rest) };
+    const d = alignDeltas([block], how, last).get("")!;
+    const r: Vec = [Math.round(d[0]), Math.round(d[1])];
+    if (r[0] || r[1]) moveGaItems(project, pageId, rest.map((b) => b.id), r);
+    return;
+  }
   for (const [id, d] of alignDeltas(boxes, how, target(boxes, usable, fromBox))) {
     const r: Vec = [Math.round(d[0]), Math.round(d[1])];
     if (r[0] || r[1]) moveGaItems(project, pageId, [id], r);
