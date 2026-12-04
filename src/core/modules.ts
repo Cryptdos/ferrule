@@ -274,6 +274,20 @@ export function elsewhereByView<T extends { name: string; pins: readonly string[
 }
 
 /**
+ * A module view's tick list for `elsewhereByView` (v0.8 E51, E60, E85): its
+ * channels by their own pins, then each shared common a channel this view
+ * shows relies on, by its terminal's name, so a common drawn on another view
+ * is named on that view's line (*On 5-6: IO1, IO2, IO4, C (5)*).
+ */
+export function channelItems(item: PlantItem, view: Element, label: (t: string) => string): { name: string; pins: string[] }[] {
+  const shown = new Set(String(view.params.show ?? "").split(",").filter(Boolean));
+  return [
+    ...(item.points ?? []).map((q) => ({ name: q.name, pins: ownPins(item, q) })),
+    ...[...sharedPins(item)].filter((t) => showsChannelOn(item, t, shown)).map((t) => ({ name: label(t), pins: [t] })),
+  ];
+}
+
+/**
  * A channel's own pins (v0.8 E60): those no other channel of its module has,
  * so a shared common isn't one. A channel with none of its own goes by all
  * its pins.
@@ -286,6 +300,50 @@ export function ownPins(item: PlantItem, pt: IoPoint): string[] {
 /** Is a channel shown on a view: by its own pins, not a common it shares (v0.8 E60). */
 export function channelShown(item: PlantItem, pt: IoPoint, shown: ReadonlySet<string>): boolean {
   return ownPins(item, pt).some((t) => shown.has(t));
+}
+
+/** Terminals more than one point of an item has: its shared commons (v0.8 E85). */
+export function sharedPins(item: PlantItem): Set<string> {
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  for (const q of item.points ?? []) for (const t of new Set(q.pins)) (seen.has(t) ? out : seen).add(t);
+  return out;
+}
+
+/** Does a view, by what it shows, show a channel (a point) relying on terminal t (v0.8 E85). */
+export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<string>): boolean {
+  return (item.points ?? []).some((q) => q.pins.includes(t) && channelShown(item, q, shown));
+}
+
+/**
+ * A shared common is one terminal, drawn once (v0.8 E85): on its home, the
+ * view it's ticked on, and wired only there. When a view's ticks change to
+ * `next` (null: the view is going), its commons are placed: one ticked here
+ * that another view already shows stays there (not ticked here, and no
+ * refusal: its channel's own terminals are); one this view gives up, with no
+ * channel on it relying on it any more, moves to the first other view (by
+ * sheet, then place) that shows a channel relying on it. Plant and module
+ * views by the one piece of code. Returns this view's ticks, and changes the
+ * other views' it moves a common to.
+ */
+export function placeCommons(project: Project, view: Element, item: PlantItem, next: string[] | null): string[] {
+  const shared = sharedPins(item);
+  const pins = (el: Element) => new Set(String(el.params.show ?? "").split(",").filter(Boolean));
+  const had = pins(view);
+  const others = viewsOf(project, item.id).filter((v) => v.el.id !== view.id);
+  let out = next ? [...next] : [];
+  for (const t of shared) {
+    const there = others.find((v) => pins(v.el).has(t));
+    if (next && out.includes(t) && !had.has(t) && there) out = out.filter((x) => x !== t);
+    else if (had.has(t) && !out.includes(t) && !there && !(next && showsChannelOn(item, t, new Set(out)))) {
+      const to = others.find((v) => showsChannelOn(item, t, pins(v.el)));
+      if (to) {
+        const add = pins(to.el).add(t);
+        to.el.params.show = item.terminals.filter((x) => add.has(x)).join(",");
+      }
+    }
+  }
+  return out;
 }
 
 /**

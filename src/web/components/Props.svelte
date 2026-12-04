@@ -40,7 +40,7 @@
     conductorLabel,
     supplyTree,
   } from "../../core/ops";
-  import { channelShown, controllerName, elsewhereByView, moduleTitle, ownPins, tickChannel } from "../../core/modules";
+  import { channelItems, channelShown, controllerName, elsewhereByView, moduleTitle, tickChannel } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
@@ -605,7 +605,8 @@
         <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
         <div class="sub">Channels shown on this sheet</div>
         <!-- A channel goes by its own terminals, not a common it shares (v0.8 E60). -->
-        {@const other = elsewhereByView(editor.project, one, (item.points ?? []).map((q) => ({ name: q.name, pins: ownPins(item, q) })))}
+        <!-- A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85). -->
+        {@const other = elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t)))}
         {@render onOtherViews(other.lines)}
         <div class="ticks">
           {#each item.points ?? [] as pt, i (pt.name)}
