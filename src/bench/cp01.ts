@@ -81,6 +81,15 @@ export interface Cp01 {
 // The panel boundary and where field devices hang below it, on control sheets and on module sheets.
 const B = 60;
 const F = 68;
+/**
+ * A fan's Modbus (v0.8 E88: drawn once, on its own sheet): its pins out through
+ * three boundary terminals, the bus looped in and on at their panel side, in from
+ * above (staggered, so each link end's place reads) and on to the right, nested.
+ */
+const BUS = ["D+", "D-", "0V"] as const;
+const BUS_IN_Y = [44, 48, 52] as const;
+const BUS_OUT_X = 74;
+const BUS_OUT_Y = [46, 50, 54] as const;
 const MB = 66;
 const MF = 74;
 
@@ -660,7 +669,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   sheet(`${tag(SF)} {plant:${SF.id}.description}`);
   addSection(p, page.id, `${tag(SF)} {plant:${SF.id}.description}`, [2, 2, 146, B - 4]);
   r0 = rail(D.V0, 4, 6, 142);
-  const fan = view(SF, 40, F, ["24V", "DI1", "GND", "A1"]);
+  // Drawn once, with all its terminals (v0.8 E88): its comms too.
+  const fan = view(SF, 40, F);
   const fx = (pin: string) => xOf(fan, pin);
   // Enable: the run relay closes the fan's own 24 V onto its input, through disconnect terminals.
   const cRun = contact(fx("24V"), 40, kSF);
@@ -675,6 +685,14 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   colour([spd.seg], "Pk");
   const fanE = term(fx("A1") + 3, B, "earth");
   w([screen(fx("24V"), B + 3, fx("A1") - fx("24V"), "4C 0.75 mm² SCREENED"), "E2"], [fanE, "2"]);
+  // Its Modbus: out through three terminals beside the earth, the bus in from the one before it
+  // and on to the next at their panel side.
+  BUS.forEach((pin, i) => {
+    const t = term(fx("A1") + 6 + 3 * i, B);
+    w([t, "2"], [fan, pin]);
+    linkIn(`bus-SF-${pin}`, t.pos[0], BUS_IN_Y[i]!, [t, "1"]);
+    linkOut(`bus-SF>EF-${pin}`, [t, "1"], BUS_OUT_X, BUS_OUT_Y[i]!);
+  });
   const fanSheet = page;
   const fanTpl = saveSheetTemplate(p, page.id, "AHU fan");
 
@@ -713,8 +731,15 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   sheet(`${tag(TW)} {plant:${TW.id}.description}`);
   addSection(p, page.id, `${tag(TW)} {plant:${TW.id}.description}`, [2, 2, 146, B - 4]);
   r0 = rail(D.V0, 4, 6, 142);
-  const tw = view(TW, 40, F, ["1", "2", "3", "4", "5", "6"]);
+  const tw = view(TW, 40, F);
   const tx = (pin: string) => xOf(tw, pin);
+  // The last device on the AHU fans' bus, in from the extract fan through three terminals (v0.8 E88).
+  ["+", "-", "G"].forEach((pin, i) => {
+    // Clear of the revision cloud round the wheel's wiring.
+    const t = term(tx("6") + 9 + 3 * i, B);
+    w([t, "2"], [tw, pin]);
+    linkIn(`bus-EF>TW-${BUS[i]!}`, t.pos[0], BUS_IN_Y[i]!, [t, "1"]);
+  });
   const cTw = contact(tx("1"), 40, null);
   const tw1 = out([cTw, "14"], tw, "1", "disconnect");
   const tw2 = out([cTw, "13"], tw, "2", "disconnect");
@@ -798,22 +823,11 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   w(tap(r24, xOf(hmi, "+")), [hmi, "+"]);
   w(tap(r0, xOf(hmi, "-")), [hmi, "-"]);
   w([hostV, "~USBHOST"], [hmi, "~USB"]);
-  // COM A: the AHU fans' bus, out through the boundary and daisy-chained to the fans and the wheel.
+  // COM A: the AHU fans' bus. Each device is drawn once, on its own sheet (v0.8 E88): the bus goes to
+  // the supply fan's terminals by link ends, and is looped on there from fan to fan and the wheel.
   strip = "X4";
-  const comA = ["1", "2", "3"].map((pin) => {
-    const t = term(xOf(hostV, pin), B2);
-    w([hostV, pin], [t, "1"]);
-    return t;
-  });
-  const sfc = view(SF, 14, F + 6, ["D+", "D-", "0V"]);
-  const efc = view(EF, 40, F + 6, ["D+", "D-", "0V"]);
-  const twc = view(TW, 66, F + 6, ["+", "-", "G"]);
-  ["D+", "D-", "0V"].forEach((pin, i) => {
-    w([comA[i]!, "2"], [sfc, pin]);
-    w([sfc, pin], [efc, pin]);
-    w([efc, pin], [twc, ["+", "-", "G"][i]!]);
-  });
-  text(84, F + 8, "120Ω END OF LINE\nAT THE LAST DEVICE");
+  ["1", "2", "3"].forEach((pin, i) => linkOut(`bus-SF-${BUS[i]!}`, [hostV, pin], 10, 48 + 3 * i));
+  text(14, 57, "COM A: AHU FANS' BUS: SUPPLY FAN, EXTRACT FAN,\nTHERMAL WHEEL. 120Ω END OF LINE AT THE LAST DEVICE.");
   // COM B: the meters' bus, out to the heat meters, then the electricity meters (comms only).
   ["5", "6", "7"].forEach((pin) => {
     const t = term(xOf(hostV, pin), B2);
@@ -1130,6 +1144,11 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // --- Link ends between sheets ------------------------------------------------------
   // Stamped sheets' link ends, found by where the template put them.
   ends.set("speed-EF", { ...ends.get("speed-EF"), to: at(efSheet, "link", fx("A1"), 16) });
+  // The fans' bus on the extract fan's sheet: in from the supply fan, on to the thermal wheel.
+  BUS.forEach((pin, i) => {
+    ends.set(`bus-SF>EF-${pin}`, { ...ends.get(`bus-SF>EF-${pin}`), to: at(efSheet, "link", fx("A1") + 6 + 3 * i, BUS_IN_Y[i]!) });
+    ends.set(`bus-EF>TW-${pin}`, { ...ends.get(`bus-EF>TW-${pin}`), from: at(efSheet, "link", BUS_OUT_X, BUS_OUT_Y[i]!) });
+  });
   unitSheets.forEach((sh, i) => {
     ends.set(`speed-U${i}`, { ...ends.get(`speed-U${i}`), to: at(sh, "link", ux("AI"), 24) });
     ends.set(`fault-U${i}`, { ...ends.get(`fault-U${i}`), from: at(sh, "link", ux("NO"), 24) });

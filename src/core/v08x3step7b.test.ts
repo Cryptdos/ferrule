@@ -100,7 +100,7 @@ describe("E85: a common shared by channels on different views is drawn once", ()
     expect(uio.terminals).toContain("4");
   });
 
-  test("plant by the same code: a view deleted hands its common on to a view showing a point on it", () => {
+  test("plant isn't split (v0.8.x4 E88): its one view shows every terminal, a shared common with them", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const fan = addPlant(p, "", "Fan", ["1", "2", "3"], {
@@ -111,11 +111,8 @@ describe("E85: a common shared by channels on different views is drawn once", ()
       ],
     });
     const one = placePlantView(p, pg, fan.id, [10, 30], ["1", "2"]);
-    const two = placePlantView(p, pg, fan.id, [60, 30], ["3"]);
-    expect(shownOf(two)).toEqual(["3"]);
-    deleteElements(p, pg, [one.id]);
-    expect(shownOf(two)).toEqual(["1", "3"]);
-    expect(heading(two, "1")).toBe("Fault");
+    expect(shownOf(one)).toEqual(["1", "2", "3"]);
+    expect(() => placePlantView(p, pg, fan.id, [60, 30], ["3"])).toThrow(/Plant is drawn once/);
   });
 
   test("KS-01 sheet 5: IO3 on the right view, its C (5) on the left under IO4's heading, CK-9 quiet", () => {
@@ -138,19 +135,11 @@ describe("E86: Check says when a view shows no terminals", () => {
     ]);
   });
 
-  test("plant views alike, by their terminals; a view showing anything has no line", () => {
+  test("not for plant (v0.8.x4 E88): a plant view shows every terminal, even a plant with none has no line", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
-    const fan = addPlant(p, "", "Fan", ["1", "2"], { prefix: "U" });
+    const fan = addPlant(p, "", "Fan", [], { prefix: "U" });
     placePlantView(p, pg, fan.id, [10, 30]);
-    const empty = placePlantView(p, pg, fan.id, [60, 30]);
-    const f = checkProject(p).filter((x) => /shows no terminals/.test(x.message));
-    expect(f.map((x) => [x.level, x.message, x.ids])).toEqual([["info", "Sheet 1: U?'s view shows no terminals: tick its terminals, or delete it", [empty.id]]]);
-    setPlantViewTerminals(p, pg, empty.id, []);
-    expect(checkProject(p).filter((x) => /shows no terminals/.test(x.message))).toHaveLength(1);
-    // The first view shows both: give one to the empty view and neither has a line.
-    setPlantViewTerminals(p, pg, p.pages[0]!.elements.find((e) => e.symbol === "plant-view" && e.id !== empty.id)!.id, ["1"]);
-    setPlantViewTerminals(p, pg, empty.id, ["2"]);
     expect(checkProject(p).filter((x) => /shows no terminals/.test(x.message))).toEqual([]);
   });
 });

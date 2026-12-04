@@ -72,7 +72,8 @@
           {#if t.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
           <strong>{plantLabel(t.item)}</strong>
           <span class="what">{t.item.description || "—"}{#if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
-          <button onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">{t.sheets.length ? "Place another view" : "Place on sheet"}</button>
+          <!-- Plant is drawn once (v0.8 E88): placed, it's done. -->
+          {#if !t.sheets.length}<button onclick={() => place(t)} title="Place a view of it on the open sheet in Draft, above the boundary">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}
@@ -102,11 +103,10 @@
         <span class="dim">drawn</span>
       </div>
       <details>
-        <summary class="hint">Drawn plant, with where: place another view</summary>
+        <summary class="hint">Drawn plant, with where</summary>
         {#each plantDone as t (t.item.id)}
           <div class="row sub">
             <span></span><strong>{plantLabel(t.item)}</strong><span class="dim">{sheets(t.sheets)}</span>
-            <button onclick={() => startPlacing(editor, t.item)} title="Another view of it, showing chosen terminals">Place another view</button>
           </div>
         {/each}
       </details>

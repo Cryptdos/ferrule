@@ -31,7 +31,7 @@ import { designChecks } from "./checks";
 import { networkDiagram } from "./networkdraw";
 import { ENCL, PLATE_MARGIN, plateRect, gaCandidates, sizeKey, dimLayout, doorPanes, plateDoor, platesOf, drawnGaItems, gaFrame, paneOf, paneRef, sheetPanes } from "./ga";
 import { renumber } from "./renumber";
-import { deleteGaItems, deleteElements, splitGaStrip, updateGaItem, updateSection } from "./ops";
+import { deleteGaItems, deleteElements, deleteSegments, splitGaStrip, updateGaItem, updateSection } from "./ops";
 import { itemStrip, plateTextLayout, stripLabel, stripParts, syncGaStrips } from "./ga";
 import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
@@ -361,6 +361,9 @@ describe("step 4: panel wiring and panel devices (F7, T3)", () => {
   test("T3: placed only above the boundary; Check warns if one is below", () => {
     const { project: p, plant } = fresh();
     const pg = p.pages.find((x) => x.boundaryY !== null)!;
+    // Drawn once (v0.8.x4 E88): its view on sheet 1 goes first.
+    const was = viewsOf(p, plant.BAT!.id)[0]!;
+    deleteElements(p, was.page.id, [was.el.id]);
     expect(() => placePlantView(p, pg.id, plant.BAT!.id, [120, 80])).toThrow(/in the panel: place it above the boundary/);
     const v = placePlantView(p, pg.id, plant.BAT!.id, [120, 40]);
     moveElements(p, pg.id, [v.id], [0, 40]);
@@ -395,11 +398,12 @@ describe("step 5: view text wraps (F4, F5)", () => {
         expect(Math.abs((x0 + x1) / 2 - (lay.left + lay.right) / 2)).toBeLessThan(1e-6);
       }
     }
-    const v = di.elements.find((e) => e.params.plant === plant.SFD!.id)!;
+    // The supply drive, drawn once on its own sheet (v0.8.x4 E88): no other places after its tag.
+    const v = viewsOf(p, plant.SFD!.id)[0]!.el;
     const under = textsOf(p, v).filter((t) => t.at[1] > viewLayout(v).h);
     // The description and information at 1.8 mm (after v0.6); the tag at 2.5 mm.
     expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
-    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD (3-8, 3-14, 5-11, 6-11, 8-4) Supply fan variable speed drive");
+    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD Supply fan variable speed drive");
   });
 
   test("F4: a tag breaks only at a hyphen, only when it's wider than the limit", () => {
@@ -651,7 +655,8 @@ describe("step 8: routing clear of strips and pin rows (F6)", () => {
   };
   test("on the fixture's module and damper sheets: nothing runs along the block or a pin row, and no wire passes under a view", () => {
     const { project: p } = fresh();
-    const sheets = p.pages.filter((x) => x.title.startsWith("Controller:") || /drives and dampers|proven open/.test(x.title));
+    // The modules' sheets, and the drives' and dampers' (titled by their tags' fields, v0.8.x4 E88).
+    const sheets = p.pages.filter((x) => x.title.startsWith("Controller:") || x.title.includes("{plant:"));
     expect(sheets.length).toBeGreaterThanOrEqual(6);
     for (const pg of sheets) {
       routePage(AvoidLib.getInstance(), pg);
@@ -927,21 +932,18 @@ describe("step 10b: serial ports (M7, T5)", () => {
     expect(networkData(p).buses[0]!.devices).toEqual([SFD.tag, EFD.tag]);
     expect(() => moveOnNetwork(p, SFD.id, 1)).toThrow(/from the drawing/);
     expect(() => moveOnNetwork(p, plant.M1!.id, 1)).not.toThrow();
-    // Chain the extract drive first: the drawing's order follows.
-    const page = p.pages.find((pg) => pg.title.startsWith("Controller: map"))!;
-    // The drives' comms views, by the ids of the terminals they show (v0.7 E4).
-    const idsShown = (e: (typeof page.elements)[number]) => {
-      const item = p.plant.find((x) => x.id === e.params.plant);
-      return String(e.params.show).split(",").map((t) => item?.pins?.[t]?.id ?? t).join(",");
-    };
-    const comms = page.elements.filter((e) => e.symbol === "plant-view" && idsShown(e) === "A+,B-");
-    expect(comms.map((e) => e.params.plant)).toEqual([SFD.id, EFD.id]);
-    comms[0]!.params.plant = EFD.id;
-    comms[1]!.params.plant = SFD.id;
+    // Chain the extract drive first: the drawing's order follows. Each drive is drawn once, on its own
+    // sheet (v0.8.x4 E88), the bus in from the host and looped on at its terminals by link ends.
+    const drives2 = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && (e.params.plant === SFD.id || e.params.plant === EFD.id)).map((e) => ({ pg, e })));
+    expect(drives2.map((d) => d.e.params.plant)).toEqual([SFD.id, EFD.id]);
+    drives2[0]!.e.params.plant = EFD.id;
+    drives2[1]!.e.params.plant = SFD.id;
     expect(networkChain(p, drives).devices).toEqual([EFD, SFD]);
     expect(networkData(p).buses[0]!.devices).toEqual([EFD.tag, SFD.tag]);
-    // Cut the link on to the second drive: Check says the chain doesn't reach it.
-    page.segments = page.segments.filter((s) => !(s.from[0] === comms[0]!.id && s.to[0] === comms[1]!.id) && !(s.to[0] === comms[0]!.id && s.from[0] === comms[1]!.id));
+    // Cut the loop on to the second drive (the link ends leaving the first's sheet): Check says the chain doesn't reach it.
+    const page = drives2[0]!.pg;
+    const onward = new Set(page.elements.filter((e) => e.symbol === "link" && e.params.source !== false && e.pos[0] === 140).map((e) => e.id));
+    page.segments = page.segments.filter((s) => !onward.has(s.from[0]) && !onward.has(s.to[0]));
     expect(networkChain(p, drives).devices).toEqual([EFD]);
     expect(msgs()).toEqual([`${SFD.tag} is on Drives bus in Design, but the wiring from COM A doesn't reach it (at a terminal of a serial port)`]);
     // A device wired on the bus but not on the network in Design.
@@ -1047,7 +1049,8 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const { project: p, plant } = fresh();
     const m = wireMarkers(p);
     const ends = p.pages.reduce((a, pg) => a + pg.segments.length * 2, 0);
-    const junctionEnds = p.pages.reduce((a, pg) => a + pg.segments.flatMap((s) => [s.from, s.to]).filter(([id]) => pg.elements.find((e) => e.id === id)?.symbol === "junction").length, 0);
+    // No marker at a junction or a link end: they aren't ends of a core (link ends since v0.8.x4 E88 drew plant once).
+    const junctionEnds = p.pages.reduce((a, pg) => a + pg.segments.flatMap((s) => [s.from, s.to]).filter(([id]) => ["junction", "link"].includes(pg.elements.find((e) => e.id === id)?.symbol ?? "")).length, 0);
     expect(m.length).toBe(ends - junctionEnds);
     // The supply fan's airflow switch: a core from its terminal to the switch.
     const di = p.pages.find((pg) => pg.title === "Controller: digital inputs")!;
@@ -1096,13 +1099,17 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
 
 describe("step 13: stamp links, Duplicate's step, label plate text (T6, T8, T12)", () => {
   test("stamping keeps a contact's link to a coil outside the template, and lists the arrows and contacts to link again", () => {
-    const { project: p } = fresh();
-    const src = p.pages.find((pg) => pg.title.includes("drives and dampers"))!;
+    const { project: p, plant } = fresh();
+    // The dampers' sheet (v0.8.x4 E88): two AHU enable contacts, their coil on sheet 2. Its link ends to
+    // the modules' sheet taken off first, so what's listed is the contacts alone (and the arrow, below).
+    const src = p.pages.find((pg) => pg.title.includes(plant.DMP1!.id))!;
+    const toLinks = new Set(src.elements.filter((e) => e.symbol === "link").map((e) => e.id));
+    deleteSegments(p, src.id, src.segments.filter((x) => toLinks.has(x.from[0]) || toLinks.has(x.to[0])).map((x) => x.id));
     const outside = src.elements.filter((e) => masterOf(p, e) && !src.elements.some((x) => x.id === masterOf(p, e)!.el.id));
-    expect(outside.length).toBe(5);
+    expect(outside.length).toBe(2);
     const t = saveSheetTemplate(p, src.id, "Drives");
     const r = stampTemplate(p, t.id, {});
-    expect(r.kept).toHaveLength(5);
+    expect(r.kept).toHaveLength(2);
     for (const k of r.kept) {
       const c = r.page.elements.find((e) => e.id === k.contact)!;
       expect(masterOf(p, c)!.el.id).toBe(k.coil);
@@ -1114,7 +1121,7 @@ describe("step 13: stamp links, Duplicate's step, label plate text (T6, T8, T12)
     const q = newProject("Other");
     const r2 = stampTemplate(q, importTemplate(q, t).id, {});
     expect(r2.kept).toEqual([]);
-    expect(r2.relink).toHaveLength(5);
+    expect(r2.relink).toHaveLength(2);
     // An arrow with no partner in the stamp is listed too.
     const arrow = addElement(p, src.id, "link", [140, 30]);
     const r3 = stampTemplate(p, saveSheetTemplate(p, src.id, "Drives 2").id, {});

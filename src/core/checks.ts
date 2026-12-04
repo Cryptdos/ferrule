@@ -216,12 +216,12 @@ function checkAll(project: Project): Finding[] {
           map.set(t, [...(map.get(t) ?? []), page.id]);
         }
         shownOn.set(el.params.plant, map);
-        // A view showing no terminals (v0.8 E86): plant and module views alike, ticked by channel or by terminal.
+        // A module view showing no terminals (v0.8 E86). A plant view shows every terminal of its plant (E88).
         const item = project.plant.find((x) => x.id === el.params.plant);
-        if (item && !shows.length)
+        if (item?.module && !shows.length)
           out.push({
             level: "info",
-            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows no terminals: tick its ${item.module ? "channels" : "terminals"}, or delete it`,
+            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows no terminals: tick its channels, or delete it`,
             pageId: page.id,
             ids: [el.id],
           });

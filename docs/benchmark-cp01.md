@@ -45,7 +45,7 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 16 | The thermal wheel, its fault clouded at revision B |
 | 17–20 | The four extract fan units (one template): enabled by a volt-free loop, speed in, fan fail out |
 | 21 | The network diagram (spare in the original) |
-| 23 | The controller: its power supply, the host's ports, the touchscreen, and the AHU fans' bus daisy-chained out through the boundary |
+| 23 | The controller: its power supply, the host's ports, the touchscreen, and COM A, the AHU fans' bus, out by link ends to the supply fan |
 | 24 | The controller's modules, with the spare slot |
 | 25–30 | The three DI-16s, eight channels a sheet |
 | 31, 32 | The UI-16 |
@@ -58,7 +58,7 @@ Each is Ferrule's way of drawing the same thing.
 
 - **The label sheet is the door's label plates.** A label plate goes only on a door, so the inside warning label is on the door too.
 - **Power and local isolators by others** are *Power by others* on the plant, not drawn: the plant view says so on its left.
-- **The Modbus daisy chain is drawn once,** from the controller sheet, through the boundary to each device's comms port; the devices' own sheets show their other terminals. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
+- **Each device is drawn once, with all its terminals** (v0.8 E88), its comms port on its own sheet: COM A leaves the controller sheet by link ends to the supply fan's terminals, and is looped on at each device's terminals by link ends to the next, the extract fan, then the thermal wheel. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
 - **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
 - **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
 - **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.

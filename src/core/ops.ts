@@ -413,12 +413,14 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
   for (const id of ids) {
     const src = getElement(page, id);
     if (src.symbol === "junction") continue;
+    // Plant is drawn once (v0.8 E88): a copy of a plant view isn't placed while its plant is drawn. A module view's is.
+    if (src.symbol === "plant-view" && !project.plant.find((x) => x.id === src.params.plant)?.module) continue;
     const copy: Element = JSON.parse(JSON.stringify(src));
     copy.id = newId("e");
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
-    // A copy of a plant or module view is a further view: it starts with nothing ticked (v0.8 E61).
+    // A copy of a module view is a further view: it starts with nothing ticked (v0.8 E61).
     if (copy.symbol === "plant-view") copy.params.show = "";
     page.elements.push(copy);
     out.push(copy.id);
@@ -1672,9 +1674,12 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // A panel device is inside the panel (v0.4.x T3): never below the boundary.
   const pg = getPage(project, pageId);
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
-  // The first view shows every terminal; a further one starts with none (v0.8 E61), so no two views show the same.
+  // Plant is drawn once, on one view with all its terminals (v0.8 E88); only a module splits.
+  const drawn = item.module ? undefined : viewsOf(project, plantId)[0];
+  if (drawn) throw new OpError(plantDrawnOnce(item, drawn.address));
+  // A module's first view shows every terminal; a further one starts with none (v0.8 E61), so no two views show the same.
   // Terminals named are shown as named, by their numbers or by ids only one has (v0.7 E4).
-  const shown = (show ?? (viewsOf(project, plantId).length ? [] : item.terminals)).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
+  const shown = !item.module ? [...item.terminals] : (show ?? (viewsOf(project, plantId).length ? [] : item.terminals)).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
@@ -1683,6 +1688,11 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   updateZones(getPage(project, pageId));
   syncPlantViews(project);
   return el;
+}
+
+/** Why a second view of plant isn't placed (v0.8 E88). */
+export function plantDrawnOnce(item: PlantItem, address: string): string {
+  return `Plant is drawn once: ${plantLabel(item)} is on ${address}, with all its terminals`;
 }
 
 /** A terminal named by its number, or by an id only one of the device's terminals has (v0.7 E4). */
@@ -1695,6 +1705,8 @@ export function setPlantViewTerminals(project: Project, pageId: string, elId: st
   const el = getElement(getPage(project, pageId), elId);
   if (el.symbol !== "plant-view") throw new OpError("That isn't a plant view");
   const item = project.plant.find((x) => x.id === el.params.plant);
+  // A plant view shows every terminal of its plant (v0.8 E88): there's nothing to choose.
+  if (item && !item.module) throw new OpError("A plant view shows every terminal of its plant: plant is drawn once");
   const asked = cleanTerminals(item ? show.map((t) => keyOfTerminal(item, t)) : show);
   // A terminal shown on another of its views can't be ticked here too (v0.8 E24); one already on both (pasted in) stays, for Check (CK-9).
   const had = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
@@ -1788,7 +1800,8 @@ export function syncPlantViews(project: Project): void {
       if (el.symbol !== "plant-view") continue;
       const item = project.plant.find((p) => p.id === el.params.plant);
       const terms = item?.terminals ?? [];
-      const show = String(el.params.show ?? "").split(",").filter((t) => terms.includes(t));
+      // A plant view shows every terminal of its plant (v0.8 E88); a module view the ones it's given.
+      const show = item && !item.module ? [...terms] : String(el.params.show ?? "").split(",").filter((t) => terms.includes(t));
       el.params.terms = terms.join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { addController, addModule } from "./controllers";
 import { terminalName } from "./terminals";
 import { newProject } from "./model";
 import {
@@ -30,17 +31,15 @@ function fan() {
 }
 
 describe("plant", () => {
-  test("a view shows the ticked terminals, with a break line when some are hidden", () => {
+  test("a view shows every terminal of its plant, with no break line (v0.8.x4 E88: plant is drawn once)", () => {
     const { p, pg, sf } = fan();
     const v = placePlantView(p, pg, sf.id, [40, 90], ["U", "V", "W", "PE"]);
     const g = localGeometry(v, elementTexts(v, p));
     // By their numbers; U, V, W and PE are their ids (v0.7 E4).
-    expect(g.terminals.map((t) => terminalName(sf, t.name))).toEqual(["U", "V", "W", "PE"]);
+    expect(g.terminals.map((t) => terminalName(sf, t.name))).toEqual(sf.terminals.map((t) => terminalName(sf, t)));
     expect(elementTexts(v, p).tag).toBe("SF-01");
-    const all = placePlantView(p, pg, sf.id, [100, 90]);
     const zigzag = (el: typeof v) => localGeometry(el, "").prims.filter((x) => x.t === "line" && x.pts.length > 4).length;
-    expect(zigzag(v)).toBe(1);
-    expect(zigzag(all)).toBe(0);
+    expect(zigzag(v)).toBe(0);
   });
 
   test("renaming the plant renames every view and label field", () => {
@@ -53,15 +52,15 @@ describe("plant", () => {
     expect(resolveFields("{plant:SF-1A.description}", p)).toBe("Supply fan 1");
   });
 
-  test("hiding or removing a terminal drops its wires", () => {
+  test("removing a terminal drops its wires; a plant view's terminals can't be hidden (v0.8.x4 E88)", () => {
     const { p, pg, sf } = fan();
     const v = placePlantView(p, pg, sf.id, [40, 90]);
     const x = addElement(p, pg, "terminal", [40, 80]);
     connect(p, pg, [x.id, "2"], [v.id, "U"]);
-    setPlantViewTerminals(p, pg, v.id, ["V", "W"]);
-    expect(p.pages[0]!.segments).toHaveLength(0);
+    expect(() => setPlantViewTerminals(p, pg, v.id, ["V", "W"])).toThrow(/shows every terminal/);
+    expect(p.pages[0]!.segments).toHaveLength(1);
     connect(p, pg, [x.id, "2"], [v.id, "V"]);
-    updatePlant(p, sf.id, { terminals: ["U", "W"] });
+    updatePlant(p, sf.id, { terminals: ["W", "PE"] });
     expect(p.pages[0]!.segments).toHaveLength(0);
     deletePlant(p, sf.id);
     expect(p.pages[0]!.elements.some((e) => e.symbol === "plant-view")).toBe(false);
@@ -95,14 +94,19 @@ describe("panel boundary and checks", () => {
     expect(checkProject(p2.p).some((x) => x.message.includes("crosses"))).toBe(false);
   });
 
-  test("plant terminals not shown, or shown twice, are flagged", () => {
+  test("a module's terminals not shown, or shown twice, are flagged; plant's can't be (v0.8.x4 E88)", () => {
     const { p, pg, sf } = fan();
+    placePlantView(p, pg, sf.id, [40, 95]);
+    expect(checkProject(p).some((f) => f.message.startsWith("Plant SF-01"))).toBe(false);
+    const m = addModule(p, addController(p, "C").id, { type: "di", channels: 4, pattern: { ids: "DI", group: "DI#" } });
     const pg2 = addPage(p, "Controls").id;
-    placePlantView(p, pg, sf.id, [40, 95], ["U", "V", "W", "PE", "1"]);
-    placePlantView(p, pg2, sf.id, [40, 95], ["1"]);
+    placePlantView(p, pg2, m.id, [20, 20], ["1", "2"]);
+    const b = placePlantView(p, pg2, m.id, [80, 20], ["3"]);
+    // Shown on both (pasted in): Check still has it.
+    b.params.show = "1,3";
     const msgs = checkProject(p).map((f) => f.message);
-    expect(msgs).toContain("Plant SF-01: terminal 2 not shown on any sheet");
-    expect(msgs.some((m) => m.includes("terminal 1 is shown on more than one sheet"))).toBe(true);
+    expect(msgs.some((x) => /^Module A\S*: terminal 4 not shown on any sheet$/.test(x))).toBe(true);
+    expect(msgs.some((x) => x.includes("terminal 1 is shown on more than one sheet"))).toBe(true);
   });
 
   test("coils without contacts, loose contacts and duplicate tags are flagged", () => {

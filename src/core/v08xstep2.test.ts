@@ -30,11 +30,13 @@ describe("v0.8 E51: what's on another view is one line a view", () => {
     expect(back.away.has(8)).toBe(false);
   });
 
-  test("plant on three views: two lines on each, in drawing order; a break in a run, and a pair, written with commas", () => {
+  // On a module (plant is drawn once since v0.8.x4 E88); the one function serves both.
+  const module8 = (p: ReturnType<typeof newProject>) => addModule(p, addController(p, "C").id, { type: "di", channels: 8, pattern: { ids: "DI", group: "DI#" } });
+  test("a module on three views: two lines on each, in drawing order; a break in a run, and a pair, written with commas", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const pg2 = addPage(p, "Sheet 2").id;
-    const fan = addPlant(p, "U1", "Fan", ["1", "2", "3", "4", "5", "6", "7", "8"]);
+    const fan = module8(p);
     const items = fan.terminals.map((t) => ({ name: t, pins: [t] }));
     const later = placePlantView(p, pg2, fan.id, [20, 30]);
     setPlantViewTerminals(p, pg2, later.id, ["7", "8"]);
@@ -52,10 +54,10 @@ describe("v0.8 E51: what's on another view is one line a view", () => {
     expect(elsewhereByView(p, later, items).lines.map((l) => l.text)).toEqual(["1–3, 5", "4, 6"]);
   });
 
-  test("a view with nothing of the plant's on it isn't listed", () => {
+  test("a view with nothing of the module's on it isn't listed", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
-    const fan = addPlant(p, "U1", "Fan", ["1", "2"]);
+    const fan = addModule(p, addController(p, "C").id, { type: "di", channels: 2, pattern: { ids: "DI", group: "DI#" } });
     const a = placePlantView(p, pg, fan.id, [20, 30]);
     setPlantViewTerminals(p, pg, a.id, ["1", "2"]);
     const empty = placePlantView(p, pg, fan.id, [60, 30]);

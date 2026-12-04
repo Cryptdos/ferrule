@@ -652,29 +652,8 @@
           {/if}
         {/each}
       {:else if item}
-        <div class="sub">Terminals shown on this sheet</div>
-        {@const other = elsewhereByView(editor.project, one, item.terminals.map((t) => ({ name: terminalLabel(item, t), pins: [t] })))}
-        {@render onOtherViews(other.lines)}
-        <div class="ticks">
-          {#each item.terminals as t, i (t)}
-            {#if !other.away.has(i)}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={shown.has(t)}
-                onchange={(e) => {
-                  const on = e.currentTarget.checked;
-                  const next = item.terminals.filter((x) => (x === t ? on : shown.has(x)));
-                  const id = one.id;
-                  editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
-                }}
-              />
-              {terminalLabel(item, t)}
-            </label>
-            {/if}
-          {/each}
-        </div>
-        <p class="hint">Hidden terminals give the box a break line. Its terminals are under Terminals….</p>
+        <!-- Plant is drawn once, on one view with all its terminals (v0.8 E88): nothing to tick. -->
+        <p class="hint">Plant is drawn once, with all its terminals. Its terminals are under Terminals… in Design.</p>
         {#if item.points?.length}
           <div class="sub">Points</div>
           {#each item.points as pt (pt.name)}

@@ -916,14 +916,14 @@ export const TOOLS: Tool[] = [
   {
     name: "place_plant_view",
     description:
-      "Place a view of a plant item or a controller's module showing some of its terminals, x, y being its first terminal. With 'terminals' left out, the first view of it shows every terminal and any further view none, so no two views show the same: give a further view its terminals. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it). Split a module across views and sheets by giving each view some channels' pins.",
+      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once, on one view with all its terminals: 'terminals' is for a module only, and a second view of plant is refused. A module's first view shows every terminal unless 'terminals' says which, and a further view none: give a further view its channels' pins. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it). Split a module across views and sheets by giving each view some channels' pins.",
     inputSchema: obj(
       {
         project,
         sheet,
         plant: { type: "string", description: "Plant tag or id" },
         ...xy,
-        terminals: { type: "array", items: { type: "string" } },
+        terminals: { type: "array", items: { type: "string" }, description: "A module's pins this view shows; not for plant, which shows every terminal" },
       },
       ["project", "sheet", "plant", "x", "y"],
     ),

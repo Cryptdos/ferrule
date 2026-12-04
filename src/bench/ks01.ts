@@ -379,7 +379,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // DI1 carries on to sheet 6's door switch, through a link end.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
   w([parts.diFirst, "1"], [fromDoor, "1"]);
-  // A plant on three views.
+  // A plant on one view, with all its terminals (E88: plant is drawn once).
   const fan = addPlant(p, "", "Supply fan", ["U", "V", "W", "PE", "1", "2", "3", "4"], {
     prefix: "U",
     points: [
@@ -388,15 +388,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     ],
   });
   plant.fan = fan;
-  parts.fanPower = placePlantView(p, page.id, fan.id, [10, 74], ["U", "V", "W", "PE"]);
-  parts.fanRun = placePlantView(p, page.id, fan.id, [40, 74], ["1", "2"]);
-  parts.fanFault = placePlantView(p, page.id, fan.id, [64, 74], ["3", "4"]);
+  parts.fan = placePlantView(p, page.id, fan.id, [10, 74]);
   note(96, 66, [
     "The UIO's left view: On … : IO3, IO5–IO8. IO3 is on the",
     "right; its C (5) stays here under IO4 (right: … C (5)).",
     "Untick IO4 here: C (5) moves to the right, with IO3.",
     "The DI's second view is empty: an info line in Check.",
-    "The fan on three views: two lines on each.",
+    "The fan on one view with all its terminals: plant is",
+    "drawn once. Ctrl+D on it says so (E88).",
   ]);
 
   // ---------------------------------------------------------------- 6. Check
