@@ -49,7 +49,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, OPPOSITE_SIDE, type ViewSide } from "./symbols";
-import { channelShown, moduleType, moduleTypeName, placeCommons, sharedPins, shownElsewhere, viewsOf } from "./modules";
+import { channelShown, channelsFree, firstFreeChannel, moduleType, moduleTypeName, runFromTerminals, runTerminals, sharedPins, tidyRuns, viewsOf } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
@@ -239,8 +239,8 @@ export function setFlip(project: Project, pageId: string, ids: string[], on: boo
 export function deleteElements(project: Project, pageId: string, ids: string[]): void {
   const page = getPage(project, pageId);
   const gone = new Set(ids);
-  passOnCommons(project, page.elements.filter((e) => gone.has(e.id)));
   const followers = colourFollowers(project, page.segments.filter((s) => gone.has(s.from[0]) || gone.has(s.to[0])));
+  const views = page.elements.some((e) => gone.has(e.id) && e.symbol === "plant-view");
   page.elements = page.elements.filter((e) => !gone.has(e.id));
   page.segments = page.segments.filter((s) => !gone.has(s.from[0]) && !gone.has(s.to[0]));
   for (const pg of project.pages) for (const el of pg.elements) el.links = el.links.filter((l) => !gone.has(l));
@@ -248,23 +248,14 @@ export function deleteElements(project: Project, pageId: string, ids: string[]):
   dropOrphanLinkEnds(project, page);
   refreshConductors(project);
   refillFollowers(project, followers);
+  // A module view gone: its shared commons go to the view with the next channel on them (v0.8 E85, E94).
+  if (views) syncPlantViews(project);
   pruneAssets(project);
 }
 
 // ---------------------------------------------------------------------------
 // Pictures
 
-/** A plant or module view deleted hands its shared commons on to another view showing a channel on them (v0.8 E85). */
-function passOnCommons(project: Project, els: Element[]): void {
-  for (const el of els) {
-    if (el.symbol !== "plant-view") continue;
-    const item = project.plant.find((x) => x.id === el.params.plant);
-    if (!item) continue;
-    placeCommons(project, el, item, null);
-    el.params.show = "";
-  }
-  if (els.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
-}
 
 /** Keep a picture in the project. Returns its id. The same picture twice is kept once. */
 export function addAsset(project: Project, asset: Asset): string {
@@ -420,8 +411,12 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
-    // A copy of a module view is a further view: it starts with nothing ticked (v0.8 E61).
-    if (copy.symbol === "plant-view") copy.params.show = "";
+    // A copy of a module view is a further view: it starts blank, its Channels to pick (v0.8 E61, E94).
+    if (copy.symbol === "plant-view") {
+      copy.params.show = "";
+      delete copy.params.first;
+      delete copy.params.count;
+    }
     page.elements.push(copy);
     out.push(copy.id);
   }
@@ -820,7 +815,6 @@ export function deletePage(project: Project, pageId: string): void {
   getPage(project, pageId);
   if (project.pages.length === 1) throw new OpError("A project needs at least one page");
   const gone = project.pages.find((p) => p.id === pageId)!;
-  passOnCommons(project, gone.elements);
   project.pages = project.pages.filter((p) => p.id !== pageId);
   // Door views of a door that's gone: a front keeps its place as a door of its own; a back is left for Check to flag.
   for (const p of project.pages) {
@@ -832,6 +826,8 @@ export function deletePage(project: Project, pageId: string): void {
   }
   detachDims(project, new Set((gone.gaItems ?? []).map((it) => it.id)));
   renumberPages(project);
+  // A module view gone with its sheet: its shared commons go to the view with the next channel on them (v0.8 E85, E94).
+  if (gone.elements.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
   refreshConductors(project);
 }
 
@@ -1669,7 +1665,7 @@ export function deletePlant(project: Project, id: string): void {
 }
 
 /** Place a view of a plant item, showing the given terminals (default: all). */
-export function placePlantView(project: Project, pageId: string, plantId: string, pos: Vec, show?: string[]): Element {
+export function placePlantView(project: Project, pageId: string, plantId: string, pos: Vec, show?: string[] | number): Element {
   const item = getPlant(project, plantId);
   // A panel device is inside the panel (v0.4.x T3): never below the boundary.
   const pg = getPage(project, pageId);
@@ -1677,13 +1673,23 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // Plant is drawn once, on one view with all its terminals (v0.8 E88); only a module splits.
   const drawn = item.module ? undefined : viewsOf(project, plantId)[0];
   if (drawn) throw new OpError(plantDrawnOnce(item, drawn.address));
-  // A module's first view shows every terminal; a further one starts with none (v0.8 E61), so no two views show the same.
-  // Terminals named are shown as named, by their numbers or by ids only one has (v0.7 E4).
-  const shown = !item.module ? [...item.terminals] : (show ?? (viewsOf(project, plantId).length ? [] : item.terminals)).map((t) => keyOfTerminal(item, t)).filter((t) => item.terminals.includes(t));
+  // A module view placed from the interface starts blank (v0.8 E94, given 0): its Channels are picked. A script gives a
+  // count (from the first channel free) or terminals named (by their numbers, or ids only one has, v0.7 E4), from the
+  // first channel named to the last; giving neither, a module's first view shows every channel, a further one none.
+  if (item.module && show === undefined) show = viewsOf(project, plantId).length ? 0 : (item.points ?? []).length;
+  const run =
+    item.module && typeof show === "number" && show > 0
+      ? (() => {
+          const first = firstFreeChannel(project, item);
+          return { first, count: Math.min(show, (item.points ?? []).length - first) };
+        })()
+      : item.module && Array.isArray(show)
+        ? runFromTerminals(item, show.map((t) => keyOfTerminal(item, t)))
+        : null;
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
-    params: { plant: plantId, show: shown.join(",") },
+    params: { plant: plantId, show: "", ...(run && run.count > 0 ? { first: run.first, count: run.count } : {}) },
   });
   updateZones(getPage(project, pageId));
   syncPlantViews(project);
@@ -1700,26 +1706,46 @@ export function keyOfTerminal(item: PlantItem, name: string): string {
   return item.terminals.includes(name) ? name : (terminalById(item, name) ?? name);
 }
 
-/** Choose which of the plant's terminals a view shows. Wires on terminals that are hidden are removed. */
+/**
+ * A module view's terminals named (a script): its run from the first channel
+ * named to the last (v0.8 E94), the one change, with *Channels*, that sets
+ * what a view shows. Wires on terminals it no longer shows are removed.
+ */
 export function setPlantViewTerminals(project: Project, pageId: string, elId: string, show: string[]): void {
   const el = getElement(getPage(project, pageId), elId);
   if (el.symbol !== "plant-view") throw new OpError("That isn't a plant view");
   const item = project.plant.find((x) => x.id === el.params.plant);
   // A plant view shows every terminal of its plant (v0.8 E88): there's nothing to choose.
   if (item && !item.module) throw new OpError("A plant view shows every terminal of its plant: plant is drawn once");
-  const asked = cleanTerminals(item ? show.map((t) => keyOfTerminal(item, t)) : show);
-  // A terminal shown on another of its views can't be ticked here too (v0.8 E24); one already on both (pasted in) stays, for Check (CK-9).
-  const had = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
-  // A shared common stays on its home, and moves on when its home shows no channel on it (v0.8 E85).
-  const next = item ? placeCommons(project, el, item, asked) : asked;
-  const elsewhere = shownElsewhere(project, el);
-  const taken = next.filter((t) => !had.has(t) && elsewhere.has(t));
-  if (taken.length) {
-    const at = elsewhere.get(taken[0]!)!;
-    const name = item ? terminalLabel(item, taken[0]!) : taken[0]!;
-    throw new OpError(`Terminal ${name} is shown on ${at.address}: untick it there first`);
+  if (!item) return;
+  const run = runFromTerminals(item, cleanTerminals(show.map((t) => keyOfTerminal(item, t))));
+  setViewChannels(project, pageId, elId, run?.count ?? 0, run?.first);
+}
+
+/**
+ * A module view's *Channels* (v0.8 E94): how many it shows, in sequence from
+ * its first channel. A blank view takes the first channel no other view has;
+ * a view keeps its first channel when its number changes, so a view after it
+ * never moves. No more than are free: to the next view's first, or the
+ * module's end. Nought makes it blank.
+ */
+export function setViewChannels(project: Project, pageId: string, elId: string, count: number, first?: number): void {
+  const el = getElement(getPage(project, pageId), elId);
+  const item = project.plant.find((x) => x.id === el.params.plant);
+  if (el.symbol !== "plant-view" || !item?.module) throw new OpError("Only a module view has Channels");
+  if (count < 1) {
+    delete el.params.first;
+    delete el.params.count;
+  } else {
+    if (first !== undefined) {
+      el.params.first = Math.max(0, Math.floor(first));
+      el.params.count = 1;
+    }
+    const free = channelsFree(project, item, el);
+    if (!free.max) throw new OpError("No channels are free here: the next view starts where this one would");
+    el.params.first = free.first;
+    el.params.count = Math.min(Math.floor(count), free.max);
   }
-  el.params.show = next.join(",");
   syncPlantViews(project);
 }
 
@@ -1792,16 +1818,18 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   else delete el.params.sides;
 }
 
-export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "pmark", "pmarkt", "phide"];
+export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "pmark", "pmarkt", "phide", "first", "count"];
 
 export function syncPlantViews(project: Project): void {
+  // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
+  for (const item of project.plant) if (item.module) tidyRuns(project, item);
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
       const item = project.plant.find((p) => p.id === el.params.plant);
       const terms = item?.terminals ?? [];
-      // A plant view shows every terminal of its plant (v0.8 E88); a module view the ones it's given.
-      const show = item && !item.module ? [...terms] : String(el.params.show ?? "").split(",").filter((t) => terms.includes(t));
+      // A plant view shows every terminal of its plant (v0.8 E88); a module view its run of channels (v0.8 E94).
+      const show = !item ? [] : item.module ? runTerminals(project, item, el) : [...terms];
       el.params.terms = terms.join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";

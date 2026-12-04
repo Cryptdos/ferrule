@@ -916,14 +916,14 @@ export const TOOLS: Tool[] = [
   {
     name: "place_plant_view",
     description:
-      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once, on one view with all its terminals: 'terminals' is for a module only, and a second view of plant is refused. A module's first view shows every terminal unless 'terminals' says which, and a further view none: give a further view its channels' pins. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it). Split a module across views and sheets by giving each view some channels' pins.",
+      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once, on one view with all its terminals; a second view of plant is refused. A module view shows a run of channels in sequence: give 'channels', how many, and it takes them from the first channel no other view draws (a 16-way module: the first view 6 shows IO1–IO6, the next 6 shows IO7–IO12); left out, a module's first view shows every channel and a further view is placed blank, to be given its channels with set_view_channels (0 places any view blank). A module with no channels (a host) shows every terminal. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it).",
     inputSchema: obj(
       {
         project,
         sheet,
         plant: { type: "string", description: "Plant tag or id" },
         ...xy,
-        terminals: { type: "array", items: { type: "string" }, description: "A module's pins this view shows; not for plant, which shows every terminal" },
+        channels: { type: "number", description: "A module view's number of channels, in sequence from the first free one; not for plant, which shows every terminal" },
       },
       ["project", "sheet", "plant", "x", "y"],
     ),
@@ -936,9 +936,22 @@ export const TOOLS: Tool[] = [
           page.id,
           item.id,
           [num(a, "x"), num(a, "y")],
-          Array.isArray(a.terminals) ? a.terminals.map(String) : undefined,
+          typeof a.channels === "number" ? a.channels : undefined,
         );
         return describeElement(p, page, el);
+      }),
+  },
+  {
+    name: "set_view_channels",
+    description:
+      "Set how many channels a module view shows (its Channels), in sequence from its first channel; a blank view takes the first channel no other view draws. No more than are free, to the next view's first channel or the module's end. 0 makes it blank. Its terminals, and a shared common's place, follow.",
+    inputSchema: obj({ project, id: { type: "string", description: "The module view's id" }, channels: { type: "number" } }, ["project", "id", "channels"]),
+    run: async (a, ctx) =>
+      edit(ctx, str(a, "project"), (p) => {
+        const id = str(a, "id");
+        const page = pageOfElement(p, id);
+        op.setViewChannels(p, page.id, id, num(a, "channels"));
+        return describeElement(p, page, page.elements.find((e) => e.id === id)!);
       }),
   },
   {

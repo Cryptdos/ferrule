@@ -1,5 +1,6 @@
 /** v0.5 step 4c: connector block, motor, legend, colour through a relay output (design-v0.5.md §4). */
 import { describe, expect, test } from "bun:test";
+import { viewsOf } from "./modules";
 import { AvoidLib } from "libavoid-js";
 import { buildBms01 } from "../bench/bms01";
 import { newProject } from "./model";
@@ -55,10 +56,13 @@ describe("v0.5 step 4c", () => {
   test("A24: a wire from a relay output's NO takes the colour of the wire on its common (confirmed on the BMS fixture)", () => {
     const { project: p, modules } = buildBms01(AvoidLib.getInstance());
     const doMod = modules.do;
-    const pt = doMod.points!.find((q) => q.form === "contact")!;
+    // A channel nothing on the fixture is wired to (DO1 is).
+    const pt = doMod.points!.filter((q) => q.form === "contact")[1]!;
     const [com, no] = pt.pins;
-    const pg = p.pages.find((x) => !x.ga && !x.spare)!;
-    const view = placePlantView(p, pg.id, doMod.id, [100, 60], [com!, no!]);
+    // The DO module's own view, on its sheet: its channels are drawn once, in one run (v0.8.x4 E94).
+    const at = viewsOf(p, doMod.id)[0]!;
+    const pg = at.page;
+    const view = at.el;
     const lamp = addElement(p, pg.id, "lamp", [120, 20]);
     const lamp2 = addElement(p, pg.id, "lamp", [130, 20]);
     const a = connect(p, pg.id, [lamp.id, "+V"], [view.id, com!]);

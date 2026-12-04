@@ -370,7 +370,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const w = (a: End, b: End) => connect(p, page.id, [a[0].id, a[1]], [b[0].id, b[1]]);
   const tap = (rail: Element, x: number): End => [rail, String(x - rail.pos[0])];
   const rail = (d: { id: string }, x: number, y: number, length: number) => add("rail", x, y, { params: { dist: d.id, length, bothEnds: true } });
-  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
+  // A module placed with nothing named shows every channel still free (v0.8 E94: a view placed by hand starts blank).
+  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show ?? (it.module ? (it.points?.length ?? 0) : undefined));
   const xOf = (v: Element, pin: string) => terminalPoint(v, pin)![0];
   const text = (x: number, y: number, s: string, size = "note", align = "start", width = 0) => {
     const mark = size === "title" ? "# " : size === "heading" ? "## " : "";

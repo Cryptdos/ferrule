@@ -6,7 +6,7 @@
    * with no pins gets them first, from a suggestion you edit.
    */
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
-  import { makerModel, moduleOnRail, moduleTypeName } from "../../core/modules";
+  import { channelRuns, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { startPlacing } from "../placing";
   import type { Editor } from "../editor.svelte";
@@ -135,11 +135,13 @@
       </div>
     {/each}
     {#each modsDone as t (t.item.id)}
+      <!-- What's not drawn yet, as runs of channels (v0.8 E94): Place another view draws it. -->
+      {@const undrawn = undrawnChannels(editor.project, t.item)}
       <div class="row">
-        <span class="tick">✓</span>
+        {#if undrawn.length}<span class="dot" title="Not all drawn yet">●</span>{:else}<span class="tick">✓</span>{/if}
         <strong>{plantLabel(t.item)}</strong>
-        <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}</span>
-        <button onclick={() => startPlacing(editor, t.item)} title="Another view of it: tick the channels each view shows, to split it across sheets">Place another view</button>
+        <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}{#if undrawn.length}<span class="amber"> · {channelRuns(t.item, undrawn)} not drawn</span>{/if}</span>
+        {#if undrawn.length}<button onclick={() => startPlacing(editor, t.item)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
       </div>
     {/each}
     {#if !lists.modules.length}<p class="hint pad">No controller modules yet.</p>{/if}

@@ -147,12 +147,13 @@ export function generateModule(project: Project, plantId: string, pattern: Modul
     else delete kept.roles;
     return kept;
   });
-  // Views that showed every pin go on showing every pin.
+  // A view whose run was every channel goes on showing every channel; any other run is kept, and shortened
+  // where it passes the module's new end or meets the next (tidyRuns, in syncPlantViews; v0.8 E94).
+  const had = (item.points ?? []).length;
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view" || el.params.plant !== item.id) continue;
-      const shown = String(el.params.show ?? "").split(",").filter(Boolean);
-      if (item.terminals.every((t) => shown.includes(t))) el.params.show = g.terminals.join(",");
+      if (el.params.first === 0 && el.params.count === had) el.params.count = Math.max(1, g.points.length);
     }
   }
   item.terminals = g.terminals;
@@ -190,12 +191,12 @@ function addChannels(project: Project, item: PlantItem, pattern: ModulePattern):
   const pins = { ...(item.pins ?? {}), ...g.pins };
   if (Object.keys(pins).length) item.pins = pins;
   item.points = cleanPoints([...(item.points ?? []), ...g.points], item.terminals);
-  // Views that showed every terminal go on showing every terminal.
+  // A view whose run ran to the last channel takes the channels added, if nothing comes after it (v0.8 E94).
+  const had = (item.points ?? []).length - g.points.length;
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view" || el.params.plant !== item.id) continue;
-      const shown = String(el.params.show ?? "").split(",").filter(Boolean);
-      if (shown.length && item.terminals.every((t) => shown.includes(t) || g.terminals.includes(t))) el.params.show = item.terminals.join(",");
+      if (typeof el.params.first === "number" && typeof el.params.count === "number" && el.params.first + el.params.count === had) el.params.count = el.params.count + g.points.length;
     }
   }
   // Linked commons follow the new terminals (v0.4.x M6).
