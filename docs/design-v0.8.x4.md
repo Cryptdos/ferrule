@@ -1,0 +1,109 @@
+# Ferrule v0.8.x4: the plan for the fourth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Its fix builds followed: the first on 2 December (`design-v0.8.x.md`, build 0.8.20), the second on 3 December (`design-v0.8.x2.md`, build 0.8.33), and the third overnight into 4 December (`design-v0.8.x3.md`, PRs 230 to 243, build 0.8.48). **This plan is the fourth fix build:** E88 to E95, logged and ruled on 4 December 2026 from testing 0.8.48 and from reading site drawings and two panel builders' drawings against it, and E74's rework, held back from the third build by its gate.
+
+**Testing 0.8.48 isn't finished, and doesn't need to be** (ruled 4 Dec 2026). What's left of `qa-v0.8.48.md` is merged into this build's QA list, so there's one test pass, on this build.
+
+**Files aren't kept from build to build before release** (ruled 4 Dec 2026). Anything made on these builds is a test file. E92 moves the file format on: a 0.8.48 project doesn't open in this build, and the examples and KS-01 are rebuilt.
+
+**How it runs is for the kickoff to say.** This plan is written to run straight through with no stop inside it, as the third did: E95 and E74 each pass a gate (steps 4 and 5) instead of a stop, and anything that would stop the build is parked and carried past (§2).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/enhancements-v0.8.md`: the list, 95 entries. **The copy in the user's folder is newer than the repo's:** step 0 brings it in. Read E88 to E95, E74 (with its rework note), and the head's *Found testing build 0.8.48* line.
+3. `docs/functional-specification.md`: what build 0.8.48 does.
+4. `design-v0.8.x3.md` §6: what the third build decided, above all E74's note (PR 238) and E85's.
+5. In `C:\Temp\eCAD\v0.8.0 Notes\`, staged to look at and never brought into the repo: `qa-v0.8.48.md` (the user's run so far), `v0.8.x3 E74\` (E74's side-by-sides and `scan counts.md`), and `mockups\part-sizes.png` (E95's sketch: every in-line part now and shortened).
+
+**Each entry names where its code is, as read at 0.8.48.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **Build each entry as ruled,** not as it could be improved. A better idea goes in §6 for the user.
+- **This build is E74's rework, E88 to E95, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E7, E12, E18, E19 beyond its feed (built in 0.8.48), E20, E21, E23. Nor is E6 (moved to v0.9), E3, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`.
+- **The lock holds, with its test.** A fix logged while this runs (E96 on), marked for this build, is built in its step, or in step 6 if that step has merged; noted in §6.
+- **Later entries win over earlier ones,** and the earlier statements are rewritten: E88 takes plant out of E24, E51, E60, E61 and E85; E94 replaces E60's ticking for modules; E89 turns round E25; E90 and E92 turn round E47 and settle E82's refill; E95 redraws every in-line part.
+- **A point Claude flags that the user doesn't see as an issue goes on KS-01 as a case** (ruled 4 Dec 2026), to be judged in testing: E93 is the first.
+- **Check gets no finding the list doesn't ask for.** E88 needs none (no file can hold plant on two views); E86's line stays, now for a module view left blank.
+- **One place for each thing.** A leg's colour is *Auto* or set by hand, worked out in one place (E92), and E90 reads it. A module view's terminals are worked out from its run in one place (E94), for drawing, wiring, Check and To draw alike.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is left open and unmerged, the reason written in §6, and the build carries on with what doesn't depend on it. Nothing costly to reverse is done unasked. One push notification, at the end.
+- **The specification moves with the code,** in the same PR, keeping IDs.
+- **KS-01 gains each fix's case** in the PR that builds it; its pinned findings and `docs/benchmark-ks01.md` move with the PR that moves them.
+- **No professional references.** E95 was measured against other firms' drawings; nothing of theirs (names, drawings, parts) goes into the repo. The entry says *two panel builders' drawings*, and that's all.
+
+## 2a. The cross-check, done before this plan
+
+The eight read against each other and against 0.8.48, 4 Dec 2026:
+
+- **The file format moves on twice,** by the rule in `CLAUDE.md` (a step that changes what a file holds moves it): in step 1 (E92, a leg's hand-set flag) and in step 2 (E94, a module view's first channel and count). E88 changes nothing a file holds.
+- **E88 and E94 between them take away every tick list.** A plant view shows all its terminals and a module view a run, so `tickChannel`, both lists in `Props.svelte` and E24's refusal go. `setPlantViewTerminals` stays as the one change that sets what a view shows; `placeCommons` (E85) serves modules, where a common can still cross a split.
+- **E89's breaks follow from E88 and E94.** Plant's only break is *power by others*; a module's split edge is at the ends of its run. Build E89 after them, so it's written for the views as they'll be.
+- **E95 moves every sheet, so it comes before E74's rework.** E74's *before* pictures are taken once E95 has merged, so the router is judged on the new sizes. If E95's gate holds it back, E74 is judged on the old sizes, as it would have been.
+- **E95 and the examples' layouts.** Parts placed 8 units apart can sit 6 apart; every build script is re-laid in E95's PR, and every sheet's print picture saved before and after.
+- **E90 rests on E92.** E92 first, in the same step.
+- **E93 is a KS-01 case only,** built last so its selector is drawn at E95's size and numbered by E34's rule as built.
+- **E91 changes nothing printed.** Its block align goes in `align.ts` (`alignGaItems`), the GA's.
+- **What else reads what these change** (checked against 0.8.48, and written into each entry's *Integration check*): `seg.colour` has readers in 19 files, so E92 keeps the stored colour and adds a hand-set flag rather than working *Auto* out at every reader; Claude's tools (`mcp-tools.ts`) set colours (E92) and place views with chosen terminals (E88, E94); To draw's buttons (`ToDrawView.svelte`) offer views with ticks (E88, E94); `controllers.ts` keeps views *showing every pin* when a module's pattern changes (E94: runs shortened at the module's end, never overlapping); a plant's mark starts opposite the view's own side (E89: on a free edge); the lamp's colour letters sit off its circle (E95); E86's line asks to tick (E94: *set its Channels*); Check's *not shown on any sheet* can't fire for plant (E88) and stays for modules.
+
+## 3. The order of work
+
+| Step | What | PRs | What may move on a print |
+|---|---|---|---|
+| 0 | Set up: the list, this plan, `CLAUDE.md` | 1 | nothing |
+| 1 | Colours: E92, then E90 | 2 | a field wire's colour set by hand (KS-01's case) |
+| 2 | Views: E88, then E94 | 2 | plant drawn once and module runs (KS-01 sh. 5, CP-02's split plant and modules) |
+| 3 | Sides and breaks: E89 | 1 | nothing on the examples (none has a corner layout) but KS-01's new case |
+| 4 | Shorter parts: E95, through its gate | 1 | every sheet |
+| 5 | The router: E74's rework, through its gate | 1 | routes |
+| 6 | Snap guides and Align: E91 | 1 | nothing |
+| 7 | KS-01's selector case: E93 | 1 | KS-01's case |
+| 8 | The examples, the build, the QA list | none | |
+
+**Print pictures:** before each PR of steps 1 to 7, take print pictures of every sheet of CP-01, DB-01, CP-02, BMS-01 and KS-01, and compare after. If anything moves that the table doesn't allow, find out why before the PR.
+
+## 4. Each step
+
+**Step 0. Set up.** Stage from the folder and bring in `enhancements.md` as `docs/enhancements-v0.8.md`, this plan as `docs/design-v0.8.x4.md`, and `mockups\part-sizes.png` as `docs/mockups/part-sizes.png` (drawn from Ferrule's own parts, nothing of anyone else's). Bring `CLAUDE.md` up to date: the plan is x4; the names table gains `design-v0.8.x4.md`; `mockups\part-sizes.*` joins what comes into the repo; *Settled, and not to creep back* gains *plant is drawn once; a module view shows a run of channels* (E88, E94); the two rulings of 4 Dec 2026 (files aren't kept across builds before release; a point flagged and not seen as an issue goes on KS-01); E74's side-by-sides go in `v0.8.x4 E74\` and E95's in `v0.8.x4 E95\`. Tests' timeouts as the third build left them.
+
+**Step 1. Colours.** Two PRs.
+- *E92:* a leg holds whether its colour was set by hand; *Auto* is worked out from the colour graph (DR-27), not stored. `fillColours` and the DR-28 question work on *Auto* and hand-set legs as the entry says; `setWireKind`'s refill goes; the colour list in `ColourSelect.svelte` starts with *Auto · Rd*. `FORMAT_VERSION` moves on and the example scripts are rerun; Claude's `set_wire` tool sets a colour by hand. Tests: a rail recoloured carries its *Auto* legs and not a hand-set one; *Kind* to *Field* and back keeps a hand-set colour.
+- *E90:* E47's greying, refusal and drop on reading come out for a hand-set colour; a field leg's *Auto* is none. KS-01 gains a field cable between two devices with *Bu/Wh* set by hand.
+
+**Step 2. Views.** Two PRs.
+- *E88:* *Place another view* for modules only; paste and duplicate of a plant view still drawn refused with a line; a plant view shows every terminal; no list, no other-view lines, no bracket for plant. KS-01 sh. 5's fan on one view, its note reworded; CP-02's split plant joined; every build script checked.
+- *E94:* a module view holds its first channel and a count; *Channels* in Properties offers no more than are free; a new view starts blank; To draw lists what's not drawn; the title and the other-view lines read as runs; `placeCommons` on runs. KS-01 sh. 5's UIO as 3 and 5 channels, C (5) across the split; CP-02's split modules as counts. `controllers.ts` keeps runs inside a module whose channels change; Claude's place-view tool takes a count; To draw's text; E86's line reworded. `FORMAT_VERSION` moves on again. E24, E51, E60, E61, E85 and E86's statements rewritten for what's left of them.
+
+**Step 3. Sides and breaks.** E89, one PR. All four sides in *Groups*; `validate.ts` stops moving a group off a side that meets the view's; the box's breaks only on free edges (`symbols.ts`, the view's box); a plant's mark starting on a free edge; *power by others* first, else a draggable label (a rating-like block); a module's split edge at its run's ends where free. E25's tests turned round. KS-01 gains a corner-layout case (a plant with groups on the top and right and *power by others*, and one with all four sides), its note, tests and benchmark.
+
+**Step 4. Shorter parts.** E95, one PR. Each listed part's `draw` redone at 4 units, the three named designs done by hand (RCD ring, MCB cross and its terminal number, the emergency stop's and key switch's tags); every build script re-laid; KS-01's notes moved where they must. **Its gate:** the PR merges only if, on every sheet of every fixture, the route scan's three counts (`scripts/route-scan.ts`, from PR 238 if not yet on `main`, brought in for the measure only) don't go up, and no text touches a part's body. Every sheet is saved before and after, side by side, in `C:\Temp\eCAD\v0.8.0 Notes\v0.8.x4 E95\`, whether it merges or not. Held back, the PR is left open, the reason in §6, and step 5 runs on the old sizes.
+
+**Step 5. The router.** E74's rework, one PR, on PR 238 brought up to date with `main` (or a new PR from its branch, PR 238 then closed with a line pointing to it). As its entry's rework note says: repairs keep clear of every part's text, the wire's own parts' included (the scan counts those too from now on); a repair that crosses a rail, adds crossings or runs much longer than the route it replaces is dropped and the old route kept; the gate is read **sheet by sheet:** it merges only if no sheet's count goes up and every moved sheet is as intended. Its *before* pictures are taken on `main` once step 4 has merged or been held. Every moved sheet is saved side by side in `C:\Temp\eCAD\v0.8.0 Notes\v0.8.x4 E74\`, with the counts. Held back, PR left open, reason in §6.
+
+**Step 6. Snap guides and Align.** E91, one PR. In Layout and Annotate: snapping of a dragged selection's edges and centre lines to other items', with a guide drawn; Align with a label plate clicked last moves the rest as one block. Draft keeps its grid. Nothing printed moves.
+
+**Step 7. KS-01's selector case.** E93, one PR: a selector whose pole is a column off its tag feeds a wire on to a coil, numbered from the pole's column; note, tests and benchmark.
+
+**Step 8. The examples, and the build.** Rebuild CP-01, DB-01, CP-02, BMS-01 and KS-01; each opens, prints every sheet, and Check finds what its benchmark lists. Run the publish job; check the four examples add and open in the built exe (Linux asset). Write `qa-v0.8.<n>.md` for the user's run, KS-01 first, **with what's left unticked of `qa-v0.8.48.md` merged into it** (a section of its own, items E95 has redrawn re-pointed). Push-notify the user with the release's link and the report (§5, §6, each step's PRs, anything unticked and why, where E95's and E74's side-by-sides are), and stop.
+
+## 5. Built as ruled, to be judged in testing
+
+- **E95:** every part at its new size, against `part-sizes.png` and the before pictures; the RCD's ring, the MCB's cross, the emergency stop's and key switch's tags as designed; whether six parts now fit an interlock chain on a plant page.
+- **E74:** every moved sheet, side by side; if a gate held it back, its open PR.
+- **E92:** the *Auto · Rd* wording, and how hand-set and *Auto* legs behave when a rail's colour changes.
+- **E94:** the *Channels* list, and a module started blank.
+- **E88:** the line when a plant view is duplicated or pasted while its plant is drawn.
+- **E89:** where *power by others* lands, and its label when all four sides are used.
+- **E91:** how close a drag has to come before it snaps.
+- **E93:** the selector's number against its tag.
+
+## 6. Changed during build
+
+Judgement calls made while building, each with its step and PR.
+
+## 7. After this build
+
+Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.
