@@ -141,7 +141,7 @@ export function parseProject(input: unknown): Project {
     for (const el of pg.elements) {
       // Plant view settings belong to plant views only.
       if (el.symbol !== "plant-view") for (const k of PLANT_VIEW_KEYS) delete el.params[k];
-      // A view's groups face its side or the one opposite (v0.8 E25): one on a side that meets it isn't kept.
+      // A view's groups face any side (v0.8 E89): read as drawn.
       else if (typeof el.params.sides === "string") {
         const { groups } = viewSides(el);
         if (Object.keys(groups).length) el.params.sides = JSON.stringify(groups);

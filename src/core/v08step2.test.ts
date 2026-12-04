@@ -87,23 +87,23 @@ describe("v0.8 E15: a terminal id that fits across is written across", () => {
 });
 
 describe("v0.8 E25: a view's terminals face one side, or two opposite sides", () => {
-  test("a group faces the view's side or the one opposite; a side that meets it is refused", () => {
+  test("turned round by v0.8.x4 E89: a group faces any side; a file is read as drawn", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const fan = addPlant(p, "U1", "Fan", ["1", "2", "3", "4"], { pins: { "1": { group: "IN" }, "2": { group: "IN" }, "3": { group: "OUT" }, "4": { group: "OUT" } } });
     const v = placePlantView(p, pg, fan.id, [30, 30]);
     setGroupSide(p, pg, v.id, "OUT", "bottom");
     expect(viewSides(v).groups).toEqual({ OUT: "bottom" });
-    expect(() => setGroupSide(p, pg, v.id, "OUT", "right")).toThrow("A group faces the view's side or the one opposite");
-    // The view turned to the left: the group on the opposite side goes to the new opposite.
+    setGroupSide(p, pg, v.id, "OUT", "right");
+    expect(viewSides(v).groups).toEqual({ OUT: "right" });
+    // The view turned to the left: a group set to a side keeps it.
     setViewSide(p, pg, v.id, "left");
     expect(viewSides(v)).toEqual({ view: "left", groups: { OUT: "right" } });
-    // A file with a group on a side that meets the view's: read with it on the view's side.
+    // A file with a group on a side that meets the view's: read as drawn.
     v.params.sides = JSON.stringify({ OUT: "top" });
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const bv = back.pages[0]!.elements.find((e) => e.id === v.id)!;
-    expect(viewSides(bv).groups).toEqual({});
-    expect(bv.params.sides).toBeUndefined();
+    expect(viewSides(bv).groups).toEqual({ OUT: "top" });
   });
 });
 

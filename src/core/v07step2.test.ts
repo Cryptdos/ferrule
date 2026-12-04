@@ -73,10 +73,11 @@ describe("v0.7 step 2: E7, terminals on other sides", () => {
     expect(a).toBeCloseTo(b, 6);
   });
 
-  test("MAINS on top and 24V OUT on the left is refused since v0.8 E25: sides that meet aren't a mix", () => {
+  test("MAINS on top and 24V OUT on the left, a mix again since v0.8.x4 E89 (refused by E25)", () => {
     const { p, pg, item } = psu();
     const v = placePlantView(p, pg, item.id, [20, 20]);
-    expect(() => setGroupSide(p, pg, v.id, "24V OUT", "left")).toThrow("A group faces the view's side or the one opposite");
+    setGroupSide(p, pg, v.id, "24V OUT", "left");
+    expect(viewLayout(v).terms.filter((t) => t.side === "left").map((t) => t.id)).toEqual(["4", "5"]);
   });
 });
 

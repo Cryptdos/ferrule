@@ -3528,8 +3528,8 @@ export function viewSides(el: Element): { view: ViewSide; groups: Record<string,
   let groups: Record<string, ViewSide> = {};
   try {
     const raw = JSON.parse(str(el, "sides", "{}")) as Record<string, string>;
-    // Only the view's own side or the one opposite (v0.8 E25); a side that meets it is read as the view's.
-    groups = Object.fromEntries(Object.entries(raw).filter(([, s]) => s === OPPOSITE_SIDE[view])) as Record<string, ViewSide>;
+    // Any side, in any mix (v0.8 E89, turning round E25): the view's own is the default.
+    groups = Object.fromEntries(Object.entries(raw).filter(([, s]) => SIDES.includes(s as ViewSide) && s !== view)) as Record<string, ViewSide>;
   } catch {
     /* none */
   }
@@ -3874,7 +3874,13 @@ export function viewLayout(el: Element) {
   const markAt = (() => {
     const v = el.params.markAt;
     if (typeof v === "number" && v >= 0 && v < 4) return v;
-    return view === "top" ? 2.5 : view === "bottom" ? 0.5 : view === "left" ? 1.5 : 3.5;
+    // On a free edge (v0.8 E89): the one opposite the view's own if free, else the first free going round; none, as before.
+    const mid: Record<ViewSide, number> = { top: 0.5, right: 1.5, bottom: 2.5, left: 3.5 };
+    const round: ViewSide[] = ["top", "right", "bottom", "left"];
+    const opp = OPPOSITE_SIDE[view];
+    const start = round.indexOf(opp);
+    const free = [0, 1, 2, 3].map((i) => round[(start + i) % 4]!).find((sd) => !sideRuns(sd).length);
+    return mid[free ?? opp];
   })();
   const mark = hasMark ? outlinePoint({ left, right, top, bottom }, markAt) : null;
   const cutLeft = module && !!all.length && !!shown.length && shown[0] !== all[0];
@@ -3933,24 +3939,36 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     pts.push([right, y]);
     return pts;
   };
+  // A break goes only on an edge with no terminals (v0.8 E89). Plant's only break is *power by others*
+  // (v0.8 E88): on a free edge, of two or more the one where the row of the view's own terminals starts.
+  // A module's split edge is at the ends of its run, where those ends fall on a free edge.
   const pbo = !module && bool(el, "pbo", false);
-  const breakStart = module ? lay.cutLeft : pbo;
-  const breakEnd = module ? lay.cutRight : lay.partial;
   const rowAcross = lay.view === "top" || lay.view === "bottom";
-  if (rowAcross) {
-    prims.push(line([left, top], [right, top]), line([left, bottom], [right, bottom]));
-    prims.push(breakStart ? line(...zig(left)) : line([left, top], [left, bottom]));
-    prims.push(breakEnd ? line(...zig(right)) : line([right, top], [right, bottom]));
-  } else {
-    prims.push(line([left, top], [left, bottom]), line([right, top], [right, bottom]));
-    prims.push(breakStart ? line(...zag(top)) : line([left, top], [right, top]));
-    prims.push(breakEnd ? line(...zag(bottom)) : line([left, bottom], [right, bottom]));
-  }
+  const used = new Set(lay.terms.map((tm) => tm.side));
+  const free = (sd: ViewSide) => !used.has(sd);
+  const [rowStart, rowEnd]: [ViewSide, ViewSide] = rowAcross ? ["left", "right"] : ["top", "bottom"];
+  const pboEdge = pbo ? ([rowStart, rowEnd, OPPOSITE_SIDE[lay.view], lay.view] as ViewSide[]).find(free) ?? null : null;
+  const broken = new Set<ViewSide>();
+  if (pboEdge) broken.add(pboEdge);
+  if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
+  if (module && lay.cutRight && free(rowEnd)) broken.add(rowEnd);
+  prims.push(broken.has("top") ? line(...zag(top)) : line([left, top], [right, top]));
+  prims.push(broken.has("bottom") ? line(...zag(bottom)) : line([left, bottom], [right, bottom]));
+  prims.push(broken.has("left") ? line(...zig(left)) : line([left, top], [left, bottom]));
+  prims.push(broken.has("right") ? line(...zig(right)) : line([right, top], [right, bottom]));
+  let pboBelow = 0;
   if (pbo) {
-    if (rowAcross) {
-      const mid = (top + bottom) / 2;
-      prims.push(text(left - 0.9, mid - 0.2, "POWER BY", DETAIL, "end", "note"), text(left - 0.9, mid + 1.2, "OTHERS", DETAIL, "end", "note"));
-    } else prims.push(text((left + right) / 2, top - 0.9, "POWER BY OTHERS", DETAIL, "middle", "note"));
+    const mid = (top + bottom) / 2;
+    if (pboEdge === "left") prims.push(text(left - 0.9, mid - 0.2, "POWER BY", DETAIL, "end", "note"), text(left - 0.9, mid + 1.2, "OTHERS", DETAIL, "end", "note"));
+    else if (pboEdge === "right") prims.push(text(right + 0.9, mid - 0.2, "POWER BY", DETAIL, "start", "note"), text(right + 0.9, mid + 1.2, "OTHERS", DETAIL, "start", "note"));
+    else if (pboEdge === "top") prims.push(text((left + right) / 2, top - 0.9, "POWER BY OTHERS", DETAIL, "middle", "note"));
+    else if (pboEdge === "bottom") {
+      prims.push(text((left + right) / 2, bottom + 0.9 + DETAIL * CAP_HEIGHT, "POWER BY OTHERS", DETAIL, "middle", "note"));
+      pboBelow = 0.9 + DETAIL * LINE;
+    }
+    // No free edge: the words on their own by the top left corner, a block dragged by itself as a rating is
+    // (ratingAt; *Label back to its place* puts it back).
+    else prims.push({ ...text(left - 0.9, top - 1.6, "POWER BY", DETAIL, "end", "note"), rating: true } as Prim, { ...text(left - 0.9, top - 0.2, "OTHERS", DETAIL, "end", "note"), rating: true } as Prim);
   }
   // Each terminal (v0.7 E4): with an id, its number in a square box at the edge, written across
   // at 1.8 mm, and its id in a box behind it at 2.5 mm, across where every id is short, else up
@@ -4055,7 +4073,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // A plant's tag, description and information, centred and wrapped as F4 has it.
   const above = lay.view === "bottom";
   // The text starts further out by the half of the mark that's outside the box, when it's on that edge (v0.7 E6).
-  const clear = lay.mark && lay.mark.edge === (above ? "top" : "bottom") ? markOut : 0;
+  const clear = (lay.mark && lay.mark.edge === (above ? "top" : "bottom") ? markOut : 0) + (above ? 0 : pboBelow);
   const ys = (offs: number[], i: number) => (above ? top - 0.7 - clear - (offs[offs.length - 1]! - offs[i]!) : bottom + 1.8 + clear + offs[i]!);
   if (module) {
     const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
