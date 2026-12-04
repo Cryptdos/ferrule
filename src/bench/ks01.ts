@@ -7,7 +7,7 @@
  *
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
  *  2. No source, nothing live (E55).
- *  3. Field wires and colour (E43, E47, E65, E68); current through a field link and round a ring (E78, E79).
+ *  3. Field wires and colour (E43, E47, E65; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
@@ -36,6 +36,7 @@ import {
   setBoundary,
   updateElement,
   updateProjectInfo,
+  setWireKind,
 } from "../core/ops";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
@@ -101,6 +102,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.inc = inc;
   wires.incL = w([inc, "L"], [q1, "1"]);
   wires.incN = w([inc, "N"], [q1, "3"]);
+  // The incoming cable's legs are field wires, set by hand (v0.8 E82).
+  setWireKind(p, page.id, [wires.incL.id, wires.incN.id], { field: true });
   w([q1, "2"], [rL, "2"]);
   w([q1, "4"], [rN, "4"]);
   const tx = add("transformer", 30, 28, { params: { rating: "230/24V 100VA" } });
@@ -187,6 +190,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const hv = placePlantView(p, page.id, heater.id, [104, 26]);
   parts.heater = hv;
   (["L1", "L2", "L3", "N"] as const).forEach((t) => (wires[`heater${t}`] = w([inc3, t], [hv, t])));
+  setWireKind(p, page.id, (["L1", "L2", "L3", "N"] as const).map((t) => wires[`heater${t}`]!.id), { field: true });
   // A fused terminal on a lamp's feed (E80): clicked open in Simulate, the lamp drops.
   const u24 = rail(V24!.id, 118, 12, 26);
   const u0 = rail(V0!.id, 118, 36, 26);
@@ -276,7 +280,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "A1 wire is red, carried through the field loop.",
     "The sensor's wire back takes no colour.",
     "A dashed wire can't be given a colour.",
-    "Sheet 1's incoming legs are dashed too.",
+    "Sheet 1's incoming legs are dashed too: set by hand.",
     "Simulate: LOOPED's current runs from the rail, through",
     "the link and into +V; RING's both ways round into +V.",
   ]);

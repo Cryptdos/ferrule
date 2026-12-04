@@ -166,12 +166,13 @@ describe("KS-01 sheet 2: no source, nothing live (E55)", () => {
 
 describe("KS-01 sheet 3: field wires and colour", () => {
   const page = sheets.field;
-  test("field wires: the link between boundary terminals' field sides (E65), the loops out to plant, the incoming legs on sheet 1 (E68)", () => {
+  test("field wires: the link between boundary terminals' field sides (E65), the loops out to plant, the incoming legs on sheet 1 (set by hand, E82)", () => {
     for (const s of [wires.boundaryLink!, wires.fieldOut!, wires.fieldBack!, wires.analogueField!]) {
       expect(isFieldWire(page, s)).toBe(true);
       expect(s.colour).toBeUndefined();
     }
     for (const s of [wires.incL!, wires.incN!]) {
+      expect(s.field).toBe(true);
       expect(isFieldWire(sheets.current, s)).toBe(true);
       expect(s.colour).toBeUndefined();
     }

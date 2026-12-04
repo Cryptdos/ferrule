@@ -47,6 +47,7 @@ import {
   updateDistribution,
   updateProjectInfo,
   updateRevision,
+  setWireKind,
 } from "../core/ops";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
@@ -236,7 +237,9 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   const inc = add("supply", 12, 80, { params: { supply: mains.id } });
   setFlip(p, page.id, [inc.id], true);
   text(26, 80, "400V 3PH+N+E 50Hz\nSUPPLY (BY OTHERS)");
-  (["L1", "L2", "L3", "N"] as const).forEach((c, i) => w([inc, c], [qInc, String(2 * i + 2)]));
+  const legs = (["L1", "L2", "L3", "N"] as const).map((c, i) => w([inc, c], [qInc, String(2 * i + 2)]));
+  // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
+  setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
   w([qInc, "1"], tap(b10.l1, 12));
   w([qInc, "3"], tap(b10.l2, 15));
   w([qInc, "5"], tap(b10.l3, 18));

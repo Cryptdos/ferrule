@@ -53,6 +53,7 @@ import {
   updateProjectInfo,
   updateRevision,
   wire,
+  setWireKind,
 } from "../core/ops";
 import { deviceRows, newDeviceFor } from "../core/devicerows";
 import type { ProjectDevice } from "../core/devices";
@@ -548,8 +549,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const inc = add("supply", 14, 80, { params: { supply: mains.id } });
   text(20, 82, "230V 1PH+N+E 50Hz\nSUPPLY (BY OTHERS)");
   setFlip(p, page.id, [inc.id], true);
-  w([inc, "L"], [qInc, "2"]);
-  w([inc, "N"], [qInc, "4"]);
+  const legs = [w([inc, "L"], [qInc, "2"]), w([inc, "N"], [qInc, "4"])];
+  // The incoming cable's legs are field wires, set by hand (v0.8 E82), as a drafter would.
+  setWireKind(p, page.id, legs.map((x) => x.id), { field: true });
   w([qInc, "1"], tap(bL, 14));
   w([qInc, "3"], tap(bN, 17));
   // The laptop socket, on its RCBO.

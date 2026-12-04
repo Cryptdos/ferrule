@@ -1,7 +1,7 @@
 /** v0.8 x2 step 5: E65 and E68 (what's a field wire), E66 (a field link doesn't carry a number across). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addElement, addSupply, connect, setBoundary, setWireColour } from "./ops";
+import { addElement, addSupply, connect, setBoundary, setWireColour, setWireKind } from "./ops";
 import { parseProject } from "./validate";
 import { controlBusbars } from "./testing";
 import { renumber } from "./renumber";
@@ -45,19 +45,23 @@ describe("v0.8 E65: a wire on a boundary terminal's field side is a field wire",
   });
 });
 
-describe("v0.8 E68: the legs on an Incoming supply's arrows are field wires", () => {
-  test("above the boundary or with none, a leg on its arrow is a field wire; it can't be coloured, and a colour in a file is dropped as it's read", () => {
+describe("v0.8 E68, turned round by E82: an Incoming supply's legs are field wires only when set by hand", () => {
+  test("a leg on its arrow is an ordinary panel wire, coloured from the arrow; Kind set to Field, it's a field wire and loses its colour", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const s = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ colour: "Bn" }, { colour: "Bu" }] });
     const sup = addElement(p, pg, "supply", [20, 10], { params: { supply: s.id, system: "1ph" } });
     const q = addElement(p, pg, "isolator", [20, 25], { params: { poles: 2 } });
     const leg = connect(p, pg, [sup.id, "L"], [q.id, "1"]);
-    expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
+    expect(isFieldWire(p.pages[0]!, leg)).toBe(false);
+    expect(p.pages[0]!.segments[0]!.colour).toBe("Bn");
+    // Its colour is kept as the file is read.
+    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments[0]!.colour).toBe("Bn");
+    setWireKind(p, pg, [leg.id], { field: true });
+    const seg = p.pages[0]!.segments[0]!;
+    expect(isFieldWire(p.pages[0]!, seg)).toBe(true);
+    expect(seg.colour).toBeUndefined();
     expect(() => setWireColour(p, pg, [leg.id], "Bn")).toThrow(/field wire takes no colour/);
-    const raw = JSON.parse(JSON.stringify(p));
-    raw.pages[0].segments[0].colour = "Bn";
-    expect(parseProject(raw).pages[0]!.segments[0]!.colour).toBeUndefined();
   });
 });
 

@@ -211,13 +211,14 @@ export function wireLabelSpot(points: Vec[], minLength = 3): { at: Vec; vertical
 }
 
 /**
- * Is a wire's end out in the field: on a part outside the panel boundary, on an Incoming
- * supply's arrow (v0.8 E68: the incoming cable), or on the field side of a terminal in the
- * boundary's block, the connection below it (v0.8 E65)?
+ * Is a wire's end out in the field: on a part outside the panel boundary, or on the field side
+ * of a terminal in the boundary's block, the connection below it (v0.8 E65)? An Incoming
+ * supply's arrow isn't (v0.8 E82, E68's arrow reverted): its legs are field wires only when
+ * set so by hand (*Kind*).
  */
 export function fieldEnd(el: Element | undefined, terminal: string): boolean {
   if (!el) return false;
-  if (el.zone === "external" || el.symbol === "supply") return true;
+  if (el.zone === "external") return true;
   if (el.symbol === "terminal" && el.params.onBlock === true) {
     const at = terminalPoint(el, terminal);
     return !!at && at[1] > el.pos[1];

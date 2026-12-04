@@ -605,7 +605,8 @@ export function setWireKind(
     if (opts.showColour === null) delete seg.showColour;
     else if (opts.showColour !== undefined) seg.showColour = opts.showColour;
   }
-  // Made a panel wire again, a leg with no colour takes what it's connected to, as one just drawn does (v0.8 E68).
+  // Made a panel wire again, a leg with no colour takes what it's connected to, as one just drawn does
+  // (v0.8 E68's; kept with E82, as it serves *Kind* on any wire).
   if (opts.field === false || opts.field === null) fillColours(project, { legs: ids });
 }
 

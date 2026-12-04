@@ -150,6 +150,7 @@ Judgement calls made while building, each with its step and PR.
 - **Step 2, PR 234 (KS-01).** Sheet 1 gains short 24V and 0V rails at its top right with a lamp, FUSED, fed through a fused terminal (one more load: Check's count 19 to 20).
 - **Step 3, PR 235 (E73).** KS-01's sheet 4 note now says Check names this sheet for the join (one line reworded); its pinned finding moves from *Sheet 2:* to *Sheet 4:*, with `docs/benchmark-ks01.md`.
 - **Step 3, PR 236 (E76).** The earth block's rule the entry keeps (*a wired terminal is never dropped, the count kept up to it*) wasn't in the core at 0.8.34, only its even-count half: it's now in `updateElement`, which raises an earth block's *Terminals* to its highest wired terminal before the wires are looked at. A contact's kind is one of the changes that takes terminals off: normally open to normally closed takes the wires on 13 and 14 (its 21 and 22 are new), and changeover to normally open takes those on 11 and 12, as the entry lists it. **Undo** brings both back, as every change is one step on a copy of the project.
+- **Step 4, PR 237 (E82).** The examples' incoming legs set to *Field* by hand (`setWireKind` in each build, BMS-01's and KS-01's three-phase heater legs too), so their prints don't move (my call, as the entry has it). `setWireKind`'s refill of a colour when a wire is set back to *Panel wiring* came in PR 225 under E68's name, but serves *Kind* on any wire, so it stays: setting a leg to *Field* and back gives it its arrow's colour again. Your call if it should go.
 
 ## 7. After this build
 
