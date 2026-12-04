@@ -1128,7 +1128,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A screen with a label and a cable: drag each by itself. Save, reopen, print.
 
-- [ ] **E88. Plant is drawn once, on one view with all its terminals; only modules split.** *Fix. DE-72, DR-65, DR-75, DR-91. Raised and ruled 4 Dec 2026, reading site drawings against build 0.8.48. Changes E24, E51 and E85 for plant; modules as they are.*
+- [x] **E88. Plant is drawn once, on one view with all its terminals; only modules split.** *Built: PR 247.* *Fix. DE-72, DR-65, DR-75, DR-91. Raised and ruled 4 Dec 2026, reading site drawings against build 0.8.48. Changes E24, E51 and E85 for plant; modules as they are.*
 
   **What's wrong.** *Your ruling:* splitting plant across pages is bad practice. Too often you think you have everything for a piece of plant and then find part of it tucked on another page. A plant's terminals always fit on one view: even a drive with run, status, fault and speed, or plant with eight points, fits across a sheet of 75 columns, and very large kit talks over comms. Plant with more than will fit is split into two plant items by name (*Chiller 1 controls*, *Chiller 1 alarms*), where the split is plain in Design. Modules must still split: a 16-channel module doesn't fit a sheet and still reach all its plant.
 
