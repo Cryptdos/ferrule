@@ -42,31 +42,21 @@ describe("v0.8 E60: a channel is shown by its own terminals; a shared common goe
   }, CP02_TIMEOUT);
 });
 
-describe("v0.8 E61: a further view of plant or a module starts with nothing ticked", () => {
+describe("v0.8 E61: a further view of a module starts with nothing ticked (plant has one view, v0.8.x4 E88)", () => {
   function fan() {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const sf = addPlant(p, "SF-01", "Supply fan", ["U", "V", "W", "PE", "1", "2"]);
     return { p, pg, sf };
   }
-  test("the first view shows every terminal; a second, placed, starts with none; terminals named are shown as named", () => {
+  test("plant (v0.8.x4 E88): its one view shows every terminal; a second, placed or duplicated, isn't", () => {
     const { p, pg, sf } = fan();
-    const first = placePlantView(p, pg, sf.id, [20, 70]);
+    const first = placePlantView(p, pg, sf.id, [20, 70], ["1"]);
     expect(String(first.params.show)).toBe(sf.terminals.join(","));
     const pg2 = addPage(p, "Controls").id;
-    const second = placePlantView(p, pg2, sf.id, [20, 70]);
-    expect(second.params.show).toBe("");
-    const named = placePlantView(p, pg2, sf.id, [60, 70], ["1"]);
-    expect(named.params.show).toBe("1");
-  });
-  test("a view duplicated: the copy empty, and no Check finding for a terminal on two sheets", () => {
-    const { p, pg, sf } = fan();
-    const first = placePlantView(p, pg, sf.id, [20, 70]);
-    const [copy] = duplicateElements(p, pg, [first.id], [20, 0]);
-    const el = p.pages[0]!.elements.find((e) => e.id === copy)!;
-    expect(el.params.show).toBe("");
-    expect(String(first.params.show)).toBe(sf.terminals.join(","));
-    expect(viewsOf(p, sf.id)).toHaveLength(2);
+    expect(() => placePlantView(p, pg2, sf.id, [20, 70])).toThrow(/Plant is drawn once/);
+    expect(duplicateElements(p, pg, [first.id], [20, 0])).toEqual([]);
+    expect(viewsOf(p, sf.id)).toHaveLength(1);
     expect(checkProject(p).some((f) => /shown on more than one sheet/.test(f.message))).toBe(false);
   });
   test("CP-02: a module view duplicated starts empty", () => {

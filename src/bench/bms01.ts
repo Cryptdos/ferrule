@@ -40,7 +40,9 @@ import {
   addSection,
   connect,
   linkContact,
+  pairLinkEnds,
   placePlantView,
+  wire,
   setBoundary,
   updateProjectInfo,
   updateRevision,
@@ -322,6 +324,41 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   };
   /** A module channel's two pins. */
   const chPins = (m: PlantItem, name: string) => m.points!.find((x) => x.name === name)!.pins;
+  const xOf = (v: Element, pin: string) => terminalPoint(v, pin)![0];
+  /** A field device's pins out through boundary terminals straight above them, each to its panel end (v0.8 E88). */
+  const through = (dev: Element, pins: [string, End][]) =>
+    pins.map(([pin, end]) => {
+      const t = term(xOf(dev, pin), BOUNDARY);
+      w([t, "2"], [dev, pin]);
+      if (end) w(end, [t, "1"]);
+      return t;
+    });
+  // Link ends (A27), paired across sheets once both are drawn: plant is drawn once, on one sheet (v0.8 E88),
+  // so what's wired to it from a module's sheet or the host's arrives by link ends.
+  const ends = new Map<string, { from?: Element; to?: Element }>();
+  const endOf = (seg: { from: [string, string]; to: [string, string] }) => page.elements.find((e) => e.symbol === "link" && (e.id === seg.from[0] || e.id === seg.to[0]))!;
+  const linkOut = (key: string, from: End, x: number, y: number) => {
+    const el = endOf(wire(p, page.id, { terminal: [from[0].id, from[1]] }, { free: [x, y] }));
+    ends.set(key, { ...ends.get(key), from: el });
+  };
+  const linkIn = (key: string, x: number, y: number, to: End) => {
+    const el = endOf(wire(p, page.id, { free: [x, y] }, { terminal: [to[0].id, to[1]] }));
+    ends.set(key, { ...ends.get(key), to: el });
+  };
+  /**
+   * A row of link ends dropping to the terminals or pins below them, laid as a staircase: each end lower
+   * than the one to its left, so the place printed to its right is clear of the wires beyond; a gap of
+   * 7 units or more starts again at the top.
+   */
+  const stairs = (row: { x: number; draw: (y: number) => void }[], top: number, step = 3) => {
+    let y = top;
+    let last = -Infinity;
+    for (const it of [...row].sort((a, b) => a.x - b.x)) {
+      y = it.x - last >= 7 ? top : y + step;
+      it.draw(y);
+      last = it.x;
+    }
+  };
 
   // ===========================================================================
   // Sheet 1: incoming supply and 24 V DC. No boundary: the power supply and
@@ -402,59 +439,91 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const fireSheet = page;
 
   // ===========================================================================
-  // Sheet 3: supply and extract fans, their drives, and the dampers.
-  page = addPage(p, `${tag(SFD)} and ${tag(EFD)}: drives and dampers`);
-  setBoundary(p, page.id, BOUNDARY);
-  addSection(p, page.id, "AHU-01 SUPPLY AND EXTRACT FANS, DAMPERS", [2, 2, 146, BOUNDARY - 4]);
-  c24 = rail(D.V24, 4, 6, 140);
-  c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
-  const sfd = view(SFD, 14, FIELD, ["DI1", "DCOM"]);
-  const efd = view(EFD, 60, FIELD, ["DI1", "DCOM"]);
-  const d1 = view(DMP1, 104, FIELD, ["1", "2"]);
-  const d2 = view(DMP2, 124, FIELD, ["1", "2"]);
-  // Dampers open from the AHU enable relay.
-  const keD1 = add("contact", 104, 20);
-  const keD2 = add("contact", 124, 20);
-  field([keD1, "14"], tap(c0, 107), d1, "1", "2", 104);
-  field([keD2, "14"], tap(c0, 127), d2, "1", "2", 124);
-  w(tap(c24, 104), [keD1, "13"]);
-  w(tap(c24, 124), [keD2, "13"]);
-  linkContact(p, keD1.id, keAhu.id);
-  linkContact(p, keD2.id, keAhu.id);
-  // Supply drive: AHU enable. Extract drive: AHU enable and its damper proven open (the damper's own end switch, on sheet 4).
-  const keS = add("contact", 14, 20);
-  w(tap(c24, 14), [keS, "13"]);
-  field([keS, "14"], tap(c0, 17), sfd, "DI1", "DCOM", 14);
-  linkContact(p, keS.id, keAhu.id);
-  const keE = add("contact", 60, 14);
-  const kdOpen = add("contact", 60, 28);
-  w(tap(c24, 60), [keE, "13"]);
-  w([keE, "14"], [kdOpen, "13"]);
-  field([kdOpen, "14"], tap(c0, 63), efd, "DI1", "DCOM", 60);
-  linkContact(p, keE.id, keAhu.id);
-  // Fans: drawn below the boundary, on their drives' motor terminals.
-  const sfv = view(SF, 40, FIELD);
-  const efv = view(EF, 86, FIELD);
-  const sfdM = view(SFD, 26, FIELD, ["U", "V", "W", "PE"]);
-  const efdM = view(EFD, 72, FIELD, ["U", "V", "W", "PE"]);
-  for (const t of ["U", "V", "W", "PE"]) {
-    w([sfdM, t], [sfv, t]);
-    w([efdM, t], [efv, t]);
-  }
+  // Sheets 3 and 4: each drive and its fan, drawn once with all its terminals (v0.8 E88). Its enable here;
+  // its run, fault and speed by link ends from the modules' sheets; its bus in from the host, looped on
+  // to the next drive at its terminals.
+  const driveSheet = (drv: PlantItem, fan: PlantItem, key: string, enable: (dv: Element) => void, next: string | null) => {
+    page = addPage(p, `${tag(drv)} and ${tag(fan)}`);
+    setBoundary(p, page.id, BOUNDARY);
+    addSection(p, page.id, `${tag(drv)} {plant:${drv.id}.description}`, [2, 2, 146, BOUNDARY - 4]);
+    c24 = rail(D.V24, 4, 6, 140);
+    c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
+    const dv = view(drv, 14, FIELD);
+    const fv = view(fan, xOf(dv, "PE") + 10, FIELD);
+    for (const t of ["U", "V", "W", "PE"]) w([dv, t], [fv, t]);
+    enable(dv);
+    // Run, fault and speed in from the module channels' link ends, and the drives' bus in from the host
+    // (or the drive before), on to the next to the right.
+    const row: { x: number; draw: (y: number) => void }[] = [];
+    const sig = (pins: [string, string], k: string) =>
+      through(dv, pins.map((x) => [x, null as unknown as End]) as [string, End][]).forEach((t, i) =>
+        row.push({ x: t.pos[0], draw: (y) => linkIn(`${key}-${k}-${i}`, t.pos[0], y, [t, "1"]) }),
+      );
+    sig(["RO1C", "RO1A"], "run");
+    sig(["RO2C", "RO2A"], "fault");
+    sig(["AI1", "AGND"], "speed");
+    sig(["A+", "B-"], "bus");
+    stairs(row, 26);
+    if (next) {
+      const bus = row.slice(-2).map((r) => page.elements.find((e) => e.symbol === "terminal" && e.pos[0] === r.x && e.pos[1] === BOUNDARY)!);
+      bus.forEach((t, i) => linkOut(`${next}-bus-${i}`, [t, "1"], 140, 16 + 8 * i));
+    }
+    return dv;
+  };
+  const sfd = driveSheet(SFD, SF, "sfd", (dv) => {
+    // Supply drive: AHU enable.
+    const keS = add("contact", xOf(dv, "DI1"), 20);
+    w(tap(c24, xOf(dv, "DI1")), [keS, "13"]);
+    through(dv, [["DI1", [keS, "14"]], ["DCOM", tap(c0, xOf(dv, "DCOM"))]]);
+    linkContact(p, keS.id, keAhu.id);
+  }, "efd");
+  const sfdSheet = page;
+  // Extract drive: AHU enable and its damper proven open (the damper's own end switch, on sheet 5).
+  let kdOpen: Element | null = null;
+  const efd = driveSheet(EFD, EF, "efd", (dv) => {
+    const keE = add("contact", xOf(dv, "DI1"), 14);
+    kdOpen = add("contact", xOf(dv, "DI1"), 28);
+    w(tap(c24, xOf(dv, "DI1")), [keE, "13"]);
+    w([keE, "14"], [kdOpen, "13"]);
+    through(dv, [["DI1", [kdOpen, "14"]], ["DCOM", tap(c0, xOf(dv, "DCOM"))]]);
+    linkContact(p, keE.id, keAhu.id);
+  }, null);
+  void sfd;
+  void efd;
+  void sfdSheet;
 
   // ===========================================================================
-  // Sheet 4: damper end switches to the open relay (the extract fan waits for it).
-  page = addPage(p, `${tag(DMP2)} proven open`);
+  // Sheet 5: the dampers, each drawn once with all its terminals (v0.8 E88): powered open from the AHU
+  // enable; the extract damper's open switch to the relay the extract drive waits for; the end switches
+  // to their DI channels by link ends.
+  page = addPage(p, `${tag(DMP1)} and ${tag(DMP2)}`);
   setBoundary(p, page.id, BOUNDARY);
-  addSection(p, page.id, "EXTRACT DAMPER PROVEN OPEN", [2, 2, 146, BOUNDARY - 4]);
-  c24 = rail(D.V24, 4, 6, 60);
-  c0 = rail(D.V0, 4, BOUNDARY - 8, 60);
-  const d2s = view(DMP2, 20, FIELD, ["S1", "S2"]);
-  const kd = add("coil", 20, 52, { label: `${tag(DMP2)}\nOPEN RELAY` });
-  field(tap(c24, 20), [kd, "A1"], d2s, "S1", "S2", 20);
-  w([kd, "A2"], tap(c0, 20));
-  // Its contact is on sheet 3, in the extract drive's enable.
-  linkContact(p, kdOpen.id, kd.id);
+  addSection(p, page.id, "AHU-01 SUPPLY AND EXTRACT DAMPERS", [2, 2, 146, BOUNDARY - 4]);
+  c24 = rail(D.V24, 4, 6, 140);
+  c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
+  const d1 = view(DMP1, 14, FIELD);
+  const d2 = view(DMP2, 74, FIELD);
+  for (const d of [d1, d2]) {
+    const ke = add("contact", xOf(d, "1"), 20);
+    w(tap(c24, xOf(d, "1")), [ke, "13"]);
+    through(d, [["1", [ke, "14"]], ["2", tap(c0, xOf(d, "2"))]]);
+    linkContact(p, ke.id, keAhu.id);
+  }
+  const row: { x: number; draw: (y: number) => void }[] = [];
+  const sw = (d: Element, k: string, pins: [string, string]) =>
+    through(d, pins.map((x) => [x, null as unknown as End]) as [string, End][]).forEach((t, i) =>
+      row.push({ x: t.pos[0], draw: (y) => linkIn(`${k}-${i}`, t.pos[0], y, [t, "1"]) }),
+    );
+  sw(d1, "dmp1-open", ["S1", "S2"]);
+  sw(d1, "dmp1-closed", ["S4", "S5"]);
+  sw(d2, "dmp2-closed", ["S4", "S5"]);
+  stairs(row, 30);
+  // The extract damper's open switch, fed from 24 V, to its open relay here, clear to the right.
+  const kd = add("coil", 110, 52, { label: `${tag(DMP2)}\nOPEN RELAY` });
+  through(d2, [["S1", tap(c24, xOf(d2, "S1"))], ["S2", [kd, "A1"]]]);
+  w([kd, "A2"], tap(c0, 110));
+  // Its contact is on sheet 4, in the extract drive's enable.
+  linkContact(p, kdOpen!.id, kd.id);
 
   // ===========================================================================
   // Sheet 5: the controller map, host and power supply module.
@@ -463,18 +532,11 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   add("ctrlmap", 6, 8, { params: { ctrl: ctrl.id, width: 120 } });
   c24 = rail(D.V24, 4, BOUNDARY - 10, 80);
   c0 = rail(D.V0, 4, BOUNDARY - 6, 80);
-  setBoundary(p, page.id, BOUNDARY);
   const host = view(modules.host, 14, 40);
-  // COM A: the drives' bus, daisy-chained from the host through the boundary.
-  const sfc = view(SFD, 20, FIELD, ["A+", "B-"]);
-  const efc = view(EFD, 40, FIELD, ["A+", "B-"]);
-  const xa = [term(14, BOUNDARY), term(17, BOUNDARY)];
-  w([host, "1"], [xa[0]!, "1"]);
-  w([host, "2"], [xa[1]!, "1"]);
-  w([xa[0]!, "2"], [sfc, "A+"]);
-  w([xa[1]!, "2"], [sfc, "B-"]);
-  w([sfc, "A+"], [efc, "A+"]);
-  w([sfc, "B-"], [efc, "B-"]);
+  // COM A: the drives' bus, to the supply drive's terminals by link ends and looped on there to the
+  // extract drive's (v0.8 E88: each drive drawn once, on its own sheet).
+  linkOut("sfd-bus-0", [host, "1"], 6, 48);
+  linkOut("sfd-bus-1", [host, "2"], 6, 51);
   const psuM = view(modules.psu, 40, 40);
   const psuPins = chPins(modules.psu, modules.psu.points![0]!.name);
   w([psuM, psuPins[0]!], tap(c24, 40));
@@ -482,32 +544,49 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
 
   // ===========================================================================
   // Sheets 6–9: one module each, field devices below the boundary.
-  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem; point: string; channel: string; pins?: [string, string] }[]) => {
+  const moduleSheet = (m: PlantItem, title: string, wires: { dev: PlantItem | string; point?: string; channel: string; pins?: [string, string] }[]) => {
     page = addPage(p, title);
     setBoundary(p, page.id, BOUNDARY);
     addSection(p, page.id, title.toUpperCase(), [2, 2, 146, BOUNDARY - 4]);
     const mv = view(m, 8, 30);
     let x = 6;
+    const row: { x: number; draw: (y: number) => void }[] = [];
+    const used = new Map<string, number>();
     for (const wd of wires) {
       const [sig, com] = chPins(m, wd.channel);
+      if (typeof wd.dev === "string") {
+        // Drawn on its own sheet (v0.8 E88): the channel's two pins go there by link ends, laid as a
+        // staircase; a pin with more than one (a shared common) has each a unit further right.
+        const key = wd.dev;
+        [sig!, com!].forEach((pin, i) => {
+          const n = used.get(pin) ?? 0;
+          used.set(pin, n + 1);
+          const ex = xOf(mv, pin) + n;
+          row.push({ x: ex, draw: (y) => linkOut(`${key}-${i}`, [mv, pin], ex, y) });
+        });
+        continue;
+      }
       const dp = wd.dev.points!.find((q) => q.name === wd.point)!;
       const pins = wd.pins ?? [dp.pins[0]!, dp.pins[1]!];
-      const dv = view(wd.dev, x, FIELD, pins);
-      field([mv, sig!], [mv, com!], dv, pins[0], pins[1], x);
+      const dv = view(wd.dev, x, FIELD);
+      devView.set(wd.dev.id, dv);
+      through(dv, [[pins[0], [mv, sig!]], [pins[1], [mv, com!]]]);
       x += 14;
     }
+    stairs(row, 38, 3);
     return page;
   };
+  const devView = new Map<string, Element>();
   moduleSheet(modules.di, "Controller: digital inputs", [
-    { dev: SFD, point: "Run", channel: "DI1" },
-    { dev: SFD, point: "Fault", channel: "DI2" },
-    { dev: EFD, point: "Run", channel: "DI3" },
-    { dev: EFD, point: "Fault", channel: "DI4" },
+    { dev: "sfd-run", channel: "DI1" },
+    { dev: "sfd-fault", channel: "DI2" },
+    { dev: "efd-run", channel: "DI3" },
+    { dev: "efd-fault", channel: "DI4" },
     { dev: DPS1, point: "Proven", channel: "DI5" },
     { dev: DPS2, point: "Proven", channel: "DI6" },
-    { dev: DMP1, point: "Open", channel: "DI7" },
-    { dev: DMP1, point: "Closed", channel: "DI8" },
-    { dev: DMP2, point: "Closed", channel: "DI10" },
+    { dev: "dmp1-open", channel: "DI7" },
+    { dev: "dmp1-closed", channel: "DI8" },
+    { dev: "dmp2-closed", channel: "DI10" },
   ]);
   moduleSheet(modules.uio, "Controller: universal inputs", [
     { dev: TT1, point: "Value", channel: "IO1" },
@@ -517,19 +596,17 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     { dev: FLT, point: "Proven", channel: "IO5" },
   ]);
   const aoSheet = moduleSheet(modules.ao, "Controller: analogue outputs", [
-    { dev: SFD, point: "Speed", channel: "AO1" },
-    { dev: EFD, point: "Speed", channel: "AO2" },
+    { dev: "sfd-speed", channel: "AO1" },
+    { dev: "efd-speed", channel: "AO2" },
     { dev: VLV, point: "Position", channel: "AO3", pins: ["3", "2"] },
   ]);
-  // The valve's 24 V on the same sheet, from the panel's rails.
+  // The valve's 24 V on the same sheet, from the panel's rails: its one view, with all its terminals (v0.8 E88).
   {
     page = aoSheet;
     c24 = rail(D.V24, 4, 6, 140);
     c0 = rail(D.V0, 4, BOUNDARY - 8, 140);
-    const vv = view(VLV, 60, FIELD, ["1"]);
-    const t = term(60, BOUNDARY);
-    w(tap(c24, 60), [t, "1"]);
-    w([t, "2"], [vv, "1"]);
+    const vv = devView.get(VLV.id)!;
+    through(vv, [["1", tap(c24, xOf(vv, "1"))]]);
     void c0;
   }
   // DO-8: DO1 switches the BMS enable relay that heads the AHU enable.
@@ -545,6 +622,12 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   w([dov, doNo!], [kc, "A1"]);
   w([kc, "A2"], tap(c0, 60));
   linkContact(p, kcBms.id, kc.id);
+
+  // --- Link ends between sheets ------------------------------------------------------
+  for (const [key, e] of ends) {
+    if (!e.from || !e.to) throw new Error(`Link ${key} has ${e.from ? "no destination" : "no source"}`);
+    pairLinkEnds(p, e.from.id, e.to.id);
+  }
 
   // ===========================================================================
   // Sheet 10: the network diagram.

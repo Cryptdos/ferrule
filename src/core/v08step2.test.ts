@@ -108,27 +108,15 @@ describe("v0.8 E25: a view's terminals face one side, or two opposite sides", ()
 });
 
 describe("v0.8 E24: a plant's terminal can't be ticked onto a second view", () => {
-  test("one function says where else each terminal is shown; ticking one there is refused", () => {
+  test("plant has one view, with every terminal (v0.8.x4 E88): a second is refused, and there's nothing to tick", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const fan = addPlant(p, "U1", "Fan", ["1", "2", "3", "4", "5"]);
     const a = placePlantView(p, pg, fan.id, [20, 30]);
-    setPlantViewTerminals(p, pg, a.id, ["1", "2", "3"]);
-    const b = placePlantView(p, pg, fan.id, [60, 30]);
-    setPlantViewTerminals(p, pg, b.id, ["4", "5"]);
-    const elsewhere = shownElsewhere(p, b);
-    expect([...elsewhere.keys()]).toEqual(["1", "2", "3"]);
-    expect(elsewhere.get("1")!.el.id).toBe(a.id);
-    expect(elsewhere.get("1")!.address).toMatch(/^1-\d+$/);
-    expect(() => setPlantViewTerminals(p, pg, b.id, ["3", "4", "5"])).toThrow(/^Terminal 3 is shown on 1-\d+: untick it there first$/);
-    // Unticked there, it can be ticked here.
-    setPlantViewTerminals(p, pg, a.id, ["1", "2"]);
-    setPlantViewTerminals(p, pg, b.id, ["3", "4", "5"]);
-    expect(b.params.show).toBe("3,4,5");
-    // One already on both (pasted in) stays while others change; Check still has it.
-    a.params.show = "1,2,3";
-    setPlantViewTerminals(p, pg, b.id, ["3", "4"]);
-    expect(b.params.show).toBe("3,4");
+    expect(a.params.show).toBe("1,2,3,4,5");
+    expect(() => placePlantView(p, pg, fan.id, [60, 30])).toThrow(/^Plant is drawn once: U1 is on 1-\d+, with all its terminals$/);
+    expect(() => setPlantViewTerminals(p, pg, a.id, ["1", "2"])).toThrow(/shows every terminal/);
+    expect(shownElsewhere(p, a).size).toBe(0);
   });
 
   test("a module's channels: the same code", () => {

@@ -4,12 +4,19 @@
  * with the tag, pins and channel labels from the data.
  */
 import type { PlantItem } from "../core/model";
-import { moduleParam, plantPinsParam } from "../core/ops";
+import { viewsOf } from "../core/modules";
+import { moduleParam, plantDrawnOnce, plantPinsParam } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 
 export function startPlacing(editor: Editor, item: PlantItem): boolean {
   if (!item.terminals.length) {
     editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
+    return false;
+  }
+  // Plant is drawn once (v0.8 E88): only a module has another view.
+  const drawn = item.module ? undefined : viewsOf(editor.project, item.id)[0];
+  if (drawn) {
+    editor.flash(plantDrawnOnce(item, drawn.address));
     return false;
   }
   if (editor.mode !== "draft") editor.mode = "draft";

@@ -52,8 +52,8 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   if (el.symbol === "contact" && m?.el.symbol === "coil") t.coil = coilType(m.el);
   // A module view's title row: A3-23 · DI-8 · part of A2-5, AHU-1 outstation (controller.md §5).
   if (el.symbol === "plant-view" && el.params.pmod) t.xref = moduleTitle(project, el);
-  // A plant or module drawn more than once: where else it's drawn, after its tag (v0.6 E28).
-  if (el.symbol === "plant-view") {
+  // A module drawn more than once: where else it's drawn, after its tag (v0.6 E28). Plant is drawn once (v0.8 E88).
+  if (el.symbol === "plant-view" && el.params.pmod) {
     const views = otherViewPlaces(project, el);
     if (views.length) t.views = views;
   }

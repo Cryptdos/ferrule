@@ -1,7 +1,7 @@
 /** v0.6 step 3: drawing (design-v0.6.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject, type Element, type Page, type Segment } from "./model";
-import { addElement, addPage, addPlant, linkFromSource, placePlantView, setBoundary } from "./ops";
+import { addElement, addPage, addPlant, deleteElements, linkFromSource, placePlantView, setBoundary } from "./ops";
 import { inLabelBlock, labelBlockRect, localGeometry, PLANT, viewLayout, requireSymbol, segsWidth, tagWithPlaces, terminalPoint, type Prim } from "./symbols";
 import { textUnits, type Vec } from "./geometry";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
@@ -59,8 +59,7 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const { p, pg } = sheet();
     const withIds = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "RELAY", id: "C" }, "2": { group: "RELAY", id: "NO" } } });
     const lay = viewLayout(placePlantView(p, pg, withIds.id, [20, 76]));
-    // A second view, all its terminals named (a further one starts empty, v0.8 E61).
-    const b = brackets(placePlantView(p, pg, withIds.id, [60, 76], withIds.terminals))[0]!;
+    const b = brackets(p.pages[0]!.elements.find((e) => e.symbol === "plant-view")!)[0]!;
     expect(b.t === "line" && b.pts[1]![1]).toBeGreaterThan(lay.rowH);
     const plain = addPlant(p, "U2", "", ["1", "2"]);
     expect(lay.h - viewLayout(placePlantView(p, pg, plain.id, [100, 76])).h).toBeCloseTo(1.1 + lay.idH, 6);
@@ -70,6 +69,8 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const { p, pg } = sheet();
     const item = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "POWER" }, "2": { group: "POWER" } } });
     for (const side of ["left", "right", "bottom"]) {
+      // Drawn once (v0.8.x4 E88): placed, measured and taken off each time.
+      for (const e of p.pages[0]!.elements.filter((x) => x.symbol === "plant-view")) deleteElements(p, pg, [e.id]);
       const v = placePlantView(p, pg, item.id, [20, 40], item.terminals);
       v.params.side = side;
       const g = localGeometry(v, "U1");
@@ -231,6 +232,8 @@ describe("v0.6 step 3: E6, a typed width is the width drawn", () => {
     const item = addPlant(p, "U1", "", ["1", "2"], { pins: { "1": { group: "RUN" }, "2": { group: "RUN" } } });
     item.mark = "fan";
     for (const [mark, letters] of [["fan", ""], ["other", "IAQ"]] as const) {
+      // Drawn once (v0.8.x4 E88): placed, measured and taken off each time.
+      for (const e of p.pages[0]!.elements.filter((x) => x.symbol === "plant-view")) deleteElements(p, pg, [e.id]);
       const v = placePlantView(p, pg, item.id, [20, 40], item.terminals);
       v.params.pmark = mark;
       v.params.pmarkt = letters;
@@ -335,46 +338,24 @@ describe("v0.6 step 3: E26, a link end's place carries a letter when it shares a
   });
 });
 
-describe("v0.6 step 3: E28, a plant drawn more than once says where else it's drawn", () => {
+describe("v0.6 step 3: E28, a module drawn more than once says where else it's drawn (plant is drawn once, v0.8.x4 E88)", () => {
   const runs = (el: Element, p: ReturnType<typeof newProject>) =>
     localGeometry(el, elementTexts(el, p)).prims.flatMap((q) => (q.t === "text" && q.block ? [q] : []));
 
-  test("each view prints its other views' places after its tag, smaller, on the tag's line", () => {
+  test("plant is drawn once (v0.8.x4 E88): its view prints no other places", () => {
     const p = newProject("t");
-    const pages = [p.pages[0]!.id, addPage(p, "2").id, addPage(p, "3").id];
-    const fan = addPlant(p, "U1", "Fan", ["1", "2", "3"]);
-    const v1 = placePlantView(p, pages[0]!, fan.id, [22, 60], ["1"]);
-    placePlantView(p, pages[1]!, fan.id, [48, 60], ["2"]);
-    placePlantView(p, pages[2]!, fan.id, [78, 60], ["3"]);
-    expect(otherViewPlaces(p, v1)).toEqual(["2-25", "3-40"]);
-    const t = runs(v1, p);
-    const tag = t.find((q) => q.role === "tag")!;
-    const places = t.find((q) => q.role === "xref")!;
-    expect(tag.text).toBe("U1");
-    expect(places.text).toBe("(2-25, 3-40)");
-    expect(places.at[1]).toBe(tag.at[1]);
-    expect(places.at[0]).toBeGreaterThan(tag.at[0] + textWidth("U1", tag.size));
-    expect(places.size).toBeCloseTo(textUnits("detail"), 9);
-    expect(tag.size).toBeCloseTo(textUnits("tag"), 9);
-    // A plant drawn once prints none.
+    const pages = [p.pages[0]!.id];
     const once = addPlant(p, "U2", "", ["1"]);
     const v = placePlantView(p, pages[0]!, once.id, [100, 60]);
     expect(runs(v, p).some((q) => q.role === "xref")).toBe(false);
     expect(elementTexts(v, p).views).toBeUndefined();
   });
 
-  test("two views on one sheet; five wrap at a comma within the view plus 1.5 each side", () => {
-    const p = newProject("t");
-    const pg = p.pages[0]!.id;
-    const vav = addPlant(p, "VAV-01", "", ["1", "2", "3", "4", "5"]);
-    const views = [10, 30, 50, 70, 90].map((x, i) => placePlantView(p, pg, vav.id, [x, 60], [String(i + 1)]));
-    expect(otherViewPlaces(p, views[0]!)).toEqual(["1-16", "1-26", "1-36", "1-46"]);
-    const t = runs(views[0]!, p).filter((q) => q.role === "xref");
-    expect(t.length).toBeGreaterThan(1);
-    expect(t.every((q) => /,$/.test(q.text) || /\)$/.test(q.text))).toBe(true);
-    const lay = viewLayout(views[0]!);
-    const width = Math.max(lay.right - lay.left + 3, 12);
-    expect(tagWithPlaces("VAV-01", ["1-16", "1-26", "1-36", "1-46"], width).every((l) => segsWidth(l) <= width + 1e-9)).toBe(true);
+  test("five places wrap at a comma within the view plus 1.5 each side", () => {
+    const width = 12;
+    const lines = tagWithPlaces("VAV-01", ["1-16", "1-26", "1-36", "1-46"], width);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.every((l) => segsWidth(l) <= width + 1e-9)).toBe(true);
   });
 
   test("a module split in two, and in three: each view lists its other views; no 'continued from'", () => {

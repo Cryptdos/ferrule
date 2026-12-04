@@ -9,8 +9,10 @@
     deleteSegments,
     duplicateElements,
     moveElements,
+    plantDrawnOnce,
     rotateElements,
   } from "../../core/ops";
+  import { viewsOf } from "../../core/modules";
   import { benchOf, canRotate, nextRotation } from "../../core/symbols";
   import { api, ApiError } from "../api";
   import FileBrowser from "./FileBrowser.svelte";
@@ -524,10 +526,17 @@
       e.preventDefault();
       if (!ids.length) return;
       let copies: string[] = [];
+      // Plant is drawn once (v0.8 E88): a plant view isn't copied while its plant is drawn; a module view is.
+      const plantViews = editor.page.elements.filter((el) => ids.includes(el.id) && el.symbol === "plant-view" && !editor.project.plant.find((x) => x.id === el.params.plant)?.module);
       editor.apply((p) => {
         copies = duplicateElements(p, pageId, ids, [4, 0]);
       });
-      editor.selection = copies;
+      if (plantViews.length) {
+        const item = editor.project.plant.find((x) => x.id === plantViews[0]!.params.plant);
+        const at = item ? viewsOf(editor.project, item.id)[0] : undefined;
+        editor.flash(item && at ? plantDrawnOnce(item, at.address) : "Plant is drawn once");
+      }
+      if (copies.length) editor.selection = copies;
     } else if (e.key === "Delete" || e.key === "Backspace") {
       const cloudIds = editor.selectedClouds.map((c) => c.id);
       if (!ids.length && !segIds.length && !secIds.length && !cloudIds.length) return;

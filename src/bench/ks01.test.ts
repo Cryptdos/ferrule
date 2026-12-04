@@ -8,8 +8,8 @@ import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
-import { channelItems, channelShown, elsewhereByView, tickChannel } from "../core/modules";
-import { setPlantViewTerminals, setWireColour } from "../core/ops";
+import { channelItems, channelShown, elsewhereByView, tickChannel, viewsOf } from "../core/modules";
+import { duplicateElements, placePlantView, setPlantViewTerminals, setWireColour } from "../core/ops";
 import { pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds } from "../core/symbols";
@@ -274,12 +274,14 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(parts.diEmpty!.params.show).toBe("");
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });
-  test("the fan on three views: two lines on each", () => {
+  test("the fan on one view with all its terminals: plant is drawn once (E88)", () => {
     const fan = plant.fan!;
-    for (const v of [parts.fanPower!, parts.fanRun!, parts.fanFault!]) {
-      const lines = elsewhereByView(p, v, fan.terminals.map((t) => ({ name: terminalLabel(fan, t), pins: [t] }))).lines;
-      expect(lines).toHaveLength(2);
-    }
+    expect(viewsOf(p, fan.id)).toHaveLength(1);
+    expect(String(parts.fan!.params.show).split(",")).toEqual(fan.terminals);
+    const copy = parseProject(JSON.parse(JSON.stringify(p)));
+    const pg = copy.pages[4]!;
+    expect(() => placePlantView(copy, pg.id, fan.id, [60, 80])).toThrow(/Plant is drawn once: U5-\d+ is on 5-\d+/);
+    expect(duplicateElements(copy, pg.id, [parts.fan!.id], [4, 0])).toEqual([]);
   });
 });
 
