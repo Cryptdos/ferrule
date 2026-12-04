@@ -1207,7 +1207,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A 16-way module placed: blank. *Channels* 6: IO1–IO6; To draw shows IO7–IO16; *Place another view*, 6: IO7–IO12. The first view's list offers no more than 6. KS-01 sh. 5: C (5) on the first view only, named on the second's line.
 
-- [ ] **E95. In-line parts are 4 units from terminal to terminal, not 6.** *Tweak. PT (the parts' drawings), DR-8. Raised and ruled 4 Dec 2026, from two panel builders' drawings read against build 0.8.48.*
+- [x] **E95. In-line parts are 4 units from terminal to terminal, not 6.** *Built: PR 250.* *Tweak. PT (the parts' drawings), DR-8. Raised and ruled 4 Dec 2026, from two panel builders' drawings read against build 0.8.48.*
 
   **What's wrong.** *Your remark:* other drawings fit far more relays, contacts and lamps on a rung. On a plant page the bottom is the plant and its boundary terminals, and the controls have perhaps 70% of what's left: four or five parts between the rails, too few for an interlock chain (a fire alarm healthy, a pressure unit healthy, an enable). Measured at the same scale, the parts' bodies are about the same size as on those drawings (a relay coil about 6 × 4 mm on all three, tags 2.5 mm), and the lamp about 40% bigger. What costs the height is the spacing: every in-line part is 6 units (about 11 mm) from terminal to terminal, theirs about 7.5 mm, and each wire between parts needs room for its number and colour.
 

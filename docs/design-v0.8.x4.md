@@ -146,7 +146,7 @@ Judgement calls made while building, each with its step and PR.
 - **KS-01 sh. 5:** two meters right of the fan, as the case: one with its CT terminals on the right and the rest at the top (a corner layout), one with terminals on every side (the words by the corner). The note says what to check.
 - **Prints:** only KS-01 sh. 5 moved, by the new case.
 
-**Step 4, PR {N} (E95), through its gate.**
+**Step 4, PR 250 (E95), through its gate.**
 - **The parts.** Contacts of every kind, push buttons, selectors, the isolator family (isolator, contactor main contacts, breaker, RCD, overload, motor protection breaker, with their auxiliaries), fuses, coils and lamps: terminals at ±2, fixed contacts at ±1, the blade shorter. One set of constants in `symbols.ts` for all of them, so they can't drift apart.
 - **Boxes keep their size, as the entry says,** where the picture shows some shorter: the coil's box, a fuse's carrier (3.2 units) and an overload's box (2.6). Their leads take the difference, and the fuse's and the overload's terminal numbers stand beside the box, not above it. The lamp's circle is 2 across; its colour 1.2 from its centre.
 - **The three designed by hand:** the RCD's ring at the foot of the blades, flatter, clear of 2 and 4 under it; the breaker's top number 0.75 out, beside its cross; the emergency stop's and the key switch's tags left of the mushroom and the key's bow.
