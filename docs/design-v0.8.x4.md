@@ -168,7 +168,7 @@ Judgement calls made while building, each with its step and PR.
 - **KS-01 sheet 9, new:** the chain of six on a plant page, the hand-designed parts, the plug and socket. Its test checks the sizes, the chain's step, and that no text touches a part, wire labels included. Check's snapshot only counts 3 more loads.
 - **README:** `drawing-sheet.png` (CP-01 sheet 10) retaken.
 
-**Step 5, PR {N} (E74's rework), through its gate.**
+**Step 5, PR 251 (E74's rework), through its gate.**
 - **Built on PR 238's change, in a new PR.** E74's commit, picked onto `main` after E95. PR 238 is closed with a line pointing here.
 - **The repairs.** A wire the router runs along a rail it isn't wired to, or turns far past a stub facing away from its other end, is repaired alone. The router isn't run a second time; the repairs' own simple routes are used instead (out of each end, across and in, turning just past the stub). Each keeps clear of:
   - parts and contact tables;
