@@ -8,8 +8,9 @@
  *  - terminals: sheet-column, e.g. 10-12 (the strip groups them);
  *  - wire numbers: a wire on a terminal takes the terminal's number (the
  *    first along the strip, by sheet then left to right, if it reaches
- *    more than one); any other, the sheet-column of the conductor's start
- *    (its highest point), e.g. 11-22 (v0.3 §2);
+ *    more than one); any other, the sheet-column of the terminal it's fed
+ *    from (v0.8 E34, `feed.ts`), else of the conductor's start (its
+ *    highest point), e.g. 11-22 (v0.3 §2);
  *  - in each case the highest item in a column keeps the plain address and
  *    the rest, working down, get A, B, C…
  * Position numbering is the only scheme (v0.5 A50): it's part of the
@@ -21,6 +22,7 @@
  * 21/22, 33/34…).
  */
 import { fitBlock } from "./blocks";
+import { feeds } from "./feed";
 import { refreshConductors, supplyOf } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
@@ -274,9 +276,18 @@ export function renumber(project: Project): RenumberResult {
     fromTerminal.add(c.id);
     result.wires++;
   }
+  // 3. Otherwise from where it's fed (v0.8 E34, E19's feed): the terminal current comes in by, with every
+  // part closed; a wire with no feed (a signal, a volt-free loop, a return) by where it starts, as before.
+  const fed = feeds(project);
   for (const c of project.conductors) {
     if (keepsNumber(project, c) || fromTerminal.has(c.id)) continue;
-    // 3. Otherwise by where it starts (a wire off a block or rail on no supply, too).
+    const feed = fed.get(c.id);
+    const feedAt = feed ? terminalPoint(feed.el, feed.terminal) : null;
+    if (feed && feedAt) {
+      condItems.push({ id: c.id, page: feed.page.number, column: columnOf(feedAt[0]), y: feedAt[1], x: feedAt[0], group: "" });
+      continue;
+    }
+    // By where it starts (a wire off a block or rail on no supply, too): its end on the earliest sheet, then the highest.
     let start: { page: number; at: Vec } | null = null;
     for (const [id, term] of c.terminals) {
       const w = where.get(id);

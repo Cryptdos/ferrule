@@ -1,0 +1,128 @@
+/**
+ * Where each wire is fed from (v0.8 E34, with E19's feed): the start of a
+ * potential's chain, which E19 extends into the wires as built in round two.
+ *
+ * Read with every part closed, every switch and contact taken as made, every
+ * load on: a number never depends on what's switched in Simulate. The counts
+ * are from Simulate's flow (`currentFlow`): each node's hops from a supply's
+ * phase along the parts that carry current. A conductor's feed is the terminal on it that
+ * current comes in by, the one whose part's other side counts lowest, below
+ * the conductor's own; of two, the nearer the supply, then the one drawn
+ * first (earlier sheet, then higher, then further left). A conductor with
+ * none, a signal between two devices, a volt-free loop or a return, has no
+ * feed. Nothing here reads a wire number, so the order is always the drawing,
+ * then the feed, then the number.
+ */
+import type { Element, Page, Project } from "./model";
+import { compile, currentFlow, type Circuit, type SimState } from "./sim";
+import { terminalPoint } from "./symbols";
+
+export interface Feed {
+  el: Element;
+  page: Page;
+  terminal: string;
+}
+
+/**
+ * Hops from a supply with every part closed and every load on: Simulate's
+ * flow (`currentFlow`), its phases at 0, counted along the parts that carry
+ * current from them (contacts, switches, fuses, joins), not on through a load
+ * and back from the return side, which would make a wire near a return look
+ * near a supply. A closed openable terminal is no hop (v0.8 E80). An analogue
+ * output's signal isn't counted from: it's a signal, not a supply.
+ */
+function closedCounts(c: Circuit): Map<string, number> {
+  const closed: Circuit = { ...c, links: c.links.map((l) => ({ ...l, closed: () => true })) };
+  const energised: Record<string, boolean> = {};
+  const lamps: Record<string, boolean> = {};
+  const live = new Set<string>();
+  for (const l of c.loads) {
+    energised[l.el] = true;
+    if (l.kind === "lamp") lamps[l.el] = true;
+    for (const v of [l.a, l.b, ...(l.test ? [l.test] : []), ...(l.more ?? [])]) live.add(v);
+  }
+  for (const x of c.supplies) if (x.when) energised[x.when] = true;
+  const s: SimState = { t: 0, inputs: {}, energised, flags: {}, timed: {}, since: {}, lamps, live: [...live], returns: [], short: false, unstable: false };
+  const flow = currentFlow(closed, s);
+  const near = new Map<string, [string, number][]>();
+  for (const e of flow.edges) {
+    if (e.virtual || e.load) continue;
+    for (const [v, w] of [[e.a, e.b], [e.b, e.a]] as const) {
+      const list = near.get(v);
+      if (list) list.push([w, e.zero ? 0 : 1]);
+      else near.set(v, [[w, e.zero ? 0 : 1]]);
+    }
+  }
+  // An analogue output is a signal, not a feed (E34: a signal between two devices keeps today's rule).
+  const signals = new Set(c.supplies.filter((x) => c.points.get(x.el)?.form === "analogue-out").flatMap((x) => x.phases));
+  const dist = new Map<string, number>();
+  for (const [v, d] of flow.dist) if (d === 0 && !signals.has(v)) dist.set(v, 0);
+  const queue = [...dist.keys()];
+  for (let i = 0; i < queue.length; ) {
+    const v = queue[i++]!;
+    const d = dist.get(v)!;
+    for (const [w, step] of near.get(v) ?? []) {
+      const was = dist.get(w);
+      if (was !== undefined && was <= d + step) continue;
+      dist.set(w, d + step);
+      if (step) queue.push(w);
+      else queue.splice(i, 0, w);
+    }
+  }
+  return dist;
+}
+
+/** Each conductor's feed, by conductor id; none where it has no feed to find. */
+export function feeds(project: Project): Map<string, Feed> {
+  const out = new Map<string, Feed>();
+  if (!project.conductors.length) return out;
+  const c = compile(project);
+  const dist = closedCounts(c);
+  const where = new Map<string, { el: Element; page: Page }>();
+  for (const page of project.pages) for (const el of page.elements) where.set(el.id, { el, page });
+  // What each node is joined to through a part, and the part: links and loads alike.
+  const through = new Map<string, { el: string; other: string }[]>();
+  const join = (el: string, a: string, b: string) => {
+    if (a === b) return;
+    for (const [v, w] of [[a, b], [b, a]] as const) {
+      const list = through.get(v);
+      if (list) list.push({ el, other: w });
+      else through.set(v, [{ el, other: w }]);
+    }
+  };
+  for (const l of c.links) join(l.el, l.a, l.b);
+  for (const l of c.loads) {
+    if (l.kind === "dry") continue;
+    join(l.el, l.a, l.b);
+    if (l.test) join(l.el, l.test, l.b);
+    for (const m of l.more ?? []) join(l.el, m, l.b);
+  }
+  for (const cond of project.conductors) {
+    let best: { feed: Feed; count: number; page: number; at: [number, number] } | null = null;
+    for (const [id, term] of cond.terminals) {
+      const w = where.get(id);
+      if (!w) continue;
+      const node = c.nodes.get(`${id}:${term}`) ?? cond.id;
+      // A node no part carries current to from a supply (a return, a signal, after a load) has no feed.
+      const own = dist.get(node);
+      if (own === undefined) continue;
+      let count = Infinity;
+      for (const j of through.get(node) ?? []) {
+        if (j.el !== id) continue;
+        const d = dist.get(j.other);
+        if (d !== undefined && d < own && d < count) count = d;
+      }
+      if (count === Infinity) continue;
+      const at = terminalPoint(w.el, term);
+      if (!at) continue;
+      const better =
+        !best ||
+        count < best.count ||
+        (count === best.count &&
+          (w.page.number < best.page || (w.page.number === best.page && (at[1] < best.at[1] || (at[1] === best.at[1] && at[0] < best.at[0])))));
+      if (better) best = { feed: { el: w.el, page: w.page, terminal: term }, count, page: w.page.number, at: [at[0], at[1]] };
+    }
+    if (best) out.set(cond.id, best.feed);
+  }
+  return out;
+}

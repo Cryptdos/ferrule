@@ -226,6 +226,10 @@ describe("KS-01 sheet 4: a join of supplies through a field link names the link'
 });
 
 describe("KS-01 sheet 4: numbers", () => {
+  test("FEED's outgoing wire is numbered from the fuse, where it's fed, not from the contact's end further left (E34)", () => {
+    expect(numberOf(wires.fedFrom!)).toBe(parts.feedFuse!.tag.replace(/^F/, ""));
+    expect(numberOf(wires.fedFrom!)).not.toBe(parts.fedContact!.tag.replace(/^K/, ""));
+  });
   test("the link below the boundary doesn't carry S24's number across: out is S24's, back onto S0V is S0V's (E66)", () => {
     expect(numberOf(wires.numOut!)).toBe(tagOf("S24"));
     expect(numberOf(wires.numBack!)).toBe(tagOf("S0V"));

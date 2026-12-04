@@ -8,7 +8,7 @@
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
  *  2. No source, nothing live (E55).
  *  3. Field wires and colour (E43, E47, E65; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
- *  4. Numbers (E66; through plant).
+ *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end).
  *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
@@ -313,6 +313,21 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([psv, "2"], [nd, "2"]);
   wires.plantBack = w([nd, "1"], [kp, "A1"]);
   w([kp, "A2"], [n0, "55"]);
+  // Fed from where it is (E34): F4's outgoing wire runs left, level, to a contact; it's numbered from the
+  // fuse, where it's fed, not from the contact's end, further left at the same height (today's rule).
+  const ff = add("fuse", 140, 36, { label: "FEED" });
+  const fkc = add("contact", 124, 42);
+  const fk = add("coil", 124, 50);
+  linkContact(p, fkc.id, fk.id);
+  w([n24, "140"], [ff, "1"]);
+  wires.fedFrom = w([ff, "2"], [fkc, "13"]);
+  w([fkc, "14"], [fk, "A1"]);
+  w([fk, "A2"], [n0, "124"]);
+  parts.feedFuse = ff;
+  parts.fedContact = fkc;
+  // With FEED on the sheet the router takes 4-27 off the 24V rail, straight up to PRESSURE OK's A1:
+  // its label goes to the right of the coil, clear of the wire's number.
+  updateElement(p, page.id, kp.id, { labelAt: [13, 0] });
   note(80, 20, [
     "S24 out to the left-hand terminal and the wire back",
     "onto S0V keep their own rails' numbers: the link below",
@@ -320,6 +335,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "this sheet, S24 is joined to S0V: deliberate. (On Spare 24V, which",
     "nothing feeds, so its short doesn't stop Simulate.)",
     "Through the pressure switch: its own number either side.",
+    "FEED's outgoing wire: numbered from the fuse, where it's",
+    "fed, not from the contact's end further left (E34).",
   ]);
 
   // ---------------------------------------------------------------- 5. Plant and module views

@@ -304,7 +304,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Three CTs on a supply's L1, L2 and L3, their S2s commoned and earthed, their S1s through terminals to a meter's plant view, as in the mock-up.
 
-- [ ] **E19. The wires as built: Ferrule works out the looping.** *Missing. SC-3, SC-5, SC-16, DR-50. From points 73, 76, 79 and 83 to 94. Build 0.7.19. Ruled 1 Dec 2026.*
+- [ ] **E19. The wires as built: Ferrule works out the looping.** *Missing. SC-3, SC-5, SC-16, DR-50. From points 73, 76, 79 and 83 to 94. Build 0.7.19. Ruled 1 Dec 2026.* *Its feed built with E34: PR 243 (`feeds`, `src/core/feed.ts`); the rest is round two's.*
 
   **What's wrong.** The wire check lists each leg as it's drawn. A leg that ends at a tee has the end *(junction)*, and a leg off a rail has the rail's name. Neither is a thing in the panel: a builder can't land a wire on a junction or a drawn rail. The Markers schedule (SC-5) has a marker only at each real end, so the ends a tee or a rail stands for have none. *Your ruling:* Ferrule has to work out where the looping goes; doing it by hand would take far too long.
 
@@ -369,7 +369,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E20, and E6 (in v0.9), whose wire check is ticked off from it.
 
-- [ ] **E34. A wire is numbered from the end it's fed from.** *Fix. NU-6, DR-45. From point 112. Build 0.7.19. Ruled 1 Dec 2026. Brought into the third fix build with E19's feed, ruled 3 Dec 2026.*
+- [x] **E34. A wire is numbered from the end it's fed from.** *Built: PR 243.* *Fix. NU-6, DR-45. From point 112. Build 0.7.19. Ruled 1 Dec 2026. Brought into the third fix build with E19's feed, ruled 3 Dec 2026.*
 
   **What's wrong.** *Your remark:* a wire comes in from sheet 1 as 1-18A, goes through F2-7 and should become 2-7, but becomes 1-22A. A wire on no terminal and no supply is numbered from its end on the earliest sheet, then the highest on it (NU-6). Through a link pair it's one wire (DR-45), so a wire leaving a fuse on sheet 2 for a contact on sheet 1 is numbered from sheet 1. See `qa_pics\Screenshot 2026-12-01 link-number-sh2.png` and `link-number-sh1.png`.
 
