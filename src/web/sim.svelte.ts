@@ -7,6 +7,7 @@ import {
   advance,
   compile,
   describeAction,
+  flag,
   initialState,
   inputValue,
   nextTimer,
@@ -86,6 +87,22 @@ export class Simulator {
       this.state = toggle(this.circuit, this.state, id);
       this.log = [...this.log, { do: "toggle", el: id }];
     }
+  }
+
+  /** Can this be flagged by hand (a coil or timer, v0.8 E22)? */
+  isFlaggable(id: string): boolean {
+    return this.circuit.flaggable.has(id);
+  }
+
+  /** How a coil or timer is flagged: "run", "now", or undefined. */
+  flagOf(id: string): "run" | "now" | undefined {
+    return this.state.flags[id];
+  }
+
+  /** Click on a coil or timer: flag it, or clear its flag; `now` (Shift+click) puts a timer over at once. */
+  flag(id: string, now = false): void {
+    this.state = flag(this.circuit, this.state, id, now);
+    this.log = [...this.log, { do: "flag", el: id, ...(now ? { now: true as const } : {}) }];
   }
 
   wait(seconds: number): void {

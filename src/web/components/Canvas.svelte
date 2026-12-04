@@ -856,6 +856,9 @@
         sim.hold(input, sim.value(input) !== 1);
       } else if (input) {
         sim.operate(input);
+      } else if (hit && sim.isFlaggable(hit.id)) {
+        // A coil or timer is flagged by hand (v0.8 E22); Shift+click puts a timer over at once.
+        sim.flag(hit.id, e.shiftKey);
       } else gesture = { kind: "pan", client: [e.clientX, e.clientY], start: { x: view.x, y: view.y } };
       return;
     }
@@ -1821,10 +1824,10 @@
             {#if simNever.has(el.id)}
               <rect class="sim-never" x={el.pos[0] + g.bbox.x - 0.8} y={el.pos[1] + g.bbox.y - 0.8} width={g.bbox.w + 1.6} height={g.bbox.h + 1.6} rx="0.8" />
             {/if}
-            {#if sim.isInput(el.id)}
+            {#if sim.isInput(el.id) || sim.isFlaggable(el.id)}
               <rect
                 class="sim-input"
-                class:active={sim.value(el.id) === 1}
+                class:active={sim.isInput(el.id) ? sim.value(el.id) === 1 : !!sim.flagOf(el.id)}
                 x={el.pos[0] + g.bbox.x - 0.4}
                 y={el.pos[1] + g.bbox.y - 0.4}
                 width={g.bbox.w + 0.8}
@@ -1941,6 +1944,21 @@
       {/if}
       {#if sim}
         {#each page.elements as el (el.id)}
+          {@const flagged = sim.flagOf(el.id)}
+          {#if flagged}
+            {@const g = geoms.get(el.id)}
+            {#if g}
+              <!-- Flagged by hand (v0.8 E22): a small flag at the body's top left corner, clear of the
+                   contact table. Filled when its contacts are over now; outlined on a timer flagged to
+                   run its time. -->
+              {@const fx = el.pos[0] + g.body.x - 0.3}
+              {@const fy = el.pos[1] + g.body.y - 0.3}
+              <g class="sim-flag" class:running={flagged === "run" && isTimerCoil(el)}>
+                <line x1={fx} y1={fy} x2={fx} y2={fy - 3} />
+                <path d="M {fx} {fy - 3} L {fx - 2.2} {fy - 2.3} L {fx} {fy - 1.6} Z" />
+              </g>
+            {/if}
+          {/if}
           {#if isTimerCoil(el)}
             {@const left = sim.remaining(el.id)}
             {#if left !== null}
@@ -2234,6 +2252,18 @@
     stroke-width: 0.15;
     stroke-dasharray: 0.5 0.3;
     cursor: pointer;
+  }
+  .sim-flag line {
+    stroke: #e67e1e;
+    stroke-width: 0.25;
+  }
+  .sim-flag path {
+    fill: #e67e1e;
+    stroke: #e67e1e;
+    stroke-width: 0.2;
+  }
+  .sim-flag.running path {
+    fill: none;
   }
   .sim-input.active {
     fill: rgba(230, 126, 30, 0.12);

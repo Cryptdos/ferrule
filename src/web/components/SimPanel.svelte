@@ -73,7 +73,8 @@
   {#each neverBroken as e (e.id)}<div class="fault">{describeExpectation(editor.project, e, list)}: it's happened.</div>{/each}
   <p class="hint">
     Click switches, selectors and plant outputs on the drawing (outlined in orange). A push button is held while the mouse is
-    down (Shift+click holds it until clicked again). Plant inputs turn green when they see what's expected, red when they
+    down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil
+    unpowered (Shift+click puts a timer over at once). Plant inputs turn green when they see what's expected, red when they
     don't. Double-click a contact or link end to follow it.
   </p>
 
@@ -146,6 +147,8 @@
       <span class="where">
         {#if timer && since !== undefined}{Math.max(0, timer.delay - (s.t - since)).toFixed(1)} s{/if}
         {#if timer && s.timed[el.id]}timed out{/if}
+        <!-- Flagged by hand (v0.8 E22). -->
+        {#if s.flags[el.id] === "now"}flagged at once{:else if s.flags[el.id]}flagged{/if}
       </span>
     </div>
   {/each}

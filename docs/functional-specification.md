@@ -681,7 +681,7 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 
 ### Operating
 
-- **SM-1** Clicking a switch, selector, isolator, breaker or plant output on the drawing operates it. Operable things are outlined in orange.
+- **SM-1** Clicking a switch, selector, isolator, breaker or plant output on the drawing operates it; clicking a coil or timer flags it by hand (SM-38, v0.8 E22). Operable things are outlined in orange, coils and timers among them.
 - **SM-2** A push button is held while the mouse is down; `Shift`+click latches it until clicked again. An emergency stop or a key push button latches with a click and releases with the next (PT-2).
 - **SM-3** A selector steps to its next position at each click; the position it's in is boxed, and each of its poles is drawn open or closed as it is in that position.
 - **SM-4** Clicking a fuse blows it, drawn broken; clicking again replaces it.
@@ -690,11 +690,12 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 - **SM-7** `PgUp`/`PgDn` and double-click links work as in Draft.
 - **SM-8** Every tile is live and shares one simulation.
 - **SM-9** A door GA sheet shows its lamps lit in their colour when their schematic lamps are lit (unlit ones dim), in detail frames too. The door is for seeing only; the panel is worked through the circuit.
+- **SM-38** A coil or timer is flagged by hand (v0.8 E22), as a relay's test flag is pushed over: clicked, its contacts go over on every sheet as if it had pulled in, and stay over until it's clicked again. A flag puts no voltage on the coil: it's drawn with a small orange flag at its top left corner and isn't red unless its circuit is live too, and it carries no current and draws nothing (SM-20). A flag only holds a coil in, never out against its circuit. A timer clicked is flagged as if energised: it runs its function and time (SM-6), *Next timer* jumping to it as usual, its flag outlined; `Shift`+click flags it at once, its contacts over now and its time skipped, its flag filled. A click on a flagged timer clears it, whichever way it was flagged. Its contacts' instantaneous poles go over with either flag. Expectations are judged on what the contacts do. *Reset* clears every flag.
 
 ### The simulation panel
 
 - **SM-10** The floating panel shows the clock with *Run*/*Pause*, a clock speed, *Next timer* (jumps to when the next timer finishes) and *Reset*.
-- **SM-11** It lists *Supplies*, *Plant points* (inputs that don't see what's expected first), *Inputs*, *Coils and lamps* and *Expectations*, each with its live state; clicking a name shows it on the drawing.
+- **SM-11** It lists *Supplies*, *Plant points* (inputs that don't see what's expected first), *Inputs*, *Coils and lamps* and *Expectations*, each with its live state (a coil or timer flagged by hand reads *flagged*, a timer flagged at once *flagged at once*, v0.8 E22); clicking a name shows it on the drawing.
 - **SM-12** A short reads *Short circuit: the supply is shorted to 0V through closed contacts.* A circuit that won't settle reads *The circuit doesn't settle: relays chatter.*
 
 ### Power

@@ -118,6 +118,8 @@ export interface Circuit {
   viewGroups: Map<string, string>;
   /** Whether each thing a condition can name is on, by ref. */
   states: Map<string, (s: SimState) => boolean>;
+  /** Coils and timer coils, which can be flagged by hand (v0.8 E22). */
+  flaggable: Set<string>;
 }
 
 export interface SimState {
@@ -126,6 +128,12 @@ export interface SimState {
   inputs: Record<string, number>;
   /** Coils and timer coils energised. */
   energised: Record<string, boolean>;
+  /**
+   * Coils and timers flagged by hand (v0.8 E22), kept apart from energised: a flag moves the
+   * contacts and puts no voltage on the coil. "run": as if energised (a timer runs its time);
+   * "now": a timer's contacts over at once, its time skipped.
+   */
+  flags: Record<string, "run" | "now">;
   /** Timer contacts operated. */
   timed: Record<string, boolean>;
   /** When each timer started timing (simulation seconds). */
@@ -187,8 +195,10 @@ export function compile(project: Project): Circuit {
       const operated = (s: SimState): boolean => {
         if (master) {
           // A contact on a timer coil follows the timer's function, unless it's one of its plain contacts.
-          if (isTimerCoil(master) && el.params.instant !== true) return !!s.timed[master.id];
-          return !!s.energised[master.id];
+          // A flagged coil's contacts go over as if it had pulled in (v0.8 E22).
+          const flag = s.flags[master.id];
+          if (isTimerCoil(master) && el.params.instant !== true) return !!s.timed[master.id] || flag === "now";
+          return !!s.energised[master.id] || !!flag;
         }
         return (s.inputs[el.id] ?? 0) === 1;
       };
@@ -438,7 +448,8 @@ export function compile(project: Project): Circuit {
     else if (!states.has(l.el)) states.set(l.el, (s) => !!s.energised[l.el]);
   }
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
-  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups };
+  const flaggable = new Set(loads.filter((l) => l.kind === "coil" || l.kind === "timer").map((l) => l.el));
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable };
 }
 
 /** A device's own pin, whichever views show it. */
@@ -484,7 +495,7 @@ class UF {
 
 /** Everything off (isolators and breakers on), at time zero, solved. */
 export function initialState(c: Circuit): SimState {
-  return settle(c, { t: 0, inputs: {}, energised: {}, timed: {}, since: {}, lamps: {}, live: [], returns: [], short: false, unstable: false });
+  return settle(c, { t: 0, inputs: {}, energised: {}, flags: {}, timed: {}, since: {}, lamps: {}, live: [], returns: [], short: false, unstable: false });
 }
 
 /** One pass: which loads are energised with the contacts as they are. */
@@ -723,7 +734,7 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
 
 /** Solve until stable at the current time. */
 export function settle(c: Circuit, s: SimState): SimState {
-  const next: SimState = { ...s, inputs: { ...s.inputs }, energised: { ...s.energised }, timed: { ...s.timed }, since: { ...s.since } };
+  const next: SimState = { ...s, inputs: { ...s.inputs }, energised: { ...s.energised }, flags: { ...s.flags }, timed: { ...s.timed }, since: { ...s.since } };
   next.unstable = false;
   for (let i = 0; i < 64; i++) {
     const r = pass(c, next);
@@ -754,7 +765,8 @@ export function settle(c: Circuit, s: SimState): SimState {
     }
     // Timers.
     for (const [id, t] of c.timers) {
-      const r = stepTimer(t.mode, t.delay, !!next.energised[id], !!next.timed[id], next.since[id], next.t);
+      // A timer flagged to run its time runs as if it were energised (v0.8 E22).
+      const r = stepTimer(t.mode, t.delay, !!next.energised[id] || next.flags[id] === "run", !!next.timed[id], next.since[id], next.t);
       const done = r.done;
       if (r.since === undefined) delete next.since[id];
       else next.since[id] = r.since;
@@ -862,6 +874,20 @@ export function toggle(c: Circuit, s: SimState, el: string): SimState {
   return settle(c, { ...s, inputs: { ...s.inputs, [el]: next } });
 }
 
+/**
+ * Flag a coil or timer by hand, or clear its flag (v0.8 E22). A coil's flag
+ * moves its contacts as if it had pulled in; a timer's runs its function and
+ * time, or with `now` (Shift+click) puts its contacts over at once. A click on
+ * a flagged one clears it, whichever way it was flagged.
+ */
+export function flag(c: Circuit, s: SimState, el: string, now = false): SimState {
+  if (!c.flaggable.has(el)) return s;
+  const flags = { ...s.flags };
+  if (flags[el]) delete flags[el];
+  else flags[el] = now && c.timers.has(el) ? "now" : "run";
+  return settle(c, { ...s, flags });
+}
+
 /** An input's current setting. */
 export function inputValue(c: Circuit, s: SimState, el: string): number {
   return s.inputs[el] ?? c.inputs.find((i) => i.el === el)?.initial ?? 0;
@@ -905,7 +931,7 @@ export function nextTimer(c: Circuit, s: SimState): number | null {
 // Expectations (controller.md §6), judged live as the panel is operated. Check logic went in v0.6 (E19).
 
 /** Something done by hand in Simulate, for Claude's simulate tool to report step by step. */
-export type Action = { do: "toggle"; el: string } | { do: "press"; el: string } | { do: "wait"; seconds: number };
+export type Action = { do: "toggle"; el: string } | { do: "press"; el: string } | { do: "flag"; el: string; now?: true } | { do: "wait"; seconds: number };
 
 /**
  * Nothing is part-way through timing (a flasher doesn't count: it never
@@ -1010,6 +1036,7 @@ export function describeAction(c: Circuit, a: Action, inputLabel = true): string
   const name = c.names.get(a.el) ?? a.el;
   const input = c.inputs.find((i) => i.el === a.el);
   const what = inputLabel && input?.label ? ` (${input.label})` : "";
+  if (a.do === "flag") return `flag ${name}${a.now ? " at once" : ""}`;
   return a.do === "press" ? `press ${name}${what}` : `operate ${name}${what}`;
 }
 
