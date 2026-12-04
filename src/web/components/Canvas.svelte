@@ -71,6 +71,7 @@
   import { cloudPath } from "../../core/titleblock";
   import { readImage } from "../images";
   import { elementTexts } from "../../core/tags";
+  import { snapGuides, type Guide } from "../../core/snapguides";
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
@@ -114,7 +115,7 @@
 
   type Gesture =
     | { kind: "pan"; client: Vec; start: { x: number; y: number } }
-    | { kind: "drag"; start: Vec; delta: Vec; ids: string[] }
+    | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[] }
     | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[] }
     | { kind: "band"; start: Vec; cur: Vec; add: boolean }
     | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean }
@@ -123,7 +124,7 @@
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
-    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView }
+    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[] }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
@@ -417,6 +418,51 @@
     if (it.kind === "dim" && it.dim) return dimLayout(editor.project, page, it as GaItem).box;
     return { x: GA_ORIGIN[0] + mmToUnits(frame, it.x - frame.x0), y: GA_ORIGIN[1] + mmToUnits(frame, it.y - (frame.y0 ?? 0)), w: mmToUnits(frame, it.w), h: mmToUnits(frame, it.h) };
   };
+
+  /** About 8 pixels on screen, in sheet units: how close an edge must come to snap (v0.8 E91). */
+  const snapReach = () => (8 * view.w) / Math.max(1, box.w);
+
+  /** Layout's snap guides (v0.8 E91): the dragged items' outline against the sheet's other items, in mm, to the half mm items move by. */
+  function layoutSnap(ids: string[], d: Vec): { dx: number; dy: number; guides: Guide[] } {
+    const items = (page.gaItems ?? []).filter((i) => !i.dim);
+    const moving = items.filter((i) => ids.includes(i.id));
+    if (!moving.length || !frame) return { dx: 0, dy: 0, guides: [] };
+    const x0 = Math.min(...moving.map((i) => i.x)) + d[0];
+    const y0 = Math.min(...moving.map((i) => i.y)) + d[1];
+    const x1 = Math.max(...moving.map((i) => i.x + i.w)) + d[0];
+    const y1 = Math.max(...moving.map((i) => i.y + i.h)) + d[1];
+    const mmPerUnit = Math.abs(sheetToGa(frame, [1, 0])[0] - sheetToGa(frame, [0, 0])[0]);
+    return snapGuides({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, items.filter((i) => !ids.includes(i.id)), snapReach() * mmPerUnit, 0.5);
+  }
+
+  /** Annotate's snap guides (v0.8 E91): the dragged parts' bodies against the sheet's other annotations, to whole units. */
+  function annotateSnap(ids: string[], d: Vec): { dx: number; dy: number; guides: Guide[] } {
+    const body = (el: (typeof page.elements)[number]) => {
+      const g = geoms.get(el.id);
+      return g ? { x: el.pos[0] + g.body.x, y: el.pos[1] + g.body.y, w: g.body.w, h: g.body.h } : null;
+    };
+    const mine = page.elements.filter((el) => ids.includes(el.id)).flatMap((el) => body(el) ?? []);
+    if (!mine.length) return { dx: 0, dy: 0, guides: [] };
+    const x0 = Math.min(...mine.map((r) => r.x)) + d[0];
+    const y0 = Math.min(...mine.map((r) => r.y)) + d[1];
+    const x1 = Math.max(...mine.map((r) => r.x + r.w)) + d[0];
+    const y1 = Math.max(...mine.map((r) => r.y + r.h)) + d[1];
+    const others = page.elements.filter((el) => !ids.includes(el.id) && benchOf(el) === "annotate").flatMap((el) => body(el) ?? []);
+    return snapGuides({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, others, snapReach(), 1);
+  }
+
+  /** The guides being drawn, in sheet units. */
+  const guideLines = $derived.by((): [number, number, number, number][] => {
+    const g = gesture as Gesture;
+    if (g?.kind === "drag" && g.guides) return g.guides.map((q) => (q.axis === "x" ? [q.at, q.from, q.at, q.to] : [q.from, q.at, q.to, q.at]));
+    if (g?.kind === "gadrag" && g.guides && frame) {
+      return g.guides.flatMap((q): [number, number, number, number][] => {
+        const r = gaRect(q.axis === "x" ? { x: q.at, y: q.from, w: 0, h: q.to - q.from } : { x: q.from, y: q.at, w: q.to - q.from, h: 0 });
+        return r ? [[r.x, r.y, r.x + r.w, r.y + r.h]] : [];
+      });
+    }
+    return [];
+  });
 
   function hitGa(pt: Vec): GaItem | null {
     // This sheet's own items only: a door's devices drawn from another sheet are edited there.
@@ -1091,7 +1137,14 @@
       const k = view.w / box.w;
       view = { ...view, x: g.start.x - (e.clientX - g.client[0]) * k, y: g.start.y - (e.clientY - g.client[1]) * k };
     } else if (g.kind === "drag") {
-      const d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
+      let d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
+      // Annotate places things freely: edges and centre lines snap to others' close by, a guide drawn (v0.8 E91).
+      // Draft keeps its grid. Whole units, as a drag always moves.
+      if (bench === "annotate") {
+        const s = annotateSnap(g.ids, d);
+        d = [d[0] + s.dx, d[1] + s.dy];
+        g.guides = s.guides;
+      }
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) g.delta = d;
     } else if (g.kind === "leg") {
       const d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
@@ -1106,6 +1159,12 @@
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
       g.delta = [snapMm(mm[0] - g.start[0], e.shiftKey), snapMm(mm[1] - g.start[1], e.shiftKey)];
+      // Layout: the selection's edges and centre lines snap to other items' close by, a guide drawn (v0.8 E91).
+      if (g.kind === "gadrag" && !g.through) {
+        const s = layoutSnap(g.ids, g.delta);
+        g.delta = [g.delta[0] + s.dx, g.delta[1] + s.dy];
+        g.guides = s.guides;
+      }
     } else if (g.kind === "ganew") {
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
@@ -2017,6 +2076,9 @@
       {#if gaNew}
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
       {/if}
+      {#each guideLines as l, i (i)}
+        <line class="snap-guide" x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} />
+      {/each}
       {#if dimPreview}
         {#if dimPreview.layout}
           <g class="dim-ghost">
@@ -2288,6 +2350,12 @@
     fill: #fff;
     stroke: #1e6ee6;
     stroke-width: 0.15;
+  }
+  /* A snap guide while an edge or centre line matches (v0.8 E91). */
+  .snap-guide {
+    stroke: #e0368c;
+    stroke-width: 0.12;
+    pointer-events: none;
   }
   .band {
     fill: rgba(30, 110, 230, 0.06);

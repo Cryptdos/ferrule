@@ -1401,7 +1401,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The project list in the built exe: each example added and opened.
 
-- [ ] **E91. Snap guides while dragging, and Align keeps a group together on a label plate.** *Tweak. WN-27, LA-16. Raised and ruled 4 Dec 2026.*
+- [x] **E91. Snap guides while dragging, and Align keeps a group together on a label plate.** *Built: PR 252.* *Tweak. WN-27, LA-16. Raised and ruled 4 Dec 2026.*
 
   **What's wrong.** *Your remark:* centring two lamps, level with each other, on a label plate takes working out by hand. Align centres each thing picked on its own, so picking both lamps then the plate puts both lamps on the plate's centre, one on the other, and picking all three with a box does the same against their outline.
 
