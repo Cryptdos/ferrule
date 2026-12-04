@@ -1168,7 +1168,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Two devices below the boundary joined by a field wire, *Core colour* Bu, *Stripe* Wh: it prints *Bu/Wh*. A field wire off a coloured rail: no colour.
 
-- [ ] **E92. A colour set by hand is never overridden; a wire's colour reads *Auto* until one is.** *Tweak. DR-23, DR-27, DR-28, DR-33. Raised and ruled 4 Dec 2026. Goes with E90; settles E82's refill.*
+- [x] **E92. A colour set by hand is never overridden; a wire's colour reads *Auto* until one is.** *Built: PR 245.* *Tweak. DR-23, DR-27, DR-28, DR-33. Raised and ruled 4 Dec 2026. Goes with E90; settles E82's refill.*
 
   **What's wrong.** A leg's colour is filled in when it's drawn (DR-27) and written onto the leg, just as one picked by hand is, so nothing knows which was chosen. That's why E47 stripped colour off a wire set to *Field*, and why setting a wire back to *Panel wiring* refills its colour (E82): neither can tell a colour you chose from one it was given. *Your ruling:* a colour set by hand is never overridden by anything automatic, either way; a colour not set by hand just follows its rules.
 
