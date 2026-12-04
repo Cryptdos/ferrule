@@ -104,6 +104,15 @@ The eight read against each other and against 0.8.48, 4 Dec 2026:
 
 Judgement calls made while building, each with its step and PR.
 
+**Step 0, PR 244.** Set up as planned. Nothing in the user's folder changed by it (the list, this plan and the specification came in as they were), so nothing was synced back.
+
+**Step 1, PR 245 (E92).**
+- **How *Auto* follows, and one approach dropped.** The plan's way was kept: the leg keeps its colour, written on it, and gains `colourSet`. I first tried working every *Auto* leg out afresh from the whole drawing on every change. It moved 33 legs on the examples: CP-01's digital input sheets (25 to 29), where a volt-free contact's return to 0V was left uncoloured because the channel's pink was set before it was drawn, and KS-01 sh. 4's deliberate short. Treating hand-set legs as sources in the same wave also broke E4's earth tee, turning the white legs either side of it green-yellow or none. The old fill depends on the order things were drawn, and the examples rely on it. So the fill is unchanged (first come; a leg two colours reach is left without), and *Auto* follows what gave it: when a rail's, block's, conductor's or leg's colour changes, or a wire goes, the *Auto* legs that had the old colour through *Auto* legs are cleared and filled again. That happens only if nothing else of that colour still gives it to them. Blocks, rails and arrows fill first, then legs set by hand fill what's left, so an earth tee set GnYe never takes over the white legs beside it. Not one leg's colour, and nothing printed, moves on any fixture.
+- ***None* set by hand** stays in the list under *Auto*: picking it sets the leg to no colour by hand, so nothing fills it. *Auto* gives it back. This turns round the v0.6 test where a leg cleared by hand filled again once something connected was given a colour: now it stays clear until it's given back to *Auto*.
+- **Stripe** is greyed while *Auto* is picked: *Auto* gives the stripe along with the colour.
+- **E47's refusal, greying and drop on reading** stay until E90 (the next PR), as the plan splits them. What E92 changes now: *Kind* set to *Field* no longer takes a colour set by hand off, and a file keeps a colour set by hand on a field wire.
+- **Claude's `set_wire`:** a colour sets it by hand; an empty colour gives it back to *Auto*. Its answer says whether the colour is set by hand.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.

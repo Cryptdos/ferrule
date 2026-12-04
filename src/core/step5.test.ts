@@ -25,7 +25,7 @@ describe("wire colour on creation", () => {
     expect(legAt(p, k.id, "A1").colour).toBe("Bu");
   });
 
-  test("a wire from the far side of a fuse or contact takes the colour of the wire into it (T5); a copy (v0.6 E4)", () => {
+  test("a wire from the far side of a fuse or contact takes the colour of the wire into it (T5); *Auto*, it follows (v0.8 E92)", () => {
     const { p, pg } = project();
     const f = addElement(p, pg, "fuse", [20, 20]);
     const k = addElement(p, pg, "contact", [40, 20]);
@@ -37,12 +37,12 @@ describe("wire colour on creation", () => {
     expect(legAt(p, f.id, "2").colour).toBe("Rd");
     connect(p, pg, [k.id, "14"], [h.id, "+V"]);
     expect(legAt(p, h.id, "+V").colour).toBe("Rd");
-    // A copy: changing the first wire later, just that one, doesn't follow through.
+    // *Auto*, not a copy (v0.8 E92): changing the first wire later, the wires that took it follow.
     setWireColour(p, pg, [into.id], "Bu");
-    expect(legAt(p, h.id, "+V").colour).toBe("Rd");
-    // All of them: the connected wires that were Rd go with it.
+    expect(legAt(p, h.id, "+V").colour).toBe("Bu");
+    expect(legAt(p, h.id, "+V").colourSet).toBeUndefined();
     setWireColour(p, pg, [into.id], "Og", { connected: true });
-    expect(legAt(p, f.id, "2").colour).toBe("Rd");
+    expect(legAt(p, f.id, "2").colour).toBe("Og");
     setWireColour(p, pg, [legAt(p, f.id, "2").id], "Og", { connected: true });
     expect(legAt(p, h.id, "+V").colour).toBe("Og");
   });

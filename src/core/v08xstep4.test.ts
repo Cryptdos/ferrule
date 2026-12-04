@@ -58,10 +58,9 @@ describe("v0.8 E43: a panel wire's colour is carried through a field wire", () =
     expect(back.colour).toBeUndefined();
   });
 
-  test("the out wire recoloured with All of them: the wire beyond the field loop goes with it, the field wires never", () => {
+  test("the out wire recoloured: the *Auto* wire beyond the field loop follows it (v0.8 E92), the field wires never", () => {
     const { p, pg, out, fieldOut, fieldBack, back } = loop();
-    const changed = setWireColour(p, pg, [out.id], "Og", { connected: true });
-    expect(changed).toContain(back.id);
+    setWireColour(p, pg, [out.id], "Og");
     expect(back.colour).toBe("Og");
     expect(fieldOut.colour).toBeUndefined();
     expect(fieldBack.colour).toBeUndefined();

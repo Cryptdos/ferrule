@@ -16,6 +16,7 @@
     updateCloud,
     resetRoute,
     setWireKind,
+    autoColourOf,
     addWireSizeRow,
     deleteWireSizeRow,
     moveWireSizeRow,
@@ -45,7 +46,7 @@
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
-  import { changeBar, changeWireColour } from "../colourask";
+  import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
   import { WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { supplyOf, wireSize } from "../../core/conductors";
@@ -795,10 +796,17 @@
       </label>
       {#if sz.printed}<p class="hint">Its own size: printed after its colour.</p>{/if}
       {@const isField = isFieldWire(page, seg)}
-      <!-- Held by this leg (v0.6 E4); connected wires with none take it. A field wire takes none (v0.8 E47): greyed, and why. -->
+      <!-- Held by this leg (v0.6 E4): *Auto*, what it's connected to gives, or set by hand (v0.8 E92). A field wire takes none (v0.8 E47): greyed, and why. -->
       <label class:greyed={isField}>
         Core colour
-        <ColourSelect value={isField ? undefined : seg.colour} disabled={isField} onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)} />
+        <ColourSelect
+          value={isField ? undefined : seg.colour}
+          disabled={isField}
+          auto={isField ? undefined : autoColourOf(editor.project, editor.pageId, seg.id)}
+          isAuto={!seg.colourSet}
+          onauto={() => wireColourToAuto(editor, editor.pageId, seg.id)}
+          onchange={(v) => changeWireColour(editor, editor.pageId, seg.id, v)}
+        />
       </label>
       {#if isField}<p class="hint">A field wire takes no colour: its cores are the cable's. The panel's colour is carried through it.</p>{/if}
       <label>

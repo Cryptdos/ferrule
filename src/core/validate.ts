@@ -595,7 +595,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       if (typeof s.id !== "string" || !ref(s.from) || !ref(s.to)) {
         throw new ProjectFormatError(`Wire ${j + 1} on page ${i + 1} is malformed`);
       }
-      // A field wire takes no colour (v0.8 E47): one it has is dropped as it's read. Field as isFieldWire has it (the one test, `fieldEnd`).
+      // A field wire's *Auto* is none (v0.8 E47, E92): an *Auto* colour it has is dropped as it's read; one set by hand is kept. Field as isFieldWire has it (the one test, `fieldEnd`).
       const end = (r: string[]) => fieldEnd(elements.find((e) => e.id === r[0]), r[1]!);
       const isField = typeof s.field === "boolean" ? s.field : end(s.from as string[]) || end(s.to as string[]);
       return {
@@ -607,7 +607,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         points: arr(s.points).filter(isVec),
         ...(typeof s.field === "boolean" ? { field: s.field } : {}),
         ...(typeof s.showNumber === "boolean" ? { showNumber: s.showNumber } : {}),
-        ...(typeof s.colour === "string" && s.colour && !isField ? { colour: colourCode(s.colour) } : {}),
+        ...(typeof s.colour === "string" && s.colour && (!isField || s.colourSet === true) ? { colour: colourCode(s.colour) } : {}),
+        ...(s.colourSet === true ? { colourSet: true } : {}),
         ...(typeof s.showColour === "boolean" ? { showColour: s.showColour } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
       };

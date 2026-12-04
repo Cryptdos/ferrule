@@ -62,17 +62,19 @@ describe("v0.7 step 1", () => {
     const panel = connect(p, pg, [a.id, "2"], [b.id, "1"]);
     const out = connect(p, pg, [c.id, "2"], [field.id, "1"]);
     panel.colour = "Bn";
-    // Left on a wire that's a field wire by where it's drawn (v0.8 E47): kept, and not used.
+    // Set by hand on a wire that's a field wire by where it's drawn (v0.8 E47, E92): kept, and not printed.
     out.colour = "Bn";
+    out.colourSet = true;
     const page = p.pages[0]!;
     expect(legLabels(p, page).get(panel.id)?.colour).toBe("Bn");
     expect(legLabels(p, page).get(out.id)?.colour).toBeUndefined();
-    // Asked for on the field wire, it still doesn't print (v0.8 E47); the tick is kept through a save, the colour isn't.
+    // Asked for on the field wire, it still doesn't print (v0.8 E47); the tick is kept through a save, and the colour set by hand (v0.8 E92).
     setWireKind(p, pg, [out.id], { showColour: true });
     expect(legLabels(p, page).get(out.id)?.colour).toBeUndefined();
     const read = parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments.find((s) => s.id === out.id)!;
     expect(read.showColour).toBe(true);
-    expect(read.colour).toBeUndefined();
+    expect(read.colour).toBe("Bn");
+    expect(read.colourSet).toBe(true);
     // Held back on a panel wire by hand, as before.
     setWireKind(p, pg, [panel.id], { showColour: false });
     expect(legLabels(p, page).get(panel.id)?.colour).toBeUndefined();

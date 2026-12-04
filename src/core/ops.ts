@@ -57,7 +57,7 @@ import { isFieldWire, isOrthogonal, routeOf, simplifyRoute, wiresOffPart } from 
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
-import { arrowBar, connectedOfColour, fillColours } from "./legcolours";
+import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey } from "./ga";
 
 export class OpError extends Error {}
@@ -240,12 +240,14 @@ export function deleteElements(project: Project, pageId: string, ids: string[]):
   const page = getPage(project, pageId);
   const gone = new Set(ids);
   passOnCommons(project, page.elements.filter((e) => gone.has(e.id)));
+  const followers = colourFollowers(project, page.segments.filter((s) => gone.has(s.from[0]) || gone.has(s.to[0])));
   page.elements = page.elements.filter((e) => !gone.has(e.id));
   page.segments = page.segments.filter((s) => !gone.has(s.from[0]) && !gone.has(s.to[0]));
   for (const pg of project.pages) for (const el of pg.elements) el.links = el.links.filter((l) => !gone.has(l));
   dropOrphanJunctions(page);
   dropOrphanLinkEnds(project, page);
   refreshConductors(project);
+  refillFollowers(project, followers);
   pruneAssets(project);
 }
 
@@ -356,10 +358,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   const wasColour = isBar(el) ? barColour(project, el) : "";
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
   if (patch.params) pickedSupply(project, el);
-  // A block or rail given a colour, or a distribution with one: its wires with none take it (v0.6 E4).
-  if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) && barColour(project, el) !== wasColour) {
-    fillColours(project, { bars: [el.id] });
-  }
+  // A block or rail given a colour, or a distribution: its wires with none take it, and its *Auto* wires follow (v0.6 E4, v0.8 E92).
+  if (isBar(el) && patch.params && ("colour" in patch.params || "dist" in patch.params) && barColour(project, el) !== wasColour) refollow(project, { bars: [el.id] }, wasColour);
   // A strip set by hand wins over one Renumber gave it by section (v0.4.x T4).
   if (el.symbol === "terminal" && patch.params && "strip" in patch.params) delete el.params.stripAuto;
   // A terminal's number changed: the block fits its numbers at once, not at the next route (F8).
@@ -468,7 +468,7 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
   const seg: Segment = { id: newId("w"), conductor: "", from: [...from], to: [...to], route: "auto", points: [] };
   page.segments.push(seg);
   refreshConductors(project);
-  // A new leg with no colour takes what it's connected to, and passes it on (v0.6 E4).
+  // A new leg is *Auto*: with no colour, it takes what it's connected to, and passes it on (v0.6 E4, v0.8 E92).
   fillColours(project, { legs: [seg.id] });
   return seg;
 }
@@ -476,10 +476,28 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
 export function deleteSegments(project: Project, pageId: string, ids: string[]): void {
   const page = getPage(project, pageId);
   const gone = new Set(ids);
+  const followers = colourFollowers(project, page.segments.filter((s) => gone.has(s.id)));
   page.segments = page.segments.filter((s) => !gone.has(s.id));
   dropOrphanJunctions(page);
   dropOrphanLinkEnds(project, page);
   refreshConductors(project);
+  refillFollowers(project, followers);
+}
+
+/** The *Auto* legs that had their colour through legs about to go (v0.8 E92): they follow what's left. */
+function colourFollowers(project: Project, going: Segment[]): string[] {
+  const out = new Set<string>();
+  const ids = new Set(going.map((s) => s.id));
+  for (const s of going) if (s.colour) for (const id of connectedOfColour(project, { legs: [s.id] }, s.colour, { only: "auto" })) if (!ids.has(id)) out.add(id);
+  return [...out];
+}
+
+function refillFollowers(project: Project, ids: string[]): void {
+  if (!ids.length) return;
+  const set = new Set(ids);
+  const left = project.pages.flatMap((pg) => pg.segments).filter((s) => set.has(s.id));
+  for (const s of left) delete s.colour;
+  fillColours(project, { legs: left.map((s) => s.id) });
 }
 
 /**
@@ -611,15 +629,17 @@ export function setWireKind(
     const seg = getSegment(page, id);
     if (opts.field === null) delete seg.field;
     else if (opts.field !== undefined) seg.field = opts.field;
-    // Set to a field wire by hand, it loses its colour (v0.8 E47): a field wire takes none.
-    if (opts.field === true) delete seg.colour;
     if (opts.showNumber === null) delete seg.showNumber;
     else if (opts.showNumber !== undefined) seg.showNumber = opts.showNumber;
     if (opts.showColour === null) delete seg.showColour;
     else if (opts.showColour !== undefined) seg.showColour = opts.showColour;
   }
-  // Made a panel wire again, a leg with no colour takes what it's connected to, as one just drawn does
-  // (v0.8 E68's; kept with E82, as it serves *Kind* on any wire).
+  // Its kind changed, *Auto* does its job: a field wire's is none, a panel wire's what it's connected to.
+  // A colour set by hand stays either way (v0.8 E92; E68's and E82's refill as *Auto*).
+  for (const id of ids) {
+    const seg = getSegment(page, id);
+    if (!seg.colourSet && isFieldWire(page, seg)) delete seg.colour;
+  }
   if (opts.field === false || opts.field === null) fillColours(project, { legs: ids });
 }
 
@@ -664,8 +684,9 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     to: [junction.id, "j"],
     route: seg.route,
     points: seg.route === "manual" ? simplifyRoute([...pts.slice(0, leg + 1), p]) : [],
-    // A tee leaves both halves the colour the wire had (v0.6 E4).
+    // A tee leaves both halves the colour the wire had, set by hand or *Auto* (v0.6 E4, v0.8 E92).
     ...(seg.colour ? { colour: seg.colour } : {}),
+    ...(seg.colourSet ? { colourSet: true } : {}),
     ...(seg.showColour === false ? { showColour: false } : {}),
   };
   const second: Segment = {
@@ -676,6 +697,7 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
     route: seg.route,
     points: seg.route === "manual" ? simplifyRoute([p, ...pts.slice(leg + 1)]) : [],
     ...(seg.colour ? { colour: seg.colour } : {}),
+    ...(seg.colourSet ? { colourSet: true } : {}),
     ...(seg.showColour === false ? { showColour: false } : {}),
   };
   for (const s of [first, second]) if (s.route === "manual" && s.points.length < 3) s.route = "auto";
@@ -699,7 +721,8 @@ function dropOrphanJunctions(page: Page): void {
       const farA = a.from[0] === j.id ? a.to : a.from;
       const farB = b.from[0] === j.id ? b.to : b.from;
       if (!sameRef(farA, farB)) {
-        page.segments.push({ id: a.id, conductor: a.conductor, from: farA, to: farB, route: "auto", points: [] });
+        // Joined back into one, it keeps a colour set by hand on the first; else it's *Auto* (v0.8 E92).
+        page.segments.push({ id: a.id, conductor: a.conductor, from: farA, to: farB, route: "auto", points: [], ...(a.colourSet ? { colourSet: true, ...(a.colour ? { colour: a.colour } : {}) } : {}) });
       }
     }
   }
@@ -1015,44 +1038,61 @@ export function setConductorSize(project: Project, conductorId: string, size: st
 }
 
 /**
- * Set the colour of legs (v0.6 E4): a leg is one drawn wire, and holds its
- * own. With `connected`, the legs connected to them that had the colour they
- * had go with them (the pop-up's *All of them*). The legs with no colour
- * connected to them then take it. An empty colour clears the legs given, and
- * nothing fills them.
+ * Set the colour of legs by hand (v0.6 E4, v0.8 E92): a leg is one drawn
+ * wire, and holds its own. `null` gives them back to *Auto*; an empty colour
+ * sets none by hand. With `connected`, the legs set by hand connected to them
+ * that had the colour they had go with them (the pop-up's *All of them*);
+ * *Auto* legs follow by themselves.
  */
-export function setWireColour(project: Project, pageId: string, ids: string[], colour: string, opts: { connected?: boolean } = {}): string[] {
+export function setWireColour(project: Project, pageId: string, ids: string[], colour: string | null, opts: { connected?: boolean } = {}): string[] {
   const page = getPage(project, pageId);
   const legs = ids.map((id) => getSegment(page, id));
-  const c = colour.trim() ? colourCode(colour) : "";
+  const c = colour === null ? null : colour.trim() ? colourCode(colour) : "";
   // A field wire can't be given a colour (v0.8 E47); taking one off is allowed.
   if (c && legs.some((s) => isFieldWire(page, s))) throw new Error("A field wire takes no colour: its cores are the cable's");
   const also = new Set<string>();
-  if (opts.connected) {
-    for (const leg of legs) if (leg.colour && leg.colour !== c) for (const id of connectedOfColour(project, { legs: [leg.id] }, leg.colour)) also.add(id);
+  if (opts.connected && c !== null) {
+    for (const leg of legs) if (leg.colour && leg.colour !== c) for (const id of connectedOfColour(project, { legs: [leg.id] }, leg.colour, { only: "hand" })) also.add(id);
   }
   const all = [...legs, ...project.pages.flatMap((pg) => pg.segments).filter((s) => also.has(s.id))];
+  const had = new Map(all.map((s) => [s, s.colour ?? ""]));
   for (const s of all) {
-    if (c) s.colour = c;
-    else delete s.colour;
+    if (c === null) {
+      delete s.colourSet;
+      delete s.colour;
+    } else {
+      s.colourSet = true;
+      if (c) s.colour = c;
+      else delete s.colour;
+    }
   }
-  if (c) fillColours(project, { legs: all.map((s) => s.id) });
+  // What had their colour through these follow, and an *Auto* leg fills (v0.8 E92).
+  for (const [s, was] of had) refollow(project, { legs: [s.id] }, was);
   return all.map((s) => s.id);
 }
 
-/** The legs the pop-up would change with a leg's: connected to it, and the colour it has now (v0.6 E4). */
+/** What *Auto* gives a leg (v0.8 E92): its colour if it weren't set by hand, empty for none. */
+export function autoColourOf(project: Project, pageId: string, id: string): string {
+  const page = getPage(project, pageId);
+  const seg = getSegment(page, id);
+  if (isFieldWire(page, seg)) return "";
+  return autoColourOfLeg(project, id);
+}
+
+/** The legs set by hand the pop-up would change with a leg's: connected to it, and the colour it has now (v0.6 E4, v0.8 E92). */
 export function wiresAlsoRecoloured(project: Project, pageId: string, id: string): string[] {
   const leg = getSegment(getPage(project, pageId), id);
-  return leg.colour ? connectedOfColour(project, { legs: [id] }, leg.colour) : [];
+  return leg.colour ? connectedOfColour(project, { legs: [id] }, leg.colour, { only: "hand" }) : [];
 }
 
 /**
- * Recolour the legs connected to blocks or rails that have a given colour
- * (v0.6 E4): what *All of them* does when a distribution, block or rail
- * changes colour. Call before the change, with the colour it had.
+ * Recolour the legs set by hand connected to blocks or rails that have a
+ * given colour (v0.6 E4, v0.8 E92): what *All of them* does when a
+ * distribution, block or rail changes colour. Call before the change, with
+ * the colour it had. *Auto* legs follow by themselves.
  */
 export function recolourFromBars(project: Project, bars: string[], from: string, to: string): string[] {
-  const ids = new Set(connectedOfColour(project, { bars }, from));
+  const ids = new Set(connectedOfColour(project, { bars }, from, { only: "hand" }));
   const c = to.trim() ? colourCode(to) : "";
   for (const s of project.pages.flatMap((pg) => pg.segments)) {
     if (!ids.has(s.id)) continue;
@@ -2942,8 +2982,8 @@ export function updateDistribution(project: Project, id: string, patch: { name?:
     const was = d.colour ?? "";
     if (patch.colour.trim()) d.colour = colourCode(patch.colour);
     else delete d.colour;
-    // Its blocks and rails pass it on to their wires with none (v0.6 E4).
-    if (d.colour && d.colour !== was) fillColours(project, { bars: barsOn(project, d.id) });
+    // Its blocks and rails pass it on to their *Auto* wires (v0.6 E4, v0.8 E92).
+    if ((d.colour ?? "") !== was) refollow(project, { bars: barsOn(project, d.id) }, was);
   }
   return d;
 }
