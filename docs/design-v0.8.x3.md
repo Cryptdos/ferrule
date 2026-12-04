@@ -140,6 +140,10 @@ Raise the timeout on the tests that build CP-02 (they pass in CI and time out at
 
 Judgement calls made while building, each with its step and PR.
 
+- **Step 1, PR 231 (E77).** A lamp lit with neither side live (wired the other way round, across a return) is drawn on +V, as before, rather than carrying nothing.
+- **Step 1, PR 231 (E81).** The further Lines are drawn as part of the input's one load (not loads of their own), so Check's supply comparisons and the supplies' load figures count the input once, as before. **A three-phase input with no Neutral** was never powered, as the entry suspected: it now loads across its first two Lines (that decides whether it's on), the rest drawn against the second, and a supply with no return (three phases, no N) has its phases drawn against each other. Your call on the build (§5).
+- **Step 1, PR 231 (KS-01).** Sheet 1 gains two lamps lit through +V with their LT on the lamp test's wire (ON 1, ON 2), and a duct heater on a three-phase Incoming supply of its own, *Three phase* (a fourth supply). Check's *loads don't say what supply they take* goes from 15 to 18 with them; the snapshot and `docs/benchmark-ks01.md` move.
+
 ## 7. After this build
 
 - **Testing carries on** on this build: what it finds is E88 on (or on from the last added here), for a further fix build on the user's word.

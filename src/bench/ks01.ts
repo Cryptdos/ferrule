@@ -5,7 +5,7 @@
  * it should do; its tests (ks01.test.ts) hold every expected result, so a
  * build that changes one fails. Generic, like the other examples.
  *
- *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71).
+ *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E81).
  *  2. No source, nothing live (E55).
  *  3. Field wires and colour (E43, E47, E65, E68).
  *  4. Numbers (E66; through plant).
@@ -165,14 +165,37 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([xd, "1"], [k2, "A1"]);
   w([k1, "A2"], [r0, "99"]);
   w([k2, "A2"], [r0, "109"]);
+  // Two lamps lit through +V, their test terminals on the lamp test's wire (E77): at rest no current
+  // on their LT wires; lamp test held, TESTED shows none on its +V wire.
+  const onLamps = [126, 136].map((x, i) => add("lamp", x, 50, { label: `ON ${i + 1}`, params: { testPin: true } }));
+  onLamps.forEach((l, i) => {
+    wires[`on${i + 1}Feed`] = w([r24, String(l.pos[0] - 4)], [l, "+V"]);
+    wires[`on${i + 1}Lt`] = w([lt, "14"], [l, "LT"]);
+    w([l, "-V"], [r0, String(l.pos[0] - 4)]);
+  });
+  parts.on1 = onLamps[0]!;
+  parts.on2 = onLamps[1]!;
+  // A three-phase load straight off a three-phase supply (E81): current on L1, L2 and L3, N back.
+  const three = addSupply(p, { name: "Three phase", voltage: 400, system: "3ph-n", conductors: [{ name: "L1", colour: "Bn" }, { name: "L2", colour: "Bk" }, { name: "L3", colour: "Gy" }, { name: "N", colour: "Bu" }] });
+  const inc3 = add("supply", 104, 6, { label: "400V 3PH+N 50Hz", params: { supply: three.id } });
+  parts.inc3 = inc3;
+  const heater = addPlant(p, "", "Duct heater", ["L1", "L2", "L3", "N"], {
+    prefix: "E",
+    points: [{ name: "Power", form: "supply-in", pins: ["L1", "L2", "L3", "N"], roles: { L1: "line", L2: "line", L3: "line", N: "neutral" } }],
+  });
+  plant.heater = heater;
+  const hv = placePlantView(p, page.id, heater.id, [104, 26]);
+  parts.heater = hv;
+  (["L1", "L2", "L3", "N"] as const).forEach((t) => (wires[`heater${t}`] = w([inc3, t], [hv, t])));
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
     "their returns run into X0 and on to 0V.",
     "Secondary breaker opened: nothing runs on S1 or S2.",
     "Lamp test held: TESTED lights, its LT wire runs.",
-    "Lift Fault made: only its feed and return run,",
-    "not the link on to Alarm's terminal.",
+    "Lift Fault made: its feed and return run, not Alarm's.",
+    "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
+    "Duct heater: L1, L2, L3 and N all run.",
   ]);
 
   // ---------------------------------------------------------------- 2. No source

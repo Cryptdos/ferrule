@@ -102,6 +102,36 @@ describe("KS-01 sheet 1: current, as Simulate draws it", () => {
   });
 });
 
+describe("KS-01 sheet 1: a lamp's current on the side that lights it (E77), and every phase of a three-phase load (E81)", () => {
+  const page = sheets.current;
+  const c = sim.compile(p);
+  const rest = sim.initialState(c);
+  test("at rest ON 1 and ON 2 are lit through +V: their feeds run, their LT wires don't", () => {
+    const f = flowing(page, rest);
+    for (const n of [1, 2]) {
+      expect(rest.lamps[parts[`on${n}`]!.id]).toBe(true);
+      expect(f(wires[`on${n}Feed`]!)).toBeDefined();
+      expect(f(wires[`on${n}Lt`]!)).toBeUndefined();
+    }
+    expect(f(wires.lt!)).toBeUndefined();
+  });
+  test("lamp test held: every LT wire runs, and TESTED, lit through LT alone, shows nothing on its +V side", () => {
+    const held = sim.hold(c, rest, parts.lampTest!.id, true);
+    const f = flowing(page, held);
+    for (const n of [1, 2]) expect(f(wires[`on${n}Lt`]!)).toBeDefined();
+    expect(f(wires.lt!)).toBeDefined();
+    const testedPlus = page.segments.filter((x) => (x.from[0] === parts.ltLamp!.id && x.from[1] === "+V") || (x.to[0] === parts.ltLamp!.id && x.to[1] === "+V"));
+    expect(testedPlus.length).toBe(1);
+    for (const x of testedPlus) expect(f(x)).toBeUndefined();
+  });
+  test("the duct heater: current on L1, L2 and L3 in, and N back", () => {
+    const f = flowing(page, rest);
+    expect(rest.energised[pointRef(plant.heater!.id, "Power")]).toBe(true);
+    for (const t of ["L1", "L2", "L3"]) expect(away(wires[`heater${t}`]!, f(wires[`heater${t}`]!), parts.inc3!)).toBe(1);
+    expect(away(wires.heaterN!, f(wires.heaterN!), parts.inc3!)).toBe(-1);
+  });
+});
+
 describe("KS-01 sheet 2: no source, nothing live (E55)", () => {
   test("NEVER LIT stays dark, and Check says nothing supplies S24", () => {
     const s = sim.initialState(sim.compile(p));

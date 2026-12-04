@@ -981,7 +981,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** SECONDARY set to one pole: its wires on 3 and 4 gone; *Undo*: back. A lamp's *Lamp test terminal* unticked: its LT wire gone.
 
-- [ ] **E77. A lamp shows current only on the side that lights it: +V, LT or both.** *Fix. SM-5. From points 143 and 145. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E54.*
+- [x] **E77. A lamp shows current only on the side that lights it: +V, LT or both.** *Built: PR 231.* *Fix. SM-5. From points 143 and 145. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E54.*
 
   **What's wrong.** CP-02 sh. 2 in Simulate, at rest: P2-30, P2-43 and P2-56 are lit through +V, and their LT wires show current running in from the LT rail, which is dead (black). Hold the lamp test and it runs as it should. Close FAI-01's healthy contact and it goes back to normal (your screenshots, 3 Dec 2026). Reproduced: at rest all three LT wires show current.
 
@@ -1032,7 +1032,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01's fan enable: open a disconnect terminal and the fan's run input drops. CP-02 sh. 29: open a valve's fused terminal and its 24 V goes. The examples' numbers past each, as ruled.
 
-- [ ] **E81. Current is drawn on every phase of a three-phase load.** *Fix. SM-5, SM-20. From point 147. Build 0.8.33. Raised 3 Dec 2026, decisive.*
+- [x] **E81. Current is drawn on every phase of a three-phase load.** *Built: PR 231.* *Fix. SM-5, SM-20. From point 147. Build 0.8.33. Raised 3 Dec 2026, decisive.*
 
   **What's wrong.** DB-01's *Way 1: toilet AHU, metered* at rest: L1 runs through the breaker, the meter and the terminals into the AHU, but L2 and L3 are live and still, all the way down (your screenshot, 3 Dec 2026). Reproduced at 0.8.34: 11-9 runs, 11-11 and 11-12 don't.
 
