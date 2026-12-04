@@ -1,5 +1,7 @@
 /** v0.8 E52, E53, E54, E71: current is drawn only on a loop it runs round, and the right way along it. */
 import { describe, expect, test } from "bun:test";
+/** Building CP-02 takes longer than bun\'s 5 s default on a slow machine (v0.8.x3 step 0). */
+const CP02_TIMEOUT = 30_000;
 import { buildCp02 } from "../bench/cp02";
 import { newProject, type Page, type Project } from "./model";
 import { addElement, addPage, addPlant, connect, placePlantView, setBoundary } from "./ops";
@@ -43,7 +45,7 @@ describe("v0.8 E52: a transformer's return shows no current while its secondary 
     expect(txWires.some((x) => on.has(x.id))).toBe(true);
     const off = flowOnPage(page, c, sim.toggle(c, rest, iso.id));
     for (const x of txWires) expect(off.has(x.id)).toBe(false);
-  });
+  }, CP02_TIMEOUT);
 });
 
 describe("v0.8 E53: current runs from a rail whichever way its wire was drawn", () => {
@@ -64,7 +66,7 @@ describe("v0.8 E53: current runs from a rail whichever way its wire was drawn", 
         expect(direction(page, f, cct.id, l.id)).toBe(1);
         expect(direction(page, f, l.id, ov.id)).toBe(1);
       }
-    });
+    }, CP02_TIMEOUT);
   }
 });
 
@@ -170,7 +172,7 @@ describe("v0.8 E71: current runs only to a plant's terminals that carry it", () 
       expect(f.has(power.id)).toBe(true);
     }
     expect(checked).toBe(4);
-  });
+  }, CP02_TIMEOUT);
 });
 
 describe("v0.8 E55: nothing is live unless a drawn source feeds it", () => {
@@ -216,5 +218,5 @@ describe("v0.8 E55: nothing is live unless a drawn source feeds it", () => {
       const p = (b as (x: null) => { project: Project })(null).project;
       expect(sim.unsupplied(sim.compile(p))).toBe(false);
     }
-  }, 30_000);
+  }, CP02_TIMEOUT);
 });

@@ -1,0 +1,148 @@
+# Ferrule v0.8.x3: the plan for the third fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9), its first fix build on 2 December (`design-v0.8.x.md`, build 0.8.20), and its second on 3 December (`design-v0.8.x2.md`, PRs 216 to 228, build 0.8.33); E72 reverted E69 on its own after it (PR 229, 0.8.34). **This plan is the third fix build:** what testing 0.8.33 raised, E73 to E87, with E22 and E34 (with E19's feed) brought in from round two. All are ruled or decisive as of 3 December 2026, and were read against each other and the source at 0.8.34 before this plan was written (§2a).
+
+**Testing 0.8.33 is finished** (3 Dec 2026): its last findings are E85 to E87. Nothing is built until the user says go. A fix logged while this runs is E88 on (§2).
+
+It runs straight through, **with no stop inside it** (ruled 3 Dec 2026: it's left running overnight). E74's stop after CP-01 is replaced by a gate (step 6), and anything that would have stopped it is parked and carried past (§2). It ends with a build for the user to carry on testing. Round one closes on the user's word.
+
+**Verify (E6) is no longer in v0.8** (ruled 3 Dec 2026): it moved to v0.9, so round two is nine entries (E34 having come in here). Step 0 says so in the repo.
+
+**E34 comes in at the end** (ruled 3 Dec 2026), with E19's feed, the one piece of E19 it needs: step 8.
+
+**The whole build is by Opus** (ruled 3 Dec 2026), E19's feed included: no model switch inside it. Commits say so (`Co-Authored-By: Claude Opus 5.5`).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/enhancements-v0.8.md`: the list, 87 entries. **The copy in the user's folder is newer than the repo's:** step 0 brings it in. Read E22, E34 and E73 to E87, and the head's *Read against each other, 3 Dec 2026*.
+3. `docs/functional-specification.md`: what build 0.8.34 does.
+4. In `C:\Temp\eCAD\v0.8.0 Notes\`, staged to look at and never brought into the repo: `review.md` points 139 to 155 (the findings behind each entry), `qa-v0.8.33.md` (the user's run), `v0.8.33 qa_pics\`, and `to-rule.md` (what's still to rule), `v0.8.33 qa_pics\` (E85's screenshots), and `e79-trial.patch` (E79 as tried: about 40 lines in `flow.ts`, run against 0.8.34 with the suite passing; applied in step 2, never kept).
+
+**Each entry names where its code is, as read at 0.8.33 or 0.8.34.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **Build each entry as ruled,** not as it could be improved. A better idea goes in §6 for the user.
+- **This build is E22, E73 to E87, and E34 with E19's feed,** and nothing else.
+- **Round two isn't built, in whole or in part,** but for E19's feed, built with E34 in step 8: E2, E4, E7, E12, E18, E19 (its chains, settings and schedules), E20, E21, E23. Nor is E6 (moved to v0.9), E3, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\ideas.md`.
+- **The lock holds, with its test.** A fix or quality-of-life improvement logged while this runs (E88 on), marked for this build, is built in its step, or in step 7 if that step has merged; noted in §6.
+- **Later entries win over earlier ones,** and the earlier statements are rewritten: E87 turns round E67's cable text; E85 narrows E24's refusal; E77 narrows E54; E78 and E79 rework what E28, E53 and E71 built in `flow.ts`; E82 takes out E68's arrows (E65 stays); E73 follows E66; E75 changes what DR-34's marks are.
+- **Simulate changes nothing outside Simulate.** E80 parts a terminal's sides in Simulate only: the drawing, the numbers, Check and the file are unchanged by it (ruled 3 Dec 2026).
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait (an entry that can't be built as written, two entries that contradict, CI failing in a way that can't be fixed on its branch, something costly to reverse), that entry's PR is left open and unmerged, the reason written in §6, and the build carries on with what doesn't depend on it. Nothing costly to reverse is done unasked. One push notification, at the end, with everything.
+- **Check gets no finding the list doesn't ask for.**
+- **One place for each thing.** A contact's marks are worked out once (E75, E83); which terminals are joined is worked out once, for conductors and Simulate alike (E80).
+- **The specification moves with the code,** in the same PR, keeping IDs. Where several entries rewrite one statement (SM-1: E22, E80; SM-5: E77 to E79, E81; NU-7: E82), each PR rewrites it for what's built so far.
+- **KS-01 gains each fix's case** in the PR that builds it (`CLAUDE.md`); its pinned findings and `docs/benchmark-ks01.md` move with the PR that moves them.
+- **Standards are the user's references.** Never write that Ferrule complies with one.
+
+## 2a. The cross-check, done before this plan
+
+Read on 3 Dec 2026 against 0.8.34 (`main` at PR 229), after the user asked for a consistency sweep. Each entry's *From the sweep* note has what changed in it.
+
+**Run on scratch copies (nothing pushed):**
+- **E77:** each lamp side's load only while that side is live. CP-02 sh. 2 at rest: no current on any LT wire; lamp test held: all three run. CP-02 sh. 11, lamp test held: LT wires and returns run, no +V wire does.
+- **E78:** a field link's ends pass current on. KS-01 sh. 3: rail to 3-11, the link and 3-13 to +V all run.
+- **E81:** each further *Line* of a *Power input* a load of its own. DB-01 way 1 runs on L1, L2, L3 and N; the whole suite passes (853).
+- **E80, as two conductors everywhere** (not as ruled): 18 wires renumber on each of CP-01 and CP-02, and Check warns of duplicate numbers at every such terminal. That's why it's ruled as Simulate-only.
+- **E74:** two approaches, 12 and 32 sheets moved across the examples (the entry has both). The second is the start; the entry sets out the measure, the fix and the gate.
+- **E83** was found here: CP-02's wire list names 108 contact ends by pole 1's number.
+
+**Settled by the cross-check:**
+- **E75 needs no file change.** A contact's terminal names stay (13/14, 21/22, 11/12/14); only the printed marks change, as a timed contact's already do. No wire moves, no `FORMAT_VERSION` move, and E76's drop on reading touches no contact.
+- **Simulate in order:** the loads first (E77, E81, E22), then which way current's drawn (E78 with E79), then E80, which changes what a wire's node is in `flow.ts` and is easier on the reworked code.
+- **E22 keeps *flagged* apart from *energised*,** so a flagged coil carries no current and draws nothing.
+- **E76 on reading:** a plant or module view's terminals are worked out with the project.
+- **E82:** E68 was built with E65 in PR 225: only E68's part comes out, including its drop of a leg's colour on reading. The examples set their legs to *Field*, so nothing printed moves.
+- **Prints, in order:** E82 moves nothing; E75 and E83 change text only; E74 moves routes, so it's built last, its *before* pictures taken once everything else has merged, and the sheets judged show routing alone.
+- **Files:** no entry adds to the file. If a step finds it must, it moves the format on and says so in §6.
+
+**E79, tried and ruled** (3 Dec 2026): current fed in where it comes in and taken out where it leaves, every wire an equal resistance, solved once. The ring is fixed, the suite passes (853), and across every example at rest and with each switch worked (257 states) one wire is drawn differently, now as at rest. The trial's patch is kept outside the repo.
+
+**E84, measured:** 0.8.20 and 0.8.34 time the same; Check runs on the drawing's thread 0.7 s after each pause (CP-02 280 ms), two-thirds of it `supplyOf`'s search; indexed, 130 ms.
+
+## 3. The order of work
+
+| Step | Entries | What it is | On a printed sheet |
+|---|---|---|---|
+| 0 | | Set up: the list, this plan and round one's §7 into the repo; `CLAUDE.md` up to date; slow tests | Nothing |
+| 1 | E77 with E81; then E22 | Simulate: what carries current | Nothing |
+| 2 | E78 with E79; then E80 | Simulate: how current is drawn; opening a terminal | Nothing |
+| 3 | E73; then E76 | Check, and wires on terminals a part no longer has | Nothing |
+| 4 | E82 | Incoming legs set by hand | Nothing (the examples set theirs) |
+| 5 | E75 with E83 | Contacts' marks, on the sheet and in the lists | Relays' and timers' marks |
+| 6 | E74 | The router, CP-01 first, merged only through its gate | Routes, as judged |
+| 7 | E84; then E85 with E86; then E87 | Editing without hitches; views and their commons; a screen's cable text | Nothing (E84, E87); E85: a shared common's place and heading |
+| 8 | E19's feed with E34 | A wire numbered from where it's fed | Wire numbers past a feed, through Renumber |
+| 9 | | The examples checked; **the build; stop** | |
+
+Version: `main` stands at `0.8.34`, so step 0 is `0.8.35`, and every PR moves it on by one.
+
+## 4. Each step
+
+**Step 0. Set up.** Stage from the folder and bring in `enhancements.md` as `docs/enhancements-v0.8.md`, `design-v0.8.md` (its §7: round two without E22 and E6), and this plan as `docs/design-v0.8.x3.md`. Bring `CLAUDE.md` up to date:
+- the plan being built is this one; the list is 87 entries: 85 to build in v0.8, E3 left, E6 moved to v0.9;
+- round two is nine entries (E2, E4, E7, E12, E18, E19, E20, E21, E23), its stops before and after E19 (E19's feed is built here, with E34); E6's stop goes with it, to v0.9;
+- *Settled:* "no Verify workbench in round one (it's round two's E6)" becomes "no Verify in v0.8: it's v0.9's (E6, moved 3 Dec 2026)";
+- *How a step runs:* this build runs without a stop (E74's gate in its place; a blocked entry parked, not waited on), the print-picture rule for its steps 4 to 8, and the build at its step 9;
+- *The user's folder:* `design-v0.8.x3.md` joins what comes into the repo; `to-rule.md` never does; `test-workbench.md` and its pictures go with E6 to v0.9;
+- the folder's names table gains `design-v0.8.x3.md`.
+
+Raise the timeout on the tests that build CP-02 (they pass in CI and time out at 5 s on a slow machine). Version `0.8.35`.
+
+**Step 1. Simulate: what carries current.** Two PRs. Nothing on a sheet moves.
+- **E77 with E81** (both in the loads `compile` and `currentFlow` add): a lamp side's load only while that side is live; each further *Line* of a *Power input* a load against its return. Check the three-phase input with no Neutral (E81's note). Tests: CP-02 sh. 2 at rest and lamp test held; sh. 11 held; DB-01 way 1 on three phases; KS-01 cases (a lamp lit through +V beside one lit through LT; a three-phase load).
+- **E22:** a coil or timer clicked in Simulate is flagged (`toggle`, `hold`), Shift+click a timer at once; drawn with a flag mark and not red; listed under *Coils and lamps*; *Reset* clears. Tests per the entry. Look at CP-01's fan control sheet.
+
+**Step 2. Simulate: how current is drawn.** Two PRs. Nothing on a sheet moves.
+- **E78 with E79:** direction by each point's place between supply and load (or as ruled at the go), field links passing current. Compare every example in Simulate before and after, at rest and with things operated: what moves is listed in §6. Tests: KS-01 sh. 3's link and ring, and every case on sh. 1 as before.
+- **E80:** one function for which terminals are joined, called by `refreshConductors` and by `compile` with openable terminals left unbridged; each piece a node; `flowOnPage`, the live wires and a part's live test read a wire's node. A fused, knife or switched fuse terminal clicked opens, drawn open. **CP-01 and CP-02 with every terminal closed draw current exactly as before,** and their numbers and Check findings don't change: tested. A KS-01 case on sh. 1.
+
+**Step 3. Check and wires.** Two PRs. Nothing on a sheet moves.
+- **E73:** a join through a field link names the link's sheet and *Show* picks it. KS-01's snapshot moves to *Sheet 4:*.
+- **E76:** after any params change, wires on terminals the part no longer has are deleted (one place, `updateElement`), *Undo* restores both; dropped on reading too. A test per kind of change; KS-01's breaker case.
+
+**Step 4. Incoming legs set by hand.** E82, one PR. Print pictures of the five fixtures before and after: **nothing may move.** The arrow's clause out of `fieldEnd` and E68's colour drop on reading out of `validate.ts`; the examples' builds set `field: true` on their incoming legs; KS-01's tests and *What to check* say they're set by hand. The specification's statements from E68 go back to 0.8.20's, with *set by hand* said.
+
+**Step 5. Contacts.** E75 with E83, one PR. Print pictures before and after: **only relays' and timers' contact marks may change** (on the contacts and in the contact tables); nothing moves. One function for a contact's marks by its coil's type, read by the contact's `draw`, `contactMarks` and `endName`. Wire lists and terminal plans checked against the sheets. A KS-01 sheet gains a relay, a contactor and a timer with each kind of contact.
+
+**Step 6. The router.** E74, as its entry sets out: the measure; the fix (the second approach, contact tables as obstacles, `repairRoutes` rejecting a run along a rail it isn't wired to); the tests. Print pictures of every fixture before, taken on `main` once step 5 has merged.
+- **CP-01 first,** every sheet printed before and after and the scan rerun, every moved sheet looked at; **then the rest,** DB-01, CP-02, BMS-01 and KS-01, the same way.
+- **The gate, in place of the stop** (ruled 3 Dec 2026): it merges only if, on every fixture, none of the scan's three counts goes up and every moved sheet looked at is as intended; otherwise its PR is left open and unmerged, said in §6 and the report, and the build carries on without it. Every moved sheet is saved side by side in `C:\Temp\eCAD\v0.8.0 Notes\v0.8.x3 E74\` with the scan's counts, for the user's judgement on the build.
+
+**Step 7. Performance, views, and the screen.** Three PRs.
+- **E84,** its own PR: Check in a Web Worker, parts found by an index (handed over, never stored on the project). CP-02's Check and an edit profiled before and after; the examples' findings and print pictures unchanged.
+- **E85 with E86** (both a view's terminals): a shared common drawn on its home view only (none drawn on the others; E51's line names it), its heading with the channel shown; E24's refusal no longer stops a channel whose common is elsewhere; Check's info line for a view showing no terminals. Print pictures before and after: **only a shared common's heading may change.** KS-01 sh. 5's cases; its pinned findings gain E86's line.
+- **E87:** a screen's cable text as its rating block. Print pictures: nothing moves.
+
+**Step 8. Numbered from where it's fed.** E19's feed with E34, one PR, built last so it numbers the fixed drawings. The feed is one function in core, the start of E19's chains: for each potential, with every part closed, the terminal nearest a source (`currentFlow`'s counts); of two, the nearer, then the one drawn first. Renumber's step 3 (`renumber.ts`) starts a conductor from it where there is one, after terminals and supplies (NU-5, NU-7); a locked number stays. Tests: the user's case rebuilt (1-22A through F2-7 reads 2-7 on both sheets), an interlocked coil, a start button beside its holding contact, a wire with no feed keeping today's rule. The examples renumbered through Renumber's table, every changed number listed and read against its drawing in §6; print pictures before and after. A KS-01 case on sheet 4. The rest of E19 stays in round two, by Fable with its stops (ruled 3 Dec 2026).
+
+**Step 9. The examples, and the build.** Rebuild CP-01, DB-01, CP-02, BMS-01 and KS-01; each opens, prints every sheet, and Check finds what its benchmark lists. Run the publish job, check the examples add and open in the built exe, write `qa-v0.8.<n>.md` for the user's run (KS-01 first), push-notify the user with the release's link and the report (§5, §6, each step's PRs, anything unticked and why), and stop.
+
+## 5. Built as ruled, to be judged in testing
+
+- **E22:** the flag mark, and the timer's two kinds of flag told apart.
+- **E79:** current's direction, as ruled; how it reads on your own projects.
+- **E84:** whether editing still hitches anywhere.
+- **E85:** where the home is (the first view that shows a channel relying on it), and the Properties line naming it.
+- **E86:** the info line's words.
+- **E34:** each renumbered wire read against its drawing; the feed's two rules (every part closed; the nearest, then drawn first).
+- **E80:** *Terminal (click to open)*, and how an open terminal is drawn.
+- **E81:** a three-phase load with no Neutral, if it needs its lines loaded against each other.
+- **E82:** the examples' incoming legs set to *Field* by hand.
+- **E75:** relays' and timers' marks against the bases in the panel.
+- **E74:** every moved sheet, side by side in `v0.8.x3 E74\`, judged on the build; if the gate held it back, its open PR.
+
+## 6. Changed during build
+
+Judgement calls made while building, each with its step and PR.
+
+## 7. After this build
+
+- **Testing carries on** on this build: what it finds is E88 on (or on from the last added here), for a further fix build on the user's word.
+- **Round one closes on the user's word.** Then, before round two's plan is written, each round-two entry is read against the final round-one build.
+- **Round two,** nine entries, as `design-v0.8.md` §7 has it. Its stops stand: before and after E19.
+- **v0.9 opens with Verify** (E6, with `test-workbench.md`), once v0.8 is solid.

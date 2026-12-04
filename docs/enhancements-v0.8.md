@@ -8,7 +8,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-75 entries, E1 to E75: 74 to build, and one looked at and left as it is (E3). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build; E52 on are out of QA on build 0.8.20, the first fix build. E6 is what the Test workbench is for; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+87 entries, E1 to E87: 85 to build in v0.8, one looked at and left as it is (E3), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 on out of QA on build 0.8.33, the second. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -16,16 +16,25 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 **Fixes first, then features** (ruled 1 Dec 2026). *Your ruling:* with this many fixes, all of v0.8's fixes, tweaks and quality-of-life entries are built before any of its new features. It's a massive update and usability is at its toughest right now, so the fixes come first, to a stable build, before the big sprints.
 
-- **The two rounds together are the whole of v0.8:** every entry on this list, and nothing else.
+- **The two rounds, with the fix builds at the round-one stop, are the whole of v0.8:** every entry on this list but E3 (left as it is) and E6 (moved to v0.9), and nothing else.
 - **Round one, 24 entries:** E1, E5, E8, E9, E10, E11, E13, E14, E15, E16, E17, E24, E25, E26, E27, E28, E29, E30, E31, E32, E33, E35, E36, E37.
 - **The round-one build has the three examples to work with** (ruled 1 Dec 2026): CP-01, DB-01 and CP-02 on the project list (E17), so round one isn't done without E17. The user's two more follow after round one and beyond (ruled 1 Dec 2026): they're drawn once drafting has little friction, as until it works well they aren't worth the drafting time.
 - **Round one runs straight through, with no stop inside it** (ruled 1 Dec 2026), and ends with a build that has the three examples in it, ready for testing. Its plan is `design-v0.8.md`.
 - **STOP after round one, for as long as it takes** (ruled 1 Dec 2026): the round-one build is used and QA'd, a lot, and what that finds is fixed, until basic drafting is very stable; it has a lot of friction now. Round two isn't expected to follow closely, and starts only on the user's word. Fixes found at the stop go in as entries, under the lock as before. Point 45 (DB-01 and CP-02 against their drawings) is judged there, as E17 puts them on the project list.
-- **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md`; testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
-- **Found testing build 0.8.20, for the second fix build:** E52 to E71, twenty entries: E52 to E69 from points 116 to 136 (`review.md`), E70, the kitchen-sink project, asked for with them, and E71 from point 137, found while the plan waited; ruled 2 Dec 2026 (E71 decisive as raised). They go out as one fix build on the user's word, by a plan of its own. E52 to E54 and E71 come with a patch already tried (`qa-116-118.patch`). Point 122 is parked for v0.9; points 132 and 135 are closed as they are.
-- **Found testing build 0.8.33:** E72 (point 138), raised 3 Dec 2026 before testing and ruled after it: E69 reverted whole, built on its own in PR 229. E73 (point 139), a fix: CK-53 naming the wrong sheet since E66. E74 (point 140), a fix: a wire into a terminal that faces away from it routed along a rail. E75 (point 141), a fix: contacts numbered as the relays, contactors and timers in the field are.
-- **Round two, 12 entries:** E2, E4, E6, E7, E12, E18, E19, E20, E21, E22, E23, E34. Its own stops stand: before and after E19, and in E6.
-- **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two.
+- **Found at the stop, to build before round one closes:** E38 to E51, fourteen entries. Faults are collated and read against each other before they're built (ruled 2 Dec 2026). **These fourteen were cross-checked on 2 Dec 2026 and go out as one fix build on the user's word,** by the plan `design-v0.8.x.md` (built as PRs 205 to 215, build 0.8.20); testing carries on on that build (`qa-round-one.md`), and what it finds is E52 on, for the next.
+- **Found testing build 0.8.20, for the second fix build:** E52 to E71, twenty entries: E52 to E69 from points 116 to 136 (`review.md`), E70, the kitchen-sink project, asked for with them, and E71 from point 137, found while the plan waited; ruled 2 Dec 2026 (E71 decisive as raised). They went out as one fix build, by the plan `design-v0.8.x2.md` (built as PRs 216 to 228, build 0.8.33). E52 to E54 and E71 come with a patch already tried (`qa-116-118.patch`). Point 122 is parked for v0.9; points 132 and 135 are closed as they are.
+- **Found testing build 0.8.33:** E72 (point 138), raised 3 Dec 2026 before testing and ruled after it: E69 reverted whole, built on its own in PR 229. E73 (point 139), a fix: CK-53 naming the wrong sheet since E66. E74 (point 140), a fix: a wire into a terminal that faces away from it routed along a rail. E75 (point 141), a fix: contacts numbered as the relays, contactors and timers in the field are. E76 (point 142), a fix: wires left on terminals a part no longer has. E77 (point 143), a fix: current drawn on a dead lamp-test wire. E78 and E79 (point 144), fixes: no current drawn through a field link, and current drawn the wrong way round a ring of wires. E80 (point 146), a tweak: a fused or switched terminal opened in Simulate; ruled 3 Dec 2026 into the third fix build, Simulate parting its sides itself. Point 145 is folded into E77. E81 (point 147), a fix: current drawn on L1 only of a three-phase load. E82 (point 148), ruled 3 Dec 2026: E68's incoming legs reverted, a leg a field wire only when set by hand. E83 (point 149), a fix found reading them against each other: the wire list names a contact's terminal by pole 1's name, not its printed mark. E22 (flagging a coil in Simulate) comes in from round two with them, ruled 3 Dec 2026: small, and no change to the file. **They go out as the third fix build** (ruled 3 Dec 2026), by the plan `design-v0.8.x3.md`, on the user's word once testing 0.8.33 is done; its testing done, its last findings are E85 to E87. E34 (a wire numbered from where it's fed) comes in from round two too, at the end, with E19's feed: ruled 3 Dec 2026 for a solid drafting experience. E84 (point 152), a fix: editing hitches, from Check on the drawing's thread and parts searched for on every sheet. From the rest of testing 0.8.33: E85 (point 153), a fix: a common shared by channels on different views, drawn once on one view; E86 (point 154), a fix: Check's info line for a view showing no terminals; E87 (point 155), a tweak: a screen's cable text dragged by itself. Points 150 and 151 closed (`review.md`).
+- **Read against each other, 3 Dec 2026** (the fixes so far, E22 and E73 to E83, before the user's QA of 0.8.33 is done; each entry's *From the sweep* note says what changed in it):
+  - **E75 needs no file change.** Contacts' terminal names stay as they are and only the printed marks change, as a timed contact's do already. That also keeps E76's drop-on-reading off every relay contact. E83, found in the same reading, goes in E75's PR.
+  - **Simulate's current, in order:** the loads first (E77, E81, and E22 keeping *flagged* apart from *energised*), then which way it's drawn (E78 with E79, in `flow.ts`).
+  - **Prints:** E75 and E83 change text only; E80 changes nothing on the drawing (Simulate only, as ruled); E82 moves nothing (the examples set their legs by hand). E74 moves routes: its *before* pictures are taken once the others have merged, so the sheets you judge show routing alone.
+  - **One statement, more than one entry:** SM-1 (E22, E80), NU-7 (E82), SM-5 (E77, E78, E79, E81), CK-53 (E73). Each is rewritten once, for all of them.
+  - **KS-01** gains a case in most of them and its pinned Check findings move with E73: each PR updates the snapshot and the benchmark doc.
+  - **E80** was tried on a scratch copy, splitting its terminals into two conductors: numbers moved and Check warned. Rewritten on your question: Simulate parts a terminal's sides itself, and the drawing doesn't change.
+  - **Not an entry:** the CP-02-building tests time out at 5 s on a slow machine; the third fix build gives them longer (its step 0).
+- **Round two, 9 entries:** E2, E4, E7, E12, E18, E19, E20, E21, E23. (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
+- **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
+- **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
 - **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
 
 ## How entries are written
@@ -328,14 +337,16 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A wire through a current transformer says so on its row** (point 89, with E18): *through T6-4, P1 towards Q1*, and the picture shows the ring on it, so it's threaded before it's terminated.
   - **Looping stops at the boundary terminals:** nothing outside the panel is wired in this build; past them the cores are a cable's.
   - **The wire's number is unchanged:** every wire of the chain carries the potential's one number, as now. Ring terminals and a ring's wires carry it too (the conductor's tag, 4 or 0): nothing is renumbered and there are no sub-numbers. So a transformer's secondary may be 1-12 to its breaker, and from the breaker's output it's 4: into the ring terminals, round the ring and back. Its colour is the colour of the legs it's made from; where they differ, the leg that reaches its far terminal.
-  - **The wire check lists these wires,** each with two terminals for ends, **the Markers schedule has a marker at both ends of each, and the Terminals schedule says what lands on each side of a terminal from them;** and Verify's build order and partners (`test-workbench.md` §10, rulings 10 and 12) are worked from them.
+  - **The wire check lists these wires,** each with two terminals for ends, **the Markers schedule has a marker at both ends of each, and the Terminals schedule says what lands on each side of a terminal from them;** and Verify's build order and partners (`test-workbench.md` §10, rulings 10 and 12) are worked from them when E6 is built, in v0.9. In v0.8 the wire check is the printed one on the *Test sheets* tab, as at 0.7.19.
   - There's no setting a landing by hand: Ferrule carries it. If a drafter needs a wire to land somewhere in particular, it's drawn to that terminal.
 
-  **Built first, and judged before anything is built on it** (ruled 1 Dec 2026): E19 is the first thing built in v0.8's Verify work, on its own. When it's merged, the build prints CP-02's wire check for the user to judge at that stop (*is this how I'd wire it?*) before E21 and Verify go on top. The rest of v0.8 stays one release.
+  **Its feed comes first, in the third fix build** (ruled 3 Dec 2026, with E34): the terminal each potential is fed from, read with every part closed, the nearest where there are two, then the one drawn first. It's built as E19's core, a function the chains extend, and E34 numbers from it. The rest of E19, the chains, its settings and the schedules, stays at the start of round two, still by Fable with its stops. The feed is built by Opus with the rest of the third fix build (ruled 3 Dec 2026).
+
+  **Built first, and judged before anything is built on it** (ruled 1 Dec 2026): E19 is the first thing built in round two, on its own. When it's merged, the build prints CP-02's wire check for the user to judge at that stop (*is this how I'd wire it?*) before E21 and E34 go on top (and Verify, in v0.9). The rest of v0.8 stays one release.
 
   **STOP before this entry, and again after it** (ruled 1 Dec 2026). E19 is to be built by Fable. Whichever model is building v0.8 stops before starting E19, notifies the user and waits for the model to be switched to Fable; when E19 is merged it stops again, notifies, and waits for the switch back before going on. Carry this into the v0.8 plan's stops and into `CLAUDE.md` when they're written.
 
-  **For whoever builds it.** One function in core that takes a page set's segments and gives the wires as built; `wires` (`testsheets.ts`, where `endName` gives *(junction)*), the Markers schedule (`schedules.ts`) and Verify all read from it. A net is the legs joined at junctions and along bars that aren't a distribution block (`isBar`, `symbol === "rail"`); `blockWays` shows how a block's own wires are counted. Size it before starting: it's the largest piece of Verify, and the fixtures' Markers schedules will all change. **What a sweep of every Draft part found (points 83 to 91) is all ruled, and written in here, in E21 and in `test-workbench.md` §10, ruling 17.**
+  **For whoever builds it.** One function in core that takes a page set's segments and gives the wires as built; `wires` (`testsheets.ts`, where `endName` gives *(junction)*), the Markers schedule (`schedules.ts`) and Verify all read from it. A net is the legs joined at junctions and along bars that aren't a distribution block (`isBar`, `symbol === "rail"`); `blockWays` shows how a block's own wires are counted. Size it before starting: it's the largest piece of round two (and what Verify will stand on), and the fixtures' Markers schedules will all change. **What a sweep of every Draft part found (points 83 to 91) is all ruled, and written in here, in E21 and in `test-workbench.md` §10, ruling 17.**
 
   **How it sits with what Ferrule has (checked 1 Dec 2026):**
   - **DIN rails:** the GA already knows which devices are on a rail (it works out each rail's fill). A device on the backplate that's on no rail goes with the nearest one. A project with no GA can't be split by *Most links in a run*: it's one chain in the drawing's order, and Check says the number waits on the layout.
@@ -345,7 +356,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Side by side means next to each other in the strip's order,** as the strip is laid on the GA and the terminal block, not consecutive numbers: terminals are numbered by position on the sheet (*X4:13-7*), not 1, 2, 3. The mock-ups' *X4:1* to *4* are for reading only.
   - **How the fixtures divide** (0.7.19): CP-02's 0 V has 139 terminals on the backplate over 5 DIN rails and 49 on the door; its LT is 50 terminals, all on the door; its CCT has 43 of its 83 in the boundary's terminal block. CP-01's 0 V has 52 of its 121 there. A boundary terminal is a link in the chain on its panel side like any other terminal.
   - **Cost:** the wires as built are worked out once when the drawing or layout changes and kept, for Check's pass (CK-56), the schedules and Verify to share. CP-02 has 902 legs; the build measures it there.
-  - **The file:** *Ring*, *Most links in a run*, *Door on its own run*, an earth's *Looped* and Verify's results are new in the file, so `FORMAT_VERSION` moves and the examples are rebuilt.
+  - **The file:** *Ring*, *Most links in a run*, *Door on its own run*, and an earth's *Looped* are new in the file (Verify's results come with E6, in v0.9), so `FORMAT_VERSION` moves and the examples are rebuilt.
   - **Simulate** is untouched: jumpers, rings and chains are all one potential to it.
 
   **Measured on the fixtures at 0.7.19 (1 Dec 2026), running these rules over them:**
@@ -356,9 +367,9 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's control sheets, whose rails feed a dozen coils each: the 24 V and 0 V as chains in the wire check, no end reading *(junction)* or a rail's name, and every marker with two terminals.
 
-  **Goes with** E6, E20.
+  **Goes with** E20, and E6 (in v0.9), whose wire check is ticked off from it.
 
-- [ ] **E34. A wire is numbered from the end it's fed from.** *Fix. NU-6, DR-45. From point 112. Build 0.7.19. Ruled 1 Dec 2026.*
+- [ ] **E34. A wire is numbered from the end it's fed from.** *Fix. NU-6, DR-45. From point 112. Build 0.7.19. Ruled 1 Dec 2026. Brought into the third fix build with E19's feed, ruled 3 Dec 2026.*
 
   **What's wrong.** *Your remark:* a wire comes in from sheet 1 as 1-18A, goes through F2-7 and should become 2-7, but becomes 1-22A. A wire on no terminal and no supply is numbered from its end on the earliest sheet, then the highest on it (NU-6). Through a link pair it's one wire (DR-45), so a wire leaving a fuse on sheet 2 for a contact on sheet 1 is numbered from sheet 1. See `qa_pics\Screenshot 2026-12-01 link-number-sh2.png` and `link-number-sh1.png`.
 
@@ -372,7 +383,11 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A locked number stays as typed,** and Renumber's table shows every number this changes before anything is applied (NU-2).
   - **Put into v0.8 by the user's ruling,** though it's a new rule for Renumber: it reads what E19 already computes, and v0.8 is the release where no drawn project carries over.
 
-  **Goes with** E19, and is built after it.
+  **Brought forward, 3 Dec 2026.** *Your ruling:* you want a solid drafting experience, so E34 goes into a build now, at the end of the third fix build, with the one piece of E19 it needs: **E19's feed**, the terminal each potential is fed from, by E19's own rule. It's built as the first piece of E19's core, which the chains extend in round two, so nothing renumbers twice. **The feed alone now; the rest of E19 in round two** (ruled 3 Dec 2026), and the whole of the third fix build is built by Opus, the feed included (ruled 3 Dec 2026). The two questions E19's stop was to settle, ruled now for both:
+  - **A wire behind an interlock: the feed is read with every part closed,** every switch and contact taken as made, as E19 says (*with everything switched on*). A number never depends on what's switched in Simulate.
+  - **A wire with two feeds takes the nearest,** the one with the fewest parts between it and the source; where they tie, the one drawn first (earlier sheet, then higher, then further left). A start button beside its holding contact: whichever is nearer the rail, else the one drawn first.
+
+  **Goes with** E19 (its feed), and is built with it.
 
   **For whoever builds it.** Step 3 of the wire numbers in `renumber.ts` picks a conductor's start by sheet, then height; the start becomes E19's feed terminal where there is one.
 
@@ -912,7 +927,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: *Sheet 4: Spare 24V S24 is joined to Spare 24V S0V*, *Show* on the link. A join by an ordinary wire, as before.
 
-- [ ] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026.*
+- [ ] **E74. A wire into a terminal facing away from it doesn't run along a rail.** *Fix. DR-21. From point 140. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's checked ruled 3 Dec 2026, without a stop.*
 
   **What's wrong.** KS-01 sh. 3: 3-24 comes up from its boundary terminal to FLOW PROVEN's A1, which is on top of the coil. It runs all the way up to the 24V rail, along the rail over the coil, and down into A1 (your screenshots, 3 Dec 2026). Redrawn, it does the same. Moving the rail drags the wire's run with it. Moved low, the coil gets a short loop just above A1, as it should. The same has been on CP-01 sh. 10 all along: the healthy and override returns run up to the top rail and along it. On a printed sheet, a wire along a rail can't be told from the rail.
 
@@ -932,8 +947,9 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   1. **A measure first.** A scan over every fixture's routes counts three faults: a run along, or a turn on, a rail or busbar the wire isn't wired to; a run through a part's tag, label, rating or contact table; a crossing of two wires. Run on 0.8.33, it gives the starting count and finds every case like 3-24, not only the ones seen.
   2. **The fix.** The second approach, with contact tables made obstacles for the router as tags already are, so loops above a coil keep off its table. `repairRoutes` also rejects a run along a rail it isn't wired to, and its fallback routes are judged against text and tables as well as parts.
   3. **Tests.** KS-01 sh. 3's case. Across all five fixtures, no wire along a rail it isn't wired to.
-  4. **One example first: CP-01**, which carries the known case (sh. 10). Print every sheet before and after, rerun the scan, and send you every moved sheet side by side with the scan's counts. **Stop** for your judgement.
-  5. **Then the rest:** DB-01, CP-02, BMS-01 and KS-01, the same way, every moved sheet looked at. One sent to you only where a result isn't plainly better.
+  4. **One example first: CP-01**, which carries the known case (sh. 10). Print every sheet before and after, rerun the scan, and look at every moved sheet.
+  5. **Then the rest:** DB-01, CP-02, BMS-01 and KS-01, the same way, every moved sheet looked at.
+  6. **No stop** (ruled 3 Dec 2026, for a build left running overnight, in place of the stop after CP-01): it merges only if, on every fixture, none of the scan's three counts goes up and every moved sheet looked at is as intended; otherwise its PR is left open and unmerged, said in §6 and the report, and the build carries on without it. Every moved sheet is saved side by side, before and after, in the folder (`v0.8.x3 E74\`) with the scan's counts, for your judgement on the build.
 
   **To look at once built.** KS-01 sh. 3: 3-24 turns just above A1. CP-01 sh. 10: no return along the top rail. Every moved sheet on the examples, side by side with 0.8.33.
 
@@ -948,9 +964,166 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **On a timer (K):** a timer relay in the field is a changeover too. A timed changeover is n5/n6/n8 (15/16/18, 25/26/28), a timed normally open n5/n8, a timed normally closed n5/n6. An instantaneous contact on a timer is numbered as a relay's, n1/n2/n4. (At 0.8.33 a timed normally open prints 17/18: the dedicated scheme.)
   - **Poles are counted as now** (Renumber, DR-34). Only the second digit changes, by the coil's type.
 
-  **For whoever builds it.** Read at 0.8.33. `symbols.ts`, the contact's `draw`: `contactTerms(["13", "14"] …)` for a normally open, `["21", "22"]` for a normally closed, and the timed marks (`15`/`16`, `17`/`18`, `15`/`16`/`18`) at the `timed` flag. The coil's type comes with the contact's texts as `timed` does today; it needs the coil's kind (relay, contactor or timer) the same way. The contact's terminal names are what wires land on, so a wire on a relay's normally open contact moves from terminal *13* to *11*. Wire numbers are by conductor and don't change, but every contact on a relay in the examples does: rebuild them, with print pictures before and after and every moved sheet looked at (the contact tables under the coils move with them). Check's pole count (CK-55) is unchanged. DR-34 and PT-1 are rewritten, and a KS-01 sheet gains a relay, a contactor and a timer, each with a normally open, a normally closed and a changeover contact.
+  **For whoever builds it.** Read at 0.8.33. `symbols.ts`, the contact's `draw`: `contactTerms(["13", "14"] …)` for a normally open, `["21", "22"]` for a normally closed, and the timed marks (`15`/`16`, `17`/`18`, `15`/`16`/`18`) at the `timed` flag. The coil's type comes with the contact's texts as `timed` does today; it needs the coil's kind (relay, contactor or timer) the same way. *Corrected in the sweep, 3 Dec 2026:* the printed marks are apart from the terminal names wires land on. A timed contact already prints 17/18 on terminals named 13/14 (`contactTerms`' `names`). So the names stay as they are and only the marks change: no wire moves, the file doesn't change, and a project drawn before it opens with its relays' contacts marked anew. The marks are worked out in two places that must agree, the contact's `draw` (`symbols.ts`) and `contactMarks` (`xref.ts`, the contact table): they become one function, which the wire list reads too (E83). Every relay's contacts in the examples print new marks, so print pictures before and after, every moved sheet looked at; only text changes, nothing moves. Check's pole count (CK-55) is unchanged. DR-34 and PT-1 are rewritten, and a KS-01 sheet gains a relay, a contactor and a timer, each with a normally open, a normally closed and a changeover contact.
 
-  **To look at once built.** A relay with a normally open, a normally closed and a changeover: 11/14, 21/22, 31/32/34. The same on a contactor: 13/14, 21/22, and its changeover as now. A timer: 15/18, 25/26, 35/36/38, and an instantaneous one 41/44. CP-02's alarm relays against a 4-pole changeover base's markings.
+  **To look at once built.** A relay with a normally open, a normally closed and a changeover: 11/14, 21/22, 31/32/34. The same on a contactor: 13/14, 21/22, and its changeover as now. A timer: 15/18, 25/26, 35/36/38, and an instantaneous one 41/44. CP-02's alarm relays against a 4-pole changeover base's markings, and the wire list saying the same marks (E83).
+
+- [ ] **E76. A part's wires go with a terminal it no longer has.** *Fix. DR-65, PT. From point 142. Build 0.8.33. Raised 3 Dec 2026, decisive; ruled 3 Dec 2026: the wires go.*
+
+  **What's wrong.** KS-01 sh. 1: SECONDARY, a two-pole breaker, set to one pole. Its terminals 3 and 4 go, but the wires on them stay, ending in mid-air (your screenshot, 3 Dec 2026). Reproduced: the two wires stay on terminals *3* and *4*, which the breaker no longer has. Check says nothing, Simulate ignores them, and the file saves and reopens with them.
+
+  - **A change that takes a terminal off a part takes the wires on it with it.** That's poles on a breaker, isolator, fuse, push button or selector; a contact's kind; a lamp's test terminal; an isolator's auxiliaries; and the like. Unticking a plant view's terminal already works this way (DR-65). *Undo* puts both back.
+  - **A wire already on a terminal that isn't there** (from a file saved before the fix) is dropped as the file is read, so none is left behind.
+
+  *Ruled 3 Dec 2026:* the wires go, not the change refused. *My reasoning, as put to you:* drop the wires rather than refuse the change. The change is what the drafter asked for, it's the way a plant view's terminals already behave, and *Undo* reverses it. The alternative is to refuse while wires are on the terminals (*Pole 2 has wires on 3 and 4: delete them first*). The earth block is a case apart: since v0.6 E2 a wired terminal there is never dropped, the count kept up to it, and that stays.
+
+  **For whoever builds it.** Read at 0.8.33. `updateElement` (`ops.ts`) changes params without looking at the part's terminals after. After a params change, the wires whose end is on that part and on a terminal `terminalPoint` no longer finds are deleted, then conductors refreshed: one place, for every part. `validate.ts` drops the same on reading. A test per kind of change, and the KS-01 breaker case. *From the sweep, 3 Dec 2026:* a plant or module view's terminals depend on its plant and its ticks, so the read-time check works them out with the project, not from the element alone; and as E75 keeps contacts' terminal names, it drops nothing from a relay's contacts.
+
+  **To look at once built.** SECONDARY set to one pole: its wires on 3 and 4 gone; *Undo*: back. A lamp's *Lamp test terminal* unticked: its LT wire gone.
+
+- [ ] **E77. A lamp shows current only on the side that lights it: +V, LT or both.** *Fix. SM-5. From points 143 and 145. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E54.*
+
+  **What's wrong.** CP-02 sh. 2 in Simulate, at rest: P2-30, P2-43 and P2-56 are lit through +V, and their LT wires show current running in from the LT rail, which is dead (black). Hold the lamp test and it runs as it should. Close FAI-01's healthy contact and it goes back to normal (your screenshots, 3 Dec 2026). Reproduced: at rest all three LT wires show current.
+
+  - **A lamp's test terminal carries current only while it's live,** that is, while the lamp test is held (or whatever feeds LT is made). A lamp lit through +V shows nothing on its LT wire.
+  - **And the other way round (point 145):** CP-02 sh. 11 with the lamp test held, the six lamps lit through LT alone. Current is also drawn on their +V wires, back through the contacts and selectors that feed them (EF-01's HAND-OFF-AUTO among them), which are dead. A lamp lit through LT shows nothing on its +V wire. Lit through both, both show current.
+
+  **For whoever builds it.** Read at 0.8.33. E54 (`currentFlow`, `sim.ts`) adds a load from LT to −V whenever a lamp with LT is lit, however it's lit. With several lamps lit through +V, their LT-to-−V loads join the dead LT rail to 0 V through more than one path, and the flow finds a loop through them. Lit, a lamp adds a load from +V to −V too, however it's lit, and the same loop forms from the +V side when lamps are lit through LT. The fix, one rule for both sides: each side's load only while that side's conductor is live (`s.live`). Tried on a scratch copy: CP-02 sh. 2 at rest, no current on any LT wire; lamp test held, all three run. CP-02 sh. 11, lamp test held: LT wires and returns run, no +V wire does. KS-01 and the E52 to E54 and E71 tests pass, as far as this machine's 5 s limit lets the CP-02 ones finish. A KS-01 case: a lamp lit through +V beside one lit through LT.
+
+  **To look at once built.** CP-02 sh. 2 at rest: no dashes on the LT wires; lamp test held: dashes on all three. CP-02 sh. 11, lamp test held: dashes on the LT wires and returns, none on the +V wires.
+
+- [ ] **E78. Current is drawn through a field link between panel terminals.** *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive. Follows E66.*
+
+  **What's wrong.** KS-01 sh. 3: 24V out on 3-11, linked below the boundary to 3-13, and on to LOOPED's +V. LOOPED is lit, but no current is drawn on the wire from the rail, the link, or the wire on to +V; only on its return (your screenshots, 3 Dec 2026). Reproduced.
+
+  - **A field link between panel parts passes current on, as a link end does:** the wires either side of it show current when it carries any.
+
+  **For whoever builds it.** Read at 0.8.33. A regression from E66. The link no longer joins the conductors either side of it; it joins them in `netJoins`, so Simulate's current runs through it (the lamp lights). But `flowOnPage` (`flow.ts`) draws each conductor's wires by the parts on them that carry current. The link's ends, 3-11 and 3-13, aren't such parts on either side, so both sides are pruned as dead ends. The fix: the ends of a field link (`isFieldLink`, `conductors.ts`) whose join carries current pass it on, as a link end does (`ends` in `flowOnPage`). Tried on a scratch copy: rail to 3-11, the link and 3-13 to +V all run, the right way. A KS-01 test on sh. 3.
+
+  **To look at once built.** KS-01 sh. 3 at rest: dashes from the 24V rail through 3-11, along the link, and up into LOOPED's +V.
+
+- [ ] **E79. Current is drawn the right way round a ring of wires.** *Fix. SM-5. From point 144. Build 0.8.33. Raised 3 Dec 2026, decisive; how it's done ruled 3 Dec 2026, as tried. Follows E28, E53.*
+
+  **What's wrong.** KS-01 sh. 3, with a tee off the wire to 3-11 straight to LOOPED's +V: the lamp is fed two ways, round a ring. Current is drawn running out of +V into the 3-13 wire, against the flow (your recording, 3 Dec 2026). Reproduced. It isn't E66's: with the link made a panel wire, so the whole ring is one wire, it's drawn the same way.
+
+  - **Round a ring, every wire's current runs from the supply's side towards the load,** both ways round: down the tee into +V, and round through 3-11, the link and 3-13 into +V.
+
+  **For whoever builds it.** Read at 0.8.33. `flowOnPage` sets each wire's direction by the order a search from where current comes in reaches its ends. Round a ring, the search reaches the load first by the short way, then carries on round from the load, so the far side of the ring points backwards. *Ruled 3 Dec 2026, as tried below:* set direction by each point's place between where current comes in and where it leaves. Take every wire as an equal resistance, give the supply's side 1 and the load's side 0, and solve once. Each wire runs from its higher end to its lower; a wire with both ends equal carries nothing and shows nothing. That settles rings, parallel feeds and a shared return the same way (E28 and E53's cases among them), rather than adding another rule to the search. It moves how Simulate draws current everywhere, so the four examples are checked in Simulate before and after. KS-01 tests: the ring both ways, and every case on sh. 1. *Tried on a scratch copy, 3 Dec 2026* (about 40 lines in `flow.ts`, in place of the search; kept as a patch outside the repo). As first suggested, with the loads held at a level, a shared return broke: two loads' returns sat level and the wire between them showed nothing (E28's test). Done as it works in a circuit, it holds: **current is fed in where it comes in and taken out where it leaves, every wire an equal resistance, and each point's level solved once.** A link end carrying current to another sheet is where it leaves on a feed and where it arrives on a return. Results: the ring on KS-01 sh. 3 runs both ways into +V; the whole suite passes (853), E28's and E53's cases among them; and every example, at rest and with each of its switches, buttons and outputs worked in turn (257 states, 19,771 wire-states with current), draws every wire the same way but one. That one is CP-01 sh. 8's 0 V link with the 16 A breaker open: the search turned it round, out to the other sheets; the solve keeps it coming back, as at rest. A wire whose ends come out level, as a bridge across the middle of a balanced ring would, shows no current, which is what it carries. *From the sweep, 3 Dec 2026:* built with E78, after E77 and E81 have set the loads (they change what current there is; this changes which way it's drawn). If the solve takes a field link as a join like any other, E78's rule for its ends may not be needed; E78's test stands either way.
+
+  **To look at once built.** The tee above: both ways round into +V. KS-01 sh. 1: as before.
+
+- [ ] **E80. A fused or switched terminal can be opened in Simulate, as a fuse or switch can.** *Tweak. SM-1, SM-4, PT-9. From point 146. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: into the third fix build, Simulate parting the sides itself, (a).*
+
+  **What's wrong.** *Your remark:* a fused terminal, a knife disconnect terminal or a switched fuse terminal can't be opened in Simulate, as a fuse, breaker or switch can (SM-1 to SM-4). Opening one is how a panel is fault-found: pull the fuse or open the knife and see what drops.
+
+  - **Clicking a *Fuse*, *Disconnect (knife)* or *Switched fuse* terminal in Simulate opens it,** and clicking again closes it, as a fuse is blown and put back (SM-4). It's outlined in orange as other operable things are, and *Reset* closes them all. A plain or earth terminal can't be opened.
+  - **Everything past it drops,** on every sheet, as it would past a fuse.
+  - **Drawn open while it's open,** as a blown fuse is drawn broken (SM-4).
+  - **Its open state is Simulate's only:** nothing is saved in the file, and nothing changes in Draft or in print.
+
+  **What it needs.** Today a terminal's two sides are one conductor (`bridged`, `symbols.ts`), and Simulate has one node a conductor (`sim.ts`): there's nothing between the sides to open.
+
+  - ***How the sides are parted: (a), ruled 3 Dec 2026.*** *Rewritten 3 Dec 2026, on your question (why should opening one change a wire number?):* it shouldn't. Opening a terminal is something done in Simulate; the drawing, its numbers and Check have no reason to change. My first reading split the terminal's sides into two conductors everywhere, because Simulate works on conductors, and the numbers moved only as a side effect of that.
+    - **(a) Simulate parts them itself** (my suggestion now). The drawing keeps one conductor through the terminal, numbered as now. When Simulate is compiled, a conductor with an openable terminal on it is split there into two nodes, joined by a link that opens; the wires either side are drawn live or dead by the node they're on. Nothing changes in numbering, Check, the prints or the file. It touches Simulate only (`compile` in `sim.ts`, and `flow.ts` and the live drawing, which read a wire's conductor as its node today): contained, if a little more work than (b).
+    - **(b) Two conductors everywhere** (tried in the sweep, 3 Dec 2026, on CP-01 and CP-02). The rules there are give: a side on a supply keeps the supply's tag (NU-7), the other side takes the terminal's number (NU-5). 18 wires renumber on each, nearly all field wires, and Check warns *Wire number … is on 2 wires* at every such terminal (16 on CP-01, 18 on CP-02) until it's taught that an openable terminal's two sides share its number. A drawing change for a Simulate feature: not recommended.
+  - ***When: the third fix build,*** ruled 3 Dec 2026 (*prep everything into the next QA build*), as E22 was brought in.
+
+  **For whoever builds it.** As ruled above. For (a): in `compile`, each conductor holding an openable terminal is parted into the pieces its wires make with that terminal's 1–2 bridge left out, each piece a node of its own, and the terminal adds a link between them with a toggle input, as `case "fuse"` does (labelled *Terminal (click to open)*). `flowOnPage` and the live drawing take a wire's node from that map, not its conductor. Numbering, Check and the network are untouched; the examples' numbers and Check findings are compared before and after to prove it. *Sized 3 Dec 2026:* one PR, middling. (1) The grouping `refreshConductors` does (wires, bridges, link pairs) is taken out into one function both it and Simulate call, Simulate's with the openable terminals left unbridged, so there's one place that says what's joined. (2) `compile` makes a node of each piece: a conductor with no openable terminal keeps its id as its node, so a project without one compiles exactly as now; a split one's pieces get ids of their own, and the circuit carries each wire's node. (3) What reads a wire's conductor as its node reads its node instead: `flow.ts`, the live wires on the sheet (`Canvas.svelte`, `Sheet.svelte`) and a part's live test beside them. (4) The terminal drawn open while open, as a fuse is drawn blown. The risk is in (3): with every terminal closed, CP-01 and CP-02 (which have them) must draw current exactly as before, so their Simulate is compared at rest and with things operated. Built after E78 and E79, which rework `flow.ts` too. KS-01 gains a case on sh. 1: a fused terminal on a lamp's feed, opened, and the lamp drops.
+
+  **To look at once built.** CP-01's fan enable: open a disconnect terminal and the fan's run input drops. CP-02 sh. 29: open a valve's fused terminal and its 24 V goes. The examples' numbers past each, as ruled.
+
+- [ ] **E81. Current is drawn on every phase of a three-phase load.** *Fix. SM-5, SM-20. From point 147. Build 0.8.33. Raised 3 Dec 2026, decisive.*
+
+  **What's wrong.** DB-01's *Way 1: toilet AHU, metered* at rest: L1 runs through the breaker, the meter and the terminals into the AHU, but L2 and L3 are live and still, all the way down (your screenshot, 3 Dec 2026). Reproduced at 0.8.34: 11-9 runs, 11-11 and 11-12 don't.
+
+  - **A *Power input* with several Line terminals draws current on each of them,** back through its Neutral: L1, L2 and L3 all run into the AHU, and N back.
+  - **Whether it's powered is read as now,** from its first Line against Neutral: nothing changes in what it does in Simulate, only what's drawn.
+
+  **For whoever builds it.** Read at 0.8.33. `signalPins` (`points.ts`) takes the first pin with the *Line* role, and `compile` (`sim.ts`) adds one load, Line to Neutral, so the other phases carry nothing. Tried on a scratch copy: for a *Power input*, each further *Line* pin adds a load of its own against the same return (its key the point's with the pin after it). Way 1 then runs on all three phases and N, and every test passes. Also check, as read: a three-phase input with no Neutral (L1, L2, L3 and Earth) finds no return, so it has no load at all and never shows powered; if so, its lines load against each other, and it's said in §6. A KS-01 case on sh. 1: a three-phase load, all three phases running.
+
+  **To look at once built.** DB-01 way 1: L1, L2 and L3 run through the breaker, the meter and the terminals, N back. DB-01's other ways and the other examples in Simulate: as before.
+
+- [ ] **E82. An Incoming supply's legs are field wires only when set by hand: E68's legs reverted.** *Tweak. DR-30, DR-31, NU-7, PT-21. From point 148. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: (c), reverted. Follows E68.*
+
+  **What's seen.** An Incoming supply's Line and Neutral land on one transformer's P1 and P2, and two wires loop on from there to a second transformer's P1 and P2. The legs from the arrows are dashed, as E68 made them; the loops are solid, numbered and coloured (your screenshot, 3 Dec 2026). *Your remark:* they're out of the incoming supply and aren't marked as field cables. If it isn't a simple fix, the incoming legs go back to being ordinary wires, *Kind* set by hand, for consistency and reliability.
+
+  **Why it's so.** A wire is a field wire when one of its ends is in the field (`fieldEnd`, `wires.ts`): on a part outside the boundary, on an Incoming supply's arrow (E68), or on a boundary terminal's field side (E65). The loops' ends are both on transformers, inside the panel, so they're panel wiring. That's how it's wired in the real panel too: the incoming cable ends at the first thing it lands on, and a jumper from there to the next transformer is a panel wire, numbered and in the panel's colours. So it's working as E68 was ruled, not a slip.
+
+  **Ruled 3 Dec 2026: (c).** *Your ruling:* revert E68, and make a leg a field wire by hand only, with *Kind*. Rather than a rule that's right for the arrow's own wire and leaves a loop on the same supply looking otherwise, the drafter says which wires are cable. Left as options: (a) leave it, and (b) field until the first switching part (it depends on what's on the wire, so moving a part changes it).
+
+  - **A wire on an Incoming supply's arrow is an ordinary panel wire,** numbered and coloured as any panel wire is, as in 0.8.20, unless its *Kind* is set to *Field*.
+  - **Only E68's arrow clause goes.** A wire to a part outside the boundary and a wire on a boundary terminal's field side (E65) are still field wires by themselves; *Kind* still overrides any wire either way.
+  - **The examples keep their dashed incoming legs:** each leg is set to *Field* by hand in its build script, as a drafter would, so their prints don't move. *(My call, noted in §6 when built: the examples show the way it's meant to be drawn.)*
+
+  **For whoever builds it.** The `el.symbol === "supply"` clause comes out of `fieldEnd` (`wires.ts`), and E68's colour handling of a field leg goes with it (a leg is coloured from its arrow as in 0.8.20); E68 was built with E65 in PR 225 (step 5a), so take out only what's E68's from that PR's diff, E65's boundary terminals staying; that includes the reading that drops a field leg's colour from an older file. The four examples' builds set `field: true` on their incoming legs; KS-01 sh. 1's legs too, and its tests and sh. 3's *What to check* say the legs are field by hand. The specification's statements E68 changed go back to 0.8.20's wording, with *set by hand* said. A wire's *Kind* is unchanged. Print pictures of the five fixtures before and after: nothing moves.
+
+  **To look at once built.** A new Incoming supply's legs: solid, numbered, coloured from the arrow. *Kind* to *Field*: dashed, unnumbered, uncoloured. The examples' legs: dashed as before. Your transformer loops: solid, as now.
+
+- [ ] **E83. The wire list names a contact's terminal by its printed mark.** *Fix. SC (wire list), DR-34. From point 149. Build 0.8.33. Found in the sweep, 3 Dec 2026, decisive. Goes with E75.*
+
+  **What's wrong.** The wire list names a contact's end by its terminal's name, which is pole 1's: CP-02's K2-37 is drawn 23/24, but the wire list says *K2-37:13* and *K2-37:14*. A timed contact drawn 17/18 is listed as 13/14 the same way. 108 contact ends on CP-02 are listed with numbers the sheet doesn't show. Found reading E75 against the code; there since poles were numbered.
+
+  - **Wherever a contact's terminal is named in words** (the wire list, the terminal plans, a Check finding), it's named by the mark printed beside it on the sheet.
+
+  **For whoever builds it.** Read at 0.8.34. `endName` (`schedules.ts`) prints `printedPin(term)`, the terminal's name. With E75's one function for a contact's marks, `endName` reads the mark for the terminal it's on. Look for other places that print a terminal name (`printedPin` and the like) and check each for contacts. Built in the same PR as E75, so the marks change once.
+
+  **To look at once built.** CP-02's wire list: K2-37's ends read *23* and *24*. A timed contact: *15*/*18* after E75.
+
+- [ ] **E84. Editing doesn't hitch: Check works off to one side, and the drawing finds its parts by an index.** *Fix. CK-56, SC (the whole of Check). From point 152. Build 0.8.33. Raised 3 Dec 2026, decisive.*
+
+  **What's wrong.** *Your remark:* some performance hitching since the last update; perhaps a background routine or checker adding load. Measured on 0.8.20 and 0.8.34, each example timed alike: **nothing got measurably slower between the two builds** (Check, conductors, routing and Simulate all within a few milliseconds). What you're feeling is what's always been there, and it grows with a project:
+  - **Check runs on its own 0.7 s after editing pauses** (CK-56, for the Check button's count), on the same thread as the drawing, and nothing can be drawn or clicked while it runs: about 280 ms on CP-02 and 140 ms on CP-01. Stop for a moment, start again, and the next click lands in that gap. It's the likeliest hitch.
+  - **Two-thirds of that is one lookup:** finding which supply a wire is on (`supplyOf`, `conductors.ts`) searches every sheet's parts for each terminal, and it's asked thousands of times (by the label-overlap check, among others, through each part's texts). Given an index of parts by id, CP-02's Check drops from 280 ms to 130 ms and CP-01's from 140 ms to 90 ms (tried on a scratch copy).
+  - **Every edit** copies the whole project, reroutes the sheet, works out conductors, and redraws: about 100 ms on CP-02's busiest sheet, of which working out each part's texts and shape is up to 40 ms, the same lookup among it.
+
+  - **Check runs in the background,** off the drawing's thread, so it never holds up a click or a drag; the button's count and the Checks window update when it's done, as now.
+  - **Parts are found by an index,** not by searching every sheet, wherever that's done on every edit or every check (`supplyOf` first, then the others a profile shows).
+
+  **For whoever builds it.** Read at 0.8.34. `scheduleCheck` and `runCheck` (`editor.svelte.ts`) run `checkProject` on a snapshot of the project: it can go to a Web Worker as it stands, posting the snapshot and taking the findings back (the newest result wins; one still running when another edit lands is dropped). The index: a map of element by id, built once per project object, for `supplyOf` and the like; an edit works on a fresh copy, so a map kept per copy can't go stale within a check. Profile CP-02's Check and an edit before and after (the profile here: `supplyOf` 34% of Check alone, `find` 18%). Nothing changes in what Check finds or what's drawn: the examples' findings and print pictures before and after are the same. *If you've a project or an action where the hitch is worst, say:* it's measured there too.
+
+  **To look at once built.** CP-02: draw a few wires with short pauses between; no stall after the pause. The Check count still updates.
+
+- [ ] **E85. A common shared by channels on different views is drawn once, on one view.** *Fix. DR-65, PT (plant views), CK-9. From point 153. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: one terminal, drawn once, no drawn reference. Follows E60, E24, E51.*
+
+  **What's wrong.** KS-01 sh. 5, the UIO: IO3 and IO4 share one common, C (5). On the left view IO3 is unticked and IO4 kept, so C stays there with IO4, as E60 has it. Two faults (your screenshots, 3 Dec 2026):
+  - **C is drawn under IO3's heading,** though IO3 isn't shown on that view.
+  - **IO3 can't be ticked on the other view:** *Terminal C (5) is shown on 5-6: untick it there first* (E24). Channels sharing a common can't be split across views at all.
+
+  *Your concern, 3 Dec 2026:* drawing the common on both views could let it be wired from several places and counted as having three conductors in it, which Verify would trip over. A terminal is one screw: it has to be drawn once.
+
+  *Ruled 3 Dec 2026:* one terminal, drawn once, wired only where it's drawn. No reference is drawn on the other views: the common isn't wired from there, and the view's break at its edge already says the module goes on elsewhere.
+  - **A shared common is drawn on one view only: its home,** the first view (by sheet, then place) that shows a channel relying on it. That's the only place it can be wired.
+  - **So IO3 can be ticked on the other view:** its own terminal is drawn there, and its common stays where it is.
+  - **Where it is is said in the view's Properties:** E51's *elsewhere* line names it with the channels (*On 5-6: IO1, IO2, IO4, C (5)*), with *Go to*.
+  - **The heading goes with the channel that's shown:** on the left view C (5) sits under IO4's heading, with IO6.
+  - **If the home view stops showing every channel that relies on the common,** it moves to the next view that shows one; wires on it at the old home go, as an unticked terminal's do (DR-65), and *Undo* brings them back.
+  - **Check is unchanged:** a terminal still can't be shown twice (CK-9).
+  - *A printed pointer to the common* (*C 5 → 5-6*) was weighed and left out: one terminal and the Properties line cover it, and it's one more thing on the sheet. If a split group reads incomplete on a printed sheet in use, it's a later entry.
+
+  **For whoever builds it.** Read at 0.8.34. `channelShown`, `tickChannel` and `ownPins` (`modules.ts`) decide a channel's terminals; E24's refusal is `ops.ts` (*untick it there first*), and CK-9's *shown on more than one sheet* `checks.ts`. The home is worked out, not stored: the first view showing a channel that uses the common. The view's layout (`viewLayout`, `drawView`, `symbols.ts`) leaves a common out of every view but its home, and puts it under the heading of a channel shown; `elsewhereByView` (E51) adds it to its line. Plant and modules share the code. Tests: KS-01 sh. 5's case (IO3 ticked on the right view, IO4 on the left), the home moving, CK-9 quiet. A KS-01 case on sh. 5.
+
+  **To look at once built.** KS-01 sh. 5: IO3 ticked on the right view, its C staying on the left under IO4's heading; the right view's Properties line names C (5). CP-02 sh. 16's A16-7 split the same way.
+
+- [ ] **E86. Check says when a plant or module view shows no terminals.** *Fix. CK. From point 154. Build 0.8.33. Raised 3 Dec 2026; ruled 3 Dec 2026: an info line. Follows E61.*
+
+  **What's wrong.** Since E61 a further view starts with nothing ticked, so a view can be left on a sheet showing nothing: KS-01 sh. 5's second DI view. Check says nothing about it (*your note:* no check states that there are no terminals on this module view).
+
+  - **An info line:** *Sheet 5: A5-6A's view shows no terminals: tick its channels, or delete it*, with *Show*. Info, so *Hide info* hides it and the Check button's count doesn't include it (E49, CK-56). Plant and module views alike.
+
+  **For whoever builds it.** One more line in Check's view pass (`checks.ts`, beside CK-9), by `params.show` being empty. KS-01's pinned findings gain it (sh. 5's DI view), and `docs/benchmark-ks01.md` with them; E61's KS-01 test, *no Check finding*, means no *shown on more than one sheet*, and stays. A new CK ID at the end of its section.
+
+  **To look at once built.** KS-01's Check: the info line for sh. 5's empty DI view; *Show* goes to it.
+
+- [ ] **E87. A cable screen's cable text is a block of its own, dragged by itself, as a rating is.** *Tweak. PT-20. From point 155. Build 0.8.33. Raised 3 Dec 2026, decisive. Turns round E67's second half.*
+
+  **What's wrong.** E67 put a screen's cable text into its label block, so it drags with the label. *Your remark, testing it:* it was better apart, as a transformer's label and its rating are (E40).
+
+  - **The cable text is a block of its own,** beside the label block, dragged by itself and boxed when the screen's selected, as a rating is. Where it isn't dragged, it sits where it does now, under the label.
+  - **E67's dashed default stays.**
+
+  **For whoever builds it.** Read at 0.8.34. The screen's `draw` (`symbols.ts`, *Cable screen*) marks the cable text `block: true`: it becomes the screen's rating block instead, so the one piece of code for ratings (`ratingAt`, `ratingBlockRect`, the label drag) moves it. Nothing new in the file. Print pictures: nothing moves. E67's test turns round; KS-01 sh. 7's screen has its cable dragged.
+
+  **To look at once built.** A screen with a label and a cable: drag each by itself. Save, reopen, print.
 
 ## Layout
 
@@ -1065,7 +1238,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A 24 V DC UPS and its battery on a power supply's 24 V: with the supply off the 24 V stays up from the battery on the same wire numbers, and pulling the battery's fuse drops it. It's tried in a test project the user builds once there's a build (ruled 1 Dec 2026): no example gains a DC UPS. CP-02's own UPS is left as it is, its leads in and out being plug-in connections.
 
-- [ ] **E22. A coil can be flagged by hand in Simulate.** *Missing. SM-1, SM-5, SM-11. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
+- [ ] **E22. A coil can be flagged by hand in Simulate.** *Missing. SM-1, SM-5, SM-11. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026. Moved from round two into the third fix build, ruled 3 Dec 2026.*
 
   **What's wrong.** *Your remark:* in a real panel a relay can be flagged by hand (its test flag pushed over) to prove what its contacts do, without its coil being powered. Simulate has no way to do that: a coil only pulls in when its circuit energises it (SM-5), and only switches, buttons, selectors, isolators, breakers, fuses and plant outputs can be clicked (SM-1 to SM-4).
 
@@ -1078,7 +1251,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
     - **Shift+click:** flagged at once, its contacts over now, the time skipped. (As Shift+click latches a push button, SM-2.)
     - A click on a flagged timer clears it, whichever way it was flagged. The flag mark shows which: running its time, or over at once.
 
-  **For whoever builds it.** `toggle` and `hold` in the simulation's core, which today take switches and plant outputs; a coil's state would be *energised or flagged*. Expectations are judged as they are now, on what the contacts do.
+  **For whoever builds it.** `toggle` and `hold` in the simulation's core, which today take switches and plant outputs; a coil's state would be *energised or flagged*. Expectations are judged as they are now, on what the contacts do. *From the sweep, 3 Dec 2026:* keep *flagged* apart from *energised* in the state, not as one flag: Simulate's current (`currentFlow`) adds a coil's load when it's energised, and a flagged coil carries none, so it shows no dashes and draws nothing (SM-20). SM-1 is also rewritten by E80: one rewrite naming both.
 
   **To look at once built.** CP-01's fan control sheet: flag the run relay with the supply off, and its contacts on the other sheets go over while the coil stays unlit.
 
@@ -1131,7 +1304,33 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 ## Verify
 
-- [ ] **E6. Two stages of testing, each worked through in Ferrule and exported as its record, and a handover pack.** *Missing. SC-1. From point 51. Build 0.7.19. Ruled 30 Nov 2026.*
+*E6, Verify itself, moved to v0.9 (ruled 3 Dec 2026): its entry is under* Moved to v0.9 *below. E7 stays in round two.*
+
+- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026.*
+
+  **What's wrong.** Nothing ties a record to the panel it was made for. One project is one panel (v0.7 E29), but a project has no number of its own to print on its forms or fix to the panel.
+
+  - **Serial no.** is shown under *Project…* (PR-1), beside the other details, and can't be edited: it's part of the project, so the number on a record always leads back to the project file it came from.
+  - **It's 10 digits, made once at random when the project is created,** and kept in the file. It isn't worked out from the file's contents, which change with every save. It's written as three, four and three digits with hyphens, for reading back: *482-1390-576*, wherever it's shown or printed (the field included).
+  - **A copy is another project, so it gets a new one:** *Save as…*, *Duplicate…* and a project made from a template. *Rename…* keeps it.
+  - **It's printed small on every printed sheet** (and every page of an exported PDF), in the bottom right-hand corner outside the title block, at 1.8 mm: *S/N 482-1390-576*. Anyone holding a sheet can match it to its project.
+  - **It's a field like the other project details:** `{project:serialNo}` in any text (AN-4), so it can go on a label plate, printed and fixed in the panel (inside the door, say), and on a sheet's title block or cover if wanted.
+  - **It's printed on all three forms of E6,** so a record can be matched to the panel built: when E6 is built, in v0.9. In v0.8 it's the field and the footer.
+  - **A restored backup keeps it** (point 67, ruled 1 Dec 2026): *Restore…* (ST-25) brings back the same project from an earlier point in time, so its forms still match the plate in the door.
+
+  **The picture.** `mockups\serial-number.png`, **ruled good 1 Dec 2026,** and E7 kept whole after a second look at whether it's wanted: it helps index a project, and it's the one identifier that can't be the same on two copies. The field sits under *Project…* after *Drawing ref.*, greyed. The footer is in the margin below the title block, right-aligned to the frame's edge: at 0.7.19 the title block runs the sheet's full width and ends about 10 mm above the paper's edge, so the number takes unused space and nothing on the sheet moves or changes size. It's nearer the paper's edge than anything else (about 6 mm). **Test printed 1 Dec 2026 from `mockups\serial-footer-test.pdf`: it prints whole, with plenty of room.**
+
+  **The plate in the panel isn't made by Ferrule** (checked against 0.7.19 and ruled 1 Dec 2026): it's a label plate the drafter places, with the field typed in its text. Two things it needs, both in E23: a plate's text takes fields, and a plate can go inside the door or on the backplate.
+
+  **For whoever builds it.** No two numbers need to be unique across the world, only unlikely to repeat in one shop: ten random digits (`crypto.getRandomValues`) are enough. A project made before this has none, and there's none to give one to: a 0.7.19 file doesn't open in 0.8 (below the lock, at the head of this list). The footer is drawn with the sheet's frame, so the print view, PDF export and DXF export (v0.7 E20) all carry it.
+
+  **Goes with** E6 (in v0.9).
+
+## Moved to v0.9
+
+Kept whole here, with its rulings, until v0.9's list is made. Nothing of it is built in v0.8.
+
+- [ ] **E6. Two stages of testing, each worked through in Ferrule and exported as its record, and a handover pack.** *Missing. SC-1. From point 51. Build 0.7.19. Ruled 30 Nov 2026. **Moved to v0.9, ruled 3 Dec 2026:** not built in v0.8.*
 
   **What's wrong.** v0.7's test sheets are printed blank and filled in by hand: nothing a builder or tester does is kept, and nothing comes back out as proof. A Test workbench is only worth having if it gives a panel shop the records that show the panel was checked and tested.
 
@@ -1148,26 +1347,6 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **STOP, once results are kept in the file and the build's lock works, and before any form is built on them** (ruled 1 Dec 2026). Everything else in Verify stands on those two: the forms, finalising, new issues and the recheck rule. At the stop the examples are built, the smoke test is run, and the user checks there's still a working application before the build goes on. Carry this into the v0.8 plan's stops and into `CLAUDE.md` when they're written, with E19's. No stop is wanted after the label plates (E1, E4, E5, E23): they stand on little else.
 
   **Goes with** the Test workbench (`test-workbench.md`), whose questions are all ruled, in its §10.
-
-- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026.*
-
-  **What's wrong.** Nothing ties a record to the panel it was made for. One project is one panel (v0.7 E29), but a project has no number of its own to print on its forms or fix to the panel.
-
-  - **Serial no.** is shown under *Project…* (PR-1), beside the other details, and can't be edited: it's part of the project, so the number on a record always leads back to the project file it came from.
-  - **It's 10 digits, made once at random when the project is created,** and kept in the file. It isn't worked out from the file's contents, which change with every save. It's written as three, four and three digits with hyphens, for reading back: *482-1390-576*, wherever it's shown or printed (the field included).
-  - **A copy is another project, so it gets a new one:** *Save as…*, *Duplicate…* and a project made from a template. *Rename…* keeps it.
-  - **It's printed small on every printed sheet** (and every page of an exported PDF), in the bottom right-hand corner outside the title block, at 1.8 mm: *S/N 482-1390-576*. Anyone holding a sheet can match it to its project.
-  - **It's a field like the other project details:** `{project:serialNo}` in any text (AN-4), so it can go on a label plate, printed and fixed in the panel (inside the door, say), and on a sheet's title block or cover if wanted.
-  - **It's printed on all three forms of E6,** so a record can be matched to the panel built.
-  - **A restored backup keeps it** (point 67, ruled 1 Dec 2026): *Restore…* (ST-25) brings back the same project from an earlier point in time, so its forms still match the plate in the door.
-
-  **The picture.** `mockups\serial-number.png`, **ruled good 1 Dec 2026,** and E7 kept whole after a second look at whether it's wanted: it helps index a project, and it's the one identifier that can't be the same on two copies. The field sits under *Project…* after *Drawing ref.*, greyed. The footer is in the margin below the title block, right-aligned to the frame's edge: at 0.7.19 the title block runs the sheet's full width and ends about 10 mm above the paper's edge, so the number takes unused space and nothing on the sheet moves or changes size. It's nearer the paper's edge than anything else (about 6 mm). **Test printed 1 Dec 2026 from `mockups\serial-footer-test.pdf`: it prints whole, with plenty of room.**
-
-  **The plate in the panel isn't made by Ferrule** (checked against 0.7.19 and ruled 1 Dec 2026): it's a label plate the drafter places, with the field typed in its text. Two things it needs, both in E23: a plate's text takes fields, and a plate can go inside the door or on the backplate.
-
-  **For whoever builds it.** No two numbers need to be unique across the world, only unlikely to repeat in one shop: ten random digits (`crypto.getRandomValues`) are enough. A project made before this has none, and there's none to give one to: a 0.7.19 file doesn't open in 0.8 (below the lock, at the head of this list). The footer is drawn with the sheet's frame, so the print view, PDF export and DXF export (v0.7 E20) all carry it.
-
-  **Goes with** E6.
 
 ## Looked at and left as they are
 
