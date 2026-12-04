@@ -71,6 +71,7 @@
   import { cloudPath } from "../../core/titleblock";
   import { readImage } from "../images";
   import { elementTexts } from "../../core/tags";
+  import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
   import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
@@ -155,8 +156,9 @@
   /** What can be picked: drafting (parts, wires, rails…) or annotation (text, boxes, sections, clouds…). */
   const bench = $derived(editor.mode === "annotate" ? "annotate" : "draft");
   const clouds = $derived(cloudsOn(editor.project, page.id));
+  // Each part's texts and shape, its parts found by an index while they're worked out (v0.8 E84).
   const geoms = $derived(
-    new Map<string, Geometry>(page.elements.map((e) => [e.id, localGeometry(e, elementTexts(e, editor.project))])),
+    withElementIndex(editor.project, () => new Map<string, Geometry>(page.elements.map((e) => [e.id, localGeometry(e, elementTexts(e, editor.project))]))),
   );
   const selected = $derived(new Set(isActive ? editor.selection : []));
 

@@ -1069,7 +1069,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's wire list: K2-37's ends read *23* and *24*. A timed contact: *15*/*18* after E75.
 
-- [ ] **E84. Editing doesn't hitch: Check works off to one side, and the drawing finds its parts by an index.** *Fix. CK-56, SC (the whole of Check). From point 152. Build 0.8.33. Raised 3 Dec 2026, decisive.*
+- [x] **E84. Editing doesn't hitch: Check works off to one side, and the drawing finds its parts by an index.** *Built: PR 240.* *Fix. CK-56, SC (the whole of Check). From point 152. Build 0.8.33. Raised 3 Dec 2026, decisive.*
 
   **What's wrong.** *Your remark:* some performance hitching since the last update; perhaps a background routine or checker adding load. Measured on 0.8.20 and 0.8.34, each example timed alike: **nothing got measurably slower between the two builds** (Check, conductors, routing and Simulate all within a few milliseconds). What you're feeling is what's always been there, and it grows with a project:
   - **Check runs on its own 0.7 s after editing pauses** (CK-56, for the Check button's count), on the same thread as the drawing, and nothing can be drawn or clicked while it runs: about 280 ms on CP-02 and 140 ms on CP-01. Stop for a moment, start again, and the next click lands in that gap. It's the likeliest hitch.

@@ -154,8 +154,36 @@ export class Editor {
       this.runCheck();
     }, CHECK_DELAY_MS);
   }
+  /**
+   * Check runs in a Web Worker (v0.8 E84), off the drawing's thread, so it
+   * never holds up a click or a drag; the newest result wins, and one still
+   * running when another edit lands is dropped (its worker stopped). Where
+   * there's no Worker (tests), it runs here.
+   */
+  private checker: Worker | null = null;
+  private checkId = 0;
+  private checkBusy = false;
   runCheck(): void {
-    this.findings = checkProject($state.snapshot(this.project) as Project);
+    const project = $state.snapshot(this.project) as Project;
+    if (typeof Worker === "undefined") {
+      this.findings = checkProject(project);
+      return;
+    }
+    if (this.checkBusy && this.checker) {
+      this.checker.terminate();
+      this.checker = null;
+    }
+    if (!this.checker) {
+      this.checker = new Worker(new URL("./checkworker.ts", import.meta.url), { type: "module" });
+      this.checker.onmessage = (e: MessageEvent<{ id: number; findings?: Finding[]; error?: string }>) => {
+        if (e.data.id !== this.checkId) return;
+        this.checkBusy = false;
+        // A worker that fails gives way to running Check here, as before.
+        this.findings = e.data.findings ?? checkProject($state.snapshot(this.project) as Project);
+      };
+    }
+    this.checkBusy = true;
+    this.checker.postMessage({ id: ++this.checkId, project });
   }
 
   /**
@@ -505,6 +533,8 @@ export class Editor {
   close(): void {
     this.events?.close();
     this.events = null;
+    this.checker?.terminate();
+    this.checker = null;
   }
 
   /** Replace the open project with what's on the server. Undo history is cleared: it no longer applies. */
