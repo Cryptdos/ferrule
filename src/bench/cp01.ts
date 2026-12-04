@@ -453,7 +453,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     if (of) linkContact(p, c.id, of.id);
     return c;
   };
-  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
+  // A module placed with nothing named shows every channel still free (v0.8 E94: a view placed by hand starts blank).
+  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show ?? (it.module ? (it.points?.length ?? 0) : undefined));
   const xOf = (v: Element, pin: string) => terminalPoint(v, pin)![0];
   const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
   const text = (x: number, y: number, s: string, size = "note", align = "start", width = 0) => {

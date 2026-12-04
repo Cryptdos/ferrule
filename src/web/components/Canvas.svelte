@@ -905,7 +905,8 @@
         const at = clampToArea(snapVec(pt));
         id =
           symbol === "plant-view"
-            ? placePlantView(p, editor.pageId, String(params.plant), at, String(params.show ?? "").split(",").filter(Boolean)).id
+            ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
+              placePlantView(p, editor.pageId, String(params.plant), at, 0).id
             : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
       });
       if (id) editor.selection = [id];

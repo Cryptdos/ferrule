@@ -119,18 +119,15 @@ describe("v0.8 E24: a plant's terminal can't be ticked onto a second view", () =
     expect(shownElsewhere(p, a).size).toBe(0);
   });
 
-  test("a module's channels: the same code", () => {
+  test("a module's channels, as runs (v0.8.x4 E94): one view's channels aren't another's; a run over another's is refused", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const c = addController(p);
     const m = addModule(p, c.id, { type: "di", channels: 8 });
-    const a = placePlantView(p, pg, m.id, [20, 30]);
-    const half = m.terminals.slice(0, Math.floor(m.terminals.length / 2));
-    setPlantViewTerminals(p, pg, a.id, half);
-    const b = placePlantView(p, pg, m.id, [80, 30]);
-    setPlantViewTerminals(p, pg, b.id, m.terminals.filter((t) => !half.includes(t)));
-    expect([...shownElsewhere(p, b).keys()].sort()).toEqual([...half].sort());
-    expect(() => setPlantViewTerminals(p, pg, b.id, m.terminals)).toThrow(/is shown on/);
+    const a = placePlantView(p, pg, m.id, [20, 30], 4);
+    const b = placePlantView(p, pg, m.id, [80, 30], 4);
+    expect([...shownElsewhere(p, b).keys()].sort()).toEqual(String(a.params.show).split(",").sort());
+    expect(() => setPlantViewTerminals(p, pg, b.id, m.terminals)).toThrow(/No channels are free/);
     void updateElement;
   });
 });

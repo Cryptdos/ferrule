@@ -5,13 +5,13 @@ const CP02_TIMEOUT = 30_000;
 import { buildCp02 } from "../bench/cp02";
 import { checkProject } from "./checks";
 import { newProject } from "./model";
-import { channelShown, ownPins, tickChannel, viewsOf } from "./modules";
-import { addPage, addPlant, duplicateElements, placePlantView, setPlantViewTerminals } from "./ops";
+import { channelShown, ownPins, viewsOf } from "./modules";
+import { addPage, addPlant, duplicateElements, placePlantView, setViewChannels } from "./ops";
 
 const shownOf = (el: { params: Record<string, unknown> }) => new Set(String(el.params.show ?? "").split(",").filter(Boolean));
 
-describe("v0.8 E60: a channel is shown by its own terminals; a shared common goes with the last of its channels", () => {
-  test("CP-02's UIO on sheet 16: its channels unticked one by one, the view shrinking each time to nothing; a pair ticked back with its C", () => {
+describe("v0.8 E60, as E94 has it: a channel is shown by its own terminals; a shared common goes with the last of its channels", () => {
+  test("CP-02's UIO on sheet 16: its Channels set down one at a time, the view shrinking each time to nothing", () => {
     const p = buildCp02(null).project;
     const page = p.pages.find((x) => x.number === 16)!;
     const view = page.elements.find((e) => {
@@ -27,18 +27,16 @@ describe("v0.8 E60: a channel is shown by its own terminals; a shared common goe
     let count = on().length;
     expect(count).toBeGreaterThan(1);
     let size = shownOf(view).size;
-    for (const pt of [...on()]) {
-      setPlantViewTerminals(p, page.id, view.id, tickChannel(item, shownOf(view), pt, false));
-      expect(channelShown(item, pt, shownOf(view))).toBe(false);
+    while (count > 0) {
+      setViewChannels(p, page.id, view.id, count - 1);
       expect(on().length).toBe(--count);
       expect(shownOf(view).size).toBeLessThan(size);
       size = shownOf(view).size;
     }
     expect(shownOf(view).size).toBe(0);
-    // Ticked back: a channel with its common.
-    const pt = (item.points ?? []).find((q) => q.pins.some((t) => shared.includes(t)))!;
-    setPlantViewTerminals(p, page.id, view.id, tickChannel(item, shownOf(view), pt, true));
-    expect([...shownOf(view)].sort()).toEqual([...pt.pins].sort());
+    // One channel again: it, with its common.
+    setViewChannels(p, page.id, view.id, 1);
+    expect([...shownOf(view)].sort()).toEqual([...(item.points ?? [])[0]!.pins].sort());
   }, CP02_TIMEOUT);
 });
 

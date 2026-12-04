@@ -17,6 +17,7 @@
     resetRoute,
     setWireKind,
     autoColourOf,
+    setViewChannels,
     addWireSizeRow,
     deleteWireSizeRow,
     moveWireSizeRow,
@@ -41,7 +42,7 @@
     conductorLabel,
     supplyTree,
   } from "../../core/ops";
-  import { channelItems, channelShown, controllerName, elsewhereByView, moduleTitle, tickChannel } from "../../core/modules";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, OPPOSITE_SIDE, viewWidth, type ViewSide } from "../../core/symbols";
@@ -603,31 +604,31 @@
         </table>
       {/if}
       {#if item?.module}
-        <!-- A module's view shows chosen channels (controller.md §5); split it across sheets as needed. -->
-        <div class="sub">Channels shown on this sheet</div>
-        <!-- A channel goes by its own terminals, not a common it shares (v0.8 E60). -->
+        <!-- A module view shows a run of channels (v0.8 E94): how many, in sequence from its first; nothing to tick. -->
         <!-- A shared common a channel here relies on, drawn on another view, is named there with the channels (v0.8 E85). -->
         {@const other = elsewhereByView(editor.project, one, channelItems(item, one, (t) => terminalLabel(item, t)))}
         {@render onOtherViews(other.lines)}
-        <div class="ticks">
-          {#each item.points ?? [] as pt, i (pt.name)}
-            {#if !other.away.has(i)}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={channelShown(item, pt, shown)}
-                onchange={(e) => {
-                  const next = tickChannel(item, shown, pt, e.currentTarget.checked);
-                  const id = one.id;
-                  editor.apply((p) => setPlantViewTerminals(p, editor.pageId, id, next));
-                }}
-              />
-              {pt.name}
-            </label>
-            {/if}
-          {/each}
-        </div>
-        <p class="hint">A view that leaves channels out has a break at that edge. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
+        {#if item.points?.length}
+          {@const free = channelsFree(editor.project, item, one)}
+          {@const now = typeof one.params.count === "number" ? one.params.count : 0}
+          <label>
+            Channels
+            <select
+              value={now}
+              onchange={(e) => {
+                const n = Number(e.currentTarget.value);
+                const id = one.id;
+                editor.apply((p) => setViewChannels(p, editor.pageId, id, n));
+              }}
+            >
+              <option value={0}>None: blank</option>
+              {#each Array.from({ length: Math.max(free.max, now) }, (_, i) => i + 1) as n (n)}
+                <option value={n}>{n}: {channelRuns(item, Array.from({ length: n }, (_, i) => free.first + i))}</option>
+              {/each}
+            </select>
+          </label>
+          <p class="hint">In sequence from {item.points[free.first]?.name ?? "the first channel free"}; no more than are free, up to the next view's first channel or the module's end. The module keeps one tag, from its first view; points drawn on a later view are referred to with where they are, e.g. <code>A3-23:DO5 (4-10)</code>.</p>
+        {/if}
         <div class="sub">Labels</div>
         {#each (item.points ?? []).filter((q) => channelShown(item, q, shown)) as pt (pt.name)}
           {#if pointOnChannel(editor.project, { module: item.id, point: pt.name })}

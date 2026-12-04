@@ -8,8 +8,8 @@ import { checkProject } from "../core/checks";
 import { flowOnPage } from "../core/flow";
 import { AREA_UNITS } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
-import { channelItems, channelShown, elsewhereByView, tickChannel, viewsOf } from "../core/modules";
-import { duplicateElements, placePlantView, setPlantViewTerminals, setWireColour } from "../core/ops";
+import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
+import { duplicateElements, placePlantView, setViewChannels, setWireColour } from "../core/ops";
 import { pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds } from "../core/symbols";
@@ -253,22 +253,24 @@ describe("KS-01 sheet 4: numbers", () => {
 
 describe("KS-01 sheet 5: plant and module views", () => {
   const items = (v: Element) => channelItems(plant.uio!, v, (t) => terminalLabel(plant.uio!, t));
-  test("the UIO's left view: one line for the other, IO3, IO5–IO8 (E51, E85)", () => {
+  test("the UIO's left view, IO1–IO3: one line for the other, IO4–IO8 (E94, E51)", () => {
     const lines = elsewhereByView(p, parts.uioA!, items(parts.uioA!)).lines;
-    expect(lines.map((l) => l.text)).toEqual(["IO3, IO5–IO8"]);
+    expect(lines.map((l) => l.text)).toEqual(["IO4–IO8"]);
   });
-  test("the UIO's right view: IO3 here, its C (5) on the left with IO4, named on its line (E85)", () => {
+  test("the UIO's right view, IO4–IO8: C (5), IO3's and IO4's, drawn on the left with IO3, named on its line (E94, E85)", () => {
     const lines = elsewhereByView(p, parts.uioB!, items(parts.uioB!)).lines;
-    expect(lines.map((l) => l.text)).toEqual(["IO1, IO2, IO4, C (5)"]);
+    expect(lines.map((l) => l.text)).toEqual(["IO1–IO3, C (5)"]);
+    expect(String(parts.uioA!.params.show).split(",")).toContain("5");
+    expect(String(parts.uioB!.params.show).split(",")).not.toContain("5");
   });
-  test("its channels unticked one by one, the view shrinks to nothing, each C going with its last channel (E60)", () => {
+  test("its Channels set down to none, the view is blank and C (5) moves to the right with IO4 (E94, E85)", () => {
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
     const pg = copy.pages[4]!;
     const view = pg.elements.find((e) => e.id === parts.uioA!.id)!;
-    const uio = copy.plant.find((x) => x.id === plant.uio!.id)!;
-    const shown = () => new Set(String(view.params.show ?? "").split(",").filter(Boolean));
-    for (const q of (uio.points ?? []).filter((x) => channelShown(uio, x, shown()))) setPlantViewTerminals(copy, pg.id, view.id, tickChannel(uio, shown(), q, false));
-    expect(shown().size).toBe(0);
+    const right = pg.elements.find((e) => e.id === parts.uioB!.id)!;
+    setViewChannels(copy, pg.id, view.id, 0);
+    expect(String(view.params.show)).toBe("");
+    expect(String(right.params.show).split(",")).toContain("5");
   });
   test("the DI's second view starts empty, with no Check finding for a terminal on two sheets (E61); Check's info line says it shows none (E86)", () => {
     expect(parts.diEmpty!.params.show).toBe("");

@@ -102,7 +102,8 @@ describe("v0.7 step 2: E9, a view given a width keeps its padding at both ends",
     const pg = p.pages[0]!.id;
     const c = addController(p, "C");
     const m = addModule(p, c.id, { type: "di", channels: 8 });
-    const v = placePlantView(p, pg, m.id, [10, 20], m.terminals.filter((_, i) => i % 2 === 0));
+    // Four of its eight channels, a run (v0.8.x4 E94), so the view has a split edge.
+    const v = placePlantView(p, pg, m.id, [10, 20], 4);
     setViewSpan(p, pg, v.id, 32);
     const [a, b] = gaps(viewLayout(v), "bottom");
     expect(a).toBeCloseTo(b, 6);

@@ -127,6 +127,18 @@ Judgement calls made while building, each with its step and PR.
 - **Check:** CK-78 is for module views only. A plant with no terminals at all, drawn, has no line (there's nothing to tick).
 - **Tests turned round or moved to modules:** E24's, E51's, E61's and E85's on plant, and older ones that drew one plant twice only to measure a drawing (v0.6 brackets, typed width, E28's places; v0.7's side view). Each now uses a module, a second plant item, or one view placed and taken off between rounds. BMS-01's tests follow its new sheets (markers aren't put at link ends, so they're counted off as junctions are).
 
+**Step 2, PR {N} (E94).**
+- **The run lives in the view** as `first` (0-based) and `count`; what it shows is worked out from them in one place (`runTerminals`), for drawing, wiring, Check and To draw alike.
+- **A shared common's place is worked out, not kept:** it's drawn on the view with the first drawn channel that uses it. That gives E85's behaviour (drawn once; moves on when its view stops drawing a channel on it, or goes) without `placeCommons` and `passOnCommons`, which go. The one difference: E85 had *a channel ticked on an earlier view doesn't take it from its home*. With runs, the common is always with the first channel using it. KS-01's C (5) is on the left with IO3, as the entry has it.
+- **Placed from the interface, a module view starts blank** (To draw, the Plant list, a copy), as ruled. **A script** (Claude's tool, the fixtures' build scripts) gets every channel on a module's first view unless it gives a count, and a further view blank, as at 0.8.48. A script that names terminals gets a run from the first channel named to the last. I kept this so scripts that place one module view still show it whole; the interface always passes 0.
+- ***Channels*' list** reads *None: blank*, then *1: IO1*, *2: IO1, IO2*, *6: IO1–IO6*: each number with what it gives, from the view's first channel (a blank view's would be the first free one). A view already over what's free (it can't be, but a file could) still lists its own number.
+- **A run named inside another's** is refused with *No channels are free here: the next view starts where this one would*.
+- **When a module's channels change** (Generate), a view whose run was every channel keeps every channel; for a host adding channels, a run that ran to the last channel takes the new ones if no view comes after it. Runs past the module's new end are shortened, and runs that would meet are kept apart (`tidyRuns`).
+- **To draw:** a module with channels left undrawn has a red dot, *IO13–IO16 not drawn*, and *Place another view*; one fully drawn is ticked and has no button.
+- **Check:** CK-78 reads *Sheet 5: A5-6A's view shows no channels: set its Channels, or delete it* (the entry's wording). CK-9 can't fire now (runs don't overlap) but is kept.
+- **Claude's tools:** `place_plant_view` takes `channels`; a new `set_view_channels` sets a view's *Channels*.
+- **Fixtures:** every split module was already a contiguous run (8 and 8, or 4 and 4), so CP-01, CP-02 and BMS-01 draw exactly as before. KS-01 sh. 5's UIO is IO1–IO3 and IO4–IO8; its DI's second view is blank.
+
 ## 7. After this build
 
 Round one stays at its stop until the user says it closes. Round two's plan is written on the user's word, as `design-v0.8.md` §7 has it. The user's own examples follow a solid build (ruled 4 Dec 2026): drawn then, they feed the smoke tests from there on.

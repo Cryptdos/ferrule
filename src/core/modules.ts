@@ -316,51 +316,134 @@ export function showsChannelOn(item: PlantItem, t: string, shown: ReadonlySet<st
 }
 
 /**
- * A shared common is one terminal, drawn once (v0.8 E85): on its home, the
- * view it's ticked on, and wired only there. When a view's ticks change to
- * `next` (null: the view is going), its commons are placed: one ticked here
- * that another view already shows stays there (not ticked here, and no
- * refusal: its channel's own terminals are); one this view gives up, with no
- * channel on it relying on it any more, moves to the first other view (by
- * sheet, then place) that shows a channel relying on it. Plant and module
- * views by the one piece of code. Returns this view's ticks, and changes the
- * other views' it moves a common to.
+ * A module view's run of channels (v0.8 E94): its first channel (0-based, in
+ * the module's list of points) and how many it shows. A view placed starts
+ * blank (no run) until its *Channels* is picked. A module with no channels (a
+ * host) has no run: its views show every terminal.
  */
-export function placeCommons(project: Project, view: Element, item: PlantItem, next: string[] | null): string[] {
-  const shared = sharedPins(item);
-  const pins = (el: Element) => new Set(String(el.params.show ?? "").split(",").filter(Boolean));
-  const had = pins(view);
-  const others = viewsOf(project, item.id).filter((v) => v.el.id !== view.id);
-  let out = next ? [...next] : [];
-  for (const t of shared) {
-    const there = others.find((v) => pins(v.el).has(t));
-    if (next && out.includes(t) && !had.has(t) && there) out = out.filter((x) => x !== t);
-    else if (had.has(t) && !out.includes(t) && !there && !(next && showsChannelOn(item, t, new Set(out)))) {
-      const to = others.find((v) => showsChannelOn(item, t, pins(v.el)));
-      if (to) {
-        const add = pins(to.el).add(t);
-        to.el.params.show = item.terminals.filter((x) => add.has(x)).join(",");
-      }
-    }
-  }
-  return out;
+export interface Run {
+  first: number;
+  count: number;
+}
+
+export function runOf(view: Element): Run | null {
+  const first = view.params.first;
+  const count = view.params.count;
+  if (typeof first !== "number" || typeof count !== "number" || count < 1) return null;
+  return { first, count };
+}
+
+/** A module's views with their runs, in channel order (those with none last, in drawing order). */
+export function moduleRuns(project: Project, item: PlantItem): { at: ViewAt; run: Run | null }[] {
+  return viewsOf(project, item.id)
+    .map((at) => ({ at, run: runOf(at.el) }))
+    .sort((a, b) => (a.run ? a.run.first : Infinity) - (b.run ? b.run.first : Infinity));
 }
 
 /**
- * The terminals a module view shows once a channel is ticked or unticked
- * (v0.8 E60): every pin of each channel still ticked, so a shared common
- * stays while any channel that uses it does and goes with the last of them.
- * Pins in no channel (a host's spare terminals) stay as they were.
+ * Keep a module's runs inside it and apart (v0.8 E94): a run past the
+ * module's last channel is shortened, one that would overlap the run before
+ * it is shortened to end where the next begins, and one left with nothing is
+ * blank. Changes the views' params.
  */
-export function tickChannel(item: PlantItem, shown: ReadonlySet<string>, pt: IoPoint, on: boolean): string[] {
+export function tidyRuns(project: Project, item: PlantItem): void {
+  const n = (item.points ?? []).length;
+  const runs = moduleRuns(project, item).filter((r) => r.run);
+  for (let i = 0; i < runs.length; i++) {
+    const el = runs[i]!.at.el;
+    let { first, count } = runs[i]!.run!;
+    const next = runs[i + 1]?.run?.first ?? n;
+    first = Math.max(0, Math.floor(first));
+    count = Math.min(Math.floor(count), n - first, next - first);
+    if (count < 1) {
+      delete el.params.first;
+      delete el.params.count;
+    } else {
+      el.params.first = first;
+      el.params.count = count;
+    }
+  }
+}
+
+/** The first channel no view but `except` draws (v0.8 E94), or the module's channel count with none free. */
+export function firstFreeChannel(project: Project, item: PlantItem, except?: Element): number {
+  const n = (item.points ?? []).length;
+  const taken = new Set<number>();
+  for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== except?.id) for (let i = run.first; i < run.first + run.count; i++) taken.add(i);
+  for (let i = 0; i < n; i++) if (!taken.has(i)) return i;
+  return n;
+}
+
+/**
+ * The most channels a view can show (v0.8 E94): from its first channel (a
+ * blank view's would be the first free one) to the next view's first, or to
+ * the module's end.
+ */
+export function channelsFree(project: Project, item: PlantItem, view: Element): { first: number; max: number } {
+  const n = (item.points ?? []).length;
+  const first = runOf(view)?.first ?? firstFreeChannel(project, item, view);
+  let end = n;
+  for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== view.id && run.first >= first) end = Math.min(end, run.first);
+  // A blank view starting inside another's run can't have any (there's none free there).
+  for (const { at, run } of moduleRuns(project, item)) if (run && at.el.id !== view.id && run.first < first && run.first + run.count > first) end = first;
+  return { first, max: Math.max(0, end - first) };
+}
+
+/**
+ * The terminals a module view shows (v0.8 E94): every pin of each channel in
+ * its run, spares too, but a shared common, which is one terminal drawn once
+ * (v0.8 E85): on the view with the first drawn channel that uses it. A pin in
+ * no channel goes on the view with the module's first run. A module with no
+ * channels shows every terminal on every view.
+ */
+export function runTerminals(project: Project, item: PlantItem, view: Element): string[] {
   const points = item.points ?? [];
-  const keep = points.filter((q) => (q === pt ? on : channelShown(item, q, shown)));
-  const pins = new Set(keep.flatMap((q) => q.pins));
-  return item.terminals.filter((t) => pins.has(t) || (!points.some((q) => q.pins.includes(t)) && shown.has(t)));
+  if (!points.length) return [...item.terminals];
+  const runs = moduleRuns(project, item).filter((r) => r.run);
+  const mine = runOf(view);
+  if (!mine) return [];
+  const viewOfChannel = (i: number) => runs.find((r) => i >= r.run!.first && i < r.run!.first + r.run!.count)?.at.el.id;
+  const shared = sharedPins(item);
+  const out = new Set<string>();
+  for (let i = mine.first; i < mine.first + mine.count; i++) {
+    for (const t of points[i]!.pins) {
+      if (!shared.has(t)) {
+        out.add(t);
+        continue;
+      }
+      const home = points.findIndex((q, j) => q.pins.includes(t) && viewOfChannel(j) !== undefined);
+      if (viewOfChannel(home) === view.id) out.add(t);
+    }
+  }
+  const inPoints = new Set(points.flatMap((q) => q.pins));
+  if (runs[0]?.at.el.id === view.id) for (const t of item.terminals) if (!inPoints.has(t)) out.add(t);
+  return item.terminals.filter((t) => out.has(t));
+}
+
+/** A run from terminals named (a script, or a file's `show`), for a module (v0.8 E94): from the first channel named to the last. */
+export function runFromTerminals(item: PlantItem, names: readonly string[]): Run | null {
+  const points = item.points ?? [];
+  const hit = points.map((q, i) => (channelShown(item, q, new Set(names)) ? i : -1)).filter((i) => i >= 0);
+  if (!hit.length) return null;
+  return { first: hit[0]!, count: hit[hit.length - 1]! - hit[0]! + 1 };
+}
+
+/** Channels by their names as runs, *IO1–IO6* or *IO1, IO2* (v0.8 E94): a range for three or more in a row, as elsewhere. */
+export function channelRuns(item: PlantItem, indices: readonly number[]): string {
+  const points = item.points ?? [];
+  return runs(indices.map((i) => [i, points[i]?.name ?? String(i + 1)] as const));
+}
+
+/** The channels of a module no view draws, by index (v0.8 E94): what To draw lists. */
+export function undrawnChannels(project: Project, item: PlantItem): number[] {
+  const n = (item.points ?? []).length;
+  const taken = new Set<number>();
+  for (const { run } of moduleRuns(project, item)) if (run) for (let i = run.first; i < run.first + run.count; i++) taken.add(i);
+  return [...Array(n).keys()].filter((i) => !taken.has(i));
 }
 
 /** Names in list order, a run of three or more that follow one another in the list written as a range (`IO1–IO8`), the rest with commas. */
-function runs(list: readonly (readonly [number, string])[]): string {
+export function runs(list: readonly (readonly [number, string])[]): string {
   const out: string[] = [];
   let i = 0;
   while (i < list.length) {

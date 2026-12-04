@@ -311,7 +311,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const BOUNDARY = 67;
   // A unit higher for views with ids taller than their numbers (v0.7 E4).
   const FIELD = 72;
-  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show);
+  // A module placed with nothing named shows every channel still free (v0.8 E94: a view placed by hand starts blank).
+  const view = (it: PlantItem, x: number, y: number, show?: string[]) => placePlantView(p, page.id, it.id, [x, y], show ?? (it.module ? (it.points?.length ?? 0) : undefined));
   const tag = (it: PlantItem) => `{plant:${it.id}.tag}`;
   /** A field device's two pins, out through two boundary terminals 3 apart (v0.6 E1) to two ends in the panel. */
   const field = (a: End, b: End, dev: Element, pa: string, pb: string, x: number) => {

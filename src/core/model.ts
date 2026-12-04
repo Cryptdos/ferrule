@@ -41,8 +41,9 @@ export const FORMAT = "ferrule";
  * 33: v0.8.x step 3 (E40), a part's rating has a place of its own (ratingAt).
  * 34: v0.8.x step 6 (E38), a Wire sizes table holds rows added by hand (sizeRows), in place of its Signals and Earth fields.
  * 35: v0.8.x4 step 1a (E92), a leg says whether its colour was set by hand (colourSet); one that doesn't is *Auto*.
+ * 36: v0.8.x4 step 2b (E94), a module view holds its first channel and a count (first, count), its terminals worked out from them.
  */
-export const FORMAT_VERSION = 35;
+export const FORMAT_VERSION = 36;
 
 export type ParamValue = string | number | boolean;
 
