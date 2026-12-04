@@ -15,6 +15,8 @@
  */
 import { type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
 import { fieldEnd } from "./wires";
+import { elementById } from "./elementindex";
+export { withElementIndex } from "./elementindex";
 import { isBar, requireSymbol } from "./symbols";
 
 const key = (r: TerminalRef) => `${r[0]}\u0000${r[1]}`;
@@ -177,17 +179,15 @@ export function isFieldLink(page: Page, seg: Segment, byId?: ReadonlyMap<string,
  */
 export function supplyOf(project: Project, c: Conductor): Distribution | undefined {
   for (const [id] of c.terminals) {
-    for (const page of project.pages) {
-      const el = page.elements.find((e) => e.id === id);
-      if (!el) continue;
-      if (!isBar(el) || typeof el.params.dist !== "string") break;
-      const d = project.distributions.find((x) => x.id === el.params.dist);
-      if (d && d.tag !== undefined) return d;
-      break;
-    }
+    const el = elementById(project, id);
+    if (!el) continue;
+    if (!isBar(el) || typeof el.params.dist !== "string") continue;
+    const d = project.distributions.find((x) => x.id === el.params.dist);
+    if (d && d.tag !== undefined) return d;
   }
   return undefined;
 }
+
 
 /**
  * A wire's size (v0.7 E33): its own, else its supply's conductor's; none on no

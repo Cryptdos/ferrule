@@ -13,7 +13,7 @@ import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind,
 import { portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
-import { supplyOf } from "./conductors";
+import { supplyOf, withElementIndex } from "./conductors";
 import { blockWays } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
@@ -118,6 +118,16 @@ export function lockChecks(project: Project): Finding[] {
 }
 
 export function checkProject(project: Project): Finding[] {
+  // Parts found by an index for the whole check (v0.8 E84): nothing here changes the project.
+  return withElementIndex(project, () => checkAll(project));
+}
+
+/** Check without the index: what `checkProject` must always agree with (tests, v0.8 E84). */
+export function checkUnindexed(project: Project): Finding[] {
+  return checkAll(project);
+}
+
+function checkAll(project: Project): Finding[] {
   const out: Finding[] = [];
   const tagOwners = new Map<string, { el: Element; page: Page }[]>();
   let unnumbered = 0;

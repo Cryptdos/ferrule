@@ -9,6 +9,7 @@
  */
 import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry";
 import type { Element, Page, Project } from "./model";
+import { locatedById } from "./elementindex";
 import { collisionSuffix } from "./numbering";
 import { coilType, contactKind, contactMarkMap, isolatorAux, isTimerCoil, type CoilType, type Prim } from "./symbols";
 
@@ -31,11 +32,7 @@ export interface Located {
 
 /** Find an element anywhere in the project. */
 export function locate(project: Project, id: string): Located | null {
-  for (const page of project.pages) {
-    const el = page.elements.find((e) => e.id === id);
-    if (el) return { el, page };
-  }
-  return null;
+  return locatedById(project, id);
 }
 
 /** Sheet-column address of a point, e.g. "10-16". */
