@@ -10,7 +10,7 @@ import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
 import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
 import { duplicateElements, placePlantView, setViewChannels, setWireColour } from "../core/ops";
-import { pointRef } from "../core/points";
+import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds, viewLayout } from "../core/symbols";
 import { elementTexts } from "../core/tags";
@@ -236,6 +236,28 @@ describe("KS-01 sheet 3: current through a field link (E78) and round a ring (E7
     expect(away(wires.ringOut!, f(wires.ringOut!), tee)).toBe(1);
     expect(away(wires.ringLink!, f(wires.ringLink!), terminalOf(wires.ringOut!, "to"))).toBe(1);
     expect(away(wires.ringBack!, f(wires.ringBack!), parts.ring!)).toBe(-1);
+  });
+});
+
+describe("KS-01 sheet 3: a plant terminal that does nothing is crossed out in Simulate (E98)", () => {
+  test("the temperature sensor's 1 and 2 have no roles: crossed, saying why; the flow switch's aren't", () => {
+    const dead = deadPins(plant.temp!);
+    expect([...dead.keys()].sort()).toEqual(["1", "2"]);
+    expect(dead.get("1")).toMatch(/has no role: it does nothing in Simulate$/);
+    expect(deadPins(plant.flow!).size).toBe(0);
+    // A Comms point's terminals aren't crossed: not simulated, by design.
+    expect(deadPins(plant.heatMeter1!).size).toBe(0);
+  });
+});
+
+describe("KS-01 sheet 6: a junction on a wire it isn't joined to (E104)", () => {
+  test("Check warns, naming both and picking both; the junctions where wires really join give nothing", () => {
+    const f = checkProject(p).filter((x) => /a junction of/.test(x.message));
+    expect(f.length).toBe(1);
+    expect(f[0]!.level).toBe("warning");
+    expect(f[0]!.message).toBe(`Sheet 6: a junction of wire ${numberOf(wires.joinedFeed!)} sits on wire ${numberOf(wires.crossedFeed!)}, which it isn't joined to`);
+    expect(f[0]!.ids).toEqual([parts.strayJunction!.id, wires.crossedFeed!.id]);
+    expect(f[0]!.pageId).toBe(sheets.check.id);
   });
 });
 

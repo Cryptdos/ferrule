@@ -145,6 +145,34 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
 }
 
 /**
+ * The terminals of a plant or module that do nothing in Simulate (v0.8 E98),
+ * each with why, as Properties words it (roleProblems): one with no role, or
+ * a role its point's form doesn't have, and every terminal of a point that
+ * can't simulate. Not an Earth terminal, nor a Comms point's (not simulated,
+ * by design), nor a terminal that's set up. One piece of code for plant and
+ * modules alike.
+ */
+export function deadPins(item: PlantItem): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const p of item.points ?? []) {
+    if (p.form === "comms" || p.form === "none") continue;
+    const problems = roleProblems(item, p);
+    if (!problems.length) continue;
+    const offered = new Set(POINT_ROLES[p.form].map((r) => r.role));
+    // What stops the whole point, said after any terminal's own.
+    const whole = problems.filter((m) => !p.pins.some((t) => m.startsWith(`${terminalLabel(item, t)} has `)));
+    for (const t of p.pins) {
+      const r = p.roles?.[t];
+      if (r === "earth" || out.has(t)) continue;
+      const own = problems.find((m) => m.startsWith(`${terminalLabel(item, t)} has `));
+      if (own) out.set(t, own);
+      else if (whole.length && (!r || offered.has(r))) out.set(t, whole[0]!);
+    }
+  }
+  return out;
+}
+
+/**
  * Quick entry (controller.md §4, v0.7 E4): "Mains: L N E | Enable: 1 2 | R1: COM NO NC".
  * Runs are separated by "|"; a run may start with a point name and a colon.
  * What's typed is a terminal's id, on a number counted on from the highest; a

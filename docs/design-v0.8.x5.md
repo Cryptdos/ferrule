@@ -116,6 +116,10 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *E99:* which terminals are one point is read from each part's `bridged`, as `conductors.ts` reads it; a block or rail stays one point (its taps aren't `bridged`, as each tap is its own conductor), and a junction and a link end have one terminal each. KS-01 sheet 1's case is *TIED*, a motor on short 24V and 0V rails top middle: a tee off the rail feeds V and *TIED LAMP*, and W goes to the lamp's +V too. Electrically daft, on purpose: before E99 its wires showed current through the motor.
 - *E97:* the Simulate hint now says a coil's contact table goes to each of its contacts.
 
+**Step 1b (PR 256): E98, E104.**
+- *E98:* the crosses are worked out by `deadPins` beside `roleProblems` in `points.ts`, one piece of code for plant and modules, worded as Properties words it. **A judgement call:** a terminal in no point at all isn't crossed (the entry lists a point's terminals; a fan's U, V, W in no point would otherwise all be crossed); and a terminal with a role its own isn't crossed for the whole point's fault when it's the role that's at fault, it says its own. The X is drawn over the terminal's box, red, with a hover saying why.
+- *E104:* Check's new line is CK-79, run per sheet over junction parts only (a dot where three wires meet a terminal is a join by the drawing). *Joined* is read as on one conductor. No other fixture gives it. KS-01 sheet 6's case: JOINED's junction on the run of CROSSED's feed from a push button, routed by hand through it; its number slid clear of the dot.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

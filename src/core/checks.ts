@@ -14,7 +14,7 @@ import { portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf, withElementIndex } from "./conductors";
-import { blockWays } from "./wires";
+import { blockWays, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
@@ -46,6 +46,42 @@ export interface Finding {
 }
 
 const NO_TERMINAL_CHECK = new Set(["busbar", "rail", "junction", "plant-view", "isolator", "transformer", "motor", "socket"]);
+
+/**
+ * A junction's dot sitting on another wire's run, which it isn't joined to
+ * (v0.8 E104): drawn, the dot says they're joined. A warning, naming both;
+ * nothing is moved or joined by itself.
+ */
+function strayJunctions(project: Project, page: Page): Finding[] {
+  const junctions = page.elements.filter((e) => e.symbol === "junction");
+  if (!junctions.length) return [];
+  const numberOf = new Map(project.conductors.map((c) => [c.id, c.number]));
+  const name = (s: Segment) => (numberOf.get(s.conductor) ? `wire ${numberOf.get(s.conductor)}` : "a wire");
+  const routes = page.segments.map((s) => ({ s, pts: routeOf(page, s) }));
+  const out: Finding[] = [];
+  for (const j of junctions) {
+    const own = page.segments.filter((s) => s.from[0] === j.id || s.to[0] === j.id);
+    if (!own.length) continue;
+    const mine = new Set(own.map((s) => s.conductor));
+    const [x, y] = j.pos;
+    for (const { s, pts } of routes) {
+      if (mine.has(s.conductor) || s.from[0] === j.id || s.to[0] === j.id) continue;
+      const on = pts.slice(1).some((b, i) => {
+        const a = pts[i]!;
+        const within = (v: number, p: number, q: number) => v >= Math.min(p, q) - 1e-6 && v <= Math.max(p, q) + 1e-6;
+        return (Math.abs(a[1] - b[1]) < 1e-6 && Math.abs(y - a[1]) < 1e-6 && within(x, a[0], b[0])) || (Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(x - a[0]) < 1e-6 && within(y, a[1], b[1]));
+      });
+      if (!on) continue;
+      out.push({
+        level: "warning",
+        message: `Sheet ${page.number}: a junction of ${name(own[0]!)} sits on ${name(s)}, which it isn't joined to`,
+        pageId: page.id,
+        ids: [j.id, s.id],
+      });
+    }
+  }
+  return out;
+}
 
 function wiredTerminals(page: Page): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
@@ -152,6 +188,8 @@ function checkAll(project: Project): Finding[] {
         });
       }
     }
+
+    out.push(...strayJunctions(project, page));
 
     for (const el of page.elements) {
       const tag = displayTag(el, project);

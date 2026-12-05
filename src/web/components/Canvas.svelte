@@ -43,7 +43,7 @@
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
   import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
-  import { carryingPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
+  import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
     GA_ORIGIN,
@@ -1226,12 +1226,14 @@
     void sim.state;
     const exps = editor.project.expectations;
     const judged = sim.judged(exps);
-    const out: { key: string; x: number; y: number; w: number; h: number; on: boolean; colour: string | null; clicked: boolean }[] = [];
+    const out: { key: string; x: number; y: number; w: number; h: number; on: boolean; colour: string | null; clicked: boolean; dead: string | null }[] = [];
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
       const item = editor.project.plant.find((p) => p.id === el.params.plant);
       const g = geoms.get(el.id);
       if (!item || !g) continue;
+      // What does nothing in Simulate, crossed out with why (v0.8 E98).
+      const dead = deadPins(item);
       // How deep a terminal's boxes are, into the view from its edge (v0.7 E4).
       const lay = viewLayout(el);
       for (const t of g.terminals) {
@@ -1257,6 +1259,7 @@
           on: carries && sim.isOn(ref),
           colour: carries && isInputForm(p.form) ? sim.inputColour(ref, exps, judged) : null,
           clicked: sim.isInput(ref),
+          dead: dead.get(t.name) ?? null,
         });
       }
     }
@@ -1904,6 +1907,14 @@
           <rect class="sim-pin" class:on={b.on} class:ok={b.colour === "ok"} class:bad={b.colour === "bad"} x={b.x} y={b.y} width={b.w} height={b.h} />
           <!-- A point that's been clicked: an amber ring round its box, whatever its colour. -->
           {#if b.clicked}<rect class="sim-ring" x={b.x - 0.35} y={b.y - 0.35} width={b.w + 0.7} height={b.h + 0.7} />{/if}
+          <!-- A terminal that does nothing in Simulate: a red X over its box, saying why on hover (v0.8 E98). -->
+          {#if b.dead}
+            <g class="sim-dead">
+              <line x1={b.x} y1={b.y} x2={b.x + b.w} y2={b.y + b.h} />
+              <line x1={b.x + b.w} y1={b.y} x2={b.x} y2={b.y + b.h} />
+              <rect class="sim-dead-hit" x={b.x} y={b.y} width={b.w} height={b.h}><title>{b.dead}</title></rect>
+            </g>
+          {/if}
         {/each}
       {/if}
       {#each page.elements as el (el.id)}
@@ -2275,6 +2286,17 @@
   }
   .sim-pin.bad.on {
     fill: #f3c7c7;
+  }
+  .sim-dead line {
+    stroke: #d42020;
+    stroke-width: 0.22;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .sim-dead-hit {
+    fill: transparent;
+    stroke: none;
+    pointer-events: all;
   }
   .sim-never {
     fill: none;
