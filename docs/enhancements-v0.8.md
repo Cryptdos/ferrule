@@ -1300,7 +1300,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 with its three lamps on L1, L2 and L3: 15 VA in all, 5 VA (about 0.02 A) on each phase, max.
 
-- [ ] **E102. A supply can be AC control power: +V and 0V.** *Tweak. DR-48. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E102. A supply can be AC control power: +V and 0V.** *Built: PR 257.* *Tweak. DR-48. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** A transformer's secondary for control power (24 V AC) can only be *Single phase AC*, its conductors Line and Neutral; on a control circuit they're +V and 0V. *DC* has +V and 0V but checks devices as DC, so a 24 V AC lamp on it is flagged.
 
