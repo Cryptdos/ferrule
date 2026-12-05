@@ -769,7 +769,7 @@
     {#if editor.mode === "design"}
       <!-- Design has its own Properties beside its table. -->
     {:else if sim}
-      <FloatBox title="Simulation" store="sim"><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
+      <FloatBox title="Simulation" store="sim" width={420}><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
     {:else if editor.mode === "ga"}
       {#if gaSelected || editor.sheetSettings}
         <FloatBox title={gaSelected ? "Properties" : "Sheet"} store="props" onclose={closeProps}>

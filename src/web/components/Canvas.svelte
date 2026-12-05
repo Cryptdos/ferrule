@@ -1572,6 +1572,13 @@
     if (editor.highlight && !editor.selection.includes(editor.highlight)) editor.highlight = null;
   });
 
+  /** A part whose row is hovered in Simulate's panel (v0.8 E113): ringed where it's shown, the view left as it is. */
+  const hovered = $derived.by(() => {
+    const id = editor.hoverRing;
+    const el = id ? page.elements.find((x) => x.id === id) : null;
+    const g = el ? geoms.get(el.id) : null;
+    return el && g ? { el, g } : null;
+  });
   const highlighted = $derived.by(() => {
     const id = isActive ? editor.highlight : null;
     const el = id ? page.elements.find((x) => x.id === id) : null;
@@ -2066,6 +2073,10 @@
           {/if}
         {/each}
       {/if}
+      {#if hovered}
+        {@const { el, g } = hovered}
+        <rect class="hovered" x={el.pos[0] + g.body.x - 1.2} y={el.pos[1] + g.body.y - 1.2} width={g.body.w + 2.4} height={g.body.h + 2.4} rx="1" />
+      {/if}
       {#if highlighted}
         {@const { el, g } = highlighted}
         <!-- Round the part's body, as the alignment tools see its edges (design-v0.3 §5). -->
@@ -2238,6 +2249,13 @@
     stroke: #1e6ee6;
     stroke-width: 0.25;
     stroke-dasharray: 0.8 0.5;
+  }
+  .hovered {
+    fill: rgba(30, 110, 230, 0.08);
+    stroke: #1e6ee6;
+    stroke-width: 0.35;
+    stroke-dasharray: 0.8 0.5;
+    pointer-events: none;
   }
   .jumped {
     fill: rgba(255, 170, 0, 0.12);

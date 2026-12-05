@@ -1,241 +1,385 @@
 <script lang="ts">
-  import { isMaster } from "../../core/xref";
-  import { describeExpectation, elementName, formLabel, isInputForm, parsePointRef, pointRef, things } from "../../core/points";
-  import type { Element } from "../../core/model";
-  import { plantLabel } from "../../core/model";
+  /**
+   * Simulate's panel (v0.8 E113, docs/design-simulate-panel.md). Always in view at the top: the clock bar
+   * (time, Run/Pause, speed, Next timer, Reset) with *Amps / VA* at its end, then faults in red and warnings
+   * in amber. Under them the tabs: Operate (what's clicked), Watch (what responds), Power (each supply and
+   * what it feeds, as a tree) and Expectations. On every tab: *This sheet / All sheets*, a search, and a
+   * sort. Where it was left is the editor's while the project is open (`editor.simPanel`).
+   */
+  import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { deviceOver, highestPole, loadText, overRating, overText, phaseText } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, highestPole, loadText, overRating, overText, supplyFigureLines, ampsText, vaText, type LoadFigure } from "../../core/supplyload";
   import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
+  import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
 
-  const all = $derived(editor.project.pages.flatMap((pg) => pg.elements.map((el) => ({ el, page: pg }))));
-  const byId = $derived(new Map(all.map((x) => [x.el.id, x])));
-  /** A part reads its label, then its tag in brackets (v0.6 E15). */
-  const name = (el: Element) => elementName(editor.project, el);
-  const loads = $derived(all.filter(({ el }) => isMaster(el) || el.symbol === "lamp"));
-  /** A point (plant:<id>:<point>) lives on its device's first view that shows one of its pins. */
-  const viewOf = (ref: string) => {
-    const m = parsePointRef(ref);
-    if (!m) return undefined;
-    const item = editor.project.plant.find((p) => p.id === m.plant);
-    const pins = item?.points?.find((p) => p.name === m.point)?.pins ?? [];
-    const views = all.filter(({ el }) => el.symbol === "plant-view" && el.params.plant === m.plant);
-    return views.find(({ el }) => String(el.params.show ?? "").split(",").some((t) => pins.includes(t))) ?? views[0];
-  };
+  const place = $derived(editor.simPanel);
   const s = $derived(sim.state);
-  const on = (id: string) => !!s.energised[id] || !!s.lamps[id];
-  const list = $derived(things(editor.project));
   const exps = $derived(editor.project.expectations);
   const judged = $derived.by(() => {
     void s;
     return sim.judged(exps);
   });
-  /** Every device's points with their live state; red inputs first. */
-  const devices = $derived.by(() => {
-    void s;
-    const rank = (c: string | null) => (c === "bad" ? 0 : c === "wait" ? 1 : 2);
-    return editor.project.plant
-      .filter((item) => item.points?.length)
-      .map((item) => {
-        const points = (item.points ?? []).map((pt) => {
-          const ref = pointRef(item.id, pt.name);
-          const colour = isInputForm(pt.form) ? sim.inputColour(ref, exps, judged) : null;
-          return { pt, ref, colour, on: sim.isOn(ref), clicked: sim.isInput(ref) };
-        });
-        points.sort((a, b) => rank(a.colour) - rank(b.colour));
-        return { item, points, worst: Math.min(...points.map((p) => rank(p.colour))) };
-      })
-      .sort((a, b) => a.worst - b.worst);
-  });
-  /** Each supply's load (v0.4.x M12): live and max (v0.8 E103), amber over its rating. */
+  const rows = $derived(panelRows(editor.project, sim.circuit));
   const loadsOn = $derived(sim.loads);
-  /** Over a rating (v0.8 E107): a warning each, amber, above the lists; red is kept for faults. */
-  const warnings = $derived.by(() => {
-    const out: { id: string; text: string }[] = [];
-    if (!loadsOn) return out;
-    for (const x of loadsOn.supplies) {
-      const fig = (va: number) => loadText(va, editor.simUnit, x.volts, !!x.phases);
-      const t = overText(x.name, overRating(x), fig(x.liveVa ?? 0), fig(x.worstVa), fig(x.ratingVa ?? 0));
-      if (t) out.push({ id: x.id, text: t });
+  const power = $derived(loadsOn ? powerRows(editor.project, sim.circuit, loadsOn.tree) : []);
+  const sheetNow = $derived(editor.page.number);
+  const sheetName = (n: number | undefined) => {
+    const pg = editor.project.pages.find((p) => p.number === n);
+    return pg ? `Sheet ${pg.number}${pg.title ? ` · ${pg.title}` : ""}` : "Not on a sheet";
+  };
+
+  // --- What each row says now --------------------------------------------------------------------------
+  type Tone = "on" | "lit" | "idle" | "timing" | "none" | "ok" | "bad" | "wait";
+  function stateOf(r: PanelRow): { text: string; tone: Tone } {
+    void s;
+    switch (r.kind) {
+      case "toggle":
+      case "select":
+      case "press": {
+        const v = sim.value(r.ref);
+        const i = sim.circuit.inputs.find((x) => x.el === r.ref);
+        const text = r.kind === "press" ? (v ? "Held" : "Press") : r.kind === "select" ? (i?.positions?.[v] ?? `Pos ${v + 1}`) : v ? "On" : "Off";
+        return { text, tone: v ? "on" : "idle" };
+      }
+      case "flag": {
+        const f = sim.flagOf(r.ref);
+        return { text: f === "now" ? "Over at once" : f ? "Flagged" : "Flag", tone: f ? "on" : "idle" };
+      }
+      case "coil":
+      case "timer": {
+        const left = sim.remaining(r.ref);
+        if (r.kind === "timer" && left !== null) return { text: `${left.toFixed(1)} s left`, tone: "timing" };
+        if (r.kind === "timer" && s.timed[r.ref]) return { text: "Timed out", tone: "on" };
+        if (s.flags[r.ref]) return { text: "Flagged", tone: "on" };
+        return s.energised[r.ref] ? { text: "On", tone: "on" } : { text: "Off", tone: "idle" };
+      }
+      case "lamp":
+        return s.lamps[r.ref] ? { text: "Lit", tone: "lit" } : { text: "Off", tone: "idle" };
+      case "motor":
+        return s.energised[r.ref] ? { text: "Running", tone: "on" } : { text: "Off", tone: "idle" };
+      case "input": {
+        const c = sim.inputColour(r.ref, exps, judged);
+        const on = sim.isOn(r.ref);
+        return { text: on ? "Sees on" : "Sees off", tone: c === "ok" ? "ok" : c === "bad" ? "bad" : c === "wait" ? "wait" : on ? "on" : "idle" };
+      }
+      case "unset":
+        return { text: "Not set up", tone: "none" };
+      case "expect": {
+        const j = judged.get(r.ref);
+        return j === "ok" ? { text: "Held", tone: "ok" } : j === "bad" ? { text: "Broken", tone: "bad" } : { text: "Waiting", tone: "wait" };
+      }
     }
-    for (const d of loadsOn.devices) {
-      const amps = (a: number) => (Number.isNaN(a) ? "-- A" : `${a >= 10 ? a.toFixed(1) : a.toFixed(2)} A`);
-      const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
-      if (t) out.push({ id: d.id, text: t });
+  }
+  /** Operate rows are clicked: a push button held while the mouse is down, Shift+click holding it. */
+  const operable = (r: PanelRow) => r.tab === "operate";
+
+  // --- When each row last changed, for *Changed first*: in real seconds, as the clock stands still with no timer
+  let changed: Record<string, number> = $state({});
+  let last: Record<string, string> = {};
+  let tick = $state(0);
+  $effect(() => {
+    const id = setInterval(() => (tick = performance.now()), 1000);
+    return () => clearInterval(id);
+  });
+  $effect(() => {
+    void s;
+    const t = performance.now();
+    const now: Record<string, string> = {};
+    for (const r of rows) if (r.tab !== "expect") now[r.key] = stateOf(r).text;
+    // Reset forgets what changed.
+    if (!sim.log.length && Object.keys(changed).length) changed = {};
+    const next = { ...changed };
+    let moved = false;
+    for (const [k, v] of Object.entries(now)) {
+      if (k in last && last[k] !== v) {
+        next[k] = t;
+        moved = true;
+      }
+    }
+    last = now;
+    if (moved) changed = next;
+  });
+  const ago = (k: string) => {
+    if (!(k in changed)) return "not changed yet";
+    const secs = Math.round((Math.max(tick, performance.now()) - changed[k]!) / 1000);
+    return secs < 2 ? "changed just now" : secs < 120 ? `changed ${secs} s ago` : `changed ${Math.round(secs / 60)} min ago`;
+  };
+
+  // --- Finding -----------------------------------------------------------------------------------------
+  const match = (r: { tag: string; label: string }) => {
+    const q = place.q.trim().toLowerCase();
+    return !q || `${r.tag} ${r.label}`.toLowerCase().includes(q);
+  };
+  const here = (sheet: number | undefined) => place.scope === "all" || sheet === sheetNow;
+  const inTab = (r: PanelRow, tab: string) => r.tab === tab && here(r.sheet) && match(r);
+  /** The Power tab's rows: on *This sheet*, those on it and what feeds them; each says how many under it are elsewhere. */
+  const powerShown = $derived.by(() => {
+    const keep = new Set<string>();
+    const by = new Map(power.map((r) => [r.ref, r] as const));
+    for (const r of power) {
+      if (!here(r.sheet) || !match(r)) continue;
+      for (let x: PowerRow | undefined = r; x && !keep.has(x.ref); x = x.parent ? by.get(x.parent) : undefined) keep.add(x.ref);
+    }
+    return power.filter((r) => keep.has(r.ref)).map((r) => ({ ...r, off: !here(r.sheet), elsewhere: power.filter((k) => !keep.has(k.ref) && nearestShown(k, keep, by) === r.ref).length }));
+  });
+  function nearestShown(r: PowerRow, keep: Set<string>, by: Map<string, PowerRow>): string | undefined {
+    for (let x = r.parent ? by.get(r.parent) : undefined; x; x = x.parent ? by.get(x.parent) : undefined) if (keep.has(x.ref)) return x.ref;
+    return undefined;
+  }
+  const TABS = [
+    ["operate", "Operate"],
+    ["watch", "Watch"],
+    ["power", "Power"],
+    ["expect", "Expectations"],
+  ] as const;
+  const count = (tab: string) => (tab === "power" ? powerShown.filter((r) => !r.off).length : rows.filter((r) => inTab(r, tab)).length);
+
+  // --- Sorting and grouping ----------------------------------------------------------------------------
+  const listed = $derived.by(() => {
+    void changed;
+    const list = rows.filter((r) => inTab(r, place.tab));
+    if (place.sort === "name") return [{ key: "", name: "", rows: list.sort((a, b) => `${a.tag} ${a.label}`.localeCompare(`${b.tag} ${b.label}`, undefined, { numeric: true })) }];
+    if (place.sort === "changed") return [{ key: "", name: "", rows: list.sort((a, b) => (changed[b.key] ?? -1) - (changed[a.key] ?? -1) || a.order - b.order) }];
+    list.sort((a, b) => a.order - b.order);
+    const groups: { key: string; name: string; rows: PanelRow[] }[] = [];
+    for (const r of list) {
+      const key = `sheet:${r.sheet ?? "-"}`;
+      let g = groups.find((x) => x.key === key);
+      if (!g) groups.push((g = { key, name: sheetName(r.sheet), rows: [] }));
+      g.rows.push(r);
+    }
+    return groups;
+  });
+  const fold = (k: string) => (place.folded = place.folded.includes(k) ? place.folded.filter((x) => x !== k) : [...place.folded, k]);
+  const isFolded = (k: string) => place.folded.includes(k);
+  /** A Power row is hidden while anything above it is folded. */
+  const powerVisible = $derived.by(() => {
+    const by = new Map(power.map((r) => [r.ref, r] as const));
+    return powerShown.filter((r) => {
+      for (let x = r.parent ? by.get(r.parent) : undefined; x; x = x.parent ? by.get(x.parent) : undefined) if (isFolded(`power:${x.ref}`)) return false;
+      return true;
+    });
+  });
+
+  // --- Figures -----------------------------------------------------------------------------------------
+  const unit = $derived(editor.simUnit);
+  const loadLine = (l: LoadFigure) => {
+    if (!l.drawn) return "Counts as nothing: no device with a draw";
+    const fig = (va: number, a: number | undefined) => (unit === "VA" ? vaText(va) : l.three ? loadText(va, "A", l.volts, true) : a === undefined || Number.isNaN(a) ? "-- A" : ampsText(a));
+    return `Live ${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${l.three ? " a phase" : ""}`;
+  };
+  function figure(r: PowerRow): { lines: string[]; pill?: string; tone: Tone | "warn"; bar?: number } {
+    if (!loadsOn) return { lines: [], tone: "idle" };
+    if (r.kind === "supply") {
+      const x = loadsOn.supplies.find((y) => y.id === r.ref);
+      if (!x) return { lines: [], tone: "idle" };
+      if (x.dead) return { lines: ["Nothing feeds it"], pill: "Dead", tone: "none" };
+      const o = overRating(x);
+      return { lines: supplyFigureLines(x, unit), tone: o.live || o.max ? "warn" : "idle", ...(x.ratingVa ? { bar: x.worstVa / x.ratingVa } : {}), ...(x.ratingVa ? {} : { pill: "Site" }) };
+    }
+    if (r.kind === "device") {
+      const d = loadsOn.devices.find((y) => y.id === r.ref);
+      if (!d) return { lines: [], tone: "idle" };
+      const o = deviceOver(d);
+      const hi = highestPole(d.poles.worst);
+      return { lines: deviceFigureLines(d, unit), tone: o.live || o.max ? "warn" : "idle", ...(d.ratedA && !d.fusedTerminal && !Number.isNaN(hi) ? { bar: hi / d.ratedA } : {}), ...(d.ratedA && !d.fusedTerminal ? {} : { pill: "No rating" }) };
+    }
+    const l = loadsOn.loads.find((y) => y.id === r.ref);
+    if (!l) return { lines: [], tone: "idle" };
+    return { lines: [loadLine(l)], tone: l.drawn ? "idle" : "none", pill: l.drawn ? "Load" : "No draw" };
+  }
+
+  // --- Faults and warnings, above the tabs -------------------------------------------------------------
+  const list = $derived(things(editor.project));
+  const alerts = $derived.by(() => {
+    const out: { key: string; red: boolean; text: string; at?: string }[] = [];
+    if (unsupplied(sim.circuit)) out.push({ key: "unsupplied", red: true, text: "Nothing supplies this project: draw an Incoming supply." });
+    if (s.short) out.push({ key: "short", red: true, text: "Short circuit: the supply is shorted to 0V through closed contacts." });
+    if (s.unstable) out.push({ key: "chatter", red: true, text: "The circuit doesn't settle: relays chatter." });
+    for (const e of exps) {
+      if (e.kind !== "never" || judged.get(e.id) !== "bad") continue;
+      const ref = e.when[0]?.ref ?? "";
+      out.push({ key: `never:${e.id}`, red: true, text: `${describeExpectation(editor.project, e, list)}: it's happened.`, at: ref.startsWith("plant:") ? pointView(editor.project, ref)?.el.id : ref });
+    }
+    // Over a rating (v0.8 E107): a warning, amber; red is kept for faults.
+    if (loadsOn) {
+      for (const x of loadsOn.supplies) {
+        const fig = (va: number) => loadText(va, unit, x.volts, !!x.phases);
+        const t = overText(x.name, overRating(x), fig(x.liveVa ?? 0), fig(x.worstVa), fig(x.ratingVa ?? 0));
+        if (t) out.push({ key: `over:${x.id}`, red: false, text: `Warning: ${t}.`, at: x.id.startsWith("plant:") ? pointView(editor.project, x.id)?.el.id : x.id });
+      }
+      for (const d of loadsOn.devices) {
+        const amps = (a: number) => (Number.isNaN(a) ? "-- A" : ampsText(a));
+        const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
+        if (t) out.push({ key: `over:${d.id}`, red: false, text: `Warning: ${t}.`, at: d.id });
+      }
     }
     return out;
   });
-  const supplyAt = (id: string) => byId.get(id) ?? viewOf(id);
-  const neverBroken = $derived(exps.filter((e) => e.kind === "never" && judged.get(e.id) === "bad"));
+  const alertsShown = $derived(place.more ? alerts : alerts.slice(0, 3));
+
+  // --- Going to a part, and ringing it on hover --------------------------------------------------------
+  const go = (at: string | undefined) => at && editor.goTo(at);
+  const ring = (at: string | undefined) => (editor.hoverRing = at ?? null);
+  $effect(() => () => (editor.hoverRing = null));
+
+  // --- The list keeps its scroll, a tab at a time ------------------------------------------------------
+  let root: HTMLDivElement | undefined = $state();
+  const scroller = () => {
+    for (let e = root?.parentElement; e; e = e.parentElement) if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
+    return undefined;
+  };
+  $effect(() => {
+    const el = scroller();
+    if (!el) return;
+    const tab = place.tab;
+    requestAnimationFrame(() => (el.scrollTop = place.scroll[tab] ?? 0));
+    const keep = () => (place.scroll = { ...place.scroll, [tab]: el.scrollTop });
+    el.addEventListener("scroll", keep, { passive: true });
+    return () => el.removeEventListener("scroll", keep);
+  });
+  const sortLabel = { drawn: "As drawn", name: "Name", changed: "Changed first" } as const;
 </script>
 
-<div class="sim">
-  <div class="clock">
-    <strong>{s.t.toFixed(1)} s</strong>
-    <button onclick={() => (sim.running = !sim.running)}>{sim.running ? "Pause" : "Run"}</button>
-    <select bind:value={sim.speed} title="Clock speed">
-      <option value={1}>1×</option>
-      <option value={10}>10×</option>
-      <option value={60}>60×</option>
-    </select>
-    <button onclick={() => sim.waitForTimer()} title="Jump to when the next timer finishes">Next timer</button>
-    <button onclick={() => sim.reset()}>Reset</button>
-  </div>
-  {#if unsupplied(sim.circuit)}<div class="fault">Nothing supplies this project: draw an Incoming supply.</div>{/if}
-  {#if s.short}<div class="fault">Short circuit: the supply is shorted to 0V through closed contacts.</div>{/if}
-  {#if s.unstable}<div class="fault">The circuit doesn't settle: relays chatter.</div>{/if}
-  {#each neverBroken as e (e.id)}<div class="fault">{describeExpectation(editor.project, e, list)}: it's happened.</div>{/each}
-  {#each warnings as w (w.id)}<button class="warning" onclick={() => editor.goTo(w.id)}>Warning: {w.text}</button>{/each}
-  <p class="hint">
-    Click switches, selectors and plant outputs on the drawing (outlined in orange). A push button is held while the mouse is
-    down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil
-    unpowered (Shift+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they
-    don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
-  </p>
+{#snippet control(r: PanelRow)}
+  {@const st = stateOf(r)}
+  {#if r.kind === "press"}
+    <button
+      class="pill op {st.tone}"
+      title="Held while the mouse button is down; Shift+click to hold it on"
+      onpointerdown={(e) => sim.hold(r.ref, e.shiftKey ? sim.value(r.ref) !== 1 : true)}
+      onpointerup={(e) => !e.shiftKey && sim.hold(r.ref, false)}
+      onpointerleave={(e) => e.buttons && !e.shiftKey && sim.hold(r.ref, false)}>{st.text}</button
+    >
+  {:else if r.kind === "flag"}
+    <button class="pill op {st.tone}" title="Flag it by hand: its contacts go over, its coil unpowered (Shift+click puts a timer over at once)" onclick={(e) => sim.flag(r.ref, e.shiftKey)}>{st.text}</button>
+  {:else}
+    <button class="pill op {st.tone}" onclick={() => sim.operate(r.ref)}>{st.text}</button>
+  {/if}
+{/snippet}
 
-  {#if loadsOn}
-    <div class="sub">
-      Supplies <span class="where">live / max</span>
+{#snippet row(r: PanelRow)}
+  {@const st = stateOf(r)}
+  <div class="row" role="listitem" onmouseenter={() => ring(r.at)} onmouseleave={() => ring(undefined)}>
+    <span class="who">
+      <button class="go" onclick={() => go(r.at)} title={r.at ? "Show it on the drawing" : "Not on a sheet"}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
+      {#if r.sub || place.sort === "changed"}<span class="sub">{[r.sub, place.sort === "changed" ? `${ago(r.key)}${place.scope === "all" && r.sheet ? ` · sh. ${r.sheet}` : ""}` : ""].filter(Boolean).join(" · ")}</span>{/if}
+    </span>
+    {#if operable(r)}{@render control(r)}{:else}<span class="pill {st.tone}">{st.text}</span>{/if}
+  </div>
+{/snippet}
+
+<div class="sim" bind:this={root}>
+  <div class="head">
+    <div class="clock">
+      <strong>{s.t.toFixed(1)} s</strong>
+      <button onclick={() => (sim.running = !sim.running)}>{sim.running ? "Pause" : "Run"}</button>
+      <select bind:value={sim.speed} title="Clock speed">
+        <option value={1}>1×</option>
+        <option value={10}>10×</option>
+        <option value={60}>60×</option>
+      </select>
+      <button onclick={() => sim.waitForTimer()} title="Jump to when the next timer finishes">Next timer</button>
+      <button onclick={() => sim.reset()}>Reset</button>
+      <span class="grow"></span>
       <!-- Every load figure in the unit picked, on the sheet and here (v0.8 E103): the viewer's setting. -->
-      <span class="units" role="group" aria-label="Amps / VA">
-        <button class:on={editor.simUnit === "A"} onclick={() => (editor.simUnit = "A")}>Amps</button><button class:on={editor.simUnit === "VA"} onclick={() => (editor.simUnit = "VA")}>VA</button>
+      <span class="seg" role="group" aria-label="Amps / VA">
+        <button class:on={unit === "A"} onclick={() => (editor.simUnit = "A")}>Amps</button><button class:on={unit === "VA"} onclick={() => (editor.simUnit = "VA")}>VA</button>
       </span>
     </div>
-    {#each loadsOn.supplies as x (x.id)}
-      {@const at = supplyAt(x.id)}
-      {@const over = overRating(x)}
-      {@const fig = (va: number) => loadText(va, editor.simUnit, x.volts, !!x.phases)}
-      <div class="row">
-        <button class="go" onclick={() => at && editor.goTo(at.el.id)} title={x.ratingVa ? `Rated ${x.ratingVa} VA` : "No rating set"}>{x.name}</button>
-        <span class="load" class:over={over.live}>{fig(x.liveVa ?? 0)}</span>
-        <span class="where">/</span>
-        <span class="load" class:over={over.max}>{fig(x.worstVa)}</span>
-        {#if x.ratingVa}<span class="where">of {fig(x.ratingVa)}</span>{/if}
-      </div>
-      {#if x.phases}
-        <!-- A three-phase supply: what each line carries (v0.8 E101). -->
-        {#each ["L1", "L2", "L3"] as ln, i (ln)}
-          <div class="row phase">
-            <span class="where">{ln}</span>
-            <span class="load">{phaseText(x.phases.live?.[i] ?? 0, editor.simUnit, x.volts)}</span>
-            <span class="where">/</span>
-            <span class="load">{phaseText(x.phases.worst[i] ?? 0, editor.simUnit, x.volts)}</span>
+    {#if alerts.length}
+      <div class="alerts">
+        {#each alertsShown as a (a.key)}
+          <div class="alert" class:red={a.red}>
+            <span>{a.text}</span>
+            {#if a.at}<button class="show" onclick={() => go(a.at)} onmouseenter={() => ring(a.at)} onmouseleave={() => ring(undefined)}>Show it</button>{/if}
           </div>
         {/each}
+        {#if alerts.length > 3}
+          <button class="more" onclick={() => (place.more = !place.more)}>{place.more ? "Fewer ▴" : `${alerts.length - 3} more ▾`}</button>
+        {/if}
+      </div>
+    {/if}
+    <div class="tabs" role="tablist">
+      {#each TABS as [id, label] (id)}
+        <button role="tab" aria-selected={place.tab === id} class:on={place.tab === id} onclick={() => (place.tab = id)}>{label} <span class="n">{count(id)}</span></button>
+      {/each}
+    </div>
+    <div class="find">
+      <span class="seg" role="group" aria-label="This sheet or all sheets">
+        <button class:on={place.scope === "this"} onclick={() => (place.scope = "this")} title="Only what's on the sheet in view">This sheet</button><button class:on={place.scope === "all"} onclick={() => (place.scope = "all")}>All sheets</button>
+      </span>
+      <input type="search" placeholder="Find…" bind:value={place.q} aria-label="Find a tag, label or plant" />
+      {#if place.tab !== "power"}
+        <select bind:value={place.sort} aria-label="Sort">
+          {#each Object.entries(sortLabel) as [v, l] (v)}<option value={v}>{l}</option>{/each}
+        </select>
       {/if}
-    {/each}
-    {#if loadsOn.devices.length}
-      <!-- The load through each protective or switching device (v0.8 E107): live and max, against its rating. -->
-      <div class="sub">Protective devices <span class="where">live / max</span></div>
-      {#each loadsOn.devices as d (d.id)}
-        {@const over = deviceOver(d)}
-        {@const a = (x: number) => (Number.isNaN(x) ? "-- A" : x >= 10 ? `${x.toFixed(1)} A` : `${x.toFixed(2)} A`)}
-        {@const fig = (va: number, amps: number) => (editor.simUnit === "VA" ? loadText(va, "VA") : d.three ? loadText(va, "A", d.volts, true) : a(amps))}
-        <div class="row">
-          <button class="go" onclick={() => editor.goTo(d.id)} title={d.fusedTerminal ? "A fused terminal: its load shown, never read against a rating" : d.ratedA ? `Rated ${ampsRating(d.ratedA)}` : "No rated current set"}>{d.name}</button>
-          <span class="load" class:over={over.live}>{fig(d.liveVa ?? 0, highestPole(d.poles.live))}</span>
-          <span class="where">/</span>
-          <span class="load" class:over={over.max}>{fig(d.worstVa, highestPole(d.poles.worst))}</span>
-          {#if d.ratedA}<span class="where">of {ampsRating(d.ratedA)}</span>{/if}
+    </div>
+  </div>
+
+  <div class="list" role="list">
+    {#if place.tab === "power"}
+      {#if !loadsOn}
+        <p class="hint">Give devices a draw (VA) or a rating, in Design's Devices view, and each supply's load shows here, with what it feeds under it.</p>
+      {:else if !powerVisible.length}
+        <p class="hint">{place.scope === "this" ? "Nothing on this sheet carries power: try All sheets." : "Nothing matches."}</p>
+      {/if}
+      {#each powerVisible as r (r.key)}
+        {@const f = figure(r)}
+        {@const kids = r.under > 0}
+        <div class="row tree" class:off={r.off} role="listitem" style:padding-left="{4 + r.depth * 14}px" onmouseenter={() => ring(r.at)} onmouseleave={() => ring(undefined)}>
+          {#if kids}<button class="caret" onclick={() => fold(`power:${r.ref}`)} aria-label="{isFolded(`power:${r.ref}`) ? 'Open' : 'Fold'} {r.tag}">{isFolded(`power:${r.ref}`) ? "▸" : "▾"}</button>{:else}<span class="caret"></span>{/if}
+          <span class="who">
+            <button class="go" onclick={() => go(r.at)}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
+            {#each f.lines as line, i (i)}<span class="sub" class:warn={f.tone === "warn"}>{line}</span>{/each}
+            {#if f.bar !== undefined}<span class="bar"><span class:warn={f.tone === "warn"} style:width="{Math.min(100, f.bar * 100)}%"></span></span>{/if}
+            {#if place.scope === "all" && r.sheet && r.sheet !== sheetNow}<span class="sub">sh. {r.sheet}</span>{/if}
+            {#if r.elsewhere}<span class="sub">{r.elsewhere} more on other sheets</span>{/if}
+          </span>
+          {#if f.pill}<span class="pill {f.tone}">{f.pill}</span>{:else if f.tone === "warn"}<span class="pill warn">Over</span>{/if}
         </div>
-        {#if d.three}
-          <!-- Three phase: what each pole carries (v0.8 E101), read against its rating. -->
-          {#each d.poles.worst as w, i (i)}
-            <div class="row phase">
-              <span class="where">{i + 1}</span>
-              <span class="load">{phaseText(d.poles.live?.[i] ?? 0, editor.simUnit, d.volts)}</span>
-              <span class="where">/</span>
-              <span class="load">{phaseText(w, editor.simUnit, d.volts)}</span>
-            </div>
-          {/each}
+      {/each}
+    {:else}
+      {#if !listed.some((g) => g.rows.length)}
+        <p class="hint">{place.q ? "Nothing matches." : place.scope === "this" ? `Nothing to ${place.tab === "operate" ? "operate" : place.tab === "watch" ? "watch" : "judge"} on this sheet: try All sheets.` : place.tab === "expect" ? "No expectations yet." : "Nothing here."}</p>
+      {/if}
+      {#each listed as g (g.key)}
+        {#if g.name && place.scope === "all"}
+          <button class="sheet" onclick={() => fold(g.key)}>{isFolded(g.key) ? "▸" : "▾"} {g.name} <span class="n">{g.rows.length}</span></button>
+        {/if}
+        {#if !(g.name && place.scope === "all" && isFolded(g.key))}
+          {#each g.rows as r (r.key)}{@render row(r)}{/each}
         {/if}
       {/each}
+      {#if place.tab === "expect" && onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
     {/if}
-    {#if loadsOn.undrawn}<p class="hint">{loadsOn.undrawn} load{loadsOn.undrawn === 1 ? " has" : "s have"} no device, or a device with no draw, so count{loadsOn.undrawn === 1 ? "s" : ""} as nothing.</p>{/if}
-  {/if}
-
-  {#if devices.length}
-    <div class="sub">Plant points</div>
-    {#each devices as d (d.item.id)}
-      <!-- A device reads its description, then its tag in brackets (v0.6 E15). -->
-      <div class="dev">{#if d.item.description.trim()}{d.item.description} <span class="where">({plantLabel(d.item)})</span>{:else}{plantLabel(d.item)}{/if}</div>
-      {#each d.points as p (p.ref)}
-        {@const v = viewOf(p.ref)}
-        <div class="row">
-          <span class="box" class:on={p.on} class:ok={p.colour === "ok"} class:bad={p.colour === "bad"} class:wait={p.colour === "wait"}></span>
-          <button class="go" onclick={() => v && editor.goTo(v.el.id)} title={formLabel(p.pt.form)}>{p.pt.name}</button>
-          <span class="where">{formLabel(p.pt.form)}</span>
-          {#if p.clicked}
-            <button class="op" class:on={sim.value(p.ref) === 1} onclick={() => sim.operate(p.ref)}>{sim.value(p.ref) ? "On" : "Off"}</button>
-          {/if}
-        </div>
-      {/each}
-    {/each}
-  {/if}
-
-  <div class="sub">Inputs</div>
-  {#each sim.circuit.inputs.filter((i) => byId.has(i.el)) as i (i.el)}
-    {@const x = byId.get(i.el)!}
-    <div class="row">
-      <button class="go" onclick={() => editor.goTo(x.el.id)} title="Show on the drawing">{name(x.el)}</button>
-      <span class="where"></span>
-      {#if i.kind === "press"}
-        <button
-          class="op"
-          class:on={sim.value(i.el) === 1}
-          title="Held while the mouse button is down; Shift+click to hold it on"
-          onpointerdown={(e) => sim.hold(i.el, e.shiftKey ? sim.value(i.el) !== 1 : true)}
-          onpointerup={(e) => !e.shiftKey && sim.hold(i.el, false)}
-          onpointerleave={(e) => e.buttons && !e.shiftKey && sim.hold(i.el, false)}
-        >
-          {sim.value(i.el) === 1 ? "Held" : "Press"}
-        </button>
-      {:else}
-        <button class="op" class:on={sim.value(i.el) === 1} onclick={() => sim.operate(i.el)}>
-          {i.kind === "select" ? (i.positions?.[sim.value(i.el)] ?? `Pos ${sim.value(i.el) + 1}`) : sim.value(i.el) ? "On" : "Off"}
-        </button>
-      {/if}
-    </div>
-  {/each}
-
-  <div class="sub">Coils and lamps</div>
-  {#each loads as { el } (el.id)}
-    {@const timer = sim.circuit.timers.get(el.id)}
-    {@const since = s.since[el.id]}
-    <div class="row">
-      <span class="dot" class:on={on(el.id)}></span>
-      <button class="go" onclick={() => editor.goTo(el.id)}>{name(el)}</button>
-      <span class="where">
-        {#if timer && since !== undefined}{Math.max(0, timer.delay - (s.t - since)).toFixed(1)} s{/if}
-        {#if timer && s.timed[el.id]}timed out{/if}
-        <!-- Flagged by hand (v0.8 E22). -->
-        {#if s.flags[el.id] === "now"}flagged at once{:else if s.flags[el.id]}flagged{/if}
-      </span>
-    </div>
-  {/each}
-
-  <div class="sub">Expectations</div>
-  <p class="hint">What the drawing should do, judged as you operate it: green when it holds, red when it doesn't.</p>
-  {#each exps as e (e.id)}
-    {@const j = judged.get(e.id)}
-    <div class="row rule">
-      <span class="box" class:ok={j === "ok"} class:bad={j === "bad"} class:wait={j === "wait"}></span>
-      <span>{describeExpectation(editor.project, e, list)}</span>
-    </div>
-  {/each}
-  {#if onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
+  </div>
+  <p class="hint">
+    Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Shift+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
+  </p>
 </div>
 
 <style>
   .sim {
-    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+  }
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.97);
+    padding: 8px 10px 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    font-size: 13px;
+    border-bottom: 1px solid #e3e6ea;
   }
   .clock {
     display: flex;
@@ -244,155 +388,250 @@
     flex-wrap: wrap;
   }
   .clock strong {
-    min-width: 4.5em;
+    min-width: 4em;
   }
-  .sub {
-    font-weight: 600;
+  .grow {
+    flex: 1;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid #c8ccd2;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: none;
+    border-radius: 0;
+    background: #fff;
+    padding: 1px 7px;
     font-size: 12px;
-    margin-top: 8px;
-    color: #334;
+  }
+  .seg button + button {
+    border-left: 1px solid #c8ccd2;
+  }
+  .seg button.on {
+    background: #1e6ee6;
+    color: #fff;
+  }
+  .alerts {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .alert {
+    display: flex;
+    gap: 6px;
+    align-items: flex-start;
+    font-size: 12px;
+    border-radius: 4px;
+    padding: 3px 6px;
+    background: #fff4e0;
+    border: 1px solid #e0a030;
+    color: #7a4a00;
+  }
+  .alert.red {
+    background: #fdecec;
+    border-color: #d33;
+    color: #a00;
+  }
+  .alert span {
+    flex: 1;
+  }
+  .show,
+  .more {
+    border: none;
+    background: none;
+    padding: 0;
+    color: #1e6ee6;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .more {
+    align-self: flex-start;
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-top: 2px;
+  }
+  .tabs button {
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 4px 6px;
+    font-size: 12px;
+    color: #556;
+  }
+  .tabs button.on {
+    border-bottom-color: #1e6ee6;
+    color: #111;
+    font-weight: 600;
+  }
+  .n {
+    font-size: 10px;
+    color: #889;
+    font-weight: normal;
+  }
+  .find {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding-bottom: 6px;
+  }
+  .find input {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .find select {
+    font-size: 12px;
+  }
+  .list {
+    padding: 4px 10px;
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet {
+    border: none;
+    background: #f4f5f7;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: #445;
+    padding: 3px 4px;
+    margin-top: 4px;
+    border-radius: 3px;
   }
   .row {
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 3px 0;
+    border-bottom: 1px solid #f1f2f4;
+  }
+  .row:hover {
+    background: #f6f9fe;
+  }
+  .row.off .go {
+    color: #99a;
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
   .go {
     border: none;
     background: none;
     padding: 0;
     text-align: left;
-    flex: 1;
-    min-width: 0;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    cursor: pointer;
   }
-  .where {
+  .label {
+    margin-left: 6px;
+    color: #445;
+  }
+  .sub {
     font-size: 11px;
     color: #778;
+  }
+  .sub.warn {
+    color: #b36b00;
+  }
+  .caret {
+    border: none;
+    background: none;
+    padding: 0;
+    width: 12px;
+    font-size: 11px;
+    color: #667;
+    flex: none;
+    align-self: flex-start;
+    margin-top: 1px;
+  }
+  .bar {
+    display: block;
+    height: 3px;
+    background: #eceef1;
+    border-radius: 2px;
+    margin: 2px 0 1px;
+    max-width: 180px;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: #3d8a5c;
+    border-radius: 2px;
+  }
+  .bar span.warn {
+    background: #e0a030;
+  }
+  .pill {
+    font-size: 11px;
+    border-radius: 9px;
+    padding: 1px 8px;
     white-space: nowrap;
-  }
-  .op {
-    min-width: 54px;
-    font-size: 12px;
-    padding: 1px 6px;
-  }
-  .op.on {
-    background: #e3f5e6;
-    border-color: #1a8f3a;
-  }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    border: 1px solid #889;
+    border: 1px solid #c9cdd3;
+    background: #f3f4f6;
+    color: #445;
     flex: none;
   }
-  .box {
-    width: 10px;
-    height: 10px;
-    border: 1px solid #889;
-    flex: none;
+  .pill.op {
+    border: 1.5px solid #e08a2e;
+    cursor: pointer;
   }
-  /* On in blue, as the point's box on the drawing (v0.6 E17). */
-  .box.on {
-    background: #cfe0f7;
-    border-color: #1565c0;
+  .pill.on {
+    background: #e3eefc;
+    color: #1d4f9a;
   }
-  .box.ok {
-    border-color: #1a8f3a;
-    background: #bfe6c8;
+  .pill.lit {
+    background: #fff3c4;
+    color: #6b5400;
   }
-  .box.ok.on {
-    background: #1a8f3a;
+  .pill.timing {
+    background: #efe8fb;
+    color: #5a3e9a;
   }
-  .box.bad {
-    border-color: #c62828;
-    background: #f5c2c2;
+  .pill.ok {
+    background: #e4f4ea;
+    color: #22693c;
+    border-color: #8fcaa4;
   }
-  .box.bad.on {
-    background: #c62828;
+  .pill.bad {
+    background: #fdecec;
+    color: #a00;
+    border-color: #e08888;
   }
-  .box.wait {
+  .pill.wait {
+    background: #fff7e6;
+    color: #8a5a00;
+  }
+  .pill.warn {
+    background: #fff4e0;
+    color: #8a5200;
+    border-color: #e0a030;
+  }
+  .pill.none {
+    background: transparent;
+    color: #889;
     border-style: dashed;
   }
-  .dev {
-    font-size: 12px;
-    font-weight: 600;
-    margin-top: 2px;
-  }
-  .dot.on {
-    background: #1a8f3a;
-    border-color: #1a8f3a;
-  }
-  .fault,
-  .bad {
-    background: #fdecec;
-    border: 1px solid #e3a5a5;
-    padding: 6px 8px;
-    border-radius: 4px;
-    font-size: 12px;
-  }
-  .ok {
-    color: #1a6f2e;
-  }
-  .add {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
   .hint {
-    font-size: 12px;
-    color: #667;
+    font-size: 11px;
+    color: #778;
+    padding: 6px 10px;
     margin: 0;
   }
-  button.small {
-    font-size: 11px;
-    padding: 1px 6px;
-  }
-  .rule {
+  .small {
+    align-self: flex-start;
+    margin-top: 6px;
     font-size: 12px;
-    align-items: flex-start;
-  }
-  .rule .box {
-    margin-top: 2px;
-  }
-  .load {
-    font-variant-numeric: tabular-nums;
-    font-size: 12px;
-  }
-  .warning {
-    display: block;
-    width: 100%;
-    text-align: left;
-    color: #8a5200;
-    background: #fff4e0;
-    border: 1px solid #f0c27a;
-    border-radius: 4px;
-    padding: 3px 6px;
-    margin: 2px 0;
-    font-size: 12px;
-  }
-  /* Over a rating is a warning, amber; red is kept for faults (v0.8 E107's rule). */
-  .load.over {
-    color: #b36b00;
-    font-weight: 600;
-  }
-  .row.phase {
-    padding-left: 12px;
-  }
-  .units {
-    margin-left: auto;
-    display: inline-flex;
-  }
-  .units button {
-    font-size: 11px;
-    padding: 0 6px;
-  }
-  .units button.on {
-    background: var(--accent, #2563eb);
-    color: #fff;
   }
 </style>

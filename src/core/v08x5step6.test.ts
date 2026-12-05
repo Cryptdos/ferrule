@@ -1,0 +1,85 @@
+/** v0.8.x5 step 6: Simulate's panel (E113): its tabs' rows, and the Power tab's tree of what feeds what. */
+import { describe, expect, test } from "bun:test";
+import { AvoidLib } from "libavoid-js";
+import { buildKs01 } from "../bench/ks01";
+import { compile } from "./sim";
+import { supplyLoads } from "./supplyload";
+import { panelRows, powerRows } from "./simpanel";
+
+await AvoidLib.load();
+const { project: p } = buildKs01(AvoidLib.getInstance());
+const c = compile(p);
+const loads = supplyLoads(p, c);
+const tagOf = (id: string) => c.names.get(id) ?? id;
+const byTag = (tag: string) => p.pages.flatMap((pg) => pg.elements).find((e) => tagOf(e.id) === tag || tagOf(e.id).startsWith(`${tag} `))?.id;
+const parentTag = (tag: string) => {
+  const n = loads.tree.find((x) => tagOf(x.id) === tag || tagOf(x.id).startsWith(`${tag} `));
+  return n?.parent ? tagOf(n.parent) : undefined;
+};
+
+describe("v0.8 E113: the panel's tabs", () => {
+  const rows = panelRows(p, c);
+  test("Operate lists what's clicked, each where it's drawn; coils and timers to flag", () => {
+    const op = rows.filter((r) => r.tab === "operate");
+    expect(op.find((r) => r.tag === "Q1-5")).toMatchObject({ kind: "toggle", sheet: 1, label: "INCOMER" });
+    expect(op.find((r) => r.tag === "S1-43")?.kind).toBe("press");
+    expect(op.some((r) => r.kind === "select" && r.sub?.includes(" · "))).toBe(true);
+    expect(op.find((r) => r.tag === "K1-30" && r.kind === "flag")?.sub).toBe("Coil: click to flag");
+    expect(op.find((r) => r.tag === "1-67")?.label).toBe("Fused terminal");
+    expect(op.filter((r) => r.sub === "Plant output").length).toBeGreaterThan(0);
+  });
+  test("Watch lists what responds: coils, lamps, motors, plant inputs, and points not set up", () => {
+    const w = rows.filter((r) => r.tab === "watch");
+    expect(w.find((r) => r.tag === "P1-23")?.kind).toBe("lamp");
+    expect(w.find((r) => r.tag === "K1-30")?.kind).toBe("coil");
+    expect(w.find((r) => r.tag === "M1-37")?.kind).toBe("motor");
+    expect(w.find((r) => r.kind === "unset" && r.tag === "B3-36")?.sub).toMatch(/has no role/);
+  });
+  test("rows are as drawn: by sheet, then across", () => {
+    const op = rows.filter((r) => r.tab === "operate");
+    const orders = op.map((r) => r.order);
+    const sheets = [...op].sort((a, b) => a.order - b.order).map((r) => r.sheet ?? 99);
+    expect(sheets).toEqual([...sheets].sort((a, b) => a - b));
+    expect(new Set(op.map((r) => r.key)).size).toBe(op.length);
+    expect(orders.every((o) => Number.isFinite(o))).toBe(true);
+  });
+});
+
+describe("v0.8 E113: Power, a tree of what feeds what", () => {
+  test("each supply, and under it what it feeds in turn: the incomer, the transformer, its breaker, a fused terminal, its lamp", () => {
+    expect(parentTag("Q1-5")).toMatch(/230V/);
+    expect(parentTag("T1-16")).toBe("Q1-5");
+    expect(parentTag("F1-16")).toBe("T1-16");
+    expect(parentTag("1-67")).toBe("F1-16");
+    expect(parentTag("P1-67")).toBe("1-67");
+    // A second transformer sits under the fuse that feeds it, whatever it draws.
+    expect(parentTag("T7-13")).toBe("F7-7");
+    // A load with no draw sits where it's fed all the same.
+    expect(parentTag("K4-63")).toBe("F4-71");
+    // The pump is fed through its contactor's main contacts.
+    expect(parentTag("M1-37")).toBe("K1-30");
+  });
+  test("rows walk the tree, devices before the loads beside them, each counting what's under it", () => {
+    const rows = powerRows(p, c, loads.tree);
+    const t1 = rows.find((r) => r.tag === "T1-16")!;
+    const f1 = rows.find((r) => r.tag === "F1-16")!;
+    expect(f1.depth).toBe(t1.depth + 1);
+    const under = rows.filter((r) => r.parent === f1.ref);
+    const firstLoad = under.findIndex((r) => r.kind === "load");
+    expect(under.slice(firstLoad).every((r) => r.kind === "load")).toBe(true);
+    expect(t1.under).toBeGreaterThan(f1.under);
+    // A supply with no tag reads its name, once.
+    const root = rows.find((r) => r.depth === 0)!;
+    expect(root.tag).toMatch(/230V/);
+    expect(root.label).toBe("");
+  });
+  test("a load's own figures: what it draws, live and max; one with no draw counts as nothing", () => {
+    const lamp = loads.loads.find((l) => l.id === byTag("P1-23"))!;
+    expect(lamp.drawn).toBe(true);
+    expect(lamp.worstVa).toBeCloseTo(5, 6);
+    expect(lamp.amps.worst).toBeCloseTo(5 / 24, 3);
+    expect(loads.loads.find((l) => l.id === byTag("M1-26"))?.drawn).toBe(false);
+    // A transformer is its supply's figures, not a load's.
+    expect(loads.loads.some((l) => l.id === byTag("T1-16"))).toBe(false);
+  });
+});
