@@ -76,6 +76,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
+  import { handleTie, placedParts } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -669,11 +670,21 @@
       const railY = snapToRail(page, { x: at[0], y: at[1], w: pl.w, h: pl.h });
       if (railY !== null) at = [at[0], railY];
       let id = "";
+      const before = pl.refs.length === 1 ? placedParts(editor.project, pl.refs[0]!) : {};
       const ok = editor.apply((p) => {
         id = addGaItem(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }).id;
       });
       editor.gaPlace = null;
       if (ok) editor.selection = [id];
+      // An isolator worked through the door (v0.8 E115): say where its other part went, or that it lined up.
+      if (ok && pl.refs.length === 1) {
+        const after = placedParts(editor.project, pl.refs[0]!);
+        const mine = pl.part === "handle" ? "handle" : "body";
+        const other = pl.part === "handle" ? "body" : "handle";
+        if (!before[other] && after[other]) editor.flash(`Its ${other} placed with it, on sheet ${after[other]!.page.number}, in line through the door`);
+        else if (before[other] && after.handle?.it.free) editor.flash(`Its ${mine} couldn't line up with its ${other} here: placed where you put it, its handle freed`);
+        else if (before[other] && handleTie(editor.project, pl.refs[0]!)) editor.flash(`Lined up with its ${other} on sheet ${after[other]!.page.number}`);
+      }
       return;
     }
     if (editor.tool === "ga-detail") {

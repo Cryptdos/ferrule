@@ -58,7 +58,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey } from "./ga";
+import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo } from "./ga";
 
 export class OpError extends Error {}
 
@@ -2468,7 +2468,92 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
     it.h = d.it.h * it.zoom;
   }
   page.gaItems.push(it);
+  joinHandle(project, page, it);
   return it;
+}
+
+/**
+ * An isolator worked through the door (v0.8 E115): placing its body or its handle places or lines up the other,
+ * where the backplate is behind that door. The second of the two placed is put in line with the first (where it
+ * fits; where it doesn't, it stays where it was put, freed). With the other not placed, it's placed in line, where
+ * it fits. With no backplate behind the door, nothing joins.
+ */
+function joinHandle(project: Project, page: Page, it: GaItem): void {
+  const elId = it.kind === "device" && it.refs?.length === 1 ? it.refs[0]! : undefined;
+  const el = elId ? project.pages.flatMap((pg) => pg.elements).find((e) => e.id === elId) : undefined;
+  if (!el || !hasDoorHandle(el)) return;
+  const { body, handle } = placedParts(project, el.id);
+  const centred = (c: [number, number], w: number, h: number) => ({ x: Math.round((c[0] - w / 2) * 2) / 2, y: Math.round((c[1] - h / 2) * 2) / 2, w, h });
+  if (it.part === "handle") {
+    // The handle placed: its body's plate behind this door, or the plate behind the door it's on.
+    const pane = doorPanes(page).find((p) => it.x + it.w / 2 >= p.x && it.x + it.w / 2 <= p.x + p.w && it.y + it.h / 2 >= p.y && it.y + it.h / 2 <= p.y + p.h);
+    const plate = body ? body.page : pane ? platesOf(project, page).get(`${pane.col}:${pane.row}`) : undefined;
+    const off = plate ? plateOffset(project, plate) : null;
+    if (!plate || !off || off.front !== page) return;
+    if (body) {
+      const want = centred([body.it.x + body.it.w / 2 + off.dx, body.it.y + body.it.h / 2 + off.dy], it.w, it.h);
+      if (wontGo(project, page, want, [it.id])) it.free = true;
+      else Object.assign(it, { x: want.x, y: want.y });
+      return;
+    }
+    const size = deviceSize(project, el);
+    const want = centred([it.x + it.w / 2 - off.dx, it.y + it.h / 2 - off.dy], size.w, size.h);
+    if (!wontGo(project, plate, want)) (plate.gaItems ??= []).push({ id: newId("g"), kind: "device", ...want, refs: [el.id] });
+    return;
+  }
+  // The body placed on a backplate behind a door.
+  const off = plateOffset(project, page);
+  if (!off) return;
+  if (handle) {
+    if (handle.page !== off.front || handle.it.free) return;
+    const want = centred([handle.it.x + handle.it.w / 2 - off.dx, handle.it.y + handle.it.h / 2 - off.dy], it.w, it.h);
+    if (wontGo(project, page, want, [it.id])) handle.it.free = true;
+    else Object.assign(it, { x: want.x, y: want.y });
+    return;
+  }
+  const s = gaSizes(project).handle!;
+  const want = centred([it.x + it.w / 2 + off.dx, it.y + it.h / 2 + off.dy], s.w, s.h);
+  if (!wontGo(project, off.front, want)) (off.front.gaItems ??= []).push({ id: newId("g"), kind: "device", ...want, refs: [el.id], part: "handle" });
+}
+
+/** A tied body's or handle's partner follows it by `d` (v0.8 E115); refused, saying why, where it can't. */
+function partnerFollows(project: Project, page: Page, moved: GaItem[], d: Vec): void {
+  for (const it of moved) {
+    const elId = it.kind === "device" && it.refs?.length === 1 ? it.refs[0]! : undefined;
+    const t = elId ? handleTie(project, elId) : null;
+    if (!t) continue;
+    const other = it.part === "handle" ? t.body : t.handle;
+    if (other.page === page) continue;
+    const to = { x: Math.round((other.it.x + d[0]) * 2) / 2, y: Math.round((other.it.y + d[1]) * 2) / 2, w: other.it.w, h: other.it.h };
+    const why = wontGo(project, other.page, to, [other.it.id]);
+    if (why) throw new OpError(`${it.part === "handle" ? "Its body" : "Its handle"} can't follow: it would go ${why} on sheet ${other.page.number}. Free its handle to place them apart`);
+    other.it.x = to.x;
+    other.it.y = to.y;
+  }
+}
+
+/** *Free its handle* (v0.8 E115): placed and moved apart from its body; or *Line up again*, back in front of it. */
+export function setHandleFree(project: Project, elId: string, free: boolean): void {
+  const { body, handle } = placedParts(project, elId);
+  if (!handle) throw new OpError("Its handle isn't on a GA yet");
+  if (free) {
+    handle.it.free = true;
+    return;
+  }
+  delete handle.it.free;
+  const t = handleTie(project, elId);
+  if (!t || !body) {
+    handle.it.free = true;
+    throw new OpError(body ? "Its body isn't on a backplate behind the door its handle is on" : "Its body isn't on a GA yet");
+  }
+  const want = { x: Math.round((body.it.x + body.it.w / 2 + t.dx - handle.it.w / 2) * 2) / 2, y: Math.round((body.it.y + body.it.h / 2 + t.dy - handle.it.h / 2) * 2) / 2, w: handle.it.w, h: handle.it.h };
+  const why = wontGo(project, handle.page, want, [handle.it.id]);
+  if (why) {
+    handle.it.free = true;
+    throw new OpError(`Its handle can't line up: it would go ${why}`);
+  }
+  handle.it.x = want.x;
+  handle.it.y = want.y;
 }
 
 /** Put a dimension on a GA sheet: its points along the axis, its line at `at` across it. */
@@ -2496,6 +2581,9 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
   const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
   if (!it) throw new OpError(`No GA item "${id}"`);
   const r = (v: number) => Math.round(v * 2) / 2;
+  // A tied body or handle typed to a new place: the other follows (v0.8 E115).
+  if (patch.x !== undefined || patch.y !== undefined)
+    partnerFollows(project, gaPage(project, pageId), [it], [(patch.x !== undefined ? r(patch.x) : it.x) - it.x, (patch.y !== undefined ? r(patch.y) : it.y) - it.y]);
   if (patch.x !== undefined) it.x = r(patch.x);
   if (patch.y !== undefined) it.y = r(patch.y);
   if (patch.w !== undefined) it.w = Math.max(1, r(patch.w));
@@ -2533,6 +2621,8 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
 
 export function moveGaItems(project: Project, pageId: string, ids: string[], d: Vec): void {
   const page = gaPage(project, pageId);
+  // A tied body or handle moved: the other follows, through the door (v0.8 E115).
+  partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 2) / 2, Math.round(d[1] * 2) / 2]);
   for (const it of page.gaItems) {
     if (!ids.includes(it.id)) continue;
     if (it.dim) {

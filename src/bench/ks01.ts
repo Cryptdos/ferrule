@@ -21,11 +21,15 @@
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate } from "../core/design";
+import { deviceSize } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
-import { type Element, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import { type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import {
   addElement,
+  addGaItem,
+  addGaPage,
+  addPlatesForDoors,
   addPage,
   addProjectDevice,
   addPlant,
@@ -53,7 +57,9 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "doorFront" | "doorPlate", Page>;
+  /** GA items by a short name (v0.8 E115). */
+  ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
   parts: Record<string, Element>;
   /** Wires by a short name, for tests. */
@@ -753,6 +759,26 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "stays 6 units. Shorten it too, or leave it?",
   ]);
 
+  // ---------------------------------------------------------------- 10. Through the door (E115)
+  // An isolator worked through the door: its body on the backplate behind the door, its handle on the door.
+  const door = sheet("Through the door");
+  // On the spare 24 V supply, which nothing feeds (sheet 2), so it adds no load anywhere.
+  const dL = rail(S24!.id, 6, 14, 60);
+  const dN = rail(S0!.id, 6, 17, 60);
+  const qDoor = add("isolator", 30, 24, { label: "DOOR ISOLATOR", params: { poles: 2, aux: 0, operator: "door" } });
+  const doorLamp = add("lamp", 30, 40, { label: "ISOLATED" });
+  parts.doorIsolator = qDoor;
+  w([dL, "24"], [qDoor, "1"]);
+  w([dN, "27"], [qDoor, "3"]);
+  w([qDoor, "2"], [doorLamp, "+V"]);
+  w([qDoor, "4"], [doorLamp, "-V"]);
+  note(76, 50, [
+    "On the GA (sheets 11 and 12): DOOR ISOLATOR's body on",
+    "the backplate behind the door, its handle on the door",
+    "straight in front of it. Drag either: the other follows.",
+    "Free its handle, then Line up again (E115).",
+  ]);
+
   // ---------------------------------------------------------------- Devices (v0.8.x5 step 3)
   // What things take and draw, for Simulate's loads and Check's voltages (E106, E111): generic names and parts.
   const dev = (d: Omit<Parameters<typeof addProjectDevice>[1], "maker" | "d"> & { maker?: string }) =>
@@ -776,6 +802,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   fS.device = dev({ name: "MCB 2P 1.5 A type C", part: "MCB-1.5C", kind: "mcb", w: 36, h: 85, ratedA: 1.5, prints: "type C" }).id;
   rcd.device = dev({ name: "RCBO 2P 6 A type B 30 mA", part: "RCBO-6B", kind: "mcb", w: 36, h: 85, ratedA: 6, prints: "type B 30 mA" }).id;
   parts.secondary = fS;
+  qDoor.device = q1.device;
+  doorLamp.device = lamp24.id;
+
+  // The door and the backplate behind it (E115): the isolator's body placed on the plate, its handle placed with it.
+  const doorFront = addGaPage(p, "Door", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-front" });
+  const [doorPlate] = addPlatesForDoors(p, doorFront.id);
+  const qSize = deviceSize(p, qDoor);
+  const qBody = addGaItem(p, doorPlate!.id, { kind: "device", x: 140, y: 60, w: qSize.w, h: qSize.h, refs: [qDoor.id] });
+  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody };
 
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
@@ -784,7 +819,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, doorFront, doorPlate: doorPlate! },
+    ga,
     parts,
     wires,
     plant,

@@ -47,8 +47,9 @@ export const FORMAT = "ferrule";
  * 39: v0.8.x5 step 5b (E114), every device has a serial; a project device no longer says it came from the library.
  * 40: v0.8.x5 step 6b (E113), rows pinned in Simulate's panel (simPins).
  * 41: v0.8.x5 step 7 (E112), a plant's power (power, powerPoints) in place of powerByOthers; a plant view's Shows.
+ * 42: v0.8.x5 step 8 (E115), a door handle freed from its body (free).
  */
-export const FORMAT_VERSION = 41;
+export const FORMAT_VERSION = 42;
 
 export type ParamValue = string | number | boolean;
 
@@ -279,6 +280,11 @@ export interface GaItem {
   module?: string;
   /** Which part of the device: its door handle (an isolator worked through the door) rather than its body. */
   part?: "handle";
+  /**
+   * A door handle freed from its body (v0.8 E115, *Free its handle*): placed and moved apart from it, as on an
+   * offset shaft kit. Unset, a handle and its body are kept in line through the door.
+   */
+  free?: true;
   /** A label for a device, instead of its tag; a label plate's engraving. */
   text?: string;
   /** A door device with no schematic part (v0.4.x M5): its tag, printed on it and on the bill of materials. */
