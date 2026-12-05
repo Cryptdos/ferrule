@@ -45,7 +45,25 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     m.set(el, was && was !== way ? "both" : way);
     at.set(node, m);
   };
+  // Each live supply's phases in order (L1, L2, L3), and how many edges each load has: a load across
+  // exactly two of one supply's lines, with no return, is one loop (v0.8 E122).
+  const phaseAt = new Map<string, { el: string; i: number }>();
+  for (const x of flow.lines) x.phases.forEach((n, i) => { if (!phaseAt.has(root(n))) phaseAt.set(root(n), { el: x.el, i }); });
+  const loadEdges = new Map<string, number>();
+  for (const e of edges) if (e.load) loadEdges.set(e.el, (loadEdges.get(e.el) ?? 0) + 1);
   for (const e of edges) {
+    if (e.load && loadEdges.get(e.el) === 1) {
+      const [pa, pb] = [phaseAt.get(e.a), phaseAt.get(e.b)];
+      if (pa && pb && pa.el === pb.el && pa.i !== pb.i) {
+        // In on the lower-numbered line and back on the other, round the loop, as between a line and a
+        // neutral; the supply takes it back on that line as it would at its return.
+        const [first, second] = pa.i < pb.i ? [e.a, e.b] : [e.b, e.a];
+        mark(first, e.el, "out");
+        mark(second, e.el, "in");
+        mark(second, pa.el, "out");
+        continue;
+      }
+    }
     if (e.virtual) {
       // A supply pushes current into its phase and takes it back at its return.
       mark(e.a, e.el, "in");

@@ -103,6 +103,11 @@ export function signalPins(p: IoPoint): { sig?: string; ret?: string } {
   return { sig: pinWithRole(p, "signal"), ret: pinWithRole(p, "return") };
 }
 
+/** A supply point's Lines (v0.8 E116): two or more need no return, being their own circuit. */
+export function linePins(p: IoPoint): string[] {
+  return p.pins.filter((t) => p.roles?.[t] === "line");
+}
+
 /** A device's plant commons (v0.6 E14): the terminals ticked as one return for its points with none of their own. */
 export function plantCommons(item: PlantItem): string[] {
   return (item.terminals ?? []).filter((t) => item.pins?.[t]?.common);
@@ -137,7 +142,8 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
     const { sig, ret } = signalPins(p);
     const what = p.form === "dry-in" ? "an Input" : p.form === "supply-in" || p.form === "supply-out" ? "a Line or a +V" : "a Signal";
     if (!sig) out.push(`It needs ${what} to simulate`);
-    else if (!ret && (p.form === "dry-in" || p.form === "supply-in" || p.form === "supply-out")) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
+    // Two or more Lines are their own circuit (v0.8 E116): no return is asked of them.
+    else if (!ret && (p.form === "dry-in" || ((p.form === "supply-in" || p.form === "supply-out") && linePins(p).length < 2))) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
     // A module's channels return on its linked commons, as they always have: no plant common is asked of it.
     else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out" || p.form === "analogue-in" || p.form === "analogue-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
   }

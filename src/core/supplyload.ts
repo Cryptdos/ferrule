@@ -223,7 +223,8 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     for (const l of c.loads) {
       if (l.kind === "dry") continue;
       if (mode === "live" && !(l.kind === "lamp" ? state!.lamps[l.el] : state!.energised[l.el])) continue;
-      const ends = [l.a, ...(l.more ?? []), l.b].map((n) => uf.find(n));
+      // A lamp's test terminal is one of its ends (v0.8 E117): lit through LT, it draws as through +V, once.
+      const ends = [l.a, ...(l.more ?? []), ...(l.test ? [l.test] : []), l.b].map((n) => uf.find(n));
       const from = order.find((o) => ends.some((e) => o.ph.includes(e)));
       if (!from) continue;
       if (!byLoad.has(l.el)) {
@@ -274,7 +275,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const devices = new Map<string, { va: number; amps: number[]; supply?: string; lines: Set<number>; carried: Set<string> }>();
     const base = c.links.filter((l) => mode === "worst" || l.closed(state!));
     const byEl = new Map<string, { a: string; b: string; more: string[] }>();
-    for (const l of c.loads) if (!byEl.has(l.el)) byEl.set(l.el, { a: l.a, b: l.b, more: l.more ?? [] });
+    for (const l of c.loads) if (!byEl.has(l.el)) byEl.set(l.el, { a: l.a, b: l.b, more: [...(l.more ?? []), ...(l.test ? [l.test] : [])] });
     const supplyOf = new Map(supplies.map((x) => [x.el, x]));
     // Each load's current on each of its supply's lines and on its return, amps (NaN where no voltage is known).
     const ampsOf = new Map<string, { line: number[]; ret: number }>();

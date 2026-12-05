@@ -24,6 +24,7 @@ import { allocate } from "../core/design";
 import { deviceSize } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import type { Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
 import {
   addElement,
@@ -265,6 +266,26 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.phaseLamp1 = phaseLamps[0]!;
   parts.phaseLamp2 = phaseLamps[1]!;
   parts.phaseLamp3 = phaseLamps[2]!;
+  // A transformer across two lines of the three-phase supply, no neutral (v0.8 E122): one loop, in on L1 and
+  // back on L2; a lamp on its secondary so it carries a load. Routed by hand, off the Incoming supply's L1 and
+  // L2 over the heater's wires, so nothing else on the sheet is routed again.
+  const tx2 = add("transformer", 122, 22, { label: "L1-L2" });
+  const tx2Lamp = add("lamp", 120, 32, { label: "ACROSS" });
+  parts.tx2 = tx2;
+  parts.tx2Lamp = tx2Lamp;
+  const manual = (from: [Element, string], to: [Element, string], via: (a: Vec, b: Vec) => Vec[]) => {
+    const seg = w(from, to);
+    const a = terminalPoint(from[0], from[1])!;
+    const b = terminalPoint(to[0], to[1])!;
+    seg.points = [a, ...via(a, b), b];
+    seg.route = "manual";
+    return seg;
+  };
+  wires.tx2P1 = manual([inc3, "L1"], [tx2, "P1"], (a, b) => [[a[0], 9.5], [b[0], 9.5]]);
+  wires.tx2P2 = manual([inc3, "L2"], [tx2, "P2"], (a, b) => [[a[0], 8], [b[0], 8]]);
+  wires.tx2S1 = manual([tx2, "S1"], [tx2Lamp, "+V"], (a, b) => [[a[0], a[1] + 1.5], [b[0], a[1] + 1.5]]);
+  wires.tx2S2 = manual([tx2Lamp, "-V"], [tx2, "S2"], (a, b) => [[a[0], a[1] + 1], [b[0], a[1] + 1]]);
+  add("text", 127, 3, { label: ["WHAT TO CHECK", "L1-L2, across L1 and L2:", "in on P1's wire, back on P2's;", "ACROSS lit. Check quiet (400V)."].join("\n"), params: { width: 20 } });
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
@@ -796,6 +817,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   runK.device = contactor.id;
   tx.device = transformer.id;
   pumpM.device = pumpMotor.id;
+  tx2.device = dev({ name: "Transformer 400/24 V 50 VA", part: "TR-50", kind: "transformer", w: 70, h: 60, takes: { v: 400, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 50 }).id;
+  tx2Lamp.device = lamp24.id;
   socket.device = outlet.id;
   // Rated currents (E107): the incomer, the secondary breaker (over at rest, on purpose) and sheet 9's RCD.
   q1.device = dev({ name: "Isolator 2P 20 A", part: "ISO-20", kind: "isolator", w: 36, h: 85, ratedA: 20 }).id;
