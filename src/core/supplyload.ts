@@ -19,13 +19,36 @@
  * with no draw count as nothing, and are counted.
  */
 import type { Element, IoPoint, PlantItem, Project } from "./model";
-import type { Gives } from "./devices";
+import { ampsRating, type Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
+import { ratingDevice } from "./symbols";
 
 /** A power supply's efficiency when none is set. */
 export const DEFAULT_EFFICIENCY = 0.85;
+
+/**
+ * The load through a protective or switching device (v0.8 E107): live and max, as a supply's, and each
+ * pole's current. Read against its device's rated current, but a fused or switched fuse terminal's never.
+ */
+export interface DeviceLoad {
+  /** The part's element id. */
+  id: string;
+  name: string;
+  /** The voltage its amps are worked at: the supply it's on. Between lines on three phase. */
+  volts?: number;
+  /** On a three-phase supply carrying more than one of its lines: total and each line, as a supply (E101). */
+  three: boolean;
+  liveVa?: number;
+  worstVa: number;
+  /** Each pole's current, amps (NaN where no voltage is known): live and max. */
+  poles: { live?: number[]; worst: number[] };
+  /** Its device's rated current, amps; never on a fused or switched fuse terminal. */
+  ratedA?: number;
+  /** A fused or switched fuse terminal: its load shown, never read against a rating. */
+  fusedTerminal: boolean;
+}
 
 export interface SupplyLoad {
   /** The circuit's supply id: an element or a plant point's ref. */
@@ -77,7 +100,7 @@ function plantVa(project: Project, m: PlantItem): number | undefined {
  * Every supply's load. With `state`, the live figure too. `undrawn` counts
  * the loads a supply reaches that have no draw set.
  */
-export function supplyLoads(project: Project, c: Circuit, state?: SimState): { supplies: SupplyLoad[]; undrawn: number } {
+export function supplyLoads(project: Project, c: Circuit, state?: SimState): { supplies: SupplyLoad[]; devices: DeviceLoad[]; undrawn: number } {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const pointOf = (id: string): { item: PlantItem; pt: IoPoint } | undefined => {
     const m = POINT.exec(id);
@@ -211,7 +234,92 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       }
       phases.set(s.el, amps);
     }
-    return { totals, reached, phases };
+    // The load through each protective or switching device (v0.8 E107), worked out as a supply's is: a load
+    // counts through a pole where, with that pole taken out, its supply is on one side and the load on the
+    // other. So a load fed two ways (a ring, two devices in parallel) counts in full through each device that
+    // can feed it; live, only through a pole that's closed. Each pole carries the current of the line or
+    // return it's on: amps at the supply's voltage, a three-phase load's per line as above.
+    const devices = new Map<string, { va: number; amps: number[]; supply?: string; lines: Set<number> }>();
+    const base = c.links.filter((l) => mode === "worst" || l.closed(state!));
+    const byEl = new Map<string, { a: string; b: string; more: string[] }>();
+    for (const l of c.loads) if (!byEl.has(l.el)) byEl.set(l.el, { a: l.a, b: l.b, more: l.more ?? [] });
+    const supplyOf = new Map(supplies.map((x) => [x.el, x]));
+    // Each load's current on each of its supply's lines and on its return, amps (NaN where no voltage is known).
+    const ampsOf = new Map<string, { line: number[]; ret: number }>();
+    for (const [load, sup] of byLoad) {
+      const S = supplyOf.get(sup)!;
+      const v = voltsOf(sup);
+      const va = draw(load);
+      const at = linesOf.get(load)!;
+      const line = S.phases.map(() => 0);
+      let ret = 0;
+      if (!v) {
+        line.fill(Number.NaN);
+        ret = Number.NaN;
+      } else if (S.phases.length === 3) {
+        const n = at.lines.length;
+        const each = !n ? 0 : at.neutral ? va / n / (v / Math.sqrt(3)) : n === 2 ? va / v : n === 3 ? va / (Math.sqrt(3) * v) : 0;
+        for (const i of at.lines) line[i] = each;
+        ret = at.neutral && n === 1 ? each : 0;
+      } else {
+        const i = va / v;
+        for (const k of at.lines) line[k] = i;
+        ret = at.neutral ? i : 0;
+      }
+      ampsOf.set(load, { line, ret });
+    }
+    for (const [id, dev] of c.poles ?? []) {
+      let va = 0;
+      let supply: string | undefined;
+      const lines = new Set<number>();
+      const carried = new Set<string>();
+      const amps = dev.poles.map((pole) => {
+        if (mode === "live" && !pole.closed(state!)) return 0;
+        const cut = new UF();
+        for (const l of base) if (l !== pole) cut.union(l.a, l.b);
+        const [pa, pb] = [cut.find(pole.a), cut.find(pole.b)];
+        // The supply's node one side of the pole and the load's end the other (both in it where the pole is
+        // bypassed, so a load fed two ways counts through each way).
+        const across = (n1: string, n2: string) => {
+          const [s1, s2] = [cut.find(n1), cut.find(n2)];
+          return (s1 === pa && s2 === pb) || (s1 === pb && s2 === pa);
+        };
+        let a = 0;
+        for (const [load, sup] of byLoad) {
+          const S = supplyOf.get(sup)!;
+          const ends = byEl.get(load);
+          if (!ends) continue;
+          const all = [ends.a, ...ends.more, ends.b];
+          const cur = ampsOf.get(load)!;
+          let on = false;
+          S.phases.forEach((ph, i) => {
+            if (cur.line[i] === 0) return;
+            const mine = all.filter((x) => uf.find(x) === uf.find(ph));
+            if (mine.some((x) => across(ph, x))) {
+              if (!Number.isNaN(cur.line[i]!)) a += cur.line[i]!;
+              else a = Number.NaN;
+              on = true;
+              lines.add(i);
+            }
+          });
+          for (const r of S.ret) {
+            const mine = all.filter((x) => uf.find(x) === uf.find(r));
+            if (mine.some((x) => across(r, x)) && (cur.ret !== 0 || Number.isNaN(cur.ret))) {
+              a = Number.isNaN(cur.ret) ? Number.NaN : a + cur.ret;
+              on = true;
+            }
+          }
+          if (on && !carried.has(load)) {
+            carried.add(load);
+            va += draw(load);
+            supply ??= sup;
+          }
+        }
+        return a;
+      });
+      devices.set(id, { va, amps, ...(supply ? { supply } : {}), lines });
+    }
+    return { totals, reached, phases, devices };
   };
 
   const worst = solve("worst");
@@ -240,7 +348,57 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       ...(ph ? { phases: { worst: ph, ...(live ? { live: live.phases.get(s.el) ?? [0, 0, 0] } : {}) } } : {}),
     });
   }
-  return { supplies: out, undrawn };
+  // Each protective or switching device's load (v0.8 E107), in drawing order.
+  const devicesOut: DeviceLoad[] = [];
+  for (const [id, dev] of c.poles ?? []) {
+    const w = worst.devices.get(id)!;
+    const l = live?.devices.get(id);
+    const el = els.get(id);
+    const supply = w.supply ? c.supplies.find((x) => x.el === w.supply) : undefined;
+    const volts = w.supply ? voltsOf(w.supply) : undefined;
+    const ratedA = dev.kind === "rated" && el ? positive(ratingDevice(project, el)?.ratedA) : undefined;
+    const strip = el?.symbol === "terminal" ? String(el.params.strip ?? "X1") : "";
+    devicesOut.push({
+      id,
+      name: strip ? `${strip}:${c.names.get(id) ?? id}` : (c.names.get(id) ?? id),
+      ...(volts ? { volts } : {}),
+      three: (supply?.phases.length ?? 0) === 3 && w.lines.size > 1,
+      ...(l ? { liveVa: l.va } : {}),
+      worstVa: w.va,
+      poles: { worst: w.amps, ...(l ? { live: l.amps } : {}) },
+      ...(ratedA ? { ratedA } : {}),
+      fusedTerminal: dev.kind === "fusedTerminal",
+    });
+  }
+  return { supplies: out, devices: devicesOut, undrawn };
+}
+
+/** A device's highest pole current, amps (NaN where it isn't known). */
+export const highestPole = (amps: number[] | undefined): number => (amps?.some((a) => Number.isNaN(a)) ? Number.NaN : Math.max(0, ...(amps ?? [0])));
+
+/** Is a device over its rated current, live or at its max (v0.8 E107)? A warning, amber; a part with no rated current never is. */
+export function deviceOver(d: DeviceLoad): { live: boolean; max: boolean } {
+  if (!d.ratedA || d.fusedTerminal) return { live: false, max: false };
+  const live = highestPole(d.poles.live);
+  const max = highestPole(d.poles.worst);
+  return { live: !Number.isNaN(live) && live > d.ratedA + 1e-9, max: !Number.isNaN(max) && max > d.ratedA + 1e-9 };
+}
+
+/** A device's figures as the sheet prints them (v0.8 E107): *Live 0.30 A · max 0.43 A of 2 A*; three phase, the highest line under it. */
+export function deviceFigureLines(d: DeviceLoad, unit: LoadUnit): string[] {
+  const amps = (a: number) => (Number.isNaN(a) ? "-- A" : ampsText(a));
+  const vaOf = (va: number, a: number) => (unit === "VA" ? vaText(va) : amps(a));
+  const rated = d.ratedA ? ` of ${unit === "VA" ? (d.volts ? vaText(d.ratedA * (d.three ? d.volts / Math.sqrt(3) : d.volts)) : "-- VA") : ampsRating(d.ratedA)}` : "";
+  if (!d.three) return [`Live ${vaOf(d.liveVa ?? 0, highestPole(d.poles.live))} · max ${vaOf(d.worstVa, highestPole(d.poles.worst))}${rated}`];
+  const total = (va: number) => loadText(va, unit, d.volts, true);
+  return [`Live ${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: live ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
+}
+
+/** The panel's warning line for a device or supply over its rating (v0.8 E107): *F9-49 is over its rating: live 2.6 A of 2 A*. */
+export function overText(name: string, over: { live: boolean; max: boolean }, live: string, max: string, of: string): string | undefined {
+  if (over.live) return `${name} is over its rating: live ${live} of ${of}`;
+  if (over.max) return `${name} can go over its rating: max ${max} of ${of}`;
+  return undefined;
 }
 
 /** The unit load figures are shown in (v0.8 E103): the viewer's, Simulate's *Amps / VA*. */

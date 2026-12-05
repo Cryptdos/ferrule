@@ -3,6 +3,7 @@
  * switch operates it, coils pull in, lamps light and timers run.
  */
 import type { Expectation, Project } from "../core/model";
+import { supplyLoads, usesLoads, type DeviceLoad, type SupplyLoad } from "../core/supplyload";
 import {
   advance,
   compile,
@@ -31,15 +32,57 @@ export class Simulator {
   log: Action[] = $state([]);
   private timer: ReturnType<typeof setInterval> | null = null;
 
+  /**
+   * Every supply's and protective or switching device's load (v0.8 E107), worked out off the
+   * drawing's thread, kept until the simulation changes. Null until worked out, and in a project
+   * that says no draws or ratings at all.
+   */
+  loads: { supplies: SupplyLoad[]; devices: DeviceLoad[]; undrawn: number } | null = $state(null);
+  private project: Project;
+  private loader: Worker | null = null;
+  private loadId = 0;
+  private loaderReady = false;
+  private stopEffect: (() => void) | null = null;
+
   constructor(project: Project) {
+    this.project = project;
     this.circuit = compile(project);
     this.state = initialState(this.circuit);
     this.timer = setInterval(() => this.tick(0.1), 100);
+    // Loads follow the state: each change asks again, the newest answer wins.
+    if (usesLoads(project))
+      this.stopEffect = $effect.root(() => {
+        $effect(() => {
+          this.requestLoads(this.state);
+        });
+      });
+  }
+
+  private requestLoads(state: SimState): void {
+    const snap = $state.snapshot(state) as SimState;
+    if (typeof Worker === "undefined") {
+      this.loads = supplyLoads(this.project, this.circuit, snap);
+      return;
+    }
+    if (!this.loader) {
+      this.loader = new Worker(new URL("./loadworker.ts", import.meta.url), { type: "module" });
+      this.loader.onmessage = (e: MessageEvent<{ id: number; loads?: Simulator["loads"]; error?: string }>) => {
+        if (e.data.id !== this.loadId) return;
+        // A worker that fails gives way to working them out here.
+        this.loads = e.data.loads ?? supplyLoads(this.project, this.circuit, $state.snapshot(this.state) as SimState);
+      };
+    }
+    this.loader.postMessage({ id: ++this.loadId, state: snap, ...(this.loaderReady ? {} : { project: this.project }) });
+    this.loaderReady = true;
   }
 
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.stopEffect?.();
+    this.stopEffect = null;
+    this.loader?.terminate();
+    this.loader = null;
   }
 
   private tick(dt: number) {

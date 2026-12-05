@@ -1363,7 +1363,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 gains a motor with a device on its three-phase supply behind a contactor: it runs, draws on each phase, and its figures add to the supply's.
 
-- [ ] **E107. Each protective or switching device shows the load through it, against its rating.** *Missing. SM-22 (a new statement), PT-4, PT-5, DE-89, CK-18. Found testing build 0.8.58, ruled 5 Dec 2026.*
+- [x] **E107. Each protective or switching device shows the load through it, against its rating.** *Built: PR 260.* *Missing. SM-22 (a new statement), PT-4, PT-5, DE-89, CK-18. Found testing build 0.8.58, ruled 5 Dec 2026.*
 
   **What's wanted.** *Your ruling:* at each protective device, being able to see its load is important; and a main isolator (a 250 A one, say) isn't to go over its rating, which is the only limit that matters at an Incoming supply (it takes no rating of its own, SM-21). Simulate shows a load for each supply only.
 

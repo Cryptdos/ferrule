@@ -1,7 +1,8 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { plantLabel, voltageBand, type Element, type Project } from "./model";
-import { coilType, isBar, requireSymbol, type GeometryText } from "./symbols";
+import { coilType, isBar, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
+import { deviceRatingText } from "./devices";
 import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
@@ -48,6 +49,8 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     const coil = masterOf(project, el)!.el;
     t.timed = typeof coil.params.mode === "string" ? coil.params.mode : "on";
   }
+  // A protective or switching part prints its device's rating where it has a rated current (v0.8 E107).
+  if (ratedByDevice(project, el)) t.rating = deviceRatingText(ratingDevice(project, el));
   // A contact's marks go by its coil's type (v0.8 E75).
   if (el.symbol === "contact" && m?.el.symbol === "coil") t.coil = coilType(m.el);
   // A module view's title row: A3-23 · DI-8 · part of A2-5, AHU-1 outstation (controller.md §5).

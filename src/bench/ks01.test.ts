@@ -16,7 +16,7 @@ import { localGeometry, textBounds, viewLayout } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
-import { supplyFigureLines, supplyLoads } from "../core/supplyload";
+import { deviceFigureLines, deviceOver, supplyFigureLines, supplyLoads } from "../core/supplyload";
 import { contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
 import { isFieldWire, legLabels, wireTexts } from "../core/wires";
@@ -200,6 +200,36 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     expect(t.liveVa).toBeCloseTo(38, 6);
     expect(supplyFigureLines(t, "A")).toEqual(["Live 1.58 A · max 1.96 A of 4.17 A"]);
     expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230, 6);
+  });
+});
+
+describe("KS-01: the load at each protective or switching device (E107)", () => {
+  const c = sim.compile(p);
+  const s = sim.initialState(c);
+  const { devices } = supplyLoads(p, c, s);
+  const by = (el: Element) => devices.find((x) => x.id === el.id)!;
+  test("the secondary breaker is over its 1.5 A rating at rest: a warning, its figure amber; its rating printed from its device", () => {
+    const f = by(parts.secondary!);
+    expect(deviceFigureLines(f, "A")).toEqual(["Live 1.58 A · max 1.96 A of 1.5 A"]);
+    expect(deviceOver(f)).toEqual({ live: true, max: true });
+    expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
+  });
+  test("the incomer carries the transformer and the service socket; the fused terminal shows its load and is never read against a rating", () => {
+    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("Live 1.17 A · max 1.20 A of 20 A");
+    const xf = by(parts.fusedTerminal!);
+    expect(xf.fusedTerminal).toBe(true);
+    expect(xf.ratedA).toBeUndefined();
+    expect(deviceFigureLines(xf, "VA")).toEqual(["Live 5 VA · max 5 VA"]);
+  });
+  test("sheet 9's RCD carries the service socket's 230 VA; the pump's contactor its three lines, read against its coil's device", () => {
+    expect(deviceFigureLines(by(parts.rcd!), "A")).toEqual(["Live 1.00 A · max 1.00 A of 6 A"]);
+    const km = by(parts.pumpContactor!);
+    expect(km.three).toBe(true);
+    expect(km.ratedA).toBe(9);
+    expect(deviceOver(km)).toEqual({ live: false, max: false });
+  });
+  test("Check says nothing of loads or ratings", () => {
+    expect(checkProject(p).some((f) => /over its rating|max .* is over/.test(f.message))).toBe(false);
   });
 });
 

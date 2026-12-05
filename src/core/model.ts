@@ -43,8 +43,9 @@ export const FORMAT = "ferrule";
  * 35: v0.8.x4 step 1a (E92), a leg says whether its colour was set by hand (colourSet); one that doesn't is *Auto*.
  * 36: v0.8.x4 step 2b (E94), a module view holds its first channel and a count (first, count), its terminals worked out from them.
  * 37: v0.8.x5 step 2a (E102), a supply's system can be AC control (+V and 0V, checked as AC).
+ * 38: v0.8.x5 step 4 (E107), a device's rated current and what prints with it (ratedA, prints).
  */
-export const FORMAT_VERSION = 37;
+export const FORMAT_VERSION = 38;
 
 export type ParamValue = string | number | boolean;
 

@@ -107,6 +107,9 @@ export interface DeviceEntry {
   efficiency?: number;
   /** A relay's or contactor's poles (v0.5 A70): Check warns when its contacts use more. */
   poles?: number;
+  /** A protective or switching device's rated current, A, and what prints with it (v0.8 E107). */
+  ratedA?: number;
+  prints?: string;
   /** A distribution block's ways (v0.5 A23): Check warns when a block needs more. */
   ways?: number;
   /** What a host can do on a network (v0.7 E22). */
@@ -160,6 +163,13 @@ export interface ProjectDevice {
   ratingVa?: number;
   efficiency?: number;
   poles?: number;
+  /**
+   * A protective or switching device's rated current, amps (v0.8 E107): what Simulate's load through it
+   * is read against, and printed on the part with `prints` after it (*10 A type B*).
+   */
+  ratedA?: number;
+  /** What else prints with its rated current (v0.8 E107): a curve, a breaking capacity (*type B*, *6 kA*). */
+  prints?: string;
   /** A distribution block's ways (v0.5 A23). */
   ways?: number;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
@@ -183,7 +193,7 @@ export function parseComms(v: unknown): DeviceComms | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ways" | "comms"> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms"> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -194,6 +204,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.ratingVa) ? { ratingVa: o.ratingVa as number } : {}),
     ...(pos(o.efficiency) && (o.efficiency as number) <= 1 ? { efficiency: o.efficiency as number } : {}),
     ...(pos(o.poles) ? { poles: Math.min(24, Math.floor(o.poles as number)) } : {}),
+    ...(pos(o.ratedA) ? { ratedA: o.ratedA as number } : {}),
+    ...(typeof o.prints === "string" && o.prints.trim() ? { prints: o.prints.trim() } : {}),
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
   };
@@ -278,7 +290,7 @@ export function deviceLabel(d: Pick<ProjectDevice, "name" | "maker" | "part" | "
  * and draws, a supply what it gives with its rating and efficiency, a relay
  * its poles, a block its ways. A device for anything says all of it.
  */
-export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean } {
+export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean } {
   const any = !kind;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
@@ -288,8 +300,19 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
     gives: any || ["transformer", "module", "plant"].includes(kind),
     poles: any || ["relay", "contactor", "timer"].includes(kind),
     ways: any || kind === "block",
+    // A protective or switching device's rated current and what prints with it (v0.8 E107): not a terminal strip's.
+    rated: any || ["mcb", "isolator", "fuse", "contactor"].includes(kind),
   };
 }
 
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
 export const formatTakes = (t: Takes) => `${t.v} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;
+
+/** "10 A", "6.3 A": a rated current as printed. */
+export const ampsRating = (a: number): string => `${Math.round(a * 100) / 100} A`;
+
+/** What a device with a rated current prints on its part (v0.8 E107): *10 A type B*; undefined without one. */
+export function deviceRatingText(d: Pick<ProjectDevice, "ratedA" | "prints"> | undefined): string | undefined {
+  if (!d || !(typeof d.ratedA === "number" && d.ratedA > 0)) return undefined;
+  return [ampsRating(d.ratedA), d.prints?.trim()].filter(Boolean).join(" ");
+}

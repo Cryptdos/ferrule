@@ -116,6 +116,12 @@ export interface Circuit {
   points: Map<string, { form: string; plant: string; name: string }>;
   /** A plant view's pins joined inside it, a *Through* point's In and Out (v0.7 E26): each pin's group, by `view\u0000pin`. */
   viewGroups: Map<string, string>;
+  /**
+   * Each protective or switching part's poles (v0.8 E107): an isolator's, breaker's, RCD's, motor
+   * protection breaker's or contactor's main poles, a fuse's, a fused or switched fuse terminal's,
+   * each its two nodes and its link, for the load through it. Its kind says whether its rating is read.
+   */
+  poles?: Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>;
   /** Whether each thing a condition can name is on, by ref. */
   states: Map<string, (s: SimState) => boolean>;
   /** Coils and timer coils, which can be flagged by hand (v0.8 E22). */
@@ -211,6 +217,13 @@ export function compile(project: Project): Circuit {
   const timers = new Map<string, { delay: number; mode: TimerMode }>();
   const names = new Map<string, string>();
   const viewGroups = new Map<string, string>();
+  const poles = new Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>();
+  /** A protective or switching part's pole (v0.8 E107): the link just made. */
+  const pole = (el: Element, kind: "rated" | "fusedTerminal") => {
+    const at = poles.get(el.id) ?? { kind, poles: [] };
+    at.poles.push(links[links.length - 1]!);
+    poles.set(el.id, at);
+  };
   const supplies: Supply[] = [];
   const followers: Follower[] = [];
   const ops = new Map<string, (s: SimState) => boolean>();
@@ -346,7 +359,10 @@ export function compile(project: Project): Circuit {
           const coilDriven = el.params.function === "contactor" && !!master;
           // Isolators and breakers start closed (on); toggling opens them.
           const closed = coilDriven ? operated : (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
-          for (let i = 0; i < poles; i++) link(el, String(2 * i + 1), String(2 * i + 2), closed);
+          for (let i = 0; i < poles; i++) {
+            link(el, String(2 * i + 1), String(2 * i + 2), closed);
+            pole(el, "rated");
+          }
           ops.set(el.id, closed);
           for (const a of isolatorAux(el)) link(el, a.a, a.b, a.nc ? (s) => !closed(s) : closed);
           if (!coilDriven) inputs.push({ el: el.id, kind: "toggle", label: el.label || "Isolator / breaker", initial: 1 });
@@ -358,6 +374,8 @@ export function compile(project: Project): Circuit {
           if (!isOpenableTerminal(el)) break;
           const closed = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
           link(el, "1", "2", closed);
+          // A fused or switched fuse terminal shows the load through it, never read against a rating (v0.8 E107).
+          if (el.params.function === "fuse" || el.params.function === "fuse-disconnect") pole(el, "fusedTerminal");
           ops.set(el.id, (s) => !closed(s));
           inputs.push({ el: el.id, kind: "toggle", label: el.label || "Terminal (click to open)", initial: 1 });
           break;
@@ -366,7 +384,10 @@ export function compile(project: Project): Circuit {
           // Click to blow it, again to replace it (note 49). Drawn broken while blown.
           const poles = typeof el.params.poles === "number" ? el.params.poles : 1;
           const intact = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
-          for (let i = 0; i < poles; i++) link(el, String(2 * i + 1), String(2 * i + 2), intact);
+          for (let i = 0; i < poles; i++) {
+            link(el, String(2 * i + 1), String(2 * i + 2), intact);
+            pole(el, "rated");
+          }
           ops.set(el.id, (s) => !intact(s));
           inputs.push({ el: el.id, kind: "toggle", label: el.label || "Fuse (click to blow)", initial: 1 });
           break;
@@ -513,7 +534,7 @@ export function compile(project: Project): Circuit {
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
   const flaggable = new Set(loads.filter((l) => l.kind === "coil" || l.kind === "timer").map((l) => l.el));
   const openable = new Set(project.pages.flatMap((pg) => pg.elements.filter(isOpenableTerminal).map((e) => e.id)));
-  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable };
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable, poles };
 }
 
 /** A device's own pin, whichever views show it. */
