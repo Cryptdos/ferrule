@@ -49,7 +49,10 @@ import {
   setWireColour,
   setWireKind,
   setWireLabelAt,
+  setExpectation,
+  updatePoint,
 } from "../core/ops";
+import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
 import { terminalPoint } from "../core/symbols";
@@ -527,6 +530,50 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const every = cornerMeter("Energy meter, every side", 108, 38, { CT: "right", PULSE: "left", SUPPLY: "bottom" });
   plant.everySideMeter = every.it;
   parts.everySideMeter = every.v;
+  // A 24 V actuator (E126): 24 V in on 2 and 1, a 0–10 V control in on 3 from the UIO's IO7 (an analogue output),
+  // and a 0–10 V feedback out on 5 to its IO8 (an analogue input), which follows the control after 10 seconds, its
+  // travel; switched off, it drops at once. 1 is its plant common, the return of both signals. An expectation: IO8
+  // should be on when IO7 is, judged once the 10 seconds are up.
+  const act = addPlant(p, "", "Damper actuator", ["1", "2", "3", "5"], {
+    prefix: "M",
+    pins: { "1": { group: "SUPPLY", common: true }, "2": { group: "SUPPLY" }, "3": { group: "SIGNALS" }, "5": { group: "SIGNALS" } },
+    points: [
+      { name: "Power", form: "supply-in", pins: ["2", "1"], roles: { "2": "+v", "1": "0v" } },
+      { name: "Control", form: "analogue-in", pins: ["3"], roles: { "3": "signal" } },
+      { name: "Feedback", form: "analogue-out", pins: ["5"], roles: { "5": "signal" } },
+    ],
+  });
+  plant.actuator = act;
+  updatePoint(p, act.id, "Feedback", { follows: [{ ref: pointRef(act.id, "Control"), on: true }], delay: 10, delayFor: "on" });
+  updatePoint(p, uio.id, "IO7", { form: "analogue-out", roles: { "10": "signal", "11": "return" } });
+  updatePoint(p, uio.id, "IO8", { form: "analogue-in", roles: { "12": "signal", "11": "return" } });
+  allocate(p, act.id, "Control", { module: uio.id, point: "IO7" });
+  allocate(p, act.id, "Feedback", { module: uio.id, point: "IO8" });
+  // Its supply on the left, its signals on the right under IO7 and IO8, short 24V and 0V rails above it.
+  const actV = placePlantView(p, page.id, act.id, [66, 45]);
+  parts.actuator = actV;
+  const a24 = rail(V24!.id, 58, 37, 12);
+  const a0 = rail(V0!.id, 58, 39, 28);
+  wires.act24 = w([a24, "11"], [actV, "2"]);
+  wires.act0 = w([a0, "8"], [actV, "1"]);
+  wires.actCommon = w([parts.uioB, "11"], [a0, "20"]);
+  wires.actControl = w([parts.uioB, "10"], [actV, "3"]);
+  wires.actFeedback = w([actV, "5"], [parts.uioB, "12"]);
+  // Their numbers slid along to the actuator's end, clear of the point names under IO7 and IO8.
+  setWireLabelAt(p, page.id, wires.actControl.id, 0.85);
+  setWireLabelAt(p, page.id, wires.actFeedback.id, 0.15);
+  setExpectation(p, { kind: "should", point: pointRef(uio.id, "IO8"), when: [{ ref: pointRef(uio.id, "IO7"), on: true }], note: "after the actuator's 10 s travel" });
+  add("text", 34, 64, {
+    label: [
+      "WHAT TO CHECK",
+      "The actuator (E126): IO7 on, its Feedback reads off;",
+      "ten seconds on, it's on and IO8 sees it. IO7 off: it",
+      "drops at once. An analogue point is on or off: 0 V,",
+      "then 10 V, nothing between. The expectation, IO8 on",
+      "when IO7 is, reads Broken while it travels: a finding.",
+    ].join("\n"),
+    params: { width: 40 },
+  });
   note(96, 66, [
     "The UIO as runs: IO1–IO3 left, IO4–IO8 right. C (5),",
     "IO3's and IO4's, is drawn once, on the left with IO3;",

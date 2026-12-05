@@ -86,8 +86,13 @@ describe("E118: -- A stays, and says why", () => {
     const L2 = supplyLoads(k.project, c2, sim.initialState(c2));
     expect(L2.supplies.find((x) => x.id === k.parts.inc!.id)!.why).toBe(NO_VOLTS_SUPPLY);
   });
-  test("where amps are known, no why: on KS-01, only sheet 7's transformer, which has no device, says it", () => {
-    expect(L.supplies.filter((x) => x.why).map((x) => [x.name, x.why])).toEqual([["T7-13", NO_VOLTS_GIVES]]);
-    expect(L.loads.every((l) => !l.why)).toBe(true);
+  test("where amps are known, no why: on KS-01, sheet 7's transformer, which has no device, and sheet 5's analogue outputs (E126) say it", () => {
+    expect(L.supplies.filter((x) => x.why).map((x) => [x.name, x.why])).toEqual([
+      ["T7-13", NO_VOLTS_GIVES],
+      ["A5-6:IO7 (5-31)", NO_VOLTS_GIVES],
+      ["Damper actuator Feedback (M5-34)", NO_VOLTS_GIVES],
+    ]);
+    // What those analogue outputs feed (the actuator's Control, IO8) says it too; every other load's amps are known.
+    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)"]);
   });
 });
