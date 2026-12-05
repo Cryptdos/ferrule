@@ -17,6 +17,7 @@ import {
   judge,
   timerRemaining,
   press,
+  push,
   toggle,
   type Action,
   type Circuit,
@@ -135,6 +136,23 @@ export class Simulator {
   /** Can this be flagged by hand (a coil or timer, v0.8 E22)? */
   isFlaggable(id: string): boolean {
     return this.circuit.flaggable.has(id);
+  }
+
+  /** A contactor with a coil, pushed in at its poles (v0.8 E119): its coil, or undefined. */
+  pushCoil(id: string): string | undefined {
+    return this.circuit.pushable?.get(id);
+  }
+
+  /**
+   * A contactor pushed in by hand at its poles (v0.8 E119), or let out: its coil's flag, given from its poles.
+   * Logged as the flag it is, so a replay does the same.
+   */
+  push(id: string, down: boolean): void {
+    const coil = this.pushCoil(id);
+    if (!coil) return;
+    const was = !!this.state.flags[coil];
+    this.state = push(this.circuit, this.state, id, down);
+    if (!!this.state.flags[coil] !== was) this.log = [...this.log, { do: "flag", el: coil }];
   }
 
   /** How a coil or timer is flagged: "run", "now", or undefined. */

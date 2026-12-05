@@ -304,11 +304,48 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
       out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...s.gives, v: Math.round(s.gives.v) })}`, ids });
     }
   }
+  out.push(...lineChecks(c, at));
   out.push(...sourceChecks(project, c, r, at));
   out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
   if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  return out;
+}
+
+/**
+ * A three-line load on three different lines (v0.8 E124): a three-phase motor's U, V and W, a plant's Power input
+ * with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
+ * warning a load, saying what's wrong: *M1: V and W are both on L2*, *M1: W isn't on a line* (on a neutral, on
+ * another supply, or on nothing that's fed). A load none of whose terminals is on any supply's conductor is
+ * unwired, and left to the findings that say so. Which way round they are isn't checked: a reversing starter swaps
+ * two on purpose. Wiring, not loads: nothing here reads a draw or a rating.
+ */
+function lineChecks(c: Circuit, at: (node: string) => On[]): SupplyFinding[] {
+  const out: SupplyFinding[] = [];
+  const and = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  for (const l of c.loads) {
+    if (!l.lines || l.lines.length !== 3) continue;
+    const names = l.lineNames ?? ["1", "2", "3"];
+    const ons = l.lines.map((n) => at(n));
+    if (ons.every((o) => !o.length)) continue;
+    // Each terminal's line: a three-phase supply's L1, L2 or L3.
+    const line = ons.map((o) => o.find((x) => (x.dist.role === "l1" || x.dist.role === "l2" || x.dist.role === "l3")));
+    const said: string[] = [];
+    const byLine = new Map<string, { name: string; terms: string[] }>();
+    line.forEach((x, i) => {
+      if (!x) return;
+      const g = byLine.get(x.dist.id) ?? { name: x.dist.name, terms: [] };
+      g.terms.push(names[i]!);
+      byLine.set(x.dist.id, g);
+    });
+    for (const g of byLine.values()) if (g.terms.length > 1) said.push(`${and(g.terms)} are ${g.terms.length === 2 ? "both" : "all"} on ${g.name}`);
+    const off = names.filter((_, i) => !line[i]);
+    if (off.length) said.push(`${and(off)} ${off.length === 1 ? "isn't" : "aren't"} on a line`);
+    if (!said.length) continue;
+    const who = c.names.get(l.el) ?? l.el;
+    out.push({ level: "warning", message: `${who}: ${said.join("; ")}`, ids: /^plant:/.test(l.el) ? [] : [l.el] });
+  }
   return out;
 }
 
