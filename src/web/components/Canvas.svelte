@@ -43,7 +43,8 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
   import {
@@ -1547,10 +1548,33 @@
       return;
     }
     if (editor.tool !== "select") return;
-    const hit = hitElement(toUnits(e));
+    const pt = toUnits(e);
+    // A plant view's words beside a section's break (v0.8 E120) follow them, as a link end is followed. They sit
+    // outside the view's box, so they're looked for on every plant view first.
+    for (const el of page.elements) {
+      const words = breakWordsAt(el, pt);
+      if (words) {
+        editor.goTo(words);
+        return;
+      }
+    }
+    const hit = hitElement(pt);
     if (!hit) return;
     const target = linkedTarget(editor.project, hit);
     if (target) editor.goTo(target);
+  }
+  /** The other section's view, where `pt` is on a plant view's words saying where it is (v0.8 E120). */
+  function breakWordsAt(el: Element, pt: [number, number]): string | null {
+    if (el.symbol !== "plant-view") return null;
+    const away = otherSection(editor.project, el);
+    if (!away?.at) return null;
+    const g = geoms.get(el.id);
+    const on = g?.prims.some((x) => {
+      if (x.t !== "text" || !x.breakWords) return false;
+      const b = textBounds(x);
+      return !!b && pt[0] >= el.pos[0] + b.x - 0.3 && pt[0] <= el.pos[0] + b.x + b.w + 0.3 && pt[1] >= el.pos[1] + b.y - 0.3 && pt[1] <= el.pos[1] + b.y + b.h + 0.3;
+    });
+    return on ? away.at.el.id : null;
   }
 
   // Centre whatever we've jumped to (a part, a wire or a GA item), at the

@@ -65,6 +65,8 @@ export type Prim =
       endName?: "left" | "right";
       /** A part's rating, a block of its own, dragged apart from its label (v0.8 E40). */
       rating?: boolean;
+      /** A plant view's words beside a section's break (v0.8 E120): double-clicked, they go to the other view. */
+      breakWords?: boolean;
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -3183,6 +3185,8 @@ export interface GeometryText {
   own?: string;
   /** A plant or module view: the places of the plant's other views (v0.6 E28). */
   views?: string[];
+  /** A plant view showing one of its sections (v0.8 E120): the other, and where it's drawn (sheet-column), if it is. */
+  section?: { other: "power" | "controls"; at?: string };
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
@@ -4010,11 +4014,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // (v0.8 E88): on a free edge, of two or more the one where the row of the view's own terminals starts.
   // A module's split edge is at the ends of its run, where those ends fall on a free edge.
   const pbo = !module && bool(el, "pbo", false);
+  // A plant view showing one of its sections (v0.8 E120) has a break as *power by others* has, and says where the
+  // other section is beside it: *CONTROLS ON 5-3*, or *CONTROLS NOT DRAWN* while it has no view.
+  const section = !module && !pbo ? t?.section : undefined;
+  const away = section ? [section.other === "power" ? "POWER" : "CONTROLS", section.at ? `ON ${section.at}` : "NOT DRAWN"] : null;
   const rowAcross = lay.view === "top" || lay.view === "bottom";
   const used = new Set(lay.terms.map((tm) => tm.side));
   const free = (sd: ViewSide) => !used.has(sd);
   const [rowStart, rowEnd]: [ViewSide, ViewSide] = rowAcross ? ["left", "right"] : ["top", "bottom"];
-  const pboEdge = pbo ? ([rowStart, rowEnd, OPPOSITE_SIDE[lay.view], lay.view] as ViewSide[]).find(free) ?? null : null;
+  const pboEdge = pbo || away ? ([rowStart, rowEnd, OPPOSITE_SIDE[lay.view], lay.view] as ViewSide[]).find(free) ?? null : null;
   const broken = new Set<ViewSide>();
   if (pboEdge) broken.add(pboEdge);
   if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
@@ -4024,18 +4032,23 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   prims.push(broken.has("left") ? line(...zig(left)) : line([left, top], [left, bottom]));
   prims.push(broken.has("right") ? line(...zig(right)) : line([right, top], [right, bottom]));
   let pboBelow = 0;
-  if (pbo) {
+  // The words beside a break, *power by others*'s or a section's (E120), placed the one way.
+  const words = pbo ? ["POWER BY", "OTHERS"] : away;
+  if (words) {
     const mid = (top + bottom) / 2;
-    if (pboEdge === "left") prims.push(text(left - 0.9, mid - 0.2, "POWER BY", DETAIL, "end", "note"), text(left - 0.9, mid + 1.2, "OTHERS", DETAIL, "end", "note"));
-    else if (pboEdge === "right") prims.push(text(right + 0.9, mid - 0.2, "POWER BY", DETAIL, "start", "note"), text(right + 0.9, mid + 1.2, "OTHERS", DETAIL, "start", "note"));
-    else if (pboEdge === "top") prims.push(text((left + right) / 2, top - 0.9, "POWER BY OTHERS", DETAIL, "middle", "note"));
+    const [w1, w2] = words as [string, string];
+    // E120's words follow the other view: double-clicked, they go to it (`breakWords`).
+    const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : pr);
+    if (pboEdge === "left") prims.push(mark(text(left - 0.9, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(left - 0.9, mid + 1.2, w2, DETAIL, "end", "note")));
+    else if (pboEdge === "right") prims.push(mark(text(right + 0.9, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(right + 0.9, mid + 1.2, w2, DETAIL, "start", "note")));
+    else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, top - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
     else if (pboEdge === "bottom") {
-      prims.push(text((left + right) / 2, bottom + 0.9 + DETAIL * CAP_HEIGHT, "POWER BY OTHERS", DETAIL, "middle", "note"));
+      prims.push(mark(text((left + right) / 2, bottom + 0.9 + DETAIL * CAP_HEIGHT, `${w1} ${w2}`, DETAIL, "middle", "note")));
       pboBelow = 0.9 + DETAIL * LINE;
     }
     // No free edge: the words on their own by the top left corner, a block dragged by itself as a rating is
     // (ratingAt; *Label back to its place* puts it back).
-    else prims.push({ ...text(left - 0.9, top - 1.6, "POWER BY", DETAIL, "end", "note"), rating: true } as Prim, { ...text(left - 0.9, top - 0.2, "OTHERS", DETAIL, "end", "note"), rating: true } as Prim);
+    else prims.push(mark({ ...text(left - 0.9, top - 1.6, w1, DETAIL, "end", "note"), rating: true } as Prim), mark({ ...text(left - 0.9, top - 0.2, w2, DETAIL, "end", "note"), rating: true } as Prim));
   }
   // Each terminal (v0.7 E4): with an id, its number in a square box at the edge, written across
   // at 1.8 mm, and its id in a box behind it at 2.5 mm, across where every id is short, else up

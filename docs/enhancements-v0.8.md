@@ -1552,7 +1552,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1's motor contactor: its poles held, the motor runs with the coil dead; let go, it stops; Shift+click, it stays. With the coil energised, a press does nothing.
 
-- [ ] **E120. A plant's Power and its Controls each say where the other is, with a *Go to*.** *Missing. DR-65, DR-101. Left out of E112; found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E120. A plant's Power and its Controls each say where the other is, with a *Go to*.** *Built: PR 273.* *Missing. DR-65, DR-101. Left out of E112; found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wrong.** E112 lets a plant's Power be drawn on one view and its Controls on another. Neither view says the other exists: no break, no sheet to look on, and no *Go to* in Properties (the one E51 gave went when plant became drawn once, E88, and E112 didn't bring it back).
 

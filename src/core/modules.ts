@@ -673,6 +673,22 @@ export function freeSections(project: Project, item: PlantItem): PlantSection[] 
   return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s));
 }
 
+/**
+ * A plant view that shows one of its plant's two sections (v0.8 E120): which the other is, and the view it's on, if
+ * any. The view says so beside a break (*CONTROLS ON 5-3*, or *CONTROLS NOT DRAWN*), and Properties has a line for
+ * it with *Go to*. Null for a view showing both, a module's, or a plant with no Power section.
+ */
+export function otherSection(project: Project, el: Element): { other: PlantSection; at?: ViewAt } | null {
+  if (el.symbol !== "plant-view" || el.params.pmod) return null;
+  const item = project.plant.find((x) => x.id === el.params.plant);
+  if (!item || item.module || !powerTerminals(item)) return null;
+  const mine = viewSections(project, item).get(el.id) ?? [];
+  if (mine.length !== 1) return null;
+  const other: PlantSection = mine[0] === "power" ? "controls" : "power";
+  const at = sectionsDrawn(project, item, el.id).get(other);
+  return at ? { other, at } : { other };
+}
+
 /** Why another view of plant isn't placed (v0.8 E88, E112): where it's drawn. */
 export function plantDrawnOnce(project: Project, item: PlantItem): string {
   const drawn = sectionsDrawn(project, item);

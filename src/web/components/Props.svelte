@@ -43,7 +43,7 @@
     supplyTree,
     setPlantViewShows,
   } from "../../core/ops";
-  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, powerTerminals, sectionsDrawn } from "../../core/modules";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
@@ -676,6 +676,18 @@
             {/if}
           </select>
         </label>
+        <!-- The other section's view, one line with one Go to, as a module view's (v0.8 E120). -->
+        {@const away = otherSection(editor.project, one)}
+        {#if away}
+          <div class="elsewhere">
+            {#if away.at}
+              <span>{away.other === "power" ? "Power" : "Controls"}: on {away.at.address}</span>
+              <button class="link-btn" title="Go to that view" onclick={() => editor.goTo(away.at!.el.id)}>Go to</button>
+            {:else}
+              <span>{away.other === "power" ? "Power" : "Controls"}: not drawn yet</span>
+            {/if}
+          </div>
+        {/if}
         <p class="hint">{hasPower ? "Plant is drawn once, a section at a time: its Power (the power points ticked in Design) and its Controls, together or on views of their own." : "Plant is drawn once, with all its terminals. In Design, Power: From the panel, with its power points ticked, makes its Power a section of its own."} Its terminals are under Terminals… in Design.</p>
         {#if item.points?.length}
           <div class="sub">Points</div>
