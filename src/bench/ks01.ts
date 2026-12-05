@@ -209,18 +209,18 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([fusedLamp, "-V"], [u0, "14"]);
   // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds a lamp and V, and W is
   // wired to the lamp's +V too. Its terminals are apart, so no current is drawn through it as if it were wire.
-  const m24 = rail(V24!.id, 62, 12, 34);
-  const m0 = rail(V0!.id, 62, 32, 34);
-  const motor = add("motor", 70, 24, { label: "TIED" });
-  const tie = add("junction", 76, 15);
-  const tiedLamp = add("lamp", 88, 26, { label: "TIED LAMP" });
+  const m24 = rail(V24!.id, 56, 12, 24);
+  const m0 = rail(V0!.id, 56, 32, 24);
+  const motor = add("motor", 62, 24, { label: "TIED" });
+  const tie = add("junction", 68, 15);
+  const tiedLamp = add("lamp", 76, 26, { label: "TIED LAMP" });
   parts.tiedMotor = motor;
   parts.tiedLamp = tiedLamp;
-  wires.tiedFeed = w([m24, "14"], [tie, "j"]);
+  wires.tiedFeed = w([m24, "12"], [tie, "j"]);
   wires.tiedV = w([tie, "j"], [motor, "V"]);
   wires.tiedLampFeed = w([tie, "j"], [tiedLamp, "+V"]);
   wires.tiedW = w([motor, "W"], [tiedLamp, "+V"]);
-  w([tiedLamp, "-V"], [m0, "26"]);
+  w([tiedLamp, "-V"], [m0, "20"]);
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
