@@ -172,6 +172,13 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
   - **Pills:** *Site* for an Incoming supply, *No rating* for a device without one, *Load* or *No draw* for a load, *Over* when over a rating.
 - KS-01 needs no new case: its sheets have each tab's rows. Its expectations are none, so the Expectations tab reads *No expectations yet.*
 
+**Step 6b (PR 264): E113, pins, *Figures*, and each figure under its part.**
+- *Pins:* ☆ on any row (Power's too) pins it to *★ Pinned*, kept in the file as `simPins` (`FORMAT_VERSION` 40), in the order pinned. `editor.togglePin` saves without an undo step, and undo and redo leave the pins as they are. *Pinned* ignores *This sheet* (what's pinned is wanted wherever it is); the search finds among it; it keeps pin order, so it has no sort.
+- *Figures:* in the clock bar beside *Amps / VA*; the editor's (`simFigures`), kept while the project is open. Loads' own figures are new: a load with a draw prints *Live 0.21 A* over *max 0.21 A*, centred under it.
+- **Judgement call, on where figures go (T1-16's, seen in step 3):** each block goes under its part as the entry says, unless that runs into another part (its texts and rating counted) or another figure; then right of the part, below its own rating, as it is, broken at its *·*, or broken again before *of*; then above; with nowhere free, where it runs into the fewest things (`placeFigures`). Widths are estimated from the characters (0.62 of the text height a character). On KS-01 T1-16's figure now stands right of it in three short lines, clear of F1-16 under it and of M1-26 beside it; every other figure on sheet 1 stays under its part, the lamps' each on two lines.
+- *Looked at in the browser on KS-01* (a scratch copy with a *never* broken at rest, for the red): the fault in red and SECONDARY's warning in amber above the tabs; Q1-5 pinned from Operate, LAMP 1 from Watch, SECONDARY from Power, all three there after the project was closed and opened again; *Figures* through its five settings.
+- README: Simulate's picture retaken (CP-01 in two tiles, the override switched on from Operate).
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

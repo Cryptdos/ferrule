@@ -9,7 +9,7 @@
   import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { deviceFigureLines, deviceOver, highestPole, loadText, overRating, overText, supplyFigureLines, ampsText, vaText, type LoadFigure } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
   import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
   import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
@@ -131,12 +131,23 @@
     return undefined;
   }
   const TABS = [
+    ["pinned", "★ Pinned"],
     ["operate", "Operate"],
     ["watch", "Watch"],
     ["power", "Power"],
     ["expect", "Expectations"],
   ] as const;
-  const count = (tab: string) => (tab === "power" ? powerShown.filter((r) => !r.off).length : rows.filter((r) => inTab(r, tab)).length);
+  // --- Pins (v0.8 E113): kept in the file, in the order pinned; a pin saves and isn't an undo step ------
+  const pins = $derived(editor.project.simPins ?? []);
+  const pinned = (key: string) => pins.includes(key);
+  /** What's pinned, whichever tab it's from and whatever sheet it's on, found by the search. */
+  const pinnedRows = $derived.by(() => {
+    const byKey = new Map<string, { row?: PanelRow; power?: PowerRow }>();
+    for (const r of rows) byKey.set(r.key, { row: r });
+    for (const r of power) byKey.set(r.key, { power: r });
+    return pins.map((k) => byKey.get(k)).filter((x): x is { row?: PanelRow; power?: PowerRow } => !!x && match((x.row ?? x.power)!));
+  });
+  const count = (tab: string) => (tab === "pinned" ? pinnedRows.length : tab === "power" ? powerShown.filter((r) => !r.off).length : rows.filter((r) => inTab(r, tab)).length);
 
   // --- Sorting and grouping ----------------------------------------------------------------------------
   const listed = $derived.by(() => {
@@ -167,11 +178,7 @@
 
   // --- Figures -----------------------------------------------------------------------------------------
   const unit = $derived(editor.simUnit);
-  const loadLine = (l: LoadFigure) => {
-    if (!l.drawn) return "Counts as nothing: no device with a draw";
-    const fig = (va: number, a: number | undefined) => (unit === "VA" ? vaText(va) : l.three ? loadText(va, "A", l.volts, true) : a === undefined || Number.isNaN(a) ? "-- A" : ampsText(a));
-    return `Live ${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${l.three ? " a phase" : ""}`;
-  };
+  const loadLine = (l: LoadFigure) => (l.drawn ? loadFigureLines(l, unit)[0]! : "Counts as nothing: no device with a draw");
   function figure(r: PowerRow): { lines: string[]; pill?: string; tone: Tone | "warn"; bar?: number } {
     if (!loadsOn) return { lines: [], tone: "idle" };
     if (r.kind === "supply") {
@@ -262,9 +269,31 @@
   {/if}
 {/snippet}
 
+{#snippet star(key: string, tag: string)}
+  <button class="star" class:on={pinned(key)} onclick={() => editor.togglePin(key)} aria-label="{pinned(key) ? 'Unpin' : 'Pin'} {tag}" title={pinned(key) ? "Unpin it" : "Pin it to Pinned: pins are kept in the project"}>{pinned(key) ? "★" : "☆"}</button>
+{/snippet}
+
+{#snippet powerRow(r: PowerRow & { off?: boolean; elsewhere?: number }, tree: boolean)}
+  {@const f = figure(r)}
+  {@const kids = tree && r.under > 0}
+  <div class="row tree" class:off={r.off} role="listitem" style:padding-left="{tree ? r.depth * 14 : 0}px" onmouseenter={() => ring(r.at)} onmouseleave={() => ring(undefined)}>
+    {@render star(r.key, r.tag)}
+    {#if kids}<button class="caret" onclick={() => fold(`power:${r.ref}`)} aria-label="{isFolded(`power:${r.ref}`) ? 'Open' : 'Fold'} {r.tag}">{isFolded(`power:${r.ref}`) ? "▸" : "▾"}</button>{:else if tree}<span class="caret"></span>{/if}
+    <span class="who">
+      <button class="go" onclick={() => go(r.at)}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
+      {#each f.lines as line, i (i)}<span class="sub" class:warn={f.tone === "warn"}>{line}</span>{/each}
+      {#if f.bar !== undefined}<span class="bar"><span class:warn={f.tone === "warn"} style:width="{Math.min(100, f.bar * 100)}%"></span></span>{/if}
+      {#if (place.scope === "all" || !tree) && r.sheet && r.sheet !== sheetNow}<span class="sub">sh. {r.sheet}</span>{/if}
+      {#if r.elsewhere}<span class="sub">{r.elsewhere} more on other sheets</span>{/if}
+    </span>
+    {#if f.pill}<span class="pill {f.tone}">{f.pill}</span>{:else if f.tone === "warn"}<span class="pill warn">Over</span>{/if}
+  </div>
+{/snippet}
+
 {#snippet row(r: PanelRow)}
   {@const st = stateOf(r)}
   <div class="row" role="listitem" onmouseenter={() => ring(r.at)} onmouseleave={() => ring(undefined)}>
+    {@render star(r.key, r.tag)}
     <span class="who">
       <button class="go" onclick={() => go(r.at)} title={r.at ? "Show it on the drawing" : "Not on a sheet"}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
       {#if r.sub || place.sort === "changed"}<span class="sub">{[r.sub, place.sort === "changed" ? `${ago(r.key)}${place.scope === "all" && r.sheet ? ` · sh. ${r.sheet}` : ""}` : ""].filter(Boolean).join(" · ")}</span>{/if}
@@ -286,6 +315,16 @@
       <button onclick={() => sim.waitForTimer()} title="Jump to when the next timer finishes">Next timer</button>
       <button onclick={() => sim.reset()}>Reset</button>
       <span class="grow"></span>
+      <!-- What load figures print on the sheet (v0.8 E113): the viewer's setting, as Amps / VA is. -->
+      <label class="figs" title="What load figures print on the sheet in Simulate: Power lists them all, whatever's shown">Figures
+        <select bind:value={editor.simFigures}>
+          <option value="all">All</option>
+          <option value="supplies">Supplies only</option>
+          <option value="loads">Loads only</option>
+          <option value="protection">Protection only</option>
+          <option value="none">None</option>
+        </select>
+      </label>
       <!-- Every load figure in the unit picked, on the sheet and here (v0.8 E103): the viewer's setting. -->
       <span class="seg" role="group" aria-label="Amps / VA">
         <button class:on={unit === "A"} onclick={() => (editor.simUnit = "A")}>Amps</button><button class:on={unit === "VA"} onclick={() => (editor.simUnit = "VA")}>VA</button>
@@ -314,7 +353,7 @@
         <button class:on={place.scope === "this"} onclick={() => (place.scope = "this")} title="Only what's on the sheet in view">This sheet</button><button class:on={place.scope === "all"} onclick={() => (place.scope = "all")}>All sheets</button>
       </span>
       <input type="search" placeholder="Find…" bind:value={place.q} aria-label="Find a tag, label or plant" />
-      {#if place.tab !== "power"}
+      {#if place.tab !== "power" && place.tab !== "pinned"}
         <select bind:value={place.sort} aria-label="Sort">
           {#each Object.entries(sortLabel) as [v, l] (v)}<option value={v}>{l}</option>{/each}
         </select>
@@ -329,20 +368,13 @@
       {:else if !powerVisible.length}
         <p class="hint">{place.scope === "this" ? "Nothing on this sheet carries power: try All sheets." : "Nothing matches."}</p>
       {/if}
-      {#each powerVisible as r (r.key)}
-        {@const f = figure(r)}
-        {@const kids = r.under > 0}
-        <div class="row tree" class:off={r.off} role="listitem" style:padding-left="{4 + r.depth * 14}px" onmouseenter={() => ring(r.at)} onmouseleave={() => ring(undefined)}>
-          {#if kids}<button class="caret" onclick={() => fold(`power:${r.ref}`)} aria-label="{isFolded(`power:${r.ref}`) ? 'Open' : 'Fold'} {r.tag}">{isFolded(`power:${r.ref}`) ? "▸" : "▾"}</button>{:else}<span class="caret"></span>{/if}
-          <span class="who">
-            <button class="go" onclick={() => go(r.at)}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
-            {#each f.lines as line, i (i)}<span class="sub" class:warn={f.tone === "warn"}>{line}</span>{/each}
-            {#if f.bar !== undefined}<span class="bar"><span class:warn={f.tone === "warn"} style:width="{Math.min(100, f.bar * 100)}%"></span></span>{/if}
-            {#if place.scope === "all" && r.sheet && r.sheet !== sheetNow}<span class="sub">sh. {r.sheet}</span>{/if}
-            {#if r.elsewhere}<span class="sub">{r.elsewhere} more on other sheets</span>{/if}
-          </span>
-          {#if f.pill}<span class="pill {f.tone}">{f.pill}</span>{:else if f.tone === "warn"}<span class="pill warn">Over</span>{/if}
-        </div>
+      {#each powerVisible as r (r.key)}{@render powerRow(r, true)}{/each}
+    {:else if place.tab === "pinned"}
+      {#if !pinnedRows.length}
+        <p class="hint">{pins.length ? "Nothing pinned matches." : "Nothing pinned yet: ☆ on any row pins it here, whichever tab it's on. Pins are kept in the project."}</p>
+      {/if}
+      {#each pinnedRows as x ((x.row ?? x.power)!.key)}
+        {#if x.row}{@render row(x.row)}{:else if x.power}{@render powerRow(x.power, false)}{/if}
       {/each}
     {:else}
       {#if !listed.some((g) => g.rows.length)}
@@ -392,6 +424,29 @@
   }
   .grow {
     flex: 1;
+  }
+  .figs {
+    font-size: 12px;
+    color: #556;
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+  .figs select {
+    font-size: 12px;
+  }
+  .star {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    color: #b8bcc4;
+    font-size: 13px;
+    flex: none;
+    align-self: flex-start;
+    cursor: pointer;
+  }
+  .star.on {
+    color: #e0a030;
   }
   .seg {
     display: inline-flex;

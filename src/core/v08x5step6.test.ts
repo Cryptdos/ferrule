@@ -83,3 +83,42 @@ describe("v0.8 E113: Power, a tree of what feeds what", () => {
     expect(loads.loads.some((l) => l.id === byTag("T1-16"))).toBe(false);
   });
 });
+
+describe("v0.8 E113: pins, and the figures on the sheet", () => {
+  test("pins are kept in the file, each once, and a key that isn't a row's is dropped as it's read", async () => {
+    const { parseProject } = await import("./validate");
+    const { FORMAT_VERSION } = await import("./model");
+    const json = { format: "ferrule", version: FORMAT_VERSION, id: "x", pages: [{ id: "pg1", elements: [] }], simPins: [] as unknown[] };
+    json.simPins = ["operate:a", "watch:b", "operate:a", "nonsense", 5, "power:c"];
+    const back = parseProject(json);
+    expect(back.simPins).toEqual(["operate:a", "watch:b", "power:c"]);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(40);
+  });
+  test("a load's own figure: one line in the panel, two short ones on the sheet", async () => {
+    const { loadFigureLines } = await import("./supplyload");
+    const lamp = loads.loads.find((l) => l.drawn)!;
+    expect(loadFigureLines(lamp, "A")).toHaveLength(1);
+    expect(loadFigureLines(lamp, "A")[0]).toMatch(/^Live .* · max /);
+    expect(loadFigureLines(lamp, "A", true)).toEqual([expect.stringMatching(/^Live /), expect.stringMatching(/^max /)]);
+    expect(loadFigureLines(lamp, "VA", true)[1]).toMatch(/VA$/);
+  });
+  test("a figure goes under its part; where that runs into something, to its right, broken shorter; else where it hits least", async () => {
+    const { placeFigures } = await import("./supplyload");
+    const body = { x: 0, y: 0, w: 4, h: 3 };
+    const bbox = { x: 0, y: -1, w: 4, h: 5 };
+    const lines = ["Live 1.58 A · max 1.96 A of 4.17 A"];
+    // Nothing in the way: under it, from its left.
+    expect(placeFigures([{ id: "t", lines, centre: false, body, bbox }], [{ id: "t", box: bbox }], 1.3, 0.6).get("t")).toMatchObject({ x: 0, anchor: "start", lines });
+    // A part right under it, and another a little to the right: to its right, broken until it fits.
+    const below = { id: "f", box: { x: -1, y: 4.5, w: 6, h: 3 } };
+    const beside = { id: "m", box: { x: 13, y: -2, w: 6, h: 6 } };
+    const at = placeFigures([{ id: "t", lines, centre: false, body, bbox }], [below, beside], 1.3, 0.6).get("t")!;
+    expect(at.x).toBe(5);
+    expect(at.lines).toEqual(["Live 1.58 A", "max 1.96 A", "of 4.17 A"]);
+    // Two loads side by side: each centred under its own, neither on the other.
+    const lamp = (x: number) => ({ id: `l${x}`, lines: ["Live 0.21 A", "max 0.21 A"], centre: true, body: { x, y: 0, w: 2, h: 2 }, bbox: { x, y: 0, w: 2, h: 2 } });
+    const two = placeFigures([lamp(0), lamp(7)], [], 1.3, 0.6);
+    expect(two.get("l0")).toMatchObject({ x: 1, anchor: "middle" });
+    expect(two.get("l7")).toMatchObject({ x: 8, anchor: "middle" });
+  });
+});
