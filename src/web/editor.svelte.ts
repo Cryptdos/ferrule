@@ -88,6 +88,8 @@ export class Editor {
   colourCheck: boolean = $state(false);
   /** Simulate's load figures, in amps or VA (v0.8 E103): the viewer's, not the drawing's. Starts on amps. */
   simUnit: "A" | "VA" = $state("A");
+  /** What load figures print on the sheet in Simulate (v0.8 E113): the viewer's, kept while the project is open. */
+  simFigures: import("../core/supplyload").FigureShow = $state("all");
   saveState: SaveState = $state("saved");
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */
@@ -207,6 +209,15 @@ export class Editor {
    * Looking at a GA sheet: its strips are now as seen, so Check stops
    * reporting their changes. Not an undo step; just saved.
    */
+  /** Pin a row of Simulate's panel, or unpin it (v0.8 E113): saved, not a step on the undo list. */
+  togglePin(key: string): void {
+    const now = this.project.simPins ?? [];
+    const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
+    if (next.length) this.project.simPins = next;
+    else delete this.project.simPins;
+    this.scheduleSave();
+  }
+
   private markSeen(): void {
     if (markGaSeen(this.page)) this.scheduleSave();
   }
@@ -310,7 +321,11 @@ export class Editor {
   }
 
   private restore(json: string): void {
+    // A pin isn't a step on the undo list (v0.8 E113): undo and redo keep the pins as they are.
+    const pins = $state.snapshot(this.project.simPins);
     this.project = JSON.parse(json);
+    if (pins?.length) this.project.simPins = pins;
+    else delete this.project.simPins;
     if (!this.project.pages.some((p) => p.id === this.pageId)) this.pageId = this.project.pages[0]!.id;
     const ids = new Set([
       ...this.page.elements.map((e) => e.id),

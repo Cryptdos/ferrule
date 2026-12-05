@@ -515,6 +515,84 @@ export function deviceFigureLines(d: DeviceLoad, unit: LoadUnit): string[] {
   return [`Live ${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: live ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
 }
 
+/** A load's own figures as the sheet and the panel write them (v0.8 E113): *Live 0.21 A · max 0.21 A*; three phase, a line's. */
+export function loadFigureLines(l: LoadFigure, unit: LoadUnit, stacked = false): string[] {
+  const fig = (va: number, a: number | undefined) => (unit === "VA" ? vaText(va) : a === undefined || Number.isNaN(a) ? "-- A" : ampsText(a));
+  const tail = l.three && unit === "A" ? " a phase" : "";
+  // On the sheet a load's figure stands under it on two short lines, as loads sit close together.
+  if (stacked) return [`Live ${fig(l.liveVa ?? 0, l.amps.live)}`, `max ${fig(l.worstVa, l.amps.worst)}${tail}`];
+  return [`Live ${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${tail}`];
+}
+
+/** A rectangle, in sheet units. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Where each part's figures go on the sheet (v0.8 E113): under it, as the entry has them, unless that runs into
+ * another part or another figure; then to its right, as it is, broken at its *·*, or broken again before *of*;
+ * then above it. With nowhere free, where it runs into the fewest things. Text widths are estimated (`charW` a character), so this keeps blocks
+ * apart, not to the millimetre.
+ */
+export function placeFigures(
+  blocks: { id: string; lines: string[]; centre: boolean; body: Box; bbox: Box }[],
+  /** What a figure mustn't run into: each part, its texts and its rating with it, by the part's id. */
+  parts: { id: string; box: Box; own?: boolean }[],
+  lineH: number,
+  charW: number,
+): Map<string, { x: number; y: number; anchor: "start" | "middle"; lines: string[] }> {
+  const out = new Map<string, { x: number; y: number; anchor: "start" | "middle"; lines: string[] }>();
+  const taken: Box[] = [];
+  for (const b of blocks) {
+    const size = (lines: string[]) => ({ w: Math.max(...lines.map((l) => l.length)) * charW, h: lines.length * lineH });
+    const broken = b.lines.flatMap((l) => l.split(" · "));
+    const narrow = broken.flatMap((l) => l.replace(/ of /, "\u0000of ").split("\u0000"));
+    const mid = b.body.x + b.body.w / 2;
+    const under = (lines: string[]) => {
+      const { w, h } = size(lines);
+      return b.centre
+        ? { box: { x: mid - w / 2, y: b.bbox.y + b.bbox.h + 0.3, w, h }, x: mid, y: b.bbox.y + b.bbox.h + 1.3, anchor: "middle" as const, lines }
+        : { box: { x: b.bbox.x, y: b.bbox.y + b.bbox.h + 0.3, w, h }, x: b.bbox.x, y: b.bbox.y + b.bbox.h + 1.3, anchor: "start" as const, lines };
+    };
+    // To its right, level with its top or with its foot (below a rating printed at its top right).
+    const ownRating = parts.filter((p) => p.id === b.id && p.own && p.box.x >= b.body.x + b.body.w - 0.5).map((p) => p.box.y + p.box.h);
+    const top = Math.max(b.body.y, ...ownRating.map((y) => y + 0.2));
+    const right = (lines: string[], foot = false) => {
+      const { w, h } = size(lines);
+      const y = foot ? b.body.y + b.body.h - h : top;
+      return { box: { x: b.body.x + b.body.w + 1, y, w, h }, x: b.body.x + b.body.w + 1, y: y + lineH * 0.77, anchor: "start" as const, lines };
+    };
+    const above = (lines: string[]) => {
+      const { w, h } = size(lines);
+      return { box: { x: mid - w / 2, y: b.bbox.y - h - 0.6, w, h }, x: mid, y: b.bbox.y - h + 0.4, anchor: "middle" as const, lines };
+    };
+    const split = broken.length > b.lines.length;
+    const tries = [
+      under(b.lines),
+      right(b.lines),
+      right(b.lines, true),
+      ...(split ? [right(broken), right(broken, true)] : []),
+      ...(narrow.length > broken.length ? [right(narrow), right(narrow, true)] : []),
+      above(b.lines),
+    ];
+    // A part's own rating counts against it; the rest of its own extent doesn't.
+    const hits = (t: Box) => parts.filter((p) => (p.id !== b.id || p.own) && overlaps(t, p.box)).length + taken.filter((x) => overlaps(t, x)).length;
+    // The first free; with none, the one that runs into the fewest things (under it, all else equal).
+    const pick = tries.find((t) => !hits(t.box)) ?? tries.reduce((a, t) => (hits(t.box) < hits(a.box) ? t : a), tries[0]!);
+    taken.push(pick.box);
+    out.set(b.id, { x: pick.x, y: pick.y, anchor: pick.anchor, lines: pick.lines });
+  }
+  return out;
+}
+
+/** What *Figures* shows on the sheet in Simulate (v0.8 E113): the viewer's, as *Amps / VA* is. */
+export type FigureShow = "all" | "supplies" | "loads" | "protection" | "none";
+
 /** The panel's warning line for a device or supply over its rating (v0.8 E107): *F9-49 is over its rating: live 2.6 A of 2 A*. */
 export function overText(name: string, over: { live: boolean; max: boolean }, live: string, max: string, of: string): string | undefined {
   if (over.live) return `${name} is over its rating: live ${live} of ${of}`;

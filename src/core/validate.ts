@@ -126,6 +126,9 @@ export function parseProject(input: unknown): Project {
     .map((t, i) => parseTemplate(t, i));
 
   project.expectations = parseExpectations(input.expectations);
+  // Rows pinned in Simulate's panel (v0.8 E113): keys, each once.
+  const pins = arr(input.simPins).filter((x): x is string => typeof x === "string" && /^(operate|watch|power|expect):./.test(x));
+  if (pins.length) project.simPins = [...new Set(pins)].slice(0, 500);
   const controllers = parseControllers(input.controllers, project.plant);
   if (controllers) project.controllers = controllers;
   const networks = parseNetworks(input.networks);

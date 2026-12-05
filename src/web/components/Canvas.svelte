@@ -76,7 +76,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { deviceFigureLines, deviceOver, overRating, supplyFigureLines } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -1798,8 +1798,54 @@
   /** Lamps lit in Simulate, for the door GA (design-v0.3 §4). */
   /** Supplies' loads in Simulate (v0.4.x M12), by supply id; only once the project gives draws or ratings. */
   // Loads and ratings are Simulate's, worked out off the drawing's thread (v0.8 E107).
-  const supplyFigures = $derived(sim?.loads ? new Map(sim.loads.supplies.map((x) => [x.id, x])) : null);
-  const deviceFigures = $derived(sim?.loads ? new Map(sim.loads.devices.map((x) => [x.id, x])) : null);
+  /** Each part's figure lines on this sheet in Simulate, as *Figures* picks them (v0.8 E113). */
+  const figureLines = $derived.by(() => {
+    const out = new Map<string, { lines: string[]; over: boolean; load: boolean }>();
+    const L = sim?.loads;
+    const show = editor.simFigures;
+    if (!L || show === "none") return out;
+    const unit = editor.simUnit;
+    const here = new Set(page.elements.map((e) => e.id));
+    const add = (id: string, lines: string[], over: boolean, load = false) => {
+      if (!here.has(id) || !lines.length) return;
+      const was = out.get(id);
+      out.set(id, was ? { lines: [...was.lines, ...lines], over: was.over || over, load: false } : { lines, over, load });
+    };
+    if (show === "all" || show === "supplies")
+      for (const x of L.supplies) {
+        const o = overRating(x);
+        if (!x.dead) add(x.id, supplyFigureLines(x, unit), o.live || o.max);
+      }
+    if (show === "all" || show === "protection")
+      for (const d of L.devices) {
+        const o = deviceOver(d);
+        add(d.id, deviceFigureLines(d, unit), o.live || o.max);
+      }
+    if (show === "all" || show === "loads") for (const l of L.loads) if (l.drawn) add(l.id, loadFigureLines(l, unit, true), false, true);
+    return out;
+  });
+  /** Where each block of figures goes: under its part, or where it's free of other parts and figures (v0.8 E113). */
+  const figurePlaces = $derived.by(() => {
+    if (!figureLines.size) return new Map<string, { x: number; y: number; anchor: "start" | "middle"; lines: string[] }>();
+    const abs = (el: Element, r: { x: number; y: number; w: number; h: number }) => ({ x: el.pos[0] + r.x, y: el.pos[1] + r.y, w: r.w, h: r.h });
+    const bodies = new Map<string, { body: { x: number; y: number; w: number; h: number }; bbox: { x: number; y: number; w: number; h: number } }>();
+    for (const el of page.elements) {
+      const g = geoms.get(el.id);
+      if (g) bodies.set(el.id, { body: abs(el, g.body), bbox: abs(el, localGeometry(el, elementTexts(el, editor.project)).bbox) });
+    }
+    const blocks = [...figureLines].flatMap(([id, f]) => {
+      const b = bodies.get(id);
+      return b ? [{ id, lines: f.lines, centre: f.load, ...b }] : [];
+    });
+    const parts = page.elements.flatMap((el) => {
+      const b = bodies.get(el.id);
+      const g = geoms.get(el.id);
+      const r = g ? ratingBlockRect(el, g) : null;
+      const t = g ? labelBlockRect(el, g) : null;
+      return [...(t ? [{ id: el.id, box: t }] : []), ...(b ? [{ id: el.id, box: { x: Math.min(b.body.x, b.bbox.x), y: Math.min(b.body.y, b.bbox.y), w: Math.max(b.body.x + b.body.w, b.bbox.x + b.bbox.w) - Math.min(b.body.x, b.bbox.x), h: Math.max(b.body.y + b.body.h, b.bbox.y + b.bbox.h) - Math.min(b.body.y, b.bbox.y) } }] : []), ...(r ? [{ id: el.id, box: r, own: true }] : [])];
+    });
+    return placeFigures(blocks, parts, DETAIL_UNITS * 1.3, DETAIL_UNITS * 0.62);
+  });
   const litLamps = $derived(sim ? new Set(Object.entries(sim.state.lamps).filter(([, on]) => on).map(([id]) => id)) : null);
 
   const cursorClass = $derived(
@@ -2017,29 +2063,15 @@
       {#each liveRails as r, i (i)}
         <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
       {/each}
-      {#if sim && supplyFigures}
-        <!-- Each supply's load beside it (v0.4.x M12), saying what its figures are (v0.8 E103): live and max, at
-             1.8 mm, in the unit picked, amber over its rating; three phase, the highest line under it (E101). -->
+      {#if sim && figureLines.size}
+        <!-- Simulate's load figures (v0.8 E103, E107, E113), each at 1.8 mm under its part, in the unit picked,
+             amber over its rating: a supply's, a protective or switching device's, a load's own, as *Figures* says. -->
         {#each page.elements as el (el.id)}
-          {@const f = supplyFigures.get(el.id)}
-          {#if f && (el.symbol === "supply" || el.symbol === "transformer")}
-            {@const g = localGeometry(el, elementTexts(el, editor.project))}
-            {@const o = overRating(f)}
-            {#each supplyFigureLines(f, editor.simUnit) as line, i (i)}
-              <text class="supplyload" class:over={o.live || o.max} style="font-size: {DETAIL_UNITS}px" x={el.pos[0] + g.bbox.x + g.bbox.w + 1} y={el.pos[1] + g.bbox.y + 1.5 + i * DETAIL_UNITS * 1.3}>{line}</text>
-            {/each}
-          {/if}
-        {/each}
-      {/if}
-      {#if sim && deviceFigures}
-        <!-- The load through each protective or switching device (v0.8 E107), at 1.8 mm under it, amber over its rating. -->
-        {#each page.elements as el (el.id)}
-          {@const f = deviceFigures.get(el.id)}
-          {#if f}
-            {@const g = localGeometry(el, elementTexts(el, editor.project))}
-            {@const o = deviceOver(f)}
-            {#each deviceFigureLines(f, editor.simUnit) as line, i (i)}
-              <text class="supplyload" class:over={o.live || o.max} style="font-size: {DETAIL_UNITS}px" x={el.pos[0] + g.bbox.x} y={el.pos[1] + g.bbox.y + g.bbox.h + 1.3 + i * DETAIL_UNITS * 1.3}>{line}</text>
+          {@const f = figureLines.get(el.id)}
+          {@const at = figurePlaces.get(el.id)}
+          {#if f && at}
+            {#each at.lines as line, i (i)}
+              <text class="supplyload" class:over={f.over} style="font-size: {DETAIL_UNITS}px" text-anchor={at.anchor} x={at.x} y={at.y + i * DETAIL_UNITS * 1.3}>{line}</text>
             {/each}
           {/if}
         {/each}

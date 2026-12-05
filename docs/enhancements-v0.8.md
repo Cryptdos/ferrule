@@ -1440,7 +1440,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's supply fan from the panel, its three-phase *Power input* ticked: its Power on sheet 1 under the three-phase supply, its Controls on sheet 5; each greyed in the other's *Shows*.
 
-- [ ] **E113. Simulate's panel: tabs, pinned rows, a power tree, and a switch for the figures.** *Tweak. SM-10, SM-11, SM-12 (and new statements). Raised testing build 0.8.58; designed and ruled 5 Dec 2026 (`simulate-panel.md`, with its mock-ups).*
+- [x] **E113. Simulate's panel: tabs, pinned rows, a power tree, and a switch for the figures.** *Built: PRs 263 and 264.* *Tweak. SM-10, SM-11, SM-12 (and new statements). Raised testing build 0.8.58; designed and ruled 5 Dec 2026 (`simulate-panel.md`, with its mock-ups).*
 
   **What's wrong.** The panel is one long list of the whole project (supplies, plant points, inputs, coils and lamps, expectations). On a large project a thing is found by scrolling past everything else; nothing says what's on the sheet in view; and E106 and E107 add more rows.
 
