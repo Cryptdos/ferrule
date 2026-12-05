@@ -1,6 +1,6 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
-  import { addPlatesForDoors, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem } from "../../core/ops";
+  import { addPlatesForDoors, setHandleFree, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem } from "../../core/ops";
   import {
     GA_SCALES,
     VIEW_NAMES,
@@ -34,6 +34,7 @@
     plateTag,
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
+  import { handleTie, hasDoorHandle, placedParts } from "../../core/ga";
   import { DOOR_LEGENDS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -183,6 +184,25 @@
         {#each PLACES as pl (pl)}
           <button class:on={(one.textAt ?? "middle") === pl} title={pl} aria-label={`Text ${pl}`} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: pl === "middle" ? undefined : pl }))}><span class="dot"></span></button>
         {/each}
+      </div>
+    {/if}
+    {#if one.kind === "device" && first && hasDoorHandle(first)}
+      <!-- An isolator worked through the door (v0.8 E115): its body and its handle kept in line, or freed. -->
+      {@const parts = placedParts(editor.project, first.id)}
+      {@const tie = handleTie(editor.project, first.id)}
+      {@const other = one.part === "handle" ? parts.body : parts.handle}
+      <div class="pair">
+        {#if tie}
+          <p class="hint">{one.part === "handle" ? "Its body is" : "Its handle is"} on sheet {other!.page.number}, in line through the door: moving one moves the other.</p>
+          <button onclick={() => first && editor.apply((p) => setHandleFree(p, first.id, true))} title="Place and move them apart, as on an offset shaft kit">Free its handle</button>
+        {:else if parts.handle?.it.free}
+          <p class="hint">Its handle is freed: {one.part === "handle" ? "its body" : "it"} moves alone{other ? ` (on sheet ${other.page.number})` : ""}.</p>
+          <button disabled={!parts.body} onclick={() => first && editor.apply((p) => setHandleFree(p, first.id, false))} title="Bring the handle back in front of the body">Line up again</button>
+        {:else if !other}
+          <p class="hint">{one.part === "handle" ? "Its body isn't" : "Its handle isn't"} on a GA yet: Place parts… offers it, and it lines up.</p>
+        {:else}
+          <p class="hint">{one.part === "handle" ? "Its body" : "Its handle"} is on sheet {other.page.number}, with no backplate behind the door between them: each is placed and moved alone.</p>
+        {/if}
       </div>
     {/if}
     {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton" || first.symbol === "selector")}

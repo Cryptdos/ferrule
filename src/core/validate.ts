@@ -12,6 +12,7 @@ import { parseProjectDevices } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { tidyPower } from "./modules";
+import { freeHandlesOutOfLine } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
@@ -138,6 +139,8 @@ export function parseProject(input: unknown): Project {
   if (systems.length) project.systems = [...new Set(systems)];
   // A plant's power ticks kept to its power points (v0.8 E112).
   for (const item of project.plant) tidyPower(item);
+  // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
+  freeHandlesOutOfLine(project);
   tidyDesign(project);
   // The highest plate number given is never below a plate's (v0.8 E1), so no tag is given out twice.
   const plates = project.pages.flatMap((pg) => pg.gaItems ?? []).flatMap((it) => (it.plateNo ? [it.plateNo] : []));
@@ -703,7 +706,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       h: typeof it.h === "number" && it.h > 0 ? it.h : 20,
       ...(Array.isArray(it.refs) ? { refs: it.refs.filter((r): r is string => typeof r === "string") } : {}),
       ...(typeof it.module === "string" && it.module ? { module: it.module } : {}),
-      ...(it.part === "handle" ? { part: "handle" as const } : {}),
+      ...(it.part === "handle" ? { part: "handle" as const, ...(it.free === true ? { free: true as const } : {}) } : {}),
       ...(typeof it.text === "string" ? { text: it.text } : {}),
       ...(typeof it.tag === "string" && it.tag.trim() ? { tag: it.tag.trim() } : {}),
       ...(typeof it.strip === "string" && it.strip ? { strip: it.strip } : {}),

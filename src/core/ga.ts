@@ -1282,3 +1282,79 @@ export function setDoorLegend(it: GaItem, side: "below" | "above" | "left" | "ri
   it.x = Math.round((it.x + cx - nx) * 100) / 100;
   it.y = Math.round((it.y + cy - ny) * 100) / 100;
 }
+
+// ---------------------------------------------------------------------------
+// An isolator worked through the door (v0.8 E115): its body and its handle in line
+
+/** Where a backplate's positions are on the door front it's behind: front = plate + (dx, dy). Null when it's behind none. */
+export function plateOffset(project: Project, plate: Page): { front: Page; pane: Pane; dx: number; dy: number } | null {
+  const d = plateDoor(project, plate);
+  if (!d || !plate.ga) return null;
+  const e = plate.ga.enclosure;
+  const r = plateRect(plate.ga);
+  return { ...d, dx: d.pane.x + (d.pane.w - e.w) / 2 + r.x, dy: d.pane.y + (d.pane.h - e.h) / 2 + r.y };
+}
+
+/** One placed GA item and its sheet. */
+export interface PlacedItem {
+  page: Page;
+  it: GaItem;
+}
+
+/** Where an isolator's body and its door handle are placed, if they are. */
+export function placedParts(project: Project, elId: string): { body?: PlacedItem; handle?: PlacedItem } {
+  const out: { body?: PlacedItem; handle?: PlacedItem } = {};
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (!it.refs?.includes(elId) || it.kind !== "device") continue;
+      if (it.part === "handle") out.handle ??= { page, it };
+      else if (it.refs.length === 1) out.body ??= { page, it };
+    }
+  return out;
+}
+
+const centreOf = (it: Pick<GaItem, "x" | "y" | "w" | "h">): [number, number] => [it.x + it.w / 2, it.y + it.h / 2];
+
+/**
+ * A body and its handle kept in line (v0.8 E115): both placed, the handle not freed, the body on a backplate
+ * behind the door the handle is on. With the offset between the two sheets.
+ */
+export function handleTie(project: Project, elId: string): { body: PlacedItem; handle: PlacedItem; dx: number; dy: number } | null {
+  const { body, handle } = placedParts(project, elId);
+  if (!body || !handle || handle.it.free) return null;
+  const off = plateOffset(project, body.page);
+  if (!off || off.front !== handle.page) return null;
+  return { body, handle, dx: off.dx, dy: off.dy };
+}
+
+/** Is a handle in line with its body: its centre straight in front of the body's (within half a millimetre)? */
+export function handleInLine(t: { body: PlacedItem; handle: PlacedItem; dx: number; dy: number }): boolean {
+  const [bx, by] = centreOf(t.body.it);
+  const [hx, hy] = centreOf(t.handle.it);
+  return Math.abs(bx + t.dx - hx) <= 0.5 && Math.abs(by + t.dy - hy) <= 0.5;
+}
+
+/** Why a part can't go at `r` on its sheet: off its plate, off its door, or onto another device; null when it can. */
+export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" | "w" | "h">, ignore: string[] = []): string | null {
+  const e = 0.01;
+  if (page.ga?.view === "backplate") {
+    const p = plateRect(page.ga);
+    if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
+  } else if (page.ga?.view === "door-front") {
+    const panes = doorPanes(page);
+    const inside = panes.some((p) => r.x >= p.x - e && r.y >= p.y - e && r.x + r.w <= p.x + p.w + e && r.y + r.h <= p.y + p.h + e);
+    if (panes.length && !inside) return "off the door";
+  }
+  const hit = (page.gaItems ?? []).find((o) => o.kind === "device" && !ignore.includes(o.id) && r.x < o.x + o.w - e && o.x < r.x + r.w - e && r.y < o.y + o.h - e && o.y < r.y + r.h - e);
+  return hit ? "onto another part" : null;
+}
+
+/** Ties already out of line (a file saved before E115, or placed by hand apart) read as freed: nothing moves by itself. */
+export function freeHandlesOutOfLine(project: Project): void {
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (it.part !== "handle" || it.free || !it.refs?.[0]) continue;
+      const t = handleTie(project, it.refs[0]);
+      if (t && !handleInLine(t)) it.free = true;
+    }
+}
