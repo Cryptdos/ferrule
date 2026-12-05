@@ -1811,28 +1811,31 @@
   // Loads and ratings are Simulate's, worked out off the drawing's thread (v0.8 E107).
   /** Each part's figure lines on this sheet in Simulate, as *Figures* picks them (v0.8 E113). */
   const figureLines = $derived.by(() => {
-    const out = new Map<string, { lines: string[]; over: boolean; load: boolean }>();
+    const out = new Map<string, { lines: string[]; over: boolean; load: boolean; nodraw?: boolean; why?: string }>();
     const L = sim?.loads;
     const show = editor.simFigures;
     if (!L || show === "none") return out;
     const unit = editor.simUnit;
     const here = new Set(page.elements.map((e) => e.id));
-    const add = (id: string, lines: string[], over: boolean, load = false) => {
+    const add = (id: string, lines: string[], over: boolean, load = false, why?: string, nodraw = false) => {
       if (!here.has(id) || !lines.length) return;
       const was = out.get(id);
-      out.set(id, was ? { lines: [...was.lines, ...lines], over: was.over || over, load: false } : { lines, over, load });
+      // Why a figure is *-- A* (v0.8 E118), said on hovering it.
+      const w = lines.some((l) => l.includes("-- A")) ? why : undefined;
+      out.set(id, was ? { lines: [...was.lines, ...lines], over: was.over || over, load: false, ...((was.why ?? w) ? { why: was.why ?? w } : {}) } : { lines, over, load, ...(w ? { why: w } : {}), ...(nodraw ? { nodraw } : {}) });
     };
     if (show === "all" || show === "supplies")
       for (const x of L.supplies) {
         const o = overRating(x);
-        if (!x.dead) add(x.id, supplyFigureLines(x, unit), o.live || o.max);
+        if (!x.dead) add(x.id, supplyFigureLines(x, unit), o.live || o.max, false, x.why);
       }
     if (show === "all" || show === "protection")
       for (const d of L.devices) {
         const o = deviceOver(d);
-        add(d.id, deviceFigureLines(d, unit), o.live || o.max);
+        add(d.id, deviceFigureLines(d, unit), o.live || o.max, false, d.why);
       }
-    if (show === "all" || show === "loads") for (const l of L.loads) if (l.drawn) add(l.id, loadFigureLines(l, unit, true), false, true);
+    // A load shows its draw once (v0.8 E118); one with no draw, *no draw set*, grey.
+    if (show === "all" || show === "loads") for (const l of L.loads) add(l.id, loadFigureLines(l, unit, true), false, true, l.why, !l.drawn);
     return out;
   });
   /** Where each block of figures goes: under its part, or where it's free of other parts and figures (v0.8 E113). */
@@ -2082,7 +2085,7 @@
           {@const at = figurePlaces.get(el.id)}
           {#if f && at}
             {#each at.lines as line, i (i)}
-              <text class="supplyload" class:over={f.over} style="font-size: {DETAIL_UNITS}px" text-anchor={at.anchor} x={at.x} y={at.y + i * DETAIL_UNITS * 1.3}>{line}</text>
+              <text class="supplyload" class:over={f.over} class:nodraw={f.nodraw} style="font-size: {DETAIL_UNITS}px" text-anchor={at.anchor} x={at.x} y={at.y + i * DETAIL_UNITS * 1.3}>{#if f.why && line.includes("-- A")}<title>{f.why}</title>{/if}{line}</text>
             {/each}
           {/if}
         {/each}
@@ -2500,5 +2503,9 @@
   .supplyload.over {
     fill: #b36b00;
     font-weight: 600;
+  }
+  /* A load with no draw (v0.8 E118): grey, as it isn't a fault. */
+  .supplyload.nodraw {
+    fill: #8a8f96;
   }
 </style>

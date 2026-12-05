@@ -94,13 +94,12 @@ describe("v0.8 E113: pins, and the figures on the sheet", () => {
     expect(back.simPins).toEqual(["operate:a", "watch:b", "power:c"]);
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(40);
   });
-  test("a load's own figure: one line in the panel, two short ones on the sheet", async () => {
+  test("a load's own figure: its draw once, in the panel and on the sheet (E118 turns round E113's live and max)", async () => {
     const { loadFigureLines } = await import("./supplyload");
-    const lamp = loads.loads.find((l) => l.drawn)!;
-    expect(loadFigureLines(lamp, "A")).toHaveLength(1);
-    expect(loadFigureLines(lamp, "A")[0]).toMatch(/^Live .* · max /);
-    expect(loadFigureLines(lamp, "A", true)).toEqual([expect.stringMatching(/^Live /), expect.stringMatching(/^max /)]);
-    expect(loadFigureLines(lamp, "VA", true)[1]).toMatch(/VA$/);
+    const lamp = loads.loads.find((l) => l.drawn && !l.feeds)!;
+    expect(loadFigureLines(lamp, "A")).toEqual([expect.stringMatching(/^\d+\.\d\d A$/)]);
+    expect(loadFigureLines(lamp, "A", true)).toEqual(loadFigureLines(lamp, "A"));
+    expect(loadFigureLines(lamp, "VA", true)).toEqual([expect.stringMatching(/^[\d.]+ VA$/)]);
   });
   test("a figure goes under its part; where that runs into something, to its right, broken shorter; else where it hits least", async () => {
     const { placeFigures } = await import("./supplyload");

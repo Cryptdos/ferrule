@@ -48,6 +48,8 @@ export interface DeviceLoad {
   ratedA?: number;
   /** A fused or switched fuse terminal: its load shown, never read against a rating. */
   fusedTerminal: boolean;
+  /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
+  why?: string;
 }
 
 export interface SupplyLoad {
@@ -67,6 +69,8 @@ export interface SupplyLoad {
   phases?: { live?: number[]; worst: number[] };
   /** A supply fed by something nothing reaches (a transformer's primary, a power supply's input): it can't be live (v0.8 E113). */
   dead?: true;
+  /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
+  why?: string;
 }
 
 /**
@@ -82,8 +86,12 @@ export interface LoadFigure {
   liveVa?: number;
   worstVa: number;
   amps: { live?: number; worst: number };
-  /** Has a draw of its own, or feeds a supply: otherwise it counts as nothing (*No draw*). */
+  /** Has a draw of its own, or feeds a supply: otherwise it counts as nothing (*no draw set*, v0.8 E118). */
   drawn: boolean;
+  /** Feeds a supply (a power supply's input): it carries other loads, so it keeps live and max (v0.8 E118). */
+  feeds: boolean;
+  /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
+  why?: string;
 }
 
 /**
@@ -209,6 +217,13 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const v = positive(givesOfSupply(id)?.v) ?? (s ? s.phases.map(supplyOfNode).find((x) => x) : undefined);
     voltsCache.set(id, v);
     return v;
+  };
+
+  /** Why a supply's amps can't be given (v0.8 E118): what to set, its device's Gives or the supply's voltage. */
+  const whyOf = (id: string | undefined): string | undefined => {
+    if (!id || voltsOf(id)) return undefined;
+    const el = els.get(id);
+    return el?.symbol === "transformer" || pointOf(id) ? NO_VOLTS_GIVES : NO_VOLTS_SUPPLY;
   };
 
   const solve = (mode: "worst" | "live") => {
@@ -380,6 +395,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       ...(live ? { liveVa: live.totals.get(s.el) ?? 0 } : {}),
       worstVa: worst.totals.get(s.el) ?? 0,
       ...(ph ? { phases: { worst: ph, ...(live ? { live: live.phases.get(s.el) ?? [0, 0, 0] } : {}) } } : {}),
+      ...(whyOf(s.el) ? { why: whyOf(s.el)! } : {}),
     });
   }
   // Each protective or switching device's load (v0.8 E107), in drawing order.
@@ -402,6 +418,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       poles: { worst: w.amps, ...(l ? { live: l.amps } : {}) },
       ...(ratedA ? { ratedA } : {}),
       fusedTerminal: dev.kind === "fusedTerminal",
+      ...(whyOf(w.supply) ? { why: whyOf(w.supply)! } : {}),
     });
   }
   // Each load's own figures (v0.8 E113): a transformer is its supply's figures, not a load's.
@@ -422,6 +439,8 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
         worstVa: worst.draws.get(l) ?? 0,
         amps: { worst: hi(worst.ampsOf.get(l)), ...(live ? { live: hi(live.ampsOf.get(l)) } : {}) },
         drawn: !!own(l) || feeds.has(l),
+        feeds: feeds.has(l),
+        ...(whyOf(sup) ? { why: whyOf(sup)! } : {}),
       };
     });
   // A supply is dead when what feeds it is reached by nothing (v0.8 E113).
@@ -518,10 +537,27 @@ export function deviceFigureLines(d: DeviceLoad, unit: LoadUnit): string[] {
   return [`Live ${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: live ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
 }
 
-/** A load's own figures as the sheet and the panel write them (v0.8 E113): *Live 0.21 A · max 0.21 A*; three phase, a line's. */
+/** What a load with no draw shows, where its figure would be (v0.8 E118): grey on the sheet. */
+export const NO_DRAW = "no draw set";
+/** Why a figure is *-- A* (v0.8 E118): no voltage known where it's worked out. */
+export const NO_VOLTS_GIVES = "No voltage is known here: set what its device gives";
+export const NO_VOLTS_SUPPLY = "No voltage is known here: set the supply's voltage";
+/** The panel's one line for loads with no draw (v0.8 E118): amber, counting them. */
+export function noDrawText(n: number): string {
+  return n === 1 ? "1 load has no draw set: it counts as 0" : `${n} loads have no draw set: they count as 0`;
+}
+
+/**
+ * A load's own figures as the sheet and the panel write them (v0.8 E113, E118). A load that's on or off draws
+ * the same whenever it's on, so it shows its draw once: *5 VA*, *0.21 A*, three phase a line's. One that feeds a
+ * supply (a power supply's input) carries what that feeds, so it keeps *Live 0.21 A · max 0.30 A*. One with no
+ * draw reads *no draw set*.
+ */
 export function loadFigureLines(l: LoadFigure, unit: LoadUnit, stacked = false): string[] {
   const fig = (va: number, a: number | undefined) => (unit === "VA" ? vaText(va) : a === undefined || Number.isNaN(a) ? "-- A" : ampsText(a));
   const tail = l.three && unit === "A" ? " a phase" : "";
+  if (!l.drawn) return [NO_DRAW];
+  if (!l.feeds) return [`${fig(l.worstVa, l.amps.worst)}${tail}`];
   // On the sheet a load's figure stands under it on two short lines, as loads sit close together.
   if (stacked) return [`Live ${fig(l.liveVa ?? 0, l.amps.live)}`, `max ${fig(l.worstVa, l.amps.worst)}${tail}`];
   return [`Live ${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${tail}`];

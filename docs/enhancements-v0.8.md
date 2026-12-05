@@ -1524,7 +1524,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 7's lamps with LT: lamp test held, the Controls supply's live figure goes up by each lamp's draw; let go, back down. CP-02: the same, with every lamp.
 
-- [ ] **E118. A load that's on or off shows one figure; a load with no draw says so; a figure that can't be given says why.** *Tweak. SM-22, SM-43 (the loads' own figures, E113). Found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E118. A load that's on or off shows one figure; a load with no draw says so; a figure that can't be given says why.** *Built: PR 269.* *Tweak. SM-22, SM-43 (the loads' own figures, E113). Found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wanted.** Three things on the figures Simulate prints.
 

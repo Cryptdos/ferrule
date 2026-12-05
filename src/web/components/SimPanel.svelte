@@ -9,7 +9,7 @@
   import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
   import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
   import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
@@ -178,32 +178,32 @@
 
   // --- Figures -----------------------------------------------------------------------------------------
   const unit = $derived(editor.simUnit);
-  const loadLine = (l: LoadFigure) => (l.drawn ? loadFigureLines(l, unit)[0]! : "Counts as nothing: no device with a draw");
-  function figure(r: PowerRow): { lines: string[]; pill?: string; tone: Tone | "warn"; bar?: number } {
+  const loadLine = (l: LoadFigure) => (l.drawn ? loadFigureLines(l, unit)[0]! : "No draw set: it counts as 0");
+  function figure(r: PowerRow): { lines: string[]; pill?: string; tone: Tone | "warn"; bar?: number; why?: string } {
     if (!loadsOn) return { lines: [], tone: "idle" };
     if (r.kind === "supply") {
       const x = loadsOn.supplies.find((y) => y.id === r.ref);
       if (!x) return { lines: [], tone: "idle" };
       if (x.dead) return { lines: ["Nothing feeds it"], pill: "Dead", tone: "none" };
       const o = overRating(x);
-      return { lines: supplyFigureLines(x, unit), tone: o.live || o.max ? "warn" : "idle", ...(x.ratingVa ? { bar: x.worstVa / x.ratingVa } : {}), ...(x.ratingVa ? {} : { pill: "Site" }) };
+      return { lines: supplyFigureLines(x, unit), tone: o.live || o.max ? "warn" : "idle", ...(x.ratingVa ? { bar: x.worstVa / x.ratingVa } : {}), ...(x.ratingVa ? {} : { pill: "Site" }), ...(x.why ? { why: x.why } : {}) };
     }
     if (r.kind === "device") {
       const d = loadsOn.devices.find((y) => y.id === r.ref);
       if (!d) return { lines: [], tone: "idle" };
       const o = deviceOver(d);
       const hi = highestPole(d.poles.worst);
-      return { lines: deviceFigureLines(d, unit), tone: o.live || o.max ? "warn" : "idle", ...(d.ratedA && !d.fusedTerminal && !Number.isNaN(hi) ? { bar: hi / d.ratedA } : {}), ...(d.ratedA && !d.fusedTerminal ? {} : { pill: "No rating" }) };
+      return { lines: deviceFigureLines(d, unit), tone: o.live || o.max ? "warn" : "idle", ...(d.ratedA && !d.fusedTerminal && !Number.isNaN(hi) ? { bar: hi / d.ratedA } : {}), ...(d.ratedA && !d.fusedTerminal ? {} : { pill: "No rating" }), ...(d.why ? { why: d.why } : {}) };
     }
     const l = loadsOn.loads.find((y) => y.id === r.ref);
     if (!l) return { lines: [], tone: "idle" };
-    return { lines: [loadLine(l)], tone: l.drawn ? "idle" : "none", pill: l.drawn ? "Load" : "No draw" };
+    return { lines: [loadLine(l)], tone: l.drawn ? "idle" : "none", pill: l.drawn ? "Load" : "No draw", ...(l.why ? { why: l.why } : {}) };
   }
 
   // --- Faults and warnings, above the tabs -------------------------------------------------------------
   const list = $derived(things(editor.project));
   const alerts = $derived.by(() => {
-    const out: { key: string; red: boolean; text: string; at?: string }[] = [];
+    const out: { key: string; red: boolean; text: string; at?: string; ids?: string[] }[] = [];
     if (unsupplied(sim.circuit)) out.push({ key: "unsupplied", red: true, text: "Nothing supplies this project: draw an Incoming supply." });
     if (s.short) out.push({ key: "short", red: true, text: "Short circuit: the supply is shorted to 0V through closed contacts." });
     if (s.unstable) out.push({ key: "chatter", red: true, text: "The circuit doesn't settle: relays chatter." });
@@ -224,6 +224,12 @@
         const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
         if (t) out.push({ key: `over:${d.id}`, red: false, text: `Warning: ${t}.`, at: d.id });
       }
+      // Loads with no draw (v0.8 E118): one amber line counting them, picking them when clicked. They count as 0.
+      const none = loadsOn.loads.filter((l) => !l.drawn);
+      if (none.length) {
+        const ids = [...new Set(none.map((l) => (l.id.startsWith("plant:") ? pointView(editor.project, l.id)?.el.id : l.id)).filter((x): x is string => !!x))];
+        out.push({ key: "nodraw", red: false, text: `${noDrawText(none.length)}.`, ids });
+      }
     }
     return out;
   });
@@ -231,6 +237,11 @@
 
   // --- Going to a part, and ringing it on hover --------------------------------------------------------
   const go = (at: string | undefined) => at && editor.goTo(at);
+  /** Picks several parts (v0.8 E118): goes to the first one's sheet and picks those on it. */
+  const pick = (ids: string[]) => {
+    editor.goTo(ids[0]!);
+    editor.selection = ids.filter((id) => editor.page.elements.some((e) => e.id === id));
+  };
   const ring = (at: string | undefined) => (editor.hoverRing = at ?? null);
   $effect(() => () => (editor.hoverRing = null));
 
@@ -281,7 +292,8 @@
     {#if kids}<button class="caret" onclick={() => fold(`power:${r.ref}`)} aria-label="{isFolded(`power:${r.ref}`) ? 'Open' : 'Fold'} {r.tag}">{isFolded(`power:${r.ref}`) ? "▸" : "▾"}</button>{:else if tree}<span class="caret"></span>{/if}
     <span class="who">
       <button class="go" onclick={() => go(r.at)}><strong>{r.tag}</strong>{#if r.label}<span class="label">{r.label}</span>{/if}</button>
-      {#each f.lines as line, i (i)}<span class="sub" class:warn={f.tone === "warn"}>{line}</span>{/each}
+      <!-- Why a figure is *-- A* (v0.8 E118), on hovering it. -->
+      {#each f.lines as line, i (i)}<span class="sub" class:warn={f.tone === "warn"} class:why={!!f.why && line.includes("-- A")} title={f.why && line.includes("-- A") ? f.why : undefined}>{line}</span>{/each}
       {#if f.bar !== undefined}<span class="bar"><span class:warn={f.tone === "warn"} style:width="{Math.min(100, f.bar * 100)}%"></span></span>{/if}
       {#if (place.scope === "all" || !tree) && r.sheet && r.sheet !== sheetNow}<span class="sub">sh. {r.sheet}</span>{/if}
       {#if r.elsewhere}<span class="sub">{r.elsewhere} more on other sheets</span>{/if}
@@ -335,7 +347,7 @@
         {#each alertsShown as a (a.key)}
           <div class="alert" class:red={a.red}>
             <span>{a.text}</span>
-            {#if a.at}<button class="show" onclick={() => go(a.at)} onmouseenter={() => ring(a.at)} onmouseleave={() => ring(undefined)}>Show it</button>{/if}
+            {#if a.at}<button class="show" onclick={() => go(a.at)} onmouseenter={() => ring(a.at)} onmouseleave={() => ring(undefined)}>Show it</button>{:else if a.ids?.length}<button class="show" onclick={() => pick(a.ids!)}>Pick them</button>{/if}
           </div>
         {/each}
         {#if alerts.length > 3}
@@ -599,6 +611,11 @@
   }
   .sub.warn {
     color: #b36b00;
+  }
+  /* A figure that says why it's *-- A* on hovering (v0.8 E118). */
+  .sub.why {
+    text-decoration: underline dotted;
+    cursor: help;
   }
   .caret {
     border: none;
