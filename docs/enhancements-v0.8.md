@@ -10,9 +10,11 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **The fifth fix build is E96 to E115, but E110, in one build** (ruled 5 Dec 2026), by the plan `design-v0.8.x5.md`. They were read against each other and against the source at 0.8.58 before the plan was written (the plan's §2a). **Loads and ratings are Simulate's** (ruled 5 Dec 2026): worked out and shown only there, so Draft and Check stay quick; Check says nothing of them. *Max* is everything a thing can reach, all on at once: no diversity and no inrush, by your ruling.
 
+**The sixth fix build is E116 to E127, in one build** (drafted 5 Dec 2026 from the first morning's testing of 0.8.71; it goes out on your word), by the plan `design-v0.8.x6.md`. Each was read against the source at 0.8.71, and the faults tried on scratch projects, before it was written down (the plan's §2a). Where an entry makes a call you haven't ruled on, it says *My call*; those are listed in the plan's §5. **A motor's phase rotation isn't checked** (ruled 5 Dec 2026): it's under *Looked at and left as they are*. **A simplified view comes in from v0.9's ideas** (ruled 5 Dec 2026, E127): two stages, full and simplified, hiding small print and renaming nothing. A three-stage view, and one that drew relays as R1, R2 with lamps untagged, were drafted the same morning and dropped: they didn't read as Ferrule's drawing.
+
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-115 entries, E1 to E115: 112 to build in v0.8, one looked at and left as it is (E3), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 on out of QA on build 0.8.58, the fourth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+127 entries, E1 to E127: 124 to build in v0.8, one looked at and left as it is (E3), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 on out of QA on build 0.8.71, the fifth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -37,6 +39,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **KS-01** gains a case in most of them and its pinned Check findings move with E73: each PR updates the snapshot and the benchmark doc.
   - **E80** was tried on a scratch copy, splitting its terminals into two conductors: numbers moved and Check warned. Rewritten on your question: Simulate parts a terminal's sides itself, and the drawing doesn't change.
   - **Not an entry:** the CP-02-building tests time out at 5 s on a slow machine; the third fix build gives them longer (its step 0).
+- **Found testing build 0.8.71, 5 Dec 2026, for the sixth fix build:** E116 (a three-wire power input crossed out for want of a neutral), E117 (a lamp lit through LT left out of the loads), E118 (one figure on a load that's on or off; *no draw set*; why a figure is `-- A`), E119 (a contactor pushed in at its poles), E120 (a plant's Power and Controls each say where the other is, with a *Go to*: left out of E112), E121 (a break drawn as one zigzag on a straight edge), E122 (current round a load across two lines), E123 (a supply's voltage picked from a list; 230 V to neutral, not 231), E124 (Check on a three-phase load's lines), E125 (the Devices table: columns by kind, rows inset), E126 (a KS-01 case: a 24 V actuator) and E127 (a simplified view of a schematic sheet, on screen and in print; out of `..\v0.9.0 Notes\ideas.md`). They go out as one fix build, by the plan `design-v0.8.x6.md`. **Already there, so not an entry:** a transformer wired across two lines of a 400 V supply with a 230 V primary is flagged by Check today (*takes 230 V AC; it's fed from Three phase, 400 V AC*), and passes with a 400 V one. A three-phase transformer isn't a part, and isn't asked for.
 - **Round two, 9 entries:** E2, E4, E7, E12, E18, E19, E20, E21, E23. (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -1495,6 +1498,202 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A project with a door and its backplate: the isolator's body placed, its handle appearing on the door in front of it; either dragged, the other following; *Free its handle*, then *Line up again*.
 
+- [ ] **E116. A three-wire power input isn't crossed out for want of a neutral.** *Fix. SM-33, SM-19 (E98's crosses), DE (a point's terminals). Found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wrong.** Plant fed on three phases with no neutral (a 400 V fan: U, V, W and PE) has its power terminals crossed out in Simulate, with *It needs its return (Neutral or 0V) to simulate* under them in Properties. Yet it simulates: current is drawn in on each line, and its load counts (tried on a scratch project; E106's motor shares the code). The rule that asks for a return is older than E106 and was never brought up to it.
+
+  **What's wanted.** A supply in, or a supply out, with **two or more Lines** needs no return: its lines are its circuit. Nothing is crossed and nothing is said. With **one Line**, or a +V, it still needs its Neutral or 0V, as now.
+
+  - **One rule, read in both places:** what Properties says under a point's terminals and what Simulate crosses out (E98) are the same list, so both change together.
+  - **Nothing is filled in:** roles stay set by hand (v0.6 E27).
+
+  *Where it is (build 0.8.71):* `roleProblems` in `src/core/points.ts` (its last branch asks every `supply-in` and `supply-out` for a return); what the load is made of, `powerLoad` in `src/core/sim.ts`, which already takes lines with no return.
+
+  **To look at once built.** KS-01's supply fan, its Power on sheet 1: U, V, W uncrossed in Simulate, current in on each, its draw in the three-phase supply's figures. A plant with one Line and no Neutral: still crossed, still said.
+
+- [ ] **E117. A lamp lit through its test terminal counts in the loads.** *Fix. SM-20, SM-22. Found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wrong.** The loads read a lamp across +V and −V only. A lamp lit through LT with its +V side open isn't in its supply's live figure; one wired on LT alone isn't in the max either (tried: a 5 VA lamp on LT lights, and its supply's figures leave it out). Simulate itself lights it rightly (`sim.ts` reads LT against the same return).
+
+  **What's wanted.** A lamp draws the same whichever way it's lit: through +V, through LT, or both (once, not twice). It's in its supply's live figure while it's lit, and in the max where either terminal can reach the supply.
+
+  - **Every figure that reads loads follows:** the supply's, each device's it's fed through (the lamp test button's circuit, the breaker above it), the Power tree, and the lamp's own figure (E118).
+  - **Which line of a three-phase supply** it's on is read from whichever terminal reaches one.
+
+  *Where it is (build 0.8.71):* `solve` in `src/core/supplyload.ts` (a load's `ends` are `a`, `more` and `b`; a lamp's `test` isn't among them), and the same walk where each device's load and the feed tree are found; the lamp's load, with `test`, in `src/core/sim.ts`.
+
+  **To look at once built.** KS-01 sheet 7's lamps with LT: lamp test held, the Controls supply's live figure goes up by each lamp's draw; let go, back down. CP-02: the same, with every lamp.
+
+- [ ] **E118. A load that's on or off shows one figure; a load with no draw says so; a figure that can't be given says why.** *Tweak. SM-22, SM-43 (the loads' own figures, E113). Found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wanted.** Three things on the figures Simulate prints.
+
+  - **One figure on a load.** A lamp, a coil, a timer coil, a motor, a socket outlet and a plant's power input are on or off: what they draw doesn't vary. Each shows its draw once, *5 VA* or *0.21 A* by the switch, in place of *Live 5 VA · max 5 VA*. **What carries other loads keeps both:** a supply, a transformer, a breaker, isolator, fuse or contactor, as *Live · max of rating*.
+  - ***no draw set*** on a load whose device gives no draw, or that has no device: today it shows nothing, so it can't be told from *Figures* being off. Grey, at the figure's size. It counts as 0, as now. **And one line in the panel's alerts,** amber, counting them: *3 loads have no draw set: they count as 0*, picking them when clicked.
+  - **`-- A` stays** (ruled 5 Dec 2026) where a figure is known in VA and not in amps. **Why is said** on hovering the figure and on its row in the panel: *No voltage is known here: set what its device gives* (a transformer's secondary with no Gives), or the supply's voltage where that's what's missing.
+
+  *My call:* grey for *no draw set* on the sheet and amber for its one line in the panel. A load that's missing its draw isn't a fault, so nothing is red.
+
+  *Where it is (build 0.8.71):* `loadFigureLines` and `deviceFigureLines` in `src/core/supplyload.ts` (and `LoadFigure`, which has a load's draw); the alerts and rows in `SimPanel.svelte` and `src/core/simpanel.ts`; the figures on the sheet in `Canvas.svelte`.
+
+  **To look at once built.** KS-01 sheet 1 in Simulate with *Figures: All*: each lamp one figure; a lamp with no device reading *no draw set*, and the alert counting it; the transformer's figure hovered where it reads `-- A`.
+
+- [ ] **E119. A contactor is pushed in by hand at its poles.** *Tweak. SM-1, SM-38 (E22). Raised 5 Dec 2026.*
+
+  **What's wanted.** A contactor can be pushed in by hand on a bench, whatever its coil is doing; one that's pulled in can't be pushed any further. In Simulate today that's done by flagging its coil (E22), which is on another part of the drawing, often another sheet.
+
+  - **Pressing a contactor's poles pushes it in:** its poles and its auxiliaries go over, its coil unpowered, **for as long as the mouse is down,** as a push button is held. **Shift+click leaves it in** until it's clicked again.
+  - **It's the coil's flag, given from the poles:** one state, not two. Pushed in, the coil's row in the panel reads *Flagged*, and unflagging there lets it out.
+  - **Nothing happens while its coil is energised:** it's in already.
+  - **Its poles are outlined in orange** as things that operate are (SM-1).
+  - **A contactor with no coil drawn** stays a switch clicked on and off, as now. **A relay's contacts aren't pushed:** its coil is flagged, as now.
+
+  *Where it is (build 0.8.71):* the `isolator` case in `compile`, `src/core/sim.ts` (`coilDriven`: a contactor with a coil gets no input of its own); `flag` and `hold` in the same file; the click in `Canvas.svelte` (`sim.hold`, `sim.flag`).
+
+  **To look at once built.** KS-01 sheet 1's motor contactor: its poles held, the motor runs with the coil dead; let go, it stops; Shift+click, it stays. With the coil energised, a press does nothing.
+
+- [ ] **E120. A plant's Power and its Controls each say where the other is, with a *Go to*.** *Missing. DR-65, DR-101. Left out of E112; found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wrong.** E112 lets a plant's Power be drawn on one view and its Controls on another. Neither view says the other exists: no break, no sheet to look on, and no *Go to* in Properties (the one E51 gave went when plant became drawn once, E88, and E112 didn't bring it back).
+
+  **What's wanted.**
+
+  - **A view that shows one section has a break** on a free edge (the edge E89 picks, as *power by others* has), and beside it where the other section is: ***CONTROLS ON 5.3*** on the Power view, ***POWER ON 1.2*** on the Controls view: the sheet and column of the other view, kept right as either is moved, as a module view's are.
+  - **While the other isn't drawn,** the words say so: *CONTROLS NOT DRAWN*.
+  - **Properties, under *Shows*,** has one line for the other view with one ***Go to***, as E51's line has.
+  - **A view showing both sections** has no break and no line. ***Power by others*** is unchanged.
+  - **Double-clicking the words** follows them, as a link end is followed.
+
+  *My call:* *NOT DRAWN* while the other section has no view, rather than no words at all, so a half-drawn plant reads as one on paper.
+
+  *Where it is (build 0.8.71):* the breaks and *POWER BY OTHERS* in the plant view's drawing, `src/core/symbols.ts` (`pbo`, `pboEdge`); `viewSections`, `sectionsDrawn` and `plantDrawnOnce` in `src/core/modules.ts` (the last has both views' addresses already); `onOtherViews` in `Props.svelte`.
+
+  **To look at once built.** KS-01's supply fan: sheet 1's Power view reading *CONTROLS ON 5.n*, sheet 5's Controls reading *POWER ON 1.n*; each *Go to*; one view moved a column, the other's words following.
+
+- [ ] **E121. A break is one zigzag on a straight edge.** *Tweak. DR-65, DR-75 (a view's breaks). Raised 5 Dec 2026.*
+
+  **What's wanted.** A view's broken edge is drawn today as a zigzag from end to end. It's to be the break line drafting packages draw: **the edge straight, with one small zigzag at its middle.** Less of it, and it reads the same.
+
+  - **Every break:** a module view's, at either end of its run; a plant view's, for *power by others* and for E120's sections. One piece of code draws them all, as now.
+  - **Its size** is the same on every break, whatever the edge's length: about one unit across and one along.
+  - **Nothing else moves:** the box, its terminals, the words beside a break.
+
+  *Goes with* E120, built before it so its new breaks are drawn the new way. Its picture is on the concepts canvas (*Break line*).
+
+  *Where it is (build 0.8.71):* `zig` and `zag` in the plant view's drawing, `src/core/symbols.ts`.
+
+  **To look at once built.** Print pictures of every module view and every plant break on the five fixtures, before and after: the edge alone has changed.
+
+- [ ] **E122. Current round a load across two lines goes in on one and back on the other.** *Tweak. SM-5. Found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wrong.** A transformer's primary on L1 and L2 shows current running in on both wires and back on neither (tried: both run from the supply to the transformer). E106's rule, *in on each line and nothing back*, is right for three lines, where no one wire is the way back. Across two it reads wrong: it's one loop.
+
+  **What's wanted.** A load across **exactly two lines** of a supply, with no neutral: current runs in on the first and back on the second, round the loop, as it does between a line and a neutral. Both wires stay drawn as lines (their colours, red when live). **Three lines stay as E106 has them.**
+
+  - **The first** is the lower-numbered line (L1 before L2 before L3).
+  - **Its figures don't change:** it counts on both lines at the line voltage (E101).
+
+  *Where it is (build 0.8.71):* `flowOnPage` in `src/core/flow.ts` (a supply *pushes current into its phase and takes it back at its return*; a second line isn't a return to it), and the load `powerLoad` makes with no return in `src/core/sim.ts`.
+
+  **To look at once built.** A KS-01 case on sheet 1: a 400/24 V transformer across L1 and L2 of the three-phase supply, a lamp on its secondary. In on P1's wire, back on P2's; Check quiet with a 400 V primary.
+
+- [ ] **E123. A supply's voltage is picked from a list, or typed; a three-phase supply reads 230 V to neutral, not 231.** *Tweak. DR-48, CK (the *takes* finding). Raised 5 Dec 2026.*
+
+  **What's wanted.**
+
+  - ***Voltage*** **offers the usual ones for its system** and still takes any number typed: single phase, *230* and *110*; three phase, *400*; DC and AC control, *24*, *12*, *48* and *110*. It's a list to pick from that can be typed over, not a fixed choice.
+  - **A three-phase supply says its voltage to neutral** beside the box: *400 V between lines, 230 V to neutral*.
+  - **That voltage is the nominal one, not the sum:** 400 gives 230, 415 gives 240, 380 gives 220; any other is its voltage over √3, to the nearest volt. Today Check writes *fed from Three phase, 231 V AC*, and a 230 V device on such a supply passes only because the check allows 3% either way.
+  - **One place works it out,** read by Check's *takes* finding, by Simulate's amps and by the box's own words.
+
+  *My call:* a list that can be typed over, rather than a fixed one. A fixed list would refuse the odd supply (a 110 V site transformer, a 48 V system) to guard against a slip the words beside the box already show.
+
+  *Where it is (build 0.8.71):* the supply's *Voltage* box in `SuppliesDialog.svelte`; a line's voltage to neutral, `voltageAcross` in `src/core/supplies.ts` (`s.voltage / Math.sqrt(3)`; `same` beside it allows 3%, which is what lets 230.9 pass for 230), and the same sum in `src/core/supplyload.ts`.
+
+  **To look at once built.** *Supplies*: the list under *Voltage* for each system; a three-phase supply at 400 saying 230 to neutral. A 400 V lamp between L1 and N: Check reads *fed from Three phase, 230 V AC*.
+
+- [ ] **E124. Check says when a three-phase load isn't on three different lines.** *Missing. CK (a new statement), SM-20. Raised 5 Dec 2026.*
+
+  **What's wanted.** A three-phase motor, or a plant's power input with three Lines, should have each of them on a different line of one three-phase supply. Today a motor with V and W on the same wire runs in Simulate and Check says nothing (tried).
+
+  - **One warning in Check for each such load,** read with every switch closed, saying what's wrong:
+    - two or three of its terminals on the same line: *M1: V and W are both on L2*;
+    - a terminal that reaches no line of a three-phase supply (it's on a neutral, on another supply, or on nothing that's fed): *M1: W isn't on a line*.
+  - **In Simulate it runs only while all three are live,** each from a different line: with one missing (a fuse opened on one phase, a pole not made) it doesn't run and draws nothing.
+  - **One rule for both:** the motor part and a plant's three-line power input, as their load is one piece of code (E106).
+  - **Not checked: which way round they are** (L1, L2, L3 to U, V, W or swapped). Ruled 5 Dec 2026; it's under *Looked at and left as they are*.
+  - **This is wiring, not loads:** nothing here reads a draw or a rating, so it sits in Check with the *takes* finding, which reads the same circuit.
+
+  *Where it is (build 0.8.71):* which of its supply's lines each load is on, `linesOf` in `solve`, `src/core/supplyload.ts` (Simulate's; Check has its own reading for *takes*, in `src/core/supplies.ts`); `powerLoad` and what makes a load energised in `src/core/sim.ts`; Check's findings in `src/core/checks.ts`.
+
+  **To look at once built.** A KS-01 case: a motor with V and W on one line, its finding pinned; in Simulate it doesn't run. Sheet 1's own motor: one pole's fuse opened, it stops.
+
+- [ ] **E125. The Devices table: columns by kind, and rows set in under their heading.** *Tweak. DE-106. Found testing build 0.8.71, 5 Dec 2026.*
+
+  **What's wanted.** Two things on the table in *Devices…* (both tabs, as they're one table).
+
+  - **Rows are set in under their group's heading,** so a device's tick box reads as under its group's, not beside it.
+  - **The one *Electrical* column becomes columns of its own, by kind.** Each group's heading names the columns its kind has, and each device's values sit under them:
+    - relay, timer: *Takes*, *Draw*, *Poles*;
+    - contactor: *Takes*, *Draw*, *Poles*, *Rated*;
+    - breaker, isolator, fuse: *Rated*, *Prints*;
+    - transformer: *Takes*, *Gives*, *Rating*, *Efficiency*;
+    - lamp, motor, socket: *Takes*, *Draw*;
+    - terminal block: *Ways*;
+    - module, plant: *Takes*, *Draw*, *Gives*, *Network*;
+    - anything: every one it has set.
+  - **A *Size* column,** width × height × depth in mm.
+  - **A value that Simulate reads and isn't set shows as *Not set*, in amber:** a load's *Draw*, a supply's *Rating*, a breaker's *Rated*. A transformer's *Efficiency* not set reads *Not set (100%)*.
+  - ***Used* stays a count;** hovering it lists the tags (*K1, K2, K3…*). *Show where it's used* is unchanged.
+  - **Sorting by a kind's column** sorts within each group. Search, the kind list, the filter, the tabs and the buttons are unchanged.
+
+  *My call:* this is concept A on the canvas (*Ferrule: Devices window table concepts*), with the tags on hover rather than concept B's column of them. Say if you'd rather B or C.
+
+  *Where it is (build 0.8.71):* `DevicesWindow.svelte` (its `.row` grid and `.ghead`); `electricalLine`, `deviceSays` and `fieldText` in `src/core/devices.ts`.
+
+  **To look at once built.** KS-01's devices in *Devices…*: each group's own columns; a lamp with no draw in amber; the rows set in; a column sorted.
+
+- [ ] **E126. KS-01: a 24 V actuator, its feedback coming up after its travel.** *Test case. SM-20, DE (a point's *Follows* and its delay). Raised 5 Dec 2026.*
+
+  **What it's for.** A damper or valve actuator as it's met on site: 24 V in, a 0–10 V control signal in, and a 0–10 V feedback out that says it's reached its end stop a while after it's told to go.
+
+  - **A plant item on KS-01's plant sheet** (sheet 5, or a sheet of its own if 5 is full): *Power*, a supply in on the Controls supply (24 V and 0V); *Control*, an analogue input, 0–10 V, from a module's analogue output; *Feedback*, an analogue output, 0–10 V, to a module's analogue input, which **follows *Control* after 10 seconds**.
+  - **In Simulate:** the module's output switched on, *Feedback* reads off; ten seconds on, it reads on, and the module's input sees it. Switched off, it drops at once.
+  - **An analogue point is on or off in Simulate,** so feedback is 0 V, then 10 V: no value between. That's as built, and the case's *What to check* says so.
+  - **Its expectation** (v0.6 E19) is on the sheet: the input should be on when the output has been on ten seconds.
+
+  *If it can't be built from what's there* (an output following its own item's input, with a delay), that's a fault to log, not something to build round: say so in the plan's §6.
+
+  *Where it is (build 0.8.71):* KS-01's script, `scripts/build-ks01.ts` and `src/bench/ks01.ts`; a point's `follows` and `delay` in `src/core/model.ts` (a condition's `ref` can be a point, `plant:<id>:<name>`).
+
+  **To look at once built.** The case in Simulate, with the clock: output on, feedback up at ten seconds.
+
+- [ ] **E127. A simplified view of a schematic sheet, on screen and in print.** *Missing. WN-2 (the view's buttons), DR (a new statement), the print and PDF statements. Raised 3 Dec 2026 and parked for v0.9; brought in and ruled 5 Dec 2026.*
+
+  **What it's for.** A drafting sheet carries a lot of small print. For reading how a panel works, for showing the application to people who aren't engineers, and for anyone who doesn't need to wire from it, the sheet is to be shown with the small print hidden. **Two stages** (ruled 5 Dec 2026): the sheet as it is, and simplified. Nothing is renamed and nothing moves: it's the same drawing with less on it.
+
+  - ***Simplified*** **is a switch in the view's buttons, beside *Colour check***, on every workbench that shows a schematic sheet (Draft, Annotate, Simulate). It's a switch of its own: the two can be on together.
+  - **What it hides** (ruled 5 Dec 2026, draft B):
+    - terminal markings on parts: a coil's *A1* and *A2*, a contact's *13* and *14*, a lamp's *+V*, *−V* and *LT*, a selector's and a push button's numbers, a breaker's, a transformer's *P1*, *S1*, a motor's *U*, *V*, *W*;
+    - a plant view's and a module view's terminal numbers and ids;
+    - wire colour codes (*Rd*, *Bk*);
+    - ratings: a breaker's or fuse's, a transformer's, a motor's, a cable's.
+  - **What stays:** tags, labels, wire numbers, a terminal strip's name and numbers, rails' and blocks' names and numbers, a lamp's colour, a plant's and a module's point names and what's written under them, contact tables, link ends and their places, *POWER BY OTHERS* and a break's words (E120), sections, and everything Annotate adds.
+  - **Hidden text leaves its room.** Nothing on the sheet moves between the two, so one drawing serves both.
+  - **In Simulate it works as anywhere:** the switch on, the sheet operates the same. Simulate's own figures follow *Figures* (SM-43), not this.
+  - **Print and Export PDF take it** (ruled 5 Dec 2026): each asks *Full* or *Simplified*, *Full* to start, whatever the switch on screen is. **A simplified print says *Simplified* in its title block,** so it isn't taken for the full drawing.
+  - **It's a view, not part of the project:** it isn't kept in the file, makes no undo step, and a project opens in full.
+  - **Layout sheets are left out** (ruled 5 Dec 2026): the switch does nothing on a GA. **Schedules, Check and Export DXF** are unchanged, and always full.
+  - **Editing carries on:** a label that's hidden can't be dragged while it's hidden; everything else works.
+
+  *My call:* Export DXF stays full, as a file for another package rather than a print to read. And where *Simplified* goes in the title block is left to the build: in keeping with *Status*, and noted in §6.
+
+  **How it's built.** Every text on a sheet says what it is already (`TextRole`: tag, label, term, note, xref; a wire's text is *number* or *colour*; a rating is marked `rating`). The switch is **one rule read where text is drawn,** on screen and in print: no part is drawn a second way. *POWER BY OTHERS* is marked `rating` so that it drags as one; it isn't a rating and stays.
+
+  *Where it is (build 0.8.71):* `TextRole` and each part's prims in `src/core/symbols.ts`; text drawn in `Prims.svelte` (its `class` is the role) and wire text in `Sheet.svelte` (`data-role`); `editor.colourCheck` in `src/web/editor.svelte.ts` and its button in `EditorView.svelte`; `PrintView.svelte`, the print route and Export PDF in `src/server/main.ts`; `TitleBlock.svelte`.
+
+  **To look at once built.** CP-02 sheet 12 with the switch off and on: the markings, colour codes and ratings gone, nothing else moved. The same sheet printed *Simplified*: the same, and its title block saying so. Printed *Full* with the switch on: full. Simulate run with it on. A GA sheet: unchanged.
+
 ## Layout
 
 - [x] **E1. Label plates: a tag each, and no text where it won't fit.** *Built: PR 203.* *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
@@ -1730,6 +1929,10 @@ Kept whole here, with its rulings, until v0.9's list is made. Nothing of it is b
   **Goes with** the Test workbench (`test-workbench.md`), whose questions are all ruled, in its §10.
 
 ## Looked at and left as they are
+
+- **A motor's phase rotation.** *Looked at and left as it is. Raised and ruled 5 Dec 2026, with E124.*
+
+  Whether L1, L2, L3 arrive at U, V, W in order or with two swapped isn't checked. A reversing starter swaps two phases on purpose, and which way a motor should turn isn't on the drawing: it's found at commissioning and put right by swapping two cores. A warning would fall on drawings that are right. E124 checks what's always wrong: a line missing, or two terminals on one line.
 
 - ~~**E3. A panel switch as a part of its own.**~~ *Looked at and left as it is. From point 48. Build 0.7.19. Ruled 30 Nov 2026.*
 
