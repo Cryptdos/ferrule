@@ -43,7 +43,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, streamlinedHides, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, streamlinedHides, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -135,7 +135,7 @@
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
-    | { kind: "ratingblock"; id: string; start: Vec; from: Vec; delta: Vec }
+    | { kind: "ratingblock"; id: string; start: Vec; from: Vec; delta: Vec; /** A coil's tag (v0.8 E136), not a rating. */ tag?: boolean }
     | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
     | { kind: "mark"; id: string; t: number }
     | { kind: "wiretext"; seg: string; f: number }
@@ -1077,6 +1077,13 @@
       gesture = { kind: "endname", id: en.el.id, end: en.end, start: pt, from: en.el.namesAt?.[en.end] ?? [0, 0], delta: [0, 0] };
       return;
     }
+    // A selected coil's tag moves by itself (v0.8 E136): out of its box with Shift held (a plain drag there moves the
+    // coil), and by a plain drag once it's out.
+    const tb = selectedTagBlock();
+    if (tb && pointInRect(pt, tb.r, 0.1) && (e.shiftKey || !!tb.el.tagAt)) {
+      gesture = { kind: "ratingblock", tag: true, id: tb.el.id, start: pt, from: tb.el.tagAt ?? [0, 0], delta: [0, 0] };
+      return;
+    }
     // The selected part's rating moves by itself (v0.8 E40).
     const rb = selectedRatingBlock();
     if (rb && pointInRect(pt, rb.r, 0.2)) {
@@ -1330,7 +1337,8 @@
       return;
     }
     if (g.kind === "ratingblock") {
-      if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { ratingAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
+      const at: Vec = [g.from[0] + g.delta[0], g.from[1] + g.delta[1]];
+      if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, g.tag ? { tagAt: at } : { ratingAt: at }));
       return;
     }
     if (g.kind === "mark") {
@@ -1660,12 +1668,22 @@
   }
   const ratingBlock = $derived.by(() => {
     void editor.selection;
-    const rb = selectedRatingBlock();
-    if (!rb) return null;
     const g = gesture as Gesture;
+    const tagDrag = g?.kind === "ratingblock" && !!g.tag;
+    const rb = tagDrag ? selectedTagBlock() : selectedRatingBlock();
+    if (!rb) return null;
     const d = g?.kind === "ratingblock" ? g.delta : [0, 0];
     return { x: rb.r.x + d[0], y: rb.r.y + d[1], w: rb.r.w, h: rb.r.h, moving: g?.kind === "ratingblock" };
   });
+  /** The one selected coil's tag, a block of its own (v0.8 E136). */
+  function selectedTagBlock(): { el: Element; r: { x: number; y: number; w: number; h: number } } | null {
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;
+    const el = page.elements.find((x) => x.id === editor.selection[0]);
+    const g = el ? geoms.get(el.id) : undefined;
+    if (!el || !g) return null;
+    const r = tagBlockRect(el, g);
+    return r ? { el, r } : null;
+  }
   /** The one selected plant view's mark (v0.7 E6): where it is on the sheet, and its place round the outline. */
   function selectedMark(): { el: Element; at: Vec; t: number } | null {
     if (bench !== "draft" || page.ga || editor.selection.length !== 1) return null;

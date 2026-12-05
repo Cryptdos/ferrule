@@ -71,6 +71,10 @@ export type Prim =
       stays?: boolean;
       /** A tag the Streamlined view hides (v0.8 E129): every part's but a coil's and a coil-worked contact's. */
       plainTag?: boolean;
+      /** A rail's or block's colour code in its name (v0.8 E132): hidden in the Streamlined view, as a wire's is. */
+      colourCode?: boolean;
+      /** A coil's tag in its box (v0.8 E136): a block of its own, dragged by itself (`tagAt`), not with the label. */
+      ownTag?: boolean;
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -265,6 +269,24 @@ function bool(el: Element, key: string, fallback: boolean): boolean {
 const LABEL_CLOSE = (TAG - DETAIL) * CAP_HEIGHT;
 /** Where a part's label goes under the tag and cross-reference: the line a 2.5 mm label had, closed up (v0.8 E41). */
 const LABEL_Y = 3.0 - LABEL_CLOSE;
+
+/**
+ * The coil (v0.8 E136): a box twice as wide as it's high, 8.65 by 4.33 mm, its tag inside at 2.5 mm (wide enough for
+ * a sheet-column tag up to K99-99), 4 units from terminal to terminal as every in-line part (E95), A1 and A2 clear of
+ * the box. The tag is a block of its own (`ownTag`), dragged by itself (`tagAt`), apart from the label.
+ */
+const COIL_W = 8.65 / UNIT_MM;
+const COIL_H = 4.33 / UNIT_MM;
+function coilBox(): Prim[] {
+  return [
+    line([0, -HALF], [0, -COIL_H / 2]),
+    line([0, COIL_H / 2], [0, HALF]),
+    rect(-COIL_W / 2, -COIL_H / 2, COIL_W, COIL_H),
+    term(0.45, TN_TOP, "A1"),
+    term(0.45, TN_BOT, "A2"),
+    { ...(text(0, (TAG * CAP_HEIGHT) / 2, "{tag}", TAG, "middle", "tag") as Extract<Prim, { t: "text" }>), ownTag: true },
+  ];
+}
 
 /**
  * Tag on the left of a vertical symbol, its cross-reference under it, and
@@ -1276,40 +1298,34 @@ const SYMBOLS: SymbolDef[] = [
           const mode = timerFunction(el);
           const time = str(el, "time", "");
           const code = str(el, "code", "");
-          // Function mark in a box on the left of the coil (IEC 60617 for the two delays).
-          const bx = -2.8;
+          // Function mark in a box on the left of the coil (IEC 60617 for the two delays), against its wider box (v0.8 E136).
+          const bx = -COIL_W / 2 - 1.2;
           const mark: Prim[] = [rect(bx, -1.1, 1.2, 2.2, mode.value === "off")];
           if (mode.value === "on") mark.push(line([bx, -1.1], [bx + 1.2, 1.1]), line([bx, 1.1], [bx + 1.2, -1.1]));
           if (mode.value === "on-off") mark.push(line([bx, -1.1], [bx + 1.2, 1.1]), { t: "poly", pts: [[bx, 1.1], [bx + 1.2, 1.1], [bx + 1.2, -1.1]], fill: true });
           if (mode.wave) mark.push(line(...mode.wave.map(([x, y]) => [bx + 0.15 + x * 0.9, y * 0.7] as Vec)));
           // What it does, under the tag: the function (with the maker's code) and the time.
           const fn = [mode.short, time, code ? `(${code})` : ""].filter(Boolean).join(" ");
-          const tx = -3.3;
+          const tx = bx - 0.5;
           const prims: Prim[] = [
-            line([0, -HALF], [0, -1.1]),
-            line([0, 1.1], [0, HALF]),
-            rect(-1.6, -1.1, 3.2, 2.2),
+            ...coilBox(),
             ...mark,
-            term(0.45, TN_TOP, "A1"),
-            term(0.45, TN_BOT, "A2"),
-            text(tx, 0.5, "{tag}", TAG, "end", "tag"),
-            // Part of the label block, so dragging the label takes it along.
-            { ...(text(tx, 1.75, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
+            // Its label, then what it does under it (the function, with the maker's code, and the time): one block.
+            ...(el.label ? [text(tx, 0.5, "{label}", DETAIL, "end", "label")] : []),
+            { ...(text(tx, el.label ? 1.75 : 0.5, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
           ];
-          if (el.label) prims.push(text(tx, LABEL_Y, "{label}", DETAIL, "end", "label"));
-          return { prims, terminals: vterms("A1", "A2"), body: { x: -2.8, y: -1.1, w: 4.4, h: 2.2 } };
+          return { prims, terminals: vterms("A1", "A2"), body: { x: bx, y: -COIL_H / 2, w: COIL_W / 2 - bx, h: COIL_H } };
       }
+      // Its label beside the box, the cross-reference under it: one block, dragged as a part's label is.
+      const lx = -COIL_W / 2 - 0.5;
       return {
         prims: [
-          line([0, -HALF], [0, -1.1]),
-          line([0, 1.1], [0, HALF]),
-          rect(-1.6, -1.1, 3.2, 2.2),
-          term(0.45, TN_TOP, "A1"),
-          term(0.45, TN_BOT, "A2"),
-          ...tagAndLabel(-2.1, el),
+          ...coilBox(),
+          ...(el.label ? [text(lx, 0.5, "{label}", DETAIL, "end", "label")] : []),
+          { ...(text(lx, el.label ? 1.75 : 0.5, "{xref}", DETAIL, "end", "xref") as Extract<Prim, { t: "text" }>), block: true },
         ],
         terminals: vterms("A1", "A2"),
-        body: { x: -1.6, y: -1.1, w: 3.2, h: 2.2 },
+        body: { x: -COIL_W / 2, y: -COIL_H / 2, w: COIL_W, h: COIL_H },
       };
     },
   },
@@ -1655,16 +1671,17 @@ const SYMBOLS: SymbolDef[] = [
     params: [
       // A check for whoever buys and fits it (v0.6 E7): the mark for a safety isolating transformer, IEC 60417-5222.
       { key: "safety", label: "Safety isolating transformer", type: "bool", default: false },
-      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA" },
+      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA", when: (el, project) => !project || !ratedByDevice(project, el) },
     ],
     kind: () => "transformer",
-    draw(el) {
+    draw(el, t) {
       // IEC 60617 form 2 (v0.6 E7): two windings of three half-circles, bulging towards the
       // core's two lines between them. 8 units tall; P1 and P2 4 above the centre, S1 and S2 4
       // below, each pair 3 apart as switch poles are, so it wires straight from an isolator or MCB.
       // Its body is metal and always earthed: an earth terminal on a line off the core's right,
       // 5 units right of P1, unnamed. An earth symbol of whichever type is drawn off it.
-      const rating = str(el, "rating", "");
+      // From its device where it has a rating (v0.8 E135), else as typed.
+      const rating = t?.rating ?? str(el, "rating", "");
       const arcs = (y: number, sweep: 0 | 1): Prim[] =>
         [0, 1, 2].map((k) => ({ t: "arc", from: [k, y] as Vec, to: [k + 1, y] as Vec, r: 0.5, sweep }) as Prim);
       const prims: Prim[] = [
@@ -2589,21 +2606,25 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   const [rx, ry] = el.namesAt?.right ?? [0, 0];
   // On a supply (v0.8 E36): its number at 2.5 mm and its conductor's name small in brackets, `(L) 1` at the left end and
   // `1 (L)` at the right (v0.8 E39); a local one's name as it is. Each run's width, for the tag before it.
-  const parts: { s: string; size: number }[] = t?.barName ? [...(t.barName.number ? [{ s: t.barName.number, size: TAG }] : []), { s: `(${t.barName.conductor})`, size: DETAIL }] : name ? [{ s: name, size: TAG }] : [];
+  // Its colour after its number, small, as a wire's label prints it (v0.8 E132): `(24V) 3 Rd` and `3 Rd (24V)`.
+  type Run = { s: string; size: number; colour?: boolean };
+  const nmb: Run[] = t?.barName?.number ? [{ s: t.barName.number, size: TAG }] : [];
+  const col: Run[] = t?.barName && t.barColour ? [{ s: t.barColour, size: DETAIL, colour: true }] : [];
+  const cond: Run[] = t?.barName ? [{ s: `(${t.barName.conductor})`, size: DETAIL }] : [];
+  const parts: Run[] = t?.barName ? [...nmb, ...col, ...cond] : name ? [{ s: name, size: TAG }] : [];
+  // Laid out left to right from where the name starts: before the left end, after the right one. The number is next
+  // to the bar at both ends (v0.8 E39), its colour after it: `(FCCT) 9 Rd` at the left, `9 Rd (FCCT)` at the right.
+  const runs = (end: "left" | "right"): Run[] => (t?.barName ? (end === "left" ? [...cond, ...nmb, ...col] : parts) : parts);
   const GAP = 0.45;
-  const widths = parts.map((q) => textWidth(q.s, q.size));
-  const nameW = widths.reduce((a, b) => a + b, 0) + GAP * Math.max(0, parts.length - 1);
+  const widthOf = (rs: Run[]) => rs.reduce((a, q) => a + textWidth(q.s, q.size), 0) + GAP * Math.max(0, rs.length - 1);
+  const nameW = widthOf(parts);
   const endTexts = (end: "left" | "right"): Prim[] => {
     const out: Prim[] = [];
-    // Laid out left to right from where the name starts: before the left end, after the right one.
-    // The number is next to the bar at both ends (v0.8 E39): at the left end the name in brackets comes first, `(FCCT) 9`;
-    // at the right end the number first, `9 (FCCT)`. A local name is one run either way.
-    const order = end === "left" ? [...parts.keys()].reverse() : [...parts.keys()];
     let x = end === "left" ? -0.8 + lx - nameW : len + 0.8 + rx;
     const y = 0.45 + (end === "left" ? ly : ry);
-    for (const i of order) {
-      out.push({ ...text(x, y, parts[i]!.s, parts[i]!.size, "start", "note"), endName: end } as Prim);
-      x += widths[i]! + GAP;
+    for (const q of runs(end)) {
+      out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end, ...(q.colour ? { colourCode: true } : {}) } as Prim);
+      x += textWidth(q.s, q.size) + GAP;
     }
     return out;
   };
@@ -3215,6 +3236,8 @@ export interface GeometryText {
   name?: string;
   /** On a supply (v0.8 E36): a block's or rail's number and its conductor's name, printed `1 (L)`. */
   barName?: { number: string; conductor: string };
+  /** A rail's or block's colour code, its own else its distribution's (v0.8 E132): `Rd`. */
+  barColour?: string;
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */
   names?: Partial<Record<ConductorRole, string>>;
   /** A power rail's supply's voltage band, which sets how heavy it's drawn (v0.5 A23). */
@@ -3307,6 +3330,14 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
     for (let i = 0; i < prims.length; i++) {
       const q = prims[i]!;
       if (q.t === "text" && inLabelBlock(q)) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
+    }
+  }
+  // A coil's tag moved by hand, by itself (v0.8 E136).
+  if (el.tagAt && (el.tagAt[0] || el.tagAt[1])) {
+    const [dx, dy] = el.tagAt;
+    for (let i = 0; i < prims.length; i++) {
+      const q = prims[i]!;
+      if (q.t === "text" && q.ownTag) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
     }
   }
   // The rating moved by hand, by itself (v0.8 E40).
@@ -3470,7 +3501,7 @@ export function connectorNames(el: Element): string[] {
  */
 export function streamlinedHides(p: Prim): boolean {
   if (p.t !== "text" || p.stays || p.breakWords) return false;
-  return p.role === "term" || !!p.rating || !!p.plainTag;
+  return p.role === "term" || !!p.rating || !!p.plainTag || !!p.colourCode;
 }
 /**
  * A wire's texts the Streamlined view hides: its colour code (v0.8 E127), and its number on a leg with an end on a
@@ -3480,7 +3511,7 @@ export const streamlinedHidesWire = (role: string, onBusbar: boolean): boolean =
 
 /** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked; not a rating (v0.8 E40). */
 // A text with block: false stays where it's drawn though it's a tag: a boundary terminal's number in its cell (v0.7 E5).
-export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => !p.rating && p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
+export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => !p.rating && !p.ownTag && p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
 
 /**
  * A part's rating (v0.8 E40): the isolator's overload setting, the fuse's, the transformer's and the
@@ -3507,6 +3538,11 @@ export function endNameRects(el: Element, g: Geometry): { end: "left" | "right";
 /** An element's label block on the sheet: the box round its tags and labels, or null if it has none. */
 export function labelBlockRect(el: Element, g: Geometry): Rect | null {
   return blockRect(el, g, inLabelBlock);
+}
+
+/** A coil's tag on the sheet (v0.8 E136): the box round it, to drag it by, or null if it has none of its own. */
+export function tagBlockRect(el: Element, g: Geometry): Rect | null {
+  return blockRect(el, g, (p) => !!p.ownTag);
 }
 
 /** An element's rating on the sheet (v0.8 E40): the box round it, to drag it by, or null if it has none. */
@@ -4237,6 +4273,8 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
  */
 export function ratedByDevice(project: Project, el: Element): boolean {
   const d = ratingDevice(project, el);
+  // A transformer prints its device's rating (v0.8 E135): what it takes and gives, and its VA.
+  if (el.symbol === "transformer") return !!d && typeof d.ratingVa === "number" && d.ratingVa > 0;
   return !!d && typeof d.ratedA === "number" && d.ratedA > 0;
 }
 
@@ -4245,6 +4283,7 @@ export function ratedByDevice(project: Project, el: Element): boolean {
  * main contacts' coil's, where the contactor's device is given; none for an overload relay or anything else.
  */
 export function ratingDevice(project: Project, el: Element): NonNullable<Project["devices"]>[number] | undefined {
+  if (el.symbol === "transformer") return el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
   if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;
   let id = el.device;
   if (!id && el.symbol === "isolator" && str(el, "function", "isolator") === "contactor" && el.links.length) {

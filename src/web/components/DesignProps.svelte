@@ -389,7 +389,7 @@
         </div>
       {/if}
       {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
-      <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button></div>
+      <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
       <div class="actions">
         <button onclick={() => editor.openTerminals(plant.id)} title="Its terminals, and the points they make">Terminals…</button>
         <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>

@@ -11,6 +11,7 @@
   const autoprint = (window as { __FERRULE_AUTOPRINT__?: boolean }).__FERRULE_AUTOPRINT__ === true;
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
   const streamlined = (window as { __FERRULE_STREAMLINED__?: boolean }).__FERRULE_STREAMLINED__ === true;
+  const colour = (window as { __FERRULE_COLOUR__?: boolean }).__FERRULE_COLOUR__ === true;
 
   let editor: Editor | null = $state(null);
   let error = $state("");
@@ -56,7 +57,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} {streamlined} />
+  <PrintView project={printData} {autoprint} {solo} {streamlined} {colour} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}

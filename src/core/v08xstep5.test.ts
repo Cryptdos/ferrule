@@ -20,7 +20,8 @@ function geo(symbol: string, params: Record<string, string | number | boolean> =
 }
 
 describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-justified", () => {
-  for (const symbol of ["lamp", "contact", "pushbutton", "selector", "isolator", "fuse", "coil", "motor", "transformer"]) {
+  // A coil's tag is in its box now (v0.8 E136): tested in v08x7step4.
+  for (const symbol of ["lamp", "contact", "pushbutton", "selector", "isolator", "fuse", "motor", "transformer"]) {
     test(`${symbol}: the tag 2.5 mm, the label 1.8 mm, both ending at one x, the label closed up`, () => {
       const { g } = geo(symbol);
       const tag = texts(g).find((x) => x.role === "tag")!;

@@ -65,6 +65,15 @@ export class Editor {
     this.designView = "devices";
     this.designPick = { plant: [], row: key };
   }
+  /**
+   * Go to a part's device (v0.8 E134): *Devices…* on the Project tab with it picked, so Properties edits it. Design's
+   * *Devices →* goes to the row where a device is picked; this goes to the device.
+   */
+  goToDevice(id: string): void {
+    this.showDevice("");
+    this.designPick = { plant: [], device: id };
+    this.open.devices = true;
+  }
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
   designFolded: string[] = $state([]);
   /** The plant or module the Terminals window shows (A67). */

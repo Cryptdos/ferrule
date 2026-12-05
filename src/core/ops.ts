@@ -302,6 +302,7 @@ export interface ElementPatch {
   labelAt?: Vec | null;
   /** The rating's place (v0.8 E40); null puts it back. */
   ratingAt?: Vec | null;
+  tagAt?: Vec | null;
   /** Move a rail's or block's name at one end by this much from its place; null puts it back (v0.7 E13). */
   nameAt?: { end: "left" | "right"; at: Vec | null };
 }
@@ -337,6 +338,11 @@ export function updateElement(project: Project, pageId: string, id: string, patc
   if (patch.ratingAt !== undefined) {
     if (patch.ratingAt && (patch.ratingAt[0] || patch.ratingAt[1])) el.ratingAt = [hundredth(patch.ratingAt[0]), hundredth(patch.ratingAt[1])];
     else delete el.ratingAt;
+  }
+  // A coil's tag, by itself (v0.8 E136).
+  if (patch.tagAt !== undefined) {
+    if (patch.tagAt && (patch.tagAt[0] || patch.tagAt[1])) el.tagAt = [hundredth(patch.tagAt[0]), hundredth(patch.tagAt[1])];
+    else delete el.tagAt;
   }
   if (patch.nameAt !== undefined && isBar(el)) {
     const { end, at } = patch.nameAt;

@@ -2,7 +2,8 @@ import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { plantLabel, voltageBand, type Element, type Project } from "./model";
 import { coilType, isBar, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
-import { deviceRatingText } from "./devices";
+import { deviceRatingText, transformerRatingText } from "./devices";
+import { colourText } from "./wirecolours";
 import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
@@ -54,7 +55,7 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     t.timed = typeof coil.params.mode === "string" ? coil.params.mode : "on";
   }
   // A protective or switching part prints its device's rating where it has a rated current (v0.8 E107).
-  if (ratedByDevice(project, el)) t.rating = deviceRatingText(ratingDevice(project, el));
+  if (ratedByDevice(project, el)) t.rating = el.symbol === "transformer" ? transformerRatingText(ratingDevice(project, el)) : deviceRatingText(ratingDevice(project, el));
   // A contact's marks go by its coil's type (v0.8 E75).
   if (el.symbol === "contact" && m?.el.symbol === "coil") t.coil = coilType(m.el);
   // A module view's title row: A3-23 · DI-8 · part of A2-5, AHU-1 outstation (controller.md §5).
@@ -85,6 +86,9 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     t.name = d ? [d.name, d.tag].filter((x) => x !== undefined && x !== "").join(" ") : String(el.params.name ?? "");
     // Printed number first, the conductor's name small in brackets after it (v0.8 E36): `1 (L)`, `4 (CCT)`.
     if (d) t.barName = { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
+    // Its colour, as Colour check reads it: its own, else its distribution's (v0.8 E132).
+    const code = colourText(String(el.params.colour ?? "") || d?.colour);
+    if (code) t.barColour = code;
     // A power rail is drawn by its supply's voltage (design-wire-numbering §4b).
     // Worked out from its supply's voltage and system (v0.6 E29): a return at its supply's weight.
     const sup = d ? project.supplies.find((x) => x.id === d.supply) : undefined;

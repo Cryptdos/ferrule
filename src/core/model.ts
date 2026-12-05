@@ -49,8 +49,9 @@ export const FORMAT = "ferrule";
  * 41: v0.8.x5 step 7 (E112), a plant's power (power, powerPoints) in place of powerByOthers; a plant view's Shows.
  * 42: v0.8.x5 step 8 (E115), a door handle freed from its body (free).
  * 43: v0.8.x7 step 2 (E7), the project's serial number (project.serialNo).
+ * 44: v0.8.x7 step 4 (E136), a coil's tag has a place of its own (tagAt).
  */
-export const FORMAT_VERSION = 43;
+export const FORMAT_VERSION = 44;
 
 export type ParamValue = string | number | boolean;
 
@@ -96,6 +97,8 @@ export interface Element {
   labelAt?: Vec;
   /** Its rating, a block of its own, moved by this much from its place (v0.8 E40). */
   ratingAt?: Vec;
+  /** A coil's tag, drawn in its box and dragged by itself (v0.8 E136), moved by this much from its place. */
+  tagAt?: Vec;
   /** A power rail's or distribution block's name at each end, moved by this much from its place (v0.7 E13). */
   namesAt?: { left?: Vec; right?: Vec };
   /** A Wire sizes table's rows added by hand, under its supplies' (v0.8 E38): printed text, read by nothing. */
