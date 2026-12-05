@@ -19,6 +19,7 @@ import { listSymbols, localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
 import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
+import { deviceFigureLines, deviceOver, highestPole, loadText, overRating, overText, supplyFigureLines, supplyLoads, usesLoads } from "../core/supplyload";
 import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
 import { setNumberingLock } from "../core/locks";
@@ -835,11 +836,11 @@ export const TOOLS: Tool[] = [
   {
     name: "devices",
     description:
-      "Design's Devices view (v0.5): everything that needs a real device (each drawn part, each terminal strip, each module and plant item) with the device it has, and the project's device table. set gives things a device: things are part tags (K3-16), strip names (X1) or plant tags; device is a device's name or id, or '' for none. A device that doesn't suit one of them is refused. add makes a device in this project first {name, maker, part, suits, w, h, d, va, takes, gives, ratingVa, efficiency, poles}: what a thing takes, gives and draws is its device's (takes {v, kind: ac, dc or both}; gives {v, ac}; efficiency 0 to 1; poles, a relay's, which Check compares with its contacts) (suits: relay, contactor, timer, mcb, isolator, fuse, terminal, lamp, pushbutton, selector, block, transformer, socket, connBlock, plugSocket, module, plant, or '' for anything; w × h as seen on the backplate, mm). What's placed on a GA takes its device's size.",
+      "Design's Devices view (v0.5): everything that needs a real device (each drawn part, each terminal strip, each module and plant item) with the device it has, and the project's device table. set gives things a device: things are part tags (K3-16), strip names (X1) or plant tags; device is a device's name or id, or '' for none. A device that doesn't suit one of them is refused. add makes a device in this project first {name, maker, part, suits, w, h, d, va, takes, gives, ratingVa, efficiency, poles, ratedA, prints}: what a thing takes, gives and draws is its device's (takes {v, kind: ac, dc or both}; gives {v, ac}; efficiency 0 to 1; poles, a relay's, which Check compares with its contacts; ratedA, a breaker's, isolator's, fuse's or contactor's rated current, which Simulate reads its load against and the part prints with prints after it, v0.8 E107) (suits: relay, contactor, timer, mcb, isolator, fuse, terminal, lamp, pushbutton, selector, block, transformer, socket, connBlock, plugSocket, module, plant, motor, or '' for anything; w × h as seen on the backplate, mm). What's placed on a GA takes its device's size.",
     inputSchema: obj(
       {
         project,
-        add: { type: "object", description: "A device to make in this project: {name, maker?, part?, suits?, w, h, d?, va?, takes?: {v, kind}, gives?: {v, ac}, ratingVa?, efficiency?, poles?, ways?}" },
+        add: { type: "object", description: "A device to make in this project: {name, maker?, part?, suits?, w, h, d?, va?, takes?: {v, kind}, gives?: {v, ac}, ratingVa?, efficiency?, poles?, ratedA?, prints?, ways?}" },
         set: { type: "object", description: "{things: [tags or strip names], device: name or id, '' for none}" },
       },
       ["project"],
@@ -858,6 +859,8 @@ export const TOOLS: Tool[] = [
             ...(n("ratingVa") > 0 ? { ratingVa: n("ratingVa") } : {}),
             ...(n("efficiency") > 0 ? { efficiency: n("efficiency") } : {}),
             ...(n("poles") > 0 ? { poles: n("poles") } : {}),
+            ...(n("ratedA") > 0 ? { ratedA: n("ratedA") } : {}),
+            ...(t("prints") ? { prints: t("prints") } : {}),
             ...(n("ways") > 0 ? { ways: n("ways") } : {}),
             ...(tk && typeof tk.v === "number" ? { takes: { v: tk.v, ...(tk.kind === "ac" || tk.kind === "dc" || tk.kind === "both" ? { kind: tk.kind } : {}) } } : {}),
             ...(gv && typeof gv.v === "number" ? { gives: { v: gv.v, ...(typeof gv.ac === "boolean" ? { ac: gv.ac } : {}) } } : {}),
@@ -1072,7 +1075,7 @@ export const TOOLS: Tool[] = [
   {
     name: "simulate",
     description:
-      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
+      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken; where the project's devices say draws or ratings, each supply's and each protective or switching device's load, live and max in amps (*Live 0.30 A · max 0.43 A of 2 A*), and a warning for each over its rating (v0.8 E103, E107). Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
     inputSchema: obj(
       {
         project,
@@ -1086,6 +1089,26 @@ export const TOOLS: Tool[] = [
       const tagOf = new Map<string, string>();
       for (const pg of p.pages) for (const el of pg.elements) tagOf.set(el.id, `${displayTag(el, p)}${el.label ? " " + resolveFields(el.label, p) : ""}`.trim());
       const list = things(p);
+      // Loads and ratings (v0.8 E103, E107), as Simulate shows them, in amps: each supply's and each
+      // protective or switching device's figures, and a warning for each over its rating.
+      const loadsAt = (s: SimState) => {
+        if (!usesLoads(p)) return {};
+        const r = supplyLoads(p, c, s);
+        const warnings = [
+          ...r.supplies.map((x) => overText(x.name, overRating(x), loadText(x.liveVa ?? 0, "A", x.volts, !!x.phases), loadText(x.worstVa, "A", x.volts, !!x.phases), loadText(x.ratingVa ?? 0, "A", x.volts, !!x.phases))),
+          ...r.devices.map((d) => {
+            const a = (v: number) => (Number.isNaN(v) ? "-- A" : `${Math.round(v * 100) / 100} A`);
+            return overText(d.name, deviceOver(d), a(highestPole(d.poles.live)), a(highestPole(d.poles.worst)), `${d.ratedA ?? 0} A`);
+          }),
+        ].filter((x): x is string => !!x);
+        return {
+          loads: {
+            supplies: r.supplies.map((x) => ({ name: x.name, figures: supplyFigureLines(x, "A") })),
+            devices: r.devices.map((d) => ({ name: d.name, figures: deviceFigureLines(d, "A"), ...(d.fusedTerminal ? { fusedTerminal: true } : {}) })),
+            ...(warnings.length ? { warnings } : {}),
+          },
+        };
+      };
       const report = (s: SimState) => ({
         t: Math.round(s.t * 10) / 10,
         energised: Object.entries(s.energised).filter(([k, v]) => v && !c.points.has(k) && !k.endsWith(":f")).map(([k]) => tagOf.get(k) ?? k),
@@ -1094,6 +1117,7 @@ export const TOOLS: Tool[] = [
         ...brokenNow(c, s, p, list),
         ...(s.short ? { short: true } : {}),
         ...(s.unstable ? { unstable: true } : {}),
+        ...loadsAt(s),
       });
       let s = initialState(c);
       const steps: object[] = [{ step: "start", ...report(s) }];

@@ -42,7 +42,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "notes" | "comms">>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms">>;
   /** One change: to the library entry (the copy follows), or to this project's own device. */
   function save(patch: Patch) {
     const d = dev;
@@ -72,7 +72,7 @@
 
   async function toLibrary(d: ProjectDevice) {
     await run("up", async () => {
-      const e = await api.devices.add({ name: d.name, maker: d.maker, part: d.part, kind: d.kind, w: d.w, h: d.h, d: d.d, ...(d.module ? { module: d.module } : {}), ...(d.va ? { va: d.va } : {}), ...(d.takes ? { takes: d.takes } : {}), ...(d.gives ? { gives: d.gives } : {}), ...(d.ratingVa ? { ratingVa: d.ratingVa } : {}), ...(d.efficiency ? { efficiency: d.efficiency } : {}), ...(d.poles ? { poles: d.poles } : {}), ...(d.ways ? { ways: d.ways } : {}), ...(d.comms ? { comms: d.comms } : {}) });
+      const e = await api.devices.add({ name: d.name, maker: d.maker, part: d.part, kind: d.kind, w: d.w, h: d.h, d: d.d, ...(d.module ? { module: d.module } : {}), ...(d.va ? { va: d.va } : {}), ...(d.takes ? { takes: d.takes } : {}), ...(d.gives ? { gives: d.gives } : {}), ...(d.ratingVa ? { ratingVa: d.ratingVa } : {}), ...(d.efficiency ? { efficiency: d.efficiency } : {}), ...(d.poles ? { poles: d.poles } : {}), ...(d.ratedA ? { ratedA: d.ratedA } : {}), ...(d.prints ? { prints: d.prints } : {}), ...(d.ways ? { ways: d.ways } : {}), ...(d.comms ? { comms: d.comms } : {}) });
       deviceLibrary.put(e);
       // The project now has the library's entry in place of its own.
       editor.apply((p) => {
@@ -185,6 +185,13 @@
     {/if}
     {#if says.poles}
       <label title="How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more">Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
+    {/if}
+    {#if says.rated}
+      <!-- A protective or switching device's rated current, and what prints with it on the part (v0.8 E107). -->
+      <div class="two">
+        <label title="Its rated current, which Simulate reads the load through it against: over it is a warning, in amber. The part prints it in place of what's typed on it">Rated current (A) <input type="number" min="0" step="any" value={dev.ratedA ?? ""} placeholder="–" onchange={(e) => save({ ratedA: num(e.currentTarget.value) || 0 })} /></label>
+        <label title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
+      </div>
     {/if}
     {#if says.comms}
       <!-- What it can do on a network (v0.7 E22): Check reads it for the networks on its ports. -->

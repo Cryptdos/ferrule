@@ -76,7 +76,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { overRating, supplyFigureLines, supplyLoads, usesLoads } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, overRating, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -1790,7 +1790,9 @@
   const lampColour = lampGlow;
   /** Lamps lit in Simulate, for the door GA (design-v0.3 §4). */
   /** Supplies' loads in Simulate (v0.4.x M12), by supply id; only once the project gives draws or ratings. */
-  const supplyFigures = $derived(sim && usesLoads(editor.project) ? new Map(supplyLoads(editor.project, sim.circuit, sim.state).supplies.map((x) => [x.id, x])) : null);
+  // Loads and ratings are Simulate's, worked out off the drawing's thread (v0.8 E107).
+  const supplyFigures = $derived(sim?.loads ? new Map(sim.loads.supplies.map((x) => [x.id, x])) : null);
+  const deviceFigures = $derived(sim?.loads ? new Map(sim.loads.devices.map((x) => [x.id, x])) : null);
   const litLamps = $derived(sim ? new Set(Object.entries(sim.state.lamps).filter(([, on]) => on).map(([id]) => id)) : null);
 
   const cursorClass = $derived(
@@ -2018,6 +2020,19 @@
             {@const o = overRating(f)}
             {#each supplyFigureLines(f, editor.simUnit) as line, i (i)}
               <text class="supplyload" class:over={o.live || o.max} style="font-size: {DETAIL_UNITS}px" x={el.pos[0] + g.bbox.x + g.bbox.w + 1} y={el.pos[1] + g.bbox.y + 1.5 + i * DETAIL_UNITS * 1.3}>{line}</text>
+            {/each}
+          {/if}
+        {/each}
+      {/if}
+      {#if sim && deviceFigures}
+        <!-- The load through each protective or switching device (v0.8 E107), at 1.8 mm under it, amber over its rating. -->
+        {#each page.elements as el (el.id)}
+          {@const f = deviceFigures.get(el.id)}
+          {#if f}
+            {@const g = localGeometry(el, elementTexts(el, editor.project))}
+            {@const o = deviceOver(f)}
+            {#each deviceFigureLines(f, editor.simUnit) as line, i (i)}
+              <text class="supplyload" class:over={o.live || o.max} style="font-size: {DETAIL_UNITS}px" x={el.pos[0] + g.bbox.x} y={el.pos[1] + g.bbox.y + g.bbox.h + 1.3 + i * DETAIL_UNITS * 1.3}>{line}</text>
             {/each}
           {/if}
         {/each}

@@ -3,7 +3,7 @@
  * involved so the UI can jump to them.
  */
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
-import { loadText, supplyLoads, usesLoads } from "./supplyload";
+
 import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
@@ -330,13 +330,7 @@ function checkAll(project: Project): Finding[] {
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
     out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit));
-    // Supply load (v0.4.x M12): a supply its max is over.
-    if (usesLoads(project)) {
-      const sl = supplyLoads(project, circuit);
-      for (const x of sl.supplies)
-        if (x.ratingVa && x.worstVa > x.ratingVa)
-          out.push({ level: "warning", message: `${x.name}: max ${loadText(x.worstVa, x.volts ? "A" : "VA", x.volts)} is over its rating, ${loadText(x.ratingVa, x.volts ? "A" : "VA", x.volts)} (see Simulate)`, ids: /^plant:|^rails$/.test(x.id) ? [] : [x.id] });
-    }
+    // A supply's load against its rating is Simulate's alone (v0.8 E107): CK-18 is withdrawn.
   }
 
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.

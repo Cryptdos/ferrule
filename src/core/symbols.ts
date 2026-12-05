@@ -108,6 +108,10 @@ export interface ParamDef {
   help?: string;
   /** Kept on the element but not shown for editing. */
   hidden?: boolean;
+  /** Its label by how the element is set (v0.8 E107: an overload relay's *Setting*, the rest's *Rating*). */
+  labelFor?: (el: Element) => string;
+  /** Its example by how the element is set. */
+  placeholderFor?: (el: Element) => string;
 }
 
 /** What an Incoming supply gives (v0.4.x M11, v0.5 A72): a voltage, and AC or DC beside it. It's the site's supply, not a device. */
@@ -1059,7 +1063,19 @@ const SYMBOLS: SymbolDef[] = [
         ],
       },
       // An overload relay's setting, printed beside it (v0.7 E23).
-      { key: "rating", label: "Setting", type: "text", default: "", placeholder: "e.g. 2.5 to 4 A", when: (el) => str(el, "function", "isolator") === "overload", hideOff: true },
+      // A Rating for every function (v0.8 E107), an overload relay's its Setting: typed text, printed and dragged by
+      // itself. With a device that has a rated current, it's greyed and the device's prints.
+      {
+        key: "rating",
+        label: "Rating",
+        labelFor: (el) => (str(el, "function", "isolator") === "overload" ? "Setting" : "Rating"),
+        type: "text",
+        default: "",
+        placeholder: "e.g. 6A",
+        placeholderFor: (el) => (str(el, "function", "isolator") === "overload" ? "e.g. 2.5 to 4 A" : "e.g. 6A"),
+        when: (el, project) => !project || !ratedByDevice(project, el),
+        fixed: "From its device",
+      },
       { key: "poles", label: "Main poles", type: "number", min: 1, max: 4, default: 3 },
       { key: "aux", label: "Auxiliary poles NO", type: "number", min: 0, max: 3, default: 0 },
       { key: "auxNc", label: "Auxiliary poles NC", type: "number", min: 0, max: 3, default: 0 },
@@ -1082,7 +1098,7 @@ const SYMBOLS: SymbolDef[] = [
       // An overload relay is F; a motor protection breaker, a breaker that switches, Q (v0.7 E23).
       return f === "contactor" ? "contactor" : f === "breaker" || f === "rcd" || f === "overload" ? "breaker" : "isolator";
     },
-    draw(el) {
+    draw(el, t) {
       const fn = str(el, "function", "isolator");
       const poles = num(el, "poles", 3, 1, 4);
       const gap = 3;
@@ -1146,6 +1162,9 @@ const SYMBOLS: SymbolDef[] = [
         prims.push(...tagAndLabel(-1.6, el));
         return { prims, terminals, body: { x: -0.9, y: -1.5, w: lastX + 2.3, h: 3.0 } };
       }
+      // Its rating (v0.8 E107): its device's where it has a rated current, else what's typed; right of its last pole.
+      const rating = t?.rating ?? str(el, "rating", "");
+      if (rating) prims.push(ratingText(lastX + 1.2, 0.45, rating));
       prims.push(dashed([op === "none" ? noMidX(operated) : hx, 0], [lastMid, 0]));
       if (op === "turn" || op === "door") prims.push(...turnHead(hx));
       // A door handle: the rotary head coupled through the door (a short bar across the shaft).
@@ -1163,11 +1182,11 @@ const SYMBOLS: SymbolDef[] = [
     noRotate: true,
     params: [
       { key: "poles", label: "Poles", type: "number", min: 1, max: 4, default: 1 },
-      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 2A" },
+      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 2A", when: (el, project) => !project || !ratedByDevice(project, el), fixed: "From its device" },
     ],
     kind: () => "fuse",
-    draw(el) {
-      const rating = str(el, "rating", "");
+    draw(el, t) {
+      const rating = t?.rating ?? str(el, "rating", "");
       const poles = num(el, "poles", 1, 1, 4);
       const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
@@ -3180,6 +3199,8 @@ export interface GeometryText {
   timed?: string;
   /** A contact's coil's type (v0.8 E75): its marks are numbered as that kind of device's are. */
   coil?: CoilType;
+  /** A protective or switching part's rating from its device (v0.8 E107), printed in place of what's typed: *10 A type B*. */
+  rating?: string;
   /** A controller map's boxes. */
   modules?: MapEntry[];
   /** A network diagram's networks and devices. */
@@ -4138,4 +4159,27 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   }
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
   return { prims, terminals, body: { x: left, y: top, w: right - left, h: bottom - top } };
+}
+
+/**
+ * Does a protective or switching part print its rating from its device (v0.8 E107)? Its device has a
+ * rated current: an isolator's every function but an overload relay's, and a fuse.
+ */
+export function ratedByDevice(project: Project, el: Element): boolean {
+  const d = ratingDevice(project, el);
+  return !!d && typeof d.ratedA === "number" && d.ratedA > 0;
+}
+
+/**
+ * The device a protective or switching part's rating is read from (v0.8 E107): its own, or a contactor's
+ * main contacts' coil's, where the contactor's device is given; none for an overload relay or anything else.
+ */
+export function ratingDevice(project: Project, el: Element): NonNullable<Project["devices"]>[number] | undefined {
+  if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;
+  let id = el.device;
+  if (!id && el.symbol === "isolator" && str(el, "function", "isolator") === "contactor" && el.links.length) {
+    const coil = project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && el.links.includes(e.id));
+    id = coil?.device;
+  }
+  return id ? project.devices?.find((x) => x.id === id) : undefined;
 }

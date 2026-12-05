@@ -36,7 +36,7 @@ import { itemStrip, plateTextLayout, stripLabel, stripParts, syncGaStrips } from
 import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
 import { masterOf } from "./xref";
-import { loadText, supplyLoads } from "./supplyload";
+import { loadText, overRating, supplyLoads } from "./supplyload";
 import { contactTable, slavesOf } from "./xref";
 import { stampSaved } from "../server/storage";
 import { parseProject } from "./validate";
@@ -1217,7 +1217,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     expect(fig(p).by(/24V out/).worstVa).toBeCloseTo(w0 - 1.5 + 0.6, 6);
   });
 
-  test("a rating on a supply's device, red when over; the Incoming supply has none; what has no device is a warning (v0.5 A31, A72)", () => {
+  test("a rating on a supply's device, over it Simulate's alone; the Incoming supply has none; what has no device is a warning (v0.5 A31, A72)", () => {
     const { project: p } = setup();
     const msgs = () => checkProject(p).map((f) => f.message);
     // Things with no device: one warning, counted.
@@ -1227,7 +1227,9 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const psu = deviceOf(p, p.plant.find((x) => (x.points ?? []).some((q) => q.name === "24V out"))!.device);
     psu.ratingVa = 10;
     expect(fig(p).by(/24V out/).ratingVa).toBe(10);
-    expect(msgs().some((m) => /24V out \(PSU-01\): max .* is over its rating/.test(m))).toBe(true);
+    // Over its rating is Simulate's alone (v0.8 E107): Check says nothing of it (CK-18 withdrawn).
+    expect(overRating(fig(p).by(/24V out/)).max).toBe(true);
+    expect(msgs().some((m) => /over its rating/.test(m))).toBe(false);
     psu.ratingVa = 1000;
     expect(msgs().some((m) => /over its rating/.test(m))).toBe(false);
     // A device's rating and efficiency are saved and read back.

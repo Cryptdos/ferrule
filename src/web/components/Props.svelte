@@ -425,7 +425,7 @@
       {@const v = one.params[p.key] ?? p.default}
       {#if !paramApplies(p, one, editor.project)}
         <label class="off" title="Doesn't apply to this {def.name.toLowerCase()} as it's set">
-          {p.label}
+          {p.labelFor?.(one) ?? p.label}
           <select disabled>
             <option>{p.options?.find((o) => o.value === p.fixed)?.label ?? p.fixed ?? "–"}</option>
           </select>
@@ -438,7 +438,7 @@
       {:else}
         <label>
           <span>
-            {p.label}
+            {p.labelFor?.(one) ?? p.label}
             {#if p.help}<span class="help" title={p.help}>?</span>{/if}
           </span>
           {#if p.type === "select"}
@@ -468,7 +468,7 @@
               }}
             />
           {:else}
-            <input value={String(v)} placeholder={p.placeholder} onchange={(e) => setParam(p.key, e.currentTarget.value)} />
+            <input value={String(v)} placeholder={p.placeholderFor?.(one) ?? p.placeholder} onchange={(e) => setParam(p.key, e.currentTarget.value)} />
           {/if}
         </label>
       {/if}

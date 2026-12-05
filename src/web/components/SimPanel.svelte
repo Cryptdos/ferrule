@@ -5,7 +5,8 @@
   import { plantLabel } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { loadText, overRating, phaseText, supplyLoads, usesLoads } from "../../core/supplyload";
+  import { deviceOver, highestPole, loadText, overRating, overText, phaseText } from "../../core/supplyload";
+  import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
@@ -50,7 +51,23 @@
       .sort((a, b) => a.worst - b.worst);
   });
   /** Each supply's load (v0.4.x M12): live and max (v0.8 E103), amber over its rating. */
-  const loadsOn = $derived(usesLoads(editor.project) ? supplyLoads(editor.project, sim.circuit, s) : null);
+  const loadsOn = $derived(sim.loads);
+  /** Over a rating (v0.8 E107): a warning each, amber, above the lists; red is kept for faults. */
+  const warnings = $derived.by(() => {
+    const out: { id: string; text: string }[] = [];
+    if (!loadsOn) return out;
+    for (const x of loadsOn.supplies) {
+      const fig = (va: number) => loadText(va, editor.simUnit, x.volts, !!x.phases);
+      const t = overText(x.name, overRating(x), fig(x.liveVa ?? 0), fig(x.worstVa), fig(x.ratingVa ?? 0));
+      if (t) out.push({ id: x.id, text: t });
+    }
+    for (const d of loadsOn.devices) {
+      const amps = (a: number) => (Number.isNaN(a) ? "-- A" : `${a >= 10 ? a.toFixed(1) : a.toFixed(2)} A`);
+      const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
+      if (t) out.push({ id: d.id, text: t });
+    }
+    return out;
+  });
   const supplyAt = (id: string) => byId.get(id) ?? viewOf(id);
   const neverBroken = $derived(exps.filter((e) => e.kind === "never" && judged.get(e.id) === "bad"));
 </script>
@@ -71,6 +88,7 @@
   {#if s.short}<div class="fault">Short circuit: the supply is shorted to 0V through closed contacts.</div>{/if}
   {#if s.unstable}<div class="fault">The circuit doesn't settle: relays chatter.</div>{/if}
   {#each neverBroken as e (e.id)}<div class="fault">{describeExpectation(editor.project, e, list)}: it's happened.</div>{/each}
+  {#each warnings as w (w.id)}<button class="warning" onclick={() => editor.goTo(w.id)}>Warning: {w.text}</button>{/each}
   <p class="hint">
     Click switches, selectors and plant outputs on the drawing (outlined in orange). A push button is held while the mouse is
     down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil
@@ -109,6 +127,33 @@
         {/each}
       {/if}
     {/each}
+    {#if loadsOn.devices.length}
+      <!-- The load through each protective or switching device (v0.8 E107): live and max, against its rating. -->
+      <div class="sub">Protective devices <span class="where">live / max</span></div>
+      {#each loadsOn.devices as d (d.id)}
+        {@const over = deviceOver(d)}
+        {@const a = (x: number) => (Number.isNaN(x) ? "-- A" : x >= 10 ? `${x.toFixed(1)} A` : `${x.toFixed(2)} A`)}
+        {@const fig = (va: number, amps: number) => (editor.simUnit === "VA" ? loadText(va, "VA") : d.three ? loadText(va, "A", d.volts, true) : a(amps))}
+        <div class="row">
+          <button class="go" onclick={() => editor.goTo(d.id)} title={d.fusedTerminal ? "A fused terminal: its load shown, never read against a rating" : d.ratedA ? `Rated ${ampsRating(d.ratedA)}` : "No rated current set"}>{d.name}</button>
+          <span class="load" class:over={over.live}>{fig(d.liveVa ?? 0, highestPole(d.poles.live))}</span>
+          <span class="where">/</span>
+          <span class="load" class:over={over.max}>{fig(d.worstVa, highestPole(d.poles.worst))}</span>
+          {#if d.ratedA}<span class="where">of {ampsRating(d.ratedA)}</span>{/if}
+        </div>
+        {#if d.three}
+          <!-- Three phase: what each pole carries (v0.8 E101), read against its rating. -->
+          {#each d.poles.worst as w, i (i)}
+            <div class="row phase">
+              <span class="where">{i + 1}</span>
+              <span class="load">{phaseText(d.poles.live?.[i] ?? 0, editor.simUnit, d.volts)}</span>
+              <span class="where">/</span>
+              <span class="load">{phaseText(w, editor.simUnit, d.volts)}</span>
+            </div>
+          {/each}
+        {/if}
+      {/each}
+    {/if}
     {#if loadsOn.undrawn}<p class="hint">{loadsOn.undrawn} load{loadsOn.undrawn === 1 ? " has" : "s have"} no device, or a device with no draw, so count{loadsOn.undrawn === 1 ? "s" : ""} as nothing.</p>{/if}
   {/if}
 
@@ -316,6 +361,18 @@
   }
   .load {
     font-variant-numeric: tabular-nums;
+    font-size: 12px;
+  }
+  .warning {
+    display: block;
+    width: 100%;
+    text-align: left;
+    color: #8a5200;
+    background: #fff4e0;
+    border: 1px solid #f0c27a;
+    border-radius: 4px;
+    padding: 3px 6px;
+    margin: 2px 0;
     font-size: 12px;
   }
   /* Over a rating is a warning, amber; red is kept for faults (v0.8 E107's rule). */

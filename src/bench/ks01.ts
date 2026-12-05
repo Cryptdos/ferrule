@@ -121,6 +121,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // The secondary through a breaker on each side (E52), S1 drawn from the transformer and S2 to it (E45).
   const fS = add("isolator", 30, 34, { label: "SECONDARY", params: { function: "breaker", poles: 2 } });
   parts.secondary = fS;
+  parts.incomer = q1;
   w([tx, "S1"], [fS, "1"]);
   w([fS, "3"], [tx, "S2"]);
   wires.s1 = w([fS, "2"], [r24, "30"]);
@@ -730,7 +731,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const lamp24 = dev({ name: "Lamp 24 V AC", part: "LMP-24", kind: "lamp", w: 22, h: 22, takes: { v: 24, kind: "ac" }, va: 5 });
   const lamp230 = dev({ name: "Lamp 230 V AC", part: "LMP-230", kind: "lamp", w: 22, h: 22, takes: { v: 230, kind: "ac" }, va: 5 });
   const relay = dev({ name: "Relay 2CO 24 V AC", part: "RLY-24", kind: "relay", w: 16, h: 80, takes: { v: 24, kind: "ac" }, va: 2, poles: 2 });
-  const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4 });
+  const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4, ratedA: 9, prints: "AC-3" });
   const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
   const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "motor", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
   const outlet = dev({ name: "Socket outlet 230 V", part: "SKT-13", kind: "socket", w: 45, h: 90, takes: { v: 230, kind: "ac" }, va: 230 });
@@ -741,6 +742,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   tx.device = transformer.id;
   pumpM.device = pumpMotor.id;
   socket.device = outlet.id;
+  // Rated currents (E107): the incomer, the secondary breaker (over at rest, on purpose) and sheet 9's RCD.
+  q1.device = dev({ name: "Isolator 2P 20 A", part: "ISO-20", kind: "isolator", w: 36, h: 85, ratedA: 20 }).id;
+  fS.device = dev({ name: "MCB 2P 1.5 A type C", part: "MCB-1.5C", kind: "mcb", w: 36, h: 85, ratedA: 1.5, prints: "type C" }).id;
+  rcd.device = dev({ name: "RCBO 2P 6 A type B 30 mA", part: "RCBO-6B", kind: "mcb", w: 36, h: 85, ratedA: 6, prints: "type B 30 mA" }).id;
+  parts.secondary = fS;
 
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);

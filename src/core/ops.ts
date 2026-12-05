@@ -2645,7 +2645,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if (patch.h !== undefined && patch.h > 0) dev.h = patch.h;
   if (patch.d !== undefined && patch.d >= 0) dev.d = patch.d;
   // What it takes, gives and draws (v0.5 A38): a value or nothing, never 0.
-  for (const k of ["va", "ratingVa", "efficiency", "poles", "ways"] as const) {
+  for (const k of ["va", "ratingVa", "efficiency", "poles", "ways", "ratedA"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === undefined || v === null || !(v > 0)) {
@@ -2654,6 +2654,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     }
     if (!Number.isFinite(v) || (k === "efficiency" && v > 1)) throw new OpError(k === "efficiency" ? "An efficiency is a percentage up to 100" : "Give a number");
     dev[k] = k === "poles" || k === "ways" ? Math.floor(v) : v;
+  }
+  if ("prints" in patch) {
+    const t = patch.prints?.trim();
+    if (t) dev.prints = t;
+    else delete dev.prints;
   }
   if ("takes" in patch) {
     if (patch.takes && patch.takes.v > 0) dev.takes = { v: patch.takes.v, ...(patch.takes.kind ? { kind: patch.takes.kind } : {}) };
