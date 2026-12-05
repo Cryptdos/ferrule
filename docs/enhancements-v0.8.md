@@ -1347,7 +1347,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: the heater's field legs in Simulate, their current plainly moving.
 
-- [ ] **E106. A motor has a device, draws its load and simulates.** *Missing. PT-14, SM-20, SM-5, DE-86, DE-87. Found testing build 0.8.58, ruled 5 Dec 2026: the Motor part with a device (not a motor as plant).*
+- [x] **E106. A motor has a device, draws its load and simulates.** *Built: PR 259.* *Missing. PT-14, SM-20, SM-5, DE-86, DE-87. Found testing build 0.8.58, ruled 5 Dec 2026: the Motor part with a device (not a motor as plant).*
 
   **What's wrong.** The Motor part is drawn only: it has no device, isn't in Design's Devices view, draws nothing and carries no current in Simulate (section 18 of the specification has it as not in this version).
 
@@ -1412,7 +1412,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: the TEST Lamp device listed with its count, opened and edited without picking a lamp.
 
-- [ ] **E111. A socket outlet draws what its device says.** *Missing. SM-20, PT (the socket). Found testing build 0.8.58, ruled 5 Dec 2026.*
+- [x] **E111. A socket outlet draws what its device says.** *Built: PR 259.* *Missing. SM-20, PT (the socket). Found testing build 0.8.58, ruled 5 Dec 2026.*
 
   **What's wanted.** A socket outlet counts as nothing in a supply's load. *Your ruling:* it's configured in Devices, as everything else is, so the designer sets how much to allow for it: its full rating (13 A) to be conservative, or what it's expected to draw (about 1 A).
 

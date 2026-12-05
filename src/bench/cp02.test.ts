@@ -126,7 +126,7 @@ describe("CP-02 fixture", () => {
       "a power rail is on no supply, so its wires are numbered by position, not by a supply",
       "Spare: 17 controller channels",
       "EMERGENCY STOP (S2-47) is drawn in the field but isn't plant in Design's table",
-      "2 loads don't say what supply they take (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
+      "3 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
     ]);
   });

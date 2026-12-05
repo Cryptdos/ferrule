@@ -66,7 +66,8 @@ export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: Conducto
 }
 
 /** Parts whose device says what they take (v0.5 A38). */
-const TAKERS = new Set(["coil", "lamp"]);
+/** Loads Check reads for what they take against what feeds them: a motor and a socket outlet with a device too (v0.8 E106, E111). */
+const TAKERS = new Set(["coil", "lamp", "motor", "socket"]);
 
 const deviceOf = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
 
@@ -307,7 +308,7 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
   out.push(...returnChecks(project, c, r, at));
   // Only once the project says what something gives or takes: a drawing that never uses it isn't told about every coil.
   const uses = r.supplies.some((x) => x.gives) || c.loads.some((l) => (loadAccepts(project, l.el) ?? []).length);
-  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
+  if (unstated && uses) out.push({ level: "info", message: `${unstated} load${unstated === 1 ? " doesn't" : "s don't"} say what supply ${unstated === 1 ? "it takes" : "they take"} (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare ${unstated === 1 ? "it" : "them"} with what feeds ${unstated === 1 ? "it" : "them"}`, ids: [] });
   return out;
 }
 

@@ -27,6 +27,7 @@ import type { ModulePattern } from "../core/modules";
 import {
   addElement,
   addPage,
+  addProjectDevice,
   addPlant,
   addSection,
   addSupply,
@@ -208,20 +209,54 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.fusedFeed = w([u24, "14"], [xf, "1"]);
   wires.fusedOn = w([xf, "2"], [fusedLamp, "+V"]);
   w([fusedLamp, "-V"], [u0, "14"]);
-  // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds a lamp and V, and W is
-  // wired to the lamp's +V too. Its terminals are apart, so no current is drawn through it as if it were wire.
-  const m24 = rail(V24!.id, 56, 12, 24);
-  const m0 = rail(V0!.id, 56, 32, 24);
-  const motor = add("motor", 62, 24, { label: "TIED" });
-  const tie = add("junction", 68, 15);
-  const tiedLamp = add("lamp", 76, 26, { label: "TIED LAMP" });
+  // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds V and RUN's A1, and W is wired
+  // to that A1 too. Its terminals are apart, so no current is drawn through it as if it were wire.
+  const m24 = rail(V24!.id, 46, 18, 18);
+  const m0 = rail(V0!.id, 46, 34, 18);
+  const motor = add("motor", 50, 29, { label: "TIED" });
+  const tie = add("junction", 55, 20);
+  // Its contact table below and right of it, clear of the pump's wiring.
+  const runK = add("coil", 58, 27, { label: "RUN", params: { xrefDx: 1, xrefDy: 4 } });
   parts.tiedMotor = motor;
-  parts.tiedLamp = tiedLamp;
-  wires.tiedFeed = w([m24, "12"], [tie, "j"]);
+  parts.runCoil = runK;
+  wires.tiedFeed = w([m24, "9"], [tie, "j"]);
   wires.tiedV = w([tie, "j"], [motor, "V"]);
-  wires.tiedLampFeed = w([tie, "j"], [tiedLamp, "+V"]);
-  wires.tiedW = w([motor, "W"], [tiedLamp, "+V"]);
-  w([tiedLamp, "-V"], [m0, "20"]);
+  wires.runFeed = w([tie, "j"], [runK, "A1"]);
+  wires.tiedW = w([motor, "W"], [runK, "A1"]);
+  w([runK, "A2"], [m0, "12"]);
+  // Its tag and label to the right, clear of TIED's wires.
+  updateElement(p, page.id, runK.id, { labelAt: [6.5, 0] });
+  // On the three-phase supply (E101, E106): rails for L1, L2 and L3 off its Incoming supply, and N under the
+  // lamps; a pump behind a contactor worked by RUN, so it runs at rest; three lamps one a phase to N.
+  const [P1, P2, P3, PN] = conductorsOf(p, three.id);
+  const r1 = rail(P1!.id, 66, 9, 34);
+  const r2 = rail(P2!.id, 66, 11, 34);
+  const r3 = rail(P3!.id, 66, 13, 34);
+  const rn = rail(PN!.id, 81, 27, 19);
+  w([inc3, "L1"], [r1, "34"]);
+  w([inc3, "L2"], [r2, "34"]);
+  w([inc3, "L3"], [r3, "34"]);
+  w([inc3, "N"], [rn, "19"]);
+  const km = add("isolator", 70, 17, { params: { function: "contactor", poles: 3 } });
+  const pumpM = add("motor", 73, 28, { label: "PUMP", params: { type: "pump" } });
+  parts.pumpContactor = km;
+  parts.pump = pumpM;
+  linkContact(p, km.id, runK.id);
+  w([r1, "4"], [km, "1"]);
+  w([r2, "7"], [km, "3"]);
+  w([r3, "10"], [km, "5"]);
+  wires.pumpU = w([km, "2"], [pumpM, "U"]);
+  wires.pumpV = w([km, "4"], [pumpM, "V"]);
+  wires.pumpW = w([km, "6"], [pumpM, "W"]);
+  const phaseLamps = [r1, r2, r3].map((r, i) => {
+    const l = add("lamp", 82 + i * 8, 20, { label: `L${i + 1}` });
+    w([r, String(16 + i * 8)], [l, "+V"]);
+    w([l, "-V"], [rn, String(1 + i * 8)]);
+    return l;
+  });
+  parts.phaseLamp1 = phaseLamps[0]!;
+  parts.phaseLamp2 = phaseLamps[1]!;
+  parts.phaseLamp3 = phaseLamps[2]!;
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
@@ -232,7 +267,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
     "Duct heater: L1, L2, L3 and N all run.",
     "The fused terminal clicked open: FUSED goes out.",
-    "TIED's V and W on 24V, TIED LAMP lit: none on TIED's.",
+    "TIED's V and W on 24V, RUN on: none on TIED's wires.",
+    "PUMP runs: in on U, V and W; L1 to L3 one a phase.",
   ]);
 
   // ---------------------------------------------------------------- 2. No source
@@ -668,6 +704,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const plug = add("plug-socket", 120, 36, { label: "FLYING LEAD" });
   parts.plug = plug;
   const socket = add("socket", 120, 47, { label: "SERVICE SOCKET" });
+  parts.serviceSocket = socket;
   w([rcd, "2"], [plug, "S1"]);
   w([rcd, "4"], [plug, "S2"]);
   w([plug, "P1"], [socket, "L"]);
@@ -685,6 +722,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "FLYING LEAD, a plug and socket, isn't named in E95: it",
     "stays 6 units. Shorten it too, or leave it?",
   ]);
+
+  // ---------------------------------------------------------------- Devices (v0.8.x5 step 3)
+  // What things take and draw, for Simulate's loads and Check's voltages (E106, E111): generic names and parts.
+  const dev = (d: Omit<Parameters<typeof addProjectDevice>[1], "maker" | "d"> & { maker?: string }) =>
+    addProjectDevice(p, { maker: "Maker A", d: 60, ...d });
+  const lamp24 = dev({ name: "Lamp 24 V AC", part: "LMP-24", kind: "lamp", w: 22, h: 22, takes: { v: 24, kind: "ac" }, va: 5 });
+  const lamp230 = dev({ name: "Lamp 230 V AC", part: "LMP-230", kind: "lamp", w: 22, h: 22, takes: { v: 230, kind: "ac" }, va: 5 });
+  const relay = dev({ name: "Relay 2CO 24 V AC", part: "RLY-24", kind: "relay", w: 16, h: 80, takes: { v: 24, kind: "ac" }, va: 2, poles: 2 });
+  const contactor = dev({ name: "Contactor 24 V AC", part: "KM-24", kind: "contactor", w: 45, h: 85, takes: { v: 24, kind: "ac" }, va: 8, poles: 4 });
+  const transformer = dev({ name: "Transformer 230/24 V 100 VA", part: "TR-100", kind: "transformer", w: 80, h: 70, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: true }, ratingVa: 100 });
+  const pumpMotor = dev({ name: "Pump motor 400 V", part: "MTR-1K5", kind: "motor", w: 1, h: 1, takes: { v: 400, kind: "ac" }, va: 1500 });
+  const outlet = dev({ name: "Socket outlet 230 V", part: "SKT-13", kind: "socket", w: 45, h: 90, takes: { v: 230, kind: "ac" }, va: 230 });
+  for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
+  for (const l of phaseLamps) l.device = lamp230.id;
+  for (const k of [k1, k2]) k.device = relay.id;
+  runK.device = contactor.id;
+  tx.device = transformer.id;
+  pumpM.device = pumpMotor.id;
+  socket.device = outlet.id;
 
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);

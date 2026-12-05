@@ -283,7 +283,8 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
     comms: any || ["module", "plant"].includes(kind),
-    takes: any || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant"].includes(kind),
+    // A motor and a socket outlet are loads too (v0.8 E106, E111): what they take and draw.
+    takes: any || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "motor", "socket"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
     poles: any || ["relay", "contactor", "timer"].includes(kind),
     ways: any || kind === "block",
