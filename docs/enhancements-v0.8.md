@@ -1479,7 +1479,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: the window's two tabs; six MCBs made by *Duplicate*; a library device edited, its project copy reading *Differs*, synced through its rundown with one field unticked; *Create new* leaving both entries; a project opened with the library folder moved away, unharmed.
 
-- [ ] **E115. An isolator worked through the door: its body and its handle placed and moved together.** *Tweak. LA-11, LA-14. Raised 5 Dec 2026.*
+- [x] **E115. An isolator worked through the door: its body and its handle placed and moved together.** *Built: PR 266.* *Tweak. LA-11, LA-14. Raised 5 Dec 2026.*
 
   **What's wanted.** A door-interlocked isolator is two things on a GA: its body on the backplate (or a rail) and its handle on the door, joined by a shaft, so they're in line. Today each is placed and moved by itself (*Place parts…* offers the body, and the handle apart), and nothing keeps them in line.
 
