@@ -42,8 +42,9 @@ export const FORMAT = "ferrule";
  * 34: v0.8.x step 6 (E38), a Wire sizes table holds rows added by hand (sizeRows), in place of its Signals and Earth fields.
  * 35: v0.8.x4 step 1a (E92), a leg says whether its colour was set by hand (colourSet); one that doesn't is *Auto*.
  * 36: v0.8.x4 step 2b (E94), a module view holds its first channel and a count (first, count), its terminals worked out from them.
+ * 37: v0.8.x5 step 2a (E102), a supply's system can be AC control (+V and 0V, checked as AC).
  */
-export const FORMAT_VERSION = 36;
+export const FORMAT_VERSION = 37;
 
 export type ParamValue = string | number | boolean;
 
@@ -885,7 +886,7 @@ export interface Supply {
   system: SupplySystem;
 }
 
-export type SupplySystem = "1ph" | "3ph" | "3ph-n" | "dc" | "dc-split";
+export type SupplySystem = "1ph" | "3ph" | "3ph-n" | "dc" | "dc-split" | "ac-control";
 
 /** What a conductor is in its supply: set by the system, shown and not picked. */
 export type ConductorRole = "line" | "l1" | "l2" | "l3" | "neutral" | "dc+" | "dc0" | "m" | "dc-";
@@ -897,6 +898,9 @@ export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: Conduc
   { value: "3ph-n", label: "Three phase AC + N", roles: ["l1", "l2", "l3", "neutral"], ac: true },
   { value: "dc", label: "DC", roles: ["dc+", "dc0"], ac: false },
   { value: "dc-split", label: "DC split", roles: ["dc+", "m", "dc-"], ac: false },
+  // Control power off a transformer's secondary (v0.8 E102): a feed and a return as single phase has,
+  // named +V and 0V as on a control circuit, and checked as AC.
+  { value: "ac-control", label: "AC control", roles: ["dc+", "dc0"], ac: true },
 ];
 
 /** A role as shown, and a new conductor's name. */

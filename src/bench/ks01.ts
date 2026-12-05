@@ -75,9 +75,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const wires: Record<string, Segment> = {};
   const plant: Record<string, PlantItem> = {};
 
-  // Supplies: mains in, 24 V DC controls from a transformer, and a spare 24 V supply nothing feeds (sheet 2).
+  // Supplies: mains in, 24 V AC controls from a transformer (AC control, +V and 0V, E102), and a spare 24 V
+  // supply nothing feeds (sheet 2).
   const mains = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ name: "L", colour: "Bn" }, { name: "N", colour: "Bu" }] });
-  const controls = addSupply(p, { name: "Controls", voltage: 24, system: "dc", conductors: [{ name: "24V", colour: "Rd" }, { name: "0V", colour: "Bk" }] });
+  const controls = addSupply(p, { name: "Controls", voltage: 24, system: "ac-control", conductors: [{ name: "24V", colour: "Rd" }, { name: "0V", colour: "Bk" }] });
   const spare = addSupply(p, { name: "Spare 24V", voltage: 24, system: "dc", conductors: [{ name: "S24", colour: "Rd" }, { name: "S0V", colour: "Bk" }] });
   const [L, N] = conductorsOf(p, mains.id);
   const [V24, V0] = conductorsOf(p, controls.id);

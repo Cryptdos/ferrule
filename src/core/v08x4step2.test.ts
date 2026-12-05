@@ -110,14 +110,14 @@ describe("v0.8 E94: a module view's run of channels", () => {
     expect(shownOf(all)).toHaveLength(20);
   });
 
-  test("saved and read back: the run kept; the file format is 36", () => {
+  test("saved and read back: the run kept; the file format at least 36", () => {
     const { p, pg, m } = sixteen();
     const a = placePlantView(p, pg, m.id, [10, 20], 6);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const el = back.pages[0]!.elements.find((e) => e.id === a.id)!;
     expect([el.params.first, el.params.count]).toEqual([0, 6]);
     expect(shownOf(el)).toHaveLength(6);
-    expect(FORMAT_VERSION).toBe(36);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(36);
   });
 });
 

@@ -120,6 +120,10 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *E98:* the crosses are worked out by `deadPins` beside `roleProblems` in `points.ts`, one piece of code for plant and modules, worded as Properties words it. **A judgement call:** a terminal in no point at all isn't crossed (the entry lists a point's terminals; a fan's U, V, W in no point would otherwise all be crossed); and a terminal with a role its own isn't crossed for the whole point's fault when it's the role that's at fault, it says its own. The X is drawn over the terminal's box, red, with a hover saying why.
 - *E104:* Check's new line is CK-79, run per sheet over junction parts only (a dot where three wires meet a terminal is a join by the drawing). *Joined* is read as on one conductor. No other fixture gives it. KS-01 sheet 6's case: JOINED's junction on the run of CROSSED's feed from a push button, routed by hand through it; its number slid clear of the dot.
 
+**Step 2a (PR 257): E102.**
+- *AC control* is one more row of `SUPPLY_SYSTEMS` (roles +V and 0V, `ac: true`); the Incoming supply's hidden system list and Claude's `add_supply` take it. `FORMAT_VERSION` 37. KS-01's Controls supply is AC control; its prints don't move (the rails are named and drawn as before), and as its loads have no devices yet, Check's findings don't move either.
+- Step 1 should have added its rows to `docs/DESIGN.md`'s decisions table; this PR adds them with its own.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.
