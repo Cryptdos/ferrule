@@ -1,7 +1,10 @@
 import type { DeviceEntry } from "../core/devices";
 import { api } from "./api";
 
-/** The shared device library, fetched once and refreshed after each change. */
+/**
+ * The shared device library, fetched once the Devices window is opened (v0.8 E114: a project opens with its
+ * own devices and reads nothing from the library before) and refreshed after each change.
+ */
 class DeviceStore {
   list: DeviceEntry[] = $state([]);
   loaded = $state(false);
@@ -27,6 +30,11 @@ class DeviceStore {
 
   get(id: string): DeviceEntry | undefined {
     return this.list.find((d) => d.id === id);
+  }
+
+  /** The library's device with this serial (v0.8 E114): how a project's device is matched to it. */
+  bySerial(serial: string): DeviceEntry | undefined {
+    return serial ? this.list.find((d) => d.serial === serial) : undefined;
   }
 
   /** Put a changed entry in the list. */

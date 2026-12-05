@@ -17,6 +17,7 @@ import {
   updateGaItem,
   updateProjectDevice,
   useLibraryDevice,
+  syncFromLibrary,
 } from "./ops";
 import { localGeometry } from "./symbols";
 import { deviceSize } from "./ga";
@@ -113,7 +114,7 @@ describe("revision list and symbol legend", () => {
 });
 
 describe("GA device table", () => {
-  const relay: DeviceEntry = parseDeviceEntry({ id: "relay-4co", name: "Relay 4CO", maker: "Maker", part: "1234567", kind: "relay", w: 30.6, h: 101.8, d: 82.3 });
+  const relay: DeviceEntry = parseDeviceEntry({ id: "relay-4co", serial: "RLY4C023", name: "Relay 4CO", maker: "Maker", part: "1234567", kind: "relay", w: 30.6, h: 101.8, d: 82.3 });
 
   test("picking a device sizes the part; a hand-sized part keeps its size when the device changes", () => {
     const { p, pg } = project();
@@ -125,12 +126,12 @@ describe("GA device table", () => {
     const dev = useLibraryDevice(p, relay);
     // Picked for the parts (in Design, v0.5 A70): what's placed takes its size.
     setDevices(p, [`el:${k1.id}`, `el:${k2.id}`], dev.id);
-    expect([a.w, a.h, k1.device]).toEqual([30.6, 101.8, "relay-4co"]);
+    expect([a.w, a.h, k1.device]).toEqual([30.6, 101.8, dev.id]);
     // b turned on its side, a sized by hand.
     rotateGaItems(p, ga.id, [b.id]);
     updateGaItem(p, ga.id, a.id, { w: 40 });
-    // The library entry changes: the copy and b follow, a doesn't.
-    useLibraryDevice(p, { ...relay, w: 27, h: 90 });
+    // The library entry changes and is synced by hand (v0.8 E114): the copy and b follow, a doesn't.
+    syncFromLibrary(p, { ...relay, w: 27, h: 90 }, ["w", "h"]);
     expect(p.devices![0]!.w).toBe(27);
     expect([b.w, b.h]).toEqual([90, 27]);
     expect(a.w).toBe(40);
@@ -146,7 +147,7 @@ describe("GA device table", () => {
     const ga = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
     const it = addGaItem(p, ga.id, { kind: "device", x: 100, y: 100, w: 16, h: 80, refs: [k.id] });
     const d = addProjectDevice(p, { name: "Relay", maker: "", part: "", kind: "relay", w: 22.5, h: 90, d: 0 });
-    expect(d.library).toBe(false);
+    expect(d.serial).toMatch(/^[A-Z0-9]{8}$/);
     setDevices(p, [`el:${k.id}`], d.id);
     updateProjectDevice(p, d.id, { w: 17.5 });
     expect(it.w).toBe(17.5);

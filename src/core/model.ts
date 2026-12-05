@@ -44,8 +44,9 @@ export const FORMAT = "ferrule";
  * 36: v0.8.x4 step 2b (E94), a module view holds its first channel and a count (first, count), its terminals worked out from them.
  * 37: v0.8.x5 step 2a (E102), a supply's system can be AC control (+V and 0V, checked as AC).
  * 38: v0.8.x5 step 4 (E107), a device's rated current and what prints with it (ratedA, prints).
+ * 39: v0.8.x5 step 5b (E114), every device has a serial; a project device no longer says it came from the library.
  */
-export const FORMAT_VERSION = 38;
+export const FORMAT_VERSION = 39;
 
 export type ParamValue = string | number | boolean;
 

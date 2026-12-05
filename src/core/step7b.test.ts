@@ -248,7 +248,7 @@ describe("Rail fill and the bill of materials", () => {
     addElement(p, pg, "terminal", [20, 40]);
     addElement(p, pg, "terminal", [24, 40]);
     const lamp = addElement(p, pg, "lamp", [40, 20]);
-    p.devices = [{ id: "dev_r", name: "Relay 2CO 24V DC", maker: "Maker", part: "R-2CO", kind: "relay", w: 16, h: 80, d: 70, library: false }];
+    p.devices = [{ id: "dev_r", name: "Relay 2CO 24V DC", maker: "Maker", part: "R-2CO", kind: "relay", w: 16, h: 80, d: 70, serial: "" }];
     const bp = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
     addGaItem(p, bp.id, { kind: "rail", x: 50, y: 100, w: 500, h: 35 });
     k1.device = "dev_r";

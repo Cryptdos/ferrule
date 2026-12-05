@@ -56,10 +56,8 @@
   let showSizes = $state(false);
 
   // Its device is picked in Design (v0.5 A70): here it's only shown, with a way there.
+  // Its library device's pictures, once the library's been opened (v0.8 E114: a project reads nothing from it before).
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
-  $effect(() => {
-    if (useLib) void deviceLibrary.load();
-  });
   const first = $derived(one?.refs?.[0] ? byId.get(one.refs[0])?.e : undefined);
   /** A controller's module (or plant in the panel) on the GA. */
   const mod = $derived(one?.module ? editor.project.plant.find((x) => x.id === one.module) : undefined);
@@ -72,7 +70,7 @@
     return first && suitsKey(editor.project, first) ? `el:${first.id}` : "";
   });
   const dev = $derived(one ? gaItemDevice(editor.project, one) : undefined);
-  const libEntry = $derived(dev?.library ? deviceLibrary.get(dev.id) : undefined);
+  const libEntry = $derived(dev && useLib ? deviceLibrary.bySerial(dev.serial) : undefined);
   /** The size it has from its device (a strip: each terminal its device). */
   const devSize = $derived.by(() => {
     if (!dev || !one) return null;

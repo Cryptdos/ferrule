@@ -7,7 +7,7 @@ import { mkdir, readFile, rename, rm, unlink, writeFile } from "node:fs/promises
 import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { parseDeviceEntry, type DeviceEntry, type DeviceFile } from "../core/devices";
+import { isSerial, newSerial, parseDeviceEntry, type DeviceEntry, type DeviceFile } from "../core/devices";
 import { StorageError, slugify } from "./storage";
 
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,80}$/;
@@ -47,17 +47,33 @@ export class DeviceLibrary {
       const data = JSON.parse(await readFile(this.file, "utf8"));
       const list: unknown[] = Array.isArray(data?.devices) ? data.devices : [];
       const out: DeviceEntry[] = [];
+      let given = false;
       for (const d of list) {
         try {
           const e = parseDeviceEntry(d);
-          if (ID_RE.test(e.id) && !out.some((x) => x.id === e.id)) out.push(e);
+          if (!ID_RE.test(e.id) || out.some((x) => x.id === e.id)) continue;
+          // Every device has a serial (v0.8 E114): one the library had without is given one, kept from then on.
+          if (!e.serial || out.some((x) => x.serial === e.serial)) {
+            e.serial = this.freshSerial(out);
+            given = true;
+          }
+          out.push(e);
         } catch {
           // A broken entry is skipped, not fatal.
         }
       }
+      if (given) await this.write(out);
       return (this.cache = out.sort((a, b) => a.name.localeCompare(b.name)));
-    } catch {
+    } catch (e) {
+      if (e instanceof StorageError) throw e;
       throw new StorageError("The device library file can't be read");
+    }
+  }
+
+  private freshSerial(list: DeviceEntry[]): string {
+    for (;;) {
+      const s = newSerial();
+      if (!list.some((d) => d.serial === s)) return s;
     }
   }
 
@@ -80,7 +96,9 @@ export class DeviceLibrary {
     const e = parse(input);
     let id = slugify(`${e.name} ${e.part}`).slice(0, 60) || "device";
     if (list.some((d) => d.id === id)) id = `${id}-${randomBytes(2).toString("hex")}`;
-    const entry: DeviceEntry = { ...e, id, files: [] };
+    // A device sent from a project keeps its serial (v0.8 E114), unless the library has that serial already.
+    const serial = isSerial(e.serial) && !list.some((d) => d.serial === e.serial) ? e.serial : this.freshSerial(list);
+    const entry: DeviceEntry = { ...e, id, serial, files: [] };
     await this.write([...list, entry]);
     return entry;
   }
@@ -89,7 +107,8 @@ export class DeviceLibrary {
     const list = await this.list();
     const old = await this.get(id);
     const e = parse({ ...old, ...(typeof input === "object" && input ? input : {}) }, id);
-    const entry: DeviceEntry = { ...e, files: old.files };
+    // Its serial never changes: it's how a project's copy is matched to it.
+    const entry: DeviceEntry = { ...e, serial: old.serial, files: old.files };
     await this.write(list.map((d) => (d.id === id ? entry : d)));
     return entry;
   }

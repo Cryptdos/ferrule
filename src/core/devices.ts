@@ -8,6 +8,7 @@ import type { IoPoint, ModuleType, PinInfo, PinRole, SupplyType } from "./model"
 import type { DeviceComms } from "./addresses";
 import { POINT_FORMS, POINT_ROLES, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
+import { SUITS } from "./ga";
 
 /**
  * A controller module's model as entered from its datasheet (controller.md
@@ -83,6 +84,11 @@ export const PICTURE_RE = /\.(png|jpe?g|webp|gif)$/i;
 /** A device in the shared library. */
 export interface DeviceEntry {
   id: string;
+  /**
+   * Its serial (v0.8 E114): a random code of eight letters and digits, given when it's made, never typed or
+   * reused. It travels with the device into a project and back, and is how the two are matched, never the name.
+   */
+  serial: string;
   /** What it's called on a GA and in the list, e.g. "Relay 4CO 24V DC with base". */
   name: string;
   maker: string;
@@ -144,6 +150,8 @@ export const givesOf = (g: Gives | undefined): SupplyType | undefined => (g && g
 /** A device a project uses: a copy of the library entry's details (or the project's own). */
 export interface ProjectDevice {
   id: string;
+  /** Its serial (v0.8 E114), shared with its library twin: how the two are matched. */
+  serial: string;
   name: string;
   maker: string;
   part: string;
@@ -151,8 +159,6 @@ export interface ProjectDevice {
   w: number;
   h: number;
   d: number;
-  /** Came from the shared library (true) or was made in this project only. */
-  library: boolean;
   /** A controller module's model: its pins as entered from the datasheet. */
   module?: ModuleTemplate;
   /** Its expected draw, VA (v0.4.x M12). */
@@ -229,6 +235,7 @@ export function parseDeviceEntry(v: unknown, id?: string): DeviceEntry {
   if (!name) throw new Error("A device needs a name");
   return {
     id: id ?? (str(o.id) || ""),
+    serial: isSerial(o.serial) ? o.serial : "",
     name,
     maker: str(o.maker),
     part: str(o.part),
@@ -259,6 +266,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
     if (!id || !name || out.some((d) => d.id === id)) continue;
     out.push({
       id,
+      serial: isSerial(o.serial) && !out.some((d) => d.serial === o.serial) ? o.serial : newSerial(),
       name,
       maker: str(o.maker),
       part: str(o.part),
@@ -266,7 +274,6 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
       w: mm(o.w, 18),
       h: mm(o.h, 90),
       d: typeof o.d === "number" && o.d > 0 ? mm(o.d, 0) : 0,
-      library: o.library === true,
       ...withModule(o.module),
       ...electrics(o),
     });
@@ -276,7 +283,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
 
 /** The project's copy of a library entry. */
 export function projectCopy(e: DeviceEntry): ProjectDevice {
-  return { id: e.id, name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, library: true, ...(e.module ? { module: clone(e.module) } : {}), ...electrics(e as unknown as Record<string, unknown>) };
+  return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...electrics(e as unknown as Record<string, unknown>) };
 }
 
 /** "Relay 4CO (Maker 1234…) 30.6 × 101.8" for lists. */
@@ -315,4 +322,114 @@ export const ampsRating = (a: number): string => `${Math.round(a * 100) / 100} A
 export function deviceRatingText(d: Pick<ProjectDevice, "ratedA" | "prints"> | undefined): string | undefined {
   if (!d || !(typeof d.ratedA === "number" && d.ratedA > 0)) return undefined;
   return [ampsRating(d.ratedA), d.prints?.trim()].filter(Boolean).join(" ");
+}
+
+// ---------------------------------------------------------------------------
+// Serials and syncing by hand (v0.8 E114, docs/design-device-management.md)
+
+const SERIAL_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** A new serial: eight letters and digits, at random (no 0, O, 1 or I, so it reads plainly). */
+export function newSerial(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map((b) => SERIAL_CHARS[b % SERIAL_CHARS.length]).join("");
+}
+export const isSerial = (v: unknown): v is string => typeof v === "string" && /^[A-Z0-9]{8}$/.test(v);
+
+/** What a sync never carries: a device's own id and serial, and the library's notes and pictures (it has them alone). */
+const NOT_SYNCED = new Set(["id", "serial", "library", "notes", "files"]);
+/** Labels, in the order a rundown lists them; a field a later build adds and this doesn't name follows, by its key. */
+const FIELD_LABEL: Record<string, string> = {
+  name: "Name",
+  maker: "Maker",
+  part: "Part",
+  kind: "Suits",
+  w: "Width (mm)",
+  h: "Height (mm)",
+  d: "Depth (mm)",
+  takes: "Takes",
+  va: "Draw (VA)",
+  gives: "Gives",
+  ratingVa: "Rating (VA)",
+  efficiency: "Efficiency %",
+  ratedA: "Rated current (A)",
+  prints: "Prints",
+  poles: "Poles",
+  ways: "Ways",
+  comms: "Network",
+  module: "Module's terminals",
+};
+const ORDER = Object.keys(FIELD_LABEL);
+type Fields = Record<string, unknown>;
+
+/** A field's value as a rundown writes it: *24 V AC*, *5*, *–* for none. */
+export function fieldText(k: string, d: object): string {
+  const v = (d as Fields)[k];
+  if (v === undefined || v === null || v === "") return k === "kind" ? "Anything" : "–";
+  if (k === "takes") return formatTakes(v as Takes);
+  if (k === "gives") {
+    const g = v as Gives;
+    return `${g.v} V${g.ac === undefined ? "" : g.ac ? " AC" : " DC"}`;
+  }
+  if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
+  if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
+  if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
+  if (k === "comms") {
+    const c = v as DeviceComms;
+    return [...(c.ethernet ?? []), ...(c.serial ?? [])].join(", ") || "set";
+  }
+  return typeof v === "object" ? JSON.stringify(v) : String(v);
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** Every field the two devices could carry, in a rundown's order: what either has, never a list to keep up. */
+function fieldsOf(a: object, b: object): string[] {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => !NOT_SYNCED.has(k)));
+  return [...ORDER.filter((k) => keys.has(k)), ...[...keys].filter((k) => !ORDER.includes(k)).sort()];
+}
+
+/** One line of a rundown: a field, from what to what. */
+export interface FieldChange {
+  field: string;
+  label: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * Every field that differs between a device and the one it's synced from (v0.8 E114's rundown): `from` is
+ * what the device being changed has now, `to` what it will have.
+ */
+export function deviceDiff(now: object, source: object): FieldChange[] {
+  return fieldsOf(now, source)
+    .filter((k) => !same((now as Fields)[k], (source as Fields)[k]))
+    .map((k) => ({ field: k, label: FIELD_LABEL[k] ?? k, from: fieldText(k, now), to: fieldText(k, source) }));
+}
+
+/** The ticked fields as `source` has them: a value, or undefined where it has none (cleared on the other side). */
+export function syncPatch(source: object, fields: string[]): Fields {
+  const out: Fields = {};
+  for (const k of fields) if (!NOT_SYNCED.has(k)) out[k] = (source as Fields)[k] === undefined ? undefined : clone((source as Fields)[k]);
+  return out;
+}
+
+/** A device's fields as sent to the other side: everything but its id, serial and the library's own. */
+export function deviceFields(d: object): Fields {
+  return syncPatch(d, Object.keys(d));
+}
+
+/** A name not yet taken among `names`: *Name (2)*, *Name (3)*… */
+export function nextName(name: string, names: string[]): string {
+  const base = name.replace(/ \(\d+\)$/, "");
+  for (let i = 2; ; i++) if (!names.includes(`${base} (${i})`)) return `${base} (${i})`;
+}
+
+/** A device's electrical line in the Devices window's table: *24 V AC · 5 VA*; *Gives 24 V AC · 100 VA*; *6 A · type B*. */
+export function electricalLine(d: Partial<ProjectDevice>): string {
+  const parts: string[] = [];
+  if (d.ratedA) parts.push(ampsRating(d.ratedA), ...(d.prints ? [d.prints] : []));
+  if (d.gives) parts.push(`Gives ${fieldText("gives", d)}`, ...(d.ratingVa ? [`${d.ratingVa} VA`] : []));
+  else if (d.takes) parts.push(formatTakes(d.takes), ...(d.va ? [`${d.va} VA`] : []));
+  else if (d.va) parts.push(`${d.va} VA`);
+  return parts.join(" · ");
 }

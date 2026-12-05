@@ -282,7 +282,7 @@ export function saveModuleDevice(project: Project, plantId: string, size?: { w: 
  */
 export function addModuleFromDevice(project: Project, controllerId: string, device: ProjectDevice | DeviceEntry, at?: number): PlantItem {
   if (!device.module) throw new OpError(`${device.name} isn't a controller module`);
-  const dev = "library" in device ? device : useLibraryDevice(project, device);
+  const dev = "files" in device ? useLibraryDevice(project, device) : device;
   const t = dev.module!;
   const item = addModule(project, controllerId, { type: t.type, channels: t.channels, at, pattern: null });
   item.terminals = [...t.terminals];

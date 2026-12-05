@@ -149,6 +149,18 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *E108:* *Pick by type ▾* beside *Set n picked to…* lists the types in the view, each with its count, in the order the rows come; choosing one ticks every row of that type, added to what's ticked, and the drop-down goes back to its heading. **A judgement call, on what a type is:** the row's own description up to its first *·* (*Indicator lamp*, *Coil, relay*, *Push button*), and for a strip, a module or plant its kind (*Terminal strip*, *Controller module*, *Plant*), so a group of several types splits as the entry asks.
 - *E109:* setting ticked rows unticks them once the set is done (not if it's refused); *Untick all* shows beside it while any are ticked.
 
+**Step 5b (PR 262): E114.**
+- *Serials:* eight letters and digits from a set without 0, O, 1 or I, so one reads back plainly. A project's device gets one when it's made or read without one; the library gives one to each it reads without, and keeps it (written back once). An edit never changes it; a device sent from a project keeps its own unless the library has it already. A Design template's device keeps its serial unless the project has it under another id. `FORMAT_VERSION` 39: a project's device no longer says it came from the library (`library` gone): the serial matches it, and only while the window's open.
+- *Kept apart:* a library device is edited in Properties like a project's, through the library alone. Using a library device brings it in with an id of the project's own; using one the project has (by serial) never overwrites it. *Take the library's* and the copy following an edit are gone.
+- *The rundown reads every field a device has* (but its id, serial and the library's notes and pictures), so a field added later is listed by its key until it's given a label: there's no list of fields to keep up.
+- **Judgement calls:**
+  - ***Devices…*** stands in the Devices view's bar where *From the library…* was, as Properties for a picked device is the Devices view's. The view's *+ Device* still makes a device for the picked row and gives it; the window's makes a bare one, picked.
+  - ***To library* and *Delete device* left Properties** for the window (one place for each thing): Properties edits, the window does.
+  - ***Create new* and *Bring in as new*** name the new device *Name (2)*, so the two beside each other can be told apart in a list. A library device's *Duplicate* copies its notes, not its pictures.
+  - **The table's *Used*** on the Library tab is how many things have its project twin; *–* with none.
+  - **The *Add module* menu** lists library modules only once the library's been opened in the Devices window: the kickoff's rule that a project reads nothing from the library before. Before, it read the library when the menu opened. Layout's pictures of a part's library device likewise show only once it's been opened.
+- *Looked at in the browser on KS-01* (the library in a scratch folder): six MCBs by *Duplicate*; *To library* on a lamp (*Same*); the library's edited, the project's copy *Differs*; *Sync to this project…* with *Draw* unticked syncs *Part* alone (still *Differs*); the project's copy changed and *Create new* leaves *Lamp 24 V AC* and *Lamp 24 V AC (2)* in the library; with the library folder moved away the project opens and its Devices view and window work, the Library tab empty.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

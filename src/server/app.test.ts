@@ -223,6 +223,27 @@ describe("device library", () => {
     expect(await (await a.request("/api/devices")).json()).toEqual([]);
   });
 
+  test("v0.8 E114: every library device has a serial, kept on an edit, kept from a project when it's free", async () => {
+    const { DeviceLibrary } = await import("./devices");
+    const { writeFile, mkdir } = await import("node:fs/promises");
+    const at = join(dir, "lib-e114");
+    await mkdir(at, { recursive: true });
+    // A library written before serials: each is given one as it's read, and keeps it.
+    await writeFile(join(at, "devices.json"), JSON.stringify({ devices: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }));
+    const lib = new DeviceLibrary(at);
+    const [a, b] = await lib.list();
+    expect(a!.serial).toMatch(/^[A-Z0-9]{8}$/);
+    expect(b!.serial).not.toBe(a!.serial);
+    expect((await new DeviceLibrary(at).list())[0]!.serial).toBe(a!.serial);
+    // An edit never changes it, even if one's sent.
+    expect((await lib.update("a", { serial: "ZZZZ2345", va: 2 })).serial).toBe(a!.serial);
+    // A device sent from a project keeps its serial; one the library has already is given a new one.
+    expect((await lib.add({ name: "C", serial: "QQQQ2345" })).serial).toBe("QQQQ2345");
+    const d = await lib.add({ name: "D", serial: "QQQQ2345" });
+    expect(d.serial).not.toBe("QQQQ2345");
+    expect(d.serial).toMatch(/^[A-Z0-9]{8}$/);
+  });
+
   test("a library entry kept with a datasheet is read without it, and the file is left alone", async () => {
     const { parseDeviceFile } = await import("../core/devices");
     expect(parseDeviceFile({ name: "Relay datasheet.pdf", type: "datasheet", bytes: 10 })).toBeNull();

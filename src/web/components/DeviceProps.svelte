@@ -1,15 +1,15 @@
 <script lang="ts">
   import type { DeviceComms } from "../../core/addresses";
   /**
-   * A device's Properties in Design's Devices view (v0.5 A70): the device the
-   * picked row has, or a device picked by itself. This is where a device is
-   * edited. A device from the shared library is edited there, and this
-   * project's copy follows; one made in this project is edited here.
+   * A device's Properties in Design's Devices view (v0.5 A70): the device the picked row has, a device picked
+   * in the Devices window's Project tab, or one picked in its Library tab. This is where a device is edited,
+   * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
+   * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { deviceSays, type DeviceEntry, type ProjectDevice, type Takes } from "../../core/devices";
-  import { removeProjectDevice, renameDevice, updateProjectDevice, useLibraryDevice } from "../../core/ops";
+  import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
   import type { Editor } from "../editor.svelte";
@@ -17,16 +17,12 @@
 
   let { editor, rows }: { editor: Editor; rows: DeviceRow[] } = $props();
 
-  const useLib = $derived(editor.project.useDeviceLibrary !== false);
-  $effect(() => {
-    if (useLib) void deviceLibrary.load();
-  });
   const row = $derived(editor.designPick.row ? rows.find((r) => r.key === editor.designPick.row) : undefined);
-  const dev = $derived(row ? row.device : editor.designPick.device ? editor.project.devices?.find((d) => d.id === editor.designPick.device) : undefined);
-  const lib = $derived(dev?.library ? deviceLibrary.get(dev.id) : undefined);
-  const users = $derived(dev ? rowsUsing(rows, dev.id) : []);
-  /** The library's entry when it says something the project's copy doesn't. */
-  const newer = $derived(dev && lib && (lib.w !== dev.w || lib.h !== dev.h || lib.d !== dev.d || lib.name !== dev.name || lib.maker !== dev.maker || lib.part !== dev.part || lib.kind !== dev.kind) ? lib : undefined);
+  /** A library device picked in the Devices window: edited in the library. */
+  const lib = $derived(editor.designPick.libDevice ? deviceLibrary.get(editor.designPick.libDevice) : undefined);
+  const own = $derived(row ? row.device : editor.designPick.device ? editor.project.devices?.find((d) => d.id === editor.designPick.device) : undefined);
+  const dev: ProjectDevice | DeviceEntry | undefined = $derived(lib ?? own);
+  const users = $derived(own ? rowsUsing(rows, own.id) : []);
 
   let busy = $state("");
   let error = $state("");
@@ -43,20 +39,19 @@
   }
 
   type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms">>;
-  /** One change: to the library entry (the copy follows), or to this project's own device. */
+  /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
-    const d = dev;
-    if (!d) return;
-    if (d.library && lib) {
+    if (lib) {
+      const id = lib.id;
       void run("save", async () => {
         // null clears a value in the library (undefined wouldn't be sent).
         const sent = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined || v === 0 ? null : v]));
-        const e = await api.devices.update(d.id, sent as never);
-        deviceLibrary.put(e);
-        editor.apply((p) => void useLibraryDevice(p, e));
+        deviceLibrary.put(await api.devices.update(id, sent as never));
       });
       return;
     }
+    const d = own;
+    if (!d) return;
     const { notes: _notes, ...rest } = patch;
     editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>));
   }
@@ -70,19 +65,6 @@
     save({ gives: v > 0 ? { v, ...(ac === undefined ? {} : { ac }) } : undefined });
   }
 
-  async function toLibrary(d: ProjectDevice) {
-    await run("up", async () => {
-      const e = await api.devices.add({ name: d.name, maker: d.maker, part: d.part, kind: d.kind, w: d.w, h: d.h, d: d.d, ...(d.module ? { module: d.module } : {}), ...(d.va ? { va: d.va } : {}), ...(d.takes ? { takes: d.takes } : {}), ...(d.gives ? { gives: d.gives } : {}), ...(d.ratingVa ? { ratingVa: d.ratingVa } : {}), ...(d.efficiency ? { efficiency: d.efficiency } : {}), ...(d.poles ? { poles: d.poles } : {}), ...(d.ratedA ? { ratedA: d.ratedA } : {}), ...(d.prints ? { prints: d.prints } : {}), ...(d.ways ? { ways: d.ways } : {}), ...(d.comms ? { comms: d.comms } : {}) });
-      deviceLibrary.put(e);
-      // The project now has the library's entry in place of its own.
-      editor.apply((p) => {
-        useLibraryDevice(p, e);
-        renameDevice(p, d.id, e.id);
-        removeProjectDevice(p, d.id);
-      });
-      if (editor.designPick.device === d.id) editor.designPick = { plant: [], device: e.id };
-    });
-  }
   async function addFiles(e: DeviceEntry, files: File[]) {
     await run("files", async () => {
       let x = e;
@@ -90,12 +72,6 @@
       for (const f of files) x = await api.devices.addFile(e.id, await smallPicture(f));
       deviceLibrary.put(x);
     });
-  }
-  function remove(d: ProjectDevice) {
-    const n = users.length;
-    if (n && !confirm(`Take ${d.name} out of this project? ${n === 1 ? "One thing has" : `${n} things have`} it, and will have no device.`)) return;
-    editor.apply((p) => removeProjectDevice(p, d.id));
-    if (editor.designPick.device === d.id) editor.designPick = { plant: [] };
   }
   const usedBy = (list: DeviceRow[]) => {
     const tags = list.map((r) => r.tag);
@@ -106,7 +82,7 @@
 </script>
 
 {#if !row && !dev}
-  <p class="hint">Pick a row to see its device here. Tick rows, or a whole group, to give them one with <strong>Set picked to…</strong>.</p>
+  <p class="hint">Pick a row to see its device here. Tick rows, or a whole group, to give them one with <strong>Set picked to…</strong>. Every device, the project's and the library's, is listed in <strong>Devices…</strong>.</p>
 {:else if row && !dev}
   <div class="who">
     <strong>{row.tag}</strong>
@@ -117,16 +93,11 @@
 {:else if dev}
   <div class="who">
     <strong>{dev.name}</strong>
-    <span class="hint">Device{dev.library ? " from the shared library" : ""} · {usedBy(users)}</span>
+    <span class="hint">{lib ? "In the library: editing it changes the library alone" : `Device in this project · ${usedBy(users)}`}</span>
+    <span class="serial" title="Its serial: how this device and its twin in the library (or in a project) are matched, never by name">Serial {dev.serial}</span>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
-  {#if dev.library && !lib && useLib && deviceLibrary.loaded}
-    <p class="hint">It's no longer in the shared library: this project keeps its copy as it was.</p>
-  {/if}
-  {#if newer}
-    <p class="hint">The library says something else now ({newer.w} × {newer.h}). <button class="link-btn" onclick={() => editor.apply((p) => void useLibraryDevice(p, newer))}>Take the library's</button></p>
-  {/if}
-  {#key dev.id}
+  {#key (lib ? "lib:" : "") + dev.id}
     <label>Name <input value={dev.name} onchange={(e) => save({ name: e.currentTarget.value })} /></label>
     <div class="two">
       <label>Maker <input value={dev.maker} placeholder="Maker" onchange={(e) => save({ maker: e.currentTarget.value })} /></label>
@@ -236,13 +207,9 @@
           />
         </label>
       </div>
-    {:else if !dev.library}
-      <p class="hint">Pictures are kept in the shared library: {useLib ? "put it there with To library to add them." : "this project doesn't use it (Project settings)."}</p>
+    {:else if editor.project.useDeviceLibrary !== false}
+      <p class="hint">Notes and pictures are kept with its library device: <strong>Devices…</strong>, Library.</p>
     {/if}
-    <div class="buttons">
-      {#if !dev.library && useLib}<button disabled={!!busy} onclick={() => void toLibrary(dev)} title="Put it in the shared library, for other projects and for its pictures">To library</button>{/if}
-      <button class="danger" onclick={() => remove(dev)} title="Take it out of this project: what has it has no device (the shared library keeps its entry)">Delete device</button>
-    </div>
   {/key}
 {/if}
 
@@ -260,6 +227,11 @@
   .who {
     display: flex;
     flex-direction: column;
+  }
+  .serial {
+    font-size: 10px;
+    color: #99a;
+    letter-spacing: 0.04em;
   }
   .hint {
     font-size: 12px;
@@ -341,22 +313,5 @@
     padding: 2px 8px;
     cursor: pointer;
     color: inherit;
-  }
-  .buttons {
-    display: flex;
-    gap: 6px;
-    border-top: 1px solid #eef0f2;
-    padding-top: 8px;
-  }
-  .danger {
-    color: #b33;
-  }
-  .link-btn {
-    border: none;
-    background: none;
-    color: #1e6ee6;
-    padding: 0;
-    cursor: pointer;
-    font: inherit;
   }
 </style>

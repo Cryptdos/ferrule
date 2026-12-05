@@ -24,7 +24,7 @@
   import { checkBadge, countFindings } from "../checkcount";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
-  import LibraryDialog from "./LibraryDialog.svelte";
+  import DevicesWindow from "./DevicesWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
   import { addProjectDevice, deleteGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
@@ -112,7 +112,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
-  type DialogName = "expectations" | "plant" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "library" | "settings" | "place" | "project";
+  type DialogName = "expectations" | "plant" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -675,7 +675,7 @@
           <span class="hint">Pick a line and place it: Draft opens with it ready to drop on the sheet.</span>
         {:else if editor.designView === "devices"}
           <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked row, made in this project: edit it in Properties" : "A device made in this project: edit it in Properties"}>+ Device</button>
-          <button class:active={!!open.library} onclick={() => toggle("library")} title="Bring a device in from the shared library, with its pictures">From the library…</button>
+          <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
           <span class="sep"></span>
           <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
             setTicked(e.currentTarget.value);
@@ -880,8 +880,8 @@
 {#if open.terminals}
   <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
 {/if}
-{#if open.library}
-  <LibraryDialog {editor} onclose={() => (open.library = false)} />
+{#if open.devices}
+  <DevicesWindow {editor} onclose={() => (open.devices = false)} />
 {/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>

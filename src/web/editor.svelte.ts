@@ -50,7 +50,7 @@ export class Editor {
    * first, a system by name; in the Controller view, the controller itself or
    * a spare slot; in the Devices view, a row (its key) or a device by itself.
    */
-  designPick: { plant: string[]; point?: string; system?: string; controller?: string; slot?: number; row?: string; device?: string } = $state({ plant: [] });
+  designPick: { plant: string[]; point?: string; system?: string; controller?: string; slot?: number; row?: string; device?: string; libDevice?: string } = $state({ plant: [] });
   /** The network picked in Design's Network view (its id). Not saved. */
   networkPick: string = $state("");
   /** Rows ticked in the Devices view (their keys), for *Set picked to…*. Not saved. */
