@@ -4,8 +4,8 @@
  * with the tag, pins and channel labels from the data.
  */
 import type { PlantItem } from "../core/model";
-import { viewsOf } from "../core/modules";
-import { moduleParam, plantDrawnOnce, plantPinsParam } from "../core/ops";
+import { freeSections, plantDrawnOnce, sectionTerminals, viewsOf } from "../core/modules";
+import { moduleParam, plantPinsParam } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 
 export function startPlacing(editor: Editor, item: PlantItem): boolean {
@@ -13,12 +13,13 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
     return false;
   }
-  // Plant is drawn once (v0.8 E88): only a module has another view.
-  const drawn = item.module ? undefined : viewsOf(editor.project, item.id)[0];
-  if (drawn) {
-    editor.flash(plantDrawnOnce(item, drawn.address));
+  // Plant is drawn once (v0.8 E88), a section at a time (E112): a further view shows the section not yet drawn.
+  const free = item.module ? [] : freeSections(editor.project, item);
+  if (!item.module && !free.length) {
+    editor.flash(plantDrawnOnce(editor.project, item));
     return false;
   }
+  const shows = !item.module && viewsOf(editor.project, item.id).length && free.length === 1 ? free[0] : undefined;
   if (editor.mode !== "draft") editor.mode = "draft";
   if (editor.page.ga || editor.page.spare) {
     // The nearest schematic sheet: the first one after this, else before.
@@ -35,12 +36,13 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
   editor.placeSymbol = "plant-view";
   editor.placeParams = {
     plant: item.id,
-    show: item.terminals.join(","),
+    show: (item.module ? item.terminals : sectionTerminals(item, shows ? [shows] : ["power", "controls"])).join(","),
     terms: item.terminals.join(","),
     pdesc: item.description,
     pinfo: item.info ?? "",
     ppins: plantPinsParam(item, editor.project),
-    pbo: item.powerByOthers === true,
+    pbo: item.power === "others",
+    ...(shows ? { shows } : {}),
     ...(item.module ? { pmod: moduleParam(item) } : {}),
   };
   editor.flash(`Click on the sheet to place ${item.tag || "it"}${item.module ? ", at the top" : ""}`);

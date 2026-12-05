@@ -111,7 +111,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const FA = sys(
     addPlant(p, "FA-IF-01", "Fire alarm interface unit by others", ["1", "2", "3", "4"], {
       points: [pt("Healthy", "contact", ["1", "2"], ["common", "no"]), pt("Stage two", "contact", ["3", "4"], ["common", "no"])],
-      powerByOthers: true,
+      power: "others",
     }),
     FIRE,
   );

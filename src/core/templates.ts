@@ -206,7 +206,8 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
         pins: item.pins,
         info: item.info,
         prefix: prefixOf(m.newTag) || item.prefix,
-        powerByOthers: item.powerByOthers,
+        ...(item.power ? { power: item.power } : {}),
+        ...(item.powerPoints ? { powerPoints: item.powerPoints } : {}),
       });
       if (item.hideNumbers) target.hideNumbers = true;
       if (typed) target.locked = true;

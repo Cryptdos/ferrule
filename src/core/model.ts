@@ -46,8 +46,9 @@ export const FORMAT = "ferrule";
  * 38: v0.8.x5 step 4 (E107), a device's rated current and what prints with it (ratedA, prints).
  * 39: v0.8.x5 step 5b (E114), every device has a serial; a project device no longer says it came from the library.
  * 40: v0.8.x5 step 6b (E113), rows pinned in Simulate's panel (simPins).
+ * 41: v0.8.x5 step 7 (E112), a plant's power (power, powerPoints) in place of powerByOthers; a plant view's Shows.
  */
-export const FORMAT_VERSION = 40;
+export const FORMAT_VERSION = 41;
 
 export type ParamValue = string | number | boolean;
 
@@ -357,8 +358,16 @@ export interface PlantItem {
    * (L, N, COM, NO) is its id, in `pins`.
    */
   terminals: string[];
-  /** Its power supply isn't on these drawings: a break on the left, marked POWER BY OTHERS. */
-  powerByOthers?: boolean;
+  /**
+   * Its power (v0.8 E112): none said (absent); *By others*, its supply not on these drawings, a break on its view
+   * marked POWER BY OTHERS; or *From the panel*, its Power section the points ticked in `powerPoints`.
+   */
+  power?: "others" | "panel";
+  /**
+   * From the panel (v0.8 E112): the names of its Power input, Power output and Through points that are its
+   * **Power** section; the rest of it is its **Controls**. Nothing is made for it: points are ticked.
+   */
+  powerPoints?: string[];
   /** *Hide terminal numbers* (v0.7 E4): a terminal with an id shows its id alone. One with none still shows its number. */
   hideNumbers?: boolean;
   /** The real device it is, from the project's device table (v0.5 A70): a module's model, a drive, a sensor. Picked in Design's Devices view. */

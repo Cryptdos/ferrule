@@ -11,6 +11,7 @@ import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
 import { parseProjectDevices } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
+import { tidyPower } from "./modules";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
@@ -135,6 +136,8 @@ export function parseProject(input: unknown): Project {
   if (networks.length) project.networks = networks;
   const systems = arr(input.systems).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean);
   if (systems.length) project.systems = [...new Set(systems)];
+  // A plant's power ticks kept to its power points (v0.8 E112).
+  for (const item of project.plant) tidyPower(item);
   tidyDesign(project);
   // The highest plate number given is never below a plate's (v0.8 E1), so no tag is given out twice.
   const plates = project.pages.flatMap((pg) => pg.gaItems ?? []).flatMap((it) => (it.plateNo ? [it.plateNo] : []));
@@ -325,7 +328,8 @@ export function parsePlant(v: unknown): Project["plant"] {
       prefix: strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
       ...(pl.released === true ? { released: true } : {}),
-      ...(pl.powerByOthers === true ? { powerByOthers: true } : {}),
+      ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
+      ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),

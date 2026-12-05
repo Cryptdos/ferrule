@@ -179,6 +179,16 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *Looked at in the browser on KS-01* (a scratch copy with a *never* broken at rest, for the red): the fault in red and SECONDARY's warning in amber above the tabs; Q1-5 pinned from Operate, LAMP 1 from Watch, SECONDARY from Power, all three there after the project was closed and opened again; *Figures* through its five settings.
 - README: Simulate's picture retaken (CP-01 in two tiles, the override switched on from Operate).
 
+**Step 7 (PR 265): E112.**
+- *The model:* `PlantItem.power` (`"others"` or `"panel"`; absent is *None*) and `powerPoints` (the ticked points' names) replace `powerByOthers`; a plant view's *Shows* is its `shows` param (`"power"` or `"controls"`, absent for both). `FORMAT_VERSION` 41. The section rules are in `modules.ts` beside the module runs (`powerTerminals`, `sectionTerminals`, `viewSections`, `sectionsDrawn`, `freeSections`, `plantDrawnOnce`): each section is drawn on the first view, in drawing order, that asks for it, so a view asking for one already drawn draws nothing, and Check says so (E86's line, reworded for sections).
+- *Placing:* a further view (from Design, To draw, the Plant list or a script) is placed only where a section isn't drawn, and shows it; `Ctrl+D` likewise. E88's message names where each section is.
+- *Simulate:* a plant from the panel draws through its first ticked Power input (SM-20).
+- **Judgement calls:**
+  - ***Shows* when the Power section goes** (*By others* or *None* picked, or every point unticked): every view of the plant asks for both again; the first draws the whole plant and the rest draw nothing, with Check's line. Nothing is deleted.
+  - **The view's *Points* list in Properties** still lists every point of the plant, whichever section the view shows: it's where a point's expectations are read, not what the view draws.
+  - **KS-01's supply fan:** its Power through three X0 terminals below the boundary on sheet 1, fed from the L1 to L3 rails, the feed routed by hand up off the rails' left ends, along above the sheet's parts and straight down, as the router took it through the rails' names and M1-26; PE through an earth terminal in X0 (an earth symbol in the field read as plant missing from Design). Its tag is now U1-8, its first view being on sheet 1. Check's count of loads that say no supply is 28, the fan's Power input added.
+- *Looked at in the browser on KS-01:* the fan's *Power* reads *From the panel*, its *Power* point ticked (*Power input · U V W PE*); sheet 1's view *Shows Power*, *Controls: on sheet 5* greyed; sheet 5's *Shows Controls*, *Power: on sheet 1* greyed; `Ctrl+D` on sheet 5's says *Plant is drawn once, a section at a time: U1-8's Power is on 1-8 and its Controls on 5-6*. Print pictures: only KS-01's sheets 1 and 5 moved, the fan's new parts alone.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

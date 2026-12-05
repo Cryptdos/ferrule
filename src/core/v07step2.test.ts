@@ -10,7 +10,7 @@ function psu(opts: { pbo?: boolean; mark?: boolean } = {}) {
   const p = newProject("t");
   const pg = p.pages[0]!.id;
   const pins: Record<string, PinInfo> = { L: { group: "MAINS" }, N: { group: "MAINS" }, E: { group: "MAINS" }, "+": { group: "24V OUT" }, "-": { group: "24V OUT" } };
-  const item = addPlant(p, "G1", "24 V DC power supply", ["L", "N", "E", "+", "-"], { pins, powerByOthers: !!opts.pbo });
+  const item = addPlant(p, "G1", "24 V DC power supply", ["L", "N", "E", "+", "-"], { pins, ...(opts.pbo ? { power: "others" as const } : {}) });
   if (opts.mark) item.mark = "power-supply";
   return { p, pg, item };
 }

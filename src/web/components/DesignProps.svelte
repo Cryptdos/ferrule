@@ -27,7 +27,9 @@
   } from "../../core/design";
   import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
   import { deletePlant, plantLabel, setExpectation, updatePlant } from "../../core/ops";
-  import { isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
+  import { formLabel, isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
+  import { powerPointsOf } from "../../core/modules";
+  import { terminalLabel } from "../../core/terminals";
   import { updatePoint } from "../../core/ops";
   import Conditions from "./Conditions.svelte";
   import type { Editor } from "../editor.svelte";
@@ -47,6 +49,7 @@
 
   const pick = $derived(editor.designPick);
   const plant = $derived(pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0]) : undefined);
+  const plantPicked = $derived(plant);
   /** The point picked, when a point row was picked rather than its plant's tag or description. */
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
   const list = $derived(things(editor.project));
@@ -112,6 +115,20 @@
     if (editor.apply((p) => deleteDesignPoint(p, plant.id, name))) editor.designPick = { plant: [plant.id] };
   }
 
+  /** Its power (v0.8 E112): By others or None lets any ticks go, and says so. */
+  function setPower(v: "none" | "others" | "panel") {
+    const plant = plantPicked;
+    if (!plant) return;
+    const had = plant.powerPoints?.length ?? 0;
+    if (editor.apply((p) => updatePlant(p, plant.id, { power: v, ...(v !== "panel" ? { powerPoints: [] } : {}) })) && had && v !== "panel")
+      editor.flash(`Its ${had === 1 ? "power point is" : `${had} power points are`} no longer ticked: it has no Power section`);
+  }
+  function tickPower(name: string, on: boolean) {
+    const plant = plantPicked;
+    if (!plant) return;
+    const now = plant.powerPoints ?? [];
+    editor.apply((p) => updatePlant(p, plant.id, { powerPoints: on ? [...now, name] : now.filter((n) => n !== name) }));
+  }
   function removePlant() {
     const list = many;
     const where = list.length === 1 && drawn.length ? ` It's drawn on sheet ${drawn.join(", ")}: its views go too.` : "";
@@ -350,7 +367,27 @@
         <textarea rows="2" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value }))}></textarea>
       </label>
       <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => setPlant({ inPanel: e.currentTarget.checked })} /> In the panel (a power supply, UPS or battery: not field plant)</label>
-      <label class="tick"><input type="checkbox" checked={plant.powerByOthers === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { powerByOthers: e.currentTarget.checked }))} /> Power by others (its power isn't on these drawings)</label>
+      <!-- Its power (v0.8 E112): none, by others, or from the panel, its Power section the power points ticked. -->
+      <label title="Where its power comes from: by others prints POWER BY OTHERS on its view; from the panel makes the points ticked below its Power section, drawn with its Controls or on a view of its own">Power
+        <select value={plant.power ?? "none"} onchange={(e) => setPower(e.currentTarget.value as "none" | "others" | "panel")}>
+          <option value="none">None</option>
+          <option value="others">By others (POWER BY OTHERS on its view)</option>
+          <option value="panel">From the panel</option>
+        </select>
+      </label>
+      {#if plant.power === "panel"}
+        {@const pts = powerPointsOf(plant)}
+        <div class="powerpts">
+          {#if !pts.length}
+            <p class="hint">It has no Power input, Power output or Through point to tick: add one in its Terminals…, then tick it here.</p>
+          {:else}
+            {#each pts as pt (pt.name)}
+              <label class="tick"><input type="checkbox" checked={plant.powerPoints?.includes(pt.name) ?? false} onchange={(e) => tickPower(pt.name, e.currentTarget.checked)} /> {pt.name} <span class="hint">· {formLabel(pt.form)} · {pt.pins.map((t) => terminalLabel(plant, t)).join(" ")}</span></label>
+            {/each}
+            {#if !plant.powerPoints?.length}<p class="hint">Nothing ticked: it has no Power section, and is drawn whole.</p>{:else}<p class="hint">The ticked points are its Power section, the rest its Controls: each drawn once, on a view showing both or one (its view's Shows).</p>{/if}
+          {/if}
+        </div>
+      {/if}
       {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
       <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button></div>
       <div class="actions">
@@ -566,6 +603,12 @@
   .actions.end {
     border-top: 1px solid #eef0f2;
     padding-top: 8px;
+  }
+  .powerpts {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: -2px 0 2px 8px;
   }
   .devline {
     display: flex;

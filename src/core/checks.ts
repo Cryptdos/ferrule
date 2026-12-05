@@ -263,6 +263,14 @@ function checkAll(project: Project): Finding[] {
             pageId: page.id,
             ids: [el.id],
           });
+        // A plant view drawing nothing (v0.8 E112): every section it asks for is on another view.
+        else if (item && !item.module && !shows.length && item.terminals.length)
+          out.push({
+            level: "info",
+            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows nothing: plant is drawn once, a section at a time; set its Shows, or delete it`,
+            pageId: page.id,
+            ids: [el.id],
+          });
       }
     }
   }

@@ -41,8 +41,9 @@
     updatePoint,
     conductorLabel,
     supplyTree,
+    setPlantViewShows,
   } from "../../core/ops";
-  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle } from "../../core/modules";
+  import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
   import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
@@ -653,8 +654,29 @@
           {/if}
         {/each}
       {:else if item}
-        <!-- Plant is drawn once, on one view with all its terminals (v0.8 E88): nothing to tick. -->
-        <p class="hint">Plant is drawn once, with all its terminals. Its terminals are under Terminals… in Design.</p>
+        <!-- Plant is drawn once (v0.8 E88), a section at a time (E112): a view shows both its sections, or one. -->
+        {@const hasPower = !!powerTerminals(item)}
+        {@const elsewhere = sectionsDrawn(editor.project, item, one.id)}
+        {@const cur = hasPower ? String(one.params.shows ?? "") || "both" : "both"}
+        <label title="Which of its sections this view draws: each is drawn once, so one already on another view is greyed">
+          Shows
+          <select
+            value={cur}
+            onchange={(e) => {
+              const v = e.currentTarget.value as "both" | "power" | "controls";
+              const id = one.id;
+              const pg = editor.pageId;
+              editor.apply((p) => setPlantViewShows(p, pg, id, v));
+            }}
+          >
+            <option value="both" disabled={hasPower && (elsewhere.has("power") || elsewhere.has("controls"))}>Power + controls</option>
+            {#if hasPower}
+              <option value="power" disabled={elsewhere.has("power")}>Power{elsewhere.has("power") ? `: on sheet ${elsewhere.get("power")!.page.number}` : ""}</option>
+              <option value="controls" disabled={elsewhere.has("controls")}>Controls{elsewhere.has("controls") ? `: on sheet ${elsewhere.get("controls")!.page.number}` : ""}</option>
+            {/if}
+          </select>
+        </label>
+        <p class="hint">{hasPower ? "Plant is drawn once, a section at a time: its Power (the power points ticked in Design) and its Controls, together or on views of their own." : "Plant is drawn once, with all its terminals. In Design, Power: From the panel, with its power points ticked, makes its Power a section of its own."} Its terminals are under Terminals… in Design.</p>
         {#if item.points?.length}
           <div class="sub">Points</div>
           {#each item.points as pt (pt.name)}
