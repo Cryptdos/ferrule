@@ -1425,7 +1425,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 9's service socket with a device at 230 VA: it's counted on Mains, and on the RCD before it.
 
-- [ ] **E112. A plant's power is a section of its own, drawn with its controls or apart.** *Tweak. DE-12, DR-65, DR-75. Found testing build 0.8.58, raised 5 Dec 2026. Widens E88 by sections; nothing goes back to ticking terminals.*
+- [x] **E112. A plant's power is a section of its own, drawn with its controls or apart.** *Built: PR 265.* *Tweak. DE-12, DR-65, DR-75. Found testing build 0.8.58, raised 5 Dec 2026. Widens E88 by sections; nothing goes back to ticking terminals.*
 
   **What's wanted.** A plant powered from the panel has its power on the power sheets and its controls on the control sheets, but plant is drawn once, on one view with all its terminals (E88). *Your idea:* turn *Power by others* into a choice, and let a plant's power be a section that's drawn with its controls or on a view of its own.
 

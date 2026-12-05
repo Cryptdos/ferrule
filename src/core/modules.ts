@@ -590,3 +590,95 @@ export function controllerMapEntries(project: Project, ctrlId: string): import("
     };
   });
 }
+
+// ---------------------------------------------------------------------------
+// A plant's sections (v0.8 E112): its power, from the panel, a section of its own
+
+/** A plant's sections: its Power (the points ticked under *From the panel*) and its Controls (the rest). */
+export type PlantSection = "power" | "controls";
+/** The forms a Power section is ticked from: *Power input*, *Power output*, *Through*. */
+export const POWER_FORMS: readonly PointForm[] = ["supply-in", "supply-out", "through"];
+
+/** The points a plant's Power section can be ticked from. */
+export const powerPointsOf = (item: PlantItem): IoPoint[] => (item.points ?? []).filter((p) => POWER_FORMS.includes(p.form));
+
+/** Its ticks kept to points it has of those forms; ticks without *From the panel* go. True if anything changed. */
+export function tidyPower(item: PlantItem): boolean {
+  const before = JSON.stringify([item.power, item.powerPoints]);
+  if (item.power !== "panel") delete item.powerPoints;
+  else {
+    const ok = new Set(powerPointsOf(item).map((p) => p.name));
+    const kept = (item.powerPoints ?? []).filter((n) => ok.has(n));
+    if (kept.length) item.powerPoints = [...new Set(kept)];
+    else delete item.powerPoints;
+  }
+  return JSON.stringify([item.power, item.powerPoints]) !== before;
+}
+
+/** The terminals of its Power section, or null where it has none (not from the panel, or nothing ticked). */
+export function powerTerminals(item: PlantItem): Set<string> | null {
+  if (item.module || item.power !== "panel" || !item.powerPoints?.length) return null;
+  const names = new Set(item.powerPoints);
+  const out = new Set<string>();
+  for (const p of item.points ?? []) if (names.has(p.name) && POWER_FORMS.includes(p.form)) for (const t of p.pins) out.add(t);
+  return out.size ? out : null;
+}
+
+/** A section's terminals, in the plant's order: Power's ticked points' pins, Controls' the rest. */
+export function sectionTerminals(item: PlantItem, sections: readonly PlantSection[]): string[] {
+  const power = powerTerminals(item);
+  if (!power) return sections.length ? [...item.terminals] : [];
+  return item.terminals.filter((t) => (power.has(t) ? sections.includes("power") : sections.includes("controls")));
+}
+
+/** What a view of plant asks to show (its *Shows*): both sections, or one. Without a Power section, the whole plant. */
+export function viewWants(item: PlantItem, el: Element): PlantSection[] {
+  if (!powerTerminals(item)) return ["power", "controls"];
+  const s = String(el.params.shows ?? "");
+  return s === "power" ? ["power"] : s === "controls" ? ["controls"] : ["power", "controls"];
+}
+
+/**
+ * What each view of a plant draws (v0.8 E112): each section once, on the first view (in drawing order) that asks
+ * for it; a later view asking for a section already drawn doesn't draw it. Without a Power section the plant is
+ * one, drawn on its first view (E88).
+ */
+export function viewSections(project: Project, item: PlantItem): Map<string, PlantSection[]> {
+  const out = new Map<string, PlantSection[]>();
+  const claimed = new Set<PlantSection>();
+  for (const v of viewsOf(project, item.id)) {
+    const mine = viewWants(item, v.el).filter((s) => !claimed.has(s));
+    // Without a Power section the plant is drawn whole, or not at all.
+    const got = !powerTerminals(item) && mine.length < 2 ? [] : mine;
+    for (const s of got) claimed.add(s);
+    out.set(v.el.id, got);
+  }
+  return out;
+}
+
+/** Where each section is drawn, leaving out one view (the one being changed). */
+export function sectionsDrawn(project: Project, item: PlantItem, except?: string): Map<PlantSection, ViewAt> {
+  const out = new Map<PlantSection, ViewAt>();
+  const drawn = viewSections(project, item);
+  for (const v of viewsOf(project, item.id)) {
+    if (v.el.id === except) continue;
+    for (const s of drawn.get(v.el.id) ?? []) if (!out.has(s)) out.set(s, v);
+  }
+  return out;
+}
+
+/** The sections no view draws yet (both, for a plant with no Power section, count as one). */
+export function freeSections(project: Project, item: PlantItem): PlantSection[] {
+  const drawn = sectionsDrawn(project, item);
+  return (["power", "controls"] as PlantSection[]).filter((s) => !drawn.has(s));
+}
+
+/** Why another view of plant isn't placed (v0.8 E88, E112): where it's drawn. */
+export function plantDrawnOnce(project: Project, item: PlantItem): string {
+  const drawn = sectionsDrawn(project, item);
+  const power = drawn.get("power");
+  const controls = drawn.get("controls");
+  if (powerTerminals(item) && power && controls && power.el.id !== controls.el.id)
+    return `Plant is drawn once, a section at a time: ${plantLabel(item)}'s Power is on ${power.address} and its Controls on ${controls.address}`;
+  return `Plant is drawn once: ${plantLabel(item)} is on ${(power ?? controls)?.address ?? "a sheet"}, with all its terminals`;
+}

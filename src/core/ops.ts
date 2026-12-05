@@ -49,7 +49,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, channelsFree, firstFreeChannel, moduleType, moduleTypeName, runFromTerminals, runTerminals, sharedPins, tidyRuns, viewsOf } from "./modules";
+import { channelShown, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
@@ -404,15 +404,19 @@ export function duplicateElements(project: Project, pageId: string, ids: string[
   for (const id of ids) {
     const src = getElement(page, id);
     if (src.symbol === "junction") continue;
-    // Plant is drawn once (v0.8 E88): a copy of a plant view isn't placed while its plant is drawn. A module view's is.
-    if (src.symbol === "plant-view" && !project.plant.find((x) => x.id === src.params.plant)?.module) continue;
+    // Plant is drawn once (v0.8 E88), a section at a time (E112): a copy of a plant view is placed only for a section not
+    // yet drawn, and shows it. A module view's copy always is.
+    const plantOf = src.symbol === "plant-view" ? project.plant.find((x) => x.id === src.params.plant) : undefined;
+    const freeSection = plantOf && !plantOf.module ? freeSections(project, plantOf) : [];
+    if (plantOf && !plantOf.module && freeSection.length !== 1) continue;
     const copy: Element = JSON.parse(JSON.stringify(src));
     copy.id = newId("e");
     copy.tag = "";
     copy.links = [];
     copy.pos = clampToArea(snapVec([src.pos[0] + delta[0], src.pos[1] + delta[1]]));
+    if (plantOf && !plantOf.module) copy.params.shows = freeSection[0]!;
     // A copy of a module view is a further view: it starts blank, its Channels to pick (v0.8 E61, E94).
-    if (copy.symbol === "plant-view") {
+    else if (copy.symbol === "plant-view") {
       copy.params.show = "";
       delete copy.params.first;
       delete copy.params.count;
@@ -1242,7 +1246,7 @@ export function addPlant(
   tag: string,
   description = "",
   terminals: string[] = [],
-  more: { points?: IoPoint[]; pins?: Record<string, PinInfo>; info?: string; prefix?: string; powerByOthers?: boolean } = {},
+  more: { points?: IoPoint[]; pins?: Record<string, PinInfo>; info?: string; prefix?: string; power?: "others" | "panel"; powerPoints?: string[] } = {},
 ): PlantItem {
   const t = tag.trim();
   // No default class (v0.7 E28): a typed tag's letters, or none.
@@ -1259,7 +1263,9 @@ export function addPlant(
   const pins = cleanPins(num.pins, terms);
   if (pins) item.pins = pins;
   if (more.info?.trim()) item.info = more.info.trim();
-  if (more.powerByOthers) item.powerByOthers = true;
+  if (more.power) item.power = more.power;
+  if (more.power === "panel" && more.powerPoints?.length) item.powerPoints = [...more.powerPoints];
+  tidyPower(item);
   project.plant.push(item);
   unnumberPorts(project, item);
   return item;
@@ -1276,7 +1282,10 @@ export function updatePlant(
     points?: IoPoint[];
     pins?: Record<string, PinInfo>;
     info?: string;
-    powerByOthers?: boolean;
+    /** Its power (v0.8 E112): none, by others, or from the panel. */
+    power?: "none" | "others" | "panel";
+    /** From the panel: the points ticked as its Power section. */
+    powerPoints?: string[];
     /** *Hide terminal numbers* (v0.7 E4). */
     hideNumbers?: boolean;
     /** Released from *Lock numbering* (v0.7 E27). */
@@ -1306,10 +1315,12 @@ export function updatePlant(
     else delete item.locked;
   }
   if (patch.prefix !== undefined) item.prefix = patch.prefix.trim().toUpperCase();
-  if (patch.powerByOthers !== undefined) {
-    if (patch.powerByOthers) item.powerByOthers = true;
-    else delete item.powerByOthers;
+  // Its power (v0.8 E112): *By others* or *None* lets its ticks go.
+  if (patch.power !== undefined) {
+    if (patch.power === "none") delete item.power;
+    else item.power = patch.power;
   }
+  if (patch.powerPoints !== undefined) item.powerPoints = [...patch.powerPoints];
   if (patch.description !== undefined) item.description = patch.description.trim();
   if (patch.terminals !== undefined) {
     const before = item.terminals;
@@ -1343,6 +1354,7 @@ export function updatePlant(
     // Matched by its pins: a point with none can't be told apart from another, so isn't followed.
     const renamed = old.pins.length ? points.find((p) => !before.some((b) => b.name === p.name) && p.pins.join() === old.pins.join()) : undefined;
     if (renamed) {
+      if (item.powerPoints?.includes(old.name)) item.powerPoints = item.powerPoints.map((n) => (n === old.name ? renamed.name : n));
       renamePointRefs(project, item.id, old.name, renamed.name);
       renamePointDesign(project, item.id, old.name, renamed.name);
     }
@@ -1670,9 +1682,10 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // A panel device is inside the panel (v0.4.x T3): never below the boundary.
   const pg = getPage(project, pageId);
   if (item.inPanel && pg.boundaryY !== null && pos[1] > pg.boundaryY) throw new OpError(`${item.tag || "It"} is in the panel: place it above the boundary`);
-  // Plant is drawn once, on one view with all its terminals (v0.8 E88); only a module splits.
-  const drawn = item.module ? undefined : viewsOf(project, plantId)[0];
-  if (drawn) throw new OpError(plantDrawnOnce(item, drawn.address));
+  // Plant is drawn once (v0.8 E88), a section at a time (E112): a further view shows the section not yet drawn.
+  const free = item.module ? [] : freeSections(project, item);
+  if (!item.module && !free.length) throw new OpError(plantDrawnOnce(project, item));
+  const shows = !item.module && viewsOf(project, plantId).length && free.length === 1 ? free[0] : undefined;
   // A module view placed from the interface starts blank (v0.8 E94, given 0): its Channels are picked. A script gives a
   // count (from the first channel free) or terminals named (by their numbers, or ids only one has, v0.7 E4), from the
   // first channel named to the last; giving neither, a module's first view shows every channel, a further one none.
@@ -1689,16 +1702,33 @@ export function placePlantView(project: Project, pageId: string, plantId: string
   // External only below a boundary (v0.4.x F7): updateZones decides, as for any part.
   const el = addElement(project, pageId, "plant-view", pos, {
     zone: "internal",
-    params: { plant: plantId, show: "", ...(run && run.count > 0 ? { first: run.first, count: run.count } : {}) },
+    params: { plant: plantId, show: "", ...(run && run.count > 0 ? { first: run.first, count: run.count } : {}), ...(shows ? { shows } : {}) },
   });
   updateZones(getPage(project, pageId));
   syncPlantViews(project);
   return el;
 }
 
-/** Why a second view of plant isn't placed (v0.8 E88). */
-export function plantDrawnOnce(item: PlantItem, address: string): string {
-  return `Plant is drawn once: ${plantLabel(item)} is on ${address}, with all its terminals`;
+export { plantDrawnOnce } from "./modules";
+
+/**
+ * A plant view's *Shows* (v0.8 E112): both its sections, its Power, or its Controls. A section already on another
+ * view is refused, saying where; a plant with no Power section shows the whole of itself.
+ */
+export function setPlantViewShows(project: Project, pageId: string, elId: string, shows: "both" | PlantSection): void {
+  const el = getElement(getPage(project, pageId), elId);
+  if (el.symbol !== "plant-view") throw new OpError("That isn't a plant view");
+  const item = getPlant(project, String(el.params.plant ?? ""));
+  if (item.module) throw new OpError("A module view shows a run of channels: set its Channels");
+  if (shows !== "both" && !powerTerminals(item)) throw new OpError(`${plantLabel(item)} has no Power section: in Design, set its Power to From the panel and tick its power points`);
+  const want: PlantSection[] = shows === "both" ? ["power", "controls"] : [shows];
+  const drawn = sectionsDrawn(project, item, el.id);
+  const taken = want.find((x) => drawn.has(x));
+  if (taken && powerTerminals(item)) throw new OpError(`${plantLabel(item)}'s ${taken === "power" ? "Power" : "Controls"} is already on ${drawn.get(taken)!.address}: plant is drawn once, a section at a time`);
+  if (taken) throw new OpError(plantDrawnOnce(project, item));
+  if (shows === "both") delete el.params.shows;
+  else el.params.shows = shows;
+  syncPlantViews(project);
 }
 
 /** A terminal named by its number, or by an id only one of the device's terminals has (v0.7 E4). */
@@ -1822,13 +1852,21 @@ export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppi
 export function syncPlantViews(project: Project): void {
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
   for (const item of project.plant) if (item.module) tidyRuns(project, item);
+  // A plant's sections (v0.8 E112): its ticks kept to its power points, and what each of its views draws.
+  const sections = new Map<string, Map<string, PlantSection[]>>();
+  for (const item of project.plant) {
+    if (item.module) continue;
+    tidyPower(item);
+    sections.set(item.id, viewSections(project, item));
+  }
   for (const page of project.pages) {
     for (const el of page.elements) {
       if (el.symbol !== "plant-view") continue;
       const item = project.plant.find((p) => p.id === el.params.plant);
       const terms = item?.terminals ?? [];
-      // A plant view shows every terminal of its plant (v0.8 E88); a module view its run of channels (v0.8 E94).
-      const show = !item ? [] : item.module ? runTerminals(project, item, el) : [...terms];
+      // A plant view shows its sections (v0.8 E88, E112); a module view its run of channels (v0.8 E94).
+      if (item && !item.module && !powerTerminals(item)) delete el.params.shows;
+      const show = !item ? [] : item.module ? runTerminals(project, item, el) : sectionTerminals(item, sections.get(item.id)?.get(el.id) ?? []);
       el.params.terms = terms.join(",");
       el.params.show = show.join(",");
       el.params.pdesc = item?.description ?? "";
@@ -1836,7 +1874,7 @@ export function syncPlantViews(project: Project): void {
       el.params.pinfo = item?.info?.includes("{address}") ? item.info.replace(/\{address\}/g, addressField(project, item)) : (item?.info ?? "");
       el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
       delete el.params.pgroups;
-      el.params.pbo = item?.powerByOthers === true;
+      el.params.pbo = item?.power === "others";
       // Hide terminal numbers (v0.7 E4).
       if (item?.hideNumbers) el.params.phide = true;
       else delete el.params.phide;

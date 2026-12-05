@@ -259,7 +259,7 @@ describe("plant pins and points (quick entry)", () => {
 
   test("a plant whose power is by others gets a break on its left", () => {
     const { p, pg } = sheet();
-    const item = addPlant(p, "", "LIFT 2", ["1", "2"], { prefix: "LIFT", powerByOthers: true });
+    const item = addPlant(p, "", "LIFT 2", ["1", "2"], { prefix: "LIFT", power: "others" });
     const v = placePlantView(p, pg, item.id, [20, 90]);
     const texts = localGeometry(v, "").prims.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""));
     expect(texts).toContain("POWER BY");

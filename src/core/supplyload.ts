@@ -153,8 +153,10 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       const sum = mods.reduce((a, m) => a + (plantVa(project, m) ?? 0), 0);
       return sum || undefined;
     }
-    // A plant item draws through its first supply in or powered in.
-    const first = (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
+    // A plant item draws through its first supply in or powered in: with its power from the panel (v0.8 E112),
+    // its first ticked Power input, so its load counts through its Power section.
+    const ticked = p.item.power === "panel" ? (p.item.points ?? []).find((q) => q.form === "supply-in" && p.item.powerPoints?.includes(q.name)) : undefined;
+    const first = ticked ?? (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
     return first?.name === p.pt.name ? plantVa(project, p.item) : undefined;
   };
 

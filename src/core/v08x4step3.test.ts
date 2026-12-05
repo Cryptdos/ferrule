@@ -26,7 +26,7 @@ function meter(opts: { pbo?: boolean; four?: boolean; mark?: boolean } = {}) {
   const p = newProject("t");
   const pg = p.pages[0]!.id;
   const pins: Record<string, PinInfo> = { A: { group: "COMMS" }, B: { group: "COMMS" }, S1: { group: "CT" }, S2: { group: "CT" }, L: { group: "SUPPLY" }, N: { group: "SUPPLY" }, P1: { group: "PULSE" }, P2: { group: "PULSE" } };
-  const item = addPlant(p, "M1", "Energy meter", Object.keys(pins), { pins, powerByOthers: !!opts.pbo });
+  const item = addPlant(p, "M1", "Energy meter", Object.keys(pins), { pins, ...(opts.pbo ? { power: "others" as const } : {}) });
   if (opts.mark) item.mark = "usage-meter";
   const v = placePlantView(p, pg, item.id, [30, 40]);
   setGroupSide(p, pg, v.id, "CT", "right");

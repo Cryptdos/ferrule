@@ -9,7 +9,7 @@ import { flowOnPage } from "../core/flow";
 import { AREA_UNITS, textUnits } from "../core/geometry";
 import type { Element, Page, Segment } from "../core/model";
 import { channelItems, elsewhereByView, viewsOf } from "../core/modules";
-import { duplicateElements, placePlantView, setViewChannels, setWireColour } from "../core/ops";
+import { duplicateElements, placePlantView, setPlantViewShows, setViewChannels, setWireColour } from "../core/ops";
 import { deadPins, pointRef } from "../core/points";
 import * as sim from "../core/sim";
 import { localGeometry, textBounds, viewLayout } from "../core/symbols";
@@ -386,14 +386,24 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(zigzags(every)).toHaveLength(0);
     expect(localGeometry(every, elementTexts(every, p)).prims.filter((x) => x.t === "text" && /POWER BY|OTHERS/.test(x.text)).every((x) => x.t === "text" && x.rating)).toBe(true);
   });
-  test("the fan on one view with all its terminals: plant is drawn once (E88)", () => {
+  test("the fan, its power from the panel: its Controls here, its Power on sheet 1, each drawn once (E88, E112)", () => {
     const fan = plant.fan!;
-    expect(viewsOf(p, fan.id)).toHaveLength(1);
-    expect(String(parts.fan!.params.show).split(",")).toEqual(fan.terminals);
+    expect(fan.power).toBe("panel");
+    expect(fan.powerPoints).toEqual(["Power"]);
+    const views = viewsOf(p, fan.id);
+    expect(views.map((v) => v.page.number)).toEqual([1, 5]);
+    const power = fan.terminals.filter((t) => ["U", "V", "W", "PE"].includes(fan.pins?.[t]?.id ?? t));
+    expect(String(parts.fanPower!.params.show).split(",")).toEqual(power);
+    expect(String(parts.fan!.params.show).split(",")).toEqual(fan.terminals.filter((t) => !power.includes(t)));
+    expect(parts.fan!.params.shows).toBe("controls");
     const copy = parseProject(JSON.parse(JSON.stringify(p)));
     const pg = copy.pages[4]!;
-    expect(() => placePlantView(copy, pg.id, fan.id, [60, 80])).toThrow(/Plant is drawn once: U5-\d+ is on 5-\d+/);
+    expect(() => placePlantView(copy, pg.id, fan.id, [60, 80])).toThrow(/Plant is drawn once, a section at a time: U1-\d+'s Power is on 1-\d+ and its Controls on 5-\d+/);
     expect(duplicateElements(copy, pg.id, [parts.fan!.id], [4, 0])).toEqual([]);
+    expect(() => setPlantViewShows(copy, pg.id, parts.fan!.id, "power")).toThrow(/Power is already on 1-\d+/);
+    // Its Power runs at rest on L1, L2 and L3, through its X0 terminals, as the duct heater's does.
+    const f = flowing(p.pages[0]!, sim.initialState(sim.compile(p)));
+    for (const k of ["fanFeedU", "fanFeedV", "fanFeedW", "fanU", "fanV", "fanW"]) expect(f(wires[k]!)).toBeDefined();
   });
 });
 

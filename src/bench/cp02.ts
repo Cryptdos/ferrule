@@ -181,12 +181,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
 
   // In the field.
   const FAI = panelOnly(sys(addPlant(p, "FAI-01", "Fire alarm interface (by others)", ["1", "2"], { points: [contactPt("Healthy", "1", "2")] }), SYS.life), "Healthy");
-  const SEF = panelOnly(sys(addPlant(p, "SEF-01", "Firefighters smoke extract (by others)", ["1", "2"], { powerByOthers: true, points: [contactPt("Running", "1", "2")] }), SYS.life), "Running");
-  const pu = (tag: string, desc: string) => panelOnly(sys(addPlant(p, tag, desc, ["1", "2"], { powerByOthers: true, points: [contactPt("Healthy", "1", "2")] }), SYS.heat), "Healthy");
+  const SEF = panelOnly(sys(addPlant(p, "SEF-01", "Firefighters smoke extract (by others)", ["1", "2"], { power: "others", points: [contactPt("Running", "1", "2")] }), SYS.life), "Running");
+  const pu = (tag: string, desc: string) => panelOnly(sys(addPlant(p, tag, desc, ["1", "2"], { power: "others", points: [contactPt("Healthy", "1", "2")] }), SYS.heat), "Healthy");
   const PU = [pu("PU-01", "Heating pressurisation unit (by others)"), pu("PU-02", "Chilled water pressurisation unit (by others)")];
   const lift = (n: number) =>
     panelOnly(
-      sys(addPlant(p, `LIFT-${n}`, `Lift ${n} (by others)`, ["1", "2", "3", "4"], { powerByOthers: true, points: [contactPt("Non-critical fault", "1", "2"), contactPt("Critical fault", "3", "4")] }), SYS.lifts),
+      sys(addPlant(p, `LIFT-${n}`, `Lift ${n} (by others)`, ["1", "2", "3", "4"], { power: "others", points: [contactPt("Non-critical fault", "1", "2"), contactPt("Critical fault", "3", "4")] }), SYS.lifts),
       "Non-critical fault",
       "Critical fault",
     );
@@ -195,7 +195,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   /** Plant by others, enabled by the panel joining two terminals, with a volt-free fault. */
   const enabled = (tag: string, desc: string, s: string, mark?: PlantMark, more: IoPoint[] = [], extraPins: string[] = []) => {
     const it = sys(
-      addPlant(p, tag, desc, ["1", "2", "3", "4", ...extraPins], { powerByOthers: true, points: [pt("Enable", "dry-in", ["1", "2"], ["common", "input"]), contactPt("Fault", "3", "4"), ...more] }),
+      addPlant(p, tag, desc, ["1", "2", "3", "4", ...extraPins], { power: "others", points: [pt("Enable", "dry-in", ["1", "2"], ["common", "input"]), contactPt("Fault", "3", "4"), ...more] }),
       s,
     );
     if (mark) marked(it, mark);
@@ -204,7 +204,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const HP1 = enabled("HP-01", "Air source heat pump 1 (by others)", SYS.heat, "pump");
   const HP2 = sys(
     addPlant(p, "HP-02", "Air source heat pump 2, heating and cooling (by others)", ["1", "2", "3", "4", "5", "6"], {
-      powerByOthers: true,
+      power: "others",
       points: [pt("Heating", "dry-in", ["1", "2"], ["common", "input"]), pt("Cooling", "dry-in", ["3", "4"], ["common", "input"]), contactPt("Fault", "5", "6")],
     }),
     SYS.heat,
@@ -240,7 +240,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const EF = [EF1, enabled("EF-02", "Accessible toilet extract fan (by others)", SYS.extract, "fan"), enabled("EF-03", "Store extract fan (by others)", SYS.extract, "fan")];
   const EF_DP = EF.map((f, i) => dps(`EF-0${i + 1}-DPS`, `${f.description.replace(" (by others)", "")} airflow switch`, SYS.extract));
   const DC = enabled("DC-01", "Terrace door curtain (by others)", SYS.extract);
-  const th = (n: number, where: string) => panelOnly(sys(addPlant(p, `TH-0${n}`, `${where} trace heating (by others)`, ["1", "2"], { powerByOthers: true, points: [contactPt("Fault", "1", "2")] }), SYS.trace), "Fault");
+  const th = (n: number, where: string) => panelOnly(sys(addPlant(p, `TH-0${n}`, `${where} trace heating (by others)`, ["1", "2"], { power: "others", points: [contactPt("Fault", "1", "2")] }), SYS.trace), "Fault");
   const TH = [th(1, "Roof"), th(2, "Accessible toilet"), th(3, "Toilet"), th(4, "Store")];
   const sb = (n: number) => sys(addPlant(p, `SB-0${n}`, `Incoming supply breaker ${n} status (by others)`, ["1", "2"], { points: [contactPt("Closed", "1", "2")] }), SYS.met);
   const SB = [sb(1), sb(2)];
@@ -248,7 +248,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const WM = [wm(1, "Toilet"), wm(2, "Accessible toilet"), wm(3, "Store")];
   const ATS = sys(
     addPlant(p, "ATS-04", "Lift 4 transfer switch (by others)", ["1", "2", "3", "4", "5", "6", "7", "8"], {
-      powerByOthers: true,
+      power: "others",
       points: [contactPt("On primary", "1", "2"), contactPt("On secondary", "3", "4"), contactPt("On bypass", "5", "6"), contactPt("Off", "7", "8")],
     }),
     SYS.lifts,

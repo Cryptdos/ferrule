@@ -651,7 +651,8 @@ export const TOOLS: Tool[] = [
         prefix: { type: "string", description: "Tag prefix: a class letter (B sensor, switch or meter; G fan or pump; M motor or actuator; Q valve, damper or isolator; T drive or power supply; C battery; E heater or light; K controller; P indicator or display; X socket or junction) or letters of its own, e.g. SEF. No default: with no prefix and no tag it stays ? and Check says so" },
         description: { type: "string" },
         terminals: { type: "array", items: { type: "string" }, description: "Terminal numbers, in the order they're drawn: whole numbers ('1', '11'). A name given ('L', 'COM') becomes the terminal's id, on a number counted on from the highest, and points, roles and pins may name it so; wires can name it by id where only one shown terminal has it" },
-        powerByOthers: { type: "boolean", description: "Draw the 'power by others' break on the left of its views" },
+        power: { type: "string", enum: ["none", "others", "panel"], description: "Its power (v0.8 E112): none; others (its supply isn't on these drawings: a POWER BY OTHERS break on its view); panel (from the panel: its Power section is the points named in powerPoints, the rest its Controls; each section is drawn once, on a view showing both or one, see place_plant_view's shows)" },
+        powerPoints: { type: "array", items: { type: "string" }, description: "With power 'panel': the names of its Power input, Power output and Through points that are its Power section" },
         quick: {
           type: "string",
           description:
@@ -676,7 +677,8 @@ export const TOOLS: Tool[] = [
         const pins = a.pins && typeof a.pins === "object" ? (a.pins as Record<string, PinInfo>) : quick?.pins;
         const info = typeof a.info === "string" ? a.info : undefined;
         const prefix = typeof a.prefix === "string" ? a.prefix : undefined;
-        const powerByOthers = typeof a.powerByOthers === "boolean" ? a.powerByOthers : undefined;
+        const power = a.power === "none" || a.power === "others" || a.power === "panel" ? a.power : undefined;
+        const powerPoints = Array.isArray(a.powerPoints) ? a.powerPoints.filter((x): x is string => typeof x === "string") : undefined;
         if (typeof a.plant === "string") {
           const item = plantByRef(p, a.plant);
           const points = Array.isArray(a.points) ? pointsArg(p, a.points, { id: item.id, points: item.points ?? [] }) : quick?.points;
@@ -688,7 +690,8 @@ export const TOOLS: Tool[] = [
             pins,
             info,
             prefix,
-            powerByOthers,
+            power,
+            powerPoints,
           });
           return item;
         }
@@ -697,9 +700,11 @@ export const TOOLS: Tool[] = [
           pins,
           info,
           prefix,
-          powerByOthers,
+          ...(power && power !== "none" ? { power } : {}),
         });
         if (Array.isArray(a.points)) op.updatePlant(p, item.id, { points: pointsArg(p, a.points, { id: item.id, points: [] }) });
+        // Its power points name its points, so they're ticked once its points are set.
+        if (powerPoints) op.updatePlant(p, item.id, { powerPoints });
         if (item.tag) item.locked = true;
         return item;
       }),
@@ -919,14 +924,15 @@ export const TOOLS: Tool[] = [
   {
     name: "place_plant_view",
     description:
-      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once, on one view with all its terminals; a second view of plant is refused. A module view shows a run of channels in sequence: give 'channels', how many, and it takes them from the first channel no other view draws (a 16-way module: the first view 6 shows IO1–IO6, the next 6 shows IO7–IO12); left out, a module's first view shows every channel and a further view is placed blank, to be given its channels with set_view_channels (0 places any view blank). A module with no channels (a host) shows every terminal. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it).",
+      "Place a view of a plant item or a controller's module, x, y being its first terminal. Plant is drawn once: on one view with all its terminals, or, with its power from the panel (define_plant's power and powerPoints, v0.8 E112), a section at a time, its Power and its Controls on views of their own; a view of a section already drawn is refused. A further view of plant shows the section not yet drawn; shows picks which (power, controls or both). A module view shows a run of channels in sequence: give 'channels', how many, and it takes them from the first channel no other view draws (a 16-way module: the first view 6 shows IO1–IO6, the next 6 shows IO7–IO12); left out, a module's first view shows every channel and a further view is placed blank, to be given its channels with set_view_channels (0 places any view blank). A module with no channels (a host) shows every terminal. Plant's terminals are along the top of its box, 1 unit apart; a module's are along the bottom (its view goes near the top of the sheet, wires dropping from it).",
     inputSchema: obj(
       {
         project,
         sheet,
         plant: { type: "string", description: "Plant tag or id" },
         ...xy,
-        channels: { type: "number", description: "A module view's number of channels, in sequence from the first free one; not for plant, which shows every terminal" },
+        channels: { type: "number", description: "A module view's number of channels, in sequence from the first free one; not for plant, which shows whole sections" },
+        shows: { type: "string", enum: ["both", "power", "controls"], description: "A plant view's sections (v0.8 E112), where its power is from the panel: both, its Power or its Controls. Left out: both on its first view, the section not yet drawn on a further one" },
       },
       ["project", "sheet", "plant", "x", "y"],
     ),
@@ -941,6 +947,8 @@ export const TOOLS: Tool[] = [
           [num(a, "x"), num(a, "y")],
           typeof a.channels === "number" ? a.channels : undefined,
         );
+        const shows = a.shows === "both" || a.shows === "power" || a.shows === "controls" ? a.shows : undefined;
+        if (shows && !item.module && String(el.params.shows ?? "both") !== shows) op.setPlantViewShows(p, page.id, el.id, shows);
         return describeElement(p, page, el);
       }),
   },

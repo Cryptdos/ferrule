@@ -163,7 +163,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const ecFan = (tag: string, desc: string) =>
     sys(
       addPlant(p, tag, desc, ["24V", "DI1", "GND", "A1", "D+", "D-", "0V"], {
-        powerByOthers: true,
+        power: "others",
         pins: { "D+": { group: "Modbus", port: true }, "D-": { group: "Modbus", port: true }, "0V": { group: "Modbus", port: true } },
         points: [
           pt("Enable", "dry-in", ["24V", "DI1"], ["common", "input"]),
@@ -177,7 +177,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const EF = marked(ecFan("AHU-01-EF", "Extract air fan, EC"), "fan");
   const TW = sys(
     addPlant(p, "AHU-01-TW", "Thermal wheel drive", ["1", "2", "3", "4", "5", "6", "+", "-", "G"], {
-      powerByOthers: true,
+      power: "others",
       pins: { "+": { group: "RS-485", port: true }, "-": { group: "RS-485", port: true }, G: { group: "RS-485", port: true } },
       points: [
         pt("Enable", "dry-in", ["1", "2"], ["common", "input"]),
@@ -282,7 +282,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const unit = (tag: string, desc: string) =>
     sys(
       addPlant(p, tag, desc, ["R1", "R2", "F1", "F2"], {
-        powerByOthers: true,
+        power: "others",
         points: [pt("Run", "contact", ["R1", "R2"], ["common", "no"], { signal: "Volt-free" }), pt("Fault", "contact", ["F1", "F2"], ["common", "no"], { signal: "Volt-free" })],
       }),
       AHU,
@@ -294,7 +294,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     const it = marked(
       sys(
         addPlant(p, tag, desc, ["E1", "E2", "0V", "AI", "C", "NO"], {
-          powerByOthers: true,
+          power: "others",
           points: [
             pt("Enable", "dry-in", ["E1", "E2"], ["common", "input"]),
             pt("Speed", "analogue-in", ["AI", "0V"], ["signal", "return"], { signal: "0–10 V" }),
@@ -319,7 +319,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const ats = (tag: string, desc: string) =>
     sys(
       addPlant(p, tag, desc, ["C1", "S1", "C2", "S2", "C3", "BP"], {
-        powerByOthers: true,
+        power: "others",
         points: [
           pt("Source 1 available", "contact", ["C1", "S1"], ["common", "no"], { signal: "Volt-free" }),
           pt("Source 2 available", "contact", ["C2", "S2"], ["common", "no"], { signal: "Volt-free" }),
@@ -898,7 +898,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
    */
   const fieldDevice = (s: ModSheet, m: PlantItem, it: PlantItem, on: [string, string][]) => {
     // Power by others is written on the view's left: room for it.
-    const v = view(it, cur + (it.powerByOthers ? 9 : 3), MF);
+    const v = view(it, cur + (it.power === "others" ? 9 : 3), MF);
     for (const [ch, point] of on) {
       const q = it.points!.find((pp) => pp.name === point)!;
       const a = term(xOf(v, q.pins[0]!), MB);

@@ -38,6 +38,7 @@ import {
   placePlantView,
   setBoundary,
   setGroupSide,
+  setPlantViewShows,
   updateElement,
   updateProjectInfo,
   setWireColour,
@@ -447,21 +448,48 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // DI1 carries on to sheet 6's door switch, through a link end.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
   w([parts.diFirst, "1"], [fromDoor, "1"]);
-  // A plant on one view, with all its terminals (E88: plant is drawn once).
+  // A plant drawn a section at a time (E112): its power from the panel, its three-phase Power input ticked. Its
+  // Controls here; its Power on sheet 1, under the three-phase supply.
   const fan = addPlant(p, "", "Supply fan", ["U", "V", "W", "PE", "1", "2", "3", "4"], {
     prefix: "U",
     points: [
+      { name: "Power", form: "supply-in", pins: ["U", "V", "W", "PE"], roles: { U: "line", V: "line", W: "line", PE: "earth" } },
       { name: "Run", form: "powered-in", pins: ["1", "2"] },
       { name: "Fault", form: "contact", pins: ["3", "4"], roles: { "3": "common", "4": "no" } },
     ],
+    power: "panel",
+    powerPoints: ["Power"],
   });
   plant.fan = fan;
   parts.fan = placePlantView(p, page.id, fan.id, [10, 74]);
+  setPlantViewShows(p, page.id, parts.fan.id, "controls");
+  {
+    const here = page;
+    page = current;
+    // Through three X0 terminals at the boundary, fed from the L1 to L3 rails, and PE through an earth terminal.
+    const xs = [15, 18, 21].map((x) => add("terminal", x, BOUNDARY, { params: { strip: "X0" } }));
+    const fp = placePlantView(p, page.id, fan.id, [15, 74]);
+    parts.fanPower = fp;
+    // Routed by hand: up off each rail, left above the sheet's parts, and straight down to its terminal.
+    ([r1, r2, r3] as const).forEach((r, i) => {
+      const seg = w([r, String(i)], [xs[i]!, "1"]);
+      const a = terminalPoint(r, String(i))!;
+      const b = terminalPoint(xs[i]!, "1")!;
+      const y = 7 - i;
+      seg.points = [a, [a[0], y], [b[0], y], b];
+      seg.route = "manual";
+      wires[`fanFeed${"UVW"[i]}`] = seg;
+      wires[`fan${"UVW"[i]}`] = w([xs[i]!, "2"], [fp, "UVW"[i]!]);
+    });
+    // PE through an earth terminal in X0, beside the others.
+    w([fp, "PE"], [add("terminal", 24, BOUNDARY, { params: { strip: "X0", function: "earth" } }), "2"]);
+    page = here;
+  }
   // Corner layouts (E89): a meter with its comms on top and its CTs at the right, power by others, its break on
   // the free left edge; and one with a group on every side, no break, POWER BY OTHERS a block of its own.
   const meterPins = { A: { group: "COMMS" }, B: { group: "COMMS" }, S1: { group: "CT" }, S2: { group: "CT" }, P1: { group: "PULSE" }, P2: { group: "PULSE" }, L: { group: "SUPPLY" }, N: { group: "SUPPLY" } };
   const cornerMeter = (desc: string, x: number, y: number, sides: Record<string, "top" | "right" | "bottom" | "left">) => {
-    const it = addPlant(p, "", desc, Object.keys(meterPins), { prefix: "P", pins: meterPins, powerByOthers: true });
+    const it = addPlant(p, "", desc, Object.keys(meterPins), { prefix: "P", pins: meterPins, power: "others" });
     const v = placePlantView(p, page.id, it.id, [x, y]);
     for (const [g, sd] of Object.entries(sides)) setGroupSide(p, page.id, v.id, g, sd);
     return { it, v };
@@ -477,8 +505,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "IO3's and IO4's, is drawn once, on the left with IO3;",
     "the right view's line names it (E94, E85).",
     "The DI's second view is blank: an info line in Check.",
-    "The fan on one view with all its terminals: plant is",
-    "drawn once. Ctrl+D on it says so (E88).",
+    "The fan's Controls here, its Power (from the panel)",
+    "on sheet 1: each section drawn once. Ctrl+D says so",
+    "(E88, E112).",
     "The meters (E89): top and right, its break on the free",
     "left; every side, no break, POWER BY OTHERS dragged",
     "by itself.",
