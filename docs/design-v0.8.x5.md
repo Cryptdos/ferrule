@@ -145,6 +145,10 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - **CP-02's times** (CP-02 as built says no draws, so Simulate doesn't work out its loads at all): in the browser, entering Simulate 157 ms on 0.8.58 and 157 ms now; a click settling 27 ms on 0.8.58 and 26 ms now. With every coil and lamp given 2 VA and every breaker 6 A, the loads take 25 ms a state in the worker (0.8.58 worked out supplies alone, 1.7 ms, twice on the drawing's thread). Check on CP-02: 118 to 125 ms on 0.8.58 and 109 to 119 ms now, medians of 41, alternating (CK-18 gone; E104's line costs nothing there, as CP-02 has no junctions).
 - *KS-01:* rated currents on the incomer (20 A), SECONDARY (1.5 A type C, over at rest on purpose: live 1.58 A) and sheet 9's RCD (6 A type B 30 mA, carrying the service socket's 1 A); the contactor's 9 A AC-3. Prints move on sheets 1 and 9: those ratings.
 
+**Step 5a (PR 261): E108, E109.**
+- *E108:* *Pick by type ▾* beside *Set n picked to…* lists the types in the view, each with its count, in the order the rows come; choosing one ticks every row of that type, added to what's ticked, and the drop-down goes back to its heading. **A judgement call, on what a type is:** the row's own description up to its first *·* (*Indicator lamp*, *Coil, relay*, *Push button*), and for a strip, a module or plant its kind (*Terminal strip*, *Controller module*, *Plant*), so a group of several types splits as the entry asks.
+- *E109:* setting ticked rows unticks them once the set is done (not if it's refused); *Untick all* shows beside it while any are ticked.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.
