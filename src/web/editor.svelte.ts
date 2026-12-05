@@ -86,6 +86,8 @@ export class Editor {
   placeRot: 0 | 90 | 180 | 270 = $state(0);
   /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
   colourCheck: boolean = $state(false);
+  /** Simulate's load figures, in amps or VA (v0.8 E103): the viewer's, not the drawing's. Starts on amps. */
+  simUnit: "A" | "VA" = $state("A");
   saveState: SaveState = $state("saved");
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */

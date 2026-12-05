@@ -5,7 +5,7 @@
   import { plantLabel } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
+  import { loadText, overRating, phaseText, supplyLoads, usesLoads } from "../../core/supplyload";
   import { unsupplied } from "../../core/sim";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
@@ -49,7 +49,7 @@
       })
       .sort((a, b) => a.worst - b.worst);
   });
-  /** Each supply's load (v0.4.x M12): live and worst case, red over its rating. */
+  /** Each supply's load (v0.4.x M12): live and max (v0.8 E103), amber over its rating. */
   const loadsOn = $derived(usesLoads(editor.project) ? supplyLoads(editor.project, sim.circuit, s) : null);
   const supplyAt = (id: string) => byId.get(id) ?? viewOf(id);
   const neverBroken = $derived(exps.filter((e) => e.kind === "never" && judged.get(e.id) === "bad"));
@@ -79,16 +79,35 @@
   </p>
 
   {#if loadsOn}
-    <div class="sub">Supplies <span class="where">live / worst case</span></div>
+    <div class="sub">
+      Supplies <span class="where">live / max</span>
+      <!-- Every load figure in the unit picked, on the sheet and here (v0.8 E103): the viewer's setting. -->
+      <span class="units" role="group" aria-label="Amps / VA">
+        <button class:on={editor.simUnit === "A"} onclick={() => (editor.simUnit = "A")}>Amps</button><button class:on={editor.simUnit === "VA"} onclick={() => (editor.simUnit = "VA")}>VA</button>
+      </span>
+    </div>
     {#each loadsOn.supplies as x (x.id)}
       {@const at = supplyAt(x.id)}
+      {@const over = overRating(x)}
+      {@const fig = (va: number) => loadText(va, editor.simUnit, x.volts, !!x.phases)}
       <div class="row">
         <button class="go" onclick={() => at && editor.goTo(at.el.id)} title={x.ratingVa ? `Rated ${x.ratingVa} VA` : "No rating set"}>{x.name}</button>
-        <span class="load" class:over={!!x.ratingVa && (x.liveVa ?? 0) > x.ratingVa}>{loadText(x.liveVa ?? 0, x.gives)}</span>
+        <span class="load" class:over={over.live}>{fig(x.liveVa ?? 0)}</span>
         <span class="where">/</span>
-        <span class="load" class:over={!!x.ratingVa && x.worstVa > x.ratingVa}>{loadText(x.worstVa, x.gives)}</span>
-        {#if x.ratingVa}<span class="where">of {loadText(x.ratingVa, x.gives)}</span>{/if}
+        <span class="load" class:over={over.max}>{fig(x.worstVa)}</span>
+        {#if x.ratingVa}<span class="where">of {fig(x.ratingVa)}</span>{/if}
       </div>
+      {#if x.phases}
+        <!-- A three-phase supply: what each line carries (v0.8 E101). -->
+        {#each ["L1", "L2", "L3"] as ln, i (ln)}
+          <div class="row phase">
+            <span class="where">{ln}</span>
+            <span class="load">{phaseText(x.phases.live?.[i] ?? 0, editor.simUnit, x.volts)}</span>
+            <span class="where">/</span>
+            <span class="load">{phaseText(x.phases.worst[i] ?? 0, editor.simUnit, x.volts)}</span>
+          </div>
+        {/each}
+      {/if}
     {/each}
     {#if loadsOn.undrawn}<p class="hint">{loadsOn.undrawn} load{loadsOn.undrawn === 1 ? " has" : "s have"} no device, or a device with no draw, so count{loadsOn.undrawn === 1 ? "s" : ""} as nothing.</p>{/if}
   {/if}
@@ -299,8 +318,24 @@
     font-variant-numeric: tabular-nums;
     font-size: 12px;
   }
+  /* Over a rating is a warning, amber; red is kept for faults (v0.8 E107's rule). */
   .load.over {
-    color: #c00;
+    color: #b36b00;
     font-weight: 600;
+  }
+  .row.phase {
+    padding-left: 12px;
+  }
+  .units {
+    margin-left: auto;
+    display: inline-flex;
+  }
+  .units button {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .units button.on {
+    background: var(--accent, #2563eb);
+    color: #fff;
   }
 </style>
