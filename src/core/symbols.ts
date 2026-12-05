@@ -3990,19 +3990,21 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // The box, a break on an end where more of it isn't shown here (v0.4.x): on the right,
   // terminals shown on another view; on the left, its power, by others. A module's break
   // is at whichever end leaves channels out.
+  // A break (v0.8 E121) is the break line drafting packages draw: the edge straight, with one small zigzag at its
+  // middle, the same size on every break whatever the edge's length (BREAK across, BREAK along). One piece of code
+  // draws every break: a module's at the ends of its run, a plant's for *power by others* and for its sections.
+  const BREAK = 1;
   const zig = (x: number): Vec[] => {
-    const pts: Vec[] = [[x, top]];
-    for (let i = 0, y = top + 0.4; y < bottom; i++, y += 0.8) pts.push([x + (i % 2 ? 0.4 : -0.4), y]);
-    pts.push([x, bottom]);
-    return pts;
+    const mid = (top + bottom) / 2;
+    const d = BREAK / 2;
+    return [[x, top], [x, mid - d], [x - d, mid - d / 3], [x + d, mid + d / 3], [x, mid + d], [x, bottom]];
   };
   // The breaks are at the two ends of the row of the view's own terminals: its left and right
   // ends on a top or bottom view, its top and bottom on a left or right one.
   const zag = (y: number): Vec[] => {
-    const pts: Vec[] = [[left, y]];
-    for (let i = 0, x = left + 0.4; x < right; i++, x += 0.8) pts.push([x, y + (i % 2 ? 0.4 : -0.4)]);
-    pts.push([right, y]);
-    return pts;
+    const mid = (left + right) / 2;
+    const d = BREAK / 2;
+    return [[left, y], [mid - d, y], [mid - d / 3, y - d], [mid + d / 3, y + d], [mid + d, y], [right, y]];
   };
   // A break goes only on an edge with no terminals (v0.8 E89). Plant's only break is *power by others*
   // (v0.8 E88): on a free edge, of two or more the one where the row of the view's own terminals starts.

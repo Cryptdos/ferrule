@@ -1570,7 +1570,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's supply fan: sheet 1's Power view reading *CONTROLS ON 5.n*, sheet 5's Controls reading *POWER ON 1.n*; each *Go to*; one view moved a column, the other's words following.
 
-- [ ] **E121. A break is one zigzag on a straight edge.** *Tweak. DR-65, DR-75 (a view's breaks). Raised 5 Dec 2026.*
+- [x] **E121. A break is one zigzag on a straight edge.** *Built: PR 272.* *Tweak. DR-65, DR-75 (a view's breaks). Raised 5 Dec 2026.*
 
   **What's wanted.** A view's broken edge is drawn today as a zigzag from end to end. It's to be the break line drafting packages draw: **the edge straight, with one small zigzag at its middle.** Less of it, and it reads the same.
 
