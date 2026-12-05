@@ -4,7 +4,8 @@
   import Sheet from "./Sheet.svelte";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
-  let { project, autoprint = false, solo = 0 }: { project: Project; autoprint?: boolean; solo?: number } = $props();
+  /** `simplified`: printed simplified (v0.8 E127), asked when Print or Export PDF is picked; full to start. */
+  let { project, autoprint = false, solo = 0, simplified = false }: { project: Project; autoprint?: boolean; solo?: number; simplified?: boolean } = $props();
 
   const pages = $derived(solo ? project.pages.filter((p) => p.number === solo) : project.pages);
 
@@ -33,7 +34,7 @@
     height={solo ? "100%" : `${SHEET_MM.h}mm`}
     viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}"
   >
-    <Sheet {project} {page} />
+    <Sheet {project} {page} {simplified} />
   </svg>
 {/each}
 

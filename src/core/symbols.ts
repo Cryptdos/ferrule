@@ -67,6 +67,10 @@ export type Prim =
       rating?: boolean;
       /** A plant view's words beside a section's break (v0.8 E120): double-clicked, they go to the other view. */
       breakWords?: boolean;
+      /** A plant or module view's terminal id (v0.8 E127): hidden when simplified, as its number is. */
+      pin?: boolean;
+      /** Kept when simplified (v0.8 E127) though its role or mark would hide it: *POWER BY OTHERS*, an Incoming supply's names. */
+      stays?: boolean;
     };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
@@ -2481,7 +2485,8 @@ const SYMBOLS: SymbolDef[] = [
       const way = d[1] > 0 ? "down" : d[1] < 0 ? "up" : d[0] < 0 ? "left" : "right";
       const gap = 0.4;
       const cap = (size: number) => size * CAP_HEIGHT;
-      const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Prim => ({ t: "text", at, text: s, size, anchor, role, placed: true });
+      // Its conductors' names are what it supplies, not terminal markings: they stay when simplified (v0.8 E127).
+      const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Prim => ({ t: "text", at, text: s, size, anchor, role, placed: true, stays: true });
       const tails: Vec[] = [];
       const heads: Vec[] = [];
       names.forEach((name, i) => {
@@ -3438,6 +3443,23 @@ export function connectorNames(el: Element): string[] {
   return Array.from({ length: n }, (_, i) => String(i + 1));
 }
 
+/** A plant or module view's terminal id, marked so a simplified view hides it (v0.8 E127). */
+const pinText = (p: Prim): Prim => ({ ...p, pin: true }) as Prim;
+
+/**
+ * A simplified view (v0.8 E127, two stages, hiding only): what it hides, one rule read wherever text is drawn,
+ * on screen and in print. Terminal markings on parts (a coil's A1, a contact's 13, a lamp's +V and LT, a motor's
+ * U), a plant or module view's terminal numbers and ids, and ratings (a breaker's, fuse's, transformer's, motor's,
+ * a cable screen's cable). *POWER BY OTHERS*, a section's words beside its break and an Incoming supply's names
+ * stay. Tags, labels, notes and cross-references always stay. Hidden text leaves its room: nothing moves.
+ */
+export function simplifiedHides(p: Prim): boolean {
+  if (p.t !== "text" || p.stays || p.breakWords) return false;
+  return p.role === "term" || !!p.rating || !!p.pin;
+}
+/** A wire's texts a simplified view hides (v0.8 E127): its colour code. Its number stays. */
+export const simplifiedHidesWire = (role: string): boolean => role === "colour";
+
 /** Is a text prim part of its element's label block (v0.4.x T14)? Tags and labels, and what's marked; not a rating (v0.8 E40). */
 // A text with block: false stays where it's drawn though it's a tag: a boundary terminal's number in its cell (v0.7 E5).
 export const inLabelBlock = (p: Extract<Prim, { t: "text" }>) => !p.rating && p.block !== false && (p.role === "tag" || p.role === "label" || p.block === true);
@@ -4038,7 +4060,8 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     const mid = (top + bottom) / 2;
     const [w1, w2] = words as [string, string];
     // E120's words follow the other view: double-clicked, they go to it (`breakWords`).
-    const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : pr);
+    // *POWER BY OTHERS* stays when simplified (v0.8 E127), and E120's words with it.
+    const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : ({ ...pr, stays: true } as Prim));
     if (pboEdge === "left") prims.push(mark(text(left - 0.9, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(left - 0.9, mid + 1.2, w2, DETAIL, "end", "note")));
     else if (pboEdge === "right") prims.push(mark(text(right + 0.9, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(right + 0.9, mid + 1.2, w2, DETAIL, "start", "note")));
     else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, top - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
@@ -4071,20 +4094,20 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
       const yAt = (from: number, depth: number) => (onTop ? top + from : bottom - from - depth);
       if (tm.port) {
         prims.push(...portPrims(tm.port, tm.at, tm.dir));
-        if (id && numH) prims.push(rect(a - half, yAt(numH, idH), B, idH), named(a, yAt(numH, idH) + idH / 2, id, "note", false));
+        if (id && numH) prims.push(rect(a - half, yAt(numH, idH), B, idH), pinText(named(a, yAt(numH, idH) + idH / 2, id, "note", false)));
       } else if (id) {
         if (numH) prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, DETAIL, "term"));
-        prims.push(rect(a - half, yAt(numH, idH), B, idH), named(a, yAt(numH, idH) + idH / 2, id, "note", false));
+        prims.push(rect(a - half, yAt(numH, idH), B, idH), pinText(named(a, yAt(numH, idH) + idH / 2, id, "note", false)));
       } else prims.push(rect(a - half, yAt(0, rowH), B, rowH), named(a, yAt(0, rowH) + rowH / 2, tm.name, "term", false));
     } else {
       const onLeft = tm.side === "left";
       const xAt = (from: number, depth: number) => (onLeft ? left + from : right - from - depth);
       if (tm.port) {
         prims.push(...portPrims(tm.port, tm.at, tm.dir));
-        if (id && numH) prims.push(rect(xAt(numH, idW), a - half, idW, B), across(xAt(numH, idW) + idW / 2, a, id, TAG, "note"));
+        if (id && numH) prims.push(rect(xAt(numH, idW), a - half, idW, B), pinText(across(xAt(numH, idW) + idW / 2, a, id, TAG, "note")));
       } else if (id) {
         if (numH) prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, DETAIL, "term"));
-        prims.push(rect(xAt(numH, idW), a - half, idW, B), across(xAt(numH, idW) + idW / 2, a, id, TAG, "note"));
+        prims.push(rect(xAt(numH, idW), a - half, idW, B), pinText(across(xAt(numH, idW) + idW / 2, a, id, TAG, "note")));
       } else prims.push(rect(xAt(0, rowW), a - half, rowW, B), across(xAt(0, rowW) + rowW / 2, a, tm.name, TAG, "term"));
     }
   }

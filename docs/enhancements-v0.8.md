@@ -1668,7 +1668,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The case in Simulate, with the clock: output on, feedback up at ten seconds.
 
-- [ ] **E127. A simplified view of a schematic sheet, on screen and in print.** *Missing. WN-2 (the view's buttons), DR (a new statement), the print and PDF statements. Raised 3 Dec 2026 and parked for v0.9; brought in and ruled 5 Dec 2026.*
+- [x] **E127. A simplified view of a schematic sheet, on screen and in print.** *Built: PR 276.* *Missing. WN-2 (the view's buttons), DR (a new statement), the print and PDF statements. Raised 3 Dec 2026 and parked for v0.9; brought in and ruled 5 Dec 2026.*
 
   **What it's for.** A drafting sheet carries a lot of small print. For reading how a panel works, for showing the application to people who aren't engineers, and for anyone who doesn't need to wire from it, the sheet is to be shown with the small print hidden. **Two stages** (ruled 5 Dec 2026): the sheet as it is, and simplified. Nothing is renamed and nothing moves: it's the same drawing with less on it.
 

@@ -10,6 +10,7 @@
   const printData = (window as { __FERRULE_PRINT__?: Project }).__FERRULE_PRINT__;
   const autoprint = (window as { __FERRULE_AUTOPRINT__?: boolean }).__FERRULE_AUTOPRINT__ === true;
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
+  const simplified = (window as { __FERRULE_SIMPLIFIED__?: boolean }).__FERRULE_SIMPLIFIED__ === true;
 
   let editor: Editor | null = $state(null);
   let error = $state("");
@@ -55,7 +56,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} />
+  <PrintView project={printData} {autoprint} {solo} {simplified} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}

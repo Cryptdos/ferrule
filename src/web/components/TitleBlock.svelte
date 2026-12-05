@@ -3,10 +3,12 @@
   import type { Page, Project } from "../../core/model";
   import { REVISION_ROWS, titleBlock } from "../../core/titleblock";
 
-  let { project, page }: { project: Project; page: Page } = $props();
+  let { project, page, simplified = false }: { project: Project; page: Page; simplified?: boolean } = $props();
 
   const tb = $derived(titleBlock(project, page));
   const rv = $derived(tb.revisions);
+  /** A simplified print says so where its status is (v0.8 E127), so it isn't taken for the full drawing. */
+  const statusText = $derived([rv.status, simplified ? "SIMPLIFIED" : ""].filter(Boolean).join(" · "));
 
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {
@@ -47,7 +49,7 @@
   <!-- The latest revision's status, large along the top (v0.7 E31); none with no revisions. -->
   <line x1={rv.x} y1={rv.statusH} x2={tb.w} y2={rv.statusH} />
   <text class="label" x={rv.x + 0.8} y={1.8}>Status</text>
-  {#if rv.status}
+  {#if statusText}
     {@const room = rv.w - 16}
     <text
       class="value status"
@@ -55,8 +57,8 @@
       y={rv.statusH - 1}
       text-anchor="middle"
       font-size={TEXT_MM.heading}
-      textLength={fit(rv.status, TEXT_MM.heading, room)}
-      lengthAdjust="spacingAndGlyphs">{rv.status}</text
+      textLength={fit(statusText, TEXT_MM.heading, room)}
+      lengthAdjust="spacingAndGlyphs">{statusText}</text
     >
   {/if}
   {#each Array.from({ length: REVISION_ROWS }) as _, i (i)}
