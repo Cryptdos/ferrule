@@ -1,0 +1,125 @@
+# Ferrule v0.8.x6: the plan for the sixth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Five fix builds followed: 0.8.20, 0.8.33, 0.8.48, 0.8.58 and, on 5 December, the fifth (`design-v0.8.x5.md`, PRs 254 to 266, build 0.8.71). **This plan is the sixth:** E116 to E127, drafted on 5 December 2026 from the first morning's testing of 0.8.71.
+
+**It's a small build:** three fixes to Simulate (E116, E117, E122), two things E112 left out (E120, with E121's break), tweaks asked for while testing (E118, E119, E123, E124, E125), one KS-01 case (E126), and one feature brought in from v0.9's ideas: a simplified view of a schematic sheet, on screen and in print (E127, ruled 5 Dec 2026). It goes out on the user's word.
+
+**No step is expected to move the file format.** A 0.8.71 project should open in this build. If a step finds it must move it, it does, as `CLAUDE.md` says, and §6 says why.
+
+**How it runs is for the kickoff to say.** This plan is written to run straight through with no stop inside it. Anything that would stop the build is parked and carried past (§2).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/enhancements-v0.8.md`: the list, 127 entries. **The copy in the user's folder is newer than the repo's:** step 0 brings it in. Read E116 to E127, the head's paragraph *The sixth fix build*, and the new line under *Looked at and left as they are* (a motor's phase rotation).
+3. `docs/functional-specification.md`: what build 0.8.71 does.
+4. `design-v0.8.x5.md` §6: what the fifth build decided.
+5. In `C:\Temp\eCAD\v0.8.0 Notes\`, staged to look at and never brought into the repo: `qa-v0.8.71.md` (the user's run so far).
+6. The concepts canvas the kickoff names: the Devices table (E125) and the break line (E121). E127's drafts are pictures in the folder, `mockups\simplified-view-drafts.png` and `mockups\simplified-view-close-up.png` (draft B is the one ruled, with ratings hidden as well); they don't come into the repo.
+
+**Each entry names where its code is, as read at 0.8.71.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **Build each entry as written,** not as it could be improved. A better idea goes in §6 for the user.
+- **This build is E116 to E127, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E7, E12, E18, E19 beyond its feed, E20, E21, E23. Nor is E6 (moved to v0.9), E3, E110, anything under *Looked at and left as they are* (a motor's phase rotation among them), or anything in `..\v0.9.0 Notes\`.
+- **A new entry logged while this runs** (E127 on), marked for this build, is built in the step it belongs to, or in a last step before the build if that step has merged; noted in §6.
+- **Loads and ratings are Simulate's** (ruled 5 Dec 2026). E117 and E118 change them only there. **E124's finding is wiring, not loads:** it reads which line each terminal is on, as the *takes* finding does, and no draw or rating. Check gets no other new finding.
+- **Red is a fault; amber is a warning.** *No draw set* is grey on the sheet and amber in the panel's one line (E118); *Not set* in the Devices table is amber (E125). Neither is red.
+- **`-- A` stays** where amps aren't known (ruled 5 Dec 2026): E118 adds why, and takes nothing away.
+- **One place for each thing.** A contactor pushed in is its coil's flag (E22), given from its poles: one state (E119). A three-phase supply's voltage to neutral is worked out in one place (E123). What a point is missing is one list, read by Properties and by Simulate's crosses (E116). Every break is drawn by one piece of code (E121).
+- **Simplified is two stages and hides only** (ruled 5 Dec 2026, E127): nothing is renamed, nothing moves, and no part is drawn a second way. It's one rule read where text is drawn. A third stage, relays as R1 and R2, and lamps untagged were drafted and dropped: they aren't built.
+- **Plant and modules share one piece of code** where an entry covers both: E121's break.
+- **Later entries win over earlier ones,** and the earlier statements are rewritten: E116 for SM-33's *needs its return* where there are two or more Lines; E118 for SM-22's and SM-43's *Live · max* on a load; E120 for DR-65's *no line for other views*; E122 for SM-5 and E106's *in on each line* where there are two.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is left open and unmerged, the reason written in §6, and the build carries on with what doesn't depend on it. One push notification, at the end.
+- **The specification moves with the code,** in the same PR, keeping IDs.
+- **KS-01 gains each entry's case** in the PR that builds it; its pinned findings and `docs/benchmark-ks01.md` move with the PR that moves them.
+- **No professional references,** and no links to chats, sessions or the concepts canvas in the repo.
+
+## 2a. The cross-check, done before this plan
+
+The twelve read against each other and against 0.8.71, 5 Dec 2026. The faults were tried on scratch projects outside the repo:
+
+- **E116.** `roleProblems` (`points.ts`) asks every supply in for a return. `powerLoad` (`sim.ts`) has taken lines with no return since E106, and x5's cross-check tested a three-wire plant input drawing current. So the plant simulates while its terminals are crossed: the rule is stale, not the simulation.
+- **E117.** A 5 VA lamp wired on LT and −V, on L1 and N: Simulate lights it; `supplyLoads` gives the supply nothing for it and lists no load. `solve` reads a load's `a`, `more` and `b`; a lamp's `test` isn't read.
+- **E122.** A transformer across L1 and L2 with a lamp on its secondary: `flowOnPage` runs both primary wires from the supply to the transformer. Its load is right (5 VA on the supply; 0.0125 A on L1 and on L2, none on L3).
+- **E123.** Check on a 400 V three-phase supply with a neutral: a 230 V lamp from L1 to N passes; a 400 V one reads *fed from Three phase, 231 V AC*; across L1 and L2, a 400 V one passes and a 230 V one reads *400 V AC*. So the *takes* finding knows line to line from line to neutral already: **a transformer across two phases needs no new check.** What's wrong is 231, and that 230 passes on a 3% margin (`same`, `supplies.ts`).
+- **E124.** A motor with U on L1 and V and W both on L2: energised in Simulate, 900 VA on the supply, Check silent.
+- **E120.** `plantDrawnOnce` (`modules.ts`) has both views' addresses for its message, so the words beside a break need nothing new worked out. `onOtherViews` (`Props.svelte`) is rendered for modules only.
+- **E126.** A condition's `ref` can be a point (`plant:<id>:<name>`), and an output's `follows` has a `delay`: the case should build from what's there. If it doesn't, that's a finding (§6), not a thing to build round.
+- **Order.** E117 before E118, as E118 changes how the figure E117 corrects is written. E121 before E120, so the new breaks are drawn the new way and the prints move once. E116 before E120's pictures, so KS-01's fan is uncrossed in them. E124 after E116 and E122: all three read a load's lines.
+- **E127.** Every text prim has a role (`TextRole`), wire text a `data-role`, and a rating its `rating` mark; the drafts were made from real prints of CP-02 sheet 12 by hiding those classes, so the rule is known to give the picture ruled. *POWER BY OTHERS* carries the `rating` mark too (so that it drags): it must stay, and E120's words with it. A lamp's colour is a note and stays.
+- **E127 against the rest.** It reads what E120 and E121 draw, so it's built after them. It doesn't touch Simulate's figures (E118): those follow *Figures*. It changes no full print: every fixture's full pictures are the same before and after, and its own check is the simplified pictures against the full ones, text gone and nothing else moved.
+- **E124 in Simulate is the one change here that can stop something that runs today:** a three-phase load drawn with a line missing or doubled stops running. The fixtures' tests say whether any of theirs is drawn so; if one is, it's the drawing that's put right (and said in §6), not the rule.
+- **What moves on a print.** E121 moves every break on every fixture (module views on CP-01, CP-02, BMS-01 and KS-01; *power by others* where a fixture has it). E120 adds a break and words to KS-01's supply fan, sheets 1 and 5. The KS-01 cases add to their sheets. Nothing else: E116 to E119, E122 and E124 are Simulate and Check; E123 and E125 are windows.
+- **What else reads what these change:** Claude's tools (`simulate`, the device tools) and `docs/mcp.md` with E118 and E124; `docs/benchmark-ks01.md` with every KS-01 case; the README's Devices and Simulate screenshots with E125 and E118.
+
+## 3. The order of work
+
+| Step | What | PRs | What may move on a print |
+|---|---|---|---|
+| 0 | Set up: the list, this plan, `CLAUDE.md` | 1 | nothing |
+| 1 | Simulate's fixes: E116, E117, E122 | 1 | KS-01 sheet 1's new transformer case |
+| 2 | Figures: E118 | 1 | nothing |
+| 3 | Operating and checking: E119, E124 | 1 | KS-01's new motor case |
+| 4 | Supplies: E123 | 1 | nothing |
+| 5 | Breaks: E121, then E120 | 2 | E121: every break, its edge alone. E120: KS-01's supply fan, sheets 1 and 5 |
+| 6 | The Devices table: E125 | 1 | nothing |
+| 7 | KS-01's actuator: E126 | 1 | KS-01's new case |
+| 8 | A simplified view: E127 | 1 | nothing in full; simplified prints are new |
+| 9 | The build | 0 | |
+
+`main` stands at `0.8.71`: step 0 is `0.8.72`.
+
+## 4. Each step
+
+**Step 0.** Bring the folder's `enhancements.md` into `docs/enhancements-v0.8.md` and this plan into `docs/design-v0.8.x6.md`. Rewrite `CLAUDE.md`: this plan in place of the fifth's as the one being built, the fifth's as built (PRs 254 to 266, build 0.8.71); the list at 127 entries; the folder table and *Only these come into the repo* with `design-v0.8.x6.md` added and `kickoff-v0.8.x6.md` named as never coming in; the print pictures and steps of this build in *How a step runs*; *Settled, and not to creep back* gaining: a motor's phase rotation isn't checked; `-- A` stays where amps aren't known; a supply's voltage can always be typed; a simplified view is two stages, hides only, and renames nothing.
+
+**Step 1.** E116, E117 and E122 in one PR. KS-01 gains E122's case on sheet 1 (a 400/24 V transformer across L1 and L2, a lamp on its secondary, with generic devices). E116 and E117 are judged on what KS-01 has (the supply fan; sheet 7's lamps with LT). Tests hold each fault as tried in §2a.
+
+**Step 2.** E118. Interface: drive Simulate with puppeteer and look at each thing its *To look at* lists. The README's Simulate picture is retaken.
+
+**Step 3.** E119 and E124 in one PR. KS-01 gains E124's case (a motor with two terminals on one line); its finding is pinned. Sheet 1's own motor is the case for a phase lost in Simulate and for the contactor pushed in.
+
+**Step 4.** E123. One function gives a three-phase supply's voltage to neutral; `supplies.ts` and `supplyload.ts` read it. Check's pinned findings move only where one printed 231.
+
+**Step 5.** Two PRs. E121 first: print pictures before and after, every break's edge and nothing else. Then E120: the words, the *Go to*, and KS-01's supply fan.
+
+**Step 6.** E125. Interface: puppeteer, each thing its *To look at* lists, on both tabs. The README's Devices picture is retaken.
+
+**Step 7.** E126. If the case can't be made from what's there, write what's missing in §6, park the PR, and carry on.
+
+**Step 8.** E127. Interface: puppeteer, each thing its *To look at* lists. Print pictures of every sheet of the five fixtures, full and simplified: the full ones match the step's *before*; the simplified ones differ from them only in text that's gone. The README gains a line and a picture. If it can't be finished clean, park it: the build goes out without it.
+
+**Step 9.** The build, as the kickoff says.
+
+## 5. Built as drafted, to be judged in testing
+
+Calls the entries make that the user hasn't ruled on. Each is marked *My call* in its entry:
+
+- **E118:** *no draw set* in grey on the sheet, and one amber line in the panel counting them.
+- **E120:** *CONTROLS NOT DRAWN* (or *POWER NOT DRAWN*) beside the break while the other section has no view.
+- **E123:** a list that can be typed over, not a fixed one; the nominal pairs 400/230, 415/240, 380/220.
+- **E125:** concept A (columns by kind) with the tags on hovering *Used*.
+- **E127:** Export DXF stays full; where *Simplified* sits in the title block.
+
+And points built as the user asked, to look at:
+
+- **E119:** held while the mouse is down, Shift+click to leave it in; a relay's contacts not pushed.
+- **E121:** the size of the one zigzag.
+- **E122:** in on the lower-numbered line and back on the other.
+- **E124:** a three-phase load not running in Simulate with a line missing.
+- **E127:** what's hidden and what stays, as ruled (draft B, and ratings); *Full* as the print's default.
+
+## 6. Changed during build
+
+*(Written as it's built: the step, the PR, and what was decided.)*
+
+- **Step 0, PR 267.** The plan's step 0 said *the list at 126 entries*; the list has 127 (E127 came in after that line was written), so `CLAUDE.md` says 127 and this plan is corrected to match. `CLAUDE.md`'s *Settled* line gains the four the plan names, the fourth (a simplified view) worded from E127.
+
+## 7. After this build
+
+The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.
