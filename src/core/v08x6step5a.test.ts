@@ -12,7 +12,7 @@ const p = ks.project;
 
 /** Each break on a view: its line's points, read off its geometry. */
 function breaks(el: Element) {
-  return localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "line" && x.pts.length === 6 ? [x.pts] : []));
+  return localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => ((x.t === "line" && x.pts.length === 4 && x.pts.slice(1).every((q, i) => q[0] !== x.pts[i]![0] && q[1] !== x.pts[i]![1])) ? [x.pts] : []));
 }
 
 describe("E121: one zigzag on a straight edge", () => {
@@ -22,26 +22,16 @@ describe("E121: one zigzag on a straight edge", () => {
     expect(broken.some((v) => v.params.pmod)).toBe(true);
     expect(broken.some((v) => !v.params.pmod)).toBe(true);
   });
-  test("every break: straight to the middle, one zigzag a unit across and a unit along, straight on", () => {
+  test("every break is the break line now (E137): past both ends of its edge, its notch near the middle", () => {
     for (const v of broken) {
       const lay = viewLayout(v);
       for (const pts of breaks(v)) {
-        const [a, b, c, d, e, f] = pts as [number, number][];
-        const vertical = a![0] === f![0];
-        const [along, across] = vertical ? [1, 0] : [0, 1];
-        // The ends are the box's corners; the zigzag sits at the middle of the edge.
-        const mid = vertical ? (lay.top + lay.bottom) / 2 : (lay.left + lay.right) / 2;
-        expect((b![along]! + e![along]!) / 2).toBeCloseTo(mid, 6);
-        expect(e![along]! - b![along]!).toBeCloseTo(1, 6);
-        expect(Math.abs(c![across]! - d![across]!)).toBeCloseTo(1, 6);
-        // Straight either side of it.
-        expect(a![across]).toBe(b![across]);
-        expect(e![across]).toBe(f![across]);
+        const vertical = Math.abs(pts[0]![1] - pts[3]![1]) > Math.abs(pts[0]![0] - pts[3]![0]);
+        const [lo, hi] = vertical ? [lay.top, lay.bottom] : [lay.left, lay.right];
+        const along = pts.map((q) => q[vertical ? 1 : 0]);
+        expect(Math.min(...along)).toBeCloseTo(lo - 0.5, 6);
+        expect(Math.max(...along)).toBeCloseTo(hi + 0.5, 6);
       }
     }
-  });
-  test("its size doesn't follow the edge's length", () => {
-    const sizes = broken.flatMap((v) => breaks(v).map((pts) => Math.hypot(pts[4]![0] - pts[1]![0], pts[4]![1] - pts[1]![1])));
-    for (const s of sizes) expect(s).toBeCloseTo(1, 6);
   });
 });

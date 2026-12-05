@@ -13,7 +13,7 @@ const build = () => buildKs01(AvoidLib.getInstance());
 
 const words = (p: Project, el: Element) =>
   localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" && x.breakWords ? [x.text] : []));
-const breaks = (p: Project, el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "line" && x.pts.length === 6).length;
+const breaks = (p: Project, el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => (x.t === "line" && x.pts.length === 4 && x.pts.slice(1).every((q, i) => q[0] !== x.pts[i]![0] && q[1] !== x.pts[i]![1]))).length;
 
 describe("E120: each section says where the other is", () => {
   const k = build();

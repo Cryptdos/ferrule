@@ -35,8 +35,8 @@ describe("v0.7 step 2: E19, one drawing for a plant view", () => {
       const texts = prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
       expect(texts.join(" ")).toContain("POWER BY");
       // One break: power by others, its only one now it shows every terminal (v0.8.x4 E88).
-      // A break is one zigzag on a straight edge (v0.8 E121): six points.
-      expect(prims.filter((x) => x.t === "line" && x.pts.length === 6).length).toBe(1);
+      // A break is the drafting break line (v0.8 E137): four points, none of its runs square.
+      expect(prims.filter((x) => (x.t === "line" && x.pts.length === 4 && x.pts.slice(1).every((q, i) => q[0] !== x.pts[i]![0] && q[1] !== x.pts[i]![1]))).length).toBe(1);
       // The mark: the power supply's box with its diagonal.
       expect(prims.some((x) => x.t === "text" && x.text === "=")).toBe(true);
     }

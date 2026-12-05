@@ -12,12 +12,13 @@ function breaks(el: Element, p: ReturnType<typeof newProject>): string[] {
   const lay = viewLayout(el);
   const out: string[] = [];
   for (const x of g.prims) {
-    if (x.t !== "line" || x.pts.length <= 4) continue;
+    // The break line (v0.8 E137): four points, none of its runs square.
+    if (x.t !== "line" || x.pts.length !== 4 || !x.pts.slice(1).every((q, i) => q[0] !== x.pts[i]![0] && q[1] !== x.pts[i]![1])) continue;
     const xs = x.pts.map((q) => q[0]);
     const ys = x.pts.map((q) => q[1]);
-    // One zigzag a unit across on a straight edge (v0.8 E121).
-    if (Math.max(...ys) - Math.min(...ys) <= 1 + 1e-9) out.push(Math.abs(ys[0]! - lay.top) < 0.6 ? "top" : "bottom");
-    else if (Math.max(...xs) - Math.min(...xs) <= 1 + 1e-9) out.push(Math.abs(xs[0]! - lay.left) < 0.6 ? "left" : "right");
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (Math.max(...ys) - Math.min(...ys) < Math.max(...xs) - Math.min(...xs)) out.push(Math.abs(my - lay.top) < 1 ? "top" : "bottom");
+    else out.push(Math.abs(mx - lay.left) < 1 ? "left" : "right");
   }
   return out.sort();
 }
