@@ -12,11 +12,11 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **The sixth fix build is E116 to E127, in one build** (drafted 5 Dec 2026 from the first morning's testing of 0.8.71; it goes out on your word), by the plan `design-v0.8.x6.md`. Each was read against the source at 0.8.71, and the faults tried on scratch projects, before it was written down (the plan's §2a). Where an entry makes a call you haven't ruled on, it says *My call*; those are listed in the plan's §5. **A motor's phase rotation isn't checked** (ruled 5 Dec 2026): it's under *Looked at and left as they are*. **A simplified view comes in from v0.9's ideas** (ruled 5 Dec 2026, E127): two stages, full and simplified, hiding small print and renaming nothing. A three-stage view, and one that drew relays as R1, R2 with lamps untagged, were drafted the same morning and dropped: they didn't read as Ferrule's drawing.
 
-**The seventh fix build is E128 to E136, in one build** (raised and ruled 5 Dec 2026 on build 0.8.81, the same afternoon; built on your word), by the plan `design-v0.8.x7.md`. The simplified view becomes the *Streamlined view* (E128): it keeps a plant's and module's terminals and a lamp's *LT*, hides every tag but a coil's and its contacts' (E129) and the number on a drop onto a rail (E130), and is marked where E7's serial is to print. Print takes colour or black and white with it (E131).
+**The seventh fix build is E128 to E138 with E7, in one build** (raised and ruled 5 Dec 2026 on build 0.8.81, the same afternoon; built on your word), by the plan `design-v0.8.x7.md`. The simplified view becomes the *Streamlined view* (E128): it keeps a plant's and module's terminals and a lamp's *LT*, hides every tag but a coil's and its contacts' (E129) and the number on a drop onto a rail (E130), and is marked where E7's serial is to print. Print takes colour or black and white with it (E131). **E7, the panel's serial, comes in from round two** (ruled 5 Dec 2026): its footer is the line E128's marker shares.
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-136 entries, E1 to E136: 133 to build in v0.8, one looked at and left as it is (E3), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 on out of QA on build 0.8.81, the sixth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+138 entries, E1 to E138: 135 to build in v0.8, one looked at and left as it is (E3), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 on out of QA on build 0.8.81, the sixth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -42,8 +42,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **E80** was tried on a scratch copy, splitting its terminals into two conductors: numbers moved and Check warned. Rewritten on your question: Simulate parts a terminal's sides itself, and the drawing doesn't change.
   - **Not an entry:** the CP-02-building tests time out at 5 s on a slow machine; the third fix build gives them longer (its step 0).
 - **Found testing build 0.8.71, 5 Dec 2026, for the sixth fix build:** E116 (a three-wire power input crossed out for want of a neutral), E117 (a lamp lit through LT left out of the loads), E118 (one figure on a load that's on or off; *no draw set*; why a figure is `-- A`), E119 (a contactor pushed in at its poles), E120 (a plant's Power and Controls each say where the other is, with a *Go to*: left out of E112), E121 (a break drawn as one zigzag on a straight edge), E122 (current round a load across two lines), E123 (a supply's voltage picked from a list; 230 V to neutral, not 231), E124 (Check on a three-phase load's lines), E125 (the Devices table: columns by kind, rows inset), E126 (a KS-01 case: a 24 V actuator) and E127 (a simplified view of a schematic sheet, on screen and in print; out of `..\v0.9.0 Notes\ideas.md`). They go out as one fix build, by the plan `design-v0.8.x6.md`. **Already there, so not an entry:** a transformer wired across two lines of a 400 V supply with a 230 V primary is flagged by Check today (*takes 230 V AC; it's fed from Three phase, 400 V AC*), and passes with a 400 V one. A three-phase transformer isn't a part, and isn't asked for.
-- **Found testing build 0.8.81, 5 Dec 2026, for the seventh fix build:** E128 (*Streamlined view*: a plant's and module's terminals and *LT* kept, marked by the serial's place, not *Status*), E129 (only coils and their contacts keep tags in it), E130 (no number on a drop onto a rail in it), E131 (print in colour or black and white), E132 (a rail prints its colour), E133 (*Colour check* draws a rail in its colour, not black edged in it), E134 (*Go to device* in Properties), E135 (a transformer's rating from its device), E136 (a coil a 2:1 box with its tag inside). Ruled as raised, with four questions answered the same afternoon.
-- **Round two, 9 entries:** E2, E4, E7, E12, E18, E19, E20, E21, E23. (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
+- **Found testing build 0.8.81, 5 Dec 2026, for the seventh fix build:** E128 (*Streamlined view*: a plant's and module's terminals and *LT* kept, marked by the serial's place, not *Status*), E129 (only coils and their contacts keep tags in it), E130 (no number on a drop onto a rail in it), E131 (print in colour or black and white), E132 (a rail prints its colour), E133 (*Colour check* draws a rail in its colour, not black edged in it), E134 (*Go to device* in Properties), E135 (a transformer's rating from its device), E136 (a coil a 2:1 box with its tag inside), E137 (a break the drafting break line, Power's left and Controls' right), E138 (a changeover's pivot circle). Ruled as raised, with questions answered the same afternoon.
+- **Round two, 8 entries:** E2, E4, E12, E18, E19, E20, E21, E23. (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
 - **A project drawn in the round-one build needn't open after round two** (ruled 1 Dec 2026): no file is brought up to date before release, so anything drawn at the stop is kept only as an example's build script.
@@ -1697,33 +1697,31 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sheet 12 with the switch off and on: the markings, colour codes and ratings gone, nothing else moved. The same sheet printed *Simplified*: the same, and its title block saying so. Printed *Full* with the switch on: full. Simulate run with it on. A GA sheet: unchanged.
 
-- [ ] **E128. The simplified view is the *Streamlined view*: a plant's and module's terminals and a lamp's *LT* stay, and it's marked by the serial's place, not in *Status*.** *Tweak. DR-102, WN-2, SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round three of E127's points.*
+- [x] **E128. The simplified view is the *Streamlined view*: a plant's and module's terminals and a lamp's *LT* stay, and it's marked by the serial's place, not in *Status*.** *Built: PR 278.* *Tweak. DR-102, WN-2, SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round three of E127's points.*
 
   **What's wanted.** *Your remarks, 5 Dec 2026:* E127 as built hides a plant view's and a module view's terminal numbers and ids, leaving empty cells, and a lamp's *LT* with its *+V* and *−V*. Both are to stay. *SIMPLIFIED* after the revision's status isn't the place for it. And the view takes a name of its own.
 
   - **Its name is *Streamlined*** (ruled 5 Dec 2026): the switch beside *Colour check*, the choice in Print and Export PDF (*Full* or *Streamlined*), and the statements. One name, wherever it shows.
   - **A plant view's and a module view's terminal numbers and ids stay** (ruled 5 Dec 2026): what the cells say is what's wired on site.
   - **A lamp's *LT* stays** (ruled 5 Dec 2026): its *+V* and *−V* are hidden as before; *LT* says which lamps the test reaches.
-  - **Nothing goes in *Status*.** A streamlined print reads *Streamlined view* in the margin below the title block, right-aligned to the frame's edge, at 1.8 mm: where E7's serial is to print (ruled 5 Dec 2026). When E7 is built the two share the line: *Streamlined view | S/N 482-1390-576*. Until then it's *Streamlined view* alone. A full print has nothing there.
-
-  *Not built here:* E7 is round two's, and no serial is made or printed in this build.
+  - **Nothing goes in *Status*.** A streamlined print reads *Streamlined view* in the margin below the title block, right-aligned to the frame's edge, at 1.8 mm, sharing the line with E7's serial (ruled 5 Dec 2026): *Streamlined view | S/N 482-1390-576*. A full print has the serial alone.
 
   *Where it is (build 0.8.81):* `simplifiedHides` and `pinText` (`src/core/symbols.ts`); the lamp's terminals; `TitleBlock.svelte`'s status; the switch and the print question in `EditorView.svelte`.
 
-  **To look at once built.** KS-01 sheet 1 streamlined: U1-8's and U1-51's cells numbered as in full; ON 1's and TESTED's *LT* there, *+V* and *−V* not. A streamlined print: *Streamlined view* bottom right under the title block, *Status* as in full. The switch and the print question both say *Streamlined*.
+  **To look at once built.** KS-01 sheet 1 streamlined: U1-8's and U1-51's cells numbered as in full; ON 1's and TESTED's *LT* there, *+V* and *−V* not. A streamlined print: *Streamlined view | S/N …* bottom right under the title block, *Status* as in full. The switch and the print question both say *Streamlined*.
 
-- [ ] **E129. In the Streamlined view only coils, and the contacts a coil works, keep their tags.** *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round E127's "tags stay".*
+- [x] **E129. In the Streamlined view only coils, and the contacts a coil works, keep their tags.** *Built: PR 278.* *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round E127's "tags stay".*
 
   **What's wanted.** *Your remark:* in the Streamlined view a tag serves no purpose on most parts; its label says what it's for (*LAMP 2*, not *P1-28 LAMP 2*). A coil's tag is kept, because the contacts it works are found by it.
 
   - **Kept:** a coil's tag (relay, contactor, timer), and the tag on each contact, pole or contact block a coil works (a relay's contacts, a contactor's main poles and auxiliaries, a timer's contacts), with their cross-references and contact tables.
-  - **Hidden:** every other part's tag: lamps, push buttons, selectors, breakers, fuses, isolators, overloads, transformers, motors, terminals' own tags, plant and modules.
-  - ***My call:*** **a part with no label keeps its tag,** so nothing on the sheet is left with no name.
+  - **Hidden:** every other part's tag: lamps, push buttons, selectors, breakers, fuses, isolators, overloads, transformers, motors and plant. A module view's title row stays (its name), and so does a terminal's number in its block (its tag, and what's wired: E127 kept a strip's numbers).
+  - **A part with no label loses its tag too** (ruled 5 Dec 2026): it reads as unnamed, and labelling it is the designer's call.
   - It hides only: the label stays where it is, nothing moves up into the tag's room.
 
-  **To look at once built.** KS-01 sheet 1 streamlined: *LAMP 1*, *INCOMER*, *PUMP*, *Supply fan* with no tags; K1-30, K1-52 and K1-57 tagged, and K1-30's poles; a part with no label, tagged.
+  **To look at once built.** KS-01 sheet 1 streamlined: *LAMP 1*, *INCOMER*, *PUMP*, *Supply fan* with no tags; K1-30, K1-52 and K1-57 tagged, and K1-30's poles; T1-16, with no label, untagged.
 
-- [ ] **E130. In the Streamlined view a wire's number isn't printed on a drop onto a rail.** *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81.*
+- [x] **E130. In the Streamlined view a wire's number isn't printed on a drop onto a rail.** *Built: PR 278.* *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81.*
 
   **What's wanted.** *Your remark:* a drop onto a rail needn't say its number, as it's the rail's, printed at the rail's end. *Ruled 5 Dec 2026, on Claude's view:* in the Streamlined view only. On the full drawing every drop keeps its number, as it's what the ferrule on that wire says, and a rail's own number can be far along the sheet or on another sheet.
 
@@ -1797,6 +1795,27 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **The tag's place is kept in the file:** the format moves on and the examples are rebuilt.
 
   **To look at once built.** KS-01's coils on sheets 1 and 8, CP-02's alarm sheets, every coil printed: the tag in the box, the label beside it, nothing touching. A tag dragged out of the box and back.
+
+- [ ] **E137. A break is the drafting break line: past both edges, with one Z notch; Power's on the left, Controls' on the right.** *Tweak. DR-65, DR-75, DR-101. Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch. Turns round E121's size and E120's side.*
+
+  **What's wanted.** *Your remark:* E121's one zigzag isn't noticeable. *Your sketch:* the box's end is a near-upright line that runs past the top and bottom edges, with one sharp Z notch just below the middle; the words sit beside it, *POWER BY OTHERS* right-aligned against a break on the left, *CONTROLS ON …* left-aligned against a break on the right.
+
+  - **The line:** from a little past one edge to a little past the other, leaning slightly, with the Z part way: out to a point below the middle, back in past the line above it, and on. On the right it's the left one mirrored.
+  - **Every break,** a plant view's and a module view's, by one piece of code (E121's).
+  - **Which side** (ruled 5 Dec 2026): a break for power (*POWER BY OTHERS*, *POWER ON 1-8*, *POWER NOT DRAWN*) on the left; one for controls (*CONTROLS ON 5-6*, *CONTROLS NOT DRAWN*) on the right. Where that edge has terminals, the other free edge, as now.
+  - **The words** right-aligned to a break on the left, left-aligned to one on the right, each against the box's edge. The address stays sheet-column, *ON 5-6* (ruled 5 Dec 2026).
+
+  **To look at once built.** KS-01 sheet 1: the fan's Power view, its break on the right reading *CONTROLS ON 5-6*. Sheet 5: its Controls view, its break on the left reading *POWER ON 1-8*; the meters' *POWER BY OTHERS*. CP-02 sheet 12's two. Every module run's ends.
+
+- [ ] **E138. A changeover's switch arm has a small circle at its pivot.** *Tweak. DR (the contact). Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch.*
+
+  **What's wanted.** *Your remark:* with no terminal numbers or labels to read by (the Streamlined view), a changeover's arm doesn't read as a switch arm. *Your sketch:* a small open circle where the arm roots.
+
+  - **Changeovers only** (ruled 5 Dec 2026): a relay's, a timer's and a contactor's changeover contact, and a selector's changeover pole. A normally open or closed contact is as it is.
+  - **On every sheet, full and streamlined:** it's part of the symbol, not something the Streamlined view adds.
+  - Small, about half a millimetre across, at the arm's fixed end, the lead running into it.
+
+  **To look at once built.** KS-01 sheet 8's changeovers (the relay's 31/32/34, the timer's, the contactor's); CP-02's alarm relays; streamlined, each still reads as a switch.
 
 ## Layout
 
@@ -1990,7 +2009,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 *E6, Verify itself, moved to v0.9 (ruled 3 Dec 2026): its entry is under* Moved to v0.9 *below. E7 stays in round two.*
 
-- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026.*
+- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026. **Brought into the seventh fix build, ruled 5 Dec 2026**, as E128's footer shares its line.*
 
   **What's wrong.** Nothing ties a record to the panel it was made for. One project is one panel (v0.7 E29), but a project has no number of its own to print on its forms or fix to the panel.
 

@@ -1,15 +1,15 @@
 <script lang="ts">
   import { getContext } from "svelte";
-  import { simplifiedHides, type Prim } from "../../core/symbols";
+  import { streamlinedHides, type Prim } from "../../core/symbols";
   import { lineUnits } from "../../core/geometry";
 
   const THIN = lineUnits("thin");
 
   let { prims, x = 0, y = 0 }: { prims: Prim[]; x?: number; y?: number } = $props();
 
-  // A simplified view (v0.8 E127): the sheet says whether it's on; what it hides is one rule.
-  const simplified = getContext<(() => boolean) | undefined>("simplified");
-  const shown = (p: Prim) => !(simplified?.() && simplifiedHides(p));
+  // A streamlined view (v0.8 E127): the sheet says whether it's on; what it hides is one rule.
+  const streamlined = getContext<(() => boolean) | undefined>("streamlined");
+  const shown = (p: Prim) => !(streamlined?.() && streamlinedHides(p));
   const pts = (p: [number, number][]) => p.map(([a, b]) => `${a},${b}`).join(" ");
 </script>
 
