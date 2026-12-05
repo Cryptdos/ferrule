@@ -43,6 +43,7 @@
       <option value={"{project:panelName}"}>Panel name</option>
       <option value={"{project:client}"}>Client</option>
       <option value={"{project:drawingNo}"}>Drawing ref.</option>
+      <option value={"{project:serialNo}"}>Serial no.</option>
       <option value={"{project:jobNo}"}>Job no.</option>
       <option value={"{sheets}"}>Sheet count</option>
       <option value={"{rev}"}>Latest revision</option>

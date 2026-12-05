@@ -924,7 +924,8 @@ export function duplicatePage(project: Project, pageId: string): Page {
 
 export function updateProjectInfo(project: Project, patch: Partial<Project["project"]>): void {
   for (const [k, v] of Object.entries(patch)) {
-    if (k in project.project && typeof v === "string") (project.project as unknown as Record<string, string>)[k] = v;
+    // The serial is never typed (v0.8 E7): it's made with the project.
+    if (k !== "serialNo" && k in project.project && typeof v === "string") (project.project as unknown as Record<string, string>)[k] = v;
   }
 }
 

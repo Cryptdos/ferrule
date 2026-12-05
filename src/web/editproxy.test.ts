@@ -28,9 +28,12 @@ function normalise(p: unknown): string {
 
 /** The same edit given plain data, and given it as the editor holds it. */
 function bothWays<T>(input: T, edit: (p: Project, input: T) => void): { plain: string; held: string } {
+  // The same project twice: one serial (v0.8 E7), as each new one gets its own.
   const a = newProject("p", "P");
+  a.project.serialNo = "100-0000-001";
   edit(a, JSON.parse(JSON.stringify(input)));
   const b = newProject("p", "P");
+  b.project.serialNo = "100-0000-001";
   edit(b, proxy(JSON.parse(JSON.stringify(input))));
   return { plain: normalise(a), held: normalise(b) };
 }

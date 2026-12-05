@@ -103,6 +103,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     drawnBy: "FERRULE",
     drawnDate: "29/11/26",
   });
+  // A fixed serial (v0.8 E7), so the fixture prints the same every build; one added from the project list gets its own.
+  p.project.serialNo = "100-2026-001";
   updateRevision(p, 0, { date: "29/11/26", drawnBy: "FERRULE", description: "First issue" });
 
   // --- Systems --------------------------------------------------------------------

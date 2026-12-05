@@ -13,7 +13,7 @@ import { existsSync, readdirSync, statSync, watch, type FSWatcher } from "node:f
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir, platform } from "node:os";
 import { createHash } from "node:crypto";
-import { type Project, dateText, newProject } from "../core/model";
+import { type Project, dateText, newProject, newSerialNo } from "../core/model";
 import { parseDesignTemplate, parseProject, parseTemplate, ProjectFormatError } from "../core/validate";
 import type { DesignTemplate, Template } from "../core/model";
 import { templateCounts, type Counts } from "../core/design";
@@ -428,10 +428,12 @@ export class Storage {
   }
 
   /** A project made elsewhere (an example, an upload) put in the projects folder under a name: legal and not taken. Returns its id. */
-  async add(name: string, project: Project): Promise<string> {
+  async add(name: string, project: Project, opts: { copy?: boolean } = {}): Promise<string> {
     const n = this.newName(name);
     const id = fileKey(n);
-    await this.writeProject(join(this.dir, n + EXT), { ...project, id });
+    // A copy is another project, so it gets a serial of its own (v0.8 E7): a duplicate, an example added.
+    const info = opts.copy ? { ...project.project, serialNo: newSerialNo() } : project.project;
+    await this.writeProject(join(this.dir, n + EXT), { ...project, id, project: info });
     return id;
   }
 
@@ -468,6 +470,8 @@ export class Storage {
     // In the projects folder a name that compares the same as another's is taken too (v0.5 A8).
     if (!existsSync(file) && this.inProjectsFolder(file) && this.taken(stem(basename(file)))) throw new StorageError(`A file by that name already exists: ${stem(basename(file))}${EXT}`, 409);
     const project = await this.load(id);
+    // A copy is another project (v0.8 E7): a serial of its own.
+    project.project.serialNo = newSerialNo();
     await this.writeProject(file, project);
     const newId = await this.open(file);
     project.id = newId;
@@ -477,7 +481,7 @@ export class Storage {
 
   /** A copy in the projects folder, under the name asked for (v0.5 A8): a copy is made for a reason, and its name says what. */
   async duplicate(id: string, name: string): Promise<string> {
-    return this.add(name, await this.load(id));
+    return this.add(name, await this.load(id), { copy: true });
   }
 
   /** The file name a project has, without `.ferrule`. */

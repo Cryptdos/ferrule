@@ -75,6 +75,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     drawnBy: "FERRULE",
     drawnDate: "24/11/26",
   });
+  // A fixed serial (v0.8 E7), so the fixture prints the same every build; one added from the project list gets its own.
+  p.project.serialNo = "100-2026-004";
   updateRevision(p, 0, { date: "24/11/26", drawnBy: "FERRULE", description: "First issue" });
 
   // --- Systems and plant ------------------------------------------------------
