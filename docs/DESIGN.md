@@ -517,6 +517,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x6, step 3 (2026-12-05) | E119: `Circuit.pushable` (a contactor with a coil, by its coil), `push` (`sim.ts`) sets and clears the coil's flag from its poles, and the canvas holds it while the mouse is down, `Shift`+click flagging it; E124: a three-line load's `lines` and `lineNames` (`powerLoad`), on only while all three are live on different lines of one supply; `lineChecks` (`supplies.ts`), Check's one warning a load (CK-80); KS-01 sheet 6's TWO ON L2 |
 | v0.8.x6, step 4 (2026-12-05) | E123: `toNeutral` (`model.ts`), a three-phase supply's voltage to neutral, nominal pairs first, read by `voltageAcross` (Check) and `supplyLoads` (Simulate's amps, a line's VA, a three-phase device's rating in VA) and the Supplies window's words; `VOLTAGES_OFFERED`, a datalist per system on *Voltage* |
 | v0.8.x6, step 5a (2026-12-05) | E121: `zig` and `zag` in `drawView` (`symbols.ts`) draw a break as the edge straight with one zigzag at its middle, `BREAK` (1 unit) across and along, for every break |
+| v0.8.x6, step 5b (2026-12-05) | E120: `otherSection` (`modules.ts`) gives a plant view showing one section the other and its view; `elementTexts` passes it as `section`, and `drawView` draws its break and words with *power by others*'s code, the words marked `breakWords`; Props' line with *Go to*; the canvas's double-click follows the words |
 
 ## 16. Open questions
 

@@ -7,7 +7,7 @@ import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
-import { controllerMapEntries, moduleTitle, otherViewPlaces } from "./modules";
+import { controllerMapEntries, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
 
 /** Tag prefix for an element under the project's designation standard. */
@@ -59,6 +59,11 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   if (el.symbol === "plant-view" && el.params.pmod) {
     const views = otherViewPlaces(project, el);
     if (views.length) t.views = views;
+  }
+  // A plant view showing one of its sections (v0.8 E120): where the other is, said beside its break.
+  if (el.symbol === "plant-view" && !el.params.pmod) {
+    const o = otherSection(project, el);
+    if (o) t.section = { other: o.other, ...(o.at ? { at: o.at.address } : {}) };
   }
   if (el.symbol === "callout" && el.params.auto !== false) t.name = String(calloutNumber(project, el));
   // An Incoming supply prints its supply's conductors' names (v0.6 E29).
