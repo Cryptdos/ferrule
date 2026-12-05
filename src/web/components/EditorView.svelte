@@ -365,11 +365,14 @@
 
   let exporting = $state(false);
 
-  async function exportPdf() {
+  /** Print or Export PDF asks *Full* or *Simplified* first (v0.8 E127), *Full* to start, whatever's on screen. */
+  let asking: "print" | "pdf" | null = $state(null);
+
+  async function exportPdf(simplified = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${simplified ? "?simplified=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -414,9 +417,15 @@
     else open[name] = !open[name];
   }
 
-  async function print() {
+  async function print(simplified = false) {
     await editor.saveNow();
-    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1`, "_blank");
+    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${simplified ? "&simplified=1" : ""}`, "_blank");
+  }
+  function asked(simplified: boolean) {
+    const what = asking;
+    asking = null;
+    if (what === "pdf") void exportPdf(simplified);
+    else if (what === "print") void print(simplified);
   }
 
   const saveText = $derived(
@@ -639,10 +648,10 @@
       <div class="group">
         <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
-        <button class="icon" onclick={exportPdf} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
+        <button class="icon" onclick={() => (asking = "pdf")} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
         <!-- Each sheet as Print shows it, as a DXF file, in a zip (v0.7 E20). -->
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
-        <button class="icon" onclick={print} title="Print (opens the print view)"><Icon name="print" /></button>
+        <button class="icon" onclick={() => (asking = "print")} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
         <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title="Settings, and Status: Claude's connection, Quit Ferrule"><Icon name="gear" /></button>
       </div>
@@ -712,6 +721,11 @@
       {#if editor.mode === "draft"}
         <button class="icon" class:active={editor.colourCheck} onclick={() => (editor.colourCheck = !editor.colourCheck)}
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
+      {/if}
+      {#if editor.mode === "draft" || editor.mode === "annotate" || editor.mode === "simulate"}
+        <!-- A simplified view (v0.8 E127): a switch of its own beside Colour check, the viewer's, never in the file. -->
+        <button class="icon" class:active={editor.simplified} onclick={() => (editor.simplified = !editor.simplified)}
+          title="Simplified: the sheet with its small print hidden (terminal markings, wire colour codes, ratings), nothing moved. For reading how it works; a layout sheet is left as it is. Print and PDF ask which"><Icon name="simplified" /></button>
       {/if}
       {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
@@ -880,6 +894,17 @@
 {/if}
 {#if open.devices}
   <DevicesWindow {editor} onclose={() => (open.devices = false)} />
+{/if}
+{#if asking}
+  <Modal title={asking === "pdf" ? "Export PDF" : "Print"} store="print-ask" width={440} onclose={() => (asking = null)}>
+    <p>Every sheet, as it's drawn, or simplified: the small print hidden (terminal markings, wire colour codes, ratings), nothing moved, and <em>Simplified</em> in each title block. Layout sheets print as they are.</p>
+    <div class="buttons">
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="primary" autofocus onclick={() => asked(false)}>Full</button>
+      <button onclick={() => asked(true)}>Simplified</button>
+      <button onclick={() => (asking = null)}>Cancel</button>
+    </div>
+  </Modal>
 {/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>

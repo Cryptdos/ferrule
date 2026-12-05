@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { setContext, type Snippet } from "svelte";
   import { AREA_MM, AREA_UNITS, SHEET_MM, UNIT_MM, lineUnits, textUnits } from "../../core/geometry";
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
@@ -10,7 +10,7 @@
   import { coreCss } from "../../core/wirecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
-  import { benchOf, isBar } from "../../core/symbols";
+  import { benchOf, isBar, simplifiedHidesWire } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
   import type { GaItem } from "../../core/model";
   import Frame from "./Frame.svelte";
@@ -29,6 +29,7 @@
     ops = null,
     positions = null,
     colourCheck = false,
+    simplified = false,
     gaPreview = null,
     under,
     over,
@@ -57,6 +58,8 @@
     positions?: Record<string, number> | null;
     /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
     colourCheck?: boolean;
+    /** A simplified view (v0.8 E127): the small print hidden, nothing moved. Not on a layout sheet. */
+    simplified?: boolean;
     /** GA items being dragged or sized: where they'd go. */
     gaPreview?: Map<string, GaItem> | null;
     /** Extra drawing in grid units, under the elements (selection boxes). */
@@ -73,6 +76,10 @@
     /** A wire's number or colour being slid along it (v0.4.x T13): where it shows while dragged. */
     textAt?: (seg: Segment) => number | null;
   } = $props();
+  // One rule read where text is drawn (v0.8 E127): Prims reads it for parts' text, this sheet for wires'. A layout
+  // sheet is left as it is.
+  const simple = $derived(simplified && !page.ga);
+  setContext("simplified", () => simple);
   const dimDraft = $derived(focus === "annotate");
   const dimAnnotate = $derived(focus === "draft");
 
@@ -106,7 +113,7 @@
 
 <rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />
 <Frame />
-<TitleBlock {project} {page} />
+<TitleBlock {project} {page} simplified={simple} />
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
   {#if grid}
     <rect class="grid" x="0" y="0" width={AREA_UNITS.w} height={AREA_UNITS.h} fill="url(#ferrule-grid)" />
@@ -183,7 +190,7 @@
           railFrom: onBusbar(seg.from),
           railTo: onBusbar(seg.to),
           ...(at !== undefined ? { labelAt: at } : {}),
-        }) as t, i (i)}
+        }).filter((t) => !(simple && simplifiedHidesWire(t.role))) as t, i (i)}
           <!-- On a run drawn fanned in, it goes with the run (v0.6 E46). -->
           {@const tat = fannedTextAt(t.at, fan)}
           <text
