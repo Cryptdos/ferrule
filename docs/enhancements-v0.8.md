@@ -1538,7 +1538,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 in Simulate with *Figures: All*: each lamp one figure; a lamp with no device reading *no draw set*, and the alert counting it; the transformer's figure hovered where it reads `-- A`.
 
-- [ ] **E119. A contactor is pushed in by hand at its poles.** *Tweak. SM-1, SM-38 (E22). Raised 5 Dec 2026.*
+- [x] **E119. A contactor is pushed in by hand at its poles.** *Built: PR 270.* *Tweak. SM-1, SM-38 (E22). Raised 5 Dec 2026.*
 
   **What's wanted.** A contactor can be pushed in by hand on a bench, whatever its coil is doing; one that's pulled in can't be pushed any further. In Simulate today that's done by flagging its coil (E22), which is on another part of the drawing, often another sheet.
 
@@ -1612,7 +1612,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** *Supplies*: the list under *Voltage* for each system; a three-phase supply at 400 saying 230 to neutral. A 400 V lamp between L1 and N: Check reads *fed from Three phase, 230 V AC*.
 
-- [ ] **E124. Check says when a three-phase load isn't on three different lines.** *Missing. CK (a new statement), SM-20. Raised 5 Dec 2026.*
+- [x] **E124. Check says when a three-phase load isn't on three different lines.** *Built: PR 270.* *Missing. CK (a new statement), SM-20. Raised 5 Dec 2026.*
 
   **What's wanted.** A three-phase motor, or a plant's power input with three Lines, should have each of them on a different line of one three-phase supply. Today a motor with V and W on the same wire runs in Simulate and Check says nothing (tried).
 

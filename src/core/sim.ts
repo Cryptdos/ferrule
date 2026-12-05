@@ -28,6 +28,7 @@ import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperat
 import { masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
+import { terminalLabel } from "./terminals";
 
 // ---------------------------------------------------------------------------
 // Compiled circuit
@@ -55,6 +56,13 @@ interface Load {
   test?: string;
   /** A Power input's further Lines (v0.8 E81): drawn carrying current against the same return while it's on. */
   more?: string[];
+  /**
+   * A three-line load's lines (v0.8 E124): a three-phase motor's U, V and W, a plant's three-line Power input.
+   * It's on only while all three are live, each from a different line of one supply.
+   */
+  lines?: string[];
+  /** Its three lines' terminal names, as Check words them (v0.8 E124): U, V, W. */
+  lineNames?: string[];
 }
 
 /** Timer functions the simulator knows (symbols.ts TIMER_FUNCTIONS). */
@@ -122,6 +130,8 @@ export interface Circuit {
    * each its two nodes and its link, for the load through it. Its kind says whether its rating is read.
    */
   poles?: Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>;
+  /** Contactors with a coil, pushed in at their poles (v0.8 E119): each one's coil. */
+  pushable?: Map<string, string>;
   /** Whether each thing a condition can name is on, by ref. */
   states: Map<string, (s: SimState) => boolean>;
   /** Coils and timer coils, which can be flagged by hand (v0.8 E22). */
@@ -205,9 +215,10 @@ export function compile(project: Project): Circuit {
    * load and the rest drawn against the second, so current is drawn in on each line and
    * nothing back. One piece of code for a plant's Power input, a motor and a socket outlet.
    */
-  const powerLoad = (el: string, kind: Kind, lines: string[], back: string | undefined): Load | undefined => {
-    if (back && lines.length) return { el, kind, a: lines[0]!, b: back, ...(lines.length > 1 ? { more: lines.slice(1) } : {}) };
-    if (!back && lines.length >= 2) return { el, kind, a: lines[0]!, b: lines[1]!, ...(lines.length > 2 ? { more: lines.slice(2) } : {}) };
+  const powerLoad = (el: string, kind: Kind, lines: string[], back: string | undefined, names?: string[]): Load | undefined => {
+    const three = lines.length === 3 ? { lines, ...(names ? { lineNames: names } : {}) } : {};
+    if (back && lines.length) return { el, kind, a: lines[0]!, b: back, ...(lines.length > 1 ? { more: lines.slice(1) } : {}), ...three };
+    if (!back && lines.length >= 2) return { el, kind, a: lines[0]!, b: lines[1]!, ...(lines.length > 2 ? { more: lines.slice(2) } : {}), ...three };
     return undefined;
   };
 
@@ -218,6 +229,8 @@ export function compile(project: Project): Circuit {
   const names = new Map<string, string>();
   const viewGroups = new Map<string, string>();
   const poles = new Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>();
+  /** A contactor with a coil, pushed in at its poles (v0.8 E119): its coil, whose flag pushing it gives. */
+  const pushable = new Map<string, string>();
   /** A protective or switching part's pole (v0.8 E107): the link just made. */
   const pole = (el: Element, kind: "rated" | "fusedTerminal") => {
     const at = poles.get(el.id) ?? { kind, poles: [] };
@@ -284,7 +297,7 @@ export function compile(project: Project): Circuit {
         case "motor": {
           // A motor is a load (v0.8 E106): three phase, U, V and W each a line, no return; single
           // phase, L against N. On when there's a voltage across it, as a plant's Power input.
-          const l = String(el.params.phases ?? "3") === "1" ? powerLoad(el.id, "motor", [n(el, "L")], n(el, "N")) : powerLoad(el.id, "motor", ["U", "V", "W"].map((t) => n(el, t)), undefined);
+          const l = String(el.params.phases ?? "3") === "1" ? powerLoad(el.id, "motor", [n(el, "L")], n(el, "N")) : powerLoad(el.id, "motor", ["U", "V", "W"].map((t) => n(el, t)), undefined, ["U", "V", "W"]);
           if (l) loads.push(l);
           names.set(el.id, displayTag(el, project) || el.label || "Motor");
           break;
@@ -357,6 +370,8 @@ export function compile(project: Project): Circuit {
             break;
           }
           const coilDriven = el.params.function === "contactor" && !!master;
+          // Pushed in by hand at its poles (v0.8 E119): its coil's flag, given from here.
+          if (coilDriven) pushable.set(el.id, master!.id);
           // Isolators and breakers start closed (on); toggling opens them.
           const closed = coilDriven ? operated : (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
           for (let i = 0; i < poles; i++) {
@@ -459,7 +474,7 @@ export function compile(project: Project): Circuit {
         // first two Lines are the load. The same code as a motor's and a socket's (v0.8 E106, E111).
         if (pt.form === "supply-in") {
           const lines = pt.pins.filter((t) => pt.roles?.[t] === "line");
-          const l = powerLoad(key, "plant", (lines.length ? lines : sig ? [sig] : []).map(pn), back);
+          const l = powerLoad(key, "plant", (lines.length ? lines : sig ? [sig] : []).map(pn), back, lines.map((t) => terminalLabel(item, t)));
           if (l) loads.push(l);
         } else if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
         if (supplyPin && back) {
@@ -534,7 +549,7 @@ export function compile(project: Project): Circuit {
   for (const i of inputs) if (!states.has(i.el)) states.set(i.el, (s) => (s.inputs[i.el] ?? i.initial) !== 0);
   const flaggable = new Set(loads.filter((l) => l.kind === "coil" || l.kind === "timer").map((l) => l.el));
   const openable = new Set(project.pages.flatMap((pg) => pg.elements.filter(isOpenableTerminal).map((e) => e.id)));
-  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable, poles };
+  return { links, loads, supplies, followers, railNodes, ops, inputs, timers, names, outputs, points, states, viewGroups, flaggable, wireNode, nodes: node, openable, poles, pushable };
 }
 
 /** A device's own pin, whichever views show it. */
@@ -603,8 +618,14 @@ function pass(c: Circuit, s: SimState) {
       (d) => (d.phases.has(a) && d.ret.has(b)) || (d.phases.has(b) && d.ret.has(a)) || (d.phases.has(a) && d.phases.has(b)),
     );
   };
+  // A three-line load (v0.8 E124) runs only while all three are live, each from a different line of one supply:
+  // with a line missing (a fuse opened on one phase, a pole not made) or two on one, it doesn't run.
+  const threeLive = (lines: string[]) => {
+    const roots = lines.map((x) => uf.find(x));
+    return new Set(roots).size === roots.length && doms.some((d) => roots.every((r) => d.phases.has(r)));
+  };
   const on = (l: Load) =>
-    l.kind === "dry" ? uf.find(l.a) === uf.find(l.b) : across(l.a, l.b) || (!!l.test && across(l.test, l.b));
+    l.kind === "dry" ? uf.find(l.a) === uf.find(l.b) : l.lines ? threeLive(l.lines) : across(l.a, l.b) || (!!l.test && across(l.test, l.b));
   // A short: a phase joined straight to its return, two phases of one supply
   // joined, or two different supplies feeding one conductor.
   const fedBy = new Map<string, number>();
@@ -975,6 +996,22 @@ export function flag(c: Circuit, s: SimState, el: string, now = false): SimState
   const flags = { ...s.flags };
   if (flags[el]) delete flags[el];
   else flags[el] = now && c.timers.has(el) ? "now" : "run";
+  return settle(c, { ...s, flags });
+}
+
+/**
+ * A contactor pushed in by hand at its poles (v0.8 E119), as on a bench: its coil's flag (E22), one state, given
+ * from here. Down, it's pushed in for as long as the mouse is (the flag set); up, let out (the flag cleared). One
+ * that's pulled in already, or flagged, isn't pushed any further. A relay's contacts aren't pushed.
+ */
+export function push(c: Circuit, s: SimState, el: string, down: boolean): SimState {
+  const coil = c.pushable?.get(el);
+  if (!coil) return s;
+  if (down && (s.energised[coil] || s.flags[coil])) return s;
+  if (!down && !s.flags[coil]) return s;
+  const flags = { ...s.flags };
+  if (down) flags[coil] = "run";
+  else delete flags[coil];
   return settle(c, { ...s, flags });
 }
 

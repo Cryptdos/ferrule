@@ -1044,7 +1044,7 @@ export const TOOLS: Tool[] = [
   {
     name: "check",
     description:
-      "Rule checks: boundary crossings, loose contacts, coils without contacts, duplicate tags, unlinked link ends, unconnected terminals, plant terminals shown nowhere or twice.",
+      "Rule checks: boundary crossings, loose contacts, coils without contacts, duplicate tags, unlinked link ends, unconnected terminals, plant terminals shown nowhere or twice, and a three-phase load not on three different lines of one three-phase supply (v0.8 E124: *M1: V and W are both on L2*, *M1: W isn't on a line*; which way round isn't checked).",
     inputSchema: obj({ project }, ["project"]),
     run: async (a, ctx) => {
       const p = await ctx.storage.load(str(a, "project"));

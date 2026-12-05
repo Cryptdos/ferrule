@@ -595,6 +595,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.joinedOn = byHand(w([stray, "j"], [joined, "+V"]), [[92, 24], [92, 32]]);
   w([crossed, "-V"], [c0, "76"]);
   w([joined, "-V"], [c0, "88"]);
+  // A three-phase motor with V and W both on L2 (E124): Check warns, and in Simulate it doesn't run. Short L1 and L2
+  // rails of the three-phase supply, each tap straight down, routed by hand so nothing else is routed again.
+  const g1 = rail(P1!.id, 118, 14, 24);
+  const g2 = rail(P2!.id, 118, 16, 24);
+  const twoOn = add("motor", 130, 30, { label: "TWO ON L2" });
+  parts.twoOnL2 = twoOn;
+  wires.twoOnU = byHand(w([g1, "9"], [twoOn, "U"]), [[127, 14], [127, 24]]);
+  wires.twoOnV = byHand(w([g2, "12"], [twoOn, "V"]), [[130, 16], [130, 24]]);
+  wires.twoOnW = byHand(w([g2, "15"], [twoOn, "W"]), [[133, 16], [133, 24]]);
   note(96, 40, [
     "Check: no finding for the earth block's spare ways;",
     "one line, Spare: n controller channels;",
@@ -602,6 +611,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Back to review; the pump's Enable unwired (a warning);",
     "NOWHERE has no partner (a warning). Both deliberate.",
     "JOINED's junction sits on CROSSED's wire: a warning (E104).",
+    "TWO ON L2: V and W both on L2, a warning; it doesn't run (E124).",
   ]);
 
   // ---------------------------------------------------------------- 7. Text on the sheet

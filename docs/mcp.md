@@ -68,7 +68,7 @@ An open editor tab follows changes Claude makes: it reloads the project and says
 | `place_controller` | Lay a controller's modules out on a GA sheet, side by side in rail order, onto a DIN rail; `update_page` type `ga` makes an empty sheet a GA |
 | `schedules` | Terminal, field cable, IO (controllers' points), plant points and bill of materials schedules |
 | `save_template`, `apply_template` | Templates and stamping for other plant |
-| `renumber`, `check`, `schedules` | Tags and wire numbers, rule checks, terminal/cable schedules |
+| `renumber`, `check`, `schedules` | Tags and wire numbers, rule checks (a three-phase load's lines among them, v0.8 E124), terminal/cable schedules |
 | `simulate` | Run the relay logic through a sequence of actions (switches, push buttons, plant outputs, waiting); reports coils energised, lamps lit, plant points on and expectations broken after each, and, where devices say draws or ratings, each supply's and protective or switching device's load in amps, live and max, with a warning for each over its rating (v0.8 E103, E107); each load's own draw once, or *no draw set* with a warning counting them, and why a figure is *-- A* (v0.8 E118) |
 | `set_expectation` | List, add, replace or delete expectations: "should be on/off when …" for plant inputs, "never …" for anything |
 | `check_logic` | Search for any sequence that breaks an expectation (e.g. two contactors on together), shorts the supply or makes relays chatter |

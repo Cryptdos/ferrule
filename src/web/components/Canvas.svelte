@@ -918,6 +918,17 @@
         sim.hold(input, sim.value(input) !== 1);
       } else if (input) {
         sim.operate(input);
+      } else if (hit && sim.pushCoil(hit.id)) {
+        // A contactor pushed in at its poles (v0.8 E119): its coil's flag. Held while the mouse is down;
+        // Shift+click leaves it in until it's clicked again; one pulled in already isn't pushed further.
+        const coil = sim.pushCoil(hit.id)!;
+        if (sim.flagOf(coil)) sim.flag(coil);
+        else if (sim.state.energised[coil]) return;
+        else if (e.shiftKey) sim.flag(coil);
+        else {
+          sim.push(hit.id, true);
+          heldPush = hit.id;
+        }
       } else if (hit && sim.isFlaggable(hit.id)) {
         // A coil or timer is flagged by hand (v0.8 E22); Shift+click puts a timer over at once.
         sim.flag(hit.id, e.shiftKey);
@@ -1298,11 +1309,17 @@
     return ids;
   });
   let heldButton: string | null = null;
+  /** A contactor held in at its poles while the mouse is down (v0.8 E119). */
+  let heldPush: string | null = null;
 
   function onPointerUp() {
     if (heldButton && sim) {
       sim.hold(heldButton, false);
       heldButton = null;
+    }
+    if (heldPush && sim) {
+      sim.push(heldPush, false);
+      heldPush = null;
     }
     const g = gesture;
     gesture = null;
@@ -1963,10 +1980,11 @@
             {#if simNever.has(el.id)}
               <rect class="sim-never" x={el.pos[0] + g.bbox.x - 0.8} y={el.pos[1] + g.bbox.y - 0.8} width={g.bbox.w + 1.6} height={g.bbox.h + 1.6} rx="0.8" />
             {/if}
-            {#if sim.isInput(el.id) || sim.isFlaggable(el.id)}
+            {#if sim.isInput(el.id) || sim.isFlaggable(el.id) || sim.pushCoil(el.id)}
+              <!-- What operates is outlined in orange (SM-1): a contactor's poles too, pushed in by hand (v0.8 E119). -->
               <rect
                 class="sim-input"
-                class:active={sim.isInput(el.id) ? sim.value(el.id) === 1 : !!sim.flagOf(el.id)}
+                class:active={sim.isInput(el.id) ? sim.value(el.id) === 1 : !!sim.flagOf(sim.pushCoil(el.id) ?? el.id)}
                 x={el.pos[0] + g.bbox.x - 0.4}
                 y={el.pos[1] + g.bbox.y - 0.4}
                 width={g.bbox.w + 0.8}
