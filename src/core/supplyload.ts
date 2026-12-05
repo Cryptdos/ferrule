@@ -65,6 +65,36 @@ export interface SupplyLoad {
   worstVa: number;
   /** A three-phase supply's current on each line, L1 to L3, in amps (v0.8 E101): live, and max. */
   phases?: { live?: number[]; worst: number[] };
+  /** A supply fed by something nothing reaches (a transformer's primary, a power supply's input): it can't be live (v0.8 E113). */
+  dead?: true;
+}
+
+/**
+ * A load's own figures (v0.8 E113): what it draws, with what it feeds where it's a supply's input, live and max,
+ * and its highest line's current. *Figures* prints them under it, and Power lists them at its foot.
+ */
+export interface LoadFigure {
+  id: string;
+  name: string;
+  volts?: number;
+  /** On three of a supply's lines (a three-phase motor). */
+  three: boolean;
+  liveVa?: number;
+  worstVa: number;
+  amps: { live?: number; worst: number };
+  /** Has a draw of its own, or feeds a supply: otherwise it counts as nothing (*No draw*). */
+  drawn: boolean;
+}
+
+/**
+ * Where each supply, device and load sits in what feeds what (v0.8 E113): its parent, a supply or a device
+ * upstream of it, or for a supply fed by a load (a power supply's output), that load. A transformer is one node,
+ * its secondary and its primary under one id. Roots are the supplies nothing in the panel feeds.
+ */
+export interface FeedNode {
+  id: string;
+  kind: "supply" | "device" | "load";
+  parent?: string;
 }
 
 class UF {
@@ -100,7 +130,7 @@ function plantVa(project: Project, m: PlantItem): number | undefined {
  * Every supply's load. With `state`, the live figure too. `undrawn` counts
  * the loads a supply reaches that have no draw set.
  */
-export function supplyLoads(project: Project, c: Circuit, state?: SimState): { supplies: SupplyLoad[]; devices: DeviceLoad[]; undrawn: number } {
+export function supplyLoads(project: Project, c: Circuit, state?: SimState): { supplies: SupplyLoad[]; devices: DeviceLoad[]; loads: LoadFigure[]; tree: FeedNode[]; undrawn: number } {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const pointOf = (id: string): { item: PlantItem; pt: IoPoint } | undefined => {
     const m = POINT.exec(id);
@@ -239,7 +269,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     // other. So a load fed two ways (a ring, two devices in parallel) counts in full through each device that
     // can feed it; live, only through a pole that's closed. Each pole carries the current of the line or
     // return it's on: amps at the supply's voltage, a three-phase load's per line as above.
-    const devices = new Map<string, { va: number; amps: number[]; supply?: string; lines: Set<number> }>();
+    const devices = new Map<string, { va: number; amps: number[]; supply?: string; lines: Set<number>; carried: Set<string> }>();
     const base = c.links.filter((l) => mode === "worst" || l.closed(state!));
     const byEl = new Map<string, { a: string; b: string; more: string[] }>();
     for (const l of c.loads) if (!byEl.has(l.el)) byEl.set(l.el, { a: l.a, b: l.b, more: l.more ?? [] });
@@ -292,22 +322,22 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
           const all = [ends.a, ...ends.more, ends.b];
           const cur = ampsOf.get(load)!;
           let on = false;
+          // Fed through it at all, whatever it draws: where it sits in what feeds what (v0.8 E113).
+          const at = linesOf.get(load)!;
           S.phases.forEach((ph, i) => {
-            if (cur.line[i] === 0) return;
             const mine = all.filter((x) => uf.find(x) === uf.find(ph));
-            if (mine.some((x) => across(ph, x))) {
-              if (!Number.isNaN(cur.line[i]!)) a += cur.line[i]!;
-              else a = Number.NaN;
-              on = true;
-              lines.add(i);
-            }
+            if (!mine.some((x) => across(ph, x))) return;
+            if (at.lines.includes(i)) on = true;
+            if (cur.line[i] === 0) return;
+            if (!Number.isNaN(cur.line[i]!)) a += cur.line[i]!;
+            else a = Number.NaN;
+            lines.add(i);
           });
           for (const r of S.ret) {
             const mine = all.filter((x) => uf.find(x) === uf.find(r));
-            if (mine.some((x) => across(r, x)) && (cur.ret !== 0 || Number.isNaN(cur.ret))) {
-              a = Number.isNaN(cur.ret) ? Number.NaN : a + cur.ret;
-              on = true;
-            }
+            if (!mine.some((x) => across(r, x))) continue;
+            if (at.neutral) on = true;
+            if (cur.ret !== 0 || Number.isNaN(cur.ret)) a = Number.isNaN(cur.ret) ? Number.NaN : a + cur.ret;
           }
           if (on && !carried.has(load)) {
             carried.add(load);
@@ -317,9 +347,10 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
         }
         return a;
       });
-      devices.set(id, { va, amps, ...(supply ? { supply } : {}), lines });
+      devices.set(id, { va, amps, ...(supply ? { supply } : {}), lines, carried });
     }
-    return { totals, reached, phases, devices };
+    const draws = new Map(reached.map((l) => [l, draw(l)] as const));
+    return { totals, reached, phases, devices, draws, ampsOf, byLoad, uf, base, supplies };
   };
 
   const worst = solve("worst");
@@ -370,7 +401,97 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       fusedTerminal: dev.kind === "fusedTerminal",
     });
   }
-  return { supplies: out, devices: devicesOut, undrawn };
+  // Each load's own figures (v0.8 E113): a transformer is its supply's figures, not a load's.
+  const supplyIds = new Set(c.supplies.map((x) => x.el));
+  const hi = (a?: { line: number[]; ret: number }) => (!a ? 0 : a.line.some((x) => Number.isNaN(x)) ? Number.NaN : Math.max(0, ...a.line));
+  const loads: LoadFigure[] = worst.reached
+    .filter((l) => !supplyIds.has(l))
+    .map((l) => {
+      const sup = worst.byLoad.get(l)!;
+      const lines = c.supplies.find((x) => x.el === sup)?.phases.length === 3 ? (worst.ampsOf.get(l)?.line.filter((x) => x !== 0).length ?? 0) : 0;
+      const volts = voltsOf(sup);
+      return {
+        id: l,
+        name: c.names.get(l) ?? l,
+        ...(volts ? { volts } : {}),
+        three: lines === 3,
+        ...(live ? { liveVa: live.draws.get(l) ?? 0 } : {}),
+        worstVa: worst.draws.get(l) ?? 0,
+        amps: { worst: hi(worst.ampsOf.get(l)), ...(live ? { live: hi(live.ampsOf.get(l)) } : {}) },
+        drawn: !!own(l) || feeds.has(l),
+      };
+    });
+  // A supply is dead when what feeds it is reached by nothing (v0.8 E113).
+  const fedBy = new Map<string, string>();
+  for (const [load, fs] of feeds) for (const f of fs) fedBy.set(f.supply, load);
+  for (const x of out) if (fedBy.has(x.id) && !worst.byLoad.has(fedBy.get(x.id)!)) x.dead = true;
+  return { supplies: out, devices: devicesOut, loads, tree: feedTree(c, worst, fedBy, loads), undrawn };
+}
+
+/**
+ * What feeds what (v0.8 E113), from the max solve: a device B is under A where taking A's poles out leaves
+ * one of B's poles with neither end on its supply; its parent is the deepest such. A load sits under the
+ * deepest device it counts through (E107's rule), or its supply; a supply fed by a load under that load,
+ * a transformer's secondary where its primary is.
+ */
+function feedTree(
+  c: Circuit,
+  w: { devices: Map<string, { supply?: string; carried: Set<string> }>; byLoad: Map<string, string>; uf: UF; base: Circuit["links"]; supplies: Circuit["supplies"] },
+  fedBy: Map<string, string>,
+  loads: LoadFigure[],
+): FeedNode[] {
+  const poles = c.poles ?? new Map();
+  const sup = new Map(c.supplies.map((x) => [x.el, x] as const));
+  const nodesOf = (s: string) => {
+    const x = sup.get(s);
+    return x ? [...x.phases, ...x.ret] : [];
+  };
+  // A device's supply: the one a load through it is on, or else the one its poles join.
+  const supplyOfDevice = new Map<string, string | undefined>();
+  for (const [id] of poles) {
+    const d = w.devices.get(id);
+    let s = d?.supply;
+    if (!s) {
+      const ends = poles.get(id)!.poles.flatMap((p: { a: string; b: string }) => [w.uf.find(p.a), w.uf.find(p.b)]);
+      s = c.supplies.find((x) => nodesOf(x.el).some((n) => ends.includes(w.uf.find(n))))?.el;
+    }
+    supplyOfDevice.set(id, s);
+  }
+  const ids = [...poles.keys()];
+  const below = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
+  for (const a of ids) {
+    const sa = supplyOfDevice.get(a);
+    if (!sa) continue;
+    const cut = new UF();
+    const mine = new Set(poles.get(a)!.poles);
+    for (const l of w.base) if (!mine.has(l)) cut.union(l.a, l.b);
+    const roots = new Set(nodesOf(sa).map((n) => cut.find(n)));
+    for (const b of ids) {
+      if (b === a || supplyOfDevice.get(b) !== sa) continue;
+      const off = poles.get(b)!.poles.some((p: { a: string; b: string }) => !roots.has(cut.find(p.a)) && !roots.has(cut.find(p.b)));
+      if (off) below.get(b)!.add(a);
+    }
+  }
+  const depth = (id: string) => below.get(id)?.size ?? 0;
+  const deepest = (list: string[]) => list.sort((x, y) => depth(y) - depth(x))[0];
+  const out: FeedNode[] = [];
+  const parentOfLoad = (l: string): string | undefined => deepest(ids.filter((d) => w.devices.get(d)?.carried.has(l))) ?? w.byLoad.get(l);
+  for (const s of c.supplies) {
+    if (out.some((n) => n.id === s.el)) continue;
+    const feeder = fedBy.get(s.el);
+    // A transformer is one node: its secondary sits where its primary does.
+    const parent = feeder === s.el ? (w.byLoad.has(s.el) ? parentOfLoad(s.el) : undefined) : feeder && w.byLoad.has(feeder) ? feeder : undefined;
+    out.push({ id: s.el, kind: "supply", ...(parent ? { parent } : {}) });
+  }
+  for (const id of ids) {
+    const p = deepest([...below.get(id)!]) ?? supplyOfDevice.get(id);
+    out.push({ id, kind: "device", ...(p ? { parent: p } : {}) });
+  }
+  for (const l of loads) {
+    const p = parentOfLoad(l.id);
+    out.push({ id: l.id, kind: "load", ...(p ? { parent: p } : {}) });
+  }
+  return out;
 }
 
 /** A device's highest pole current, amps (NaN where it isn't known). */

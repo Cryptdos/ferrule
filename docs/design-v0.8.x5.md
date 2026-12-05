@@ -161,6 +161,17 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
   - **The *Add module* menu** lists library modules only once the library's been opened in the Devices window: the kickoff's rule that a project reads nothing from the library before. Before, it read the library when the menu opened. Layout's pictures of a part's library device likewise show only once it's been opened.
 - *Looked at in the browser on KS-01* (the library in a scratch folder): six MCBs by *Duplicate*; *To library* on a lamp (*Same*); the library's edited, the project's copy *Differs*; *Sync to this project…* with *Draw* unticked syncs *Part* alone (still *Differs*); the project's copy changed and *Create new* leaves *Lamp 24 V AC* and *Lamp 24 V AC (2)* in the library; with the library folder moved away the project opens and its Devices view and window work, the Library tab empty.
 
+**Step 6a (PR 263): E113, the tabs, filters and tree.**
+- *The panel:* the clock bar with *Amps / VA* at its end; faults (red) and warnings (amber) above the tabs, each with *Show it*, past three under *n more ▾*; *Operate*, *Watch*, *Power* and *Expectations* with their counts; *This sheet / All sheets*, a search and a sort on each. The head stays in view as the list scrolls. Where it's left is `editor.simPanel`, kept while the project is open. Its rows are worked out in `src/core/simpanel.ts` (`panelRows`, `powerRows`); *Pinned* comes with 6b.
+- *The tree:* `supplyLoads` now records what feeds what (`FeedNode`), off the drawing's thread with the rest. A device B is under A where taking A's poles out leaves one of B's poles with neither end on its supply; its parent is the deepest such. A load sits under the deepest device it's fed through (E107's rule), now whatever it draws: a load with no draw had been left out of every device's set, which moved no figure. A transformer is one node; a power supply's output sits under its input. Each load gets its own figures (`LoadFigure`), for this tab and 6b's *Figures*. A supply whose feed nothing reaches is *Dead*.
+- **Judgement calls:**
+  - ***Changed first*** times changes in real seconds, not the simulated clock, which stands still with no timer running. *Reset* forgets them.
+  - **Children in the tree:** devices and supplies before the loads beside them, each as drawn (sheet, across, down), as *the order current reaches it*.
+  - **On *This sheet*,** a row on the sheet shows with what feeds it, greyed where that's on another sheet, so no branch is cut off.
+  - **The panel is 420 px wide** (it was 320), for a row's tag, label and state on one line.
+  - **Pills:** *Site* for an Incoming supply, *No rating* for a device without one, *Load* or *No draw* for a load, *Over* when over a rating.
+- KS-01 needs no new case: its sheets have each tab's rows. Its expectations are none, so the Expectations tab reads *No expectations yet.*
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

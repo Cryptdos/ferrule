@@ -102,6 +102,21 @@ export class Editor {
   sheetSettings: boolean = $state(false);
   /** An element just jumped to (goTo): ringed until the selection moves on. */
   highlight: string | null = $state(null);
+  /** A part ringed while its row in Simulate's panel is hovered (v0.8 E113): the view doesn't move. */
+  hoverRing: string | null = $state(null);
+  /**
+   * Where Simulate's panel was left (v0.8 E113): its tab, *This sheet* or *All sheets*, the search, the sort,
+   * what's folded and each tab's scroll. Kept while the project is open, not in the file.
+   */
+  simPanel: { tab: "pinned" | "operate" | "watch" | "power" | "expect"; scope: "this" | "all"; q: string; sort: "drawn" | "name" | "changed"; folded: string[]; scroll: Record<string, number>; more: boolean } = $state({
+    tab: "operate",
+    scope: "this",
+    q: "",
+    sort: "drawn",
+    folded: [],
+    scroll: {},
+    more: false,
+  });
   /** Bumped by goTo so the canvas scrolls the highlighted element into view. */
   focusRequest = $state(0);
   /**

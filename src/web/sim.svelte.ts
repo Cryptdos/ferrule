@@ -37,7 +37,7 @@ export class Simulator {
    * drawing's thread, kept until the simulation changes. Null until worked out, and in a project
    * that says no draws or ratings at all.
    */
-  loads: { supplies: SupplyLoad[]; devices: DeviceLoad[]; undrawn: number } | null = $state(null);
+  loads: ReturnType<typeof supplyLoads> | null = $state(null);
   private project: Project;
   private loader: Worker | null = null;
   private loadId = 0;
