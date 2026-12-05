@@ -5,7 +5,7 @@
  * it should do; its tests (ks01.test.ts) hold every expected result, so a
  * build that changes one fails. Generic, like the other examples.
  *
- *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81).
+ *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81, E99).
  *  2. No source, nothing live (E55).
  *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34; a selector's pole a column off its tag, E93).
@@ -207,6 +207,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.fusedFeed = w([u24, "14"], [xf, "1"]);
   wires.fusedOn = w([xf, "2"], [fusedLamp, "+V"]);
   w([fusedLamp, "-V"], [u0, "14"]);
+  // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds a lamp and V, and W is
+  // wired to the lamp's +V too. Its terminals are apart, so no current is drawn through it as if it were wire.
+  const m24 = rail(V24!.id, 62, 12, 34);
+  const m0 = rail(V0!.id, 62, 32, 34);
+  const motor = add("motor", 70, 24, { label: "TIED" });
+  const tie = add("junction", 76, 15);
+  const tiedLamp = add("lamp", 88, 26, { label: "TIED LAMP" });
+  parts.tiedMotor = motor;
+  parts.tiedLamp = tiedLamp;
+  wires.tiedFeed = w([m24, "14"], [tie, "j"]);
+  wires.tiedV = w([tie, "j"], [motor, "V"]);
+  wires.tiedLampFeed = w([tie, "j"], [tiedLamp, "+V"]);
+  wires.tiedW = w([motor, "W"], [tiedLamp, "+V"]);
+  w([tiedLamp, "-V"], [m0, "26"]);
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
@@ -217,6 +231,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
     "Duct heater: L1, L2, L3 and N all run.",
     "The fused terminal clicked open: FUSED goes out.",
+    "TIED's V and W on 24V, TIED LAMP lit: none on TIED's.",
   ]);
 
   // ---------------------------------------------------------------- 2. No source

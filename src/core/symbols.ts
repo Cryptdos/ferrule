@@ -290,24 +290,43 @@ const vterms = (a: string, b: string, half = HALF): TerminalDef[] => [
 // Contact shapes, vertical, terminals at y = ±2 (v0.8 E95). The blade pivots
 // at the bottom fixed contact (0, 1).
 
+// Each blade's free end, from its pivot at (0, FIX): at rest, and operated
+// (drawn so while simulating, or a part shown operated).
+const NO_TIP: Vec = [-1.1, -1.15];
+const NO_TIP_OP: Vec = [-0.2, -FIX];
+const NC_TIP: Vec = [1.3, -1.25];
+const NC_TIP_OP: Vec = [-0.9, -FIX];
+
 // `op`: drawn operated (simulating): a NO closed, an NC open.
 function noContact(dx = 0, op = false): Prim[] {
-  return [line([dx, -HALF], [dx, -FIX]), line([dx, FIX], [dx, HALF]), op ? line([dx, FIX], [dx - 0.2, -FIX]) : line([dx, FIX], [dx - 1.1, -1.15])];
+  return [line([dx, -HALF], [dx, -FIX]), line([dx, FIX], [dx, HALF]), line([dx, FIX], [dx + (op ? NO_TIP_OP : NO_TIP)[0], (op ? NO_TIP_OP : NO_TIP)[1]])];
 }
 function ncContact(dx = 0, op = false): Prim[] {
   return [
     line([dx, -HALF], [dx, -FIX], [dx + 1.1, -FIX]),
     line([dx, FIX], [dx, HALF]),
-    op ? line([dx, FIX], [dx - 0.9, -FIX]) : line([dx, FIX], [dx + 1.3, -1.25]),
+    line([dx, FIX], [dx + (op ? NC_TIP_OP : NC_TIP)[0], (op ? NC_TIP_OP : NC_TIP)[1]]),
   ];
+}
+/** Where a blade from (px, FIX) to `tip` (relative to px) crosses height y: its x, relative to px. */
+function bladeX(tip: Vec, y = 0): number {
+  return (tip[0] * (FIX - y)) / (FIX - tip[1]);
 }
 /** Is this element drawn operated? Set only while simulating. */
 const opOf = (el: Element) => el.params.__op === true;
 /** How far a changeover's tag drops, below its NC side's number (closed up with the shorter leads, v0.8 E95). */
 const CO_DROP = 0.7;
-/** Blade midpoint, where operators and timing marks attach. */
+/** Blade midpoint, where operators and timing marks attach (at rest). */
 const NO_MID: Vec = [-0.55, 0];
 const NC_MID: Vec = [0.65, -0.1];
+/**
+ * Where a linkage meets a blade at mid-height, at rest or operated (v0.8 E96):
+ * at rest the midpoints above, so nothing at rest moves; operated, the point
+ * the operated blade crosses mid-height. One piece of code for every linked part.
+ */
+const noMidX = (op: boolean): number => (op ? bladeX(NO_TIP_OP) : NO_MID[0]);
+const ncMidX = (op: boolean): number => (op ? bladeX(NC_TIP_OP) : NC_MID[0]);
+const contactMid = (nc: boolean, op: boolean): Vec => (nc ? (op ? [ncMidX(true), 0] : NC_MID) : [noMidX(op), 0]);
 
 /**
  * Terminal names are fixed (wires refer to them); the printed marks follow
@@ -501,7 +520,7 @@ export function contactName(el: Element): string {
 function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef["draw"]> {
   const kind = contactKind(el);
   const op = opOf(el);
-  const mid: Vec = kind === "nc" ? NC_MID : kind === "co" ? [-0.55, 0] : NO_MID;
+  const mid: Vec = kind === "co" ? [noMidX(op), 0] : contactMid(kind === "nc", op);
   const prims: Prim[] = [];
   let terminals: TerminalDef[];
   if (kind === "co") {
@@ -739,7 +758,7 @@ const SYMBOLS: SymbolDef[] = [
           const mk = contactMarkMap(el, t?.coil, !!timed);
           const c = contactTerms([mk["21"]!, mk["22"]!], undefined, ["21", "22"]);
           return {
-            prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(NC_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el)],
+            prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(contactMid(true, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el)],
             terminals: c.terminals,
             body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -0.1, y: -1.3, w: timed ? (timed === "on-off" ? 5.0 : 4.1) : 1.5, h: 2.3 },
           };
@@ -753,9 +772,9 @@ const SYMBOLS: SymbolDef[] = [
               line([0, -HALF], [0, -FIX]),
               line([-2, -HALF], [-2, -FIX], [-0.9, -FIX]),
               line([0, FIX], [0, HALF]),
-              opOf(el) ? line([0, FIX], [-0.2, -FIX]) : line([0, FIX], [-1.1, -1.2]),
+              opOf(el) ? line([0, FIX], NO_TIP_OP) : line([0, FIX], [-1.1, -1.2]),
               // The timing mark goes out past the NC fixed contact.
-              ...(timed ? timingMark([-0.55, 0], -3.2, timed) : []),
+              ...(timed ? timingMark([noMidX(opOf(el)), 0], -3.2, timed) : []),
               term(0.45, TN_TOP, mk["14"]!),
               term(-2.45, TN_TOP, mk["12"]!, "end"),
               term(0.45, TN_BOT, mk["11"]!),
@@ -775,7 +794,7 @@ const SYMBOLS: SymbolDef[] = [
           const c = contactTerms([mk["13"]!, mk["14"]!], undefined, ["13", "14"]);
           return {
             // On- and off-delay draws two arcs, reaching 0.9 further out: the tag stands clear of it.
-            prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(NO_MID, -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el)],
+            prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(contactMid(false, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el)],
             terminals: c.terminals,
             body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -1.3, y: -1.25, w: timed ? (timed === "on-off" ? 3.7 : 2.8) : 1.4, h: 2.25 },
           };
@@ -832,11 +851,11 @@ const SYMBOLS: SymbolDef[] = [
         if (nc) {
           prims.push(...ncContact(x, op), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
           terminals.push({ name: `${k}1`, at: [x, -HALF], dir: "up" }, { name: `${k}2`, at: [x, HALF], dir: "down" });
-          lastMid = [x + NC_MID[0], 0];
+          lastMid = [x + ncMidX(op), 0];
         } else {
           prims.push(...noContact(x, op), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`));
           terminals.push({ name: `${k}3`, at: [x, -HALF], dir: "up" }, { name: `${k}4`, at: [x, HALF], dir: "down" });
-          lastMid = [x + NO_MID[0], 0];
+          lastMid = [x + noMidX(op), 0];
         }
       });
       const head = str(el, "head", "push");
@@ -961,7 +980,7 @@ const SYMBOLS: SymbolDef[] = [
             { name: t.second, at: [x, -HALF], dir: "up" },
             { name: t.com, at: [x - 1, HALF], dir: "down" },
           );
-          lastMid = [x - 1, 0];
+          lastMid = [x - 1 + bladeX([blade[0] - (x - 1), blade[1]] as Vec), 0];
         } else if (p.kind === "co") {
           prims.push(
             line([x, -HALF], [x, -FIX]),
@@ -977,16 +996,17 @@ const SYMBOLS: SymbolDef[] = [
             { name: `${k}4`, at: [x, -HALF], dir: "up" },
             { name: `${k}1`, at: [x, HALF], dir: "down" },
           );
-          lastMid = [x - 0.55, -0.1];
+          lastMid = closedNow(p) ? [x + noMidX(true), 0] : [x - 0.55, -0.1];
         } else if (p.kind === "nc") {
           // Drawn closed at rest; open in the positions that open it.
-          prims.push(...ncContact(x, at !== null && !closedNow(p)), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
+          const opened = at !== null && !closedNow(p);
+          prims.push(...ncContact(x, opened), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
           terminals.push({ name: `${k}1`, at: [x, -HALF], dir: "up" }, { name: `${k}2`, at: [x, HALF], dir: "down" });
-          lastMid = [x + NC_MID[0], 0];
+          lastMid = [x + ncMidX(opened), 0];
         } else {
           prims.push(...noContact(x, closedNow(p)), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`));
           terminals.push({ name: `${k}3`, at: [x, -HALF], dir: "up" }, { name: `${k}4`, at: [x, HALF], dir: "down" });
-          lastMid = [x + NO_MID[0], 0];
+          lastMid = [x + noMidX(closedNow(p)), 0];
         }
       });
       // The head on the left, clear of a first changeover's NC side; the legend under it,
@@ -1099,14 +1119,15 @@ const SYMBOLS: SymbolDef[] = [
         prims.push(term(x + (crossed ? 0.75 : 0.45), TN_TOP, a), term(x + 0.45, TN_BOT, b));
         terminals.push({ name: a, at: [x, -HALF], dir: "up" }, { name: b, at: [x, HALF], dir: "down" });
       }
+      const operated = opOf(el);
       let lastX = (poles - 1) * gap;
-      let lastMid = lastX + NO_MID[0];
+      let lastMid = lastX + noMidX(operated);
       for (const [i, p] of isolatorAux(el).entries()) {
         const x = (poles + i) * gap + 1;
-        prims.push(...(p.nc ? ncContact(x, opOf(el)) : noContact(x, opOf(el))), term(x + 0.45, TN_TOP, p.a), term(x + 0.45, TN_BOT, p.b));
+        prims.push(...(p.nc ? ncContact(x, operated) : noContact(x, operated)), term(x + 0.45, TN_TOP, p.a), term(x + 0.45, TN_BOT, p.b));
         terminals.push({ name: p.a, at: [x, -HALF], dir: "up" }, { name: p.b, at: [x, HALF], dir: "down" });
         lastX = x;
-        lastMid = x + (p.nc ? NC_MID[0] : NO_MID[0]);
+        lastMid = x + (p.nc ? ncMidX(operated) : noMidX(operated));
       }
       // An RCD (v0.4.x M1): the residual current mark, a core round every pole at the foot of its
       // blade, flatter, clear of the numbers under it (v0.8 E95).
@@ -1125,7 +1146,7 @@ const SYMBOLS: SymbolDef[] = [
         prims.push(...tagAndLabel(-1.6, el));
         return { prims, terminals, body: { x: -0.9, y: -1.5, w: lastX + 2.3, h: 3.0 } };
       }
-      prims.push(dashed([op === "none" ? NO_MID[0] : hx, 0], [lastMid, 0]));
+      prims.push(dashed([op === "none" ? noMidX(operated) : hx, 0], [lastMid, 0]));
       if (op === "turn" || op === "door") prims.push(...turnHead(hx));
       // A door handle: the rotary head coupled through the door (a short bar across the shaft).
       if (op === "door") prims.push(line([hx + 0.6, -0.7], [hx + 0.6, 0.7]));

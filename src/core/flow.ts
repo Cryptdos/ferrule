@@ -7,6 +7,7 @@
 import type { Page } from "./model";
 import { isFieldLink } from "./conductors";
 import { currentFlow, RETURN_COUNT, type Circuit, type SimState } from "./sim";
+import { requireSymbol } from "./symbols";
 
 /** Each wire carrying current on the sheet, by its id: 1 from its first end to its last, -1 the other way. */
 export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 | -1> {
@@ -78,9 +79,34 @@ export function flowOnPage(page: Page, c: Circuit, s: SimState): Map<string, 1 |
     if (!views.has(e.el)) continue;
     for (const pin of [e.a, e.b]) if (pin.startsWith("pin:")) viewPins.add(`${e.el}\u0000${pin.slice(pin.lastIndexOf(":") + 1)}`);
   }
-  // On one wire every terminal of a part is the same point: a terminal strip, a tee. A plant view's pins aren't:
-  // a pin that carries no current is an end of its own, so a branch to it goes nowhere.
-  const vertex = ([id, t]: [string, string]) => (views.has(id) ? (c.viewGroups?.get(`${id}\u0000${t}`) ?? `${id}\u0000${t}`) : id);
+  // On one wire, only the terminals a part joins are one point (v0.8 E99): a terminal's two sides, a plant
+  // view's joined pins, what each part's `bridged` says (as `conductors.ts` reads it), and a block or rail, all
+  // one bar. Every other part's terminals are each their own point: a terminal that carries no current is an
+  // end of its own, so a branch to it goes nowhere, and current isn't drawn through a part as if it were wire.
+  const partOf = new Map(page.elements.map((e) => [e.id, e]));
+  const barIds = new Set(page.elements.filter((e) => e.symbol === "busbar" || e.symbol === "rail").map((e) => e.id));
+  const groupsOf = new Map<string, string[][]>();
+  const vertexOf = new Map<string, string>();
+  const vertex = ([id, t]: [string, string]): string => {
+    const k = `${id}\u0000${t}`;
+    const known = vertexOf.get(k);
+    if (known !== undefined) return known;
+    let v: string;
+    if (views.has(id)) v = c.viewGroups?.get(k) ?? k;
+    else if (barIds.has(id) || !partOf.has(id)) v = id;
+    else {
+      let groups = groupsOf.get(id);
+      if (!groups) {
+        const el = partOf.get(id)!;
+        groups = el.symbol === "plant-view" ? [] : (requireSymbol(el.symbol).bridged?.(el) ?? []);
+        groupsOf.set(id, groups);
+      }
+      const g = groups.find((x) => x.includes(t));
+      v = g ? `${id}\u0000${g.join(",")}` : k;
+    }
+    vertexOf.set(k, v);
+    return v;
+  };
   // A link end carries the wire on to another sheet: current passes through it.
   const ends = new Set(page.elements.filter((e) => e.symbol === "link").map((e) => e.id));
   // A field link between panel parts (v0.8 E66) joins two conductors without being either: where it carries

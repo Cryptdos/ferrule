@@ -169,14 +169,16 @@ export function contactTableRowAt(rows: number, local: Vec): number {
   return i >= 0 && i < rows ? i : local[1] < 0.4 ? 0 : -1;
 }
 
-/** Where a double-click on an element takes you: coil ↔ contact, arrow ↔ arrow. */
+/**
+ * Where a double-click on an element takes you: a contact to its coil, a link
+ * end to its partner. A coil or timer goes nowhere (v0.8 E97): its contact
+ * table follows it, a row at a time, and in Simulate a click flags it.
+ */
 export function linkedTarget(project: Project, el: Element): string | null {
   const m = masterOf(project, el);
   if (m) return m.el.id;
   const p = partnerOf(project, el);
-  if (p) return p.el.id;
-  const first = slavesOf(project, el)[0];
-  return first ? first.el.id : null;
+  return p ? p.el.id : null;
 }
 
 /** The cross-reference shown under an element's tag. */
