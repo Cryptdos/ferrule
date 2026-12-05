@@ -687,7 +687,7 @@ export function unsupplied(c: Circuit): boolean {
   return c.loads.length > 0 && !c.supplies.some((x) => !x.primary);
 }
 
-export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number> } {
+export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist: Map<string, number>; lines: { el: string; phases: string[] }[] } {
   const uf = new UF();
   const closed = c.links.filter((l) => l.closed(s));
   for (const l of closed) uf.union(l.a, l.b);
@@ -819,7 +819,7 @@ export function currentFlow(c: Circuit, s: SimState): { edges: FlowEdge[]; dist:
   for (const x of live) for (const r of x.ret) if (!fromReturn.has(r) && near.has(r) && !phases.has(r)) fromReturn.set(r, 0);
   spread(fromReturn, back, phases);
   for (const [v, n] of fromReturn) dist.set(v, RETURN_COUNT - n);
-  return { edges, dist };
+  return { edges, dist, lines: live.map((x) => ({ el: x.el, phases: x.phases })) };
 }
 
 /** Solve until stable at the current time. */

@@ -183,12 +183,12 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     const f = flowing(sheets.current, s);
     for (const x of [wires.pumpU!, wires.pumpV!, wires.pumpW!]) expect(away(x, f(x), parts.pumpContactor!)).toBe(1);
   });
-  test("the three-phase supply: the lamps' 15 VA and the pump's 1500 VA, a third of each on each line", () => {
+  test("the three-phase supply: the lamps' 15 VA and the pump's 1500 VA, a third of each on each line; L1-L2's 5 VA on L1 and L2 (E122)", () => {
     const x = by(parts.inc3!);
-    expect(x.worstVa).toBeCloseTo(1515, 6);
+    expect(x.worstVa).toBeCloseTo(1520, 6);
     const line = 5 / (400 / Math.sqrt(3)) + 1500 / (Math.sqrt(3) * 400);
-    for (const a of x.phases!.worst) expect(a).toBeCloseTo(line, 6);
-    expect(supplyFigureLines(x, "VA")).toEqual(["Live 1.5 kVA · max 1.5 kVA", "A phase: live 505 VA · max 505 VA"]);
+    x.phases!.worst.forEach((a, i) => expect(a).toBeCloseTo(line + (i < 2 ? 5 / 400 : 0), 6));
+    expect(supplyFigureLines(x, "VA")).toEqual(["Live 1.5 kVA · max 1.5 kVA", "A phase: live 507.9 VA · max 507.9 VA"]);
   });
   test("the transformer's load passes up to Mains, and the service socket's 230 VA counts there too", () => {
     const t = by(parts.tx!);

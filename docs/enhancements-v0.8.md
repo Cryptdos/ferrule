@@ -1498,7 +1498,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A project with a door and its backplate: the isolator's body placed, its handle appearing on the door in front of it; either dragged, the other following; *Free its handle*, then *Line up again*.
 
-- [ ] **E116. A three-wire power input isn't crossed out for want of a neutral.** *Fix. SM-33, SM-19 (E98's crosses), DE (a point's terminals). Found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E116. A three-wire power input isn't crossed out for want of a neutral.** *Built: PR 268.* *Fix. SM-33, SM-19 (E98's crosses), DE (a point's terminals). Found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wrong.** Plant fed on three phases with no neutral (a 400 V fan: U, V, W and PE) has its power terminals crossed out in Simulate, with *It needs its return (Neutral or 0V) to simulate* under them in Properties. Yet it simulates: current is drawn in on each line, and its load counts (tried on a scratch project; E106's motor shares the code). The rule that asks for a return is older than E106 and was never brought up to it.
 
@@ -1511,7 +1511,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's supply fan, its Power on sheet 1: U, V, W uncrossed in Simulate, current in on each, its draw in the three-phase supply's figures. A plant with one Line and no Neutral: still crossed, still said.
 
-- [ ] **E117. A lamp lit through its test terminal counts in the loads.** *Fix. SM-20, SM-22. Found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E117. A lamp lit through its test terminal counts in the loads.** *Built: PR 268.* *Fix. SM-20, SM-22. Found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wrong.** The loads read a lamp across +V and −V only. A lamp lit through LT with its +V side open isn't in its supply's live figure; one wired on LT alone isn't in the max either (tried: a 5 VA lamp on LT lights, and its supply's figures leave it out). Simulate itself lights it rightly (`sim.ts` reads LT against the same return).
 
@@ -1584,7 +1584,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Print pictures of every module view and every plant break on the five fixtures, before and after: the edge alone has changed.
 
-- [ ] **E122. Current round a load across two lines goes in on one and back on the other.** *Tweak. SM-5. Found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E122. Current round a load across two lines goes in on one and back on the other.** *Built: PR 268.* *Tweak. SM-5. Found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wrong.** A transformer's primary on L1 and L2 shows current running in on both wires and back on neither (tried: both run from the supply to the transformer). E106's rule, *in on each line and nothing back*, is right for three lines, where no one wire is the way back. Across two it reads wrong: it's one loop.
 
