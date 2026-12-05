@@ -424,12 +424,83 @@ export function nextName(name: string, names: string[]): string {
   for (let i = 2; ; i++) if (!names.includes(`${base} (${i})`)) return `${base} (${i})`;
 }
 
-/** A device's electrical line in the Devices window's table: *24 V AC · 5 VA*; *Gives 24 V AC · 100 VA*; *6 A · type B*. */
-export function electricalLine(d: Partial<ProjectDevice>): string {
-  const parts: string[] = [];
-  if (d.ratedA) parts.push(ampsRating(d.ratedA), ...(d.prints ? [d.prints] : []));
-  if (d.gives) parts.push(`Gives ${fieldText("gives", d)}`, ...(d.ratingVa ? [`${d.ratingVa} VA`] : []));
-  else if (d.takes) parts.push(formatTakes(d.takes), ...(d.va ? [`${d.va} VA`] : []));
-  else if (d.va) parts.push(`${d.va} VA`);
-  return parts.join(" · ");
+
+/** A column of the Devices window's table, by kind (v0.8 E125): a field a device says. */
+export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms";
+/** Each column's heading. */
+export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
+  takes: "Takes",
+  va: "Draw",
+  poles: "Poles",
+  ratedA: "Rated",
+  prints: "Prints",
+  gives: "Gives",
+  ratingVa: "Rating",
+  efficiency: "Efficiency",
+  ways: "Ways",
+  comms: "Network",
+};
+const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms"];
+/** The columns each kind has (v0.8 E125); a kind not named shows every one its devices have set. */
+const KIND_COLS: Record<string, DeviceCol[]> = {
+  relay: ["takes", "va", "poles"],
+  timer: ["takes", "va", "poles"],
+  contactor: ["takes", "va", "poles", "ratedA"],
+  mcb: ["ratedA", "prints"],
+  isolator: ["ratedA", "prints"],
+  fuse: ["ratedA", "prints"],
+  transformer: ["takes", "gives", "ratingVa", "efficiency"],
+  lamp: ["takes", "va"],
+  motor: ["takes", "va"],
+  socket: ["takes", "va"],
+  block: ["ways"],
+  module: ["takes", "va", "gives", "comms"],
+  plant: ["takes", "va", "gives", "comms"],
+};
+/** At most this many columns by kind, as the table has room for. */
+export const KIND_COL_MAX = 4;
+
+/**
+ * The columns a group of the Devices window's table names in its heading (v0.8 E125): its kind's, or for any other
+ * kind every one its devices have set, in one order, at most four.
+ */
+export function kindColumns(kind: string, devices: readonly Partial<ProjectDevice>[]): DeviceCol[] {
+  const named = KIND_COLS[kind];
+  if (named) return named;
+  const set = (c: DeviceCol) => devices.some((d) => (d as Record<string, unknown>)[c] !== undefined && (d as Record<string, unknown>)[c] !== "");
+  return COL_ORDER.filter(set).slice(0, KIND_COL_MAX);
+}
+
+/** What Simulate reads, by kind (v0.8 E125): unset, it reads *Not set* in amber. A load's draw, a supply's rating, a rated current. */
+function simulateReads(kind: string, col: DeviceCol): boolean {
+  if (col === "va") return ["relay", "timer", "contactor", "lamp", "motor", "socket", "module", "plant"].includes(kind);
+  if (col === "ratingVa") return kind === "transformer";
+  if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor"].includes(kind);
+  if (col === "efficiency") return kind === "transformer";
+  return false;
+}
+
+/**
+ * A device's value under a column of its group (v0.8 E125): its text, whether it's one Simulate reads that isn't set
+ * (*Not set*, amber; a transformer's efficiency *Not set (100%)*), and what it sorts by.
+ */
+export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: string): { text: string; unset: boolean; sort: number | string } {
+  const v = (d as Record<string, unknown>)[col];
+  if (v === undefined || v === null || v === "") {
+    if (simulateReads(kind, col)) return { text: col === "efficiency" ? "Not set (100%)" : "Not set", unset: true, sort: -1 };
+    return { text: "–", unset: false, sort: -1 };
+  }
+  if (col === "va") return { text: `${v} VA`, unset: false, sort: v as number };
+  if (col === "ratingVa") return { text: `${v} VA`, unset: false, sort: v as number };
+  if (col === "ratedA") return { text: ampsRating(v as number), unset: false, sort: v as number };
+  if (col === "efficiency") return { text: `${Math.round((v as number) * 100)}%`, unset: false, sort: v as number };
+  if (col === "poles" || col === "ways") return { text: String(v), unset: false, sort: v as number };
+  if (col === "takes") return { text: fieldText("takes", d), unset: false, sort: (v as Takes).v ?? 0 };
+  if (col === "gives") return { text: fieldText("gives", d), unset: false, sort: (v as Gives).v ?? 0 };
+  return { text: fieldText(col, d), unset: false, sort: fieldText(col, d) };
+}
+
+/** A device's size in the table (v0.8 E125): width × height × depth, mm. */
+export function sizeText(d: Partial<ProjectDevice>): string {
+  return d.w || d.h || d.d ? `${d.w ?? 0} × ${d.h ?? 0} × ${d.d ?? 0}` : "–";
 }

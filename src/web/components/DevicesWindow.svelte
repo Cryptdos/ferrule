@@ -10,7 +10,7 @@
    */
   import { SUITS } from "../../core/ga";
   import { deviceRows, newDeviceFor } from "../../core/devicerows";
-  import { deviceDiff, deviceFields, electricalLine, nextName, type DeviceEntry, type ProjectDevice } from "../../core/devices";
+  import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { addProjectDevice, duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -39,14 +39,24 @@
     part: string;
     kind: string;
     kindLabel: string;
-    line: string;
+    /** The device itself, for its values by kind (v0.8 E125). */
+    dev: Partial<ProjectDevice>;
+    size: string;
     used: number | null;
+    /** Where it's used, by tag, listed on hovering *Used* (v0.8 E125). */
+    tags: string[];
     status: Status;
   }
   const kindLabel = (k: string) => SUITS.find((x) => x.key === k)?.label ?? "Anything";
   const usedBy = $derived.by(() => {
     const m = new Map<string, number>();
     for (const r of deviceRows(editor.project)) if (r.device) m.set(r.device.id, (m.get(r.device.id) ?? 0) + 1);
+    return m;
+  });
+  /** Each device's tags, for hovering *Used* (v0.8 E125). */
+  const tagsBy = $derived.by(() => {
+    const m = new Map<string, string[]>();
+    for (const r of deviceRows(editor.project)) if (r.device) m.set(r.device.id, [...(m.get(r.device.id) ?? []), r.tag]);
     return m;
   });
   const projectDevices = $derived(editor.project.devices ?? []);
@@ -60,10 +70,10 @@
   const twinInProject = (e: DeviceEntry) => projectDevices.find((d) => d.serial === e.serial);
   const lines = $derived.by((): Line[] => {
     if (tab === "project")
-      return projectDevices.map((d) => ({ id: d.id, serial: d.serial, name: d.name, maker: d.maker, part: d.part, kind: d.kind, kindLabel: kindLabel(d.kind), line: electricalLine(d), used: usedBy.get(d.id) ?? 0, status: useLib ? status(d, deviceLibrary.bySerial(d.serial)) : "" }));
+      return projectDevices.map((d) => ({ id: d.id, serial: d.serial, name: d.name, maker: d.maker, part: d.part, kind: d.kind, kindLabel: kindLabel(d.kind), dev: d, size: sizeText(d), used: usedBy.get(d.id) ?? 0, tags: tagsBy.get(d.id) ?? [], status: useLib ? status(d, deviceLibrary.bySerial(d.serial)) : "" }));
     return deviceLibrary.list.map((e) => {
       const twin = twinInProject(e);
-      return { id: e.id, serial: e.serial, name: e.name, maker: e.maker, part: e.part, kind: e.kind, kindLabel: kindLabel(e.kind), line: electricalLine(e), used: twin ? (usedBy.get(twin.id) ?? 0) : null, status: status(e, twin) };
+      return { id: e.id, serial: e.serial, name: e.name, maker: e.maker, part: e.part, kind: e.kind, kindLabel: kindLabel(e.kind), dev: e, size: sizeText(e), used: twin ? (usedBy.get(twin.id) ?? 0) : null, tags: twin ? (tagsBy.get(twin.id) ?? []) : [], status: status(e, twin) };
     });
   });
   const statusText = (s: Status) => (s === "same" ? "Same" : s === "differs" ? "Differs" : s === "missing" ? (tab === "project" ? "Not in the library" : "Not in this project") : "");
@@ -72,7 +82,9 @@
   let q = $state("");
   let kindPick = $state("*");
   let filter = $state("");
-  type Col = "name" | "maker" | "part" | "kindLabel" | "line" | "used" | "status";
+  /** Name, maker, size, used, library; or a kind's column, which sorts within each group (v0.8 E125). */
+  type Col = "name" | "maker" | "size" | "used" | "status" | DeviceCol;
+  const KIND_COLS = new Set<string>(Object.keys(DEVICE_COL_LABELS));
   let sort: { col: Col; dir: 1 | -1 } = $state({ col: "name", dir: 1 });
   function sortBy(col: Col) {
     sort = sort.col === col ? { col, dir: sort.dir === 1 ? -1 : 1 } : { col, dir: 1 };
@@ -105,18 +117,24 @@
   const shown = $derived.by(() => {
     const t = q.trim().toLowerCase();
     const cmp = (a: Line, b: Line) => {
-      const x = a[sort.col] ?? "";
-      const y = b[sort.col] ?? "";
+      const val = (l: Line) => (KIND_COLS.has(sort.col) ? deviceCell(l.dev, sort.col as DeviceCol, l.kind).sort : sort.col === "maker" ? `${l.maker} ${l.part}` : (l[sort.col as "name" | "size" | "used" | "status"] ?? ""));
+      const x = val(a);
+      const y = val(b);
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(sort.col === "status" ? statusText(a.status) : x).localeCompare(String(sort.col === "status" ? statusText(b.status) : y), undefined, { numeric: true });
       return c * sort.dir || a.name.localeCompare(b.name, undefined, { numeric: true });
     };
-    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.line, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(cmp);
+    const says = (l: Line) => kindColumns(l.kind, [l.dev]).map((c) => deviceCell(l.dev, c, l.kind).text);
+    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(cmp);
   });
   /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
   const groups = $derived.by(() => {
     const order = [...SUITS.map((s) => s.key), ""];
     const keys = [...new Set(shown.map((l) => l.kind))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    return keys.map((k) => ({ key: k, label: kindLabel(k), lines: shown.filter((l) => l.kind === k) }));
+    return keys.map((k) => {
+      const ls = shown.filter((l) => l.kind === k);
+      // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
+      return { key: k, label: kindLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
+    });
   });
   const kindsHere = $derived([...new Set(lines.map((l) => l.kind))].sort((a, b) => kindLabel(a).localeCompare(kindLabel(b))));
   let folded: string[] = $state([]);
@@ -251,7 +269,7 @@
   const count = (n: number) => (n > 1 ? ` (${n})` : "");
 </script>
 
-<Modal title="Devices" store="devices" width={980} {onclose}>
+<Modal title="Devices" store="devices" width={1120} {onclose}>
   {#if useLib}
     <div class="tabs" role="tablist">
       <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
@@ -291,10 +309,14 @@
   </div>
   {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
   <div class="table">
-    <div class="row head">
+    <div class="row head" class:lib={useLib}>
       <span></span>
-      {#each [["name", "Name"], ["maker", "Maker"], ["part", "Part"], ["kindLabel", "Kind"], ["line", "Electrical"], ["used", "Used"], ...(useLib ? [["status", tab === "project" ? "Library" : "Project"]] : [])] as [col, label] (col)}
+      {#each [["name", "Name"], ["maker", "Maker · Part"]] as [col, label] (col)}
         <button class="th" class:sorted={sort.col === col} onclick={() => sortBy(col as Col)} title="Sort by it; again to turn it round">{label}{sort.col === col ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>
+      {/each}
+      <span class="kinds">What it says, by its kind: each group names its own columns</span>
+      {#each [["size", "Size mm"], ["used", "Used"], ...(useLib ? [["status", tab === "project" ? "Library" : "Project"]] : [])] as [col, label] (col)}
+        <button class="th" class:num={col === "used"} class:sorted={sort.col === col} onclick={() => sortBy(col as Col)} title="Sort by it; again to turn it round">{label}{sort.col === col ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>
       {/each}
     </div>
     <div class="body">
@@ -308,21 +330,31 @@
       {#each groups as g (g.key)}
         {@const all = g.lines.every((l) => ticks.includes(l.id))}
         {@const some = g.lines.some((l) => ticks.includes(l.id))}
-        <div class="ghead">
+        <!-- A group's heading names its kind's columns (v0.8 E125), each sorting within the group. -->
+        <div class="row ghead" class:lib={useLib}>
           <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its devices" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
-          <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks, ...g.lines.map((l) => l.id)])] : ticks.filter((t) => !g.lines.some((l) => l.id === t)))} title="Tick every device in the group" />
-          <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.lines.length})</button>
+          <span class="gcell">
+            <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks, ...g.lines.map((l) => l.id)])] : ticks.filter((t) => !g.lines.some((l) => l.id === t)))} title="Tick every device in the group" />
+            <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.lines.length})</button>
+          </span>
+          {#each Array.from({ length: KIND_COL_MAX }, (_, i) => g.cols[i]) as c, i (i)}
+            {#if c}<button class="th k" class:sorted={sort.col === c} onclick={() => sortBy(c)} title="Sort this group by it; again to turn it round">{DEVICE_COL_LABELS[c]}{sort.col === c ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>{:else}<span></span>{/if}
+          {/each}
+          <span></span><span></span>{#if useLib}<span></span>{/if}
         </div>
         {#if !folded.includes(g.key)}
           {#each g.lines as l (l.id)}
-            <div class="row" class:picked={picked === l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
-              <input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} />
-              <span class="name">{l.name}</span>
-              <span>{l.maker || "–"}</span>
-              <span>{l.part || "–"}</span>
-              <span>{l.kindLabel}</span>
-              <span>{l.line || "–"}</span>
-              <span class="num">{l.used ?? "–"}</span>
+            <div class="row" class:lib={useLib} class:picked={picked === l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
+              <span></span>
+              <!-- Set in under its group's heading, so its tick reads as under the group's (v0.8 E125). -->
+              <span class="name inset"><input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} /> {l.name}</span>
+              <span class="m">{[l.maker, l.part].filter(Boolean).join(" · ") || "–"}</span>
+              {#each Array.from({ length: KIND_COL_MAX }, (_, i) => g.cols[i]) as c, i (i)}
+                {@const v = c ? deviceCell(l.dev, c, l.kind) : null}
+                <span class:unset={!!v?.unset}>{v?.text ?? ""}</span>
+              {/each}
+              <span>{l.size}</span>
+              <span class="num" title={l.tags.length ? l.tags.join(", ") : undefined}>{l.used ?? "–"}</span>
               {#if useLib}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
             </div>
           {/each}
@@ -403,14 +435,50 @@
     background: #fff;
     font-size: 12px;
   }
+  /* Name, maker and part, four columns by kind, size, used, and the library's (v0.8 E125). */
   .row {
     display: grid;
-    grid-template-columns: 22px minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.6fr) 44px 112px;
+    grid-template-columns: 22px minmax(0, 2.1fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.9fr)) 104px 40px;
     gap: 6px;
     align-items: center;
     padding: 2px 8px;
     border-bottom: 1px solid #f0f1f3;
     cursor: default;
+  }
+  .row.lib {
+    grid-template-columns: 22px minmax(0, 2.1fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.9fr)) 104px 40px 104px;
+  }
+  .row .kinds {
+    grid-column: span 4;
+    color: #667;
+    font-weight: normal;
+  }
+  .row .inset {
+    padding-left: 18px;
+  }
+  .row .m {
+    color: #667;
+  }
+  /* A value Simulate reads that isn't set: a warning, amber (v0.8 E125). */
+  .row .unset {
+    color: #b36b00;
+  }
+  .th.k {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5b6472;
+  }
+  .th.num {
+    text-align: right;
+  }
+  /* A group's name across the name and maker columns, which its heading leaves empty. */
+  .gcell {
+    grid-column: span 2;
+    min-width: 0;
+    display: flex;
+    gap: 4px;
+    align-items: center;
   }
   .row > span {
     overflow: hidden;
@@ -453,13 +521,13 @@
   .num {
     text-align: right;
   }
-  .ghead {
-    display: flex;
-    gap: 4px;
-    align-items: center;
+  .row.ghead {
     padding: 3px 8px;
-    background: #fafbfc;
-    border-bottom: 1px solid #eef0f2;
+    background: #eef1f5;
+    border-bottom: 1px solid #dde1e5;
+  }
+  .row.ghead:hover {
+    background: #eef1f5;
   }
   .fold,
   .gname {
