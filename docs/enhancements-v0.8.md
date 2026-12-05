@@ -1597,7 +1597,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A KS-01 case on sheet 1: a 400/24 V transformer across L1 and L2 of the three-phase supply, a lamp on its secondary. In on P1's wire, back on P2's; Check quiet with a 400 V primary.
 
-- [ ] **E123. A supply's voltage is picked from a list, or typed; a three-phase supply reads 230 V to neutral, not 231.** *Tweak. DR-48, CK (the *takes* finding). Raised 5 Dec 2026.*
+- [x] **E123. A supply's voltage is picked from a list, or typed; a three-phase supply reads 230 V to neutral, not 231.** *Built: PR 271.* *Tweak. DR-48, CK (the *takes* finding). Raised 5 Dec 2026.*
 
   **What's wanted.**
 

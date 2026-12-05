@@ -356,7 +356,7 @@ describe("v0.6 step 4: E29, supplies", () => {
     connect(p, pg, [k3.id, "A2"], [inc.id, "N"]);
     const warn = checkProject(p).filter((f) => /takes .*; it's fed from/.test(f.message));
     expect(warn.map((f) => f.ids)).toEqual([[k3.id]]);
-    expect(warn[0]!.message).toMatch(/takes 24 V AC; it's fed from .*, 231 V AC/);
+    expect(warn[0]!.message).toMatch(/takes 24 V AC; it's fed from .*, 230 V AC/);
     void conductorsOf;
   });
 

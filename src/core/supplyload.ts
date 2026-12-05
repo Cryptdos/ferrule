@@ -19,6 +19,7 @@
  * with no draw count as nothing, and are counted.
  */
 import type { Element, IoPoint, PlantItem, Project } from "./model";
+import { toNeutral } from "./model";
 import { ampsRating, type Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
@@ -277,7 +278,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
         const at = linesOf.get(load)!;
         const n = at.lines.length;
         if (!n || !va) continue;
-        const each = at.neutral ? va / n / (v / Math.sqrt(3)) : n === 2 ? va / v : n === 3 ? va / (Math.sqrt(3) * v) : 0;
+        const each = at.neutral ? va / n / toNeutral(v) : n === 2 ? va / v : n === 3 ? va / (Math.sqrt(3) * v) : 0;
         for (const i of at.lines) amps[i] = amps[i]! + each;
       }
       phases.set(s.el, amps);
@@ -306,7 +307,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
         ret = Number.NaN;
       } else if (S.phases.length === 3) {
         const n = at.lines.length;
-        const each = !n ? 0 : at.neutral ? va / n / (v / Math.sqrt(3)) : n === 2 ? va / v : n === 3 ? va / (Math.sqrt(3) * v) : 0;
+        const each = !n ? 0 : at.neutral ? va / n / toNeutral(v) : n === 2 ? va / v : n === 3 ? va / (Math.sqrt(3) * v) : 0;
         for (const i of at.lines) line[i] = each;
         ret = at.neutral && n === 1 ? each : 0;
       } else {
@@ -531,7 +532,7 @@ export function deviceOver(d: DeviceLoad): { live: boolean; max: boolean } {
 export function deviceFigureLines(d: DeviceLoad, unit: LoadUnit): string[] {
   const amps = (a: number) => (Number.isNaN(a) ? "-- A" : ampsText(a));
   const vaOf = (va: number, a: number) => (unit === "VA" ? vaText(va) : amps(a));
-  const rated = d.ratedA ? ` of ${unit === "VA" ? (d.volts ? vaText(d.ratedA * (d.three ? d.volts / Math.sqrt(3) : d.volts)) : "-- VA") : ampsRating(d.ratedA)}` : "";
+  const rated = d.ratedA ? ` of ${unit === "VA" ? (d.volts ? vaText(d.ratedA * (d.three ? toNeutral(d.volts) : d.volts)) : "-- VA") : ampsRating(d.ratedA)}` : "";
   if (!d.three) return [`Live ${vaOf(d.liveVa ?? 0, highestPole(d.poles.live))} · max ${vaOf(d.worstVa, highestPole(d.poles.worst))}${rated}`];
   const total = (va: number) => loadText(va, unit, d.volts, true);
   return [`Live ${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: live ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
@@ -669,7 +670,7 @@ export function loadText(va: number, unit: LoadUnit, volts?: number, threePhase 
 /** What a line of a three-phase supply carries (v0.8 E101): amps, or VA at the phase voltage. */
 export function phaseText(amps: number, unit: LoadUnit, volts?: number): string {
   if (unit === "A") return ampsText(amps);
-  return volts ? vaText((amps * volts) / Math.sqrt(3)) : "-- VA";
+  return volts ? vaText(amps * toNeutral(volts)) : "-- VA";
 }
 
 /** A supply's figures as the sheet prints them (v0.8 E103, E101): *Live 0.30 A · max 0.43 A of 4.17 A*, and on three phase the highest line. */

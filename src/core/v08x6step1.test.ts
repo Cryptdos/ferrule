@@ -109,7 +109,7 @@ describe("E122: a load across two lines is one loop", () => {
   test("its figures don't change: 5 VA on the supply, on L1 and L2 at the line voltage", () => {
     const x = supplyLoads(p, c, s).supplies.find((q) => q.id === parts.inc3!.id)!;
     expect(x.worstVa).toBeCloseTo(1520, 6);
-    const base = 5 / (400 / Math.sqrt(3)) + 1500 / (Math.sqrt(3) * 400);
+    const base = 5 / 230 + 1500 / (Math.sqrt(3) * 400);
     expect(x.phases!.worst[0]).toBeCloseTo(base + 5 / 400, 6);
     expect(x.phases!.worst[1]).toBeCloseTo(base + 5 / 400, 6);
     expect(x.phases!.worst[2]).toBeCloseTo(base, 6);

@@ -14,7 +14,7 @@
  * between +V and -V of a ±15 V one.
  */
 import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, SupplyType } from "./model";
-import { roleFeeds, systemOf, voltageBand } from "./model";
+import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
 import { givesOf, takesList } from "./devices";
@@ -61,7 +61,8 @@ export function voltageAcross(s: Pick<Supply, "voltage" | "system">, a: Conducto
   if (a === b) return 0;
   const feeds = [a, b].filter(roleFeeds).length;
   if (feeds === 2) return s.system === "dc-split" ? 2 * s.voltage : s.voltage;
-  if (feeds === 1 && (s.system === "3ph" || s.system === "3ph-n")) return s.voltage / Math.sqrt(3);
+  // Line to neutral on three phase: the nominal voltage, 230 from 400 (v0.8 E123).
+  if (feeds === 1 && (s.system === "3ph" || s.system === "3ph-n")) return toNeutral(s.voltage);
   return feeds === 1 ? s.voltage : 0;
 }
 
