@@ -374,13 +374,13 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(checkProject(p).some((f) => /shown on more than one sheet|untick it there/.test(f.message))).toBe(false);
   });
   test("corner layouts (E89): top and right, its break on the left; every side, no break and the words a block of their own", () => {
-    const zigzags = (el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "line" && x.pts.length > 4);
+    const zigzags = (el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => (x.t === "line" && x.pts.length === 4 && x.pts.slice(1).every((q, i) => q[0] !== x.pts[i]![0] && q[1] !== x.pts[i]![1])));
     const corner = parts.cornerMeter!;
     const lay = viewLayout(corner);
     expect(new Set(lay.terms.map((t) => t.side))).toEqual(new Set(["top", "right"]));
     const z = zigzags(corner);
     expect(z).toHaveLength(1);
-    expect(z[0]!.t === "line" && z[0]!.pts.every((q) => Math.abs(q[0] - lay.left) < 0.6)).toBe(true);
+    expect(z[0]!.t === "line" && z[0]!.pts.every((q) => Math.abs(q[0] - lay.left) <= 0.6 + 1e-9)).toBe(true);
     const every = parts.everySideMeter!;
     expect(new Set(viewLayout(every).terms.map((t) => t.side))).toEqual(new Set(["top", "right", "bottom", "left"]));
     expect(zigzags(every)).toHaveLength(0);

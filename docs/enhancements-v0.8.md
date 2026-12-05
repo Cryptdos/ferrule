@@ -1796,7 +1796,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's coils on sheets 1 and 8, CP-02's alarm sheets, every coil printed: the tag in the box, the label beside it, nothing touching. A tag dragged out of the box and back.
 
-- [ ] **E137. A break is the drafting break line: past both edges, with one Z notch; Power's on the left, Controls' on the right.** *Tweak. DR-65, DR-75, DR-101. Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch. Turns round E121's size and E120's side.*
+- [x] **E137. A break is the drafting break line: past both edges, with one Z notch; Power's on the left, Controls' on the right.** *Built: PR 280.* *Tweak. DR-65, DR-75, DR-101. Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch. Turns round E121's size and E120's side.*
 
   **What's wanted.** *Your remark:* E121's one zigzag isn't noticeable. *Your sketch:* the box's end is a near-upright line that runs past the top and bottom edges, with one sharp Z notch just below the middle; the words sit beside it, *POWER BY OTHERS* right-aligned against a break on the left, *CONTROLS ON …* left-aligned against a break on the right.
 
@@ -1807,7 +1807,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: the fan's Power view, its break on the right reading *CONTROLS ON 5-6*. Sheet 5: its Controls view, its break on the left reading *POWER ON 1-8*; the meters' *POWER BY OTHERS*. CP-02 sheet 12's two. Every module run's ends.
 
-- [ ] **E138. A changeover's switch arm has a small circle at its pivot.** *Tweak. DR (the contact). Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch.*
+- [x] **E138. A changeover's switch arm has a small circle at its pivot.** *Built: PR 280.* *Tweak. DR (the contact). Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch.*
 
   **What's wanted.** *Your remark:* with no terminal numbers or labels to read by (the Streamlined view), a changeover's arm doesn't read as a switch arm. *Your sketch:* a small open circle where the arm roots.
 

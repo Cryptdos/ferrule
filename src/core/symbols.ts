@@ -227,6 +227,11 @@ const rect = (x: number, y: number, w: number, h: number, fill = false): Prim =>
   fill,
 });
 const circle = (x: number, y: number, r: number, fill = false): Prim => ({ t: "circle", c: [x, y], r, fill });
+/**
+ * A changeover's pivot (v0.8 E138): a small open circle where its arm roots, about half a millimetre across, the lead
+ * running into it, so the arm reads as a switch arm with no numbers or label beside it. On changeovers only.
+ */
+const pivot = (x: number, y: number): Prim => ({ t: "circle", c: [x, y], r: 0.15, bg: true });
 const text = (x: number, y: number, s: string, size: number, anchor: Anchor, role: TextRole): Prim => ({
   t: "text",
   at: [x, y],
@@ -542,6 +547,7 @@ function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef
       term(0.45, TN_TOP, poleMarks(el, ["14", "11"])[0]),
       term(-2.45, TN_TOP, poleMarks(el, ["12", "11"])[0], "end"),
       term(0.45, TN_BOT, poleMarks(el, ["14", "11"])[1]),
+      pivot(0, FIX),
     );
     terminals = [
       { name: "12", at: [-2, -HALF], dir: "up" },
@@ -788,6 +794,7 @@ const SYMBOLS: SymbolDef[] = [
               term(0.45, TN_TOP, mk["14"]!),
               term(-2.45, TN_TOP, mk["12"]!, "end"),
               term(0.45, TN_BOT, mk["11"]!),
+              pivot(0, FIX),
               ...tagAndLabel(timed ? -4.2 : -2.6, el).map((p) => (p.t === "text" ? { ...p, at: [p.at[0], p.at[1] + CO_DROP] as Vec } : p)),
             ],
             terminals: [
@@ -984,6 +991,7 @@ const SYMBOLS: SymbolDef[] = [
             term(x - 2.45, TN_TOP, t.first, "end"),
             term(x + 0.45, TN_TOP, t.second),
             term(x - 0.55, TN_BOT, t.com),
+            pivot(x - 1, FIX),
           );
           terminals.push(
             { name: t.first, at: [x - 2, -HALF], dir: "up" },
@@ -1000,6 +1008,7 @@ const SYMBOLS: SymbolDef[] = [
             term(x + 0.45, TN_TOP, `${k}4`),
             term(x - 2.45, TN_TOP, `${k}2`, "end"),
             term(x + 0.45, TN_BOT, `${k}1`),
+            pivot(x, FIX),
           );
           terminals.push(
             { name: `${k}2`, at: [x - 2, -HALF], dir: "up" },
@@ -4025,21 +4034,29 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // The box, a break on an end where more of it isn't shown here (v0.4.x): on the right,
   // terminals shown on another view; on the left, its power, by others. A module's break
   // is at whichever end leaves channels out.
-  // A break (v0.8 E121) is the break line drafting packages draw: the edge straight, with one small zigzag at its
-  // middle, the same size on every break whatever the edge's length (BREAK across, BREAK along). One piece of code
-  // draws every break: a module's at the ends of its run, a plant's for *power by others* and for its sections.
-  const BREAK = 1;
-  const zig = (x: number): Vec[] => {
-    const mid = (top + bottom) / 2;
-    const d = BREAK / 2;
-    return [[x, top], [x, mid - d], [x - d, mid - d / 3], [x + d, mid + d / 3], [x, mid + d], [x, bottom]];
-  };
-  // The breaks are at the two ends of the row of the view's own terminals: its left and right
-  // ends on a top or bottom view, its top and bottom on a left or right one.
-  const zag = (y: number): Vec[] => {
-    const mid = (left + right) / 2;
-    const d = BREAK / 2;
-    return [[left, y], [mid - d, y], [mid - d / 3, y - d], [mid + d / 3, y + d], [mid + d, y], [right, y]];
+  // A break (v0.8 E137, turning round E121's) is the drafting break line: from a little past one end of the edge to a
+  // little past the other, leaning slightly, with one Z notch part way: out to a point just below the middle, back in
+  // past the line above it, and on. The same size on every break whatever the edge's length; on the right (or the
+  // bottom) it's the left (or top) one mirrored. One piece of code draws every break: a module's at the ends of its
+  // run, a plant's for *power by others* and for its sections.
+  // Points along the edge (`a`, from its start to its end) and out from the box (`n`), in grid units.
+  const BREAK: [number, number][] = [
+    [-0.5, -0.1],
+    [0.4, 0.6],
+    [-0.3, -0.6],
+    [0.5, 0.1],
+  ];
+  const breakLine = (side: ViewSide): Vec[] => {
+    const across = side === "left" || side === "right";
+    const [a0, a1] = across ? [top, bottom] : [left, right];
+    const mid = (a0 + a1) / 2;
+    const edge = { left, right, top, bottom }[side];
+    const out = side === "left" || side === "top" ? -1 : 1;
+    return BREAK.map(([a, n], i) => {
+      const along = i === 0 ? a0 + a : i === BREAK.length - 1 ? a1 + a : mid + a;
+      const off = edge + out * n;
+      return across ? [off, along] : [along, off];
+    });
   };
   // A break goes only on an edge with no terminals (v0.8 E89). Plant's only break is *power by others*
   // (v0.8 E88): on a free edge, of two or more the one where the row of the view's own terminals starts.
@@ -4053,15 +4070,18 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   const used = new Set(lay.terms.map((tm) => tm.side));
   const free = (sd: ViewSide) => !used.has(sd);
   const [rowStart, rowEnd]: [ViewSide, ViewSide] = rowAcross ? ["left", "right"] : ["top", "bottom"];
-  const pboEdge = pbo || away ? ([rowStart, rowEnd, OPPOSITE_SIDE[lay.view], lay.view] as ViewSide[]).find(free) ?? null : null;
+  // Power's break on the left, Controls' on the right (v0.8 E137): *POWER BY OTHERS* and *POWER ON 1-8* on the
+  // left, *CONTROLS ON 5-6* on the right; where that edge has terminals, the other free edge.
+  const onRight = section?.other === "controls";
+  const pboEdge = pbo || away ? ((onRight ? ["right", "left", "bottom", "top"] : ["left", "right", "bottom", "top"]) as ViewSide[]).find(free) ?? null : null;
   const broken = new Set<ViewSide>();
   if (pboEdge) broken.add(pboEdge);
   if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
   if (module && lay.cutRight && free(rowEnd)) broken.add(rowEnd);
-  prims.push(broken.has("top") ? line(...zag(top)) : line([left, top], [right, top]));
-  prims.push(broken.has("bottom") ? line(...zag(bottom)) : line([left, bottom], [right, bottom]));
-  prims.push(broken.has("left") ? line(...zig(left)) : line([left, top], [left, bottom]));
-  prims.push(broken.has("right") ? line(...zig(right)) : line([right, top], [right, bottom]));
+  prims.push(broken.has("top") ? line(...breakLine("top")) : line([left, top], [right, top]));
+  prims.push(broken.has("bottom") ? line(...breakLine("bottom")) : line([left, bottom], [right, bottom]));
+  prims.push(broken.has("left") ? line(...breakLine("left")) : line([left, top], [left, bottom]));
+  prims.push(broken.has("right") ? line(...breakLine("right")) : line([right, top], [right, bottom]));
   let pboBelow = 0;
   // The words beside a break, *power by others*'s or a section's (E120), placed the one way.
   const words = pbo ? ["POWER BY", "OTHERS"] : away;
@@ -4071,8 +4091,9 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     // E120's words follow the other view: double-clicked, they go to it (`breakWords`).
     // *POWER BY OTHERS* stays when streamlined (v0.8 E127), and E120's words with it.
     const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : ({ ...pr, stays: true } as Prim));
-    if (pboEdge === "left") prims.push(mark(text(left - 0.9, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(left - 0.9, mid + 1.2, w2, DETAIL, "end", "note")));
-    else if (pboEdge === "right") prims.push(mark(text(right + 0.9, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(right + 0.9, mid + 1.2, w2, DETAIL, "start", "note")));
+    // Right-aligned to a break on the left, left-aligned to one on the right, clear of its notch (v0.8 E137).
+    if (pboEdge === "left") prims.push(mark(text(left - 1.2, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(left - 1.2, mid + 1.2, w2, DETAIL, "end", "note")));
+    else if (pboEdge === "right") prims.push(mark(text(right + 1.2, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(right + 1.2, mid + 1.2, w2, DETAIL, "start", "note")));
     else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, top - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
     else if (pboEdge === "bottom") {
       prims.push(mark(text((left + right) / 2, bottom + 0.9 + DETAIL * CAP_HEIGHT, `${w1} ${w2}`, DETAIL, "middle", "note")));
