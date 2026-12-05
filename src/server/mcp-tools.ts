@@ -19,7 +19,7 @@ import { listSymbols, localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
 import { saveSectionTemplate, saveSheetTemplate, stampTemplate, type PlantMapping } from "../core/templates";
 import { contactTable, isMaster, masterOf, partnerOf } from "../core/xref";
-import { deviceFigureLines, deviceOver, highestPole, loadText, overRating, overText, supplyFigureLines, supplyLoads, usesLoads } from "../core/supplyload";
+import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawText, overRating, overText, supplyFigureLines, supplyLoads, usesLoads } from "../core/supplyload";
 import { advance, compile, describeAction, initialState, judge, press, toggle, type Action, type Circuit, type SimState } from "../core/sim";
 import { describeExpectation, findThing, parseQuickEntry, pointRef, things } from "../core/points";
 import { setNumberingLock } from "../core/locks";
@@ -1083,7 +1083,7 @@ export const TOOLS: Tool[] = [
   {
     name: "simulate",
     description:
-      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken; where the project's devices say draws or ratings, each supply's and each protective or switching device's load, live and max in amps (*Live 0.30 A · max 0.43 A of 2 A*), and a warning for each over its rating (v0.8 E103, E107). Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
+      "Run the relay logic as drawn (DESIGN.md §9, controller.md §6). Start with everything off (isolators and breakers on), apply actions in order — {toggle: id} for switches, selectors, isolators, fuses and plant outputs that are clicked (id plant:<plant id>:<point>, listed in inputs), {press: id} for push buttons, {wait: seconds} for timers — and report after each step which coils are energised, which lamps lit, which plant points on, and expectations that are broken; where the project's devices say draws or ratings, each supply's and each protective or switching device's load, live and max in amps (*Live 0.30 A · max 0.43 A of 2 A*), each load's own draw once (*0.21 A*, or *no draw set*, counting as 0, v0.8 E118), why a figure is *-- A* where no voltage is known, and a warning for each over its rating (v0.8 E103, E107) and one counting the loads with no draw. Supply is the Incoming supply part, transformers and plant supply out points; with none drawn, blocks and rails on a feeding conductor (Line, L1 to L3, +V, -V) supply and those on a return (Neutral, 0V, M) return.",
     inputSchema: obj(
       {
         project,
@@ -1108,11 +1108,17 @@ export const TOOLS: Tool[] = [
             const a = (v: number) => (Number.isNaN(v) ? "-- A" : `${Math.round(v * 100) / 100} A`);
             return overText(d.name, deviceOver(d), a(highestPole(d.poles.live)), a(highestPole(d.poles.worst)), `${d.ratedA ?? 0} A`);
           }),
+          // Loads with no draw count as 0 (v0.8 E118): one line counting them.
+          ...(r.loads.some((l) => !l.drawn) ? [noDrawText(r.loads.filter((l) => !l.drawn).length)] : []),
         ].filter((x): x is string => !!x);
+        // Why a figure is *-- A* (v0.8 E118), beside it.
+        const why = (lines: string[], w?: string) => (w && lines.some((l) => l.includes("-- A")) ? { why: w } : {});
         return {
           loads: {
-            supplies: r.supplies.map((x) => ({ name: x.name, figures: supplyFigureLines(x, "A") })),
-            devices: r.devices.map((d) => ({ name: d.name, figures: deviceFigureLines(d, "A"), ...(d.fusedTerminal ? { fusedTerminal: true } : {}) })),
+            supplies: r.supplies.map((x) => ({ name: x.name, figures: supplyFigureLines(x, "A"), ...why(supplyFigureLines(x, "A"), x.why) })),
+            devices: r.devices.map((d) => ({ name: d.name, figures: deviceFigureLines(d, "A"), ...(d.fusedTerminal ? { fusedTerminal: true } : {}), ...why(deviceFigureLines(d, "A"), d.why) })),
+            // Each load's own figure: its draw once, or *no draw set* (v0.8 E118).
+            loads: r.loads.map((l) => ({ name: l.name, figure: loadFigureLines(l, "A")[0]!, ...why(loadFigureLines(l, "A"), l.why) })),
             ...(warnings.length ? { warnings } : {}),
           },
         };
