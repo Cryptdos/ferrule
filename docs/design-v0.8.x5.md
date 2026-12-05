@@ -1,0 +1,116 @@
+# Ferrule v0.8.x5: the plan for the fifth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Four fix builds followed: 0.8.20, 0.8.33, 0.8.48 and, on 4 December, the fourth (`design-v0.8.x4.md`, PRs 244 to 253, build 0.8.58). **This plan is the fifth:** E96 to E115 but E110, logged and ruled on 5 December 2026 from testing 0.8.58.
+
+**The lock is lifted** (ruled 5 Dec 2026): v0.8.x is to be rock solid and well featured before v0.9 and Verify. So this build carries features as well as fixes: loads and ratings in Simulate (E100 to E107, E111), a motor that simulates (E106), Simulate's panel redesigned (E113), devices managed in one window and synced with the library by hand (E114), a plant's power as a section (E112), and an isolator's body and handle kept together on a GA (E115). **It's all in one build** (ruled 5 Dec 2026).
+
+**Files aren't kept from build to build before release.** Several steps move the file format on: a 0.8.58 project doesn't open in this build, and the examples and KS-01 are rebuilt.
+
+**How it runs is for the kickoff to say.** This plan is written to run straight through with no stop inside it. Anything that would stop the build is parked and carried past (§2).
+
+What each entry wants is in the list, not here. Two entries have a design note each, which says more: `docs/design-simulate-panel.md` (E113) and `docs/design-device-management.md` (E114).
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/enhancements-v0.8.md`: the list, 115 entries. **The copy in the user's folder is newer than the repo's:** step 0 brings it in. Read E96 to E115 and the head's two paragraphs of 5 December (*The lock is lifted*; *The fifth fix build*).
+3. `docs/functional-specification.md`: what build 0.8.58 does.
+4. The two design notes, brought in at step 0 from the folder's `simulate-panel.md` and `device-management.md`.
+5. `design-v0.8.x4.md` §6: what the fourth build decided.
+6. In `C:\Temp\eCAD\v0.8.0 Notes\`, staged to look at and never brought into the repo: `qa-v0.8.58.md` (the user's run so far), `x5-readiness.md` (the check that came before this plan), and `ferrule-windows-v0.8.58\projects\KS-01.ferrule` (the user's own test copy of KS-01, with a lamp device, three lamps on a three-phase supply and a motor: what step 3 rebuilds in KS-01's script).
+
+**Each entry names where its code is, as read at 0.8.58.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan. Where an entry and its design note disagree, the entry wins.
+- **Build each entry as ruled,** not as it could be improved. A better idea goes in §6 for the user.
+- **This build is E96 to E109 and E111 to E115, and nothing else.** E110 is replaced by E114 and isn't built. Round two isn't built, in whole or in part: E2, E4, E7, E12, E18, E19 beyond its feed, E20, E21, E23. Nor is E6 (moved to v0.9), E3, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`.
+- **A new entry logged while this runs** (E116 on), marked for this build, is built in the step it belongs to, or in a last step before the build if that step has merged; noted in §6.
+- **Loads and ratings are Simulate's** (ruled 5 Dec 2026). They're worked out only in Simulate, off the drawing's thread, and kept until the drawing or the simulation changes. Nothing in Draft, Layout or Check calls them: Check's CK-18 is withdrawn (E107). **Check gets no finding the list doesn't ask for:** E104's line is the only new one.
+- ***Max* is everything a thing can reach, all on at once** (ruled 5 Dec 2026): every switch closed, no diversity, no inrush. The specification says so, and its *Not in this version* says what isn't checked: cable sizes, discrimination, fault levels, volt drop.
+- **Red is a fault; amber is a warning** (ruled 5 Dec 2026). A load over a rating is never red.
+- **One place for each thing.** A rating is its device's where the device has one, the part's typed text where it hasn't (E107). A part's terminals are joined where its `bridged` says, read by `flow.ts` as by `conductors.ts` (E99). A power input's load and its current are one piece of code for plant, motors and sockets (E106, E111).
+- **Later entries win over earlier ones,** and the earlier statements are rewritten: E97 for DR-36 and SM-7; E98 for v0.6 E27's *said in Properties only*; E107 for CK-18 and SM-22's red; E112 for E88's plant on one view; E113 for SM-10 to SM-12; E114 for DE-87's *Devices not used yet* and DE-90's *From the library…*.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is left open and unmerged, the reason written in §6, and the build carries on with what doesn't depend on it. Nothing costly to reverse is done unasked. One push notification, at the end.
+- **The specification moves with the code,** in the same PR, keeping IDs.
+- **KS-01 gains each entry's case** in the PR that builds it; its pinned findings and `docs/benchmark-ks01.md` move with the PR that moves them.
+- **No professional references,** and no links to chats, sessions or the mock-up canvas in the repo.
+
+## 2a. The cross-check, done before this plan
+
+The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readiness.md` has the detail):
+
+- **Every entry's fault or gap was found in the code where the entry says.** E96: `NO_MID`, `NC_MID` and `lastMid` never read `op`. E97: `linkedTarget`'s last step. E99: `vertex` in `flow.ts`. E100: `feedOf` and the `f !== s.el` test. E104: in the user's test file, L3's junction at (95, 12) sits on L1's run. E106: no device row, no load.
+- **Tested for E106:** a three-wire, three-phase plant power input already draws current in on all three lines and nothing back. The motor shares that code; nothing new is needed for *in on each phase*.
+- **E102 needs one new system and nothing else.** AC or DC is the system's own flag (`SUPPLY_SYSTEMS`), and every check reads it there.
+- **Only a fuse has a *Rating* box today** (an overload relay has *Setting*; a transformer and a motor have their own). E107 gives one to every function of the isolator part. It starts empty, so no print moves until one is typed or a device gives a rated current.
+- **A terminal's device is its strip's,** so a fused terminal has no rated current: it shows its load and is never checked (ruled).
+- **The loads build on each other, in this order:** E100 (a transformer's load reaches its supply), E103 (how a figure is written, the unit switch), E101 (three phase), E106 and E111 (new loads), then E107 (a figure at each device), then E113's Power tab, which lists them as a tree. `supplyLoads` grows a total for each device and a record of what feeds what; the tree reads that, and isn't worked out twice.
+- **Speed.** A max for every device is a pass over the circuit each. It runs only in Simulate, off the drawing's thread, as Check was moved in E84. Step 4 measures CP-02: time to enter Simulate and time for a click to settle, before and after, written in §6.
+- **The file format moves on** in steps 2 (E102, a new system), 5 (E114, serials), 6 (E113, pins) and 7 (E112, *Power* in place of `powerByOthers`; a view's *Shows*), and in 4 if the rule in `CLAUDE.md` says E107's new fields do. Each rebuilds the examples.
+- **E114 and E107 both add to a device.** E107's *Rated current* and *Prints* come first (step 4); E114's serial and table read every field a device has by then, so its rundown lists them without a list of its own to keep up.
+- **E113 reads E98, E103, E106, E107 and E111,** so it's built after them all. Its *Figures* switch and *Amps / VA* (E103) sit together in the clock bar: step 2 puts *Amps / VA* in the panel as it is, and step 6 moves it into the new clock bar.
+- **E112 widens E88 by sections,** never by terminals: a view shows whole sections, and E88's drawn-once rule, its Ctrl+D message and E86's Check line are reworded for sections as E94's were for a module's runs. A plant's load (SM-20) is counted through its ticked power points.
+- **E115 changes nothing on a GA already placed.** A body and handle found out of line when a file is opened or built are treated as freed (as if *Free its handle* were ticked), so no example's GA moves.
+- **What else reads what these change:** Claude's tools (`simulate`, `schedules`, the device tools) and `docs/mcp.md` move with E103, E107 and E114; the specification's keyboard and mouse table with E97; its *Not in this version* with E106 (motors) and the *max* line above; `docs/benchmark-ks01.md` with every KS-01 case.
+
+## 3. The order of work
+
+| Step | What | PRs | What may move on a print |
+|---|---|---|---|
+| 0 | Set up: the list, this plan, the two design notes, `CLAUDE.md` | 1 | nothing |
+| 1 | Small fixes: E96, E97, E99, E105; then E98, E104 | 2 | nothing (E96 moves only a part drawn operated); KS-01's new cases |
+| 2 | Supplies: E102; then E100, E103, E101 | 2 | KS-01's Controls rails, now AC control |
+| 3 | New loads: E106, E111, and KS-01's devices | 1 | KS-01's new motor case |
+| 4 | The load at each device: E107 | 1 | KS-01's ratings printed from devices |
+| 5 | Devices: E108, E109; then E114 | 2 | nothing |
+| 6 | Simulate's panel: E113 | 1 or 2 | nothing |
+| 7 | A plant's power: E112 | 1 | KS-01's supply fan, its power on sheet 1 and its controls on sheet 5 |
+| 8 | An isolator's body and handle: E115 | 1 | nothing on a GA already placed; a new case |
+| 9 | The build | 0 | |
+
+`main` stands at `0.8.58`: step 0 is `0.8.59`.
+
+## 4. Each step
+
+**Step 0.** Bring the folder's `enhancements.md` into `docs/enhancements-v0.8.md`; this plan into `docs/design-v0.8.x5.md`; `simulate-panel.md` into `docs/design-simulate-panel.md` and `device-management.md` into `docs/design-device-management.md`, each without its line linking to the mock-up canvas. Rewrite `CLAUDE.md`: the lock lifted (5 Dec 2026) and what it now says of new features; this plan in place of the fourth's as the one being built; the list at 115 entries; the folder table and *Only these come into the repo* with the two design notes added and `x5-readiness.md`, `kickoff-v0.8.x5.md` and the user's `.ferrule` test files named as never coming in; the print pictures and steps of this build in *How a step runs*; *Settled, and not to creep back* gaining: loads and ratings are Simulate's alone; red for faults, amber for warnings; a device is edited where it lives and synced only by hand; a plant view shows whole sections.
+
+**Step 1.** Two PRs. The first is drawing and clicks: E96, E97, E99, E105. The second is E98 and E104, each with its KS-01 case (the temperature sensor is E98's already; E104 needs a junction on a foreign wire, which Check then pins).
+
+**Step 2.** E102 first (the format moves). KS-01's Controls supply becomes AC control, as it's fed from a transformer. Then E100, E103 and E101 in one PR, in that order. *Amps / VA* goes in the panel as it stands; step 6 moves it.
+
+**Step 3.** E106 and E111. KS-01's build script gains devices, as the user's test copy has them: a lamp, a relay, a transformer with its rating, a socket; and on sheet 1, three lamps one a phase and a motor behind a contactor on the three-phase supply. Generic names and parts only.
+
+**Step 4.** E107. KS-01's breakers and isolator gain devices with rated currents, one of them over. CK-18 is withdrawn. Measure CP-02 as §2a says.
+
+**Step 5.** E108 and E109 in one PR. Then E114 (the format moves): the window and its two tabs, serials, the rundown, *Create new*. E110 is not built.
+
+**Step 6.** E113, in one PR or two (the tabs, filters and tree; then pins, *Figures* and the loads' own figures). The format moves for pins.
+
+**Step 7.** E112 (the format moves). KS-01's supply fan becomes *From the panel*, its power input ticked: its Power on sheet 1, its Controls on sheet 5.
+
+**Step 8.** E115. Its case needs a door and a backplate behind it: on whichever example has both, or a small one added to KS-01 if none does.
+
+**Step 9.** The build, as the kickoff says.
+
+## 5. Built as ruled, to be judged in testing
+
+- **E107's wording:** *is over its rating* when live is over, *can go over its rating* when only its max is.
+- **Amps from the supply's voltage** where a device doesn't say (E103): proposed with the entry and not objected to.
+- **CK-18 withdrawn** (E107): Check no longer warns of a supply's load over its rating; Simulate does, in amber.
+- **A load fed two ways** counts in full through each device that can feed it, for the max.
+- **A load's own draw under it** in Simulate, shown by *Figures* (E113).
+- **E115's *Free its handle* and *Line up again*,** and a pair already out of line read as freed.
+- **KS-01's Controls as AC control** (E102).
+- **The rundown field by field, the *Same / Differs* column worked out only while the window is open** (E114): as mocked up.
+
+## 6. Changed during build
+
+*(Written as it's built: each step and PR, what was decided, what the user should read.)*
+
+**Step 0 (PR 254).** The list, this plan and the two design notes brought in; `docs/design-simulate-panel.md` without its sentence naming the mock-up canvas, and both notes' last lines pointing at the repo's names. `CLAUDE.md` rewritten: the lock lifted, this plan the one being built, the list at 115, the folder table and what never comes in, this build's prints, speed and interface checks, and four more things settled.
+
+## 7. After this build
+
+The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.
