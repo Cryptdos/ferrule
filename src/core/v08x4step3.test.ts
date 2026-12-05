@@ -15,8 +15,9 @@ function breaks(el: Element, p: ReturnType<typeof newProject>): string[] {
     if (x.t !== "line" || x.pts.length <= 4) continue;
     const xs = x.pts.map((q) => q[0]);
     const ys = x.pts.map((q) => q[1]);
-    if (Math.max(...ys) - Math.min(...ys) < 1) out.push(Math.abs(ys[0]! - lay.top) < 0.6 ? "top" : "bottom");
-    else if (Math.max(...xs) - Math.min(...xs) < 1) out.push(Math.abs(xs[0]! - lay.left) < 0.6 ? "left" : "right");
+    // One zigzag a unit across on a straight edge (v0.8 E121).
+    if (Math.max(...ys) - Math.min(...ys) <= 1 + 1e-9) out.push(Math.abs(ys[0]! - lay.top) < 0.6 ? "top" : "bottom");
+    else if (Math.max(...xs) - Math.min(...xs) <= 1 + 1e-9) out.push(Math.abs(xs[0]! - lay.left) < 0.6 ? "left" : "right");
   }
   return out.sort();
 }
