@@ -124,6 +124,12 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *AC control* is one more row of `SUPPLY_SYSTEMS` (roles +V and 0V, `ac: true`); the Incoming supply's hidden system list and Claude's `add_supply` take it. `FORMAT_VERSION` 37. KS-01's Controls supply is AC control; its prints don't move (the rails are named and drawn as before), and as its loads have no devices yet, Check's findings don't move either.
 - Step 1 should have added its rows to `docs/DESIGN.md`'s decisions table; this PR adds them with its own.
 
+**Step 2b (PR 258): E100, E103, E101.**
+- *E100:* a transformer's secondary total now passes to its primary (the test that skipped a supply feeding itself is gone; the recursion was already guarded), divided by its device's efficiency, 100% when unset.
+- *E103:* *Amps / VA* is two buttons at the head of the panel's Supplies section, the editor's (`simUnit`), not the file's; step 6 moves it into the clock bar. Amps at a supply's device's voltage, or else the voltage of the supply its phase conductor is on. **Built now, ahead of E107's step:** a figure over its rating is amber, on the sheet and in the panel, by the kickoff's rule that a load over a rating is never red. CK-18 still runs until step 4 withdraws it; its wording says *max*.
+- *E101:* **A judgement call, on the sheet's wording:** a three-phase supply prints two lines at 1.8 mm, its total (*Live … · max …*, in amps its line current VA ÷ (√3 × V)) and under it *A phase: live … · max …*, the highest line's; the panel lists L1, L2 and L3 under the supply. In VA a line's figure is its current × the phase voltage.
+- KS-01's devices come in step 3, so its figures are looked at there.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

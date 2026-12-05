@@ -1196,8 +1196,8 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const r2 = fig(p);
     expect(r2.by(/SUPPLY/).worstVa).toBeCloseTo(r2.by(/24V out/).worstVa / 0.9, 6);
     // Amps at the supply's own voltage.
-    expect(loadText(48, { v: 24, ac: false })).toBe("2.00 A");
-    expect(loadText(12)).toBe("12 VA");
+    expect(loadText(48, "A", 24)).toBe("2.00 A");
+    expect(loadText(12, "VA")).toBe("12 VA");
   });
 
   test("live follows the simulation; a part draws what its device does", () => {
@@ -1227,7 +1227,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const psu = deviceOf(p, p.plant.find((x) => (x.points ?? []).some((q) => q.name === "24V out"))!.device);
     psu.ratingVa = 10;
     expect(fig(p).by(/24V out/).ratingVa).toBe(10);
-    expect(msgs().some((m) => /24V out \(PSU-01\): worst case .* is over its rating/.test(m))).toBe(true);
+    expect(msgs().some((m) => /24V out \(PSU-01\): max .* is over its rating/.test(m))).toBe(true);
     psu.ratingVa = 1000;
     expect(msgs().some((m) => /over its rating/.test(m))).toBe(false);
     // A device's rating and efficiency are saved and read back.

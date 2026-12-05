@@ -127,7 +127,7 @@ describe("v0.6 step 7: E30, Simulate's figures don't change", () => {
     t.device = dev.id;
     const s = supplyLoads(p, compile(p)).supplies.find((x) => x.id === t.id);
     expect(s?.gives).toEqual({ v: 24 });
-    expect(loadText(48, s?.gives)).toBe("2.00 A");
+    expect(loadText(48, "A", s?.volts)).toBe("2.00 A");
   });
 });
 

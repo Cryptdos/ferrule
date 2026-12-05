@@ -330,12 +330,12 @@ function checkAll(project: Project): Finding[] {
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
     out.push(...distributionChecks(project, circuit), ...supplyChecks(project, circuit), ...switchedLineChecks(project, circuit));
-    // Supply load (v0.4.x M12): a supply its worst case is over.
+    // Supply load (v0.4.x M12): a supply its max is over.
     if (usesLoads(project)) {
       const sl = supplyLoads(project, circuit);
       for (const x of sl.supplies)
         if (x.ratingVa && x.worstVa > x.ratingVa)
-          out.push({ level: "warning", message: `${x.name}: worst case ${loadText(x.worstVa, x.gives)} is over its rating, ${loadText(x.ratingVa, x.gives)} (see Simulate)`, ids: /^plant:|^rails$/.test(x.id) ? [] : [x.id] });
+          out.push({ level: "warning", message: `${x.name}: max ${loadText(x.worstVa, x.volts ? "A" : "VA", x.volts)} is over its rating, ${loadText(x.ratingVa, x.volts ? "A" : "VA", x.volts)} (see Simulate)`, ids: /^plant:|^rails$/.test(x.id) ? [] : [x.id] });
     }
   }
 

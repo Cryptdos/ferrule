@@ -14,6 +14,7 @@
     offsetRect,
     snapVec,
     clampToArea,
+    textUnits,
   } from "../../core/geometry";
   import {
     addElement,
@@ -75,7 +76,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { loadText, supplyLoads, usesLoads } from "../../core/supplyload";
+  import { overRating, supplyFigureLines, supplyLoads, usesLoads } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -105,6 +106,8 @@
   } = $props();
   /** The tile being worked on: what's picked, the overview and jumps belong to it. */
   const isActive = $derived(!tile || editor.activeTile === tile);
+  /** Simulate's load figures on the sheet are 1.8 mm (v0.8 E103). */
+  const DETAIL_UNITS = textUnits("detail");
 
   let svg: SVGSVGElement | undefined = $state();
   let box = $state({ w: 1200, h: 800 });
@@ -2006,14 +2009,16 @@
         <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
       {/each}
       {#if sim && supplyFigures}
-        <!-- Each supply's load beside it (v0.4.x M12): live / worst case, red over its rating. -->
+        <!-- Each supply's load beside it (v0.4.x M12), saying what its figures are (v0.8 E103): live and max, at
+             1.8 mm, in the unit picked, amber over its rating; three phase, the highest line under it (E101). -->
         {#each page.elements as el (el.id)}
           {@const f = supplyFigures.get(el.id)}
           {#if f && (el.symbol === "supply" || el.symbol === "transformer")}
             {@const g = localGeometry(el, elementTexts(el, editor.project))}
-            <text class="supplyload" class:over={!!f.ratingVa && ((f.liveVa ?? 0) > f.ratingVa || f.worstVa > f.ratingVa)} x={el.pos[0] + g.bbox.x + g.bbox.w + 1} y={el.pos[1] + g.bbox.y + 1.5}
-              >{loadText(f.liveVa ?? 0, f.gives)} / {loadText(f.worstVa, f.gives)}{f.ratingVa ? ` (of ${loadText(f.ratingVa, f.gives)})` : ""}</text
-            >
+            {@const o = overRating(f)}
+            {#each supplyFigureLines(f, editor.simUnit) as line, i (i)}
+              <text class="supplyload" class:over={o.live || o.max} style="font-size: {DETAIL_UNITS}px" x={el.pos[0] + g.bbox.x + g.bbox.w + 1} y={el.pos[1] + g.bbox.y + 1.5 + i * DETAIL_UNITS * 1.3}>{line}</text>
+            {/each}
           {/if}
         {/each}
       {/if}
@@ -2415,8 +2420,9 @@
     stroke: #fff;
     stroke-width: 0.5px;
   }
+  /* Over its rating: a warning, amber; red is kept for faults (v0.8 E107's rule). */
   .supplyload.over {
-    fill: #c00;
+    fill: #b36b00;
     font-weight: 600;
   }
 </style>
