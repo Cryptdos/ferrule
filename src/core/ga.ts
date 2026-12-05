@@ -461,6 +461,8 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "panelSwitch", label: "Panel switch worked by a quantity" },
   { key: "module", label: "Controller module" },
   { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
+  // A motor drawn as a part (v0.8 E106): a load with a device, never on a GA.
+  { key: "motor", label: "Motor" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -492,6 +494,8 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
 
 /** Which entry of SUITS a schematic part is, or "" if it isn't a panel device. */
 export function suitsKey(project: Project, el: Element): string {
+  // A motor takes a device for its draw (v0.8 E106), wherever it's drawn; it isn't placed on a GA.
+  if (el.symbol === "motor") return "motor";
   const k = sizeKey(project, el)?.key ?? "";
   if (k === "door") return el.symbol;
   if (k === "terminal") {

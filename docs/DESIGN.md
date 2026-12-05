@@ -504,6 +504,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x5, step 1b (2026-12-05) | E98: `deadPins` (`points.ts`) beside `roleProblems`, one for plant and modules; Simulate's terminal boxes carry a red X and a hover. E104: Check's `strayJunctions`, per sheet, a junction part's point on the run of a wire of another conductor (CK-79) |
 | v0.8.x5, step 2a (2026-12-05) | E102: a system *AC control* in `SUPPLY_SYSTEMS`, roles +V and 0V and `ac: true`; nothing else reads AC or DC but the system's flag. `FORMAT_VERSION` 37 |
 | v0.8.x5, step 2b (2026-12-05) | E100: `supplyLoads` passes a transformer's secondary to its primary under one id. E103: `loadText(va, unit, volts, threePhase)`, `vaText`, `ampsText`, `supplyFigureLines`; amps at the device's voltage or the supply's of its phase conductor (`supplyOf`); the unit is the editor's `simUnit`. E101: each load's lines on its supply (`linesOf`), and a three-phase supply's current per line, worked with the load's draw including what it feeds |
+| v0.8.x5, step 3 (2026-12-05) | E106, E111: `powerLoad` in `compile`, one for a plant's Power input, a motor and a socket outlet; kinds `motor` and `socket` energised as plant is. A motor suits a device kind *Motor* (`suitsKey`), a Devices-view row in *Motors*, never a GA candidate (`sizeKey` stays null). `TAKERS` gains both for the voltage check |
 
 ## 16. Open questions
 

@@ -18,7 +18,7 @@
  * clicked or follow up to two conditions; inputs sense their pins, and
  * expectations say whether they see what they should.
  *
- * No motors, analogue or power flow.
+ * No analogue values or power flow: a motor and a socket outlet are loads (v0.8 E106, E111).
  */
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
@@ -32,7 +32,7 @@ import { displayTag } from "./tags";
 // ---------------------------------------------------------------------------
 // Compiled circuit
 
-type Kind = "coil" | "timer" | "lamp" | "transformer" | "plant" | "dry";
+type Kind = "coil" | "timer" | "lamp" | "transformer" | "plant" | "motor" | "socket" | "dry";
 
 export interface Link {
   a: string;
@@ -193,6 +193,17 @@ export function compile(project: Project): Circuit {
   const wireNode = new Map<string, string>();
   for (const pg of project.pages) for (const x of pg.segments) wireNode.set(x.id, node.get(`${x.from[0]}:${x.from[1]}`) ?? x.conductor);
   const n = (el: Element, t: string) => node.get(`${el.id}:${t}`) ?? `${el.id}:${t}`;
+  /**
+   * A power input's load (v0.8 E81, E106, E111): its first Line against its return, each
+   * further Line drawn against the same return; with no return, its first two Lines are the
+   * load and the rest drawn against the second, so current is drawn in on each line and
+   * nothing back. One piece of code for a plant's Power input, a motor and a socket outlet.
+   */
+  const powerLoad = (el: string, kind: Kind, lines: string[], back: string | undefined): Load | undefined => {
+    if (back && lines.length) return { el, kind, a: lines[0]!, b: back, ...(lines.length > 1 ? { more: lines.slice(1) } : {}) };
+    if (!back && lines.length >= 2) return { el, kind, a: lines[0]!, b: lines[1]!, ...(lines.length > 2 ? { more: lines.slice(2) } : {}) };
+    return undefined;
+  };
 
   const links: Link[] = [];
   const loads: Load[] = [];
@@ -255,6 +266,21 @@ export function compile(project: Project): Circuit {
           const sys = supplySystem(el);
           supplies.push({ el: el.id, phases: sys.phases.map((t) => n(el, t)), ret: sys.ret ? [n(el, sys.ret)] : [] });
           names.set(el.id, el.label || "Supply");
+          break;
+        }
+        case "motor": {
+          // A motor is a load (v0.8 E106): three phase, U, V and W each a line, no return; single
+          // phase, L against N. On when there's a voltage across it, as a plant's Power input.
+          const l = String(el.params.phases ?? "3") === "1" ? powerLoad(el.id, "motor", [n(el, "L")], n(el, "N")) : powerLoad(el.id, "motor", ["U", "V", "W"].map((t) => n(el, t)), undefined);
+          if (l) loads.push(l);
+          names.set(el.id, displayTag(el, project) || el.label || "Motor");
+          break;
+        }
+        case "socket": {
+          // A socket outlet draws what its device says (v0.8 E111): on while there's a voltage across L and N.
+          const l = powerLoad(el.id, "socket", [n(el, "L")], n(el, "N"));
+          if (l) loads.push(l);
+          names.set(el.id, displayTag(el, project) || el.label || "Socket outlet");
           break;
         }
         case "transformer":
@@ -407,18 +433,14 @@ export function compile(project: Project): Circuit {
         // An analogue signal is there or it isn't (E11): no values.
         const { sig, ret } = signalPins(pt);
         const back = ret ? pn(ret) : pt.form === "powered-in" || pt.form === "analogue-in" ? common : undefined;
-        if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
-        // A *Power input* with more than one Line (v0.8 E81): each further Line is drawn as a load of
-        // its own against the same return, so current shows on every phase. Whether it's powered is
-        // still read from its first Line. With no Neutral, its first two Lines are the load, the
-        // rest drawn against the second.
+        // A *Power input* (v0.8 E81): each further Line is drawn against the same return, so current
+        // shows on every phase; whether it's powered is read from its first Line. With no Neutral, its
+        // first two Lines are the load. The same code as a motor's and a socket's (v0.8 E106, E111).
         if (pt.form === "supply-in") {
           const lines = pt.pins.filter((t) => pt.roles?.[t] === "line");
-          const main = loads.find((l) => l.el === key);
-          if (main && lines.length > 1) main.more = lines.slice(1).map(pn);
-          else if (!main && !back && lines.length >= 2)
-            loads.push({ el: key, kind: "plant", a: pn(lines[0]!), b: pn(lines[1]!), ...(lines.length > 2 ? { more: lines.slice(2).map(pn) } : {}) });
-        }
+          const l = powerLoad(key, "plant", (lines.length ? lines : sig ? [sig] : []).map(pn), back);
+          if (l) loads.push(l);
+        } else if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
         if (supplyPin && back) {
           loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back });
           states.set(key, (s) => !!s.energised[key] && !!s.energised[`${key}:supply`]);

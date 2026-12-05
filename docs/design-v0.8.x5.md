@@ -130,6 +130,12 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 - *E101:* **A judgement call, on the sheet's wording:** a three-phase supply prints two lines at 1.8 mm, its total (*Live … · max …*, in amps its line current VA ÷ (√3 × V)) and under it *A phase: live … · max …*, the highest line's; the panel lists L1, L2 and L3 under the supply. In VA a line's figure is its current × the phase voltage.
 - KS-01's devices come in step 3, so its figures are looked at there.
 
+**Step 3 (PR 259): E106, E111, KS-01's devices.**
+- *One piece of code* (`powerLoad` in `compile`) for a plant's Power input, a motor and a socket outlet: first Line against its return, further Lines against the same return; with no return, the first two Lines the load. A three-phase motor is U, V, W with no return; single phase and a socket are L against N.
+- *A motor in Devices:* a row under *Motors*, suiting a new kind *Motor*; it isn't a panel device, so it's never offered on a GA. A motor's and a socket's device take *Takes* and *Draw*. Check's voltage check reads them (`TAKERS`), and CK-16's wording names them. CP-02's laptop socket now counts in CK-16 (2 loads became 3).
+- *KS-01, sheet 1,* rebuilt from the user's test copy and laid out anew: TIED's load is now the coil RUN (E99's case holds: no current on TIED's wires), which works a contactor feeding PUMP, a three-phase pump with a device; L1, L2 and L3 rails off the three-phase Incoming supply, N under three lamps one a phase. **A judgement call:** the rails are fed from the Incoming supply beside the duct heater's legs, which they cross; the heater's own case (E81) is left as it was. KS-01 gains seven generic devices (its benchmark lists them), so Check's *n of n things have no device yet* is now one of its incidental warnings.
+- *Seen in Simulate:* T1-16's figure, printed right of the part as before, runs over its rating text. Step 6 puts each figure under its part, as E113 says.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

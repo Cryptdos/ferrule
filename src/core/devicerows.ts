@@ -13,7 +13,7 @@ import { getSymbol } from "./symbols";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 
-export type DeviceGroup = "coils" | "switchgear" | "door" | "other" | "strips" | "controller" | "plant";
+export type DeviceGroup = "coils" | "switchgear" | "door" | "other" | "motors" | "strips" | "controller" | "plant";
 
 /** The groups, in the order they're listed. */
 export const DEVICE_GROUPS: { key: DeviceGroup; label: string }[] = [
@@ -21,6 +21,7 @@ export const DEVICE_GROUPS: { key: DeviceGroup; label: string }[] = [
   { key: "switchgear", label: "Breakers, isolators and fuses" },
   { key: "door", label: "Lamps, push buttons and selectors" },
   { key: "other", label: "Blocks, transformers and sockets" },
+  { key: "motors", label: "Motors" },
   { key: "strips", label: "Terminal strips" },
   { key: "controller", label: "Controller" },
   { key: "plant", label: "Plant" },
@@ -68,6 +69,11 @@ export function deviceRows(project: Project): DeviceRow[] {
   for (const pg of project.pages) {
     if (pg.ga) continue;
     for (const el of pg.elements) {
+      // A motor (v0.8 E106): a row in a group of its own, wherever it's drawn; not a panel device on the GA.
+      if (el.symbol === "motor") {
+        rows.push({ key: `el:${el.id}`, group: "motors", tag: displayTag(el, project), what: partWhat(project, el), suits: ["motor"], device: deviceById(project, el.device), sheet: pg.number });
+        continue;
+      }
       if (!sizeKey(project, el)) continue;
       if (el.symbol === "terminal") {
         const s = String(el.params.strip ?? "X1");

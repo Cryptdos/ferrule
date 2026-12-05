@@ -16,6 +16,7 @@ import { localGeometry, textBounds, viewLayout } from "../core/symbols";
 import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
+import { supplyFigureLines, supplyLoads } from "../core/supplyload";
 import { contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
 import { isFieldWire, legLabels, wireTexts } from "../core/wires";
@@ -159,16 +160,46 @@ describe("KS-01 sheet 1: a fused terminal opened in Simulate (E80)", () => {
 });
 
 describe("KS-01 sheet 1: a part whose terminals share a conductor isn't drawn as wire (E99)", () => {
-  test("TIED's V and W both on 24V, TIED LAMP lit: current to the lamp, none on TIED's wires", () => {
+  test("TIED's V and W both on 24V, RUN energised: current to it, none on TIED's wires", () => {
     const c = sim.compile(p);
     const s = sim.initialState(c);
-    expect(s.lamps[parts.tiedLamp!.id]).toBe(true);
+    expect(s.energised[parts.runCoil!.id]).toBe(true);
     const f = flowing(sheets.current, s);
     expect(wires.tiedW!.conductor).toBe(wires.tiedV!.conductor);
     expect(f(wires.tiedFeed!)).toBeDefined();
-    expect(f(wires.tiedLampFeed!)).toBeDefined();
+    expect(f(wires.runFeed!)).toBeDefined();
     expect(f(wires.tiedW!)).toBeUndefined();
     expect(f(wires.tiedV!)).toBeUndefined();
+  });
+});
+
+describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () => {
+  const c = sim.compile(p);
+  const s = sim.initialState(c);
+  const loads = supplyLoads(p, c, s).supplies;
+  const by = (el: Element) => loads.find((x) => x.id === el.id)!;
+  test("PUMP runs at rest behind RUN's contactor: current in on U, V and W, nothing back", () => {
+    expect(s.energised[parts.pump!.id]).toBe(true);
+    const f = flowing(sheets.current, s);
+    for (const x of [wires.pumpU!, wires.pumpV!, wires.pumpW!]) expect(away(x, f(x), parts.pumpContactor!)).toBe(1);
+  });
+  test("the three-phase supply: the lamps' 15 VA and the pump's 1500 VA, a third of each on each line", () => {
+    const x = by(parts.inc3!);
+    expect(x.worstVa).toBeCloseTo(1515, 6);
+    const line = 5 / (400 / Math.sqrt(3)) + 1500 / (Math.sqrt(3) * 400);
+    for (const a of x.phases!.worst) expect(a).toBeCloseTo(line, 6);
+    expect(supplyFigureLines(x, "VA")).toEqual(["Live 1.5 kVA · max 1.5 kVA", "A phase: live 505 VA · max 505 VA"]);
+  });
+  test("the transformer's load passes up to Mains, and the service socket's 230 VA counts there too", () => {
+    const t = by(parts.tx!);
+    expect(t.volts).toBe(24);
+    expect(t.ratingVa).toBe(100);
+    // Seven 24 V lamps, FAULT's and ALARM's relays and RUN's contactor: 35 + 4 + 8 VA at most.
+    expect(t.worstVa).toBeCloseTo(47, 6);
+    // Lit at rest: lamps 1 to 3, ON 1, ON 2 and FUSED; RUN on.
+    expect(t.liveVa).toBeCloseTo(38, 6);
+    expect(supplyFigureLines(t, "A")).toEqual(["Live 1.58 A · max 1.96 A of 4.17 A"]);
+    expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230, 6);
   });
 });
 
