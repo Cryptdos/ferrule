@@ -18,6 +18,12 @@ Ferrule is provided free, as is, with no support. Issues and pull requests are w
 
 Read the client's description of operations and list what this panel has: **systems** (*Chilled water*, *Ventilation*) group **plant**, and each plant item has its **points**, each with its form (named from the plant's side, as its datasheet labels its terminals: a fault is a *volt-free contact*, an enable a *dry input*, with the controller's side beside it, *→ DI*), its signal (picked from a list for its form: Volt-free, 24 V DC, 0–10 V, NTC 10k…) and where it goes: straight to a controller channel, to a channel through a relay, or only into the panel's own circuits. Every field device is plant on its own row, a pump's flow switch too. Ferrule works out the channel type each point needs (DI, DO, AI, AO), and the **Needs line** along the bottom counts them, so before there's a controller it already tells you how many inputs and outputs to buy. Nothing is drawn in Design, and there are no built-in plant types: rows and points are the only parts.
 
+### Devices: the project's and the library's
+
+![The Devices window on the kitchen-sink example: the project's devices grouped by kind, each group's heading naming its own columns (a relay's Takes, Draw and Poles, a breaker's Rated and Prints, a transformer's Takes, Gives, Rating and Efficiency), rows set in under their heading, a transformer's efficiency not set reading Not set (100%) in amber, and each device's size, how many things use it and whether the library has it](docs/images/devices.png)
+
+*Devices…* in Design lists the project's devices and the shared library's, a tab each, grouped by kind. Each group names the columns its kind has, so every figure lines up and sorts within its group; a value Simulate reads and isn't set (a load's draw, a transformer's rating, a breaker's rated current) reads *Not set* in amber. Hover *Used* for the tags that use it.
+
 ### Network: comms plant by network
 
 ![Design's Network view: the controller with two Modbus RTU buses chained from its serial ports, drives on one and energy meters on the other, in the order the wiring reaches them; the networks listed at the side with the selected one's port, settings and devices, and its devices' addresses in a table under the drawing](docs/images/network.png)

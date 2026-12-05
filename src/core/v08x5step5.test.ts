@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { buildKs01 } from "../bench/ks01";
 import { deviceRows, rowTypes } from "./devicerows";
-import { deviceDiff, electricalLine, isSerial, parseProjectDevices, type DeviceEntry } from "./devices";
+import { deviceDiff, isSerial, parseProjectDevices, type DeviceEntry } from "./devices";
 import { FORMAT_VERSION, newProject } from "./model";
 import { addElement, addGaItem, addGaPage, addProjectDevice, bringInAsNew, duplicateProjectDevice, setDevices, syncFromLibrary, updateProjectDevice, useLibraryDevice } from "./ops";
 
@@ -105,12 +105,6 @@ describe("v0.8 E114: devices kept apart, matched by serial and synced by hand", 
     expect(keys).not.toContain("notes");
     expect(keys).not.toContain("files");
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(39);
-  });
-
-  test("the electrical line: what a device takes and draws, gives and rates, or its rated current", () => {
-    expect(electricalLine(entry())).toBe("24 V AC · 1 VA");
-    expect(electricalLine({ gives: { v: 24, ac: true }, ratingVa: 100 })).toBe("Gives 24 V AC · 100 VA");
-    expect(electricalLine({ ratedA: 6, prints: "type B" })).toBe("6 A · type B");
   });
 
   test("KS-01's devices each have their own serial", () => {

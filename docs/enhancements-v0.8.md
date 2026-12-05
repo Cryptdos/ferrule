@@ -1628,7 +1628,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A KS-01 case: a motor with V and W on one line, its finding pinned; in Simulate it doesn't run. Sheet 1's own motor: one pole's fuse opened, it stops.
 
-- [ ] **E125. The Devices table: columns by kind, and rows set in under their heading.** *Tweak. DE-106. Found testing build 0.8.71, 5 Dec 2026.*
+- [x] **E125. The Devices table: columns by kind, and rows set in under their heading.** *Built: PR 274.* *Tweak. DE-106. Found testing build 0.8.71, 5 Dec 2026.*
 
   **What's wanted.** Two things on the table in *Devices…* (both tabs, as they're one table).
 
