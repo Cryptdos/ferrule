@@ -65,6 +65,13 @@
             }}
           />
         </label>
+        {#if f.key === "drawingNo"}
+          <!-- The panel's serial number (v0.8 E7): made with the project, never typed; printed under every sheet's title block. -->
+          <label class="serial" title={"Made once when the project was made, and never typed: a copy gets a new one, a rename or a restored backup keeps it. Printed small under every sheet's title block, and {project:serialNo} in any text"}>
+            Serial no.
+            <input value={editor.project.project.serialNo} readonly disabled />
+          </label>
+        {/if}
       {/each}
     </div>
     <h3>Logo</h3>
@@ -288,5 +295,9 @@
     font-size: 12px;
     color: #667;
     margin: 0;
+  }
+  .serial input {
+    color: var(--muted, #6b7280);
+    background: var(--panel-2, #f3f4f6);
   }
 </style>

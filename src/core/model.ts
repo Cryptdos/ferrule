@@ -48,8 +48,9 @@ export const FORMAT = "ferrule";
  * 40: v0.8.x5 step 6b (E113), rows pinned in Simulate's panel (simPins).
  * 41: v0.8.x5 step 7 (E112), a plant's power (power, powerPoints) in place of powerByOthers; a plant view's Shows.
  * 42: v0.8.x5 step 8 (E115), a door handle freed from its body (free).
+ * 43: v0.8.x7 step 2 (E7), the project's serial number (project.serialNo).
  */
-export const FORMAT_VERSION = 42;
+export const FORMAT_VERSION = 43;
 
 export type ParamValue = string | number | boolean;
 
@@ -63,6 +64,11 @@ export interface ProjectInfo {
   drawnDate: string;
   checkedBy: string;
   checkedDate: string;
+  /**
+   * The panel's serial number (v0.8 E7): ten digits made once at random when the project is made, written 3-4-3
+   * (`482-1390-576`). Never typed: a copy gets a new one, a rename or a restored backup keeps it.
+   */
+  serialNo: string;
 }
 
 /** A row of a Wire sizes table added by hand (v0.8 E38): a name, a colour (as a wire's, `BuWh`) and a size that can be empty. */
@@ -1102,7 +1108,14 @@ export function emptyInfo(title = "Untitled project"): ProjectInfo {
     drawnDate: "",
     checkedBy: "",
     checkedDate: "",
+    serialNo: "",
   };
+}
+
+/** A new serial number for a project (v0.8 E7): ten random digits, written 3-4-3. Unlikely to repeat in one shop. */
+export function newSerialNo(): string {
+  const d = [...crypto.getRandomValues(new Uint8Array(10))].map((b) => String(b % 10)).join("");
+  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
 }
 
 /**
@@ -1137,7 +1150,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     format: FORMAT,
     version: FORMAT_VERSION,
     id,
-    project: emptyInfo(title),
+    project: { ...emptyInfo(title), serialNo: newSerialNo() },
     designation: { standard: "iec-81346-2-2019", overrides: {} },
     titleBlock: "default-a4",
     plant: [],

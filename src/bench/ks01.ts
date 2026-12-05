@@ -83,6 +83,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     drawingNo: "KS01-E",
     jobNo: "J0001",
   });
+  // A fixed serial (v0.8 E7), so the fixture prints the same every build; one added from the project list gets its own.
+  p.project.serialNo = "100-2026-005";
   const parts: Record<string, Element> = {};
   const wires: Record<string, Segment> = {};
   const plant: Record<string, PlantItem> = {};

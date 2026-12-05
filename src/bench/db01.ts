@@ -83,6 +83,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
     drawnBy: "FERRULE",
     drawnDate: "30/11/26",
   });
+  // A fixed serial (v0.8 E7), so the fixture prints the same every build; one added from the project list gets its own.
+  p.project.serialNo = "100-2026-002";
   updateRevision(p, 0, { date: "30/11/26", drawnBy: "FERRULE", description: "First issue", status: "For construction" });
 
   const MECH = addSystem(p, "Mechanical services");

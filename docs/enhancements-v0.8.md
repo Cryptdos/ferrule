@@ -2009,7 +2009,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 *E6, Verify itself, moved to v0.9 (ruled 3 Dec 2026): its entry is under* Moved to v0.9 *below. E7 stays in round two.*
 
-- [ ] **E7. A serial number for the panel.** *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026. **Brought into the seventh fix build, ruled 5 Dec 2026**, as E128's footer shares its line.*
+- [x] **E7. A serial number for the panel.** *Built: PR 279.* *Missing. PR-1, AN-4, ST-5, ST-25. From `test-workbench.md` §5 question 12 and points 58 and 67. Build 0.7.19. Ruled 30 Nov and 1 Dec 2026. **Brought into the seventh fix build, ruled 5 Dec 2026**, as E128's footer shares its line.*
 
   **What's wrong.** Nothing ties a record to the panel it was made for. One project is one panel (v0.7 E29), but a project has no number of its own to print on its forms or fix to the panel.
 

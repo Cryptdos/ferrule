@@ -228,7 +228,8 @@ export function createApp({ storage, library, designs, devices, assets, version 
       if (!make) return c.json({ error: "No such example" }, 404);
       const project = await make();
       // Under its own name, so adding it a second time is refused as any taken name is (v0.5 A8).
-      return c.json({ id: await storage.add(c.req.param("name").toUpperCase(), project) }, 201);
+      // A copy of the example, so a serial of its own (v0.8 E7).
+      return c.json({ id: await storage.add(c.req.param("name").toUpperCase(), project, { copy: true }) }, 201);
     });
   }
 

@@ -8,10 +8,10 @@
   const tb = $derived(titleBlock(project, page));
   const rv = $derived(tb.revisions);
   /**
-   * A streamlined print says so in the margin below the title block, right-aligned to the frame's edge (v0.8 E128),
-   * where E7's serial is to print: *Streamlined view*, and with E7 *Streamlined view | S/N …*. Never in *Status*.
+   * The margin below the title block, right-aligned to the frame's edge: the panel's serial on every sheet (v0.8 E7),
+   * *S/N 482-1390-576*, and a streamlined one says so first (E128), *Streamlined view | S/N …*. Never in *Status*.
    */
-  const footer = $derived(streamlined ? "Streamlined view" : "");
+  const footer = $derived([streamlined ? "Streamlined view" : "", project.project.serialNo ? `S/N ${project.project.serialNo}` : ""].filter(Boolean).join(" | "));
 
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {
@@ -83,7 +83,7 @@
     {/each}
   {/each}
   {#if footer}
-    <!-- In the margin below the title block, right-aligned to the frame's edge (v0.8 E128): E7's serial is to share it. -->
+    <!-- In the margin below the title block, right-aligned to the frame's edge, about 6 mm above the paper's (v0.8 E7, E128). -->
     <text class="label footer" x={tb.w} y={tb.h + 3.2} text-anchor="end">{footer}</text>
   {/if}
 </g>
