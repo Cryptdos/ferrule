@@ -967,6 +967,26 @@ export interface Distribution {
 }
 
 /**
+ * A three-phase supply's voltage to neutral (v0.8 E123), from its voltage between lines: the nominal one, not
+ * the sum (400 gives 230, 415 gives 240, 380 gives 220); any other is its voltage over √3, to the nearest volt.
+ * The one place it's worked out: Check's *takes* finding, Simulate's amps and the Supplies window read it.
+ */
+export function toNeutral(betweenLines: number): number {
+  const nominal: Record<number, number> = { 400: 230, 415: 240, 380: 220 };
+  return nominal[betweenLines] ?? Math.round(betweenLines / Math.sqrt(3));
+}
+
+/** The voltages *Voltage* offers for each system (v0.8 E123): a list to pick from, still typed over freely. */
+export const VOLTAGES_OFFERED: Record<SupplySystem, number[]> = {
+  "1ph": [230, 110],
+  "3ph": [400],
+  "3ph-n": [400],
+  dc: [24, 12, 48, 110],
+  "dc-split": [24, 12, 48, 110],
+  "ac-control": [24, 12, 48, 110],
+};
+
+/**
  * A supply's voltage band, as BS 7671 has it (v0.5 A23, v0.6 E29): extra-low
  * up to 50 V AC or 120 V DC, low above, worked out from its voltage and
  * system. A DC split supply's band is by +V to -V, twice its voltage. A

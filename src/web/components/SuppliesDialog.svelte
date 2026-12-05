@@ -19,7 +19,7 @@
     updateDistribution,
     updateSupply,
   } from "../../core/ops";
-  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, WIRE_SIZES, roleFeeds, systemOf, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
+  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
   import { switchings } from "../../core/supplies";
   import { resolveFields } from "../../core/fields";
   import { displayTag } from "../../core/tags";
@@ -111,11 +111,14 @@
         </label>
         <label class="volts">
           Voltage
+          <!-- The usual ones for its system offered, any number still typed (v0.8 E123). -->
           <span
             ><input
               type="number"
               min="0"
               step="any"
+              list="volts-{s.system}"
+              title="Pick one of the usual voltages for its system, or type any"
               value={s.voltage || ""}
               onchange={(e) => {
                 const el = e.currentTarget;
@@ -130,7 +133,7 @@
             {#each SUPPLY_SYSTEMS as sys (sys.value)}<option value={sys.value}>{systemLabel(sys)}</option>{/each}
           </select>
         </label>
-        <span class="band">{bandText(s)}</span>
+        <span class="band">{#if (s.system === "3ph" || s.system === "3ph-n") && s.voltage > 0}<span class="neutral">{s.voltage} V between lines, {toNeutral(s.voltage)} V to neutral</span><br />{/if}{bandText(s)}</span>
         <button
           class="danger"
           title="Delete it: blocks and rails on its conductors become local"
@@ -210,12 +213,13 @@
   <form onsubmit={add}>
     <strong>+ New supply</strong>
     <input bind:value={name} placeholder="Name, e.g. Mains or Controls" required />
-    <span class="volts"><input bind:value={voltage} type="number" min="0" step="any" placeholder="Voltage" /> V</span>
+    <span class="volts"><input bind:value={voltage} type="number" min="0" step="any" placeholder="Voltage" list="volts-{system}" title="Pick one of the usual voltages for its system, or type any" /> V</span>
     <select bind:value={system}>
       {#each SUPPLY_SYSTEMS as sys (sys.value)}<option value={sys.value}>{systemLabel(sys)}</option>{/each}
     </select>
     <button type="submit">Add</button>
   </form>
+  {#each SUPPLY_SYSTEMS as sys (sys.value)}<datalist id="volts-{sys.value}">{#each VOLTAGES_OFFERED[sys.value] as v (v)}<option value={v}></option>{/each}</datalist>{/each}
   <datalist id="wire-sizes">{#each WIRE_SIZES as s (s)}<option value={s}></option>{/each}</datalist>
 </Modal>
 
@@ -239,8 +243,9 @@
     font-size: 12px;
     color: #445;
   }
+  /* Room for the list's arrow beside four figures (v0.8 E123). */
   .volts input {
-    width: 5em;
+    width: 6.5em;
   }
   .band {
     font-size: 12px;
