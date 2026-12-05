@@ -1276,7 +1276,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A motor with two terminals on one phase and a lamp on that phase lit: no dashes on the motor's wires. KS-01 gains the case.
 
-- [ ] **E100. A transformer's load passes up to what feeds it.** *Fix. SM-23. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E100. A transformer's load passes up to what feeds it.** *Built: PR 258.* *Fix. SM-23. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** A supply's total is meant to pass up to whatever feeds it (SM-23). A transformer is both a load (its primary) and a supply (its secondary) under one id, and the code that passes a total up skips exactly that case, so an Incoming supply never carries what its transformers feed. KS-01 as tested: T1-16 at 70 VA live, 100 VA max; the 230 V supply feeding it at 0 and 0. A plant's power supply isn't affected: its two ids differ.
 
@@ -1287,7 +1287,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: the 230 V supply carries T1-16's figures, about 0.30 A live and 0.43 A max with the lamps as tested.
 
-- [ ] **E101. A three-phase load is given as its total and what each phase carries.** *Tweak. SM-22. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E101. A three-phase load is given as its total and what each phase carries.** *Built: PR 258.* *Tweak. SM-22. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** A supply's figures are its VA divided by its voltage. On a three-phase supply that's the line-to-line voltage, whatever the loads are: three 5 VA lamps, one on each phase to neutral, read 0.04 A (15 VA ÷ 400 V) where each phase carries about 0.02 A.
 
@@ -1312,7 +1312,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's Controls supply set to AC control: its rails +V and 0V, its 24 V AC lamps not flagged.
 
-- [ ] **E103. The load beside a supply says what its figures are, in amps or VA as chosen.** *Tweak. SM-22. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E103. The load beside a supply says what its figures are, in amps or VA as chosen.** *Built: PR 258.* *Tweak. SM-22. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** Simulate prints two figures beside a supply, live and worst case, with nothing to say which is which: *70 VA / 100 VA* beside a transformer reads as a load against a rating. And a supply with no voltage known falls back from amps to VA without saying so.
 
