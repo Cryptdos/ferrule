@@ -158,6 +158,20 @@ describe("KS-01 sheet 1: a fused terminal opened in Simulate (E80)", () => {
   });
 });
 
+describe("KS-01 sheet 1: a part whose terminals share a conductor isn't drawn as wire (E99)", () => {
+  test("TIED's V and W both on 24V, TIED LAMP lit: current to the lamp, none on TIED's wires", () => {
+    const c = sim.compile(p);
+    const s = sim.initialState(c);
+    expect(s.lamps[parts.tiedLamp!.id]).toBe(true);
+    const f = flowing(sheets.current, s);
+    expect(wires.tiedW!.conductor).toBe(wires.tiedV!.conductor);
+    expect(f(wires.tiedFeed!)).toBeDefined();
+    expect(f(wires.tiedLampFeed!)).toBeDefined();
+    expect(f(wires.tiedW!)).toBeUndefined();
+    expect(f(wires.tiedV!)).toBeUndefined();
+  });
+});
+
 describe("KS-01 sheet 2: no source, nothing live (E55)", () => {
   test("NEVER LIT stays dark, and Check says nothing supplies S24", () => {
     const s = sim.initialState(sim.compile(p));

@@ -111,6 +111,11 @@ The nineteen read against each other and against 0.8.58, 5 Dec 2026 (`x5-readine
 
 **Step 0 (PR 254).** The list, this plan and the two design notes brought in; `docs/design-simulate-panel.md` without its sentence naming the mock-up canvas, and both notes' last lines pointing at the repo's names. `CLAUDE.md` rewritten: the lock lifted, this plan the one being built, the list at 115, the folder table and what never comes in, this build's prints, speed and interface checks, and four more things settled.
 
+**Step 1a (PR 255): E96, E97, E99, E105.**
+- *E96:* each blade's free end is one constant, at rest and operated, and the linkage's end is worked out from it where the blade crosses mid-height; at rest the old midpoints stand, so nothing at rest moves. **A judgement call:** a timed contact's delay mark (its double stem to the blade) follows the operated blade the same way, as it's the same fault on the same blade; it moves only in Simulate.
+- *E99:* which terminals are one point is read from each part's `bridged`, as `conductors.ts` reads it; a block or rail stays one point (its taps aren't `bridged`, as each tap is its own conductor), and a junction and a link end have one terminal each. KS-01 sheet 1's case is *TIED*, a motor on short 24V and 0V rails top middle: a tee off the rail feeds V and *TIED LAMP*, and W goes to the lamp's +V too. Electrically daft, on purpose: before E99 its wires showed current through the motor.
+- *E97:* the Simulate hint now says a coil's contact table goes to each of its contacts.
+
 ## 7. After this build
 
 The user tests it. More fixes need the user's word and a plan of their own. Round two (E2, E4, E7, E12, E18, E19, E20, E21, E23) still has no plan, and its stops stand (`design-v0.8.md` §7). Verify (E6) is v0.9's.

@@ -1228,7 +1228,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 and CP-02 against their before pictures: every part reads, nothing touches, and an interlock chain of six fits between the rails on a plant page.
 
-- [ ] **E96. The dashed linkage joins the blades whether they're drawn open or operated.** *Fix. PT-2, PT-4 (and the contact and selector statements). Found testing build 0.8.58, 4 Dec 2026.*
+- [x] **E96. The dashed linkage joins the blades whether they're drawn open or operated.** *Built: PR 255.* *Fix. PT-2, PT-4 (and the contact and selector statements). Found testing build 0.8.58, 4 Dec 2026.*
 
   **What it's for.** A multi-pole part's dashed linkage is drawn at one fixed place, where the blades cross the middle when they're at rest. Drawn operated (in Simulate, or a breaker shown closed), a normally open blade stands nearly upright, so the line starts left of the first blade and stops short of the last, about 0.8 mm off at each end. A normally closed blade moves the other way, with the same fault. It was the same in 0.8.48; E95 only changed the sizes.
 
@@ -1240,7 +1240,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's breakers and selector, and an isolator with auxiliaries, at rest and in Simulate: the dashed line touches each blade in both states.
 
-- [ ] **E97. Double-clicking a coil no longer jumps to its first contact; its contact table does that.** *Tweak. DR-36, SM-7. Found testing build 0.8.58, 4 Dec 2026.*
+- [x] **E97. Double-clicking a coil no longer jumps to its first contact; its contact table does that.** *Built: PR 255.* *Tweak. DR-36, SM-7. Found testing build 0.8.58, 4 Dec 2026.*
 
   **What it's for.** In Simulate a click flags a coil (E22), so a double-click to follow it flags and unflags it on the way: with the clock running its contacts go over for a moment, enough to latch a seal-in or start a timer. Following a coil is already done by its contact table, a row at a time, in Draft and Simulate alike, and it goes to any contact, not only the first.
 
@@ -1265,7 +1265,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 3 in Simulate: the temperature sensor's terminals 1 and 2 crossed, the flow switch's not; a print of the sheet unchanged.
 
-- [ ] **E99. Current isn't drawn through a part whose terminals share a conductor.** *Fix. SM-5. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E99. Current isn't drawn through a part whose terminals share a conductor.** *Built: PR 255.* *Fix. SM-5. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** On one conductor, Simulate draws every terminal of a part as one point. That's right where a part joins its terminals (a terminal's two sides, a junction, a rail or block, a link end), but not for one whose terminals are apart. A motor with V and W on the same phase (KS-01 as tested, sheet 1) gets current drawn in at W and out at V, as if it were a piece of wire, so a phase reads as flowing back.
 
@@ -1337,7 +1337,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 gains the case: Check names it, and a junction where wires really join gives nothing.
 
-- [ ] **E105. Current dashes read on a dashed field wire.** *Tweak. SM-5. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E105. Current dashes read on a dashed field wire.** *Built: PR 255.* *Tweak. SM-5. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** A field wire is drawn dashed; current is drawn as dashes moving along it. On a field wire the two patterns fight, and the current looks still (KS-01 sheet 1's L1 leg as tested).
 

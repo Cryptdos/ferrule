@@ -153,9 +153,10 @@
       {@const drawn = (fan?.points ?? pts).map((p) => p.join(",")).join(" ")}
       {@const c = condById.get(seg.conductor)}
       <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
-      <polyline class:field={field.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
+      <polyline class:field={field.has(seg.id) && !flow?.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
       {#if flow?.has(seg.id)}
-        <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). -->
+        <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). A field wire carrying
+             current is drawn solid under them, so they read as moving (v0.8 E105); dashed again when it carries none. -->
         <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
       {/if}
       {#if colourCheck}
