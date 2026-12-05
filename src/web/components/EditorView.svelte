@@ -28,7 +28,7 @@
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
   import { addProjectDevice, deleteGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
-  import { deviceRows, deviceSuits, newDeviceFor } from "../../core/devicerows";
+  import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
@@ -314,7 +314,16 @@
   function setTicked(value: string) {
     if (!value) return;
     const keys = tickedRows.map((r) => r.key);
-    editor.apply((p) => setDevices(p, keys, value === "-" ? null : value));
+    // Setting ticked rows lets them go (v0.8 E109).
+    if (editor.apply((p) => setDevices(p, keys, value === "-" ? null : value))) editor.deviceTicks = [];
+  }
+  /** The types in the view, with how many of each (v0.8 E108). */
+  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "devices" ? rowTypes(deviceRows(editor.project)) : []);
+  /** Tick every row of a type, added to what's ticked (v0.8 E108). */
+  function pickType(type: string) {
+    if (!type) return;
+    const keys = deviceRows(editor.project).filter((r) => r.type === type).map((r) => r.key);
+    editor.deviceTicks = [...new Set([...editor.deviceTicks, ...keys])];
   }
 
   /** The point picked in Design, when it's on a channel. */
@@ -676,6 +685,14 @@
             {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
             <option value="-">No device</option>
           </select>
+          <select class="picktype" value="" onchange={(e) => {
+            pickType(e.currentTarget.value);
+            e.currentTarget.value = "";
+          }} title="Tick every row of a type, added to what's ticked">
+            <option value="">Pick by type ▾</option>
+            {#each devicesTypes as t (t.type)}<option value={t.type}>{t.type} ({t.n})</option>{/each}
+          </select>
+          {#if tickedRows.length}<button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Untick all</button>{/if}
         {:else if editor.designView === "controller"}
           <AddModuleMenu {editor} />
           <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
@@ -1132,6 +1149,10 @@
   .hint {
     font-size: 12px;
     color: #667;
+  }
+  /* Pick by type (v0.8 E108): no wider than it needs, whatever a type's name. */
+  .picktype {
+    max-width: 12em;
   }
   .toast {
     position: absolute;

@@ -1381,7 +1381,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 with devices (the plan's step 3): the incomer, the secondary breaker and the knife terminal with their loads, live and max; a breaker over its rating in amber, in the panel and on the sheet; its rating printed from its device, dragged by itself; Check silent on all of it.
 
-- [ ] **E108. Rows in the Devices view can be picked by type.** *Tweak. DE-88. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E108. Rows in the Devices view can be picked by type.** *Built: PR 261.* *Tweak. DE-88. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wanted.** Ticking every lamp means ticking them one by one: a group holds more than one type (*Lamps, push buttons and selectors*).
 
@@ -1391,7 +1391,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's Devices view: *Pick by type → Lamp* ticks all its lamps, and *Set n picked to…* gives them one device.
 
-- [ ] **E109. Ticked rows in the Devices view are let go after they're set.** *Tweak. DE-88. Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E109. Ticked rows in the Devices view are let go after they're set.** *Built: PR 261.* *Tweak. DE-88. Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** After *Set n picked to…*, the rows stay ticked, and there's no way to untick them all but one by one (24 in testing).
 

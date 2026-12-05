@@ -34,6 +34,8 @@ export interface DeviceRow {
   tag: string;
   /** What it is, in a few words: "Coil, relay · Supply fan run". */
   what: string;
+  /** Its type, for *Pick by type* (v0.8 E108): "Coil, relay", "Indicator lamp", "Terminal strip", "Plant". */
+  type: string;
   /** The SUITS keys a device for it may have (a device that suits "" fits anything). */
   suits: string[];
   device?: ProjectDevice;
@@ -54,10 +56,15 @@ const GROUP_OF: Record<string, DeviceGroup> = {
   panelSwitch: "switchgear",
 };
 
+/** What kind of part it is, in a few words: *Coil, relay*, *Indicator lamp*. */
+function partKind(project: Project, el: Element): string {
+  const k = suitsKey(project, el);
+  return k === "relay" ? "Coil, relay" : k === "contactor" ? (el.symbol === "coil" ? "Coil, contactor" : "Contactor") : k === "timer" ? "Coil, timer" : (SUITS.find((s) => s.key === k)?.label ?? getSymbol(el.symbol)?.name ?? el.symbol);
+}
+
 /** What a part is, in a few words: its kind, then its label. */
 function partWhat(project: Project, el: Element): string {
-  const k = suitsKey(project, el);
-  const kind = k === "relay" ? "Coil, relay" : k === "contactor" ? (el.symbol === "coil" ? "Coil, contactor" : "Contactor") : k === "timer" ? "Coil, timer" : (SUITS.find((s) => s.key === k)?.label ?? getSymbol(el.symbol)?.name ?? el.symbol);
+  const kind = partKind(project, el);
   const label = resolveFields(el.label, project).replace(/\s+/g, " ").trim();
   return label ? `${kind} · ${label}` : kind;
 }
@@ -71,7 +78,7 @@ export function deviceRows(project: Project): DeviceRow[] {
     for (const el of pg.elements) {
       // A motor (v0.8 E106): a row in a group of its own, wherever it's drawn; not a panel device on the GA.
       if (el.symbol === "motor") {
-        rows.push({ key: `el:${el.id}`, group: "motors", tag: displayTag(el, project), what: partWhat(project, el), suits: ["motor"], device: deviceById(project, el.device), sheet: pg.number });
+        rows.push({ key: `el:${el.id}`, group: "motors", tag: displayTag(el, project), what: partWhat(project, el), type: partKind(project, el), suits: ["motor"], device: deviceById(project, el.device), sheet: pg.number });
         continue;
       }
       if (!sizeKey(project, el)) continue;
@@ -84,21 +91,21 @@ export function deviceRows(project: Project): DeviceRow[] {
       const k = suitsKey(project, el);
       if (!k) continue;
       const group = k === "contactor" && el.symbol !== "coil" ? "switchgear" : (GROUP_OF[k] ?? "other");
-      rows.push({ key: `el:${el.id}`, group, tag: displayTag(el, project), what: partWhat(project, el), suits: [k], device: deviceById(project, el.device), sheet: pg.number });
+      rows.push({ key: `el:${el.id}`, group, tag: displayTag(el, project), what: partWhat(project, el), type: partKind(project, el), suits: [k], device: deviceById(project, el.device), sheet: pg.number });
     }
   }
   for (const [name, s] of strips) {
     const key = `strip:${name}`;
-    rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, suits: deviceKeySuits(project, key) ?? [], device: deviceById(project, project.stripDevices?.[name]), sheet: s.sheet });
+    rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, type: "Terminal strip", suits: deviceKeySuits(project, key) ?? [], device: deviceById(project, project.stripDevices?.[name]), sheet: s.sheet });
   }
   for (const it of project.plant) {
     const sheet = viewsOf(project, it.id)[0]?.page.number ?? 0;
     if (it.module) {
-      rows.push({ key: `plant:${it.id}`, group: "controller", tag: plantLabel(it), what: moduleTypeName(it.module), suits: ["module"], device: deviceById(project, it.device), sheet });
+      rows.push({ key: `plant:${it.id}`, group: "controller", tag: plantLabel(it), what: moduleTypeName(it.module), type: "Controller module", suits: ["module"], device: deviceById(project, it.device), sheet });
       continue;
     }
     const where = it.inPanel ? "panel" : "field";
-    rows.push({ key: `plant:${it.id}`, group: "plant", tag: plantLabel(it), what: [it.description, where].filter(Boolean).join(" · "), suits: ["plant"], device: deviceById(project, it.device), sheet });
+    rows.push({ key: `plant:${it.id}`, group: "plant", tag: plantLabel(it), what: [it.description, where].filter(Boolean).join(" · "), type: "Plant", suits: ["plant"], device: deviceById(project, it.device), sheet });
   }
   const order = new Map(DEVICE_GROUPS.map((g, i) => [g.key, i]));
   // The controller keeps rail order; the rest go by sheet, then tag.
@@ -139,4 +146,11 @@ export function newDeviceFor(project: Project, key: string | undefined): { kind:
   }
   const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id)!;
   return { kind: suits[0]!, ...deviceSize(project, { ...el, device: undefined }) };
+}
+
+/** The types in the view, with how many rows of each (v0.8 E108), in the order rows are listed. */
+export function rowTypes(rows: DeviceRow[]): { type: string; n: number }[] {
+  const out = new Map<string, number>();
+  for (const r of rows) out.set(r.type, (out.get(r.type) ?? 0) + 1);
+  return [...out].map(([type, n]) => ({ type, n }));
 }
