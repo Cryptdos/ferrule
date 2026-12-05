@@ -45,6 +45,10 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
   const t: GeometryText = { tag: displayTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
+  // The Streamlined view (v0.8 E129): a coil's tag stays, and its contacts', found by it; a module view's title row is
+  // its name (type, maker, controller); a terminal's tag is its number in the block, what's wired. Every other goes, a
+  // part with no label's too: labelling it is the designer's.
+  t.keepsTag = el.symbol === "coil" || m?.el.symbol === "coil" || (el.symbol === "plant-view" && !!el.params.pmod) || el.symbol === "terminal";
   if (isTimed(project, el)) {
     const coil = masterOf(project, el)!.el;
     t.timed = typeof coil.params.mode === "string" ? coil.params.mode : "on";

@@ -3,12 +3,15 @@
   import type { Page, Project } from "../../core/model";
   import { REVISION_ROWS, titleBlock } from "../../core/titleblock";
 
-  let { project, page, simplified = false }: { project: Project; page: Page; simplified?: boolean } = $props();
+  let { project, page, streamlined = false }: { project: Project; page: Page; streamlined?: boolean } = $props();
 
   const tb = $derived(titleBlock(project, page));
   const rv = $derived(tb.revisions);
-  /** A simplified print says so where its status is (v0.8 E127), so it isn't taken for the full drawing. */
-  const statusText = $derived([rv.status, simplified ? "SIMPLIFIED" : ""].filter(Boolean).join(" · "));
+  /**
+   * A streamlined print says so in the margin below the title block, right-aligned to the frame's edge (v0.8 E128),
+   * where E7's serial is to print: *Streamlined view*, and with E7 *Streamlined view | S/N …*. Never in *Status*.
+   */
+  const footer = $derived(streamlined ? "Streamlined view" : "");
 
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {
@@ -49,7 +52,7 @@
   <!-- The latest revision's status, large along the top (v0.7 E31); none with no revisions. -->
   <line x1={rv.x} y1={rv.statusH} x2={tb.w} y2={rv.statusH} />
   <text class="label" x={rv.x + 0.8} y={1.8}>Status</text>
-  {#if statusText}
+  {#if rv.status}
     {@const room = rv.w - 16}
     <text
       class="value status"
@@ -57,8 +60,8 @@
       y={rv.statusH - 1}
       text-anchor="middle"
       font-size={TEXT_MM.heading}
-      textLength={fit(statusText, TEXT_MM.heading, room)}
-      lengthAdjust="spacingAndGlyphs">{statusText}</text
+      textLength={fit(rv.status, TEXT_MM.heading, room)}
+      lengthAdjust="spacingAndGlyphs">{rv.status}</text
     >
   {/if}
   {#each Array.from({ length: REVISION_ROWS }) as _, i (i)}
@@ -79,6 +82,10 @@
       >
     {/each}
   {/each}
+  {#if footer}
+    <!-- In the margin below the title block, right-aligned to the frame's edge (v0.8 E128): E7's serial is to share it. -->
+    <text class="label footer" x={tb.w} y={tb.h + 3.2} text-anchor="end">{footer}</text>
+  {/if}
 </g>
 
 <style>

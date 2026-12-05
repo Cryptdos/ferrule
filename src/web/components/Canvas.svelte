@@ -43,7 +43,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, simplifiedHides, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, streamlinedHides, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -1653,8 +1653,8 @@
     const el = page.elements.find((x) => x.id === editor.selection[0]);
     const g = el ? geoms.get(el.id) : undefined;
     if (!el || !g) return null;
-    // Hidden by a simplified view (v0.8 E127), it can't be dragged while it's hidden; *POWER BY OTHERS* stays.
-    if (editor.simplified && g.prims.every((x) => x.t !== "text" || !x.rating || simplifiedHides(x))) return null;
+    // Hidden by a streamlined view (v0.8 E127), it can't be dragged while it's hidden; *POWER BY OTHERS* stays.
+    if (editor.streamlined && g.prims.every((x) => x.t !== "text" || !x.rating || streamlinedHides(x))) return null;
     const r = ratingBlockRect(el, g);
     return r ? { el, r } : null;
   }
@@ -1984,7 +1984,7 @@
     ops={simOps}
     positions={simPositions}
     colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
-    simplified={editor.simplified && (editor.mode === "draft" || editor.mode === "annotate" || editor.mode === "simulate")}
+    streamlined={editor.streamlined && (editor.mode === "draft" || editor.mode === "annotate" || editor.mode === "simulate")}
     {gaPreview}
     focus={sim || page.ga ? null : bench}
     {litLamps}

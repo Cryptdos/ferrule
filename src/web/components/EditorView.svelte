@@ -365,14 +365,14 @@
 
   let exporting = $state(false);
 
-  /** Print or Export PDF asks *Full* or *Simplified* first (v0.8 E127), *Full* to start, whatever's on screen. */
+  /** Print or Export PDF asks *Full* or *Streamlined* first (v0.8 E127), *Full* to start, whatever's on screen. */
   let asking: "print" | "pdf" | null = $state(null);
 
-  async function exportPdf(simplified = false) {
+  async function exportPdf(streamlined = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${simplified ? "?simplified=1" : ""}`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${streamlined ? "?streamlined=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -417,15 +417,15 @@
     else open[name] = !open[name];
   }
 
-  async function print(simplified = false) {
+  async function print(streamlined = false) {
     await editor.saveNow();
-    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${simplified ? "&simplified=1" : ""}`, "_blank");
+    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${streamlined ? "&streamlined=1" : ""}`, "_blank");
   }
-  function asked(simplified: boolean) {
+  function asked(streamlined: boolean) {
     const what = asking;
     asking = null;
-    if (what === "pdf") void exportPdf(simplified);
-    else if (what === "print") void print(simplified);
+    if (what === "pdf") void exportPdf(streamlined);
+    else if (what === "print") void print(streamlined);
   }
 
   const saveText = $derived(
@@ -723,9 +723,9 @@
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
       {/if}
       {#if editor.mode === "draft" || editor.mode === "annotate" || editor.mode === "simulate"}
-        <!-- A simplified view (v0.8 E127): a switch of its own beside Colour check, the viewer's, never in the file. -->
-        <button class="icon" class:active={editor.simplified} onclick={() => (editor.simplified = !editor.simplified)}
-          title="Simplified: the sheet with its small print hidden (terminal markings, wire colour codes, ratings), nothing moved. For reading how it works; a layout sheet is left as it is. Print and PDF ask which"><Icon name="simplified" /></button>
+        <!-- The Streamlined view (v0.8 E127, E128): a switch of its own beside Colour check, the viewer's, never in the file. -->
+        <button class="icon" class:active={editor.streamlined} onclick={() => (editor.streamlined = !editor.streamlined)}
+          title="Streamlined view: the sheet with its small print hidden (terminal markings, ratings, wire colour codes, the numbers on drops to a rail, and every tag but a coil's and its contacts'), nothing moved. For reading how it works; a layout sheet is left as it is. Print and PDF ask which"><Icon name="streamlined" /></button>
       {/if}
       {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
@@ -897,11 +897,11 @@
 {/if}
 {#if asking}
   <Modal title={asking === "pdf" ? "Export PDF" : "Print"} store="print-ask" width={440} onclose={() => (asking = null)}>
-    <p>Every sheet, as it's drawn, or simplified: the small print hidden (terminal markings, wire colour codes, ratings), nothing moved, and <em>Simplified</em> in each title block. Layout sheets print as they are.</p>
+    <p>Every sheet, as it's drawn, or streamlined: the small print hidden (terminal markings, ratings, wire colour codes, the numbers on drops to a rail, and every tag but a coil's and its contacts'), nothing moved, and <em>Streamlined view</em> under each title block. Layout sheets print as they are.</p>
     <div class="buttons">
       <!-- svelte-ignore a11y_autofocus -->
       <button class="primary" autofocus onclick={() => asked(false)}>Full</button>
-      <button onclick={() => asked(true)}>Simplified</button>
+      <button onclick={() => asked(true)}>Streamlined</button>
       <button onclick={() => (asking = null)}>Cancel</button>
     </div>
   </Modal>
