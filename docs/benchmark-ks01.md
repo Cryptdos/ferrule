@@ -11,7 +11,7 @@ Generic, like the other examples: no names, firms, parts or drawing numbers. Dra
 | Supply | Conductors | What |
 |---|---|---|
 | Mains | L (Bn), N (Bu) | In on sheet 1 through an Incoming supply and a two-pole isolator |
-| Controls | 24V (Rd), 0V (Bk) | From sheet 1's transformer through a two-pole breaker |
+| Controls | 24V (Rd), 0V (Bk) | AC control (+V and 0V, v0.8 E102), from sheet 1's transformer through a two-pole breaker |
 | Spare 24V | S24 (Rd), S0V (Bk) | Nothing feeds it, on purpose (sheets 2 and 4) |
 | Three phase | L1 (Bn), L2 (Bk), L3 (Gy), N (Bu) | In on sheet 1 through an Incoming supply of its own, straight to a duct heater (v0.8 E81) |
 

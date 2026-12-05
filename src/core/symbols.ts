@@ -2435,6 +2435,7 @@ const SYMBOLS: SymbolDef[] = [
           { value: "3ph-n", label: "3-phase + neutral" },
           { value: "dc", label: "DC" },
           { value: "dc-split", label: "DC split" },
+          { value: "ac-control", label: "AC control" },
         ],
       },
     ],

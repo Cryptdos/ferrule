@@ -1170,7 +1170,7 @@ export const TOOLS: Tool[] = [
         supply: { type: "string", description: "Existing supply name or id, to update" },
         name: { type: "string" },
         voltage: { type: "number", description: "Volts" },
-        system: { type: "string", enum: ["1ph", "3ph", "3ph-n", "dc", "dc-split"] },
+        system: { type: "string", enum: ["1ph", "3ph", "3ph-n", "dc", "dc-split", "ac-control"] },
         conductors: {
           type: "array",
           description: "New supply only: each conductor's name, colour (a core colour code, e.g. Bn, BuWh) and tag, in the system's order",
