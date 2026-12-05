@@ -10,7 +10,7 @@
  *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
  *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34; a selector's pole a column off its tag, E93).
  *  5. Plant and module views (E51, E60, E61).
- *  6. Check (E48, E49, E57, CK-21, a lone link end).
+ *  6. Check (E48, E49, E57, CK-21, a lone link end, a junction on a wire it isn't joined to, E104).
  *  7. Text on the sheet (E38, E39, E40, E41, E42, E44, E46, E67).
  *  8. Contacts, numbered by their coil's type (E75, E83).
  *  9. In-line parts at 4 units, and an interlock chain of six on a plant page (E95).
@@ -480,13 +480,34 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const lone = add("link", 110, 30, { label: "NOWHERE" });
   parts.lone = lone;
   w([c24, "106"], [lone, "1"]);
-  void c0;
+  // A junction on a wire it isn't joined to (E104): JOINED's feed tees at a junction that sits on the run of
+  // CROSSED's feed from a push button, routed by hand through it. Check warns; the dot isn't a join.
+  const jPb = add("pushbutton", 104, 18, { label: "CROSS" });
+  const crossed = add("lamp", 80, 34, { label: "CROSSED" });
+  const joined = add("lamp", 92, 34, { label: "JOINED" });
+  const stray = add("junction", 92, 24);
+  parts.strayJunction = stray;
+  parts.crossedLamp = crossed;
+  w([c24, "100"], [jPb, "13"]);
+  const byHand = (seg: Segment, pts: [number, number][]) => {
+    seg.points = pts;
+    seg.route = "manual";
+    return seg;
+  };
+  wires.crossedFeed = byHand(w([jPb, "14"], [crossed, "+V"]), [[104, 20], [104, 24], [80, 24], [80, 32]]);
+  // Its number slid along, clear of the dot.
+  setWireLabelAt(p, page.id, wires.crossedFeed.id, 0.3);
+  wires.joinedFeed = byHand(w([c24, "88"], [stray, "j"]), [[92, 10], [92, 24]]);
+  wires.joinedOn = byHand(w([stray, "j"], [joined, "+V"]), [[92, 24], [92, 32]]);
+  w([crossed, "-V"], [c0, "76"]);
+  w([joined, "-V"], [c0, "88"]);
   note(96, 40, [
     "Check: no finding for the earth block's spare ways;",
     "one line, Spare: n controller channels;",
     "the door switch confirmed by hand, an info line with",
     "Back to review; the pump's Enable unwired (a warning);",
     "NOWHERE has no partner (a warning). Both deliberate.",
+    "JOINED's junction sits on CROSSED's wire: a warning (E104).",
   ]);
 
   // ---------------------------------------------------------------- 7. Text on the sheet

@@ -99,3 +99,25 @@ describe("v0.8 E97: a coil's double-click goes nowhere; a contact's still goes t
     expect(linkedTarget(p, t)).toBe(timer.id);
   });
 });
+
+describe("v0.8 E98: what each terminal is missing, for its cross in Simulate", () => {
+  test("a contact without its NO: both crossed, as the point can't simulate; Earth never; a terminal with no role says so", async () => {
+    const { addPlant } = await import("./ops");
+    const { p } = sheet();
+    const it = addPlant(p, "", "Pump", ["1", "2", "E", "3", "4"], {
+      prefix: "U",
+      points: [
+        { name: "Fault", form: "contact", pins: ["1", "2", "E"], roles: { "1": "common", "2": "common", E: "earth" } },
+        { name: "Run", form: "contact", pins: ["3", "4"], roles: { "3": "common", "4": "line" } },
+      ],
+    });
+    const { deadPins } = await import("./points");
+    const dead = deadPins(it);
+    expect(dead.get("1")).toMatch(/needs a Common, and a Normally open or a Normally closed/);
+    expect(dead.get("2")).toMatch(/needs a Common/);
+    expect(dead.has("E")).toBe(false);
+    // A role the form hasn't is dropped when the point is made: 4 has none, and says so.
+    expect(dead.get("4")).toMatch(/^4 has no role/);
+    expect(dead.get("3")).toMatch(/needs a Common/);
+  });
+});

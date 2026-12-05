@@ -1252,7 +1252,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** In Simulate, double-click a coil: it's flagged and unflagged and goes nowhere. A row of its table still goes to that contact, and a contact's double-click still goes to its coil.
 
-- [ ] **E98. In Simulate, a plant terminal that does nothing is crossed out.** *Tweak. SM-19, SM-33. Found testing build 0.8.58, 4 Dec 2026.*
+- [x] **E98. In Simulate, a plant terminal that does nothing is crossed out.** *Built: PR 256.* *Tweak. SM-19, SM-33. Found testing build 0.8.58, 4 Dec 2026.*
 
   **What it's for.** A point with nothing set up does nothing in Simulate (SM-33), but nothing in Simulate says so: its toggle flips to *On* and nothing follows. What's missing is said only in the point's Properties (v0.6 E27), which isn't open in Simulate, and not in Check. KS-01's temperature sensor (sheet 3) is one: its terminals have no roles.
 
@@ -1326,7 +1326,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 in Simulate: T1-16's figures read as live and max, in amps at 24 V with no device (its supply says 24 V); switched to VA, 70 and 100.
 
-- [ ] **E104. Check flags a junction dot on a wire it isn't joined to.** *Fix. CK (a new statement). Found testing build 0.8.58, 5 Dec 2026.*
+- [x] **E104. Check flags a junction dot on a wire it isn't joined to.** *Built: PR 256.* *Fix. CK (a new statement). Found testing build 0.8.58, 5 Dec 2026.*
 
   **What's wrong.** A junction can sit on another wire's run without joining it: drawn, the dot says they're joined. KS-01 as tested: the motor's V lands on a junction of L3 that sits on the L1 wire, so it reads as on L1.
 
