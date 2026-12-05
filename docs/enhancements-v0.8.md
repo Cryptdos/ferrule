@@ -1653,7 +1653,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's devices in *Devices…*: each group's own columns; a lamp with no draw in amber; the rows set in; a column sorted.
 
-- [ ] **E126. KS-01: a 24 V actuator, its feedback coming up after its travel.** *Test case. SM-20, DE (a point's *Follows* and its delay). Raised 5 Dec 2026.*
+- [x] **E126. KS-01: a 24 V actuator, its feedback coming up after its travel.** *Built: PR 275.* *Test case. SM-20, DE (a point's *Follows* and its delay). Raised 5 Dec 2026.*
 
   **What it's for.** A damper or valve actuator as it's met on site: 24 V in, a 0–10 V control signal in, and a 0–10 V feedback out that says it's reached its end stop a while after it's told to go.
 

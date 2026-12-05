@@ -519,6 +519,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x6, step 5a (2026-12-05) | E121: `zig` and `zag` in `drawView` (`symbols.ts`) draw a break as the edge straight with one zigzag at its middle, `BREAK` (1 unit) across and along, for every break |
 | v0.8.x6, step 5b (2026-12-05) | E120: `otherSection` (`modules.ts`) gives a plant view showing one section the other and its view; `elementTexts` passes it as `section`, and `drawView` draws its break and words with *power by others*'s code, the words marked `breakWords`; Props' line with *Go to*; the canvas's double-click follows the words |
 | v0.8.x6, step 6 (2026-12-05) | E125: `kindColumns`, `deviceCell`, `sizeText` and `DEVICE_COL_LABELS` (`devices.ts`); `DevicesWindow.svelte`'s table as concept A: a group's heading names its columns (sorting within it), rows set in, *Not set* in amber, a size column, *Used*'s tags on hover; the window 1120 wide |
+| v0.8.x6, step 7 (2026-12-05) | E126: KS-01 sheet 5's damper actuator, built from what's there (a plant output's `follows` and `delay`, the UIO's IO7 and IO8 set to analogue output and input), with an expectation; no code changed. The finding it shows (an expectation held by a plant's follow delay reads *Broken*, not *Waiting*) is in the plan's §6 |
 
 ## 16. Open questions
 
