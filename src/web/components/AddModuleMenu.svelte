@@ -27,13 +27,13 @@
   let channels = $state(8);
   const ctrl = $derived(editor.project.controllers?.[0]);
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
-  $effect(() => {
-    if (open && useLib) void deviceLibrary.load();
-  });
-  /** Modules saved before as devices: this project's, then the shared library's. */
+  /**
+   * Modules saved before as devices: this project's, then the shared library's it hasn't (matched by serial),
+   * once the library's been opened in the Devices window (v0.8 E114: a project reads nothing from it before).
+   */
   const saved = $derived([
     ...(editor.project.devices ?? []).filter((d) => d.module).map((d) => ({ value: d.id, label: d.name })),
-    ...(useLib ? deviceLibrary.list.filter((d) => d.module && !editor.project.devices?.some((m) => m.id === d.id)).map((d) => ({ value: `lib:${d.id}`, label: `${d.name} (library)` })) : []),
+    ...(useLib ? deviceLibrary.list.filter((d) => d.module && !editor.project.devices?.some((m) => m.serial === d.serial)).map((d) => ({ value: `lib:${d.id}`, label: `${d.name} (library)` })) : []),
   ]);
 
   function pickNew(id: string) {

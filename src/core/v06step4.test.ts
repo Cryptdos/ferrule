@@ -338,7 +338,7 @@ describe("v0.6 step 4: E29, supplies", () => {
     const { p, pg } = sheet();
     const mains = addSupply(p, { name: "Mains", voltage: 400, system: "3ph-n" });
     const inc = addElement(p, pg, "supply", [20, 4], { params: { supply: mains.id } });
-    const dev = (id: string, v: number) => (p.devices ??= []).push({ id, name: `${v} V`, maker: "", part: "", kind: "", w: 10, h: 10, d: 0, library: false, takes: { v, kind: "ac" } });
+    const dev = (id: string, v: number) => (p.devices ??= []).push({ id, name: `${v} V`, maker: "", part: "", kind: "", w: 10, h: 10, d: 0, serial: "", takes: { v, kind: "ac" } });
     dev("d230", 230);
     dev("d400", 400);
     dev("d24", 24);

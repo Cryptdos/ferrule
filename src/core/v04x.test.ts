@@ -251,7 +251,7 @@ describe("step 2: supplies (M11, F2, F1)", () => {
     expect(before.some((f) => /\d+ loads don't say what supply they take/.test(f.message))).toBe(true);
     // A coil whose device takes 24 V AC, on the 24 V DC rails: the warning names both (v0.5 A38).
     const k = p.pages[1]!.elements.find((e) => e.symbol === "coil")!;
-    (p.devices ??= []).push({ id: "rly-ac", name: "Relay 24 V AC", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, library: false, takes: { v: 24, kind: "ac" } });
+    (p.devices ??= []).push({ id: "rly-ac", name: "Relay 24 V AC", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, serial: "", takes: { v: 24, kind: "ac" } });
     k.device = "rly-ac";
     const w = checkProject(p).filter((f) => /takes 24 V AC; it's fed from Controls, 24 V DC/.test(f.message));
     expect(w.map((f) => f.ids)).toEqual([[k.id]]);
@@ -1167,7 +1167,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     const f = fresh();
     const { project: p } = f;
     const loads = p.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "coil" || e.symbol === "lamp"));
-    (p.devices ??= []).push({ id: "load", name: "Load 1.5 VA", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, library: false, va: 1.5 });
+    (p.devices ??= []).push({ id: "load", name: "Load 1.5 VA", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, serial: "", va: 1.5 });
     for (const e of loads) e.device = "load";
     return { ...f, loads };
   };
@@ -1212,7 +1212,7 @@ describe("step 14: supply load in Simulate (M12)", () => {
     // A coil given a 0.6 VA device draws that.
     const coil = loads.find((e) => e.symbol === "coil")!;
     const w0 = fig(p).by(/24V out/).worstVa;
-    p.devices!.push({ id: "dev1", name: "Relay", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, library: false, va: 0.6 });
+    p.devices!.push({ id: "dev1", name: "Relay", maker: "", part: "", kind: "", w: 16, h: 80, d: 0, serial: "", va: 0.6 });
     coil.device = "dev1";
     expect(fig(p).by(/24V out/).worstVa).toBeCloseTo(w0 - 1.5 + 0.6, 6);
   });
@@ -1249,7 +1249,7 @@ describe("step 15: relay pins from the part (M4; wire colour by function went in
     const iec = contactTable(p, coil).map((r) => r[1]);
     // A relay's poles numbered as a changeover's (v0.8 E75): normally open n1/n4.
     expect(iec).toEqual(["11-14", "21-24", "31-34", "41-44"]);
-    p.devices!.push({ id: "rly", name: "Relay 2CO", maker: "", part: "", kind: "relay", w: 27, h: 80, d: 0, library: false, poles: 2 });
+    p.devices!.push({ id: "rly", name: "Relay 2CO", maker: "", part: "", kind: "relay", w: 27, h: 80, d: 0, serial: "", poles: 2 });
     coil.device = "rly";
     // Its numbers don't change with a device.
     expect(contactTable(p, coil).map((r) => r[1])).toEqual(iec);

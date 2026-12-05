@@ -6,7 +6,7 @@
  */
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
-import { parseComms, projectCopy, type DeviceEntry, type ProjectDevice } from "./devices";
+import { isSerial, newSerial, nextName, parseComms, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type ProjectDevice } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -2602,35 +2602,62 @@ function devicesOf(project: Project): ProjectDevice[] {
 }
 
 /**
- * Bring a library device into the project (or refresh the project's copy).
- * GA items using it that still had the old size take the new one.
+ * Bring a library device into the project (v0.8 E114): a copy with an id of the project's own and the
+ * library's serial. It never overwrites: a device the project has already (the same serial) is returned
+ * as it is, for a sync to bring together by hand.
  */
 export function useLibraryDevice(project: Project, entry: DeviceEntry): ProjectDevice {
   const list = devicesOf(project);
-  const copy = projectCopy(entry);
-  const i = list.findIndex((d) => d.id === entry.id);
-  if (i < 0) {
-    list.push(copy);
-    return copy;
-  }
-  const old = list[i]!;
-  list[i] = copy;
-  if (old.w !== copy.w || old.h !== copy.h) resizeDeviceItems(project, entry.id, old, copy);
+  const have = entry.serial ? list.find((d) => d.serial === entry.serial) : undefined;
+  if (have) return have;
+  const copy: ProjectDevice = { ...projectCopy(entry), id: newId("dev") };
+  list.push(copy);
   return copy;
 }
 
-/** A device made in this project only (not in the library). */
-export function addProjectDevice(project: Project, d: Omit<ProjectDevice, "id" | "library">): ProjectDevice {
-  if (!d.name.trim()) throw new OpError("A device needs a name");
-  if (!(d.w > 0) || !(d.h > 0)) throw new OpError("A device needs a width and height");
-  const dev: ProjectDevice = { ...d, name: d.name.trim(), id: newId("dev"), library: false };
-  if (dev.ways !== undefined && dev.ways >= 1) dev.ways = Math.floor(dev.ways);
-  else delete dev.ways;
-  devicesOf(project).push(dev);
+/** *Bring in as new* (v0.8 E114): a library device in beside the project's own, with a new serial and a name of its own. */
+export function bringInAsNew(project: Project, entry: DeviceEntry): ProjectDevice {
+  const list = devicesOf(project);
+  const copy: ProjectDevice = { ...projectCopy(entry), id: newId("dev"), serial: newSerial(), name: nextName(entry.name, list.map((d) => d.name)) };
+  list.push(copy);
+  return copy;
+}
+
+/** *Duplicate* (v0.8 E114): a new device like this one, with a new serial, named *Name (2)*, used by nothing yet. */
+export function duplicateProjectDevice(project: Project, id: string): ProjectDevice {
+  const list = devicesOf(project);
+  const d = list.find((x) => x.id === id);
+  if (!d) throw new OpError(`No device "${id}" in this project`);
+  const copy: ProjectDevice = { ...clone(d), id: newId("dev"), serial: newSerial(), name: nextName(d.name, list.map((x) => x.name)) };
+  list.splice(list.indexOf(d) + 1, 0, copy);
+  return copy;
+}
+
+/**
+ * *Sync to this project* (v0.8 E114): the project's device with the library device's serial takes the
+ * ticked fields as the library has them. What has it follows (a GA's sizes, DE-91).
+ */
+export function syncFromLibrary(project: Project, entry: DeviceEntry, fields: string[]): ProjectDevice {
+  const dev = devicesOf(project).find((d) => d.serial === entry.serial);
+  if (!dev) throw new OpError(`${entry.name} isn't in this project`);
+  updateProjectDevice(project, dev.id, syncPatch(entry, fields) as Partial<ProjectDevice>);
   return dev;
 }
 
-export function updateProjectDevice(project: Project, id: string, patch: Partial<Omit<ProjectDevice, "id" | "library">>): void {
+/** A device made in this project, with a serial of its own unless it's given one. */
+export function addProjectDevice(project: Project, d: Omit<ProjectDevice, "id" | "serial"> & { serial?: string }): ProjectDevice {
+  if (!d.name.trim()) throw new OpError("A device needs a name");
+  if (!(d.w > 0) || !(d.h > 0)) throw new OpError("A device needs a width and height");
+  const list = devicesOf(project);
+  const serial = d.serial && isSerial(d.serial) && !list.some((x) => x.serial === d.serial) ? d.serial : newSerial();
+  const dev: ProjectDevice = { ...d, name: d.name.trim(), id: newId("dev"), serial };
+  if (dev.ways !== undefined && dev.ways >= 1) dev.ways = Math.floor(dev.ways);
+  else delete dev.ways;
+  list.push(dev);
+  return dev;
+}
+
+export function updateProjectDevice(project: Project, id: string, patch: Partial<Omit<ProjectDevice, "id" | "serial">>): void {
   const dev = devicesOf(project).find((d) => d.id === id);
   if (!dev) throw new OpError(`No device "${id}" in this project`);
   const old = { w: dev.w, h: dev.h };
@@ -2667,6 +2694,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("gives" in patch) {
     if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ...(typeof patch.gives.ac === "boolean" ? { ac: patch.gives.ac } : {}) };
     else delete dev.gives;
+  }
+  // A controller module's model, as a sync brings it (v0.8 E114).
+  if ("module" in patch) {
+    const m = parseModuleTemplate(patch.module);
+    if (m) dev.module = m;
+    else delete dev.module;
   }
   // What a host can do on a network (v0.7 E22).
   if ("comms" in patch) {

@@ -4,7 +4,8 @@
    * drawn part, terminal strip, module and plant item, each with the real
    * device it is. A device is picked in a row's drop-down, or for the ticked
    * rows at once with *Set picked to…*; a row picked shows its device in
-   * Properties, which is where a device is edited.
+   * Properties, which is where a device is edited. The devices themselves are
+   * listed in the Devices window (v0.8 E114), the project's and the library's.
    */
   import { DEVICE_GROUPS, deviceRows, deviceSuits, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { setDevices } from "../../core/ops";
@@ -17,8 +18,6 @@
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
   const left = $derived(rows.filter((r) => !r.device).length);
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length));
-  /** Devices no row has: reached here, to edit or delete. */
-  const unused = $derived(devices.filter((d) => !rows.some((r) => r.device?.id === d.id)));
 
   /** Folded groups, by key. Not saved. */
   let folded: string[] = $state([]);
@@ -83,23 +82,6 @@
           {/each}
         {/if}
       {/each}
-      {#if unused.length}
-        <div class="ghead">
-          <button class="fold" onclick={() => fold("unused")}>{folded.includes("unused") ? "▸" : "▾"}</button>
-          <span></span>
-          <button class="gname" onclick={() => fold("unused")}>Devices not used yet ({unused.length})</button>
-        </div>
-        {#if !folded.includes("unused")}
-          {#each unused as d (d.id)}
-            <div class="row unused" class:picked={editor.designPick.device === d.id} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [], device: d.id })} onkeydown={() => {}}>
-              <span></span>
-              <span class="tag">{d.name}</span>
-              <span class="what">{[d.maker, d.part].filter(Boolean).join(" ")}</span>
-              <span></span>
-            </div>
-          {/each}
-        {/if}
-      {/if}
     </div>
   </div>
   <div class="panel side">

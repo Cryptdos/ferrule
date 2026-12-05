@@ -1458,7 +1458,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 in Simulate: each tab on sheet 1 and on all sheets; a row pinned from three tabs, there after closing and opening the project; *Changed first* after clicking a switch; Power folded at the transformer; *Figures* through its five settings; a short in red and an over-rated breaker in amber, both above the tabs.
 
-- [ ] **E114. Devices: one window for the project's and the library's, kept apart and synced by hand.** *Tweak. DE-87, DE-89, DE-90, LA-39 (and new statements). Raised testing build 0.8.58; designed and ruled 5 Dec 2026 (`device-management.md`, with its mock-ups). Replaces E110.*
+- [x] **E114. Devices: one window for the project's and the library's, kept apart and synced by hand.** *Built: PR 262.* *Tweak. DE-87, DE-89, DE-90, LA-39 (and new statements). Raised testing build 0.8.58; designed and ruled 5 Dec 2026 (`device-management.md`, with its mock-ups). Replaces E110.*
 
   **What's wrong.** There's no list of the devices themselves: six MCBs is a long, unsorted run of rows, and a device is reached only through a thing that has it. The library can't be edited. A device brought from the library is a copy with nothing to say how the two differ or to bring them together.
 

@@ -23,7 +23,7 @@ import {
   clone,
   newId,
 } from "./model";
-import type { ProjectDevice } from "./devices";
+import { isSerial, newSerial, type ProjectDevice } from "./devices";
 import { OpError, addPage, addPlant, addSwitchedLine, distParamKeys, getPage, prefixOf, syncPlantViews, updateZones } from "./ops";
 import { isMaster, isSlave, locate } from "./xref";
 
@@ -102,7 +102,10 @@ export function bringDevices(project: Project, devices: ProjectDevice[] | undefi
   for (const d of devices ?? []) {
     if (project.devices?.some((x) => x.id === d.id)) continue;
     project.devices ??= [];
-    project.devices.push(clone(d));
+    // A serial is one device's (v0.8 E114): one the project has already under another id makes this a new one.
+    const c = clone(d);
+    if (!isSerial(c.serial) || project.devices.some((x) => x.serial === c.serial)) c.serial = newSerial();
+    project.devices.push(c);
   }
 }
 
