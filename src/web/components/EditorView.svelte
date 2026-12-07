@@ -365,14 +365,25 @@
 
   let exporting = $state(false);
 
-  /** Print or Export PDF asks *Full* or *Streamlined* first (v0.8 E127), *Full* to start, whatever's on screen. */
+  /**
+   * Print or Export PDF asks two things first (v0.8 E127, E131): *Full* or *Streamlined*, and *Black & white* or
+   * *Colour*, *Full* and *Black & white* to start whatever's on screen. Not kept: each asks again.
+   */
   let asking: "print" | "pdf" | null = $state(null);
+  let askStreamlined = $state(false);
+  let askColour = $state(false);
+  const ask = (what: "print" | "pdf") => {
+    askStreamlined = false;
+    askColour = false;
+    asking = what;
+  };
+  const printQuery = (streamlined: boolean, colour: boolean) => [streamlined ? "streamlined=1" : "", colour ? "colour=1" : ""].filter(Boolean).join("&");
 
-  async function exportPdf(streamlined = false) {
+  async function exportPdf(streamlined = false, colour = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${streamlined ? "?streamlined=1" : ""}`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${printQuery(streamlined, colour) ? `?${printQuery(streamlined, colour)}` : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -417,15 +428,16 @@
     else open[name] = !open[name];
   }
 
-  async function print(streamlined = false) {
+  async function print(streamlined = false, colour = false) {
     await editor.saveNow();
-    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${streamlined ? "&streamlined=1" : ""}`, "_blank");
+    const q = printQuery(streamlined, colour);
+    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${q ? `&${q}` : ""}`, "_blank");
   }
-  function asked(streamlined: boolean) {
+  function asked() {
     const what = asking;
     asking = null;
-    if (what === "pdf") void exportPdf(streamlined);
-    else if (what === "print") void print(streamlined);
+    if (what === "pdf") void exportPdf(askStreamlined, askColour);
+    else if (what === "print") void print(askStreamlined, askColour);
   }
 
   const saveText = $derived(
@@ -648,10 +660,10 @@
       <div class="group">
         <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
-        <button class="icon" onclick={() => (asking = "pdf")} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
+        <button class="icon" onclick={() => ask("pdf")} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
         <!-- Each sheet as Print shows it, as a DXF file, in a zip (v0.7 E20). -->
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
-        <button class="icon" onclick={() => (asking = "print")} title="Print (opens the print view)"><Icon name="print" /></button>
+        <button class="icon" onclick={() => ask("print")} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
         <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title="Settings, and Status: Claude's connection, Quit Ferrule"><Icon name="gear" /></button>
       </div>
@@ -896,12 +908,19 @@
   <DevicesWindow {editor} onclose={() => (open.devices = false)} />
 {/if}
 {#if asking}
-  <Modal title={asking === "pdf" ? "Export PDF" : "Print"} store="print-ask" width={440} onclose={() => (asking = null)}>
-    <p>Every sheet, as it's drawn, or streamlined: the small print hidden (terminal markings, ratings, wire colour codes, the numbers on drops to a rail, and every tag but a coil's and its contacts'), nothing moved, and <em>Streamlined view</em> under each title block. Layout sheets print as they are.</p>
+  <Modal title={asking === "pdf" ? "Export PDF" : "Print"} store="print-ask" width={460} onclose={() => (asking = null)}>
+    <p>Every sheet, as it's drawn or streamlined (the small print hidden, nothing moved, <em>Streamlined view</em> under each title block), in black and white or in colour (each wire and rail in its colour, black where it has none). Layout sheets print as they are.</p>
+    <div class="choice" role="radiogroup" aria-label="View">
+      <button class:active={!askStreamlined} onclick={() => (askStreamlined = false)}>Full</button>
+      <button class:active={askStreamlined} onclick={() => (askStreamlined = true)}>Streamlined</button>
+    </div>
+    <div class="choice" role="radiogroup" aria-label="Ink">
+      <button class:active={!askColour} onclick={() => (askColour = false)}>Black &amp; white</button>
+      <button class:active={askColour} onclick={() => (askColour = true)}>Colour</button>
+    </div>
     <div class="buttons">
       <!-- svelte-ignore a11y_autofocus -->
-      <button class="primary" autofocus onclick={() => asked(false)}>Full</button>
-      <button onclick={() => asked(true)}>Streamlined</button>
+      <button class="primary" autofocus onclick={asked}>{asking === "pdf" ? "Export" : "Print"}</button>
       <button onclick={() => (asking = null)}>Cancel</button>
     </div>
   </Modal>
@@ -1188,5 +1207,25 @@
     border-radius: 4px;
     font-size: 13px;
     z-index: 30;
+  }
+  .choice {
+    display: flex;
+    gap: 0;
+    margin: 0.4em 0;
+  }
+  .choice button {
+    flex: 1;
+    border-radius: 0;
+  }
+  .choice button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .choice button:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .choice button.active {
+    background: var(--accent, #2563eb);
+    border-color: var(--accent, #2563eb);
+    color: #fff;
   }
 </style>

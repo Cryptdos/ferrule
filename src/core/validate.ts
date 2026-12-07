@@ -576,6 +576,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       rot,
       ...(e.flip === true ? { flip: true } : {}),
       ...(isVec(e.labelAt) && (e.labelAt[0] || e.labelAt[1]) ? { labelAt: [e.labelAt[0], e.labelAt[1]] as [number, number] } : {}),
+      ...(isVec(e.tagAt) && (e.tagAt[0] || e.tagAt[1]) ? { tagAt: [e.tagAt[0], e.tagAt[1]] as [number, number] } : {}),
       ...(isVec(e.ratingAt) && (e.ratingAt[0] || e.ratingAt[1]) ? { ratingAt: [e.ratingAt[0], e.ratingAt[1]] as [number, number] } : {}),
       ...namesAtOf(e.namesAt),
       ...(e.symbol === "wiresizes" && Array.isArray(e.sizeRows)

@@ -450,7 +450,8 @@ describe("step 6: movable labels (T14, T7, T13)", () => {
     before.forEach((b, i) => {
       const a = after[i]!;
       if (b.t !== "text" || a.t !== "text") return;
-      const moved = b.role === "tag" || b.role === "label" || b.block;
+      // A coil's tag is in its box, dragged by itself (v0.8 E136): not part of the label block.
+      const moved = (b.role === "tag" && !b.ownTag) || b.role === "label" || b.block;
       expect(a.at).toEqual(moved ? [b.at[0] + 3, b.at[1] - 2] : b.at);
     });
     const back = parseProject(JSON.parse(JSON.stringify(p)));

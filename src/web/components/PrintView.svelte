@@ -5,7 +5,7 @@
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `streamlined`: printed streamlined (v0.8 E127), asked when Print or Export PDF is picked; full to start. */
-  let { project, autoprint = false, solo = 0, streamlined = false }: { project: Project; autoprint?: boolean; solo?: number; streamlined?: boolean } = $props();
+  let { project, autoprint = false, solo = 0, streamlined = false, colour = false }: { project: Project; autoprint?: boolean; solo?: number; streamlined?: boolean; colour?: boolean } = $props();
 
   const pages = $derived(solo ? project.pages.filter((p) => p.number === solo) : project.pages);
 
@@ -34,7 +34,7 @@
     height={solo ? "100%" : `${SHEET_MM.h}mm`}
     viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}"
   >
-    <Sheet {project} {page} {streamlined} />
+    <Sheet {project} {page} {streamlined} colourPrint={colour} />
   </svg>
 {/each}
 

@@ -256,6 +256,10 @@
         <span>Device</span>
         <span class:none={!dev}>{dev ? deviceLabel(dev) : "none yet: its generic size"}</span>
         <button class="link-btn" onclick={() => editor.showDevice(rowKey)} title="Its row in Design's Devices view, where its device is picked">In Design →</button>
+        {#if dev && editor.project.devices?.some((d) => d.id === dev.id)}
+          <!-- v0.8 E134: to the device itself, to edit it. -->
+          <button class="link-btn" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>
+        {/if}
       </div>
       {#if dev && devSize && handSized}
         <p class="hint">

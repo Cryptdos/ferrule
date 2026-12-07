@@ -141,7 +141,7 @@
       <span class="hint">{m.address ? "set by hand: clear it for rail order" : "rail order"}</span>
     </span>
   </label>
-  <div class="field"><span>Device</span><span>{device ? device.name : "None yet"} <button class="link" onclick={() => editor.showDevice(`plant:${module.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button></span></div>
+  <div class="field"><span>Device</span><span>{device ? device.name : "None yet"} <button class="link" onclick={() => editor.showDevice(`plant:${module.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if device && editor.project.devices?.some((d) => d.id === device.id)} <button class="link" onclick={() => editor.goToDevice(device.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</span></div>
   {#if sharedPins(module).length > 1}
     <label class="tick" title="Its commons (C, RET, 0 V) are joined inside the module, as its datasheet has it: one return carries them all, in Simulate and the wiring check, and its view shows the link">
       <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside

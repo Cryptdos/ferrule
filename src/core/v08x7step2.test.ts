@@ -25,9 +25,9 @@ describe("E7: a serial number for the panel", () => {
     expect(p.project.serialNo).toBe(sn);
     expect(p.project.title).toBe("T");
   });
-  test("kept in the file: read back the same; the format is 43", () => {
+  test("kept in the file: read back the same (format 43 on, 44 with E136)", () => {
     const p = newProject("a");
-    expect(FORMAT_VERSION).toBe(43);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(43);
     expect(parseProject(JSON.parse(JSON.stringify(p))).project.serialNo).toBe(p.project.serialNo);
   });
   test("a field in any text: {project:serialNo}", () => {

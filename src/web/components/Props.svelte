@@ -122,6 +122,12 @@
   {#if one && def}
     <h3>{partName(one)}</h3>
     <div class="pos">Sheet {page.number} · column {columnOf(one.pos[0])} · ({one.pos[0]}, {one.pos[1]})</div>
+    <!-- Its device, with *Go to device* (v0.8 E134): a part's own, or a plant view's plant's. None, no line. -->
+    {@const devId = one.device ?? (one.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant)?.device : undefined)}
+    {@const dev = devId ? editor.project.devices?.find((d) => d.id === devId) : undefined}
+    {#if dev}
+      <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
+    {/if}
     {@const master = masterOf(editor.project, one)}
     {#if isSlave(one)}
       <label>
@@ -485,10 +491,10 @@
         {/if}
       </p>
     {/if}
-    {#if one.labelAt || one.ratingAt}
+    {#if one.labelAt || one.ratingAt || one.tagAt}
       <!-- Its label block or its rating was dragged clear (v0.4.x T14, v0.8 E40): both go back. -->
       <div class="buttons">
-        <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null, ratingAt: null })); }}>Label back to its place</button>
+        <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { labelAt: null, ratingAt: null, tagAt: null })); }}>Label back to its place</button>
       </div>
     {/if}
     {#if one.symbol === "link" && one.params.turned === true}

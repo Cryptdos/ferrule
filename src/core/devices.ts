@@ -315,6 +315,13 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
 export const formatTakes = (t: Takes) => `${t.v} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;
 
+/** A transformer's rating as printed from its device (v0.8 E135): *400/24V 50VA*, as a typed one is written. */
+export function transformerRatingText(d: Pick<ProjectDevice, "takes" | "gives" | "ratingVa"> | undefined): string | undefined {
+  if (!d || !(typeof d.ratingVa === "number" && d.ratingVa > 0)) return undefined;
+  const volts = d.takes?.v && d.gives?.v ? `${d.takes.v}/${d.gives.v}V ` : "";
+  return `${volts}${Math.round(d.ratingVa * 100) / 100}VA`;
+}
+
 /** "10 A", "6.3 A": a rated current as printed. */
 export const ampsRating = (a: number): string => `${Math.round(a * 100) / 100} A`;
 

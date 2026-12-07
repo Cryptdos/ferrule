@@ -29,6 +29,7 @@
     ops = null,
     positions = null,
     colourCheck = false,
+    colourPrint = false,
     streamlined = false,
     gaPreview = null,
     under,
@@ -58,6 +59,8 @@
     positions?: Record<string, number> | null;
     /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
     colourCheck?: boolean;
+    /** Printed in colour (v0.8 E131): wires and busbars in their colours as Colour check has them, black where none, no hatching. */
+    colourPrint?: boolean;
     /** A streamlined view (v0.8 E127): the small print hidden, nothing moved. Not on a layout sheet. */
     streamlined?: boolean;
     /** GA items being dragged or sized: where they'd go. */
@@ -135,24 +138,6 @@
     {/each}
   {/if}
   {@render under?.()}
-  {#if colourCheck}
-    <!-- Busbars in their colour: their own, else their distribution's. -->
-    {#each page.elements.filter((e) => isBar(e)) as el (el.id)}
-      {@const len = Number(el.params.length) || 0}
-      {@const own = String(el.params.colour ?? "")}
-      {@const dist = project.distributions.find((d) => d.id === el.params.dist)}
-      {@const css = coreCss(own || dist?.colour)}
-      <!-- A block or rail is drawn across the sheet: it doesn't turn (v0.6 E5). -->
-      {@const line = `${el.pos[0]},${el.pos[1]} ${el.pos[0] + len},${el.pos[1]}`}
-      {#if !css.length}
-        <polyline class="cc-none bar" points={line} />
-      {:else}
-        <polyline class="cc-edge bar" points={line} />
-        <polyline class="cc bar" points={line} style:stroke={css[0]} />
-        {#if css[1]}<polyline class="cc cc-second bar" points={line} style:stroke={css[1]} />{/if}
-      {/if}
-    {/each}
-  {/if}
   <g class="wires" class:dim={dimDraft} data-dxf="WIRES">
     {#each page.segments as seg (seg.id)}
       {@const pts = routes?.get(seg.id) ?? routeOf(page, seg)}
@@ -166,13 +151,13 @@
              current is drawn solid under them, so they read as moving (v0.8 E105); dashed again when it carries none. -->
         <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
       {/if}
-      {#if colourCheck}
+      {#if colourCheck || colourPrint}
         <!-- A field wire shows only a colour set on it by hand (v0.8 E90): one left from before it was a field wire isn't used. -->
         {@const css = field.has(seg.id) && !seg.colourSet ? [] : coreCss(seg.colour)}
         {@const line = drawn}
         {#if !css.length}
           <!-- No colour set: drawn hatched grey, so it stands out. -->
-          <polyline class="cc-none" points={line} />
+          {#if colourCheck}<polyline class="cc-none" points={line} />{/if}
         {:else}
           <polyline class="cc-edge" points={line} />
           <polyline class="cc" points={line} style:stroke={css[0]} />
@@ -225,6 +210,30 @@
       />
     </g>
   {/each}
+  {#if colourCheck || colourPrint}
+    <!-- Busbars in their colour: their own, else their distribution's. Drawn over the parts (v0.8 E133), so a rail is
+         its colour, edged as a wire is, not black with a coloured border; its junction dots drawn again on top. -->
+    {#each page.elements.filter((e) => isBar(e)) as el (el.id)}
+      {@const len = Number(el.params.length) || 0}
+      {@const own = String(el.params.colour ?? "")}
+      {@const dist = project.distributions.find((d) => d.id === el.params.dist)}
+      {@const css = coreCss(own || dist?.colour)}
+      <!-- A block or rail is drawn across the sheet: it doesn't turn (v0.6 E5). -->
+      {@const line = `${el.pos[0]},${el.pos[1]} ${el.pos[0] + len},${el.pos[1]}`}
+      {#if !css.length}
+        {#if colourCheck}<polyline class="cc-none bar" points={line} />{/if}
+      {:else}
+        <polyline class="cc-edge bar" points={line} />
+        <polyline class="cc bar" points={line} style:stroke={css[0]} />
+        {#if css[1]}<polyline class="cc cc-second bar" points={line} style:stroke={css[1]} />{/if}
+      {/if}
+    {/each}
+    <g class="wires">
+      {#each dots as d, i (i)}
+        <circle cx={d[0]} cy={d[1]} r="0.35" />
+      {/each}
+    </g>
+  {/if}
   {#each clouds as c (c.id)}
     {@const [x, y, w] = c.rect}
     <g class="cloud" class:dim={dimAnnotate} data-dxf="ANNOTATIONS">

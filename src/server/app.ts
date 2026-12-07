@@ -209,7 +209,10 @@ export function createApp({ storage, library, designs, devices, assets, version 
     if (!pdf || !selfUrl) throw new PdfError("PDF export isn't available on this server");
     // Full, or streamlined where asked (v0.8 E127).
     const simple = c.req.query("streamlined") === "1";
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${simple ? "?streamlined=1" : ""}`);
+    // In colour or black and white (v0.8 E131).
+    const colour = c.req.query("colour") === "1";
+    const q = [simple ? "streamlined=1" : "", colour ? "colour=1" : ""].filter(Boolean).join("&");
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${q ? `?${q}` : ""}`);
     const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
@@ -307,7 +310,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const solo = Number(c.req.query("page")) || 0;
     // Printed streamlined (v0.8 E127): asked when Print or Export PDF is picked, full unless asked.
     const simple = c.req.query("streamlined") === "1";
-    const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};window.__FERRULE_STREAMLINED__=${simple};</script>`;
+    const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};window.__FERRULE_STREAMLINED__=${simple};window.__FERRULE_COLOUR__=${c.req.query("colour") === "1"};</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });
 

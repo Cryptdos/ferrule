@@ -70,14 +70,14 @@ describe("v0.8 E95: in-line parts are 4 units from terminal to terminal", () => 
       expect([s, JSON.stringify(params), touching]).toEqual([s, JSON.stringify(params), []]);
     }
   });
-  test("boxes keep their size: a coil's 3.2 by 2.2, a fuse's carrier 3.2 long, an overload's 2.6; the lamp 2 across", () => {
+  test("boxes keep their size: a coil's 8.65 by 4.33 mm (v0.8 E136), a fuse's carrier 3.2 long, an overload's 2.6; the lamp 2 across", () => {
     const box = (s: string, params: Record<string, ParamValue> = {}) => {
       const r = localGeometry(part(s, params), "").prims.find((q) => q.t === "poly")!;
       const ys = r.t === "poly" ? r.pts.map((v) => v[1]) : [];
       const xs = r.t === "poly" ? r.pts.map((v) => v[0]) : [];
       return [Math.round((Math.max(...xs) - Math.min(...xs)) * 10) / 10, Math.round((Math.max(...ys) - Math.min(...ys)) * 10) / 10];
     };
-    expect(box("coil")).toEqual([3.2, 2.2]);
+    expect(box("coil")).toEqual([4.7, 2.3]);
     expect(box("fuse")[1]).toBe(3.2);
     expect(box("isolator", { function: "overload", poles: 1 })[1]).toBe(2.6);
     const c = localGeometry(part("lamp"), "").prims.find((q) => q.t === "circle")!;
