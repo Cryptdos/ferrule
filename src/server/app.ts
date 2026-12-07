@@ -26,6 +26,8 @@ export interface AppOptions {
   command?: { command: string; args: string[] };
   /** Stop the server (the Status page's Quit Ferrule). */
   quit?: () => void;
+  /** Show a file in its folder, on the machine Ferrule runs on (v0.8 E188); unset where there's none to show it on. */
+  reveal?: (path: string) => void;
 }
 
 /** Only pages served from this machine may call /mcp from a browser (DNS-rebinding guard). */
@@ -44,7 +46,7 @@ function fileName(s: string): string {
   return s.replace(/[^A-Za-z0-9._ -]+/g, "-").trim() || "drawing";
 }
 
-export function createApp({ storage, library, designs, devices, assets, version = "dev", pdf, selfUrl, mcp, examples, command, quit }: AppOptions): Hono {
+export function createApp({ storage, library, designs, devices, assets, version = "dev", pdf, selfUrl, mcp, examples, command, quit, reveal }: AppOptions): Hono {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -158,7 +160,17 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const project = await storage.load(id);
     c.header("x-ferrule-version", storage.version(id));
     c.header("x-ferrule-file", encodeURIComponent(storage.fileName(id)));
+    // Where its file is (v0.8 E188): said in the Project window and on hovering its name. Nothing is kept for it.
+    c.header("x-ferrule-path", encodeURIComponent(storage.path(id)));
     return c.json(project);
+  });
+
+  // *Show in folder* (v0.8 E188): the project's file shown in its folder, on the machine Ferrule runs on.
+  app.post("/api/projects/:id/reveal", (c) => {
+    const id = c.req.param("id");
+    if (!reveal) return c.json({ error: "There's no folder to show it in on this server" }, 501);
+    reveal(storage.path(id));
+    return c.json({ ok: true });
   });
 
   app.put("/api/projects/:id", async (c) => {

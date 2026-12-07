@@ -30,9 +30,10 @@
       return;
     }
     try {
-      const [{ project, version, file }] = await Promise.all([api.load(id), loadAvoid()]);
+      const [{ project, version, file, path }] = await Promise.all([api.load(id), loadAvoid()]);
       editor = new Editor(project, version);
       editor.fileName = file;
+      editor.filePath = path;
       editor.watch();
       const url = `?project=${encodeURIComponent(id)}`;
       if (location.search !== url) history.pushState(null, "", url);

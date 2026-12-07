@@ -1,4 +1,6 @@
 <script lang="ts">
+  /** A file's name from its path, on Windows or anywhere else. */
+  const fileOf = (path: string) => path.split(/[\\/]/).pop() ?? "";
   import { api, type ProjectSummary } from "../api";
   import FileBrowser from "./FileBrowser.svelte";
   import DeletedDialog from "./DeletedDialog.svelte";
@@ -194,7 +196,9 @@
             <button class="open" onclick={() => onopen(p.id)} title={p.path}>
               <SheetThumb id={p.id} modified={p.modified} />
               <div class="text">
-                <strong>{p.name}{#if p.title && p.title !== p.name}<span class="ttl">{p.title}</span>{/if}</strong>
+                <!-- Its title, and under it its file's name (v0.8 E188), so a copy and its original are told apart. -->
+                <strong>{p.title || p.name}</strong>
+                <span class="file">{fileOf(p.path) || p.name}</span>
                 <span>{[p.panelName, p.client].filter(Boolean).join(" · ") || "\u00a0"}</span>
                 <span>{[p.revision ? `Rev ${p.revision}` : "", `${p.pages} ${p.pages === 1 ? "sheet" : "sheets"}`, `saved ${savedText(p.modified)}`].filter(Boolean).join(" · ")}</span>
               </div>
@@ -244,11 +248,9 @@
   .deleted-link {
     margin-top: 10px;
   }
-  .ttl {
-    margin-left: 0.6em;
-    font-weight: normal;
-    font-size: 13px;
-    color: #667;
+  .text span.file {
+    font-family: ui-monospace, monospace;
+    font-size: 12px;
   }
   .ask {
     display: flex;

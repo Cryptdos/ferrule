@@ -75,7 +75,7 @@
       <button
         onclick={() =>
           grouped
-            ? download(`${base} markers grouped.csv`, toCsv(groups, [["text", "Marker"], ["count", "Count"], ["what", "What"]]))
+            ? download(`${base} markers grouped.csv`, toCsv(groups, [["text", "Marker"], ["count", "Count"], ["what", "Goes on"]]))
             : download(`${base} markers.csv`, toCsv(markers, [["text", "Marker"], ["what", "What"], ["wire", "Wire"], ["colour", "Colour"], ["size", "Size (mm²)"], ["where", "Sheet-col"]]))}>Download CSV</button
       >
     {:else if tab === "points"}
@@ -129,7 +129,7 @@
   {:else if tab === "markers"}
     <table>
       {#if grouped}
-        <thead><tr><th>Marker</th><th>Count</th><th>What</th></tr></thead>
+        <thead><tr><th>Marker</th><th>Count</th><th>Goes on</th></tr></thead>
         <tbody>
           {#each groups as g, i (i)}<tr><td>{g.text}</td><td>{g.count}</td><td>{g.what}</td></tr>{/each}
         </tbody>

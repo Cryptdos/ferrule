@@ -103,6 +103,8 @@ export const api = {
   saveAs: (id: string, path: string, overwrite = false) =>
     call<{ id: string }>(`/api/projects/${encodeURIComponent(id)}/save-as`, { method: "POST", body: JSON.stringify({ path, overwrite }) }),
   rename: (id: string, name: string) => call<{ id: string }>(`/api/projects/${encodeURIComponent(id)}/rename`, { method: "POST", body: JSON.stringify({ name }) }),
+  /** Show a project's file in its folder (v0.8 E188). */
+  reveal: (id: string) => call<{ ok: true }>(`/api/projects/${encodeURIComponent(id)}/reveal`, { method: "POST" }),
   upload: (name: string, text: string) => call<{ id: string }>(`/api/projects/upload?name=${encodeURIComponent(name)}`, { method: "POST", body: text }),
   backups: (id: string) => call<BackupList>(`/api/projects/${encodeURIComponent(id)}/backups`),
   restoreBackup: (id: string, file: string, name: string) =>
@@ -136,13 +138,18 @@ export const api = {
       call<DeviceEntry>(`/api/devices/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`, { method: "DELETE" }),
     fileUrl: (id: string, name: string) => `/api/devices/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`,
   },
-  load: async (id: string): Promise<{ project: Project; version: string; file: string }> => {
+  load: async (id: string): Promise<{ project: Project; version: string; file: string; path: string }> => {
     const res = await fetch(`/api/projects/${encodeURIComponent(id)}`);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.error ?? `${res.status} ${res.statusText}`);
     }
-    return { project: await res.json(), version: res.headers.get("x-ferrule-version") ?? "", file: decodeURIComponent(res.headers.get("x-ferrule-file") ?? "") };
+    return {
+      project: await res.json(),
+      version: res.headers.get("x-ferrule-version") ?? "",
+      file: decodeURIComponent(res.headers.get("x-ferrule-file") ?? ""),
+      path: decodeURIComponent(res.headers.get("x-ferrule-path") ?? ""),
+    };
   },
   /** Save; `version` is what we last loaded or saved. Throws ConflictError if someone else saved since. */
   save: async (project: Project, version: string): Promise<string> => {

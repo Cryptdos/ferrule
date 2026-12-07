@@ -373,3 +373,20 @@ describe("Design templates (design-v0.4 §3)", () => {
     expect((await a.request("/api/design-templates/nope")).status).toBe(404);
   });
 });
+
+describe("v0.8 E188: the project says which file it is", () => {
+  test("loading a project gives its file's full path; Show in folder shows it where there's a way to", async () => {
+    await app.request("/api/projects", json({ name: "Which File" }));
+    const got = await app.request("/api/projects/which-file");
+    expect(decodeURIComponent(got.headers.get("x-ferrule-path") ?? "")).toBe(join(dir, "Which File.ferrule"));
+    // No way to show a folder on this server: it says so.
+    expect((await app.request("/api/projects/which-file/reveal", { method: "POST" })).status).toBe(501);
+    // With one, it's given the file's path.
+    let shown = "";
+    const storage = new Storage(dir);
+    await storage.init();
+    const withReveal = createApp({ storage, reveal: (p) => (shown = p) });
+    expect((await withReveal.request("/api/projects/which-file/reveal", { method: "POST" })).status).toBe(200);
+    expect(shown).toBe(join(dir, "Which File.ferrule"));
+  });
+});

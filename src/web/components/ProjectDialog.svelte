@@ -2,8 +2,10 @@
   import { setNumberingLock } from "../../core/locks";
   import { addAsset, addRevision, deleteRevision, setLogo, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
-  import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type ProjectInfo, type Revision } from "../../core/model";
+  import { BACKUP_LIMITS, REVISION_STATUSES, dateText, type Revision } from "../../core/model";
   import { parseBackups } from "../../core/validate";
+  import { PROJECT_FIELDS } from "../../core/fields";
+  import { api } from "../api";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
 
@@ -21,17 +23,11 @@
   }
   const logo = $derived(editor.project.logo ? editor.project.assets?.[editor.project.logo] : undefined);
 
-  const fields: { key: keyof ProjectInfo; label: string }[] = [
-    { key: "title", label: "Project" },
-    { key: "panelName", label: "Panel name" },
-    { key: "client", label: "Client" },
-    { key: "jobNo", label: "Job no." },
-    { key: "drawingNo", label: "Drawing ref." },
-    { key: "drawnBy", label: "Drawn by" },
-    { key: "drawnDate", label: "Drawn date" },
-    { key: "checkedBy", label: "Checked by" },
-    { key: "checkedDate", label: "Checked date" },
-  ];
+  /** The project's details: the one list the field picker reads too (v0.8 E176). */
+  const fields = PROJECT_FIELDS;
+  /** A file's name, and its folder, from its path (Windows or anywhere else). */
+  const fileOf = (path: string) => path.split(/[\\/]/).pop() ?? "";
+  const folderOf = (path: string) => path.slice(0, Math.max(0, path.length - fileOf(path).length - 1));
   const revCols: { key: keyof Revision; label: string; w: string }[] = [
     { key: "rev", label: "Issue", w: "4em" },
     { key: "date", label: "Date", w: "7em" },
@@ -55,6 +51,7 @@
     <p class="hint">These fill the title block on every sheet. Sheet titles are set per sheet.</p>
     <div class="grid">
       {#each fields as f (f.key)}
+        {#if f.typed}
         <label>
           {f.label}
           <input
@@ -65,15 +62,26 @@
             }}
           />
         </label>
-        {#if f.key === "drawingNo"}
+        {:else}
           <!-- The panel's serial number (v0.8 E7): made with the project, never typed; printed under every sheet's title block. -->
           <label class="serial" title={"Made once when the project was made, and never typed: a copy gets a new one, a rename or a restored backup keeps it. Printed small under every sheet's title block, and {project:serialNo} in any text"}>
-            Serial no.
+            {f.label}
             <input value={editor.project.project.serialNo} readonly disabled />
           </label>
         {/if}
       {/each}
     </div>
+    <!-- Which file this is, and where (v0.8 E188): read only, nothing kept in the file for it. -->
+    {#if editor.filePath}
+      <div class="file">
+        <label>File <input value={fileOf(editor.filePath)} readonly /></label>
+        <label>Folder <input value={folderOf(editor.filePath)} readonly title={folderOf(editor.filePath)} /></label>
+        <button
+          title="Open the folder it's in, with the file picked, on the computer Ferrule runs on"
+          onclick={() => api.reveal(editor.project.id).catch((e) => editor.flash((e as Error).message))}>Show in folder</button
+        >
+      </div>
+    {/if}
     <h3>Logo</h3>
     <div
       class="logo"
@@ -218,6 +226,24 @@
 </Modal>
 
 <style>
+  .file {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    margin: 8px 0 4px;
+  }
+  .file label {
+    flex: 1;
+    min-width: 0;
+  }
+  .file label:first-child {
+    flex: 0 1 14em;
+  }
+  .file input {
+    width: 100%;
+    color: inherit;
+    opacity: 0.8;
+  }
   .backups {
     display: flex;
     gap: 14px;

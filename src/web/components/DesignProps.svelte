@@ -32,6 +32,7 @@
   import { terminalLabel } from "../../core/terminals";
   import { updatePoint } from "../../core/ops";
   import Conditions from "./Conditions.svelte";
+  import ThingPicker from "./ThingPicker.svelte";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import { confirmWiring, wiringOf } from "../../core/wiring";
@@ -253,10 +254,8 @@
           </div>
           {#each il.when as c, ci (ci)}
             <div class="line">
-              <select value={c.ref} aria-label="Condition" onchange={(e) => editor.apply((p) => updateInterlock(p, plant.id, il.id, { at: ci, when: { ref: e.currentTarget.value, on: c.on } }))}>
-                {#if !tablePoints.some((t) => t.ref === c.ref)}<option value={c.ref}>(missing)</option>{/if}
-                {#each tablePoints.filter((t) => t.ref !== `plant:${plant.id}:${il.point}`) as t (t.ref)}<option value={t.ref}>{t.name}</option>{/each}
-              </select>
+              <!-- The same searchable list as Follows (v0.8 E172), of the points an interlock can name. -->
+              <ThingPicker list={list.filter((t) => t.ref !== `plant:${plant.id}:${il.point}` && tablePoints.some((x) => x.ref === t.ref))} value={c.ref} onchange={(ref) => editor.apply((p) => updateInterlock(p, plant.id, il.id, { at: ci, when: { ref, on: c.on } }))} />
               <select class="state" value={c.on ? "1" : "0"} aria-label="On or off" onchange={(e) => editor.apply((p) => updateInterlock(p, plant.id, il.id, { at: ci, when: { ref: c.ref, on: e.currentTarget.value === "1" } }))}>
                 <option value="1">on</option>
                 <option value="0">off</option>

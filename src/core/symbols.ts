@@ -1666,7 +1666,7 @@ const SYMBOLS: SymbolDef[] = [
     params: [
       // A check for whoever buys and fits it (v0.6 E7): the mark for a safety isolating transformer, IEC 60417-5222.
       { key: "safety", label: "Safety isolating transformer", type: "bool", default: false },
-      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA", when: (el, project) => !project || !ratedByDevice(project, el) },
+      { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA", when: (el, project) => !project || !ratedByDevice(project, el), fixed: "From its device" },
     ],
     kind: () => "transformer",
     draw(el, t) {

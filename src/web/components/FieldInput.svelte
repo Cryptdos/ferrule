@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { resolveFields } from "../../core/fields";
-  import { plantLabel } from "../../core/ops";
+  import { fieldChoices, resolveFields } from "../../core/fields";
   import type { Editor } from "../editor.svelte";
 
-  /** A text input for labels, with a picker that inserts plant fields like {plant:p1.tag}. */
+  /** A text input for labels, with a picker that inserts every field a text can take (v0.8 E176): the project's, then plant's. */
   let {
     editor,
     value,
@@ -39,17 +38,11 @@
       }}
     >
       <option value="">+ field</option>
-      <option value={"{project:title}"}>Project title</option>
-      <option value={"{project:panelName}"}>Panel name</option>
-      <option value={"{project:client}"}>Client</option>
-      <option value={"{project:drawingNo}"}>Drawing ref.</option>
-      <option value={"{project:serialNo}"}>Serial no.</option>
-      <option value={"{project:jobNo}"}>Job no.</option>
-      <option value={"{sheets}"}>Sheet count</option>
-      <option value={"{rev}"}>Latest revision</option>
-      {#each editor.project.plant as p (p.id)}
-        <option value={`{plant:${p.id}.tag}`}>{plantLabel(p)} tag</option>
-        <option value={`{plant:${p.id}.description}`}>{plantLabel(p)} description</option>
+      <!-- Each field by its name, with what it gives now (v0.8 E176). -->
+      {#each fieldChoices(editor.project) as g (g.group)}
+        <optgroup label={g.group}>
+          {#each g.fields as f (f.field)}<option value={f.field}>{f.name}{f.now ? ` · ${f.now}` : ""}</option>{/each}
+        </optgroup>
       {/each}
     </select>
 </div>

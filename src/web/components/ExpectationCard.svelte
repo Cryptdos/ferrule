@@ -9,6 +9,7 @@
   import { describeExpectation, missingRefs, type Thing } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import Conditions from "./Conditions.svelte";
+  import ThingPicker from "./ThingPicker.svelte";
 
   let { editor, e, list, inputs, compact = false }: { editor: Editor; e: Expectation; list: Thing[]; inputs: Thing[]; compact?: boolean } = $props();
 
@@ -27,10 +28,8 @@
     <div class="text">{describeExpectation(editor.project, e, list)}</div>
     {#if e.kind === "should"}
       <div class="row wrap">
-        <select class="what" value={e.point} aria-label="The input" onchange={(ev) => patch({ point: ev.currentTarget.value })}>
-          {#if !inputs.some((t) => t.ref === e.point)}<option value={e.point}>(missing)</option>{/if}
-          {#each inputs as t (t.ref)}<option value={t.ref}>{t.name}</option>{/each}
-        </select>
+        <!-- The same searchable list as a condition's (v0.8 E172). -->
+        <ThingPicker list={inputs} value={e.point ?? ""} label="The input" onchange={(ref) => patch({ point: ref })} />
         should be
         <select value={e.on === false ? "0" : "1"} aria-label="On or off" onchange={(ev) => patch({ on: ev.currentTarget.value === "1" })}>
           <option value="1">on</option>
@@ -82,10 +81,6 @@
   }
   .row.wrap {
     flex-wrap: wrap;
-  }
-  .row select.what {
-    min-width: 12em;
-    flex: 1;
   }
   .x {
     position: absolute;

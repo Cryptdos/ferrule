@@ -76,7 +76,7 @@ describe("after v0.6: markers", () => {
     const t = displayTag(page.elements.filter((e) => e.symbol === "terminal").sort((a, b) => a.pos[0] - b.pos[0])[0]!, p);
     const rows = wireMarkers(p).filter((r) => r.text === t);
     expect(rows.map((r) => r.what).sort()).toEqual(["core, field end", "core, panel end", "wire", "wire"]);
-    expect(groupMarkers(wireMarkers(p)).find((g) => g.text === t)).toEqual({ text: t, what: "wire, core", count: 4 });
+    expect(groupMarkers(wireMarkers(p)).find((g) => g.text === t)).toEqual({ text: t, what: "Panel wire, field core", count: 4 });
     expect(wireMarkers(p).some((r) => r.text === "AHU-01-SF")).toBe(false);
   });
 });

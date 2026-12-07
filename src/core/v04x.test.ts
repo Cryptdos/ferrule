@@ -1075,7 +1075,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     expect(g.reduce((a, x) => a + x.count, 0)).toBe(m.length);
     const line = g.find((x) => x.text === term.tag)!;
     expect(line.count).toBe(wireMarkers(p).filter((r) => r.text === term.tag).length);
-    expect(line.what).toContain("core");
+    expect(line.what).toContain("field core");
   });
 
   test("Check: GA items outside the backplate or the door, or across a door's two leaves; schematic parts not on a layout sheet", () => {

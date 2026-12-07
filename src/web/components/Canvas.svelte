@@ -899,17 +899,9 @@
         editor.highlight = null;
         editor.selection = [];
       }
-      // A click on a row of a coil's contact table goes to that contact, as in Draft (v0.7 E15).
-      // The table isn't dragged here: nothing is edited in Simulate.
-      const table = hitTable(pt);
-      if (table) {
-        const coil = page.elements.find((x) => x.id === table.coil.id);
-        const row = coil && table.row >= 0 ? contactRows(editor.project, coil)[table.row] : undefined;
-        if (row) {
-          editor.goTo(row.id);
-          return;
-        }
-      }
+      // A coil's contact table takes a click and does nothing with it: a double click on a row goes to that
+      // contact, as in Draft (v0.8 E156). The table isn't dragged here: nothing is edited in Simulate.
+      if (hitTable(pt)) return;
       const hit = hitElement(pt);
       const input = hit ? simInputAt(hit, pt) : null;
       if (input && sim.isPress(input) && !e.shiftKey) {
@@ -1440,11 +1432,9 @@
         // Kept to the hundredth, as a label's place is (v0.8 E37, E42).
         const at: Vec = [Math.round((g.at[0] + g.delta[0]) * 100) / 100, Math.round((g.at[1] + g.delta[1]) * 100) / 100];
         editor.apply((p) => updateElement(p, editor.pageId, g.coil, { params: { xrefDx: at[0], xrefDy: at[1] } }));
-      } else if (done === "row") {
-        // A click on a row goes to that contact; elsewhere on the table it does nothing (v0.8 E63).
-        const coil = page.elements.find((e) => e.id === g.coil);
-        const row = coil ? contactRows(editor.project, coil)[g.row] : undefined;
-        if (row) editor.goTo(row.id);
+      } else if (done === "select") {
+        // A click selects the table, its coil, so it can be dragged; it goes nowhere (v0.8 E156): a double click does.
+        editor.selection = [g.coil];
       }
     } else if (g.kind === "boundary" && g.y !== page.boundaryY) {
       const y = g.y;
@@ -1565,6 +1555,14 @@
         editor.goTo(words);
         return;
       }
+    }
+    // A row of a coil's contact table goes to its contact (v0.8 E156), as a link end goes to its partner.
+    const table = hitTable(pt);
+    if (table) {
+      const coil = page.elements.find((x) => x.id === table.coil.id);
+      const row = coil && table.row >= 0 ? contactRows(editor.project, coil)[table.row] : undefined;
+      if (row) editor.goTo(row.id);
+      return;
     }
     const hit = hitElement(pt);
     if (!hit) return;

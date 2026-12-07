@@ -5,7 +5,7 @@
  * UI inserts; survives renaming) or by tag.
  */
 import { plantLabel } from "./model";
-import type { Project } from "./model";
+import type { Project, ProjectInfo } from "./model";
 
 const FIELD = /\{plant:([^.}]+)\.(tag|description)\}/g;
 /** Project fields for cover sheets and labels: {project:title}, {project:drawingNo}… plus {sheets} and {rev}. */
@@ -25,6 +25,54 @@ export function resolveFields(text: string, project: Pick<Project, "plant"> & Pa
   if (project.pages) out = out.replace(/\{sheets\}/g, String(project.pages.length));
   if (project.revisions) out = out.replace(/\{rev\}/g, project.revisions[project.revisions.length - 1]?.rev ?? "");
   return out;
+}
+
+/**
+ * The project's details, by their names in the Project window: one list, read by the window and by the field
+ * picker (v0.8 E176), so a detail added later is offered as a field without being added twice. The serial
+ * number is never typed (v0.8 E7): the window shows it read only.
+ */
+export const PROJECT_FIELDS: { key: keyof ProjectInfo; label: string; typed: boolean }[] = [
+  { key: "title", label: "Project", typed: true },
+  { key: "panelName", label: "Panel name", typed: true },
+  { key: "client", label: "Client", typed: true },
+  { key: "jobNo", label: "Job no.", typed: true },
+  { key: "drawingNo", label: "Drawing ref.", typed: true },
+  { key: "serialNo", label: "Serial no.", typed: false },
+  { key: "drawnBy", label: "Drawn by", typed: true },
+  { key: "drawnDate", label: "Drawn date", typed: true },
+  { key: "checkedBy", label: "Checked by", typed: true },
+  { key: "checkedDate", label: "Checked date", typed: true },
+];
+
+export interface FieldChoice {
+  /** What goes in the text: `{project:serialNo}`. */
+  field: string;
+  /** Its name, as the Project window or the plant list says it. */
+  name: string;
+  /** What it gives now. */
+  now: string;
+}
+
+/**
+ * Every field a text can take (v0.8 E176), in groups: *Project* (each detail, the sheet count and the latest
+ * revision), then *Plant* (each item's tag and description). Each with what it gives now.
+ */
+export function fieldChoices(project: Pick<Project, "plant" | "project" | "pages" | "revisions">): { group: string; fields: FieldChoice[] }[] {
+  const now = (field: string) => resolveFields(field, project);
+  const proj: FieldChoice[] = [
+    ...PROJECT_FIELDS.map((f) => ({ field: `{project:${f.key}}`, name: f.label, now: now(`{project:${f.key}}`) })),
+    { field: "{sheets}", name: "Sheet count", now: now("{sheets}") },
+    { field: "{rev}", name: "Latest revision", now: now("{rev}") },
+  ];
+  const plant: FieldChoice[] = project.plant.flatMap((p) => [
+    { field: `{plant:${p.id}.tag}`, name: `${plantLabel(p)} tag`, now: plantLabel(p) },
+    { field: `{plant:${p.id}.description}`, name: `${plantLabel(p)} description`, now: p.description },
+  ]);
+  return [
+    { group: "Project", fields: proj },
+    ...(plant.length ? [{ group: "Plant", fields: plant }] : []),
+  ];
 }
 
 /** Plant ids a text refers to (used when stamping templates). */
