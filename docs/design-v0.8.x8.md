@@ -1,0 +1,145 @@
+# Ferrule v0.8.x8: the plan for the eighth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Seven fix builds followed, the seventh on 5 and 6 December (`design-v0.8.x7.md`, PRs 277 to 282, build 0.8.86). **This plan is the eighth:** E139 to E205, raised by the user on 6 and 7 December on build 0.8.86 and on a reference drawing set read against it, ruled entry by entry, read against each other on 7 December (the folder's `x8-readiness.md`), and built on the user's word.
+
+**It's the largest build of v0.8: 67 entries, in four parts.**
+
+- **The drawing:** no Streamlined view and no colour print (E152, E140); no terminal markings on parts, a contact's pole in its tag (E151); the coil's table by poles (E154); wire numbers read across at 2.3 mm (E153); a rail's colour code a label of its own (E155); lighter symbols (E145 to E148); module and plant views redrawn (E139, E144); a lamp's test feed and a rail drawn as a feed (E142, E143); one built-in Earth (E149).
+- **Fixes and bugs** out of the user's run of 0.8.86 (E156 to E159, E162, E163, E166, E168 to E171, E175, E203, E204).
+- **Simulate, Check and devices:** a device edited in its window (E160), a fused terminal's rating (E167), a backup power point (E174), live wires in their own colours (E202), one new finding (E165).
+- **The layout:** door devices of fixed size whose text is their Draft label (E141, E180, E183, E184, E189, E192), details (E185, E187, E193), and placing (E177 to E182, E186, E190, E191, E194 to E201).
+
+**The file format moves several times** (§3). A 0.8.86 project won't open in this build; the examples are rebuilt.
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/enhancements-v0.8.md`: the list, 205 entries. Read the head's paragraph *The eighth fix build*, then E139 to E205, every one, before step 1: they lean on each other.
+3. `docs/functional-specification.md`: what build 0.8.86 does.
+4. `design-v0.8.x7.md` §6: what the seventh build decided, most of which E140 and E152 turn round.
+5. In the folder, staged to look at and never brought into the repo: `x8-readiness.md` (the cross-check), `qa-v0.8.86.md` (the user's run, part done).
+6. The mock-ups, on the design canvas the kickoff names: module views (C to start, B the other choice), feeds, small parts and link ends, plant views, coil tables (the user's own sketch is the ruling, written into E154), the rotary isolator (the filled one, with *0* and *I*), Simulate's wire colours, *Place parts* (A), the selector's legend (B), layout placement 1 and 2. Where one can't be opened, the entries say everything. **Where a picture and its entry disagree, the entry wins.**
+
+**Each entry names where its code is, as read at 0.8.86.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **This build is E139 to E205, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E12, E18, E19 beyond its feed, E20, E21, E23. Nor E6, E3, E110, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`. Where an entry here speaks of a label plate (E183, E192) it means the label plate that exists (E1); nothing of E4 comes with it.
+- **One drawing, drawn one way** (E152). No view that hides, no second print. What E127 to E131 built comes out whole: the switch, the routes, the dialog's questions, the footer's marker, `streamlinedHides` and its tests. The serial's footer (E7) stays.
+- **No terminal markings on parts** (E151) is not a switch either. Terminal strips, plant and module cells and rail names are still drawn. The wire list, the terminal plans and Properties still name every terminal.
+- **Earth is the one thing built in** (E149). Nothing else is: every other new thing starts empty or as today.
+- **Loads and ratings are Simulate's alone.** E167 gives a fused terminal a rating Simulate reads; Check still says nothing of loads. E165 is wiring, as E124 is.
+- **Red is a fault; amber is a warning** (E202 makes it true of wires: nothing live is red for being live).
+- **One place for each thing.** A door device's text is its part's label (E184): the layout item's own text goes. A push button's colour is its device's (E141). A device is edited by one form, in the window and the panel (E160). One list for picking a thing in a condition (E172). One field picker (E176). One order for what's drawn on top and what's clicked (E183).
+- **Plant and modules share one piece of code** wherever an entry covers both (E144's look, E157's break, E159).
+- **A bug is seen failing before it's fixed.** E163, E165, E170, E171, E175 and E177's one-way guides weren't reproduced when logged. Each is rebuilt on KS-01 or a scratch project first. One that can't be made to fail is parked, with what was tried in §6, and the user is asked for the project in the report.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is parked, the reason in §6, and the build carries on with what doesn't depend on it.
+- **The specification moves with the code,** in the same PR, keeping IDs. A withdrawn statement is marked withdrawn, with the entry, not deleted.
+- **No professional references,** and no links to chats, sessions or the canvas in the repo. The reference drawing set, the user's notes and the product sheet the earth bar's starting size was read from never come into the repo; nothing of them is named.
+
+## 2a. What was read before this plan, and what wasn't
+
+Read at 0.8.86 while the entries were logged (7 Dec 2026):
+
+- **E154, E156, E168.** `contactTablePrims` (`src/core/xref.ts`): the tag over the table, a separator, and rows of kind, both terminal marks and place. A single click on a row goes to the contact.
+- **E158.** `Simulator` takes one snapshot of the project on entering Simulate (`EditorView.svelte`), and `loadworker.ts` keeps the project it's first sent. The sum itself is right and tested (`supplyload.ts`, `effOf`).
+- **E157.** `breakLine` (`symbols.ts`): the kink reaches 0.6 inward of the edge.
+- **E165, E170.** `lineChecks` and `supplyChecks` (`src/core/supplies.ts`): the *takes* finding reads between a load's two ends; `lineChecks` says *isn't on a line* of anything not on a line of a three-phase supply.
+- **E166.** The transformer's `rating` has no `fixed: "From its device"` (`symbols.ts`, beside the isolator's, which has).
+- **E167.** `fusedTerminal` in `supplyload.ts` and `deviceOver`; KS-01's test holds *never read against a rating*.
+- **E169.** `groupMarkers` (`schedules.ts`): *wire* or *core*.
+- **E175.** `autoColourOfLeg` works the line out with neighbours as they stand; picking *Auto* runs `refollow` first. Likely the cause, not proved.
+- **E176.** `FieldInput.svelte` offers plant fields only; `fields.ts` resolves `{project:…}`, `{sheets}`, `{rev}`.
+- **E177.** `snapGuides` (`snapguides.ts`) draws a guide for every item on a matched line, from one to the other; Annotate feeds it parts' bodies at a step of 1, Layout outlines at 0.5 mm.
+- **E184.** A door device on a layout holds a `text` of its own (*Label (instead of its tag)* in `GaProps.svelte`), apart from its part's label. The two are drawn in different places on the layout and in a detail.
+- **E192.** The selector part holds its positions' names (`pos0`, `pos1`, `pos2`…).
+- **E193, E187.** A detail has a letter and a title; a frame a zoom; the caption is `DETAIL A: TITLE, 1:1 (8)`. *Rotate* isn't offered on a frame.
+- **E183.** On a layout the order drawn is the order placed; a click is taken in another order (seen by the user; the code not read).
+
+**Not read against the source:** the rest. Each step starts by reading its entries' code, and where the code makes an entry unbuildable as written, that's §6 and a parked PR, not a guess.
+
+## 3. The order of work
+
+One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The version moves on by one a PR; `main` stands at 0.8.86, so step 0 is 0.8.87.
+
+| Step | Entries | Format | What may move on a print |
+|---|---|---|---|
+| 0 | The list, this plan, `CLAUDE.md` | no | nothing |
+| 1 | E140, E152 | no | a drop onto a rail or block loses its number (and colour), on every sheet; nothing else |
+| 2 | (a) E156, E162, E166, E168, E169, E172, E176, E188; (b) E158, E203; (c) E163, E171, E175 | no | nothing |
+| 3 | (a) E145, E146, E147, E148; (b) E157, E159; (c) E204 | no | every earth, network port, data cable and link end; every broken view; every plug and socket |
+| 4 | (a) E151, E154; (b) E155 | yes (a) | every part's terminal markings go, every contact's tag gains its pole, every coil's table; every rail's colour code (nothing, until one is slid) |
+| 5 | (a) E144; (b) E139 | no | every module view and plant view, and the sheets re-laid round them |
+| 6 | (a) E142; (b) E143; (c) E149 | yes (each) | lamps with a test terminal; nothing for E143 until a rail is set to *Feed* (KS-01's case); earth rails, and KS-01's layout |
+| 7 | E153 | no | every wire number and colour code, every tag, terminal number and rail name; sheets re-laid where they clash |
+| 8 | (a) E205; (b) E150 | yes (b) | CP-01's fan sheets and layout; the Panel data table where rows are filled (KS-01's) |
+| 9 | (a) E160, E161, E164; (b) E167; (c) E174; (d) E202; (e) E165, E170 | yes (b, c) | a fused terminal's rating where its label had it; nothing else |
+| 10 | (a) E141, E173, E180, E183, E184, E189; (b) E192 | yes (a) | every door sheet and every detail of one |
+| 11 | (a) E177, E178, E182, E186; (b) E185, E187, E193; (c) E190, E191 | yes (c, if a width is kept differently) | nothing, but a turned frame on KS-01 |
+| 12 | (a) E181, E179; (b) E195, E196, E197; (c) E194, E201; (d) E198, E199, E200 | no | nothing |
+| 13 | The build | | |
+
+**Why this order.** Step 1 takes the Streamlined view out before anything is drawn anew, so nothing is built twice. Steps 3 to 6 change the size and shape of what's on a sheet; step 7 then re-lays every sheet once, for upright numbers, with everything at its final size. Step 8's fixture change comes after the re-lay so CP-01 is laid once more only. Steps 9 to 12 move little on a schematic print.
+
+## 4. The steps
+
+**Step 0.** Bring the folder's `enhancements.md` in as `docs/enhancements-v0.8.md` and this plan as `docs/design-v0.8.x8.md`. Bring `CLAUDE.md` up to date:
+
+- *Where the work is*: the eighth fix build, E139 to E205, from PR 283, version 0.8.87; the list 205 entries, 202 to build; round two as it stands.
+- *Names in the interface*: *Streamlined* and *Go to device*'s line corrected (no *Streamlined*); add *Guides*, *Feed* and *Rail* (a rail's *Draws as*), *Name on top* and *Name at the side*, *Under* and *Down*, *Wired* and *From a rail*, *power in/out*, *Panel wire* and *Field core*, *Waiting*, *SPARE*.
+- *Settled, and not to creep back*: take out the Streamlined view's line and print's *Full* and *Black & white*. Add: no Streamlined view and no colour print (E140, E152); no terminal markings on parts, and no switch for them (E151); no guides in Draft (E178); a door device's text is its part's label and nothing else, with no tag beside a label (E184); a door device isn't sized or turned by hand (E189); Earth is the one thing built in (E149); a fused terminal is read against a rating (E167, turning round E107); nothing live is red for being live (E202); a push button's colour is its device's and isn't on the schematic (E141); no chain stubs on a module view (E144).
+- *Rules*: "Nothing is built in" gains *but one Earth conductor (E149)*.
+- *Print pictures*: this plan's §3 table in place of x7's.
+- The folder's table gains `design-v0.8.x8.md`; `x8-readiness.md` and `kickoff-v0.8.x8.md` join what never comes in.
+
+**Step 1.** E140 and E152 together: what E127 to E131 built comes out. Their statements are marked withdrawn. KS-01's Streamlined cases and the tests that hold them go; E152's rule for drops is one rule on every drawing. Print and Export PDF ask nothing. A project that had the switch on opens as any other (it was never kept in the file).
+
+**Step 2.** The fixes that move no print. (c)'s three are seen failing first (§2).
+
+**Step 3.** Symbols. E147: data cables dotted, a comms cable's cores still dashed. E157 moves every broken view's edge out; E159 closes a view with no other section. E204 shortens the plug and socket; its wires re-routed.
+
+**Step 4.** (a) E151 with E154: markings off parts, the pole in a contact's tag (`/2`; the colon stays for a terminal, `K2-12/2:14`), a lamp's terminals *C*, *S*, *T*, the coil's table by pole with *SPARE* rows where its device says its poles. The wire list and terminal plans keep every terminal's name. (b) E155.
+
+**Step 5.** (a) E144: one look for module and plant views; *Name on top* to start, *Name at the side* the controller's other choice; a module's terminals on its bottom edge only; a plant view's *Text*. Every module sheet on CP-02 and BMS-01 is re-laid. (b) E139.
+
+**Step 6.** (a) E142: the stub and dot; *Wired* or *From a rail*. (b) E143: a rail's *Draws as*. (c) E149: the Earth conductor every file holds, the earth rail's line, the earth bar on the layout with no tag, Check's count of earth connections against the bars' points.
+
+**Step 7.** E153, on its own. Numbers and colour codes upright; tags, numbers, terminal numbers and rail names at 2.3 mm. Then every sheet of the five fixtures is looked at and re-laid where a number sits on a wire or a part; the chain's gap (E95's 7 units) is looked at again and §6 says what it became.
+
+**Step 8.** (a) E205: CP-01 redrawn, its bus out once, device to device in the field, and back to end terminals. (b) E150.
+
+**Step 9.** (a) the Devices window: edited there, the plant's line, *Devices* on Simulate's bar. (b) E167, with KS-01's test turned round. (c) E174: tried first on a scratch project as its entry says (mains on, off, batteries off, mains back; two on one bus); built only if the changeover holds, else parked. (d) E202. (e) E165 built into the *takes* finding, and E170's wording.
+
+**Step 10.** The door. (a) one PR, as they're one change to a door device: its size its device's, no corner square and no *Rotate* (E189); its text its part's label in its legend, the item's own text gone from Properties and the file (E184); legends starting above (E180); devices drawn and clicked above label plates (E183); a lamp's code in a hatched lens, *PB* over its device's colour, *ES* (E141); the rotary isolator's grip handle (E173). (b) E192, the selector's plate, and onto a label plate where it sits on one.
+
+**Step 11.** Layout's tools and details.
+
+**Step 12.** Placing. (a) the *Place parts* window and Ctrl. (b) on a rail and at a pitch. (c) trunking by two clicks, a rail midway. (d) distances, align and distribute, nudge.
+
+**Step 13.** The build, as `CLAUDE.md` says: the five fixtures rebuilt; one sweep of screenshots of every interface entry, looked through together; publish; CP-01, DB-01, CP-02 and KS-01 added and opened in the built exe; `qa-v0.8.<n>.md` written in the folder (KS-01 first, a section a step, every entry with something to try, what's left unticked of `qa-v0.8.86.md` as a section of its own, less what E140 and E152 withdrew); one push notification with the release's link; the report.
+
+## 5. Built as drafted, to be judged in testing
+
+- **E153:** upright numbers at 2.3 mm on full sheets; what the chain's gap became.
+- **E202:** a live black phase wire beside dead grey; the glow on a full sheet; the stand-in colour for a wire with none.
+- **E144:** module widths on CP-02's module sheets; *Name at the side*.
+- **E174:** the changeover, and two backup points on one bus.
+- **E149:** what Check counts as one earth connection.
+- **E155:** a code at each end of a rail.
+- **E177:** how near "near" is.
+- **E182:** the box taking only what's wholly inside it.
+- **E185:** the 5 mm margin. **E186:** Check's warning for a part off its plate.
+- **E189:** *Rotate* kept on rails, trunking, backplate parts and frames.
+- **E192:** the plate's size, and the words written onto a label plate.
+- **E195:** nothing closing up by itself. **E198:** one distance each way.
+
+## 6. Changed during build
+
+*(Each small judgement call, with its step and PR.)*
+
+## 7. After this build
+
+The user tests it. Round one closes on the user's word. Round two (E2, E4, E12, E18, E19, E20, E21, E23) needs the user's word and a plan of its own; its stops are in `CLAUDE.md`. Verify (E6) is v0.9's.
