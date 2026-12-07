@@ -1731,7 +1731,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 streamlined: no *3* on the lamps' drops off the 24V rail, no *4* on their returns; *1-43*, *1-46A* and the like still there.
 
-- [ ] **E131. Print and Export PDF in colour or in black and white.** *Missing. SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81.*
+- [x] **E131. Print and Export PDF in colour or in black and white.** *Built: PR 281.* *Missing. SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81.*
 
   **What's wanted.** *Your remark:* the print asks *Full* or *Streamlined*; it's to ask colour or black and white with it, as a matrix.
 
@@ -1742,7 +1742,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 in all four: each wire and rail in its colour on the two colour prints, nothing else changed; the two black and white prints as today's.
 
-- [ ] **E132. A rail's name prints its colour, as a wire's label does.** *Missing. DR-52. Raised and ruled 5 Dec 2026, on build 0.8.81: noted before, never logged.*
+- [x] **E132. A rail's name prints its colour, as a wire's label does.** *Built: PR 281.* *Missing. DR-52. Raised and ruled 5 Dec 2026, on build 0.8.81: noted before, never logged.*
 
   **What's wanted.** A rail on a coloured conductor doesn't say its colour. It's to print the code after its number at each end it's named, small, as a wire's label prints it: `(24V) 3 Rd`.
 
@@ -1754,7 +1754,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: the 24V rail's ends reading `(24V) 3 Rd`, the 0V's `(0V) 4 Bk`; streamlined, no codes.
 
-- [ ] **E133. *Colour check* draws a rail in its colour, not black edged in it.** *Fix. DR-33. Raised 5 Dec 2026, on build 0.8.81; there since the colour view was made.*
+- [x] **E133. *Colour check* draws a rail in its colour, not black edged in it.** *Built: PR 281.* *Fix. DR-33. Raised 5 Dec 2026, on build 0.8.81; there since the colour view was made.*
 
   **What's wrong.** With *Colour check* on, a rail is drawn black with a border of its colour: its colour is drawn under it and the rail's own black line over it. It reads poorly.
 
@@ -1765,7 +1765,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 with *Colour check*: the L1 to L3 rails brown, black and grey, the 24V red, the 0V black, each drawn as a wire of its colour is.
 
-- [ ] **E134. A part with a device has *Go to device* in its Properties.** *Missing. DE-89, DE-106. Raised and ruled 5 Dec 2026, on build 0.8.81.*
+- [x] **E134. A part with a device has *Go to device* in its Properties.** *Built: PR 281.* *Missing. DE-89, DE-106. Raised and ruled 5 Dec 2026, on build 0.8.81.*
 
   **What's wanted.** *Your remark:* every part with a device needs a *Go to device* button in its Properties.
 
@@ -1775,7 +1775,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: T1-62, SECONDARY and K1-30 each go to their device; a lamp with none shows no button.
 
-- [ ] **E135. A transformer's rating prints from its device.** *Fix. PT-13, PT-4 (E107's ratings). Raised 5 Dec 2026, on build 0.8.81.*
+- [x] **E135. A transformer's rating prints from its device.** *Built: PR 281.* *Fix. PT-13, PT-4 (E107's ratings). Raised 5 Dec 2026, on build 0.8.81.*
 
   **What's wrong.** T1-62's device says what it takes, gives and is rated at (400/24 V, 50 VA), but nothing prints on the sheet: E107 prints ratings from devices for breakers, isolators, fuses and contactors only. A transformer's rating is typed by hand, as T1-16's is.
 
@@ -1785,7 +1785,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: T1-62 reading *400/24V 50VA*; T1-16's typed rating as before.
 
-- [ ] **E136. A coil is a 2:1 box with its tag inside.** *Tweak. DR-16, PT-6, PT-7. Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch.*
+- [x] **E136. A coil is a 2:1 box with its tag inside.** *Built: PR 281.* *Tweak. DR-16, PT-6, PT-7. Raised and ruled 5 Dec 2026, on build 0.8.81, with your sketch.*
 
   **What's wanted.** *Your sketch:* the coil redrawn as a rectangle twice as wide as it's high, 8.65 mm by 4.33 mm, with its tag inside at 2.5 mm. Wide enough for a sheet-column tag up to *K99-99*: a project of 100 sheets or more is rare, as a panel that size is split.
 
