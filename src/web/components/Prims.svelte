@@ -1,15 +1,11 @@
 <script lang="ts">
-  import { getContext } from "svelte";
-  import { streamlinedHides, type Prim } from "../../core/symbols";
+  import type { Prim } from "../../core/symbols";
   import { lineUnits } from "../../core/geometry";
 
   const THIN = lineUnits("thin");
 
   let { prims, x = 0, y = 0 }: { prims: Prim[]; x?: number; y?: number } = $props();
 
-  // A streamlined view (v0.8 E127): the sheet says whether it's on; what it hides is one rule.
-  const streamlined = getContext<(() => boolean) | undefined>("streamlined");
-  const shown = (p: Prim) => !(streamlined?.() && streamlinedHides(p));
   const pts = (p: [number, number][]) => p.map(([a, b]) => `${a},${b}`).join(" ");
 </script>
 
@@ -34,7 +30,7 @@
       <ellipse cx={p.c[0]} cy={p.c[1]} rx={p.rx} ry={p.ry} stroke-dasharray={p.dash ? "0.6 0.4" : undefined} />
     {:else if p.t === "arc"}
       <path d="M {p.from[0]} {p.from[1]} A {p.r} {p.r} 0 0 {p.sweep} {p.to[0]} {p.to[1]}" />
-    {:else if p.t === "text" && p.text && shown(p)}
+    {:else if p.t === "text" && p.text}
       <text
         x={p.at[0]}
         y={p.at[1]}

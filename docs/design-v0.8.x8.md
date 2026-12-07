@@ -140,6 +140,9 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 
 *(Each small judgement call, with its step and PR.)*
 
+- **Step 1 (E152), a drop onto a rail with no number of its own keeps its number.** E152 hides a drop's number because "a wire straight onto it with no number of its own can only be the rail's". Read across the fixtures, nearly every drop carries its rail's number, but a rail on no numbered supply has none to give: CP-02 sheet 14's UPS output rails (*UL*, *UN*) and DB-01's earth rail (*E*), whose drops carry their own sheet-column numbers (`14-8`, `10-16`). Hiding those would lose them. So a drop prints no number **where its number is the rail's**, whatever *Show number* says; a drop onto a rail with no number prints its own, as any wire does. Its colour isn't printed unless set by hand to differ from the rail's, as the entry says. (`legLabels`, `wires.ts`.) **For you to rule:** whether those unnumbered rails' drops should lose theirs too.
+- **Step 1 (E140, E152): the Print and Export PDF question goes entirely.** Before E127 neither asked anything, and with one drawing in black and white there's nothing to ask: both go straight ahead. The *Streamlined* icon, its screenshot in the README (`docs/images/streamlined.png`) and the text flags only it read (`stays`, `plainTag`, `keepsTag`) are gone; a rail's colour code keeps its own flag (`colourCode`) for E155.
+
 ## 7. After this build
 
 The user tests it. Round one closes on the user's word. Round two (E2, E4, E12, E18, E19, E20, E21, E23) needs the user's word and a plan of its own; its stops are in `CLAUDE.md`. Verify (E6) is v0.9's.

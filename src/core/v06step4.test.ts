@@ -53,7 +53,7 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
   };
 
   test("a tee can differ: the halves keep the white, an earth tee set GnYe stays GnYe and prints its own label", () => {
-    const { p, pg, page, j, e } = earthTee();
+    const { p, pg, page, j, e, rail } = earthTee();
     expect(page.segments.filter((s) => s.from[0] === j.id || s.to[0] === j.id).map((s) => s.colour)).toEqual(["Wh", "Wh"]);
     const tee = connect(p, pg, [j.id, "j"], [e.id, "E"]);
     // Drawn from the white, it takes white; set GnYe by hand, it's its own.
@@ -65,7 +65,11 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     // Joined to an earth, the wire is an earth wire: no number by default (DR-25), each leg its colour.
     const labels = legLabels(p, page);
     expect(labels.get(tee.id)).toEqual({ colour: "Gn/Ye" });
-    expect(page.segments.filter((s) => s.id !== tee.id).map((s) => labels.get(s.id))).toEqual([{ colour: "Wh" }, { colour: "Wh" }]);
+    // The half that drops onto the 0 V rail prints nothing of its own: its colour is the rail's (v0.8 E152).
+    const onRail = (s: (typeof page.segments)[number]) => s.from[0] === rail.id || s.to[0] === rail.id;
+    const halves = page.segments.filter((s) => s.id !== tee.id);
+    expect(halves.filter(onRail).map((s) => labels.get(s.id))).toEqual([{}]);
+    expect(halves.filter((s) => !onRail(s)).map((s) => labels.get(s.id))).toEqual([{ colour: "Wh" }]);
   });
 
   test("the label prints once per sheet with its leg's colour; a leg of another colour prints its own", () => {

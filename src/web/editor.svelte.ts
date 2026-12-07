@@ -95,8 +95,6 @@ export class Editor {
   placeRot: 0 | 90 | 180 | 270 = $state(0);
   /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
   colourCheck: boolean = $state(false);
-  /** A streamlined view of a schematic sheet (v0.8 E127): the viewer's, never kept in the file, no undo step. */
-  streamlined: boolean = $state(false);
   /** Simulate's load figures, in amps or VA (v0.8 E103): the viewer's, not the drawing's. Starts on amps. */
   simUnit: "A" | "VA" = $state("A");
   /** What load figures print on the sheet in Simulate (v0.8 E113): the viewer's, kept while the project is open. */

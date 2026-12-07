@@ -1,4 +1,4 @@
-/** v0.8.x7 steps 4 to 7: rails in colour (E132, E133), colour print (E131), Go to device (E134), a transformer's rating (E135), the coil (E136). */
+/** v0.8.x7 steps 4 to 7: rails in colour (E132, E133), Go to device (E134), a transformer's rating (E135), the coil (E136). */
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { buildKs01 } from "../bench/ks01";
@@ -6,7 +6,7 @@ import { UNIT_MM } from "./geometry";
 import { addElement, updateElement } from "./ops";
 import { newProject } from "./model";
 import { parseProject } from "./validate";
-import { inLabelBlock, localGeometry, streamlinedHides, tagBlockRect, type Prim } from "./symbols";
+import { inLabelBlock, localGeometry, tagBlockRect, type Prim } from "./symbols";
 import { elementTexts } from "./tags";
 import { transformerRatingText } from "./devices";
 
@@ -17,14 +17,14 @@ const texts = (el: Parameters<typeof elementTexts>[0]) => localGeometry(el, elem
 
 describe("E132: a rail's name prints its colour", () => {
   const rails = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "rail" && e.params.dist);
-  test("a rail on a coloured conductor: its code above its end, hidden when streamlined", () => {
+  test("a rail on a coloured conductor: its code above its end", () => {
     const coloured = rails.find((r) => elementTexts(r, p).barColour)!;
     expect(coloured).toBeDefined();
     const code = elementTexts(coloured, p).barColour!;
     const t = texts(coloured);
     const c = t.find((x) => x.text === code)!;
     expect(c).toBeDefined();
-    expect(streamlinedHides(c)).toBe(true);
+    expect(c.colourCode).toBe(true);
     // Just above the bar, inside its left end; the name in the margin as it was.
     expect(c.at[0]).toBeGreaterThan(0);
     expect(c.at[1]).toBeLessThan(0);

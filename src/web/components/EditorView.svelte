@@ -365,25 +365,12 @@
 
   let exporting = $state(false);
 
-  /**
-   * Print or Export PDF asks two things first (v0.8 E127, E131): *Full* or *Streamlined*, and *Black & white* or
-   * *Colour*, *Full* and *Black & white* to start whatever's on screen. Not kept: each asks again.
-   */
-  let asking: "print" | "pdf" | null = $state(null);
-  let askStreamlined = $state(false);
-  let askColour = $state(false);
-  const ask = (what: "print" | "pdf") => {
-    askStreamlined = false;
-    askColour = false;
-    asking = what;
-  };
-  const printQuery = (streamlined: boolean, colour: boolean) => [streamlined ? "streamlined=1" : "", colour ? "colour=1" : ""].filter(Boolean).join("&");
-
-  async function exportPdf(streamlined = false, colour = false) {
+  /** Print and Export PDF ask nothing (v0.8 E140, E152): one drawing, in black and white. */
+  async function exportPdf() {
     exporting = true;
     try {
       await editor.saveNow();
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${printQuery(streamlined, colour) ? `?${printQuery(streamlined, colour)}` : ""}`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -428,16 +415,9 @@
     else open[name] = !open[name];
   }
 
-  async function print(streamlined = false, colour = false) {
+  async function print() {
     await editor.saveNow();
-    const q = printQuery(streamlined, colour);
-    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${q ? `&${q}` : ""}`, "_blank");
-  }
-  function asked() {
-    const what = asking;
-    asking = null;
-    if (what === "pdf") void exportPdf(askStreamlined, askColour);
-    else if (what === "print") void print(askStreamlined, askColour);
+    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1`, "_blank");
   }
 
   const saveText = $derived(
@@ -660,10 +640,10 @@
       <div class="group">
         <button class="icon" class:active={!!open.project} onclick={() => toggle("project")} title="Project…: project details, logo and revisions (title block)"><Icon name="project" /></button>
         <button class="icon" onclick={() => (savingAs = true)} title="Save as… (a copy of this project, to a file anywhere)"><Icon name="saveAs" /></button>
-        <button class="icon" onclick={() => ask("pdf")} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
+        <button class="icon" onclick={() => void exportPdf()} disabled={exporting} title={exporting ? "Exporting…" : "Export PDF: every sheet as an A4 PDF"}><Icon name="pdf" /></button>
         <!-- Each sheet as Print shows it, as a DXF file, in a zip (v0.7 E20). -->
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
-        <button class="icon" onclick={() => ask("print")} title="Print (opens the print view)"><Icon name="print" /></button>
+        <button class="icon" onclick={() => void print()} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
         <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title="Settings, and Status: Claude's connection, Quit Ferrule"><Icon name="gear" /></button>
       </div>
@@ -733,11 +713,6 @@
       {#if editor.mode === "draft"}
         <button class="icon" class:active={editor.colourCheck} onclick={() => (editor.colourCheck = !editor.colourCheck)}
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
-      {/if}
-      {#if editor.mode === "draft" || editor.mode === "annotate" || editor.mode === "simulate"}
-        <!-- The Streamlined view (v0.8 E127, E128): a switch of its own beside Colour check, the viewer's, never in the file. -->
-        <button class="icon" class:active={editor.streamlined} onclick={() => (editor.streamlined = !editor.streamlined)}
-          title="Streamlined view: the sheet with its small print hidden (terminal markings, ratings, wire colour codes, the numbers on drops to a rail, and every tag but a coil's and its contacts'), nothing moved. For reading how it works; a layout sheet is left as it is. Print and PDF ask which"><Icon name="streamlined" /></button>
       {/if}
       {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
@@ -906,24 +881,6 @@
 {/if}
 {#if open.devices}
   <DevicesWindow {editor} onclose={() => (open.devices = false)} />
-{/if}
-{#if asking}
-  <Modal title={asking === "pdf" ? "Export PDF" : "Print"} store="print-ask" width={460} onclose={() => (asking = null)}>
-    <p>Every sheet, as it's drawn or streamlined (the small print hidden, nothing moved, <em>Streamlined view</em> under each title block), in black and white or in colour (each wire and rail in its colour, black where it has none). Layout sheets print as they are.</p>
-    <div class="choice" role="radiogroup" aria-label="View">
-      <button class:active={!askStreamlined} onclick={() => (askStreamlined = false)}>Full</button>
-      <button class:active={askStreamlined} onclick={() => (askStreamlined = true)}>Streamlined</button>
-    </div>
-    <div class="choice" role="radiogroup" aria-label="Ink">
-      <button class:active={!askColour} onclick={() => (askColour = false)}>Black &amp; white</button>
-      <button class:active={askColour} onclick={() => (askColour = true)}>Colour</button>
-    </div>
-    <div class="buttons">
-      <!-- svelte-ignore a11y_autofocus -->
-      <button class="primary" autofocus onclick={asked}>{asking === "pdf" ? "Export" : "Print"}</button>
-      <button onclick={() => (asking = null)}>Cancel</button>
-    </div>
-  </Modal>
 {/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>
@@ -1207,25 +1164,5 @@
     border-radius: 4px;
     font-size: 13px;
     z-index: 30;
-  }
-  .choice {
-    display: flex;
-    gap: 0;
-    margin: 0.4em 0;
-  }
-  .choice button {
-    flex: 1;
-    border-radius: 0;
-  }
-  .choice button:first-child {
-    border-radius: 4px 0 0 4px;
-  }
-  .choice button:last-child {
-    border-radius: 0 4px 4px 0;
-  }
-  .choice button.active {
-    background: var(--accent, #2563eb);
-    border-color: var(--accent, #2563eb);
-    color: #fff;
   }
 </style>
