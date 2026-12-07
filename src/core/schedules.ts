@@ -366,7 +366,8 @@ export function wireMarkers(project: Project): MarkerRow[] {
  * Markers grouped: each text once, with how many, what's ordered from a
  * marker supplier (v0.4.x M10). Wires and cores with the same text are one
  * line (after v0.6): a wire through a boundary terminal to the field is four
- * of its terminal's number. *What* says which they are.
+ * of its terminal's number. *Goes on* says which they are (v0.8 E169): *Panel wire*, *Field core*, or both,
+ * *Panel wire, field core*.
  */
 export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; count: number }[] {
   const out = new Map<string, { text: string; kinds: Set<string>; count: number }>();
@@ -376,7 +377,8 @@ export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; c
     g.kinds.add(r.what === "wire" ? "wire" : "core");
     out.set(r.text, g);
   }
-  return [...out.values()].map((g) => ({ text: g.text, what: [...g.kinds].join(", "), count: g.count })).sort((a, b) => natural(a.text, b.text));
+  const goesOn = (k: Set<string>) => (k.has("wire") && k.has("core") ? "Panel wire, field core" : k.has("wire") ? "Panel wire" : "Field core");
+  return [...out.values()].map((g) => ({ text: g.text, what: goesOn(g.kinds), count: g.count })).sort((a, b) => natural(a.text, b.text));
 }
 
 /** CSV text for a list of rows, for spreadsheets. */

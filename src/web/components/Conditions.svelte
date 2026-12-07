@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Condition } from "../../core/model";
   import type { Thing } from "../../core/points";
+  import ThingPicker from "./ThingPicker.svelte";
 
   /**
    * Up to two plain conditions joined with and/or (controller.md §6): the one
@@ -38,10 +39,8 @@
       </select>
     {/if}
     <div class="row">
-      <select value={c.ref} onchange={(e) => set(i, { ref: e.currentTarget.value })}>
-        {#if !thing(c.ref)}<option value={c.ref}>(missing)</option>{/if}
-        {#each options as t (t.ref)}<option value={t.ref}>{t.name}</option>{/each}
-      </select>
+      <!-- One searchable list for picking a thing (v0.8 E172). -->
+      <ThingPicker list={options} value={c.ref} onchange={(ref) => set(i, { ref })} />
       <select class="state" value={c.on ? "1" : "0"} onchange={(e) => set(i, { on: e.currentTarget.value === "1" })}>
         <option value="1">{thing(c.ref)?.onWord ?? "on"}</option>
         <option value="0">{thing(c.ref)?.offWord ?? "off"}</option>

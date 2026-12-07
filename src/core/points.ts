@@ -327,6 +327,12 @@ export interface Thing {
   page?: number;
   /** Points: its form. */
   form?: PointForm;
+  /** How it's picked from a list (v0.8 E172): plant (a point) or a part on the drawing. */
+  kind?: "plant" | "part";
+  /** Its tag (PSU-01, K3-12), its description or label, and a point's name (24V out). */
+  tag?: string;
+  desc?: string;
+  point?: string;
 }
 
 const ELEMENT_WORDS: Record<string, [string, string]> = {
@@ -374,7 +380,10 @@ export function things(project: Project): Thing[] {
     for (const el of pg.elements) {
       const w = ELEMENT_WORDS[el.symbol === "contact" ? `contact-${contactKind(el)}` : el.symbol];
       if (!w) continue;
-      out.push({ ref: el.id, name: elementName(project, el), onWord: w[0], offWord: w[1], page: pg.number });
+      const master = masterOf(project, el)?.el;
+      const raw = el.label || master?.label || "";
+      const desc = raw ? resolveFields(raw, project).replace(/\s+/g, " ").trim() : "";
+      out.push({ ref: el.id, name: elementName(project, el), onWord: w[0], offWord: w[1], page: pg.number, kind: "part", tag: displayTag(el, project) || el.symbol, desc });
     }
   }
   for (const item of project.plant) {
@@ -392,6 +401,10 @@ export function things(project: Project): Thing[] {
         offWord: "off",
         page: shown?.page.number,
         form: p.form,
+        kind: "plant",
+        tag: plantLabel(item),
+        desc: item.description.trim(),
+        point: p.name,
       });
     }
   }

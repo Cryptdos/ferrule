@@ -623,7 +623,7 @@
     <div class="row one" bind:this={rowOne}>
       <button class="icon" onclick={onclose} title="Back to the project list"><Icon name="projects" /></button>
       <!-- The project's title, or its file's name until it has one (v0.6 E36); shortened first when the bar is narrow. -->
-      <strong class="title" title={barTitle}>{barTitle}</strong>
+      <strong class="title" title={editor.filePath ? `${barTitle}\n${editor.filePath}` : barTitle}>{barTitle}</strong>
       <div class="workbench" role="group" aria-label="Workbench">
         <LabelButton icon="design" label="Design" compact={compactBar} active={editor.mode === "design"} onclick={() => setMode("design")}
           title="What the panel has: systems, plant and points, the controller. Nothing is drawn here" />

@@ -2061,7 +2061,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A rail ending beside a part: its code slid clear, the name left where it was; the name moved, the code left where it was.
 
-- [ ] **E156. A row of a coil's table is followed on a double click.** *Fix. The coil table's click (`Canvas.svelte`, `ElementView.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E156. A row of a coil's table is followed on a double click.** *Built: PR 285.* *Fix. The coil table's click (`Canvas.svelte`, `ElementView.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* a double click is what goes to a target everywhere else; a single click on a coil's table takes you straight there. For consistency it's a double click.
 
@@ -2122,7 +2122,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plant item with a device: the line, the greyed details, and the link opening Devices on it (E162).
 
-- [ ] **E162. *Devices →* scrolls to the device it selects.** *Fix. The Devices window's table. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E162. *Devices →* scrolls to the device it selects.** *Built: PR 285.* *Fix. The Devices window's table. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* clicking *Devices →* opened Devices on the plant's device and selected it, but didn't scroll to it, so there was no telling what was selected.
 
@@ -2169,7 +2169,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, cases of their own: the heater's device at 230 V with N off, the warning; N wired, none; at 400 V, none either way; a drive with no N terminal at 230 V on the 400 V supply, the warning.
 
-- [ ] **E166. A transformer's *Rating* box says *From its device*.** *Fix. `symbols.ts` (the transformer's `rating`, E135). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E166. A transformer's *Rating* box says *From its device*.** *Built: PR 285.* *Fix. `symbols.ts` (the transformer's `rating`, E135). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* a transformer doesn't say its rating is from its device as a circuit breaker does; the breaker's is clearer.
 
@@ -2201,7 +2201,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 8: a wire drawn straight through a table's place.
 
-- [ ] **E169. The marker list says *Panel wire* and *Field core*.** *Tweak. `groupMarkers` (`src/core/schedules.ts`), the Schedules window. Raised 7 Dec 2026, on build 0.8.86; the wording is my call.*
+- [x] **E169. The marker list says *Panel wire* and *Field core*.** *Built: PR 285.* *Tweak. `groupMarkers` (`src/core/schedules.ts`), the Schedules window. Raised 7 Dec 2026, on build 0.8.86; the wording is my call.*
 
   **What's wanted.** *Your remark:* KS-01's list reads *3-11, 2, core*, under *Type*, for a number that's on a field cable only. Does it mean *field*?
 
@@ -2230,7 +2230,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 in Simulate: each kind of contact operated and released, its text still.
 
-- [ ] **E172. *Follows* picks from a list that can be searched.** *Tweak. A point's *In Simulate*, *Follows* (Properties). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: the list a plain drop-down, its names cut short.*
+- [x] **E172. *Follows* picks from a list that can be searched.** *Built: PR 285.* *Tweak. A point's *In Simulate*, *Follows* (Properties). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: the list a plain drop-down, its names cut short.*
 
   **What's wanted.** *Your remark:* with a large list it's unusable; it needs a proper drop-down, with some ordering and filtering.
 
@@ -2282,7 +2282,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, a case of its own: a wire off a red rail set to brown by hand, with an *Auto* wire beyond it: its list reads *Auto · Rd*.
 
-- [ ] **E176. The field picker lists the project's fields.** *Tweak. `FieldInput.svelte`, `src/core/fields.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E176. The field picker lists the project's fields.** *Built: PR 285.* *Tweak. `FieldInput.svelte`, `src/core/fields.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* writing a text, there's nowhere to get the list of what can go in it, `{project:serialNo}` and the rest, to copy and paste.
 
@@ -2427,7 +2427,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's detail sheet: a tall detail turned, a fourth fitted beside it; its caption upright.
 
-- [ ] **E188. The project says which file it is.** *Missing. The Project window, the bar's project name, the project list. Raised and ruled 7 Dec 2026, on build 0.8.86, on a copy of KS-01: its file is `KS-01 copy`, and it reads *Kitchen sink* everywhere.*
+- [x] **E188. The project says which file it is.** *Built: PR 285.* *Missing. The Project window, the bar's project name, the project list. Raised and ruled 7 Dec 2026, on build 0.8.86, on a copy of KS-01: its file is `KS-01 copy`, and it reads *Kitchen sink* everywhere.*
 
   **What's wanted.** *Your remark:* nothing in Settings, in Project, or on hovering the project's name says what file the open project is, or where it is.
 

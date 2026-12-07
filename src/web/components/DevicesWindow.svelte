@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick as settle, untrack } from "svelte";
   /**
    * *Devices…* (v0.8 E114, docs/design-device-management.md): one window, two tabs. *Project* lists the
    * project's devices, *Library* the shared library's, in the same table: a row a device, grouped by what it
@@ -151,6 +152,19 @@
     if (ticks.some((t) => !ids.has(t))) ticks = ticks.filter((t) => ids.has(t));
   });
   const picked = $derived(tab === "project" ? editor.designPick.device : editor.designPick.libDevice);
+  // The picked row is scrolled into view (v0.8 E162), whether it was picked here or from outside (*Devices →*,
+  // *Go to device*): its group unfolded if it was folded away, then the row brought into the table's view.
+  // A project device picked from outside opens the Project tab on it.
+  $effect(() => {
+    if (editor.designPick.device && untrack(() => tab) === "library") tab = "project";
+  });
+  $effect(() => {
+    const id = picked;
+    if (!id) return;
+    const g = untrack(() => groups.find((x) => x.lines.some((l) => l.id === id)));
+    if (g && untrack(() => folded.includes(g.key))) folded = untrack(() => folded.filter((k) => k !== g.key));
+    void settle().then(() => document.querySelector(`[data-device-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
+  });
   function pick(id: string) {
     editor.designPick = tab === "project" ? { plant: [], device: id } : { plant: [], libDevice: id };
   }
@@ -344,7 +358,7 @@
         </div>
         {#if !folded.includes(g.key)}
           {#each g.lines as l (l.id)}
-            <div class="row" class:lib={useLib} class:picked={picked === l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
+            <div class="row" class:lib={useLib} class:picked={picked === l.id} data-device-row={l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
               <span></span>
               <!-- Set in under its group's heading, so its tick reads as under the group's (v0.8 E125). -->
               <span class="name inset"><input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} /> {l.name}</span>

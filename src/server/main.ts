@@ -111,6 +111,19 @@ function openBrowser(url: string): void {
   }
 }
 
+/** A file shown in its folder (v0.8 E188): Explorer with it selected, Finder, or the folder in the file manager. */
+function revealFile(path: string): void {
+  const cmd: [string, string[]] =
+    process.platform === "win32" ? ["explorer", [`/select,${path}`]] : process.platform === "darwin" ? ["open", ["-R", path]] : ["xdg-open", [dirname(path)]];
+  try {
+    const child = spawn(cmd[0], cmd[1], { detached: true, stdio: "ignore" });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // Nothing to show it with.
+  }
+}
+
 export async function start(opts: StartOptions = {}): Promise<void> {
   let args: Args;
   try {
@@ -184,7 +197,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     server?.stop(true);
     process.exit(0);
   };
-  const app = createApp({ storage, library, designs, devices, assets, version: VERSION, pdf, selfUrl, mcp, examples, command, quit });
+  const app = createApp({ storage, library, designs, devices, assets, version: VERSION, pdf, selfUrl, mcp, examples, command, quit, reveal: revealFile });
   for (let port = args.port; port < args.port + 20 && !server; port++) {
     try {
       server = Bun.serve({ port, hostname: args.host, fetch: app.fetch, idleTimeout: 120 });

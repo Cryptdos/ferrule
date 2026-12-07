@@ -152,6 +152,8 @@ export class Editor {
 
   /** The project's file name, without `.ferrule` (v0.5 A17): what the project is known by. */
   fileName = $state("");
+  /** Where its file is (v0.8 E188): said in the Project window and on hovering its name on the bar. */
+  filePath = $state("");
 
   constructor(project: Project, version = "") {
     this.project = project;
