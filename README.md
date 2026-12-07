@@ -22,7 +22,7 @@ Read the client's description of operations and list what this panel has: **syst
 
 ![The Devices window on the kitchen-sink example: the project's devices grouped by kind, each group's heading naming its own columns (a relay's Takes, Draw and Poles, a breaker's Rated and Prints, a transformer's Takes, Gives, Rating and Efficiency), rows set in under their heading, a transformer's efficiency not set reading Not set (100%) in amber, and each device's size, how many things use it and whether the library has it](docs/images/devices.png)
 
-*Devices…* in Design lists the project's devices and the shared library's, a tab each, grouped by kind. Each group names the columns its kind has, so every figure lines up and sorts within its group; a value Simulate reads and isn't set (a load's draw, a transformer's rating, a breaker's rated current) reads *Not set* in amber. Hover *Used* for the tags that use it.
+*Devices…* in Design lists the project's devices and the shared library's, a tab each, grouped by kind. Each group names the columns its kind has, so every figure lines up and sorts within its group; a value Simulate reads and isn't set (a load's draw, a transformer's rating, a breaker's rated current) reads *Not set* in amber. Hover *Used* for the tags that use it. Any part with a device has *Go to device* in its Properties, which opens it there. A coil is drawn as a 2:1 box with its tag inside.
 
 ### Network: comms plant by network
 
@@ -72,7 +72,7 @@ Text, boxes, arrows, highlights, numbered call-outs, polygons, pictures (paste o
 
 ![A finished A4 sheet: title block, column numbers, cross-references, terminal block and field equipment](docs/images/drawing-sheet.png)
 
-Every sheet exports as one A4 landscape PDF, in [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering) throughout, with your title block, logo and revision table, and the panel's **serial number** small under it on every sheet (made with the project, a new one for every copy, and a field for a rating plate). Terminal and **field cable** schedules (a cable for each band a field device's cores are in, with its cores), **wire and core markers** for a marker supplier (one per wire end, or grouped with a count), the bill of materials and Design's points schedule export as CSV.
+Every sheet exports as one A4 landscape PDF, in [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering) throughout, with your title block, logo and revision table, and the panel's **serial number** small under it on every sheet (made with the project, a new one for every copy, and a field for a rating plate). Print and *Export PDF* ask *Full* or *Streamlined* and *Black & white* or *Colour*; in colour each wire and rail is its colour. Terminal and **field cable** schedules (a cable for each band a field device's cores are in, with its cores), **wire and core markers** for a marker supplier (one per wire end, or grouped with a count), the bill of materials and Design's points schedule export as CSV.
 
 ### Claude can draft for you
 

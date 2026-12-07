@@ -2606,15 +2606,13 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   const [rx, ry] = el.namesAt?.right ?? [0, 0];
   // On a supply (v0.8 E36): its number at 2.5 mm and its conductor's name small in brackets, `(L) 1` at the left end and
   // `1 (L)` at the right (v0.8 E39); a local one's name as it is. Each run's width, for the tag before it.
-  // Its colour after its number, small, as a wire's label prints it (v0.8 E132): `(24V) 3 Rd` and `3 Rd (24V)`.
-  type Run = { s: string; size: number; colour?: boolean };
+  type Run = { s: string; size: number };
   const nmb: Run[] = t?.barName?.number ? [{ s: t.barName.number, size: TAG }] : [];
-  const col: Run[] = t?.barName && t.barColour ? [{ s: t.barColour, size: DETAIL, colour: true }] : [];
   const cond: Run[] = t?.barName ? [{ s: `(${t.barName.conductor})`, size: DETAIL }] : [];
-  const parts: Run[] = t?.barName ? [...nmb, ...col, ...cond] : name ? [{ s: name, size: TAG }] : [];
+  const parts: Run[] = t?.barName ? [...nmb, ...cond] : name ? [{ s: name, size: TAG }] : [];
   // Laid out left to right from where the name starts: before the left end, after the right one. The number is next
-  // to the bar at both ends (v0.8 E39), its colour after it: `(FCCT) 9 Rd` at the left, `9 Rd (FCCT)` at the right.
-  const runs = (end: "left" | "right"): Run[] => (t?.barName ? (end === "left" ? [...cond, ...nmb, ...col] : parts) : parts);
+  // to the bar at both ends (v0.8 E39): `(FCCT) 9` at the left, `9 (FCCT)` at the right.
+  const runs = (end: "left" | "right"): Run[] => (t?.barName ? (end === "left" ? [...cond, ...nmb] : parts) : parts);
   const GAP = 0.45;
   const widthOf = (rs: Run[]) => rs.reduce((a, q) => a + textWidth(q.s, q.size), 0) + GAP * Math.max(0, rs.length - 1);
   const nameW = widthOf(parts);
@@ -2623,8 +2621,14 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
     let x = end === "left" ? -0.8 + lx - nameW : len + 0.8 + rx;
     const y = 0.45 + (end === "left" ? ly : ry);
     for (const q of runs(end)) {
-      out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end, ...(q.colour ? { colourCode: true } : {}) } as Prim);
+      out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end } as Prim);
       x += textWidth(q.s, q.size) + GAP;
+    }
+    // Its colour (v0.8 E132), small, just above the bar inside its end, as a wire's colour sits on its wire: the name
+    // sits in the margin, so the code isn't added to it. Hidden in the Streamlined view.
+    if (t?.barName && t.barColour) {
+      const cy = (end === "left" ? ly : ry) - 0.45;
+      out.push({ ...text(end === "left" ? 0.4 : len - 0.4, cy, t.barColour, DETAIL, end === "left" ? "start" : "end", "note"), endName: end, colourCode: true } as Prim);
     }
     return out;
   };

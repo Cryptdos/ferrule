@@ -17,7 +17,7 @@ const texts = (el: Parameters<typeof elementTexts>[0]) => localGeometry(el, elem
 
 describe("E132: a rail's name prints its colour", () => {
   const rails = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "rail" && e.params.dist);
-  test("a rail on a coloured conductor: its code after its number, hidden when streamlined", () => {
+  test("a rail on a coloured conductor: its code above its end, hidden when streamlined", () => {
     const coloured = rails.find((r) => elementTexts(r, p).barColour)!;
     expect(coloured).toBeDefined();
     const code = elementTexts(coloured, p).barColour!;
@@ -25,9 +25,9 @@ describe("E132: a rail's name prints its colour", () => {
     const c = t.find((x) => x.text === code)!;
     expect(c).toBeDefined();
     expect(streamlinedHides(c)).toBe(true);
-    // At the left end: after the number, next to the bar.
-    const n = t.find((x) => x.text === elementTexts(coloured, p).barName!.number)!;
-    expect(c.at[0]).toBeGreaterThan(n.at[0]);
+    // Just above the bar, inside its left end; the name in the margin as it was.
+    expect(c.at[0]).toBeGreaterThan(0);
+    expect(c.at[1]).toBeLessThan(0);
   });
 });
 
