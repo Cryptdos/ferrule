@@ -70,7 +70,10 @@
         return { text: "Not set up", tone: "none" };
       case "expect": {
         const j = judged.get(r.ref);
-        return j === "ok" ? { text: "Held", tone: "ok" } : j === "bad" ? { text: "Broken", tone: "bad" } : { text: "Waiting", tone: "wait" };
+        // Waiting on a delay the drawing sets (v0.8 E203), amber, with the seconds left: Held or Broken once it's up.
+        const e = j === "wait" ? exps.find((x) => x.id === r.ref) : undefined;
+        const left = e ? sim.waitLeft(e) : null;
+        return j === "ok" ? { text: "Held", tone: "ok" } : j === "bad" ? { text: "Broken", tone: "bad" } : { text: left !== null ? `Waiting, ${Math.ceil(left)} s` : "Waiting", tone: "wait" };
       }
     }
   }

@@ -572,7 +572,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "ten seconds on, it's on and IO8 sees it. IO7 off: it",
       "drops at once. An analogue point is on or off: 0 V,",
       "then 10 V, nothing between. The expectation, IO8 on",
-      "when IO7 is, reads Broken while it travels: a finding.",
+      "when IO7 is, reads Waiting, 10 s down, then Held (E203).",
     ].join("\n"),
     params: { width: 40 },
   });

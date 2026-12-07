@@ -16,6 +16,7 @@ import {
   hold,
   judge,
   timerRemaining,
+  waitLeft,
   press,
   push,
   toggle,
@@ -50,13 +51,29 @@ export class Simulator {
     this.circuit = compile(project);
     this.state = initialState(this.circuit);
     this.timer = setInterval(() => this.tick(0.1), 100);
-    // Loads follow the state: each change asks again, the newest answer wins.
-    if (usesLoads(project))
-      this.stopEffect = $effect.root(() => {
-        $effect(() => {
-          this.requestLoads(this.state);
-        });
+    this.followLoads();
+  }
+
+  /** Loads follow the state: each change asks again, the newest answer wins. Only where a device says a draw or a rating. */
+  private followLoads(): void {
+    if (this.stopEffect || !usesLoads(this.project)) return;
+    this.stopEffect = $effect.root(() => {
+      $effect(() => {
+        this.requestLoads(this.state);
       });
+    });
+  }
+
+  /**
+   * A device edited while Simulate runs (v0.8 E158), or a part given another: the figures are worked out again from the
+   * project as it now is, at once, off the drawing's thread as before, and the simulated state is kept.
+   */
+  devicesChanged(project: Project): void {
+    this.project = project;
+    this.loaderReady = false;
+    if (this.stopEffect) this.requestLoads(this.state);
+    else this.followLoads();
+    if (!usesLoads(project)) this.loads = null;
   }
 
   private requestLoads(state: SimState): void {
@@ -190,6 +207,11 @@ export class Simulator {
   /** How each expectation stands now: ok (green), bad (red), or wait while something is timing. */
   judged(list: Expectation[]): Map<string, "ok" | "bad" | "wait"> {
     return new Map(list.map((e) => [e.id, judge(this.circuit, this.state, e)]));
+  }
+
+  /** Seconds an expectation that's *Waiting* can still take (v0.8 E203), or null. */
+  waitLeft(e: Expectation): number | null {
+    return waitLeft(this.circuit, this.state, e);
   }
 
   /** An input point's colour: green or red by its expectations (red wins), grey with none. */

@@ -197,6 +197,28 @@
     }
   }
   $effect(() => () => sim?.stop());
+  // A device edited while Simulate runs (v0.8 E158), or which device a part or plant has: Simulate's figures follow at
+  // once, from the project as it now is; nothing else of the simulation is reset.
+  const deviceKey = $derived(
+    editor.mode === "simulate"
+      ? JSON.stringify([
+          editor.project.devices ?? [],
+          editor.project.pages.map((pg) => pg.elements.map((e) => e.device ?? "")),
+          editor.project.plant.map((p) => p.device ?? ""),
+        ])
+      : "",
+  );
+  let lastDeviceKey = "";
+  $effect(() => {
+    const key = deviceKey;
+    const s = sim;
+    if (!s || !key) {
+      lastDeviceKey = key;
+      return;
+    }
+    if (lastDeviceKey && key !== lastDeviceKey) untrack(() => s.devicesChanged($state.snapshot(editor.project) as typeof editor.project));
+    lastDeviceKey = key;
+  });
   // Leaving Simulate some other way (Check's Show goes to the item's own workbench, v0.6 E21) stops it too.
   $effect(() => {
     if (editor.mode !== "simulate" && sim) {
