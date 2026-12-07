@@ -1088,6 +1088,20 @@ export function judge(c: Circuit, s: SimState, e: Expectation): "ok" | "bad" | "
   return is === want ? "ok" : "bad";
 }
 
+/**
+ * How long an expectation that's *Waiting* can still take (v0.8 E203): the longest any timer it depends on has left,
+ * in seconds, or null where it isn't waiting on one.
+ */
+export function waitLeft(c: Circuit, s: SimState, e: Expectation): number | null {
+  if (e.kind === "never") return null;
+  let left: number | null = null;
+  for (const id of timersFor(c, e)) {
+    const r = timerRemaining(c, s, id);
+    if (r !== null && (left === null || r > left)) left = r;
+  }
+  return left;
+}
+
 const timerCache = new WeakMap<Circuit, Map<string, Set<string>>>();
 
 /**
@@ -1096,7 +1110,7 @@ const timerCache = new WeakMap<Circuit, Map<string, Set<string>>>();
  * A timer upstream of both moves them together, so it doesn't hold the
  * expectation.
  */
-function timersFor(c: Circuit, e: Expectation): Set<string> {
+export function timersFor(c: Circuit, e: Expectation): Set<string> {
   let cache = timerCache.get(c);
   if (!cache) timerCache.set(c, (cache = new Map()));
   const k = [e.point ?? "", ...e.when.map((w) => w.ref)].join("|");
@@ -1115,7 +1129,7 @@ function timersFor(c: Circuit, e: Expectation): Set<string> {
 }
 
 /** What the given things depend on: the inputs that can change them, and every load, output and part passed on the way. */
-function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
+export function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<string> } {
   const uf = new UF();
   const rails = new Set([...c.supplies.flatMap((x) => [...x.phases, ...x.ret]), ...c.railNodes]);
   for (const l of c.links) if (!rails.has(l.a) && !rails.has(l.b)) uf.union(l.a, l.b);
@@ -1133,6 +1147,13 @@ function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<str
   const followerOf = new Map(c.followers.map((f) => [f.id, f]));
   const out = new Set<string>();
   for (const x of c.supplies) if (x.when && inputIds.has(x.when)) out.add(x.when);
+  // A switched source's nodes (a plant's powered or analogue output, v0.8 E203): what's fed from one depends on it,
+  // so its own conditions, and its delay, are followed back too. A distribution or an incoming supply isn't switched.
+  const sourceAt = new Map<string, string[]>();
+  for (const x of c.supplies) {
+    if (!x.when || inputIds.has(x.when)) continue;
+    for (const n of [...x.phases, ...x.ret]) sourceAt.set(n, [...(sourceAt.get(n) ?? []), x.when]);
+  }
   const seen = new Set<string>();
   const queue = [...refs];
   while (queue.length) {
@@ -1147,10 +1168,12 @@ function trace(c: Circuit, refs: string[]): { inputs: Set<string>; seen: Set<str
     const load = loadById.get(id);
     if (!load) continue;
     for (const x of [load.a, load.b]) {
+      queue.push(...(sourceAt.get(x) ?? []));
       if (rails.has(x)) continue;
       for (const l of linksByComp.get(uf.find(x)) ?? []) {
         if (inputIds.has(l.src)) out.add(l.src);
         else queue.push(l.src);
+        for (const n of [l.a, l.b]) queue.push(...(sourceAt.get(n) ?? []));
       }
     }
   }

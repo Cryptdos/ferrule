@@ -40,9 +40,15 @@ describe("E126: a 24 V actuator", () => {
     s = sim.toggle(c, s, io7);
     expect([io7, control, feedback, io8].map((r) => on(s, r))).toEqual([false, false, false, false]);
   });
-  test("a finding, kept as it is (§6): while it travels, the expectation reads Broken, not Waiting", () => {
+  test("while it travels, the expectation is Waiting, ten seconds counting down; then Held (v0.8 E203, turning round x6's finding)", () => {
     let s = sim.toggle(c, sim.initialState(c), io7);
+    expect(sim.judge(c, s, exp)).toBe("wait");
+    expect(sim.waitLeft(c, s, exp)).toBeCloseTo(10, 5);
     s = sim.advance(c, s, 5);
-    expect(sim.judge(c, s, exp)).toBe("bad");
+    expect(sim.judge(c, s, exp)).toBe("wait");
+    expect(sim.waitLeft(c, s, exp)).toBeCloseTo(5, 5);
+    s = sim.advance(c, s, 5.1);
+    expect(sim.judge(c, s, exp)).toBe("ok");
+    expect(sim.waitLeft(c, s, exp)).toBeNull();
   });
 });
