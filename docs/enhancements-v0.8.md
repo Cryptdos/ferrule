@@ -1675,6 +1675,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - [x] **E127. A simplified view of a schematic sheet, on screen and in print.** *Built: PR 276.* *Missing. WN-2 (the view's buttons), DR (a new statement), the print and PDF statements. Raised 3 Dec 2026 and parked for v0.9; brought in and ruled 5 Dec 2026.*
 
+  **Withdrawn by E152** (ruled 7 Dec 2026; taken out in PR 284). What it built is gone: there is no Streamlined view, and one drawing is drawn one way.
+
   **What it's for.** A drafting sheet carries a lot of small print. For reading how a panel works, for showing the application to people who aren't engineers, and for anyone who doesn't need to wire from it, the sheet is to be shown with the small print hidden. **Two stages** (ruled 5 Dec 2026): the sheet as it is, and simplified. Nothing is renamed and nothing moves: it's the same drawing with less on it.
 
   - ***Simplified*** **is a switch in the view's buttons, beside *Colour check***, on every workbench that shows a schematic sheet (Draft, Annotate, Simulate). It's a switch of its own: the two can be on together.
@@ -1701,6 +1703,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - [x] **E128. The simplified view is the *Streamlined view*: a plant's and module's terminals and a lamp's *LT* stay, and it's marked by the serial's place, not in *Status*.** *Built: PR 278.* *Tweak. DR-102, WN-2, SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round three of E127's points.*
 
+  **Withdrawn by E152** (ruled 7 Dec 2026; taken out in PR 284). What it built is gone: there is no Streamlined view, and one drawing is drawn one way.
+
   **What's wanted.** *Your remarks, 5 Dec 2026:* E127 as built hides a plant view's and a module view's terminal numbers and ids, leaving empty cells, and a lamp's *LT* with its *+V* and *−V*. Both are to stay. *SIMPLIFIED* after the revision's status isn't the place for it. And the view takes a name of its own.
 
   - **Its name is *Streamlined*** (ruled 5 Dec 2026): the switch beside *Colour check*, the choice in Print and Export PDF (*Full* or *Streamlined*), and the statements. One name, wherever it shows.
@@ -1714,6 +1718,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - [x] **E129. In the Streamlined view only coils, and the contacts a coil works, keep their tags.** *Built: PR 278.* *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81. Turns round E127's "tags stay".*
 
+  **Withdrawn by E152** (ruled 7 Dec 2026; taken out in PR 284). What it built is gone: there is no Streamlined view, and one drawing is drawn one way.
+
   **What's wanted.** *Your remark:* in the Streamlined view a tag serves no purpose on most parts; its label says what it's for (*LAMP 2*, not *P1-28 LAMP 2*). A coil's tag is kept, because the contacts it works are found by it.
 
   - **Kept:** a coil's tag (relay, contactor, timer), and the tag on each contact, pole or contact block a coil works (a relay's contacts, a contactor's main poles and auxiliaries, a timer's contacts), with their cross-references and contact tables.
@@ -1725,6 +1731,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - [x] **E130. In the Streamlined view a wire's number isn't printed on a drop onto a rail.** *Built: PR 278.* *Tweak. DR-102. Raised and ruled 5 Dec 2026, on build 0.8.81.*
 
+  **Withdrawn by E152** (ruled 7 Dec 2026; taken out in PR 284). What it built is gone: there is no Streamlined view, and one drawing is drawn one way.
+
   **What's wanted.** *Your remark:* a drop onto a rail needn't say its number, as it's the rail's, printed at the rail's end. *Ruled 5 Dec 2026, on Claude's view:* in the Streamlined view only. On the full drawing every drop keeps its number, as it's what the ferrule on that wire says, and a rail's own number can be far along the sheet or on another sheet.
 
   - **A wire with an end on a rail** prints no number in the Streamlined view (its colour is hidden already).
@@ -1734,6 +1742,8 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **To look at once built.** KS-01 sheet 1 streamlined: no *3* on the lamps' drops off the 24V rail, no *4* on their returns; *1-43*, *1-46A* and the like still there.
 
 - [x] **E131. Print and Export PDF in colour or in black and white.** *Built: PR 281.* *Missing. SC-9, SC-11. Raised and ruled 5 Dec 2026, on build 0.8.81.*
+
+  **Withdrawn by E140** (ruled 7 Dec 2026; taken out in PR 284). What it built is gone: every print is black and white.
 
   **What's wanted.** *Your remark:* the print asks *Full* or *Streamlined*; it's to ask colour or black and white with it, as a matrix.
 
@@ -1832,7 +1842,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A new plant: *Generic* ticked, its view reading *Generic*. KS-01 sheet 1's supply fan and sheet 5's damper actuator, unticked, each with a device: maker and model under the description, full and streamlined. Ticked again: *Generic*, the fields greyed in Properties.
 
-- [ ] **E140. No printing in colour: E131 withdrawn.** *Tweak. SC-9, SC-11, DR-33. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns E131 round.*
+- [x] **E140. No printing in colour: E131 withdrawn.** *Built: PR 284.* *Tweak. SC-9, SC-11, DR-33. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns E131 round.*
 
   **What's wanted.** *Your remark:* if print supports colour, it pulls in full colour (label plates and the rest). Drop it: no colour printing at all.
 
@@ -1994,7 +2004,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 8: the relay's contacts tagged `/1`, `/2`, `/3`, no terminal numbers, the changeover read by its pivot (E138). Sheet 1: coils with no *A1*, *A2*; lamps with no *+V*, *−V*. The wire list: each end with its terminal, a lamp's as *C*, *S* or *T*.
 
-- [ ] **E152. No Streamlined view: E127 to E130 withdrawn.** *Tweak. DR-102, SC-9, SC-11, WN-2. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns E127, E128, E129 and E130 round.*
+- [x] **E152. No Streamlined view: E127 to E130 withdrawn.** *Built: PR 284.* *Tweak. DR-102, SC-9, SC-11, WN-2. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns E127, E128, E129 and E130 round.*
 
   **What's wanted.** *Your remark:* with terminal markings gone from the drawing (E151), the Streamlined view has no job. One drawing, drawn one way.
 
