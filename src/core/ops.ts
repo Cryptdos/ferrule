@@ -53,7 +53,7 @@ import { channelShown, channelsFree, firstFreeChannel, freeSections, moduleType,
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
-import { isFieldWire, isOrthogonal, routeOf, simplifyRoute, wiresOffPart } from "./wires";
+import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
@@ -659,7 +659,9 @@ export function splitSegment(project: Project, pageId: string, id: string, at: V
   const page = getPage(project, pageId);
   const seg = getSegment(page, id);
   const pts = routeOf(page, seg);
-  const p = snapVec(at);
+  // Kept where it's on the wire though off the whole-unit grid (v0.8 E163): a leg set at a half unit is joined there.
+  const onIt = (q: Vec) => pts.some((a, i) => i < pts.length - 1 && ((a[0] === pts[i + 1]![0] && q[0] === a[0] && Math.min(a[1], pts[i + 1]![1]) <= q[1] && q[1] <= Math.max(a[1], pts[i + 1]![1])) || (a[1] === pts[i + 1]![1] && q[1] === a[1] && Math.min(a[0], pts[i + 1]![0]) <= q[0] && q[0] <= Math.max(a[0], pts[i + 1]![0]))));
+  const p = onIt(at) ? ([at[0], at[1]] as Vec) : snapVec(at);
   let leg = -1;
   for (let i = 0; i < pts.length - 1 && leg < 0; i++) {
     const a = pts[i]!;
@@ -786,7 +788,13 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
       made = { el, end };
       return [el.id, "1"];
     }
-    const at = snapVec(end.at);
+    // On the wire named, where the pointer said (v0.8 E163): its nearest point on that wire's own route, which may be
+    // off the whole-unit grid (a leg fanned or set between two parts at a half unit). Snapping it first moved it off
+    // the wire, refused or, with another wire there, joined to that one.
+    const named = page.segments.find((s) => s.id === end.wire);
+    const near = named ? nearestPointOnRoute(snapVec(end.at), routeOf(page, named)) ?? nearestPointOnRoute(end.at, routeOf(page, named)) : null;
+    const onNamed = near && Math.abs(near[0] - end.at[0]) + Math.abs(near[1] - end.at[1]) <= 1 ? near : null;
+    const at = onNamed ?? snapVec(end.at);
     const existing = page.elements.find((e) => e.symbol === "junction" && e.pos[0] === at[0] && e.pos[1] === at[1]);
     if (existing) return [existing.id, "j"];
     const seg = segmentAt(page, at, end.wire);
@@ -1080,12 +1088,20 @@ export function setWireColour(project: Project, pageId: string, ids: string[], c
   return all.map((s) => s.id);
 }
 
-/** What *Auto* gives a leg (v0.8 E92): its colour if it weren't set by hand, empty for none. */
+/**
+ * What *Auto* gives a leg (v0.8 E92): its colour if it weren't set by hand, empty for none. Worked out the way the
+ * pick is (v0.8 E175): *Auto* picked on a copy, so the *Auto* legs beyond that still hold its hand-set colour are
+ * cleared first, as the pick clears them, and what the line says is what picking it gives.
+ */
 export function autoColourOf(project: Project, pageId: string, id: string): string {
   const page = getPage(project, pageId);
   const seg = getSegment(page, id);
   if (isFieldWire(page, seg)) return "";
-  return autoColourOfLeg(project, id);
+  if (!seg.colourSet) return autoColourOfLeg(project, id);
+  // Copied as plain data: the editor's project is reactive state, which can't be cloned as it is.
+  const copy = JSON.parse(JSON.stringify(project)) as Project;
+  setWireColour(copy, pageId, [id], null);
+  return getSegment(getPage(copy, pageId), id).colour ?? "";
 }
 
 /** The legs set by hand the pop-up would change with a leg's: connected to it, and the colour it has now (v0.6 E4, v0.8 E92). */

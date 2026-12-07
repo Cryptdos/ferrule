@@ -554,6 +554,8 @@ function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef
   const kind = contactKind(el);
   const op = opOf(el);
   const mid: Vec = kind === "co" ? [noMidX(op), 0] : contactMid(kind === "nc", op);
+  // The blade as drafted (v0.8 E171): its tag, label and box are placed from it, whatever state it's drawn in.
+  const rest: Vec = kind === "co" ? [noMidX(false), 0] : contactMid(kind === "nc", false);
   const prims: Prim[] = [];
   let terminals: TerminalDef[];
   if (kind === "co") {
@@ -583,7 +585,7 @@ function operatedContact(el: Element, by: ContactOperator): ReturnType<SymbolDef
   if (by === "position") {
     // The cam's mark: a small V, its point on the blade.
     prims.push(line([mid[0] - 0.8, mid[1] - 0.5], mid, [mid[0] - 0.8, mid[1] + 0.5]));
-    left = Math.min(mid[0] - 0.8, kind === "co" ? -2 : 0);
+    left = Math.min(rest[0] - 0.8, kind === "co" ? -2 : 0);
   } else {
     prims.push(dashed([hx, 0], mid));
     if (by === "level") {

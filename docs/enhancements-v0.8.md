@@ -2130,7 +2130,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A project with more devices than the table shows: *Devices →* on one near the bottom, its row in view and highlighted.
 
-- [ ] **E163. A wire can be started from any point on a wire.** *Bug. `connect` (`src/core/ops.ts`, `segmentAt`). Raised 7 Dec 2026, on build 0.8.86, from a screenshot.*
+- [x] **E163. A wire can be started from any point on a wire.** *Built: PR 287.* *Bug. `connect` (`src/core/ops.ts`, `segmentAt`). Raised 7 Dec 2026, on build 0.8.86, from a screenshot.*
 
   **What's seen.** A wire drawn from a point on a wire to a contact's terminal was refused: *That point isn't on a wire*. The point was on a line's wire where another wire turns and a third crosses close by, on a three-phase supply's drops.
 
@@ -2222,7 +2222,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's motor cases: each wrong wiring, its own words.
 
-- [ ] **E171. A contact's tag and label stay put when it's operated in Simulate.** *Bug. The tag block's place (`tagBlockRect`, `ElementView.svelte`). Raised 7 Dec 2026, on build 0.8.86, from two screenshots: a door switch's tag and *DOOR CLOSED* a step to the right once operated, onto the contact.*
+- [x] **E171. A contact's tag and label stay put when it's operated in Simulate.** *Built: PR 287.* *Bug. The tag block's place (`tagBlockRect`, `ElementView.svelte`). Raised 7 Dec 2026, on build 0.8.86, from two screenshots: a door switch's tag and *DOOR CLOSED* a step to the right once operated, onto the contact.*
 
   **What's wanted.** *Your remark:* the label moves when the switch is actuated.
 
@@ -2272,7 +2272,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, a case of its own: mains on, the UPS's draw in the power supply's figures and the lamp lit; mains off, the lamp still lit and its draw on the batteries; batteries taken off, the lamp out.
 
-- [ ] **E175. A wire's *Auto* line says the colour picking it gives.** *Bug. `autoColourOfLeg` (`src/core/legcolours.ts`, E92), `ColourSelect.svelte`. Raised 7 Dec 2026, on build 0.8.86, from a screenshot: a wire set to brown by hand, its list reading *Auto · none*; picked, the wire went red.*
+- [x] **E175. A wire's *Auto* line says the colour picking it gives.** *Built: PR 287.* *Bug. `autoColourOfLeg` (`src/core/legcolours.ts`, E92), `ColourSelect.svelte`. Raised 7 Dec 2026, on build 0.8.86, from a screenshot: a wire set to brown by hand, its list reading *Auto · none*; picked, the wire went red.*
 
   **What's wanted.** *Your remark:* the list says *Auto · none* where the right answer is *Auto · Rd*; picking it does give red, so it's only said wrong.
 

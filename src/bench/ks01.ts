@@ -7,7 +7,7 @@
  *
  *  1. Current, as Simulate draws it (E28, E45, E52, E53, E54, E71, E77, E80, E81, E99).
  *  2. No source, nothing live (E55).
- *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79).
+ *  3. Field wires and colour (E43, E65, E90; the incoming legs set by hand, E82); current through a field link and round a ring (E78, E79); a drop set brown by hand above an *Auto* leg (E175).
  *  4. Numbers (E66; through plant; a wire numbered from where it's fed, E34; a selector's pole a column off its tag, E93).
  *  5. Plant and module views (E51, E60, E61).
  *  6. Check (E48, E49, E57, CK-21, a lone link end, a junction on a wire it isn't joined to, E104).
@@ -379,6 +379,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setWireColour(p, page.id, [wires.rs485B.id], "WhBu");
   // The A core's label slid onto its drop, clear of the B core running a unit above it.
   setWireLabelAt(p, page.id, wires.rs485A.id, 0.06);
+  // A drop off the red 24 V rail set brown by hand above a tee, the leg below it left *Auto* (E175): the lower leg
+  // follows the brown, and the upper leg's *Auto* line says what picking it gives, red from the rail.
+  const brownLamp = add("lamp", 86, 44, { label: "HAND BN" });
+  const brownTee = add("junction", 86, 26);
+  parts.handBrown = brownLamp;
+  wires.handTop = w([f24, "82"], [brownTee, "j"]);
+  wires.autoBelow = w([brownTee, "j"], [brownLamp, "+V"]);
+  w([brownLamp, "-V"], [f0, "82"]);
+  setWireColour(p, page.id, [wires.handTop.id], "Bn");
   note(92, 20, [
     "Dashed, unnumbered, uncoloured: the link between the",
     "two terminals' field sides (bottom), the flow switch's",
@@ -390,6 +399,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Sheet 1's incoming legs are dashed too: set by hand.",
     "Simulate: LOOPED's current runs from the rail, through",
     "the link and into +V; RING's both ways round into +V.",
+    "HAND BN: its drop's top set Bn by hand, the leg below",
+    "Auto and brown too; the top's list reads Auto · Rd (E175).",
   ]);
 
   // ---------------------------------------------------------------- 4. Numbers
