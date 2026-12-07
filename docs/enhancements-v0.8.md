@@ -2080,7 +2080,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's broken views and CP-02's drive: no break line on a terminal's box or its name. *This moves every broken view on a print.*
 
-- [ ] **E158. Simulate's figures follow a device edited while it runs.** *Fix. `Simulator` (`src/web/sim.svelte.ts`), `loadworker.ts`, `EditorView.svelte`. Raised 7 Dec 2026, on build 0.8.86: a transformer's efficiency changed, and what its primary draws didn't move.*
+- [x] **E158. Simulate's figures follow a device edited while it runs.** *Built: PR 286.* *Fix. `Simulator` (`src/web/sim.svelte.ts`), `loadworker.ts`, `EditorView.svelte`. Raised 7 Dec 2026, on build 0.8.86: a transformer's efficiency changed, and what its primary draws didn't move.*
 
   **What's wanted.** *Your remark:* changing a transformer's efficiency doesn't change what its primary draws at all.
 
@@ -2598,7 +2598,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 in Simulate: mains brown and blue, controls red and black, each live in its colour; the secondary breaker opened, its side thin and grey.
 
-- [ ] **E203. An expectation reads *Waiting* while what it waits on is still timing.** *Fix. Expectations in Simulate (`sim.ts`, `ExpectationCard.svelte`), SM. Raised on build 0.8.81 (E126's call), ruled 7 Dec 2026.*
+- [x] **E203. An expectation reads *Waiting* while what it waits on is still timing.** *Built: PR 286.* *Fix. Expectations in Simulate (`sim.ts`, `ExpectationCard.svelte`), SM. Raised on build 0.8.81 (E126's call), ruled 7 Dec 2026.*
 
   **What's wrong.** KS-01's actuator: its feedback (IO8) should be on when its control (IO7) is. The feedback follows the control after ten seconds' travel, and for those ten seconds the expectation reads *Broken*, then *Held*. Nothing is broken: it's waiting on a delay the drawing sets.
 
