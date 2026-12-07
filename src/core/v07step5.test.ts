@@ -130,7 +130,7 @@ describe("v0.7 step 5: E33, wire sizes", () => {
     expect(label.size).toBe("6.0mm²");
     const t = wireTexts([[0, 0], [0, 40]], label);
     expect(t.map((x): (string | undefined)[] => [x.text, x.role, x.size])).toEqual([
-      [label.number, "number", "tag"],
+      ...(label.number ? [[label.number, "number", "tag"]] : []),
       ...(label.colour ? [[label.colour, "colour", "detail"]] : []),
       ["6.0mm²", "size", "detail"],
     ]);

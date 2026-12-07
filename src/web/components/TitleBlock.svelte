@@ -3,15 +3,15 @@
   import type { Page, Project } from "../../core/model";
   import { REVISION_ROWS, titleBlock } from "../../core/titleblock";
 
-  let { project, page, streamlined = false }: { project: Project; page: Page; streamlined?: boolean } = $props();
+  let { project, page }: { project: Project; page: Page } = $props();
 
   const tb = $derived(titleBlock(project, page));
   const rv = $derived(tb.revisions);
   /**
    * The margin below the title block, right-aligned to the frame's edge: the panel's serial on every sheet (v0.8 E7),
-   * *S/N 482-1390-576*, and a streamlined one says so first (E128), *Streamlined view | S/N …*. Never in *Status*.
+   * *S/N 482-1390-576*. Never in *Status*.
    */
-  const footer = $derived([streamlined ? "Streamlined view" : "", project.project.serialNo ? `S/N ${project.project.serialNo}` : ""].filter(Boolean).join(" | "));
+  const footer = $derived(project.project.serialNo ? `S/N ${project.project.serialNo}` : "");
 
   /** Squeeze text that would overrun its box (osifont averages ~0.45 em per character). */
   function fit(text: string, size: number, room: number): number | undefined {

@@ -8,7 +8,7 @@ import { textUnits, type Vec } from "./geometry";
 import type { Element, Page, Project, Segment, TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { textWidth } from "./textwidth";
-import { colourText } from "./wirecolours";
+import { barColour, colourCode, colourText } from "./wirecolours";
 import { wireSize } from "./conductors";
 
 const eq = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1];
@@ -450,17 +450,31 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
     if (!b || len > b.len) cableLeg.set(s.conductor, { id: s.id, len });
   }
   const out = new Map<string, WireLabel>();
+  const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
+    // A drop onto a rail or block (v0.8 E152, E130's rule on every drawing): its number is the rail's, at the rail's
+    // end, so it prints none; nor its colour, unless set by hand to differ from the rail's. The wire list has both.
+    // A rail with no number (one on no supply's tag) leaves a wire its own number: that's said, as it can't be the rail's.
+    const bar = bars.get(s.from[0]) ?? bars.get(s.to[0]);
+    const drop = !!bar;
+    const railsNumber = !!bar && !!n && n === railNumber(project, bar);
+    const colourHidden = drop && !(s.colourSet && colourCode(s.colour ?? "") !== barColour(project, bar));
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
     // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
-    const colour = (s.showColour ?? colourByDefault(page, s)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
+    const colour = !colourHidden && (s.showColour ?? colourByDefault(page, s)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;
-    out.set(s.id, { ...(shows.has(s.id) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
+    out.set(s.id, { ...(!railsNumber && shows.has(s.id) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;
+}
+
+/** The number a rail or block prints at its end: its supply's tag (v0.8 E36), or none. */
+function railNumber(project: Project, bar: Element): string {
+  const d = typeof bar.params.dist === "string" && bar.params.dist ? project.distributions.find((x) => x.id === bar.params.dist) : undefined;
+  return d?.tag === undefined ? "" : String(d.tag);
 }
 
 /** The label a wire prints by the usual rules: see `legLabels`. */

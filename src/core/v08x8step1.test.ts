@@ -1,0 +1,64 @@
+/** v0.8.x8 step 1: no Streamlined view and no colour print (E140, E152); a drop onto a rail prints no number on any drawing. */
+import { describe, expect, test } from "bun:test";
+import { AvoidLib } from "libavoid-js";
+import { buildKs01 } from "../bench/ks01";
+import { buildCp02 } from "../bench/cp02";
+import * as symbols from "./symbols";
+import { isBar } from "./symbols";
+import { legLabels } from "./wires";
+import { barColour } from "./wirecolours";
+import type { Page, Project, Segment } from "./model";
+
+await AvoidLib.load();
+const { project: p } = buildKs01(AvoidLib.getInstance());
+
+const onBar = (pg: Page, s: Segment) => [s.from[0], s.to[0]].some((id) => isBar(pg.elements.find((e) => e.id === id)));
+const drops = p.pages.flatMap((pg) => pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ pg, s })));
+
+describe("E152: a drop onto a rail or block prints no number, on every drawing", () => {
+  test("KS-01 has drops to try it on", () => {
+    expect(drops.length).toBeGreaterThan(5);
+  });
+  test("no drop prints a number", () => {
+    for (const { pg, s } of drops) expect(legLabels(p, pg).get(s.id)?.number).toBeUndefined();
+  });
+  test("a drop onto a rail with no number of its own keeps the wire's: CP-02's UPS output rails", () => {
+    const { project: q } = buildCp02(null);
+    const kept = q.pages.flatMap((pg) =>
+      pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ s, l: legLabels(q, pg).get(s.id) })).filter(({ l }) => l?.number),
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    for (const { l } of kept) expect(l!.number).toMatch(/^\d+-\d+$/);
+  }, 30_000);
+  test("a wire that isn't a drop still prints its number where the rules say", () => {
+    const numbered = p.pages.flatMap((pg) => [...legLabels(p, pg)].filter(([id, l]) => l.number && !onBar(pg, pg.segments.find((s) => s.id === id)!)));
+    expect(numbered.length).toBeGreaterThan(20);
+  });
+  test("a drop's colour isn't printed, unless set by hand to differ from the rail's", () => {
+    const { pg, s } = drops.find(({ pg, s }) => {
+      const bar = pg.elements.find((e) => e.id === s.from[0] || e.id === s.to[0])!;
+      return !!barColour(p, bar);
+    })!;
+    const bar = pg.elements.find((e) => isBar(e) && (e.id === s.from[0] || e.id === s.to[0]))!;
+    const railColour = barColour(p, bar);
+    const withLeg = (patch: Partial<Segment>): Project => ({
+      ...p,
+      pages: p.pages.map((x) => (x.id === pg.id ? { ...x, segments: x.segments.map((y) => (y.id === s.id ? { ...y, ...patch, showColour: true } : y)) } : x)),
+    });
+    const colourOf = (q: Project) => legLabels(q, q.pages.find((x) => x.id === pg.id)!).get(s.id)?.colour;
+    // Its own colour, the rail's, followed by itself: not printed.
+    expect(colourOf(withLeg({ colour: railColour, colourSet: false }))).toBeUndefined();
+    // Set by hand to the rail's own colour: still not printed.
+    expect(colourOf(withLeg({ colour: railColour, colourSet: true }))).toBeUndefined();
+    // Set by hand to another: printed, so it says what it is.
+    const other = railColour === "Vi" ? "Pk" : "Vi";
+    expect(colourOf(withLeg({ colour: other, colourSet: true }))).toBe(other);
+  });
+});
+
+describe("E140, E152: the view and the colour print are gone", () => {
+  test("no rule that hides text", () => {
+    expect("streamlinedHides" in symbols).toBe(false);
+    expect("streamlinedHidesWire" in symbols).toBe(false);
+  });
+});

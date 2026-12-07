@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import { AREA_MM, AREA_UNITS, SHEET_MM, UNIT_MM, lineUnits, textUnits } from "../../core/geometry";
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
@@ -10,7 +10,7 @@
   import { coreCss } from "../../core/wirecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
-  import { benchOf, isBar, streamlinedHidesWire } from "../../core/symbols";
+  import { benchOf, isBar } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
   import type { GaItem } from "../../core/model";
   import Frame from "./Frame.svelte";
@@ -29,8 +29,6 @@
     ops = null,
     positions = null,
     colourCheck = false,
-    colourPrint = false,
-    streamlined = false,
     gaPreview = null,
     under,
     over,
@@ -59,10 +57,6 @@
     positions?: Record<string, number> | null;
     /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
     colourCheck?: boolean;
-    /** Printed in colour (v0.8 E131): wires and busbars in their colours as Colour check has them, black where none, no hatching. */
-    colourPrint?: boolean;
-    /** A streamlined view (v0.8 E127): the small print hidden, nothing moved. Not on a layout sheet. */
-    streamlined?: boolean;
     /** GA items being dragged or sized: where they'd go. */
     gaPreview?: Map<string, GaItem> | null;
     /** Extra drawing in grid units, under the elements (selection boxes). */
@@ -79,10 +73,6 @@
     /** A wire's number or colour being slid along it (v0.4.x T13): where it shows while dragged. */
     textAt?: (seg: Segment) => number | null;
   } = $props();
-  // One rule read where text is drawn (v0.8 E127): Prims reads it for parts' text, this sheet for wires'. A layout
-  // sheet is left as it is.
-  const simple = $derived(streamlined && !page.ga);
-  setContext("streamlined", () => simple);
   const dimDraft = $derived(focus === "annotate");
   const dimAnnotate = $derived(focus === "draft");
 
@@ -116,7 +106,7 @@
 
 <rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />
 <Frame />
-<TitleBlock {project} {page} streamlined={simple} />
+<TitleBlock {project} {page} />
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
   {#if grid}
     <rect class="grid" x="0" y="0" width={AREA_UNITS.w} height={AREA_UNITS.h} fill="url(#ferrule-grid)" />
@@ -151,13 +141,13 @@
              current is drawn solid under them, so they read as moving (v0.8 E105); dashed again when it carries none. -->
         <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
       {/if}
-      {#if colourCheck || colourPrint}
+      {#if colourCheck}
         <!-- A field wire shows only a colour set on it by hand (v0.8 E90): one left from before it was a field wire isn't used. -->
         {@const css = field.has(seg.id) && !seg.colourSet ? [] : coreCss(seg.colour)}
         {@const line = drawn}
         {#if !css.length}
           <!-- No colour set: drawn hatched grey, so it stands out. -->
-          {#if colourCheck}<polyline class="cc-none" points={line} />{/if}
+          <polyline class="cc-none" points={line} />
         {:else}
           <polyline class="cc-edge" points={line} />
           <polyline class="cc" points={line} style:stroke={css[0]} />
@@ -175,7 +165,7 @@
           railFrom: onBusbar(seg.from),
           railTo: onBusbar(seg.to),
           ...(at !== undefined ? { labelAt: at } : {}),
-        }).filter((t) => !(simple && streamlinedHidesWire(t.role, !!(onBusbar(seg.from) || onBusbar(seg.to))))) as t, i (i)}
+        }) as t, i (i)}
           <!-- On a run drawn fanned in, it goes with the run (v0.6 E46). -->
           {@const tat = fannedTextAt(t.at, fan)}
           <text
@@ -210,7 +200,7 @@
       />
     </g>
   {/each}
-  {#if colourCheck || colourPrint}
+  {#if colourCheck}
     <!-- Busbars in their colour: their own, else their distribution's. Drawn over the parts (v0.8 E133), so a rail is
          its colour, edged as a wire is, not black with a coloured border; its junction dots drawn again on top. -->
     {#each page.elements.filter((e) => isBar(e)) as el (el.id)}
@@ -221,7 +211,7 @@
       <!-- A block or rail is drawn across the sheet: it doesn't turn (v0.6 E5). -->
       {@const line = `${el.pos[0]},${el.pos[1]} ${el.pos[0] + len},${el.pos[1]}`}
       {#if !css.length}
-        {#if colourCheck}<polyline class="cc-none bar" points={line} />{/if}
+        <polyline class="cc-none bar" points={line} />
       {:else}
         <polyline class="cc-edge bar" points={line} />
         <polyline class="cc bar" points={line} style:stroke={css[0]} />
