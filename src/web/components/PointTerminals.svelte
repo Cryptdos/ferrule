@@ -38,7 +38,7 @@
     { label: "Dry input", form: "dry-in" },
     { label: "Digital output or input (voltage)", form: "powered-in" },
     { label: "Analogue output or input", form: "analogue-in" },
-    { label: "Power input or output", form: "supply-in" },
+    { label: "Power input, output or in/out", form: "supply-in" },
     { label: "Comms", form: "comms" },
   ];
 </script>
@@ -81,7 +81,7 @@
   {/each}
   {@const sp = signalPins(point)}
   {@const commons = plantCommons(item)}
-  {#if sp.sig && !sp.ret && commons.length && point.form !== "contact" && point.form !== "dry-in" && point.form !== "supply-in" && point.form !== "supply-out"}
+  {#if sp.sig && !sp.ret && commons.length && point.form !== "contact" && point.form !== "dry-in" && point.form !== "supply-in" && point.form !== "supply-out" && point.form !== "supply-io"}
     <div class="pinrole ret"><span>Return</span><span>{commons.map((c) => terminalName(c, point.name)).join(", ")}, the plant common</span></div>
   {/if}
 {:else}

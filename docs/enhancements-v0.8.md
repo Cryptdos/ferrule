@@ -2253,7 +2253,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door and CP-01's: the handle at *0*; in Simulate, turned to *I*.
 
-- [ ] **E174. A plant point that's a power input and a backup output: *power in/out*.** *Missing. Plant's point forms (DE), SM-20, SM-21; `sim.ts` (`compile`), `supplyload.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86, on a UPS wired across a 24 V bus and made to work with *Follows*.*
+- [x] **E174. A plant point that's a power input and a backup output: *power in/out*.** *Built: PR 303.* *Missing. Plant's point forms (DE), SM-20, SM-21; `sim.ts` (`compile`), `supplyload.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86, on a UPS wired across a 24 V bus and made to work with *Follows*.*
 
   **What's wanted.** *Your ruling:* one more kind of point, for a UPS or buffer module that sits across the bus it backs up. Today it's drawn as an output following the power supply going off: the power supply never sees it as a load, and it holds the bus up with no battery.
 

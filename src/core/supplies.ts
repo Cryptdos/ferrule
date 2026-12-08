@@ -166,7 +166,8 @@ function loadAccepts(project: Project, id: string): SupplyType[] | null {
     const item = project.plant.find((p) => p.id === m[1]);
     const pt = item?.points?.find((q) => q.name === m[2]);
     // A plant's power input (v0.6 E25, E30): a digital input's voltage is its Signal, compared by CK-57.
-    if (!pt || pt.form !== "supply-in") return null;
+    // A power in/out (v0.8 E174) is read as a load too, whichever it's wired as.
+    if (!pt || (pt.form !== "supply-in" && pt.form !== "supply-io")) return null;
     return plantTakes(project, item);
   }
   const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
@@ -363,7 +364,7 @@ function sourceChecks(project: Project, c: Circuit, r: Reach, at: (node: string)
     const el = els.get(s.el);
     const m = /^plant:([^:]+):(.+)$/.exec(s.el);
     const item = m ? project.plant.find((p) => p.id === m[1]) : undefined;
-    const isSource = el?.symbol === "transformer" || !!item?.points?.some((q) => q.name === m![2] && q.form === "supply-out");
+    const isSource = el?.symbol === "transformer" || !!item?.points?.some((q) => q.name === m![2] && (q.form === "supply-out" || q.form === "supply-io"));
     if (!isSource) continue;
     const gives = el ? elementGives(project, el) : plantGives(project, item);
     if (!gives) continue;

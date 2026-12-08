@@ -40,6 +40,8 @@ export function parsePointRef(ref: string): { plant: string; point: string } | n
 
 export const isInputForm = (f: PointForm) => INPUT_FORMS.includes(f);
 export const isOutputForm = (f: PointForm) => OUTPUT_FORMS.includes(f);
+/** A power input, output or in/out (v0.8 E174): Line against Neutral, or +V against 0V. */
+export const isPowerForm = (f: PointForm) => f === "supply-in" || f === "supply-out" || f === "supply-io";
 export const isAnalogueForm = (f: PointForm) => ANALOGUE_FORMS.includes(f);
 export const formLabel = (f: PointForm) => POINT_FORMS.find((x) => x.value === f)?.label ?? f;
 
@@ -96,7 +98,7 @@ export function contactPins(p: IoPoint): { c?: string; no?: string; nc?: string 
  */
 export function signalPins(p: IoPoint): { sig?: string; ret?: string } {
   if (p.form === "dry-in") return { sig: pinWithRole(p, "input"), ret: pinWithRole(p, "common") };
-  if (p.form === "supply-in" || p.form === "supply-out") {
+  if (isPowerForm(p.form)) {
     const line = pinWithRole(p, "line");
     return line ? { sig: line, ret: pinWithRole(p, "neutral") } : { sig: pinWithRole(p, "+v"), ret: pinWithRole(p, "0v") };
   }
@@ -140,10 +142,10 @@ export function roleProblems(item: PlantItem, p: IoPoint): string[] {
     if (!c.c || !(c.no || c.nc)) out.push("It needs a Common, and a Normally open or a Normally closed, to simulate");
   } else {
     const { sig, ret } = signalPins(p);
-    const what = p.form === "dry-in" ? "an Input" : p.form === "supply-in" || p.form === "supply-out" ? "a Line or a +V" : "a Signal";
+    const what = p.form === "dry-in" ? "an Input" : isPowerForm(p.form) ? "a Line or a +V" : "a Signal";
     if (!sig) out.push(`It needs ${what} to simulate`);
     // Two or more Lines are their own circuit (v0.8 E116): no return is asked of them.
-    else if (!ret && (p.form === "dry-in" || ((p.form === "supply-in" || p.form === "supply-out") && linePins(p).length < 2))) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
+    else if (!ret && (p.form === "dry-in" || (isPowerForm(p.form) && (p.form === "supply-io" || linePins(p).length < 2)))) out.push(`It needs ${p.form === "dry-in" ? "a Common" : "its return (Neutral or 0V)"} to simulate`);
     // A module's channels return on its linked commons, as they always have: no plant common is asked of it.
     else if (!ret && !item.module && !plantCommons(item).length && (p.form === "powered-in" || p.form === "powered-out" || p.form === "analogue-in" || p.form === "analogue-out")) out.push("It has no Return and its device no plant common: it does nothing in Simulate");
   }

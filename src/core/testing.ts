@@ -68,7 +68,7 @@ export function rolesAsGuessed(project: Project): Project {
           (["common", "no", "nc"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
         }
       } else if (q.form === "dry-in") (["input", "common"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
-      else if (q.form === "supply-in" || q.form === "supply-out") {
+      else if (q.form === "supply-in" || q.form === "supply-out" || q.form === "supply-io") {
         const dc = q.pins.some((t) => /^\+|^-|0V|\+V/.test(name(t)));
         (dc ? (["+v", "0v"] as PinRole[]) : (["line", "neutral"] as PinRole[])).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));
       } else if (q.form !== "comms" && q.form !== "none") (["signal", "return"] as PinRole[]).forEach((r, i) => q.pins[i] && (roles[q.pins[i]!] = r));

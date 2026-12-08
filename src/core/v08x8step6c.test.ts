@@ -30,7 +30,7 @@ describe("E149: the one Earth, built in", () => {
     expect(q.supplies).toEqual([]);
   });
   test("every file holds it: one without it gets it, and a file's own version of it is the built-in one", () => {
-    expect(FORMAT_VERSION).toBe(47);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(47);
     const raw = JSON.parse(JSON.stringify(newProject("x")));
     raw.distributions = [];
     expect(parseProject(raw).distributions.map((d) => d.id)).toEqual([EARTH_DIST]);

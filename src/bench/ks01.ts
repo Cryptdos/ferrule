@@ -61,13 +61,13 @@ import {
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
 import { routePage } from "../core/routing";
-import { terminalPoint } from "../core/symbols";
+import { terminalPoint, viewTerminalKey } from "../core/symbols";
 import { confirmWiring } from "../core/wiring";
 
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -757,7 +757,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateElement(p, page.id, scr2.id, { ratingAt: [0, 2] });
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
-  const sizes = addElement(p, page.id, "wiresizes", [110, 47], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  // Up 4 units for the backup sheet's supply (E174), so its two rows fit.
+  const sizes = addElement(p, page.id, "wiresizes", [110, 43], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -988,6 +989,84 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const qSize = deviceSize(p, qDoor);
   const qBody = addGaItem(p, doorPlate!.id, { kind: "device", x: 140, y: 60, w: qSize.w, h: qSize.h, refs: [qDoor.id] });
 
+  // ---------------------------------------------------------------- 14. Backup power (E174)
+  // A UPS across its 24 V bus, a *Power in/out*: a load on the power supply while mains is on; with mains off it
+  // holds the bus up from the first of its two battery inputs that's live; with both batteries off the bus drops.
+  // After the GA sheets, so nothing before it moves.
+  const backup = sheet("Backup power");
+  const ups24 = addSupply(p, { name: "Backed up 24V", voltage: 24, system: "dc", conductors: [{ name: "B24", colour: "Rd" }, { name: "B0V", colour: "Bk" }] });
+  const [B24, B0] = conductorsOf(p, ups24.id);
+  const bL = rail(L!.id, 7, 8, 9);
+  const bN = rail(N!.id, 7, 11, 9);
+  const qm = add("isolator", 10, 15, { label: "MAINS", params: { poles: 2 } });
+  const railPin = (r: Element, x: number) => String(Math.round(x - r.pos[0]));
+  w([bL, railPin(bL, terminalPoint(qm, "1")![0])], [qm, "1"]);
+  w([bN, railPin(bN, terminalPoint(qm, "3")![0])], [qm, "3"]);
+  const psu = addPlant(p, "", "Power supply", ["L", "N", "+", "-"], {
+    prefix: "T",
+    points: [
+      { name: "In", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } },
+      { name: "Out", form: "supply-out", pins: ["+", "-"], roles: { "+": "+v", "-": "0v" } },
+    ],
+  });
+  updatePoint(p, psu.id, "Out", { follows: [{ ref: pointRef(psu.id, "In"), on: true }] });
+  setPlantDesign(p, psu.id, { inPanel: true });
+  const ups = addPlant(p, "", "UPS", ["+", "-", "B1+", "B1-", "B2+", "B2-"], {
+    prefix: "T",
+    points: [
+      { name: "Bus", form: "supply-io", pins: ["+", "-"], roles: { "+": "+v", "-": "0v" } },
+      { name: "Battery 1", form: "supply-in", pins: ["B1+", "B1-"], roles: { "B1+": "+v", "B1-": "0v" } },
+      { name: "Battery 2", form: "supply-in", pins: ["B2+", "B2-"], roles: { "B2+": "+v", "B2-": "0v" } },
+    ],
+  });
+  setPlantDesign(p, ups.id, { inPanel: true });
+  const bats = [1, 2].map((i) => {
+    const b = addPlant(p, "", `Battery ${i}`, ["+", "-"], { prefix: "G", points: [{ name: "Out", form: "supply-out", pins: ["+", "-"], roles: { "+": "+v", "-": "0v" } }] });
+    setPlantDesign(p, b.id, { inPanel: true });
+    return b;
+  });
+  plant.psu = psu;
+  plant.ups = ups;
+  plant.battery1 = bats[0]!;
+  plant.battery2 = bats[1]!;
+  const pv = placePlantView(p, backup.id, psu.id, [10, 40]);
+  const uv = placePlantView(p, backup.id, ups.id, [36, 40]);
+  const bv = bats.map((b, i) => placePlantView(p, backup.id, b.id, [70 + i * 16, 40]));
+  w([qm, "2"], [pv, "L"]);
+  w([qm, "4"], [pv, "N"]);
+  // The bus: two rails over the UPS and the lamp, the power supply's output and the UPS's Bus dropping onto them.
+  const rb24 = rail(B24!.id, 26, 24, 94);
+  const rb0 = rail(B0!.id, 26, 28, 94);
+  const drop = (r: Element, v: Element, t: string) => w([r, railPin(r, terminalPoint(v, v.symbol === "plant-view" ? viewTerminalKey(v, t) : t)![0])], [v, t]);
+  // The power supply's output joins the rails a little along, clear of their names.
+  w([pv, "+"], [rb24, "4"]);
+  w([pv, "-"], [rb0, "6"]);
+  wires.upsBus = drop(rb24, uv, "+");
+  drop(rb0, uv, "-");
+  bv.forEach((v, i) => {
+    w([v, "+"], [uv, `B${i + 1}+`]);
+    w([v, "-"], [uv, `B${i + 1}-`]);
+  });
+  const backedLamp = add("lamp", 112, 36, { label: "BACKED UP" });
+  // Its devices: the power supply's draw is what it feeds, the UPS draws 4 VA of its own as a load, and gives at 90%.
+  psu.device = dev({ name: "Power supply 24 V DC 60 W", part: "PSU-24", kind: "plant", w: 40, h: 90, takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false }, ratingVa: 60, efficiency: 0.9 }).id;
+  ups.device = dev({ name: "UPS module 24 V DC", part: "UPS-24", kind: "plant", w: 45, h: 90, takes: { v: 24, kind: "dc" }, va: 4, gives: { v: 24, ac: false }, ratingVa: 60, efficiency: 0.9 }).id;
+  const batDev = dev({ name: "Battery 24 V DC", part: "BAT-24", kind: "plant", w: 100, h: 80, gives: { v: 24, ac: false } });
+  for (const b of bats) b.device = batDev.id;
+  backedLamp.device = dev({ name: "Lamp 24 V DC", part: "LMP-24D", kind: "lamp", w: 22, h: 22, takes: { v: 24, kind: "dc" }, va: 6 }).id;
+  drop(rb24, backedLamp, "+V");
+  w([backedLamp, "-V"], [rb0, railPin(rb0, 116)]);
+  parts.mainsBackup = qm;
+  parts.backedLamp = backedLamp;
+  note(76, 56, [
+    "Simulate: click BATTERY 1 and 2 on. Mains on: the lamp",
+    "lit, the UPS a load, its draw in the power supply's",
+    "figures; its row reads Taking. MAINS off: the lamp",
+    "still lit, the UPS Giving, its load on battery 1.",
+    "Battery 1 off: on battery 2. Both off: the lamp out.",
+    "Mains back: the UPS a load again (E174).",
+  ]);
+
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
@@ -1016,7 +1095,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate! },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup },
     ga,
     parts,
     wires,

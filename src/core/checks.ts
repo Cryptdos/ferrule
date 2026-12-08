@@ -532,7 +532,7 @@ export function pointChecks(project: Project): Finding[] {
         out.push({ level: "error", message: `Dry input ${pointName(project, item, pt)} is wired to a live conductor (a voltage onto a volt-free input)`, ids: viewIds(item.id) });
       }
       // Signal pins only: commons are often shared (an analogue 0 V with a DI common) and that's fine.
-      if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "through" || pt.form === "none") continue;
+      if (pt.form === "comms" || pt.form === "supply-in" || pt.form === "supply-out" || pt.form === "supply-io" || pt.form === "through" || pt.form === "none") continue;
       const signals = pt.form === "contact" ? [contactPins(pt).no, contactPins(pt).nc].filter((x): x is string => !!x) : [signalPins(pt).sig].filter((x): x is string => !!x);
       for (const t of signals) {
         if (!pinWired(item.id, t)) continue;

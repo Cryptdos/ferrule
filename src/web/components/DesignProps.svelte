@@ -209,13 +209,17 @@
           </div>
         {/if}
       {/if}
-      {#if pt.form === "supply-out" || pt.form === "powered-out" || pt.form === "supply-in" || pt.form === "powered-in"}
+      {#if pt.form === "supply-out" || pt.form === "powered-out" || pt.form === "supply-in" || pt.form === "powered-in" || pt.form === "supply-io"}
         <!-- No voltages or loads here (v0.5 A38): they're the plant's device's. -->
         {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
         {@const out = pt.form === "supply-out" || pt.form === "powered-out"}
-        <p class="hint">What it {out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. Set on its device. <button class="link" onclick={() => (pdev ? editor.goToDevice(pdev.id) : editor.showDevice(`plant:${plant.id}`))}>Edit in Devices →</button></p>
+        <p class="hint">What it {pt.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. Set on its device. <button class="link" onclick={() => (pdev ? editor.goToDevice(pdev.id) : editor.showDevice(`plant:${plant.id}`))}>Edit in Devices →</button></p>
       {/if}
       <PointTerminals {editor} item={plant} point={pt} />
+      {#if pt.form === "supply-io" && !(plant.points ?? []).some((q) => q.form === "supply-in")}
+        <!-- A power in/out (v0.8 E174) gives from its item's power input: with none, it never gives. -->
+        <p class="hint">It has no power input yet (its battery), so it never gives.</p>
+      {/if}
       {#if isOutputForm(pt.form)}
         <div class="section">In Simulate</div>
         <label class="tick"><input type="radio" checked={!pt.follows?.length} onchange={() => simPoint(pt.name, { follows: null })} /> Clicked</label>

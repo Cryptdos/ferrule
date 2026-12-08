@@ -66,6 +66,9 @@
         const on = sim.isOn(r.ref);
         return { text: on ? "Sees on" : "Sees off", tone: c === "ok" ? "ok" : c === "bad" ? "bad" : c === "wait" ? "wait" : on ? "on" : "idle" };
       }
+      case "backup":
+        // A power in/out (v0.8 E174): giving while it backs its wires up, taking while something else feeds them.
+        return s.energised[`${r.ref}:backup`] ? { text: "Giving", tone: "on" } : s.energised[r.ref] ? { text: "Taking", tone: "idle" } : { text: "Off", tone: "idle" };
       case "unset":
         return { text: "Not set up", tone: "none" };
       case "expect": {

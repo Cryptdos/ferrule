@@ -35,6 +35,8 @@ describe("v0.6 step 5: E25, the forms' names", () => {
       ["analogue-in", "Analogue input"],
       ["supply-in", "Power input"],
       ["supply-out", "Power output"],
+      // v0.8 E174.
+      ["supply-io", "Power in/out"],
       // v0.7 E26.
       ["through", "Through"],
       ["comms", "Comms"],
@@ -42,7 +44,7 @@ describe("v0.6 step 5: E25, the forms' names", () => {
     expect(FORM_GROUPS.map((g) => [g.label, POINT_FORMS.filter((f) => f.group === g.value).map((f) => f.value)])).toEqual([
       ["From the plant", ["contact", "powered-out", "analogue-out"]],
       ["To the plant", ["dry-in", "powered-in", "analogue-in"]],
-      ["Power", ["supply-in", "supply-out", "through"]],
+      ["Power", ["supply-in", "supply-out", "supply-io", "through"]],
       ["Other", ["comms"]],
     ]);
     // The side shown is the channel it needs: none for power and comms.
