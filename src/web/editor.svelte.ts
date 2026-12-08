@@ -17,6 +17,8 @@ import { getAvoid } from "./avoid";
 
 export type Tool = "select" | "place" | "wire" | "section" | "cloud" | "polygon" | "stamp" | "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar";
 export type SaveState = "saved" | "pending" | "saving" | "error";
+/** A part, a controller's modules or a detail picked up to place on a layout. */
+export type GaPlace = { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string };
 
 const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
@@ -119,7 +121,10 @@ export class Editor {
   /** A schematic device (or terminal strip) being placed on a GA sheet. */
   /** The width a new run of trunking starts at: the one last used (v0.8 E190). */
   trunkingWidth = $state(40);
-  gaPlace: { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string } | null = $state(null);
+  gaPlace: GaPlace | null = $state(null);
+  /** What Ctrl and a click picks up next as it places (v0.8 E179): the next row of *Place parts* as it's shown, kept by
+   *  the window while it's open; none at the end of the list or with the window closed. */
+  placeNext: GaPlace | null = $state(null);
   /** How the Dimension tool measures: the gaps along a run, or each distance from the first point. */
   gaDimStyle: "chain" | "baseline" = $state("chain");
   /** Sheet settings open in the floating properties box (nothing need be selected). */
