@@ -79,7 +79,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { handleTie, placedParts } from "../../core/ga";
+  import { doorDevicePart, handleTie, placedParts } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -477,10 +477,12 @@
   function hitGa(pt: Vec): GaItem | null {
     // This sheet's own items only: a door's devices drawn from another sheet are edited there.
     const items = page.gaItems ?? [];
-    // Dimensions, then devices and label plates, over rails and trunking.
+    // Dimensions, then devices, then label plates under them (v0.8 E183: what's drawn on top is what's picked), over
+    // rails and trunking.
     const order = [
       ...items.filter((i) => i.kind === "dim"),
-      ...items.filter((i) => i.kind === "device" || i.kind === "label" || i.kind === "frame"),
+      ...items.filter((i) => i.kind === "device" || i.kind === "frame"),
+      ...items.filter((i) => i.kind === "label"),
       ...items.filter((i) => i.kind === "earthbar"),
       ...items.filter((i) => i.kind === "rail" || i.kind === "trunking"),
       // A detail's dashed box is picked by its outline, so what's inside it can still be picked.
@@ -531,7 +533,8 @@
     const v = throughAt(pt);
     if (!v) return null;
     const items = throughItems(v);
-    const order = [...items.filter((i) => i.kind === "dim"), ...items.filter((i) => i.kind === "device" || i.kind === "label"), ...items.filter((i) => i.kind === "earthbar" || i.kind === "rail" || i.kind === "trunking")];
+    // Devices over label plates (v0.8 E183), as they're drawn.
+    const order = [...items.filter((i) => i.kind === "dim"), ...items.filter((i) => i.kind === "device"), ...items.filter((i) => i.kind === "label"), ...items.filter((i) => i.kind === "earthbar" || i.kind === "rail" || i.kind === "trunking")];
     for (const it of order) {
       const r = throughRect(v, it);
       if (r && pointInRect(pt, r, 0.3)) return { it, v };
@@ -549,8 +552,8 @@
   function gaCorner(): { it: GaItem; at: Vec } | null {
     if (editor.selection.length !== 1) return null;
     const it = (page.gaItems ?? []).find((x) => x.id === editor.selection[0]);
-    // A frame's size comes from its detail and its scale.
-    if (it && (it.kind === "dim" || it.kind === "frame")) return null;
+    // A frame's size comes from its detail and its scale; a door device's from its device (v0.8 E189).
+    if (it && (it.kind === "dim" || it.kind === "frame" || doorDevicePart(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
     return it && r ? { it, at: [r.x + r.w, r.y + r.h] } : null;
@@ -560,7 +563,7 @@
     if (editor.selection.length !== 1) return null;
     const v = throughOf(editor.selection[0]!);
     const it = v ? throughItems(v).find((x) => x.id === editor.selection[0]) : undefined;
-    if (!v || !it || it.kind === "dim") return null;
+    if (!v || !it || it.kind === "dim" || doorDevicePart(editor.project, it)) return null;
     const r = throughRect(v, it);
     return r ? { it, v, at: [r.x + r.w, r.y + r.h] } : null;
   }
@@ -2149,7 +2152,7 @@
             {@const r = throughRect(v, gaPreview?.get(it.id) ?? it)}
             {#if r}
               <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-              {#if editor.selection.length === 1 && it.kind !== "dim"}
+              {#if editor.selection.length === 1 && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
                 <rect class="handle" x={r.x + r.w - 0.5} y={r.y + r.h - 0.5} width="1" height="1" />
               {/if}
             {/if}
@@ -2161,7 +2164,8 @@
           {@const r = gaRect(gaPreview?.get(it.id) ?? it)}
           {#if r}
             <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-            {#if editor.selection.length === 1}
+            <!-- No corner square on a door device: it's its device's size (v0.8 E189). -->
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
               <rect class="handle" x={r.x + r.w - 0.5} y={r.y + r.h - 0.5} width="1" height="1" />
             {/if}
           {/if}

@@ -118,6 +118,8 @@ export interface DeviceEntry {
   prints?: string;
   /** A distribution block's ways (v0.5 A23): Check warns when a block needs more. */
   ways?: number;
+  /** A push button's colour (v0.8 E141). */
+  colour?: string;
   /** What a host can do on a network (v0.7 E22). */
   comms?: DeviceComms;
 }
@@ -178,6 +180,8 @@ export interface ProjectDevice {
   prints?: string;
   /** A distribution block's ways (v0.5 A23). */
   ways?: number;
+  /** A push button's colour (v0.8 E141), a code from `BUTTON_COLOURS`; with none, black. Shown on the door layout only. */
+  colour?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
 }
@@ -199,7 +203,17 @@ export function parseComms(v: unknown): DeviceComms | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms"> {
+/** A push button's colours (v0.8 E141): black to start. */
+export const BUTTON_COLOURS: { code: string; label: string }[] = [
+  { code: "Bk", label: "Black" },
+  { code: "Rd", label: "Red" },
+  { code: "Gn", label: "Green" },
+  { code: "Bu", label: "Blue" },
+  { code: "Ye", label: "Yellow" },
+  { code: "Wh", label: "White" },
+];
+
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour"> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -214,6 +228,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.prints === "string" && o.prints.trim() ? { prints: o.prints.trim() } : {}),
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
+    ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
   };
 }
 

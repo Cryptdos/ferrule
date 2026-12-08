@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize } from "./ga";
+import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2541,6 +2541,15 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
     it.w = d.it.w * it.zoom;
     it.h = d.it.h * it.zoom;
   }
+  // A door device (v0.8 E189): its device's size, about where it was put, and no text of its own (E184).
+  const ds = doorDeviceSize(project, it);
+  if (ds) {
+    it.x = r(it.x + it.w / 2 - ds.w / 2);
+    it.y = r(it.y + it.h / 2 - ds.h / 2);
+    it.w = ds.w;
+    it.h = ds.h;
+    delete it.text;
+  }
   page.gaItems.push(it);
   joinHandle(project, page, it);
   return it;
@@ -2660,9 +2669,12 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     partnerFollows(project, gaPage(project, pageId), [it], [(patch.x !== undefined ? r(patch.x) : it.x) - it.x, (patch.y !== undefined ? r(patch.y) : it.y) - it.y]);
   if (patch.x !== undefined) it.x = r(patch.x);
   if (patch.y !== undefined) it.y = r(patch.y);
+  // A door device is its device's size, and has no text of its own (v0.8 E184, E189).
+  const door = !!doorDevicePart(project, it);
+  if (door && (patch.w !== undefined || patch.h !== undefined)) throw new OpError("A door device is its device's size: change it in Devices");
   if (patch.w !== undefined) it.w = Math.max(1, r(patch.w));
   if (patch.h !== undefined) it.h = Math.max(1, r(patch.h));
-  if (patch.text !== undefined) it.text = patch.text;
+  if (patch.text !== undefined && !door) it.text = patch.text;
   if (patch.tag !== undefined) {
     if (patch.tag.trim()) it.tag = patch.tag.trim();
     else delete it.tag;
@@ -2673,7 +2685,7 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
   }
   if (patch.textMm !== undefined && patch.textMm > 0) it.textMm = patch.textMm;
   // A door device's legend (v0.8 E5): its box is laid out to suit, and its hole doesn't move.
-  if ("legend" in patch && it.kind === "device") setDoorLegend(it, patch.legend ?? "below");
+  if ("legend" in patch && it.kind === "device") setDoorLegend(it, patch.legend ?? "above");
   // A label plate's text place (v0.4.x T12): null, or the middle, clears it.
   if ("textAt" in patch && it.kind === "label") {
     if (patch.textAt) it.textAt = patch.textAt;
@@ -2745,10 +2757,10 @@ export function moveGaItems(project: Project, pageId: string, ids: string[], d: 
   }
 }
 
-/** Turn items a quarter turn (swap width and height) about their centres. */
+/** Turn items a quarter turn (swap width and height) about their centres. A door device isn't turned (v0.8 E189). */
 export function rotateGaItems(project: Project, pageId: string, ids: string[]): void {
   for (const it of gaPage(project, pageId).gaItems) {
-    if (!ids.includes(it.id) || it.dim) continue;
+    if (!ids.includes(it.id) || it.dim || doorDevicePart(project, it)) continue;
     const cx = it.x + it.w / 2;
     const cy = it.y + it.h / 2;
     [it.w, it.h] = [it.h, it.w];
@@ -2924,6 +2936,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const t = patch.prints?.trim();
     if (t) dev.prints = t;
     else delete dev.prints;
+  }
+  // A push button's colour (v0.8 E141): black is the start, so it isn't kept.
+  if ("colour" in patch) {
+    if (patch.colour && patch.colour !== "Bk") dev.colour = patch.colour;
+    else delete dev.colour;
   }
   if ("takes" in patch) {
     if (patch.takes && patch.takes.v > 0) dev.takes = { v: patch.takes.v, ...(patch.takes.kind ? { kind: patch.takes.kind } : {}) };

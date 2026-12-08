@@ -12,6 +12,7 @@ import { renumber } from "../core/renumber";
 import { compile, conditionMet, hold, initialState, toggle } from "../core/sim";
 import { localGeometry } from "../core/symbols";
 import { displayTag, elementTexts } from "../core/tags";
+import { doorDevicePart, doorLegendText } from "../core/ga";
 import { parseProject } from "../core/validate";
 import { buildCp02 } from "./cp02";
 
@@ -144,11 +145,12 @@ describe("CP-02 fixture", () => {
     expect(checkProject(p).filter((f) => /goes to a channel and has none|isn't wired straight/.test(f.message))).toEqual([]);
   });
 
-  test("the door's legend plates at true size, each its part's label, shown in a detail at 1:5", () => {
+  test("the door's legends each its part's label, shown in a detail at 1:5 (v0.8 E184: the device's own legend, no plate under it)", () => {
     const door = p.pages.find((x) => x.ga?.view === "door-front")!;
-    const plates = (door.gaItems ?? []).filter((it) => it.kind === "label");
-    expect(plates.length).toBeGreaterThan(50);
-    expect(plates.some((it) => it.text === "TH-01 FAULT")).toBe(true);
+    const devices = (door.gaItems ?? []).filter((it) => doorDevicePart(p, it) && it.part !== "handle");
+    expect(devices.length).toBeGreaterThan(50);
+    expect(devices.map((it) => doorLegendText(p, doorDevicePart(p, it)!.el))).toContain("TH-01 FAULT");
+    expect((door.gaItems ?? []).filter((it) => it.kind === "label").length).toBe(2);
     const detail = (door.gaItems ?? []).find((it) => it.kind === "detail")!;
     const frame = p.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "frame")!;
     expect(frame.detail).toBe(detail.id);

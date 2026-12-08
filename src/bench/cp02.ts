@@ -1121,28 +1121,18 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   addGaItem(p, door.id, { kind: "label", x: 250, y: 60, w: 500, h: 50, text: "{project:panelName}".replace("{project:panelName}", "CP-02 PLANT ROOM CONTROL PANEL"), textMm: 6 });
   addGaItem(p, door.id, { kind: "label", x: 650, y: 140, w: 300, h: 60, text: "DANGER 230V\nISOLATE ELSEWHERE\nBEFORE OPENING DOOR", textMm: 4 });
   addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id, cutout: "190 x 130" });
-  // Every lamp, selector and push button in rows, each with its legend plate under it: its
-  // schematic label, engraved 3 mm. They're read on the detail sheet (32), at 1:5.
+  // Every lamp, selector and push button in rows, each its device's size with its legend above it, its schematic
+  // label (v0.8 E184, E189): read on the detail sheet (32), at 1:5. (Legend plates under each, before E184, said the
+  // same words: the legend is now the device's own.)
   const grid = { x0: 30, y0: 400, dx: 95, dy: 122, cols: 10 };
   let rows = 0;
   {
     const onDoor = gaCandidates(p, (el) => el.tag).filter((c) => c.door && c.part !== "handle");
-    const all = p.pages.flatMap((pg) => pg.elements);
     onDoor.forEach((c, i) => {
       const x = grid.x0 + (i % grid.cols) * grid.dx;
       const y = grid.y0 + Math.floor(i / grid.cols) * grid.dy;
       rows = Math.floor(i / grid.cols) + 1;
-      addGaItem(p, door.id, { kind: "device", x: x + (85 - c.w) / 2, y, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" });
-      const el = all.find((e) => e.id === c.refs[0]);
-      // A part's label keeps no line breaks: the legend is its words, a line each up to 12 letters.
-      const words = resolveFields(el?.label ?? "", p).trim().split(/\s+/);
-      const lines = words.reduce<string[]>((acc, wd) => {
-        const last = acc[acc.length - 1];
-        if (last !== undefined && (last + " " + wd).length <= 12) acc[acc.length - 1] = `${last} ${wd}`;
-        else acc.push(wd);
-        return acc;
-      }, []);
-      addGaItem(p, door.id, { kind: "label", x, y: y + 48, w: 85, h: 40, text: lines.join("\n"), textMm: 3 });
+      addGaItem(p, door.id, { kind: "device", x: x + (85 - c.w) / 2, y: y + 60, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" });
     });
   }
   const legends = addGaItem(p, door.id, { kind: "detail", x: grid.x0 - 10, y: grid.y0 - 10, w: grid.cols * grid.dx + 10, h: rows * grid.dy + 10, text: "Legend plates" });

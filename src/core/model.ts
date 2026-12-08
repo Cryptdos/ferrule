@@ -57,7 +57,7 @@ export const FORMAT = "ferrule";
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 48;
+export const FORMAT_VERSION = 49;
 
 export type ParamValue = string | number | boolean;
 
@@ -273,11 +273,11 @@ export interface DoorPane {
 }
 
 /** Something on a GA sheet, in real mm from the enclosure's (or door's) top-left corner, as the sheet sees it. */
-/** Where a door device's legend is, round its hole (v0.8 E5). Below when unset. */
-export type DoorLegend = "above" | "left" | "right";
-export const DOOR_LEGENDS: { value: DoorLegend | "below"; label: string }[] = [
-  { value: "below", label: "Below" },
+/** Where a door device's legend is (v0.8 E5), when it isn't above it, the start (v0.8 E180). */
+export type DoorLegend = "below" | "left" | "right";
+export const DOOR_LEGENDS: { value: DoorLegend | "above"; label: string }[] = [
   { value: "above", label: "Above" },
+  { value: "below", label: "Below" },
   { value: "left", label: "Left" },
   { value: "right", label: "Right" },
 ];
@@ -329,7 +329,7 @@ export interface GaItem {
   textAt?: TextPlace;
   /** A label plate's number (v0.8 E1): tagged LP1, LP2… Given when it's placed, never typed, never reused. */
   plateNo?: number;
-  /** A door device's legend (v0.8 E5): unset below its hole, or above, left or right of it. */
+  /** A door device's legend (v0.8 E5): unset above it (v0.8 E180), or below, left or right of it. */
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */
   dim?: GaDim;

@@ -7,7 +7,7 @@ import type { Project } from "../core/model";
 import { OpError } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
-import { markGaSeen, syncDetailFrames, syncGaStrips } from "../core/ga";
+import { markGaSeen, syncDetailFrames, syncDoorDevices, syncGaStrips } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
 import { checkProject, type Finding } from "../core/checks";
@@ -177,6 +177,7 @@ export class Editor {
       if (routesStale(page)) routePage(getAvoid(), page);
     }
     syncGaStrips(this.project);
+    syncDoorDevices(this.project);
     this.markSeen();
     this.runCheck();
   }
@@ -304,6 +305,8 @@ export class Editor {
       refreshConductors(draft);
       // Placed terminal strips follow the schematic (note 45); detail frames follow their details.
       syncGaStrips(draft);
+      // Door devices at their devices' sizes (v0.8 E189).
+      syncDoorDevices(draft);
       syncDetailFrames(draft);
     } catch (e) {
       // Refused or failed: the copy is dropped and the project is as it was.

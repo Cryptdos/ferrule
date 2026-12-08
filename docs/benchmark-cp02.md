@@ -59,8 +59,8 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | 28 | The first digital output module, channels 1 to 4: each contact is a selector's Auto path, out and back |
 | 29 | Its channels 5 to 8: heat pump 2's four isolation valves, driven through its heating or cooling relay, their end switches through relays to the inputs |
 | 30 | The second digital output module |
-| 31 | The door: the display, every lamp and selector with its legend plate, the name and danger plates, the panel data |
-| 32 | Detail A: the legend plates at 1:5 (the original's label sheet) |
+| 31 | The door: the display, every lamp, push button and selector at its device's size with its legend above it (v0.8 E184, E189), the name and danger plates, the panel data |
+| 32 | Detail A: the legends at 1:5 (the original's label sheet) |
 | 33 | The backplate: the controller on the top rail, the rest below, the earth bar under the last rail (v0.8 E149) |
 
 ## Where it differs from the original
@@ -71,7 +71,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - **The UPS** is drawn with a supply of its own out, so the wires past it number afresh.
 - **PCCT** is FCCT through both pressurisation units' healthy relays, drawn on sheet 2 beside FCCT; the original makes it from one.
 - **The network switch** is on the controller's sheet, on the 24 V AC it runs on; the original draws it with the small power.
-- **The door's legend plates** are each its part's schematic label, wrapped to twelve letters a line. They overflow on the 1:13.7 door, and read on detail A at 1:5 (sheet 32), which stands for the original's label sheet. The backplate is added after it.
+- **The door's legends** are each its part's schematic label (v0.8 E184), above it, in a box sized to its text. On the 1:13.7 door they're drawn at their engraved size without words, and read on detail A at 1:5 (sheet 32). The legend plates under each lamp, before E184, said the same words: they went with it, so the door has two plates, its name and its danger label
 - **The emergency stop** is in the field, drawn as a push button with the emergency stop head: Check notes it isn't plant.
 - **Every part has a device** (a generic one for each kind), so the backplate and bill of materials have sizes.
 
@@ -81,7 +81,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 
 - everything inside the drawing area, no text under 1.8 mm; the 31 sheets in order; every number the tool's own;
 - FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's output following mains in or no fault;
-- the valves wired through the mode relays and confirmed; the legend plates on the door and detail A at 1:5;
+- the valves wired through the mode relays and confirmed; the legends on the door and detail A at 1:5;
 - the controller's modules, every channel used allocated and wired straight; the network's addresses; the revisions' statuses;
 - Check: no errors and no warnings; its notes listed, the modules' spare channels one of them, *Spare: 17 controller channels* (v0.8 E49); five wires' numbers that sit on a wire, upright between drops 3 apart with no room either side (8-39, 12-29 and its colour, 14-57A, 15-22; v0.8 E153, CK-85);
 - saving and opening again;

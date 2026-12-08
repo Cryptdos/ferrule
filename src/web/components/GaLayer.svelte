@@ -28,6 +28,12 @@
     stripLabel,
     plateTextLayout,
     doorDeviceLayout,
+    doorDevicePart,
+    doorLegendText,
+    legendLines,
+    legendTextMm,
+    legendText,
+    legendPad,
     plateShowsText,
     plateTag,
     type DrawnGaItem,
@@ -37,6 +43,7 @@
   import { displayTag } from "../../core/tags";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
+  import { deviceById } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -45,6 +52,7 @@
     page: sheet,
     preview = null,
     lit = null,
+    ops = null,
     zoomScale,
     frameDims = [],
   }: {
@@ -64,6 +72,8 @@
      * lamps glow in their colour; for seeing only, nothing here is clicked.
      */
     lit?: Set<string> | null;
+    /** Simulate: parts operated (an isolator switched on): its handle on the door turned to I (v0.8 E173). */
+    ops?: Record<string, boolean> | null;
   } = $props();
 
   const inFrame = $derived(zoomScale !== undefined);
@@ -111,10 +121,7 @@
   }
   /** The schematic part a door device is drawn from, if it's one. */
   function doorPart(it: GaItem): { el: Element; kind: "lamp" | "pushbutton" | "selector" | "handle" } | null {
-    const el = it.refs?.length === 1 ? byId.get(it.refs[0]!) : undefined;
-    if (!el) return null;
-    if (it.part === "handle") return { el, kind: "handle" };
-    return el.symbol === "lamp" || el.symbol === "pushbutton" || el.symbol === "selector" ? { el, kind: el.symbol } : null;
+    return doorDevicePart(project, it);
   }
   /**
    * How a device's label fits: centred, across the longer side if it won't fit
@@ -156,6 +163,10 @@
   <pattern id="ga-gnye" width="1.2" height="1.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
     <rect width="1.2" height="1.2" fill="#f2d21b" />
     <rect width="0.6" height="1.2" fill="#2f9e44" />
+  </pattern>
+  <!-- A lamp's lens on the door (v0.8 E141): a light diagonal hatch under its colour code. -->
+  <pattern id="ga-lens-hatch" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="0.3" stroke="#8a8a8a" stroke-width="0.07" />
   </pattern>
 </defs>
 <g class="ga" data-dxf="LAYOUT">
@@ -219,7 +230,7 @@
         <g clip-path="url(#frame-clip-{it.id})">
           <g transform="translate({fv.dx} {fv.dy})">
             <!-- Edits made through the frame show while they're dragged; its own dimensions are drawn with it. -->
-            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           </g>
         </g>
       {/if}
@@ -284,38 +295,73 @@
       {@const dp = door && !d.back && ga.view === "door-front" ? doorPart(it) : null}
       {@const bp = d.back ? doorPart(it) : null}
       {#if dp}
-        <!-- A door device drawn from its schematic part: bezel, then the lens, button, knob or handle; its legend below. -->
-        <!-- Its hole and its legend: the legend below, above, left or right of the hole (v0.8 E5). -->
-        {@const lay = doorDeviceLayout({ x, y, w, h, legend: dp.kind === "handle" ? undefined : it.legend })}
-        {@const hole = dp.kind === "handle" ? { x, y, w, h } : lay.hole}
-        {@const lg = lay.legend}
-        {@const r = (Math.min(hole.w, hole.h) / 2) * 0.9}
-        {@const cx = hole.x + hole.w / 2}
-        {@const cy = hole.y + hole.h / 2}
-        {@const legend = dp.el.label?.trim() ? resolveFields(dp.el.label, project).replace(/\n/g, " ") : text}
-        {@const lf = fitLabel(legend, lg.w * 0.94, lg.h)}
-        <!-- Too small at this scale for its legend to read: just its tag, under it. -->
-        {@const small = lf.halo || w < SMALLEST * 3}
+        <!-- A door device drawn from its schematic part (v0.8 E141, E173, E184, E189): the device at its own size, its
+             legend outside it on its side, its part's label written in it; inside only a lamp's colour code, PB over a
+             push button's colour, or ES. A labelled device shows no tag (E184). -->
+        {@const cx = x + w / 2}
+        {@const cy = y + h / 2}
+        {@const r = (Math.min(w, h) / 2) * 0.95}
+        {@const tm = legendTextMm(ga.scale)}
+        {@const lines = dp.kind === "handle" || dp.kind === "selector" ? [] : legendLines(doorLegendText(project, dp.el), it.w, tm)}
+        {@const lgm = doorDeviceLayout(it, lines, tm).legend}
+        <!-- What's written inside it (a lamp's code, PB, ES) only where it fits there at 1.8 mm: at a small scale the
+             device is too small, and its detail shows it. -->
+        {@const fitsIn = (t: string, n = 1) => textWidth(t, SMALLEST) <= r * 1.5 && n * SMALLEST <= r * 2.05}
         {#if dp.kind === "handle"}
+          <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
+               tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
+               while it's on. -->
+          {@const on = !!ops?.[dp.el.id]}
+          {@const ax = on ? [1, 0] : [0, -1]}
+          {@const ac = [-ax[1]!, ax[0]!]}
+          {@const P = (t: number, s: number) => `${cx + ax[0]! * t * r + ac[0]! * s * r},${cy + ax[1]! * t * r + ac[1]! * s * r}`}
           <rect class="device" {x} {y} width={w} height={h} />
-          <circle class="bezel" {cx} {cy} r={r * 0.85} />
-          <rect class="knob" x={cx - r * 0.12} y={cy - r * 0.75} width={r * 0.24} height={r * 1.5} rx={r * 0.08} />
-          <text class="mark" x={cx} y={cy - r * 0.95} font-size={SMALLEST} text-anchor="middle">0</text>
-          <text class="mark" x={cx + r * 0.95} y={cy + SMALLEST * 0.35} font-size={SMALLEST}>I</text>
+          <circle class="bezel" {cx} {cy} r={r * 0.92} />
+          <circle class="bezel" {cx} {cy} r={r * 0.74} />
+          <line class="tick" x1={cx} y1={cy - r * 0.92} x2={cx} y2={cy - r * 1.04} />
+          <line class="tick" x1={cx + r * 0.92} y1={cy} x2={cx + r * 1.04} y2={cy} />
+          <polygon class="grip" points="{P(0.86, -0.07)} {P(0.86, 0.07)} {P(-0.62, 0.22)} {P(-0.72, 0.16)} {P(-0.72, -0.16)} {P(-0.62, -0.22)}" />
+          <line class="grip-line" x1={cx + ax[0]! * r * 0.45} y1={cy + ax[1]! * r * 0.45} x2={cx + ax[0]! * r * 0.8} y2={cy + ax[1]! * r * 0.8} />
+          <polygon class="grip-slot" points="{P(-0.42, -0.09)} {P(-0.42, 0.09)} {P(-0.56, 0.09)} {P(-0.56, -0.09)}" />
+          <text class="mark" x={cx} y={cy - r * 1.1} font-size={SMALLEST} text-anchor="middle">0</text>
+          <text class="mark" x={cx + r * 1.1} y={cy + SMALLEST * 0.35} font-size={SMALLEST}>I</text>
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {:else}
-          <rect class="legend" x={lg.x} y={lg.y} width={lg.w} height={lg.h} />
+          {#if lines.length}
+            <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is. -->
+            <rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />
+            {#each legendText(ga.scale).words ? lines : [] as line, i (i)}
+              <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
+            {/each}
+          {/if}
           <circle class="bezel" {cx} {cy} {r} />
-          {#if dp.kind === "lamp" && lit?.has(dp.el.id)}
-            <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does. -->
-            <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(dp.el.params.colour)} />
-            <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(dp.el.params.colour)} />
-          {:else if dp.kind === "lamp"}
-            <!-- In Simulate an unlit lamp is drawn dim, so the lit ones stand out. -->
-            <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} style:fill={LENS[String(dp.el.params.colour)] ?? "#ffffff"} />
+          {#if dp.kind === "lamp"}
+            {@const code = String(dp.el.params.colour ?? "") || "Wh"}
+            {#if lit?.has(dp.el.id)}
+              <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does, its code still read. -->
+              <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(dp.el.params.colour)} />
+              <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(dp.el.params.colour)} />
+            {:else}
+              <!-- Its colour said by its code over a light hatch (v0.8 E141): black and white prints tell them apart. In
+                   Simulate an unlit lamp is drawn dim. -->
+              <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} />
+              <circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.72} />
+            {/if}
+            {#if fitsIn(code)}<text class="code halo" x={cx} y={cy} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">{code}</text>{/if}
           {:else if dp.kind === "pushbutton"}
             <circle class="button" {cx} {cy} r={r * 0.72} />
             <circle class="button-in" {cx} {cy} r={r * 0.55} />
+            {#if dp.el.params.head === "estop"}
+              <!-- An emergency stop is identified only (v0.8 E141): ES, always. -->
+              {#if fitsIn("ES")}<text class="code halo" x={cx} y={cy} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">ES</text>{/if}
+            {:else}
+              <!-- PB over its device's colour, black with none (v0.8 E141). -->
+              {@const pc = deviceById(project, dp.el.device)?.colour ?? "Bk"}
+              {#if fitsIn("PB", 2)}
+              <text class="code halo" x={cx} y={cy - SMALLEST * 0.55} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">PB</text>
+              <text class="code halo" x={cx} y={cy + SMALLEST * 0.55} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">{pc}</text>
+              {/if}
+            {/if}
           {:else}
             <circle class="button" {cx} {cy} r={r * 0.72} />
             {#if dp.el.params.head === "key"}
@@ -324,22 +370,13 @@
               <rect class="knob" x={cx - r * 0.14} y={cy - r * 0.68} width={r * 0.28} height={r * 1.36} rx={r * 0.1} />
             {/if}
           {/if}
-          {#if small}
-            <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
-          {:else}
-            {#if legend !== text}
-              <!-- The tag on the device when the legend says what it does. -->
-              {@const tf = fitLabel(text, r * 1.4, r * 0.7)}
-              <text class="tag halo" x={cx} y={cy} font-size={tf.size} text-anchor="middle" dominant-baseline="central">{text}</text>
-            {/if}
-            <text class="tag" x={lg.x + lg.w / 2} y={lg.y + lg.h / 2} font-size={lf.size} text-anchor="middle" dominant-baseline="central">{legend}</text>
-          {/if}
         {/if}
       {:else if d.back}
         <!-- Seen from inside: what's mounted through the door (dashed), and its cut-out. -->
         {@const c = parseCutout(it.cutout)}
         <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
-        {@const hole = bp && bp.kind !== "handle" ? doorDeviceLayout({ x, y, w, h, legend: it.legend }).hole : { x, y, w, h }}
+        <!-- The device is its own size (v0.8 E189): its cut-out round its middle. -->
+        {@const hole = { x, y, w, h }}
         {@const top = hole.h}
         {@const cx = hole.x + hole.w / 2}
         {@const cy = hole.y + hole.h / 2}
@@ -525,6 +562,35 @@
     font-size: var(--tag, 1.35px);
   }
   .lens {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.1;
+  }
+  .lens-hatch {
+    fill: url(#ga-lens-hatch);
+    stroke: none;
+  }
+  .lens-hatch.off {
+    opacity: 0.4;
+  }
+  .code {
+    font-weight: 600;
+  }
+  /* A rotary isolator's grip handle (v0.8 E173). */
+  .grip {
+    fill: #222;
+    stroke: #000;
+    stroke-width: 0.05;
+  }
+  .grip-line {
+    stroke: #fff;
+    stroke-width: 0.12;
+    stroke-linecap: round;
+  }
+  .grip-slot {
+    fill: #fff;
+  }
+  .tick {
     stroke: #000;
     stroke-width: 0.1;
   }

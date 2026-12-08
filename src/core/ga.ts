@@ -16,6 +16,9 @@ import type { ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { isSlave, slavesOf } from "./xref";
+import { resolveFields } from "./fields";
+import { displayTag } from "./tags";
+import { textWidth } from "./textwidth";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -340,7 +343,8 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
     }
   }
   for (const it of page.gaItems ?? []) if (inFrame(it)) out.push({ it, own: true, back: false });
-  return out;
+  // Label plates under everything else (v0.8 E183): door devices are mounted through them, whichever was placed first.
+  return [...out.filter((d) => d.it.kind === "label"), ...out.filter((d) => d.it.kind !== "label")];
 }
 
 /**
@@ -383,7 +387,8 @@ export const GA_SIZES: Record<string, GaSize> = {
   transformer: { w: 80, h: 75, label: "Control transformer" },
   socket: { w: 45, h: 90, label: "DIN socket outlet" },
   block: { w: 60, h: 50, label: "Distribution block" },
-  door: { w: 30, h: 40, label: "Door device (22 mm) with legend" },
+  // A door device alone (v0.8 E189): its legend is drawn outside it and is no part of its size.
+  door: { w: 22, h: 22, label: "Door device (22 mm)" },
   handle: { w: 65, h: 65, label: "Door handle (isolator worked through the door)" },
   ctrlPsu: { w: 36, h: 90, label: "Controller power supply" },
   ctrlHost: { w: 90, h: 100, label: "Controller host" },
@@ -1256,58 +1261,140 @@ export function plateShowsText(lines: string[], size: number, w: number, h: numb
   return Math.max(0, ...lines.map((l) => width(l, size))) <= w * 0.92 && n * size * 1.25 <= h * 0.92;
 }
 
-/** Above and below keep 30 × 40 by default: the legend is a band a third of the hole's size. */
-const LEGEND_BAND = 1 / 3;
-/** At the left or right the legend is a strip beside the hole, wider than tall (`mockups/door-plates`): 22 for a 30 mm hole. */
-const LEGEND_STRIP = 22 / 30;
+/** A door device's legend's engraved text, mm (v0.8 E184): drawn never under 1.8 mm on paper. */
+export const LEGEND_TEXT_MM = 5;
+/** Between a door device and its legend, and round the legend's text, mm. */
+const LEGEND_GAP = 1;
+const LEGEND_PAD = 1.5;
+/** Round a legend's text, mm: a quarter of its height, 1.5 mm at least. */
+export const legendPad = (textMm: number): number => Math.max(LEGEND_PAD, textMm * 0.25);
 
-/** A door device's box split into its hole's square and its legend (v0.8 E5), in the item's own units. */
-export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): { hole: { x: number; y: number; w: number; h: number }; legend: { x: number; y: number; w: number; h: number } } {
-  const { x, y, w, h } = it;
-  const side = it.legend ?? "below";
-  if (side === "left" || side === "right") {
-    const lw = Math.min(w * 0.45, Math.max(w - h, w * 0.22));
-    const hole = { x: side === "left" ? x + lw : x, y, w: w - lw, h };
-    return { hole, legend: { x: side === "left" ? x : x + w - lw, y, w: lw, h } };
+/** The schematic part a door device is drawn from (v0.8 E189): a lamp, push button or selector, or an isolator's handle. */
+export function doorDevicePart(project: Project, it: Pick<GaItem, "kind" | "refs" | "part">): { el: Element; kind: "lamp" | "pushbutton" | "selector" | "handle" } | null {
+  if (it.kind !== "device" || it.refs?.length !== 1) return null;
+  let el: Element | undefined;
+  for (const pg of project.pages) {
+    el = pg.elements.find((e) => e.id === it.refs![0]);
+    if (el) break;
   }
-  const lh = Math.min(h * 0.3, Math.max(h - w, h * 0.22));
-  const hole = { x, y: side === "above" ? y + lh : y, w, h: h - lh };
-  return { hole, legend: { x, y: side === "above" ? y : y + h - lh, w, h: lh } };
+  if (!el) return null;
+  if (it.part === "handle") return { el, kind: "handle" };
+  return el.symbol === "lamp" || el.symbol === "pushbutton" || el.symbol === "selector" ? { el, kind: el.symbol } : null;
 }
 
-/** The centre of a door device's hole: what its cut-out is round. Moving the legend doesn't move it (v0.8 E5). */
-export function doorHoleCentre(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): [number, number] {
-  const { hole } = doorDeviceLayout(it);
-  return [hole.x + hole.w / 2, hole.y + hole.h / 2];
+/** A door device's size (v0.8 E189): its device's, or the default for its kind; a handle the default handle's. */
+export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs" | "part">): { w: number; h: number; from: "device" | "default" } | null {
+  const dp = doorDevicePart(project, it);
+  if (!dp) return null;
+  if (dp.kind === "handle") {
+    const s = gaSizes(project).handle!;
+    return { w: s.w, h: s.h, from: "default" };
+  }
+  const dev = deviceById(project, dp.el.device);
+  if (dev) return { w: dev.w, h: dev.h, from: "device" };
+  const s = gaSizes(project).door!;
+  return { w: s.w, h: s.h, from: "default" };
 }
 
 /**
- * Put a door device's legend on another side (v0.8 E5): its box is laid out
- * to suit (above and below a band under or over the hole; left and right a
- * strip beside it, the box wider than tall) and moved so the hole's centre
- * stays where it is.
+ * Every door device at its size (v0.8 E189), about its centre, with no text of its own (E184), and a selector's or
+ * handle's legend side dropped (its plate goes round it, E192). Run after every edit, as strips are kept up with.
  */
-export function setDoorLegend(it: GaItem, side: "below" | "above" | "left" | "right"): void {
-  const now = it.legend ?? "below";
-  if (now === side) return;
-  const [cx, cy] = doorHoleCentre(it);
-  const { hole } = doorDeviceLayout(it);
-  const across = (s: string) => s === "left" || s === "right";
-  if (across(side) !== across(now)) {
-    // The hole keeps its size; the legend goes from a band to a strip, or back.
-    if (across(side)) {
-      it.w = Math.round((hole.w + hole.w * LEGEND_STRIP) * 2) / 2;
-      it.h = Math.round(hole.h * 2) / 2;
-    } else {
-      it.w = Math.round(hole.w * 2) / 2;
-      it.h = Math.round((hole.h + hole.h * LEGEND_BAND) * 2) / 2;
+export function syncDoorDevices(project: Project): boolean {
+  let changed = false;
+  for (const pg of project.pages) {
+    for (const it of pg.gaItems ?? []) {
+      const dp = doorDevicePart(project, it);
+      if (!dp) continue;
+      const s = doorDeviceSize(project, it)!;
+      if (it.w !== s.w || it.h !== s.h) {
+        const cx = it.x + it.w / 2;
+        const cy = it.y + it.h / 2;
+        it.w = s.w;
+        it.h = s.h;
+        it.x = Math.round((cx - s.w / 2) * 100) / 100;
+        it.y = Math.round((cy - s.h / 2) * 100) / 100;
+        changed = true;
+      }
+      if (it.text !== undefined) {
+        delete it.text;
+        changed = true;
+      }
+      if ((dp.kind === "selector" || dp.kind === "handle") && it.legend) {
+        delete it.legend;
+        changed = true;
+      }
     }
   }
-  if (side === "below") delete it.legend;
+  return changed;
+}
+
+/** What a door device's legend says (v0.8 E184): its part's label from the schematic, one line, else its tag. */
+export function doorLegendText(project: Project, el: Element): string {
+  const l = el.label?.trim();
+  return l ? resolveFields(l, project).replace(/\s*\n\s*/g, " ") : displayTag(el, project);
+}
+
+/**
+ * A legend's text size, mm on the door, and whether its words are written at this scale (v0.8 E184): its engraving,
+ * or larger where that would print under 1.8 mm, up to twice it; at a smaller scale still (past about 1:5.5) the words
+ * would crowd the door, so the legend is drawn at its engraved size without them, and a detail at a larger scale
+ * shows them.
+ */
+export function legendText(scale: number): { mm: number; words: boolean } {
+  const mm = Math.max(LEGEND_TEXT_MM, 1.8 * scale);
+  return mm <= LEGEND_TEXT_MM * 2 ? { mm, words: true } : { mm: LEGEND_TEXT_MM, words: false };
+}
+export const legendTextMm = (scale: number): number => legendText(scale).mm;
+
+/** A legend's lines (v0.8 E184): words onto more lines past its widest, which is the device's width or 36 mm. */
+export function legendLines(text: string, deviceW: number, textMm: number): string[] {
+  const max = Math.max(36, deviceW) - legendPad(textMm) * 2;
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  for (const w of words) {
+    const last = out[out.length - 1];
+    if (last !== undefined && textWidth(`${last} ${w}`, textMm) <= max) out[out.length - 1] = `${last} ${w}`;
+    else out.push(w);
+  }
+  return out.length ? out : [""];
+}
+
+/**
+ * A door device and its legend (v0.8 E5, E184, E189), in the item's units (mm on the door): the device is the item's
+ * box, its hole's centre the box's; the legend outside it, above (the start, E180), below, left or right, sized to
+ * its text. A handle and a selector have none here (a selector's plate is `selectorPlate`).
+ */
+export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">, lines: string[] = [], textMm = LEGEND_TEXT_MM): { hole: { x: number; y: number; w: number; h: number }; legend: { x: number; y: number; w: number; h: number } } {
+  const { x, y, w, h } = it;
+  const hole = { x, y, w, h };
+  const pad = legendPad(textMm);
+  const lw = Math.max(w, ...lines.map((l) => textWidth(l, textMm) + pad * 2));
+  const lh = lines.length * textMm * 1.3 + pad * 2 - textMm * 0.3;
+  const side = it.legend ?? "above";
+  if (side === "left") return { hole, legend: { x: x - LEGEND_GAP - lw, y: y + h / 2 - lh / 2, w: lw, h: lh } };
+  if (side === "right") return { hole, legend: { x: x + w + LEGEND_GAP, y: y + h / 2 - lh / 2, w: lw, h: lh } };
+  if (side === "below") return { hole, legend: { x: x + w / 2 - lw / 2, y: y + h + LEGEND_GAP, w: lw, h: lh } };
+  return { hole, legend: { x: x + w / 2 - lw / 2, y: y - LEGEND_GAP - lh, w: lw, h: lh } };
+}
+
+/** The centre of a door device's hole: the middle of the device itself, wherever its legend is (v0.8 E5, E189). */
+export function doorHoleCentre(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): [number, number] {
+  return [it.x + it.w / 2, it.y + it.h / 2];
+}
+
+/** Put a door device's legend on another side (v0.8 E5): only the legend moves; the device stays (E189). Above is the start (E180). */
+export function setDoorLegend(it: GaItem, side: "below" | "above" | "left" | "right"): void {
+  if (side === "above") delete it.legend;
   else it.legend = side;
-  const [nx, ny] = doorHoleCentre(it);
-  it.x = Math.round((it.x + cx - nx) * 100) / 100;
-  it.y = Math.round((it.y + cy - ny) * 100) / 100;
+}
+
+/** A door device's legend box on the door, mm, as drawn on its sheet at `scale` (v0.8 E184); none for a handle or selector. */
+export function doorLegendBox(project: Project, it: GaItem, scale: number): { x: number; y: number; w: number; h: number } | null {
+  const dp = doorDevicePart(project, it);
+  if (!dp || dp.kind === "handle" || dp.kind === "selector") return null;
+  const tm = legendTextMm(scale);
+  return doorDeviceLayout(it, legendLines(doorLegendText(project, dp.el), it.w, tm), tm).legend;
 }
 
 // ---------------------------------------------------------------------------

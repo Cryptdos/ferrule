@@ -34,7 +34,7 @@
     plateTag,
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
-  import { earthBarSize, handleTie, hasDoorHandle, placedParts } from "../../core/ga";
+  import { doorDeviceSize, earthBarSize, handleTie, hasDoorHandle, placedParts } from "../../core/ga";
   import { DOOR_LEGENDS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -104,6 +104,8 @@
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
   const fits = $derived(frame ? fitScale(frame.w, frame.h) : 1);
   const fill = $derived(one?.kind === "rail" ? railFill(ip).find((f) => f.rail.id === one.id) : undefined);
+  /** A door device's size and where it's from (v0.8 E189): its device's, or the default. */
+  const doorSize = $derived(one ? doorDeviceSize(editor.project, one) : null);
   const doorDevice = $derived(!!first && one?.kind === "device" && (one.part === "handle" || isDoorDevice(editor.project, first)));
   function setLeaves(next: DoorLeaf[]) {
     editor.apply((p) => setGaSettings(p, editor.pageId, { leaves: next }));
@@ -207,11 +209,12 @@
         {/if}
       </div>
     {/if}
-    {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton" || first.symbol === "selector")}
-      <!-- A door device's legend (v0.8 E5): below, above, left or right of its hole, which doesn't move. -->
-      <label title="Where its legend is, round its hole: the hole stays where it is">
+    {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton")}
+      <!-- A door device's legend (v0.8 E5): above (the start, E180), below, left or right of it; the device doesn't
+           move. Its text is its part's label (E184). A selector's plate goes round it (E192): no Legend. -->
+      <label title="Where its legend is: the device stays where it is. It says the part's label, set in Draft">
         Legend
-        <select value={one.legend ?? "below"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { legend: e.currentTarget.value === "below" ? undefined : (e.currentTarget.value as DoorLegend) }))}>
+        <select value={one.legend ?? "above"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { legend: e.currentTarget.value === "above" ? undefined : (e.currentTarget.value as DoorLegend) }))}>
           {#each DOOR_LEGENDS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
         </select>
       </label>
@@ -289,7 +292,8 @@
         <input placeholder="e.g. 22.3" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} />
       </label>
     {/if}
-    {#if one.kind === "device" && (one.refs?.length || one.module)}
+    {#if one.kind === "device" && (one.refs?.length || one.module) && !doorDevice}
+      <!-- A door device's text is its part's label and nothing else (v0.8 E184): edited on the part in Draft. -->
       <label>
         Label (instead of its tag)
         <input value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} />
@@ -317,13 +321,25 @@
       {:else}
       <label>X (mm)<input type="number" step="5" value={one.x} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { x: num(e.currentTarget.value) }))} /></label>
       <label>Y (mm)<input type="number" step="5" value={one.y} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { y: num(e.currentTarget.value) }))} /></label>
+      {#if doorSize}
+        <!-- A door device is its device's size, or the default for its kind (v0.8 E189): read only here. -->
+        <label>Width (mm)<input type="number" value={one.w} disabled /></label>
+        <label>Height (mm)<input type="number" value={one.h} disabled /></label>
+      {:else}
       <label>Width (mm)<input type="number" step="5" value={one.w} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { w: num(e.currentTarget.value) }))} /></label>
       <label>Height (mm)<input type="number" step="5" value={one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { h: num(e.currentTarget.value) }))} /></label>
       {/if}
+      {/if}
     </div>
+    {#if doorSize}
+      {@const dd = gaItemDevice(editor.project, one)}
+      <p class="hint">{doorSize.from === "device" ? "From its device: its size is its device's, not sized here." : one.part === "handle" ? "Default: a door handle's size, not sized here." : "Default: a door device's generic size until it has a device, not sized here."}
+        {#if one.part !== "handle"}<button class="link-btn" onclick={() => (dd ? editor.goToDevice(dd.id) : first && editor.showDevice(first.id))}>Devices →</button>{/if}</p>
+    {/if}
     {/if}
     <div class="buttons">
-      {#if one.kind !== "dim" && one.kind !== "frame" && one.kind !== "detail"}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
+      <!-- No Rotate on a door device (v0.8 E189): its legend's side is its Legend. -->
+      {#if one.kind !== "dim" && one.kind !== "frame" && one.kind !== "detail" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
       <button
         class="danger"
         onclick={() => {
@@ -333,7 +349,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm); drag the corner square to size it.</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm){doorSize ? "." : "; drag the corner square to size it."}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

@@ -3,7 +3,7 @@
  * operations as the UI, re-routes wires, saves, and reports back. Pages are
  * named by sheet number; elements and wires by id (get_page lists them).
  */
-import { syncGaStrips } from "../core/ga";
+import { syncDoorDevices, syncGaStrips } from "../core/ga";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -301,6 +301,7 @@ async function edit<T>(ctx: ToolContext, projectId: string, fn: (p: Project) => 
     refreshConductors(p);
     // Placed terminal strips follow the schematic.
     syncGaStrips(p);
+    syncDoorDevices(p);
     return out;
   });
 }
