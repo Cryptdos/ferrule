@@ -46,7 +46,7 @@ describe("E86: Check says when a module view shows no channels (worded for E94)"
     const k = buildKs01(null);
     const f = checkProject(k.project).filter((x) => /shows no channels/.test(x.message));
     expect(f).toEqual([
-      { level: "info", message: "Sheet 5: A5-6A's view shows no channels: set its Channels, or delete it", pageId: k.sheets.views.id, ids: [k.parts.diEmpty.id] },
+      { level: "info", message: "Sheet 5: A5-6A's view shows no channels: set its Channels, or delete it", pageId: k.sheets.views.id, ids: [k.parts.diEmpty.id], group: "Plant and controller" },
     ]);
   });
 

@@ -29,6 +29,8 @@ import { Nets, wiringOf } from "./wiring";
 export interface Finding {
   level: "error" | "warning" | "info";
   message: string;
+  /** Its group in the Check window (v0.8 E212): from `CHECK_GROUPS`, set by `checkProject`. */
+  group?: CheckGroup;
   /** Page the finding is on, when it's about one place. */
   pageId?: string;
   ids: string[];
@@ -156,12 +158,46 @@ export function lockChecks(project: Project): Finding[] {
 
 export function checkProject(project: Project): Finding[] {
   // Parts found by an index for the whole check (v0.8 E84): nothing here changes the project.
-  return withElementIndex(project, () => checkAll(project));
+  return withElementIndex(project, () => checkAll(project)).map((f) => ({ ...f, group: groupOf(f) }));
+}
+
+/** Check's groups (v0.8 E212), in the order the Check window shows them: the work is done by kind, not by sheet. */
+export const CHECK_GROUP_NAMES = ["Wiring", "Numbering and tags", "Supplies and loads", "Devices", "Plant and controller", "Network", "Layout"] as const;
+export type CheckGroup = (typeof CHECK_GROUP_NAMES)[number];
+
+/**
+ * Which group each check is in (v0.8 E212), set once here, beside the checks (R6): the first that matches what a
+ * finding says. A finding none of them names is Wiring's.
+ */
+export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
+  // Wiring first where its words would read as another's.
+  [/a junction of .* sits on|crosses the panel boundary|link end|linked link ends|switched from .* nothing on the drawing switches it|is wired straight to .*: nothing switches it/, "Wiring"],
+  // Network.
+  [/network|address|Address|talks |serial port|BACnet|subnet|port takes|port doesn't speak|bus address|devices; .* port/, "Network"],
+  // Devices before plant: *Design → Devices* and a device's ways or poles.
+  [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device/, "Devices"],
+  // Layout.
+  [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|is off the|lies across|terminal strip .* has changed/, "Layout"],
+  // Supplies and loads.
+  [/suppl|nothing supplies it|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
+  // Plant and controller.
+  [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|Expectation|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
+  // Numbering and tags, the text that says them included.
+  [/[Nn]umber|Renumber|[Tt]ag |tag,|released|label overlaps|sits on|colour code sits/, "Numbering and tags"],
+];
+
+/** A finding by its level and words (v0.8 E211): how Check tells one it had before from one that's new. */
+export const findingKey = (f: Pick<Finding, "level" | "message">) => `${f.level}|${f.message}`;
+
+/** A finding's group (v0.8 E212): read from `CHECK_GROUPS`. */
+export function groupOf(f: Pick<Finding, "message">): CheckGroup {
+  const said = f.message.replace(/^Sheet \d+(, rail \d+)?: /, (m) => (m.includes("rail") ? m : ""));
+  return CHECK_GROUPS.find(([re]) => re.test(said))?.[1] ?? "Wiring";
 }
 
 /** Check without the index: what `checkProject` must always agree with (tests, v0.8 E84). */
 export function checkUnindexed(project: Project): Finding[] {
-  return checkAll(project);
+  return checkAll(project).map((f) => ({ ...f, group: groupOf(f) }));
 }
 
 function checkAll(project: Project): Finding[] {
