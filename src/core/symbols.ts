@@ -1379,16 +1379,18 @@ const SYMBOLS: SymbolDef[] = [
         line([-d, d], [d, -d]),
         term(0.45, TN_TOP, "+V"),
         term(0.45, TN_BOT, "-V"),
-        // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle; below right where the test stub is on its
-        // right (v0.8 E142).
-        ...(colour ? [test ? text(LAMP_COLOUR_X, 1.9, colour, DETAIL, "start", "note") : text(LAMP_COLOUR_X, 0.45, colour, DETAIL, "start", "note")] : []),
+        // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle: below right, in one place whether or not
+        // there's a test stub on its right (v0.8 E142, E218).
+        ...(colour ? [text(LAMP_COLOUR_X, 1.9, colour, DETAIL, "start", "note")] : []),
       ];
       const terminals = vterms("+V", "-V");
       if (test) {
         // The test terminal (v0.8 E142): a short stub out of the lamp's right side ending in a small dot, the dot its
         // terminal. Fed *From a rail*, the rail's name prints above the stub and no wire is drawn; *Wired*, nothing.
         prims.push(line([r, 0], [LAMP_STUB, 0]), circle(LAMP_STUB, 0, 0.18, true));
-        if (t?.testRail) prims.push(text((r + LAMP_STUB) / 2 + 0.1, -0.45, t.testRail, DETAIL, "middle", "note"));
+        // Its rail's name starts just clear of the circle and runs out to the right over the stub, so a long one (24V)
+        // runs on past the dot, never back over the lamp (v0.8 E218).
+        if (t?.testRail) prims.push(text(r + 0.25, -0.45, t.testRail, DETAIL, "start", "note"));
         terminals.unshift({ name: "LT", at: [LAMP_STUB, 0], dir: "right" });
       }
       prims.push(...tagAndLabel(-1.8, el));
@@ -2636,19 +2638,52 @@ function drawFeed(el: Element, t: GeometryText | undefined): Omit<Geometry, "bbo
   const num = t?.barName?.marked ? "" : (t?.barName?.number ?? "");
   const nw = textWidth(name, TAG);
   const uw = num ? textWidth(num, DETAIL) + 0.3 : 0;
-  // On the Earth (v0.8 E149): the earth sign before its name, the two centred over the point.
+  // On the Earth (v0.8 E149): the earth sign before its name.
   const sw = t?.earth ? EARTH_SIGN_W : 0;
-  const x0 = -(nw + uw - sw) / 2;
-  const prims: Prim[] = [{ ...text(x0, -0.5, name, TAG, "start", "note"), endName: "left" } as Prim];
-  if (t?.earth) prims.push(...railEarthSign(x0 - EARTH_SIGN_W / 2, -1.45));
-  if (num) prims.push({ ...text(x0 + nw + 0.3, -0.5, num, DETAIL, "start", "note"), endName: "left" } as Prim);
+  const cap = TAG * CAP_HEIGHT;
+  const capD = DETAIL * CAP_HEIGHT;
+  // On the side of its point away from its wire (v0.8 E233): above (as before) or below, centred over the point;
+  // at the left, ending clear of it; at the right, starting clear of it. Slid as a rail's name is (v0.7 E13).
+  const side = t?.feedSide ?? "above";
+  const [ox, oy] = el.namesAt?.left ?? [0, 0];
+  const x0 = (side === "left" ? -0.5 - nw - uw : side === "right" ? 0.5 + sw : -(nw + uw - sw) / 2) + ox;
+  const y0 = (side === "above" ? -0.5 : side === "below" ? 0.5 + cap : cap / 2) + oy;
+  const prims: Prim[] = [{ ...text(x0, y0, name, TAG, "start", "note"), endName: "left" } as Prim];
+  if (t?.earth) prims.push(...railEarthSign(x0 - EARTH_SIGN_W / 2, y0 - 0.95));
+  if (num) prims.push({ ...text(x0 + nw + 0.3, y0, num, DETAIL, "start", "note"), endName: "left" } as Prim);
   const g = t?.feedGroup;
-  if (g) {
-    const a = -1.4;
-    const b = g.to + 1.4;
-    prims.push({ t: "line", pts: [[a, -2.4], [a, -2.8], [b, -2.8], [b, -2.4]], w: lineUnits("thin") }, text((a + b) / 2, -3.3, g.name, DETAIL, "middle", "note"));
+  const thin = lineUnits("thin");
+  if (g && !g.column) {
+    // A row: the bracket beyond the names, above or below, the supply's name beyond it.
+    const a = -1.4 + ox;
+    const b = g.to + 1.4 + ox;
+    if (side === "below") {
+      const y = 2.8 + oy;
+      prims.push({ t: "line", pts: [[a, y - 0.4], [a, y], [b, y], [b, y - 0.4]], w: thin }, text((a + b) / 2, y + 0.5 + capD, g.name, DETAIL, "middle", "note"));
+    } else {
+      const y = -2.8 + oy;
+      prims.push({ t: "line", pts: [[a, y + 0.4], [a, y], [b, y], [b, y + 0.4]], w: thin }, text((a + b) / 2, y - 0.5, g.name, DETAIL, "middle", "note"));
+    }
+  } else if (g) {
+    // A column: the bracket down the side beyond the widest name, the supply's name beyond it, written up the page.
+    const a = -cap / 2 - 0.6 + oy;
+    const b = g.to + cap / 2 + 0.6 + oy;
+    const w = g.width ?? nw + uw + sw;
+    const mid = (a + b) / 2;
+    if (side === "right") {
+      const x = 0.5 + w + 0.9 + ox;
+      prims.push({ t: "line", pts: [[x - 0.4, a], [x, a], [x, b], [x - 0.4, b]], w: thin }, { ...text(x + 0.5 + capD, mid, g.name, DETAIL, "middle", "note"), vertical: true } as Prim);
+    } else {
+      const x = -0.5 - w - 0.9 + ox;
+      prims.push({ t: "line", pts: [[x + 0.4, a], [x, a], [x, b], [x + 0.4, b]], w: thin }, { ...text(x - 0.5, mid, g.name, DETAIL, "middle", "note"), vertical: true } as Prim);
+    }
   }
-  return { prims, terminals: [{ name: "0", at: [0, 0], dir: "any" }], body: { x: x0 - sw - 0.2, y: -0.5 - TAG * CAP_HEIGHT - 0.2, w: sw + nw + uw + 0.4, h: TAG * CAP_HEIGHT + 0.7 } };
+  // Its body: the name's box and the point.
+  const bx0 = Math.min(0, x0 - sw) - 0.2;
+  const bx1 = Math.max(0, x0 + nw + uw) + 0.2;
+  const by0 = Math.min(0, y0 - cap) - 0.2;
+  const by1 = Math.max(0, y0) + (side === "above" ? 0 : 0.2);
+  return { prims, terminals: [{ name: "0", at: [0, 0], dir: "any" }], body: { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 } };
 }
 
 /** The room an earth sign takes beside a name (v0.8 E149), the gap to the name included. */
@@ -3060,7 +3095,7 @@ export const PLANT = {
   pitch: 3,
   /** A terminal's box is 2 units wide, its name up it, leaving a unit between boxes (v0.6 E1). */
   box: 2,
-  /** A group's bracket (v0.6 E1): this far from the boxes, its ends turned back towards them this far; a clear gap from afar. */
+  /** A group's line (v0.6 E1): this far from the boxes; a clear gap from afar. Flat since v0.8 E215: no turned-back ends. */
   bracketGap: 1,
   bracketEnd: 0.4,
   /** The room the bracket takes, added between the boxes and the group's name. */
@@ -3106,8 +3141,9 @@ export function groupBracket(from: number, to: number, edge: number, out: 1 | -1
   const a = from - PLANT.box / 2;
   const b = to + PLANT.box / 2;
   const y = edge + out * PLANT.bracketGap;
-  const yEnd = y - out * PLANT.bracketEnd;
-  const pts: Vec[] = across ? [[a, yEnd], [a, y], [b, y], [b, yEnd]] : [[yEnd, a], [y, a], [y, b], [yEnd, b]];
+  // A flat line from the outside edge of its first box to the outside edge of its last, with no turned-up ends
+  // (v0.8 E215); its gap from the boxes and the group's name stay where they were.
+  const pts: Vec[] = across ? [[a, y], [b, y]] : [[y, a], [y, b]];
   return { t: "line", pts, w: lineUnits("thin") };
 }
 
@@ -3319,7 +3355,13 @@ export interface GeometryText {
   /** A lamp's test terminal fed *From a rail* (v0.8 E142): the rail's name, printed above its stub. */
   testRail?: string;
   /** The first of feeds of one supply side by side (v0.8 E143): how far the last is along, and the supply's name. */
-  feedGroup?: { to: number; name: string };
+  /**
+   * Feeds grouped (v0.8 E143, E233): `to` is the last one's offset along the row (or down the column); a column's
+   * bracket stands beyond its widest name, `width`.
+   */
+  feedGroup?: { to: number; name: string; column?: boolean; width?: number };
+  /** Which side of its point a feed's name sits (v0.8 E233): away from its wire. */
+  feedSide?: "above" | "below" | "left" | "right";
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */

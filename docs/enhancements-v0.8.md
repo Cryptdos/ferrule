@@ -2762,7 +2762,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's case: the mains clicked off and on, then the first's battery.
 
-- [ ] **E215. Plant: a group's line is flat.** *Tweak. `symbols.ts` (`groupBracket`, `PLANT.bracketEnd`), DR-66. Raised and ruled 8 Dec 2026, after 0.8.118.*
+- [x] **E215. Plant: a group's line is flat.** *Built: PR 325.* *Tweak. `symbols.ts` (`groupBracket`, `PLANT.bracketEnd`), DR-66. Raised and ruled 8 Dec 2026, after 0.8.118.*
 
   **What's wanted.** *Your ruling:* take off the small turned-up ends of a group's line on plant; just a flat line.
 
@@ -2795,7 +2795,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 7: slide 0V's code with and without Ctrl; sheet 1: a wire's number the same.
 
-- [ ] **E218. A lamp's colour code sits in one place, test terminal or not.** *Tweak. `symbols.ts` (the lamp, `LAMP_COLOUR_X`), E26, E142. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E218. A lamp's colour code sits in one place, test terminal or not.** *Built: PR 325.* *Tweak. `symbols.ts` (the lamp, `LAMP_COLOUR_X`), E26, E142. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your remark:* the lamp colour moves depending on whether there's an LT terminal; it'd be more consistent to keep the same position throughout. As built it's level with the lamp on its right, and below right only where the test stub takes that place.
 
@@ -2965,7 +2965,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sheet 14 and its markers export. KS-01: an uninterrupted supply, UL and UN in yellow, ticked: its wires read *UL* and *UN* on the sheet, in the wire list and in the markers export; untick one and it's its number again.
 
-- [ ] **E233. A feed's name and bracket sit on the side away from its wire.** *Fix. `symbols.ts` (`drawFeed`), `tags.ts` (`feedGroup`), E143. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E233. A feed's name and bracket sit on the side away from its wire.** *Built: PR 325.* *Fix. `symbols.ts` (`drawFeed`), `tags.ts` (`feedGroup`), E143. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remarks:* two feeds drawn one above the other from the same supply have no bracket; and with two side by side and their wires going up, the bracket obscures the wires and the wires draw up through the names. It struggles to move the bracket; the draw settings need improving. As built a feed's name is always over its point and the bracket over that (`drawFeed`), right only where the wire leaves downwards; and the bracket is given only to feeds on one line across (`e.pos[1] !== el.pos[1]`).
 
