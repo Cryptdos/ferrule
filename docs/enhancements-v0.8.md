@@ -2511,7 +2511,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a frame of four runs in eight clicks, its corners butted.
 
-- [ ] **E195. A device dropped on a rail butts up to its neighbour, and pushes the rest along.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E195. A device dropped on a rail butts up to its neighbour, and pushes the rest along.** *Built: PR 312.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 
@@ -2522,7 +2522,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker dropped into a row of four; one deleted and the row closed up.
 
-- [ ] **E196. With Ctrl held, the next part lands straight after the last on its rail.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.* *Goes with E179 and E181.*
+- [x] **E196. With Ctrl held, the next part lands straight after the last on its rail.** *Built: PR 312.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.* *Goes with E179 and E181.*
 
   **What's wanted.**
 
@@ -2531,7 +2531,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: *Breakers* on in *Place parts*, a row of five in five clicks.
 
-- [ ] **E197. Door devices placed in a row keep their pitch.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E197. Door devices placed in a row keep their pitch.** *Built: PR 312.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 

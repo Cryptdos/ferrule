@@ -21,7 +21,7 @@ describe("E181: each row says what the part is", () => {
   });
   test("panel parts by what they are", () => {
     const kinds = new Set(cands.map((c) => c.kind));
-    for (const k of ["Breaker", "Contactor", "Relay", "Isolator", "Transformer", "Fuse", "Timer", "Switch", "Socket", "Plug and socket", "Connector block", "Module", "Plant"]) expect(kinds.has(k)).toBe(true);
+    for (const k of ["Breaker", "Contactor", "Relay", "Transformer", "Fuse", "Timer", "Switch", "Socket", "Plug and socket", "Connector block", "Module", "Plant"]) expect(kinds.has(k)).toBe(true);
     expect(byTag("K1-52").text).toBe("FAULT");
     expect(byTag("T1-16").text).toBeUndefined();
     expect(byTag("K1-52").code).toBeUndefined();

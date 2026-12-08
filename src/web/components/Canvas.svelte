@@ -42,6 +42,9 @@
     setPartPoints,
     wire,
     linkFromSource,
+    placeGaDevice,
+    dropGaDevice,
+    closeUpGap,
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
@@ -79,7 +82,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, doorDevicePart, handleTie, placedParts } from "../../core/ga";
+  import { detailAround, doorDevicePart, handleTie, nextAtPitch, nextOnRail, placedParts, rowGap } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -653,6 +656,35 @@
     return { layout: dimLayout(editor.project, page, it), snap: clicks[clicks.length - 1]! };
   });
 
+  /** *Close up* (v0.8 E195): offered on the line, never done by itself. */
+  function offerCloseUp(pageId: string, gap: { rail: string; x: number; w: number }) {
+    editor.flash(`It leaves a ${Number(gap.w.toFixed(1))} mm gap in its row`, { label: "Close up", run: () => editor.apply((p) => closeUpGap(p, pageId, gap)) });
+  }
+
+  /**
+   * Where the part picked up is offered (v0.8 E196, E197): against the device last placed on its rail, or for a door
+   * device at the pitch of the last two placed one after the other, level or one above the other.
+   */
+  const offered = $derived.by((): { x: number; y: number; w: number; h: number; pitch?: { from: Vec; to: Vec; mm: number } } | null => {
+    const pl = editor.gaPlace;
+    if (!pl || pl.detail || pl.modules || !page.ga || editor.placedTrail.pageId !== page.id) return null;
+    const items = page.gaItems ?? [];
+    const trail = editor.placedTrail.ids.map((id) => items.find((i) => i.id === id)).filter((i): i is GaItem => !!i);
+    const last = trail.at(-1);
+    if (!last) return null;
+    if (doorDevicePart(editor.project, last)) {
+      const prev = trail.at(-2);
+      if (!prev || !doorDevicePart(editor.project, prev)) return null;
+      const n = nextAtPitch(prev, last);
+      if (!n) return null;
+      return { x: n.cx - pl.w / 2, y: n.cy - pl.h / 2, w: pl.w, h: pl.h, pitch: { from: [last.x + last.w / 2, last.y + last.h / 2], to: [n.cx, n.cy], mm: n.pitch } };
+    }
+    const nr = nextOnRail(page, last, pl);
+    return nr && !("full" in nr) ? { ...nr, w: pl.w, h: pl.h } : null;
+  });
+  /** Whether the pointer is on the offered place: within its size again round it. */
+  const onOffered = (mm: Vec) => !!offered && Math.abs(mm[0] - (offered.x + offered.w / 2)) <= offered.w && Math.abs(mm[1] - (offered.y + offered.h / 2)) <= offered.h;
+
   function gaPointerDown(pt: Vec, e: PointerEvent): void {
     if (!frame) return;
     const mm = sheetToGa(frame, pt);
@@ -664,10 +696,17 @@
       const pl = editor.gaPlace;
       // Ctrl and a click (v0.8 E179): placed, and the next in Place parts' list picked up; else nothing picked up.
       const next = e.ctrlKey || e.metaKey ? editor.placeNext : null;
-      const following = (ok: boolean) => {
+      const following = (ok: boolean, placed?: string) => {
         if (!ok || !(e.ctrlKey || e.metaKey)) return;
         editor.gaPlace = next;
-        editor.flash(next ? `Placed. Picked up ${next.label}: click to place it` : "Placed. That was the last in the list: nothing more picked up");
+        // At a rail's end the next is picked up free (v0.8 E196).
+        const it = placed ? (page.gaItems ?? []).find((i) => i.id === placed) : undefined;
+        const full = next && it && !doorDevicePart(editor.project, it) ? nextOnRail(page, it, next) : null;
+        editor.flash(
+          next
+            ? `Placed. Picked up ${next.label}${full && "full" in full ? ": the rail is full, click where it goes" : ": click to place it"}`
+            : "Placed. That was the last in the list: nothing more picked up",
+        );
       };
       // A detail's frame, centred where you click (design-v0.3 §6).
       if (pl.detail) {
@@ -697,16 +736,22 @@
         following(ok);
         return;
       }
-      let at: Vec = [snapMm(mm[0] - pl.w / 2, fine), snapMm(mm[1] - pl.h / 2, fine)];
-      const railY = snapToRail(page, { x: at[0], y: at[1], w: pl.w, h: pl.h });
-      if (railY !== null) at = [at[0], railY];
+      // On the place offered (v0.8 E196, E197), there; else where it's clicked, against a neighbour on a rail (E195),
+      // or with Alt just there.
+      const there = onOffered(mm) ? offered : null;
+      const at: Vec = there ? [there.x, there.y] : [snapMm(mm[0] - pl.w / 2, fine), snapMm(mm[1] - pl.h / 2, fine)];
       let id = "";
       const before = pl.refs.length === 1 ? placedParts(editor.project, pl.refs[0]!) : {};
       const ok = editor.apply((p) => {
-        id = addGaItem(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }).id;
+        id = placeGaDevice(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }, { free: e.altKey }).id;
       });
       editor.gaPlace = null;
-      if (ok) editor.selection = [id];
+      if (ok) {
+        editor.selection = [id];
+        // A click off the place offered starts the run again (E197).
+        const trail = editor.placedTrail.pageId === page.id && (there || !offered) ? editor.placedTrail.ids : [];
+        editor.placedTrail = { pageId: page.id, ids: [...trail.slice(-1), id] };
+      }
       // An isolator worked through the door (v0.8 E115): say where its other part went, or that it lined up.
       if (ok && pl.refs.length === 1) {
         const after = placedParts(editor.project, pl.refs[0]!);
@@ -716,7 +761,7 @@
         else if (before[other] && after.handle?.it.free) editor.flash(`Its ${mine} couldn't line up with its ${other} here: placed where you put it, its handle freed`);
         else if (before[other] && handleTie(editor.project, pl.refs[0]!)) editor.flash(`Lined up with its ${other} on sheet ${after[other]!.page.number}`);
       }
-      following(ok);
+      following(ok, id);
       return;
     }
     if (editor.tool === "ga-detail") {
@@ -1223,7 +1268,10 @@
     }
   }
 
+  /** Alt as the pointer last moved: a device dropped with it goes where it's dropped (v0.8 E195). */
+  let altHeld = false;
   function onPointerMove(e: PointerEvent) {
+    altHeld = e.altKey;
     pointer = toUnits(e);
     const g = gesture;
     if (!g) return;
@@ -1466,11 +1514,24 @@
     } else if (g.kind === "gadrag" && (g.delta[0] || g.delta[1])) {
       const moved = gaPreview;
       const pid = g.pageId ?? editor.pageId;
-      editor.apply((p) => {
+      const onPg = editor.project.pages.find((x) => x.id === pid);
+      const one = g.ids.length === 1 ? onPg?.gaItems?.find((i) => i.id === g.ids[0] && i.kind === "device") : undefined;
+      // A lone device dropped on a rail goes against its neighbour or between two (v0.8 E195); lifted out of a row, the
+      // gap it leaves is offered to close up.
+      const gap = one && onPg && !g.through ? rowGap(onPg, one) : null;
+      const was = one ? { x: one.x, y: one.y } : null;
+      const ok = editor.apply((p) => {
+        if (one && !g.through) {
+          const to = moved?.get(one.id);
+          dropGaDevice(p, pid, one.id, { x: one.x + g.delta[0], y: to?.y ?? one.y + g.delta[1] }, { free: altHeld });
+          return;
+        }
         moveGaItems(p, pid, g.ids, g.delta);
         // Keep a device's snap onto a rail.
         if (g.ids.length === 1 && moved?.get(g.ids[0]!)) updateGaItem(p, pid, g.ids[0]!, { y: moved.get(g.ids[0]!)!.y });
       });
+      const now = one ? editor.project.pages.find((x) => x.id === pid)?.gaItems?.find((i) => i.id === one.id) : undefined;
+      if (ok && gap && now && was && (Math.abs(now.x - was.x) > 0.6 || Math.abs(now.y - was.y) > 0.6)) offerCloseUp(pid, gap);
     } else if (g.kind === "gasize" && (g.delta[0] || g.delta[1])) {
       const w = Math.max(5, g.size[0] + g.delta[0]);
       const h = Math.max(5, g.size[1] + g.delta[1]);
@@ -2404,7 +2465,19 @@
           {#if sp && (sn.h || sn.v)}<circle class="hover" cx={sp.x} cy={sp.y} r="0.5" />{/if}
         {/if}
       {/if}
-      {#if editor.gaPlace && pointer && frame}
+      {#if editor.gaPlace && frame && offered && !(pointer && !onOffered(sheetToGa(frame, pointer)))}
+        <!-- The place offered (v0.8 E196, E197), until the pointer moves off it; a door device's pitch measured. -->
+        {@const r = gaRect({ id: "", kind: "device", ...offered })}
+        {#if r}<rect class="stamp offered" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
+        {#if offered.pitch}
+          {@const a = gaRect({ id: "", kind: "device", x: offered.pitch.from[0], y: offered.pitch.from[1], w: 0, h: 0 })}
+          {@const b = gaRect({ id: "", kind: "device", x: offered.pitch.to[0], y: offered.pitch.to[1], w: 0, h: 0 })}
+          {#if a && b}
+            <line class="pitch" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+            <text class="pitch-text" x={(a.x + b.x) / 2 + (a.x === b.x ? 0.8 : 0)} y={(a.y + b.y) / 2 - (a.y === b.y ? 0.8 : 0)} text-anchor={a.x === b.x ? "start" : "middle"}>{Number(offered.pitch.mm.toFixed(1))}</text>
+          {/if}
+        {/if}
+      {:else if editor.gaPlace && pointer && frame}
         {@const pl = editor.gaPlace}
         {@const mm = sheetToGa(frame, pointer)}
         {@const r = gaRect({ id: "", kind: "device", x: mm[0] - pl.w / 2, y: mm[1] - pl.h / 2, w: pl.w, h: pl.h })}
@@ -2552,6 +2625,19 @@
     stroke: #1a8f3a;
     stroke-width: 0.15;
     stroke-dasharray: 0.8 0.4;
+  }
+  .stamp.offered {
+    fill: rgba(30, 110, 230, 0.1);
+    stroke: #1e6ee6;
+  }
+  .pitch {
+    stroke: #1e6ee6;
+    stroke-width: 0.12;
+    stroke-dasharray: 0.5 0.3;
+  }
+  .pitch-text {
+    fill: #1e6ee6;
+    font-size: 1.6px;
   }
   .sim-pin {
     fill: none;

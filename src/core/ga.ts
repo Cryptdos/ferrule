@@ -723,6 +723,102 @@ export function snapToRail(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">
 }
 
 // ---------------------------------------------------------------------------
+// Placing on a rail (v0.8 E195, E196) and at a pitch (E197)
+
+/** The level rail an item would snap onto, as `snapToRail` finds it. */
+export function railUnder(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | null {
+  let best: { r: GaItem; d: number } | null = null;
+  for (const r of page.gaItems ?? []) {
+    if (r.kind !== "rail" || r.h > r.w) continue;
+    const d = Math.abs(item.y + item.h / 2 - (r.y + r.h / 2));
+    const along = item.x + item.w > r.x && item.x < r.x + r.w;
+    if (along && d < 30 && (!best || d < best.d)) best = { r, d };
+  }
+  return best?.r ?? null;
+}
+
+/** The devices on a rail, left to right: centred on it and along it. */
+export function railRow(page: Page, rail: GaItem, ignore: string[] = []): GaItem[] {
+  const c = rail.y + rail.h / 2;
+  return (page.gaItems ?? [])
+    .filter((it) => it.kind === "device" && !ignore.includes(it.id) && Math.abs(it.y + it.h / 2 - c) < 1 && it.x + it.w > rail.x && it.x < rail.x + rail.w)
+    .sort((a, b) => a.x - b.x);
+}
+
+/**
+ * Where a device dropped on a rail goes (v0.8 E195): against its neighbour where it's dropped beside one (within its
+ * own width, or 10 mm), between two that touch with the ones after it pushed along by what it needs; with `free`
+ * (Alt), where it's dropped. Off a rail, where it's dropped. Refused where what it pushes would run off the rail's end.
+ */
+export function railPlacement(
+  page: Page,
+  item: Pick<GaItem, "x" | "y" | "w" | "h">,
+  opts: { ignore?: string[]; free?: boolean } = {},
+): { x: number; y: number; rail: GaItem | null; pushes: { id: string; dx: number }[] } | { error: string } {
+  const rail = railUnder(page, item);
+  if (!rail) return { x: item.x, y: item.y, rail: null, pushes: [] };
+  const y = rail.y + rail.h / 2 - item.h / 2;
+  if (opts.free) return { x: item.x, y, rail, pushes: [] };
+  const row = railRow(page, rail, opts.ignore);
+  const cx = item.x + item.w / 2;
+  let i = row.findIndex((d) => d.x + d.w / 2 > cx);
+  if (i < 0) i = row.length;
+  const L = row[i - 1];
+  const R = row[i];
+  const near = Math.max(10, item.w);
+  let x = item.x;
+  if (L && item.x - (L.x + L.w) < near) x = L.x + L.w;
+  else if (R && R.x - (item.x + item.w) < near) x = R.x - item.w;
+  const r = (v: number) => Math.round(v * 2) / 2;
+  x = r(x);
+  const pushes: { id: string; dx: number }[] = [];
+  let end = x + item.w;
+  for (let j = i; j < row.length; j++) {
+    const d = row[j]!;
+    if (d.x >= end - 0.01) break;
+    const dx = r(end - d.x);
+    pushes.push({ id: d.id, dx });
+    end = d.x + dx + d.w;
+  }
+  if (pushes.length && end > rail.x + rail.w + 0.01) return { error: `No room on the rail: the ${pushes.length === 1 ? "part" : `${pushes.length} parts`} after it would run off its end` };
+  return { x, y, rail, pushes };
+}
+
+/**
+ * The gap a device leaves in a row when it's deleted or lifted out (v0.8 E195): where a device on its rail touched its
+ * right side, the gap it leaves, for *Close up*. None at a row's end.
+ */
+export function rowGap(page: Page, it: GaItem): { rail: string; x: number; w: number } | null {
+  if (it.kind !== "device") return null;
+  const rail = railUnder(page, it);
+  if (!rail || Math.abs(it.y + it.h / 2 - (rail.y + rail.h / 2)) > 1) return null;
+  const row = railRow(page, rail, [it.id]);
+  return row.some((d) => Math.abs(d.x - (it.x + it.w)) < 0.6) ? { rail: rail.id, x: it.x, w: it.w } : null;
+}
+
+/** The next place along a rail after a device, for the next part to go against it (v0.8 E196); none past its end. */
+export function nextOnRail(page: Page, last: GaItem, next: { w: number; h: number }): { x: number; y: number } | { full: true } | null {
+  const rail = railUnder(page, last);
+  if (!rail || Math.abs(last.y + last.h / 2 - (rail.y + rail.h / 2)) > 1) return null;
+  const x = last.x + last.w;
+  const after = railRow(page, rail).find((d) => d.x >= x - 0.01 && d.id !== last.id);
+  if (x + next.w > rail.x + rail.w + 0.01 || (after && after.x < x + next.w - 0.01)) return { full: true };
+  return { x, y: rail.y + rail.h / 2 - next.h / 2 };
+}
+
+/**
+ * Door devices placed one after the other at a pitch (v0.8 E197): the last two, level or one above the other, give the
+ * next centre at the same spacing on; none otherwise.
+ */
+export function nextAtPitch(a: Pick<GaItem, "x" | "y" | "w" | "h">, b: Pick<GaItem, "x" | "y" | "w" | "h">): { cx: number; cy: number; pitch: number; axis: "x" | "y" } | null {
+  const ac = [a.x + a.w / 2, a.y + a.h / 2];
+  const bc = [b.x + b.w / 2, b.y + b.h / 2];
+  if (Math.abs(ac[1]! - bc[1]!) < 0.6 && Math.abs(bc[0]! - ac[0]!) >= 1) return { cx: bc[0]! * 2 - ac[0]!, cy: bc[1]!, pitch: Math.abs(bc[0]! - ac[0]!), axis: "x" };
+  if (Math.abs(ac[0]! - bc[0]!) < 0.6 && Math.abs(bc[1]! - ac[1]!) >= 1) return { cx: bc[0]!, cy: bc[1]! * 2 - ac[1]!, pitch: Math.abs(bc[1]! - ac[1]!), axis: "y" };
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Terminal strips keep up with the schematic (note 45)
 
 /** A GA item's strip name: set, or (an item from before) its first terminal's strip. */

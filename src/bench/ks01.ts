@@ -1106,6 +1106,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, doorPlate!.id, { kind: "device", x: sx, y: 267.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
     sx += c.w;
   }
+  // A row of four breakers and isolators on the same rail, touching, from 170 mm (E195): 2A TYPE B, left to place, goes
+  // in between two of them and pushes the rest along; there's room for it before the rail's end.
+  {
+    let rx = 170;
+    const byRef = (el: Element) => gaCandidates(p, () => "").find((c) => c.refs.length === 1 && c.refs[0] === el.id && !c.part)!;
+    for (const el of [q1, fS, rcd, qm]) {
+      const c = byRef(el);
+      parts[`row${[q1, fS, rcd, qm].indexOf(el) + 1}`] = el;
+      parts.mcb = mcb;
+      addGaItem(p, doorPlate!.id, { kind: "device", x: rx, y: 267.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+      rx += c.w;
+    }
+  }
   // Trunking (E190): a run across at 40 mm, a standard width, and one up the right at 30 mm, not one, kept as it is.
   const trunk1 = addGaItem(p, doorPlate!.id, { kind: "trunking", x: 10, y: 160, w: 280, h: 40 });
   const trunk2 = addGaItem(p, doorPlate!.id, { kind: "trunking", x: 305, y: 20, w: 30, h: 180 });
