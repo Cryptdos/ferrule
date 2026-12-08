@@ -17,6 +17,8 @@ export interface Settings {
   partKeys: Partial<Record<"draft" | "annotate" | "layout", string[]>>;
   /** Check's window shows errors and warnings only (v0.8 E49). */
   hideInfo: boolean;
+  /** Snap guides in Annotate and Layout (v0.8 E178): on to start with. */
+  guides: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false };
+  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false, guides: true };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {

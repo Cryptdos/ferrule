@@ -1088,7 +1088,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const back = p.pages.find((pg) => pg.ga?.view === "backplate")!;
     const rail = back.gaItems!.find((it) => it.kind === "rail")!;
     rail.w = 760;
-    expect(msgs()).toContain(`Sheet ${back.number}: a DIN rail lies outside the backplate (750 × 1150 mm)`);
+    expect(msgs()).toContain(`Sheet ${back.number}: a DIN rail is off the backplate (750 × 1150 mm)`);
     rail.w = 640;
     const door = p.pages.find((pg) => pg.ga?.view === "door-front")!;
     door.ga!.leaves = [{ w: 400, hinge: "left" }, { w: 400, hinge: "right" }];
@@ -1096,7 +1096,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     plateText.x = 300;
     expect(msgs()).toContain(`Sheet ${door.number}: a label plate lies across both leaves of the door`);
     plateText.y = 1180;
-    expect(msgs()).toContain(`Sheet ${door.number}: a label plate lies outside the door (800 × 1200 mm)`);
+    expect(msgs()).toContain(`Sheet ${door.number}: a label plate is off the door (800 × 1200 mm)`);
   });
 });
 

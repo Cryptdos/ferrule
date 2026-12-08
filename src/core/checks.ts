@@ -420,7 +420,8 @@ function checkAll(project: Project): Finding[] {
           const tag = it.kind === "device" ? gaItemName(project, it) : "";
           const thing = tag ? `${what} (${tag})` : what;
           if (it.x < -e || it.y < -e || it.x + it.w > W + e || it.y + it.h > H + e)
-            out.push({ level: "warning", message: `Sheet ${page.number}: ${thing} lies outside the ${door ? "door" : "backplate"} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
+            // Worded as the part (v0.8 E186): *Q3-12 is off the backplate*.
+            out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || what} is off the ${door ? "door" : "backplate"} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
           else if (leaves.length > 1 && it.kind !== "rail" && it.kind !== "trunking" && leaves.filter((l) => it.x < l.x + l.w - e && it.x + it.w > l.x + e).length > 1)
             out.push({ level: "warning", message: `Sheet ${page.number}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
         }

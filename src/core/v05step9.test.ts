@@ -24,7 +24,7 @@ describe("step 9: a backplate sheet sized by its enclosure (A58)", () => {
     expect(dimLayout(p, ga, dim).texts.map((t) => t.text)).toEqual(["50"]);
     // Outside the plate is a warning, by the plate's size.
     it.w = 520;
-    expect(checkProject(p).some((x) => /a DIN rail lies outside the backplate \(550 × 750 mm\)/.test(x.message))).toBe(true);
+    expect(checkProject(p).some((x) => /a DIN rail is off the backplate \(550 × 750 mm\)/.test(x.message))).toBe(true);
   });
 
   test("the plate can be typed over, no larger than its enclosure; it's saved and read back", () => {

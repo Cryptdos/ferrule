@@ -13,8 +13,8 @@ describe("v0.8 E91: snap guides", () => {
     expect(s.dy).toBe(0);
     const v = s.guides.filter((g) => g.axis === "x");
     expect(v.map((g) => g.at)).toContain(50);
-    // The guide runs from the top of one to the bottom of the other.
-    expect(v.find((g) => g.at === 50)).toEqual({ axis: "x", at: 50, from: 10, to: 60 });
+    // The guide runs from the middle of one to the middle of the other, ending on it (v0.8 E177).
+    expect(v.find((g) => g.at === 50)).toEqual({ axis: "x", at: 50, from: 21, to: 55, target: { x: 30, y: 50, w: 40, h: 10 } });
   });
   test("nothing within reach: no nudge, no guide", () => {
     const s = snapGuides({ x: 0, y: 0, w: 10, h: 10 }, [{ x: 40, y: 40, w: 10, h: 10 }], 2);
