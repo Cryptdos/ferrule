@@ -2453,7 +2453,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: a lamp with no corner square and no *Rotate*; a dimension to it reading to the lamp, its legend moved to each side without the dimension changing.
 
-- [ ] **E190. Trunking comes in standard widths, and only its length is dragged.** *Tweak. Layout's trunking (`ga.ts`, `GaProps.svelte`, `Canvas.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86, with a list of widths: 15, 25, 40, 60, 80, 100, 120 and 150 mm.*
+- [x] **E190. Trunking comes in standard widths, and only its length is dragged.** *Built: PR 310.* *Tweak. Layout's trunking (`ga.ts`, `GaProps.svelte`, `Canvas.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86, with a list of widths: 15, 25, 40, 60, 80, 100, 120 and 150 mm.*
 
   **What's wanted.** *Your remark:* finger trunking only comes in standard widths: no free resizing, only its length; and it still has to be turned.
 
@@ -2464,7 +2464,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a run's width from the list; its end dragged; its side not.
 
-- [ ] **E191. Ctrl+D duplicates trunking, rails and the like on a layout.** *Tweak. Layout's keys (`Canvas.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E191. Ctrl+D duplicates trunking, rails and the like on a layout.** *Built: PR 310.* *Tweak. Layout's keys (`Canvas.svelte`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* Ctrl+D on a layout goes to the browser, which wants to make a bookmark. It should duplicate finger trunking; not lamps and the like.
 
