@@ -2690,7 +2690,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: an earth bar beside a rail between two runs, the rail dragged: the pair held midway, the two gaps equal, the rail off centre.
 
-- [ ] **E209. A toast when something moves by itself.** *Tweak. Layout's placing (`Canvas.svelte`), with R31. Raised and ruled 8 Dec 2026, after 0.8.118.*
+- [x] **E209. A toast when something moves by itself.** *Built: PR 328.* *Tweak. Layout's placing (`Canvas.svelte`), with R31. Raised and ruled 8 Dec 2026, after 0.8.118.*
 
   **What's wanted.** *Your ruling:* a toast each time, saying what happened, long enough to see and respond.
 
@@ -2700,7 +2700,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker dropped into the row; the rail dragged between the runs.
 
-- [ ] **E210. A toast with a button stays until your next edit.** *Tweak. The toast (`EditorView.svelte`, `editor.flash`), E195's *Close up*. Raised and ruled 8 Dec 2026, after 0.8.118.*
+- [x] **E210. A toast with a button stays until your next edit.** *Built: PR 328.* *Tweak. The toast (`EditorView.svelte`, `editor.flash`), E195's *Close up*. Raised and ruled 8 Dec 2026, after 0.8.118.*
 
   **What's wrong.** *Close up* is offered on a toast for ten seconds; look away and it's gone.
 

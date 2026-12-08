@@ -879,7 +879,7 @@
         <button onclick={() => (editor.linking = null)}>Cancel</button>
       </div>
     {/if}
-    {#if editor.message}<div class="toast">{editor.message}{#if editor.messageAction}{@const act = editor.messageAction}<button class="toast-act" onclick={() => { act.run(); editor.message = ""; editor.messageAction = null; }}>{act.label}</button>{/if}</div>{/if}
+    {#if editor.message}<div class="toast" class:tone-error={editor.messageTone === "error"} class:tone-warning={editor.messageTone === "warning"}>{editor.message}{#if editor.messageAction}{@const act = editor.messageAction}<button class="toast-act" onclick={() => { act.run(); editor.closeMessage(); }}>{act.label}</button><button class="toast-x" title="Close" aria-label="Close" onclick={() => editor.closeMessage()}>✕</button>{/if}</div>{/if}
     {#if editor.stampLinks}<StampLinks {editor} />{/if}
   </main>
   {#if editor.ask}<Ask {editor} />{/if}
@@ -1240,6 +1240,22 @@
     border: none;
     border-radius: 3px;
     cursor: pointer;
+  }
+  .toast-x {
+    margin-left: 8px;
+    padding: 0 4px;
+    background: none;
+    color: #ccd;
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  /* Check's toast (v0.8 E211): red for an error, amber for a warning (R36). */
+  .toast.tone-error {
+    background: #8b1d1d;
+  }
+  .toast.tone-warning {
+    background: #8a5a00;
   }
   .toast {
     position: absolute;

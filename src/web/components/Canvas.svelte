@@ -740,6 +740,25 @@
   }
 
   /** *Close up* (v0.8 E195): offered on the line, never done by itself. */
+  /** Where each device on a layout sheet is now, to say afterwards which were pushed (v0.8 E209). */
+  function devicesAt(pageId: string): Map<string, Vec> {
+    const pg = editor.project.pages.find((x) => x.id === pageId);
+    return new Map((pg?.gaItems ?? []).filter((i) => i.kind === "device").map((i) => [i.id, [i.x, i.y] as Vec]));
+  }
+  /** Parts pushed along a rail by a drop or a placing (v0.8 E195, E209): *3 parts pushed along 18 mm*. */
+  function pushedLine(pageId: string, before: Map<string, Vec>, moved: string[]): string | null {
+    const pg = editor.project.pages.find((x) => x.id === pageId);
+    const pushed = (pg?.gaItems ?? [])
+      .filter((i) => i.kind === "device" && !moved.includes(i.id) && before.has(i.id))
+      .map((i) => Math.max(Math.abs(i.x - before.get(i.id)![0]), Math.abs(i.y - before.get(i.id)![1])))
+      .filter((d) => d > 0.01);
+    if (!pushed.length) return null;
+    const far = Math.round(Math.max(...pushed) * 10) / 10;
+    return `${pushed.length === 1 ? "1 part" : `${pushed.length} parts`} pushed along ${far} mm: Ctrl+Z puts them back`;
+  }
+  /** A rail held midway (v0.8 E201, E208, E209): the gap each side. */
+  const midwayLine = (gap: number) => `Rail held midway: ${gap} mm each side`;
+
   function offerCloseUp(pageId: string, gap: { rail: string; x: number; w: number }) {
     editor.flash(`It leaves a ${Number(gap.w.toFixed(1))} mm gap in its row`, { label: "Close up", run: () => editor.apply((p) => closeUpGap(p, pageId, gap)) });
   }
@@ -829,10 +848,14 @@
       const at: Vec = there ? [there.x, there.y] : [snapMm(mm[0] - pl.w / 2, fine), snapMm(mm[1] - pl.h / 2, fine)];
       let id = "";
       const before = pl.refs.length === 1 ? placedParts(editor.project, pl.refs[0]!) : {};
+      const was = devicesAt(editor.pageId);
       const ok = editor.apply((p) => {
         id = placeGaDevice(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }, { free: false }).id;
       });
       editor.gaPlace = null;
+      // Parts it pushed along the rail are said (v0.8 E209).
+      const pushed = ok ? pushedLine(editor.pageId, was, [id]) : null;
+      if (pushed) editor.flash(pushed);
       if (ok) {
         editor.selection = [id];
         // A click off the place offered starts the run again (E197).
@@ -1653,6 +1676,8 @@
       heldPush = null;
     }
     const g = gesture;
+    // Read while the gesture's still on: a rail held midway (v0.8 E201), for where it goes and its toast (E209).
+    const midNow = railMid;
     gesture = null;
     if (!g) return;
     if (g.kind === "labelblock") {
@@ -1714,6 +1739,7 @@
       // gap it leaves is offered to close up.
       const gap = one && onPg && !g.through ? rowGap(onPg, one) : null;
       const was = one ? { x: one.x, y: one.y } : null;
+      const before = devicesAt(pid);
       const ok = editor.apply((p) => {
         if (one && !g.through) {
           const to = moved?.get(one.id);
@@ -1725,6 +1751,10 @@
         if (g.ids.length === 1 && moved?.get(g.ids[0]!)) updateGaItem(p, pid, g.ids[0]!, { y: moved.get(g.ids[0]!)!.y });
       });
       const now = one ? editor.project.pages.find((x) => x.id === pid)?.gaItems?.find((i) => i.id === one.id) : undefined;
+      // What moved by itself is said (v0.8 E209): parts pushed along the rail, a rail held midway.
+      const pushed = ok ? pushedLine(pid, before, g.ids) : null;
+      if (pushed) editor.flash(pushed);
+      else if (ok && midNow && g.ids.length === 1) editor.flash(midwayLine(midNow.m.gap));
       if (ok && gap && now && was && (Math.abs(now.x - was.x) > 0.6 || Math.abs(now.y - was.y) > 0.6)) offerCloseUp(pid, gap);
     } else if (g.kind === "gasize" && (g.delta[0] || g.delta[1])) {
       const w = Math.max(5, g.size[0] + g.delta[0]);
@@ -1765,8 +1795,8 @@
       let id = "";
       const onPage = g.through?.page.id ?? editor.pageId;
       // Held midway between two runs (v0.8 E201).
-      const mid = what === "rail" ? railMid?.m : null;
-      editor.apply((p) => {
+      const mid = what === "rail" ? midNow?.m : null;
+      const made = editor.apply((p) => {
         id = addGaItem(p, onPage, {
           kind: what,
           x: (horizontal ? x : (what === "rail" ? x : g.start[0]) - across / 2) + (mid?.axis === "x" ? mid.d : 0),
@@ -1776,6 +1806,8 @@
         }).id;
       });
       if (id) editor.selection = [id];
+      // Said, as anything that moves by itself is (v0.8 E209).
+      if (made && mid) editor.flash(midwayLine(mid.gap));
     } else if (g.kind === "point" && (g.delta[0] || g.delta[1])) {
       const pts = pointPreview(g);
       editor.apply((p) => setPartPoints(p, editor.pageId, g.id, pts));
