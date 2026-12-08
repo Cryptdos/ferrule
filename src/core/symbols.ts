@@ -3238,6 +3238,8 @@ export interface GeometryText {
   section?: { other: "power" | "controls"; at?: string };
   /** A module view's channels with nothing allocated or wired (v0.8 E144): *SPARE* under each. */
   spare?: string[];
+  /** A plant view's maker and model, from its device, or *Generic* (v0.8 E139): a line under its description. */
+  maker?: string;
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
@@ -4334,13 +4336,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   } else {
     const wrapW = viewTextWidth(el, right - left);
     const lines = [...viewTagLines(t, wrapW)];
-    for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
+    // Its maker and model, or *Generic*, on a line of its own under the description (v0.8 E139).
+    const below = [str(el, "pdesc", ""), t?.maker ?? "", ...str(el, "pinfo", "").split("\n")].filter(Boolean);
+    for (const l of below) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
     if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
     if (textDown(el, lay)) {
       // *Down* (v0.8 E144): each line up the page, side by side below the box, its end against it, so small plant sits
       // side by side at terminal spacing. Its tag, description and information unwrapped.
       const down: TextSeg[] = [{ text: "{tag}", size: TAG, role: "tag" }];
-      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) down.push({ text: l, size: DETAIL, role: "note" });
+      for (const l of [str(el, "pdesc", ""), t?.maker ?? "", ...str(el, "pinfo", "").split("\n")].filter(Boolean)) down.push({ text: l, size: DETAIL, role: "note" });
       if (el.label) down.push({ text: "{label}", size: TAG, role: "label" });
       const gap = (q: TextSeg) => q.size * 1.35;
       const total = down.reduce((a, q) => a + gap(q), 0) - gap(down[down.length - 1]!) ;

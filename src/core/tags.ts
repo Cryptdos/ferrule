@@ -8,7 +8,7 @@ import { isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
-import { controllerMapEntries, moduleTitle, otherSection, otherViewPlaces } from "./modules";
+import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
 
 /** Tag prefix for an element under the project's designation standard. */
@@ -85,6 +85,10 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   }
   // A plant view showing one of its sections (v0.8 E120): where the other is, said beside its break.
   if (el.symbol === "plant-view" && !el.params.pmod) {
+    // Its maker and model, or *Generic* (v0.8 E139).
+    const item = project.plant.find((x) => x.id === el.params.plant);
+    const who = item ? makerModel(project, item) : "";
+    if (who) t.maker = who;
     const o = otherSection(project, el);
     if (o) t.section = { other: o.other, ...(o.at ? { at: o.at.address } : {}) };
   }

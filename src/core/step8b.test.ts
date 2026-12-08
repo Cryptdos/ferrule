@@ -74,7 +74,8 @@ describe("controllers and modules", () => {
     expect(di.points![1]!.pins[1]).toBe(di.points![0]!.pins[1]);
     // The title row: tag, type, the controller it's part of.
     const v = p.pages[2]!.elements[0]!;
-    expect(moduleTitle(p, v)).toBe("A3-23 · Module 2 · DI-8 · part of A1-5, AHU-1 outstation");
+    // *Generic* at its end, a new module ticked (v0.8 E139).
+    expect(moduleTitle(p, v)).toBe("A3-23 · Module 2 · DI-8 · part of A1-5, AHU-1 outstation · Generic");
     expect(elementTexts(v, p).xref).toBe(moduleTitle(p, v));
     // A prefix is the project's to change.
     updateController(p, c.id, { prefix: "ac" });
@@ -87,6 +88,8 @@ describe("controllers and modules", () => {
     const c = addController(p, "Outstation");
     const ao = addModule(p, c.id, { type: "ao", channels: 2, pattern: { ids: "VO RET CO" } });
     setDevices(p, [`plant:${ao.id}`], addProjectDevice(p, { name: "AO-2X", maker: "Maker", part: "AO-2X", kind: "module", w: 36, h: 90, d: 0 }).id);
+    // A particular product (v0.8 E139): its maker and model at the end of its title.
+    ao.generic = false;
     const v = placePlantView(p, pg, ao.id, [20, 30]);
     updatePoint(p, ao.id, "AO1", { label: "SF-01 speed" });
     renumber(p);
@@ -100,7 +103,7 @@ describe("controllers and modules", () => {
     expect(texts).toContain("RET");
     expect(texts).toContain("SF-01 SPEED");
     // The title row, wrapped at its separators to the narrow view's width (v0.4.x F5).
-    expect(g.prims.flatMap((x) => (x.t === "text" && x.role === "tag" ? [x.text] : [])).join(" ")).toMatch(/^A1-11 · Module 1 · AO-2 · Maker AO-2X/);
+    expect(g.prims.flatMap((x) => (x.t === "text" && x.role === "tag" ? [x.text] : [])).join(" ")).toMatch(/^A1-11 · Module 1 · AO-2 · .*Maker AO-2X$/);
     // The job label runs down from under the terminals, beside its first wire.
     const lay = viewLayout(v);
     // Beside its first wire, the first terminal (v0.7 E19: one layout, labels where each leaves).
@@ -119,8 +122,8 @@ describe("controllers and modules", () => {
     renumber(p);
     expect(dout.tag).toBe("A1-23");
     // Each view says where its other views are, after its tag (v0.6 E28).
-    expect(moduleTitle(p, b)).toBe("A1-23 (1-23) · Module 1 · DO-8 · DO5–8");
-    expect(moduleTitle(p, a)).toBe("A1-23 (2-10) · Module 1 · DO-8 · AHU-1 outstation");
+    expect(moduleTitle(p, b)).toBe("A1-23 (1-23) · Module 1 · DO-8 · DO5–8 · Generic");
+    expect(moduleTitle(p, a)).toBe("A1-23 (2-10) · Module 1 · DO-8 · AHU-1 outstation · Generic");
     expect(viewLayout(a).cutRight).toBe(true);
     expect(viewLayout(b).cutLeft).toBe(true);
     const list = things(p);

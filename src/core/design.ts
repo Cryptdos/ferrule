@@ -369,7 +369,7 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
  */
 export function addDesignPlant(project: Project, system = "", after?: string): PlantItem {
   if (system && !(project.systems ?? []).includes(system)) throw new OpError(`No system "${system}"`);
-  const it: PlantItem = { id: newId("p"), tag: "", prefix: "", description: "", terminals: [], ...(system ? { system } : {}) };
+  const it: PlantItem = { id: newId("p"), tag: "", prefix: "", description: "", terminals: [], generic: true, ...(system ? { system } : {}) };
   insertPlant(project, it, after);
   return it;
 }

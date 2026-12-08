@@ -92,7 +92,7 @@ describe("step 1: small fixes", () => {
   test("T16: a module view's title gives its number on the rail", () => {
     const { project: p, modules } = fresh();
     const v = viewsOf(p, modules.do.id)[0]!;
-    expect(moduleTitle(p, v.el)).toMatch(/^A\S+ · Module 6 · DO-8 · Generic DO-8X/);
+    expect(moduleTitle(p, v.el)).toMatch(/^A\S+ · Module 6 · DO-8 · .* · Generic$/);
   });
 
   test("T19: a file says which Ferrule saved it; a newer one names that version", () => {
@@ -403,7 +403,8 @@ describe("step 5: view text wraps (F4, F5)", () => {
     const under = textsOf(p, v).filter((t) => t.at[1] > viewLayout(v).h);
     // The description and information at 1.8 mm (after v0.6); the tag at 2.5 mm.
     expect(under.filter((t) => t.role === "note").every((t) => Math.abs(t.size - textUnits("detail")) < 1e-9)).toBe(true);
-    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD Supply fan variable speed drive");
+    // Its maker and model, or Generic, under its description (v0.8 E139).
+    expect(under.map((t) => t.text).join(" ")).toBe("AHU-01-SF-01-VSD Supply fan variable speed drive Generic");
   });
 
   test("F4: a tag breaks only at a hyphen, only when it's wider than the limit", () => {

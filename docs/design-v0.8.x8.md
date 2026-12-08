@@ -178,6 +178,9 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 - **Step 5a (E144): *SPARE*** is written where a job is, up the wire's way under the channel's first terminal: a channel is spare with no point allocated to it and no wire on any of its terminals on that view.
 - **Step 5a (E144): *Text* in Properties** is with Rotate and Flip, so several plant views picked are set together; *Down* is greyed where any picked has terminals on its bottom edge, and a view set to *Down* that gets some draws *Under*.
 - **Step 5a (E144): re-laid.** KS-01 sheet 5's blank DI view (moved under the actuator); BMS-01 sheet 6's power supply module (moved right, its two drops with it), as the host's band widened it. CP-02's module sheets needed nothing: its modules are as wide as before (their width was the channels' pitch), so they're not narrower as the entry expected; a cell was never wider than 3 on CP-02.
+- **Step 5b (E139): every fixture's plant prints *Generic*.** New plant is ticked, and the fixtures make theirs new, so every plant view on them gains the line, and every module's title ends in *Generic*. KS-01's supply fan and damper actuator are unticked, with a device each saying only its maker and part (*Maker A FAN-200*, *Maker A ACT-24*), so Simulate's loads stay as they were; Check's count of things with no device goes from 63 to 61. KS-01's blank DI view moves down again, clear of the actuator's new line.
+- **Step 5b (E139): the two fields greyed.** A plant's Properties show *Maker* and *Model* read from its device (it's edited in Devices), greyed while it's *Generic*. A module's Properties have the tick too; its maker and model are in its device line already.
+- **Step 5b: the format.** *Generic* is a new field on plant, absent meaning unticked; files from earlier builds aren't kept (ruled 4 Dec 2026), and the fixtures are rebuilt, so `FORMAT_VERSION` stays.
 
 ## 7. After this build
 
