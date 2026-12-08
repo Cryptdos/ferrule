@@ -2541,7 +2541,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: four lamps at 55 mm centres, the first two placed by hand, the other two a click each.
 
-- [ ] **E198. Distances show while a layout item is dragged.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E198. Distances show while a layout item is dragged.** *Built: PR 314.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 
@@ -2552,7 +2552,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker dragged between its neighbour and the trunking, both gaps reading.
 
-- [ ] **E199. Align and distribute a selection on a layout.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E199. Align and distribute a selection on a layout.** *Built: PR 314.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 
@@ -2563,7 +2563,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: three lamps boxed (E182), tops aligned, spaced evenly.
 
-- [ ] **E200. The arrow keys nudge a layout selection.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E200. The arrow keys nudge a layout selection.** *Built: PR 314.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 
