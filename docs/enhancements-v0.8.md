@@ -2016,7 +2016,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** No *Streamlined* button in Draft, Annotate or Simulate; Print and Export PDF go straight ahead; the footer reads the serial alone.
 
-- [ ] **E153. Wire numbers read across, and tags and numbers are 2.3 mm.** *Tweak. WN (wire labels), DR-16, `TEXT_MM`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the print trial (option B, with a smaller size).*
+- [x] **E153. Wire numbers read across, and tags and numbers are 2.3 mm.** *Built: PR 298.* *Tweak. WN (wire labels), DR-16, `TEXT_MM`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the print trial (option B, with a smaller size).*
 
   **What's wanted.** *Your remarks, on the printed trial:* a wire's number is easier read across than up its wire; option B, always. And tags and numbers a little smaller than 2.5 mm, not as small as 2.0 mm, which came up small in Ferrule's font.
 
