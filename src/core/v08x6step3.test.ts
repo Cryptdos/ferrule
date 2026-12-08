@@ -51,15 +51,15 @@ describe("E119: a contactor pushed in at its poles", () => {
 });
 
 describe("E124: a three-phase load on three different lines", () => {
-  const findings = checkProject(p).filter((f) => / isn't on a line| aren't on a line| are (both|all) on /.test(f.message));
+  const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message));
   test("KS-01's TWO ON L2: one warning, V and W both on L2; in Simulate it doesn't run", () => {
     const m = p.pages.flatMap((pg) => pg.elements).find((e) => e.id === parts.twoOnL2!.id)!;
     expect(findings.filter((f) => f.ids.includes(m.id)).map((f) => [f.level, f.message.replace(/^[^:]+: /, "")])).toEqual([["warning", "V and W are both on L2"]]);
     const s = sim.initialState(sim.compile(p));
     expect(s.energised[m.id]).toBeFalsy();
   });
-  test("TIED, its V and W on 24V and U on nothing: none on a line", () => {
-    expect(findings.filter((f) => f.ids.includes(parts.tiedMotor!.id)).map((f) => f.message.replace(/^[^:]+: /, ""))).toEqual(["U, V and W aren't on a line"]);
+  test("TIED, its V and W on 24V and U on nothing: each says what it's on (E170)", () => {
+    expect(findings.filter((f) => f.ids.includes(parts.tiedMotor!.id)).map((f) => f.message.replace(/^[^:]+: /, ""))).toEqual(["U isn't wired to a supply; V and W are on Controls 24V"]);
   });
   test("PUMP, the supply fan and the duct heater, each on L1, L2 and L3: no finding; which way round isn't checked", () => {
     expect(findings.some((f) => f.ids.includes(parts.pump!.id))).toBe(false);
@@ -78,7 +78,7 @@ describe("E124: a three-phase load on three different lines", () => {
     expect(sim.initialState(sim.compile(k.project)).energised[key]).toBe(true);
     deleteSegments(k.project, k.sheets.current.id, [k.wires.fanFeedW!.id]);
     expect(sim.initialState(sim.compile(k.project)).energised[key]).toBeFalsy();
-    expect(checkProject(k.project).some((f) => /Supply fan.*: W isn't on a line|: W isn't on a line/.test(f.message))).toBe(true);
+    expect(checkProject(k.project).some((f) => /Supply fan.*: W isn't wired to a supply/.test(f.message))).toBe(true);
   });
   void plant;
 });

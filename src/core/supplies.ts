@@ -278,6 +278,14 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
     if (l.kind === "dry") continue;
     const takes = loadAccepts(project, l.el);
     if (takes === null) continue;
+    // A three-line load (v0.8 E165): read at the voltage between its lines, or line to neutral where a Neutral of its
+    // own reaches the supply's, with every switch closed. One finding a load; E124's say a line that's wrong.
+    const three = l.lines?.length === 3 ? threeLineTakes(project, c, l, at, takes) : undefined;
+    if (three !== undefined) {
+      if (three === "unstated") unstated++;
+      else if (three) out.push(three);
+      continue;
+    }
     const ends = [r.uf.find(l.a), r.uf.find(l.b)];
     const ona = at(l.a);
     const onb = at(l.b);
@@ -316,6 +324,36 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
 }
 
 /**
+ * What a three-line load takes against its supply (v0.8 E165): a three-phase motor's U, V and W, a plant's Power
+ * input with three Lines, all on lines of one three-phase supply (anything else is E124's, `lineChecks`). Its device
+ * taking the voltage between lines is right, neutral or not; taking the voltage line to neutral, right where a Neutral
+ * of its own reaches the supply's, and otherwise a warning, *U1-8 takes 230 V AC; with no neutral it's across 400 V*;
+ * anything else the *takes* finding as for any load. Its device not saying: counted with the loads that don't.
+ * Undefined where it isn't on three lines of one supply, so nothing is said here.
+ */
+function threeLineTakes(project: Project, c: Circuit, l: Circuit["loads"][number], at: (node: string) => On[], takes: SupplyType[]): SupplyFinding | null | "unstated" | undefined {
+  const isLine = (x: On) => x.dist.role === "l1" || x.dist.role === "l2" || x.dist.role === "l3";
+  const lines = l.lines!.map((n) => at(n).find(isLine));
+  const S = lines[0]?.supply;
+  if (!S || lines.some((x) => !x || x.supply.id !== S.id) || new Set(lines.map((x) => x!.dist.role)).size !== 3) return undefined;
+  if (!takes.length) return "unstated";
+  const ac = systemOf(S.system).ac;
+  const across = { v: S.voltage, ac };
+  const toN = { v: toNeutral(S.voltage), ac };
+  // Its own return: a Neutral on the supply's neutral. With none, its load's second end is its second line.
+  const neutral = l.b !== l.lines![1] && at(l.b).some((x) => x.supply.id === S.id && x.dist.role === "neutral");
+  if (takes.some((t) => same(t, across))) return null;
+  if (takes.some((t) => same(t, toN))) {
+    if (neutral) return null;
+    const who = c.names.get(l.el) ?? l.el;
+    return { level: "warning", message: `${who} takes ${formatSupplies(takes)}; with no neutral it's across ${S.voltage} V`, ids: /^plant:/.test(l.el) ? [] : [l.el] };
+  }
+  const who = c.names.get(l.el) ?? l.el;
+  const gives = neutral ? toN : across;
+  return { level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${S.name}, ${formatSupply(gives)}`, ids: /^plant:/.test(l.el) ? [] : [l.el] };
+}
+
+/**
  * A three-line load on three different lines (v0.8 E124): a three-phase motor's U, V and W, a plant's Power input
  * with three Lines, each on a different line of one three-phase supply, read with every switch closed. One
  * warning a load, saying what's wrong: *M1: V and W are both on L2*, *M1: W isn't on a line* (on a neutral, on
@@ -342,8 +380,25 @@ function lineChecks(c: Circuit, at: (node: string) => On[]): SupplyFinding[] {
       byLine.set(x.dist.id, g);
     });
     for (const g of byLine.values()) if (g.terms.length > 1) said.push(`${and(g.terms)} are ${g.terms.length === 2 ? "both" : "all"} on ${g.name}`);
-    const off = names.filter((_, i) => !line[i]);
-    if (off.length) said.push(`${and(off)} ${off.length === 1 ? "isn't" : "aren't"} on a line`);
+    // What each terminal that's not on a line is on (v0.8 E170): *W is on N*, *W is on Controls L, not a line of
+    // Mains*, *W isn't wired to a supply*; terminals saying the same said together.
+    const S = line.find((x) => x)?.supply;
+    const what = new Map<string, string[]>();
+    names.forEach((name, i) => {
+      if (line[i]) return;
+      const o = ons[i]!;
+      const own = S ? o.find((x) => x.supply.id === S.id) : undefined;
+      // With every switch closed a conductor can reach a line and the lines switched from it: name the line itself.
+      const first = o.find((x) => !x.dist.from) ?? o[0];
+      const k = !first ? "-" : own ? `same:${own.dist.name}` : `other:${named(first)}`;
+      what.set(k, [...(what.get(k) ?? []), name]);
+    });
+    for (const [k, terms] of what) {
+      const one = terms.length === 1;
+      if (k === "-") said.push(`${and(terms)} ${one ? "isn't" : "aren't"} wired to a supply`);
+      else if (k.startsWith("same:")) said.push(`${and(terms)} ${one ? "is" : "are"} on ${k.slice(5)}`);
+      else said.push(`${and(terms)} ${one ? "is" : "are"} on ${k.slice(6)}${S ? `, not a line of ${S.name}` : ""}`);
+    }
     if (!said.length) continue;
     const who = c.names.get(l.el) ?? l.el;
     out.push({ level: "warning", message: `${who}: ${said.join("; ")}`, ids: /^plant:/.test(l.el) ? [] : [l.el] });
