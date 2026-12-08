@@ -2295,7 +2295,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A free label on KS-01: the picker, *Project*, *Serial number* picked, the label printing the serial.
 
-- [ ] **E177. Snap guides show the one thing being snapped to.** *Tweak. `snapGuides` (`src/core/snapguides.ts`, E91), `Canvas.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E177. Snap guides show the one thing being snapped to.** *Built: PR 308.* *Tweak. `snapGuides` (`src/core/snapguides.ts`, E91), `Canvas.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* moving a text in Annotate, lots of pink lines come up, with no telling which are useful or what's being snapped to; and they only seem to be for going up and down, none across.
 
@@ -2309,7 +2309,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 in Annotate: a text dragged past two others: one line to the nearer, its outline lit; then lined up level with one beside it.
 
-- [ ] **E178. A *Guides* switch turns snap guides off, in Annotate and Layout.** *Tweak. `Canvas.svelte`, the bar. Raised 7 Dec 2026, on build 0.8.86; ruled the same day: no guides in Draft.*
+- [x] **E178. A *Guides* switch turns snap guides off, in Annotate and Layout.** *Built: PR 308.* *Tweak. `Canvas.svelte`, the bar. Raised 7 Dec 2026, on build 0.8.86; ruled the same day: no guides in Draft.*
 
   **What's wanted.** *Your ruling:* no guides for Draft: its parts are on a grid, and level already. Guides stay Annotate's and Layout's (E91, E177), and can be switched off.
 
@@ -2355,7 +2355,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: *Lamps* on, sorted by label, four placed with Ctrl; the list empty, nothing picked up.
 
-- [ ] **E182. Shift and drag draws a selection box in Layout.** *Missing. `Canvas.svelte` (Layout's pointer, `gadrag`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E182. Shift and drag draws a selection box in Layout.** *Built: PR 308.* *Missing. `Canvas.svelte` (Layout's pointer, `gadrag`). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* on a layout nothing can be boxed to select it: a drag only drags, as there's always a part under the pointer (the backplate, a rail). Holding Shift, a drag should select several parts.
 
@@ -2405,7 +2405,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: the Detail tool, a click on a label plate with three lamps on it: one detail round the plate.
 
-- [ ] **E186. Nothing on a layout is hidden by being dragged off its plate.** *Bug. `GaLayer.svelte` (what the view cuts off), Check. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E186. Nothing on a layout is hidden by being dragged off its plate.** *Built: PR 308.* *Bug. `GaLayer.svelte` (what the view cuts off), Check. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* items dragged off the backplate's view turn invisible but are still there. If it's there it shouldn't be invisible; otherwise details A, B, C and a lamp can all be sitting hidden off the view.
 
