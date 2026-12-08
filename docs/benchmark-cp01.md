@@ -42,10 +42,10 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 11 | Fan control: each fan's run relay on (fire alarm healthy and the BMS's enable) or the override, through its damper's open relay |
 | 12, 14 | The supply and extract fans (one template): enable through disconnect terminals, the speed through the run relay's changeover |
 | 13, 15 | The inlet and extract dampers (one template): 24 V, driven open by the BMS or the override, the end switch back to the open relay |
-| 16 | The thermal wheel, its fault clouded at revision B |
+| 16 | The thermal wheel, its fault clouded at revision B; the fans' bus in from the extract fan in the field, and back through its own end-of-line terminals (E205) |
 | 17–20 | The four extract fan units (one template): enabled by a volt-free loop, speed in, fan fail out |
 | 21 | The network diagram (spare in the original) |
-| 23 | The controller: its power supply, the host's ports, the touchscreen, and COM A, the AHU fans' bus, out by link ends to the supply fan |
+| 23 | The controller: its power supply, the host's ports, the touchscreen, and COM A, the AHU fans' bus, out once by link ends to the supply fan (E205) |
 | 24 | The controller's modules, with the spare slot |
 | 25–30 | The three DI-16s, eight channels a sheet |
 | 31, 32 | The UI-16 |
@@ -58,7 +58,7 @@ Each is Ferrule's way of drawing the same thing.
 
 - **The label sheet is the door's label plates.** A label plate goes only on a door, so the inside warning label is on the door too.
 - **Power and local isolators by others** are *Power by others* on the plant, not drawn: the plant view says so on its left.
-- **Each device is drawn once, with all its terminals** (v0.8 E88), its comms port on its own sheet: COM A leaves the controller sheet by link ends to the supply fan's terminals, and is looped on at each device's terminals by link ends to the next, the extract fan, then the thermal wheel. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
+- **Each device is drawn once, with all its terminals** (v0.8 E88), its comms port on its own sheet: COM A goes out once (v0.8 E205): by link ends from the controller sheet to the supply fan's three terminals, then fan to fan in the field, by link ends at each device's pins below the boundary, to the extract fan and on to the thermal wheel; from the wheel it comes back through three terminals of its own with nothing else on them, noted as the end of the line, where it's terminated (120 Ω) and tested. The fans sit 6 units lower than the other field devices, for the bus's two rows of field link ends above them; the AHU fan template is the fan without its bus. The network diagram is sheet 21. The meters' bus is comms only, so its port isn't set: there's no wiring for it to reach.
 - **The 0 V and 24 V ring round the panel is a note.** The rails are one distribution, so they aren't chained sheet to sheet with link ends.
 - **The fire alarm and override relays sit at the top,** fed through the field from below, as the original's do; the relays' contacts are numbered as Ferrule numbers them (13-14, 11-12/14…), not by the relay base.
 - **A module's field devices are laid out left to right in channel order,** each taking the room it needs, rather than under their channel: a module view's terminals are 3 apart.
