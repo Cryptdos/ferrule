@@ -74,15 +74,16 @@
     snapToRail,
     type DimTarget,
   } from "../../core/ga";
-  import type { GaDimPoint, GaItem } from "../../core/model";
+  import type { GaDimPoint, GaItem, Project } from "../../core/model";
   import { cloudPath } from "../../core/titleblock";
   import { readImage } from "../images";
   import { elementTexts } from "../../core/tags";
   import { snapGuides, type Guide } from "../../core/snapguides";
+  import { alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, doorDevicePart, handleTie, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
+  import { detailAround, doorDevicePart, handleTie, dragGaps, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -135,7 +136,7 @@
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
-    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[] }
+    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
@@ -659,6 +660,41 @@
     }
     return { layout: dimLayout(editor.project, page, it), snap: clicks[clicks.length - 1]! };
   });
+
+  /** Distances while a layout item's dragged (v0.8 E198): to the nearest item each way, or the plate's edge. */
+  const dragDistances = $derived.by(() => {
+    const g = gesture as Gesture;
+    if (g?.kind !== "gadrag" || !g.gaps || !frame || !gaPreview) return [];
+    const moving = [...gaPreview.values()].filter((i) => !i.dim);
+    if (!moving.length) return [];
+    const x0 = Math.min(...moving.map((i) => i.x));
+    const y0 = Math.min(...moving.map((i) => i.y));
+    const box = { x: x0, y: y0, w: Math.max(...moving.map((i) => i.x + i.w)) - x0, h: Math.max(...moving.map((i) => i.y + i.h)) - y0 };
+    const others = (page.gaItems ?? []).filter((i) => !g.ids.includes(i.id) && !i.dim && i.kind !== "detail" && i.kind !== "frame");
+    const z = dimFrame(editor.project, page).size;
+    return dragGaps(box, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale);
+  });
+
+  /** Layout's right-click menu (v0.8 E199), where it was opened. */
+  let ctxMenu: { x: number; y: number; n: number } | null = $state(null);
+  const CTX_ALIGN: [AlignHow, string][] = [
+    ["left", "Align left"],
+    ["centre", "Align centre"],
+    ["right", "Align right"],
+    ["top", "Align top"],
+    ["middle", "Align middle"],
+    ["bottom", "Align bottom"],
+  ];
+  const ctxIds = () => (page.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && !i.dim).map((i) => i.id);
+  /** One undo for each; what a device on a rail couldn't do said on the line. */
+  function ctxDo(run: (p: Project) => number) {
+    ctxMenu = null;
+    let held = 0;
+    editor.apply((p) => {
+      held = run(p);
+    });
+    if (held) editor.flash(`${held === 1 ? "A device on a rail" : `${held} devices on rails`} moved along ${held === 1 ? "its rail" : "their rails"} only`);
+  }
 
   /** Trunking's first click (v0.8 E194): where the run starts; the next click ends it. */
   let trunkStart: Vec | null = $state(null);
@@ -1377,6 +1413,8 @@
         g.delta = [g.delta[0] + s.dx, g.delta[1] + s.dy];
         g.guides = s.guides;
       } else if (g.kind === "gadrag") g.guides = [];
+      // Distances to what's about, with the guides (v0.8 E198).
+      if (g.kind === "gadrag") g.gaps = !g.through && guidesOn(e);
       // A rail dragged alone is held midway between two runs (v0.8 E201), over any guide.
       if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !e.altKey) {
         const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
@@ -2255,7 +2293,12 @@
   }}
   ondrop={(e) => void onDrop(e)}
   onpointerleave={() => (pointer = null)}
-  oncontextmenu={(e) => e.preventDefault()}
+  oncontextmenu={(e) => {
+    e.preventDefault();
+    // Layout's right-click menu (v0.8 E199): align and distribute what's selected.
+    const own = (page.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && !i.dim);
+    ctxMenu = editor.mode === "ga" && own.length >= 2 ? { x: e.clientX, y: e.clientY, n: own.length } : null;
+  }}
   role="application"
   aria-label="Drawing canvas"
 >
@@ -2568,6 +2611,15 @@
         {@const r = gaRect({ id: "", kind: "device", x: mm[0] - pl.w / 2, y: mm[1] - pl.h / 2, w: pl.w, h: pl.h })}
         {#if r}<rect class="stamp" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
       {/if}
+      {#each dragDistances as q, i (i)}
+        <!-- A distance while dragging (v0.8 E198): a thin measuring line and its figure, gone when the drag ends. -->
+        {@const a = gaRect({ id: "", kind: "rail", x: q.from[0], y: q.from[1], w: 0, h: 0 })}
+        {@const b = gaRect({ id: "", kind: "rail", x: q.to[0], y: q.to[1], w: 0, h: 0 })}
+        {#if a && b && (Math.abs(a.x - b.x) > 0.3 || Math.abs(a.y - b.y) > 0.3)}
+          <line class="pitch" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+          <text class="pitch-text" x={(a.x + b.x) / 2 + (a.x === b.x ? 0.6 : 0)} y={(a.y + b.y) / 2 - (a.y === b.y ? 0.6 : 0)} text-anchor={a.x === b.x ? "start" : "middle"} dominant-baseline="central">{q.gap}</text>
+        {/if}
+      {/each}
       {#if railMid}
         <!-- Held midway (v0.8 E201): the two gaps, equal, measured. -->
         {@const { m, r } = railMid}
@@ -2621,6 +2673,18 @@
     {/snippet}
   </Sheet>
 </svg>
+{#if ctxMenu}
+  <!-- Align and distribute on the right-click menu (v0.8 E199); a click anywhere else closes it. -->
+  <div class="ctx-menu" style:left="{ctxMenu.x}px" style:top="{ctxMenu.y}px" role="menu">
+    {#each CTX_ALIGN as [how, name] (how)}<button role="menuitem" onclick={() => ctxDo((p) => alignGaItems(p, editor.pageId, ctxIds(), how, editor.pickedByBox))}>{name}</button>{/each}
+    {#if ctxMenu.n >= 3}
+      <hr />
+      <button role="menuitem" onclick={() => ctxDo((p) => distributeGaItems(p, editor.pageId, ctxIds(), "across"))}>Distribute across</button>
+      <button role="menuitem" onclick={() => ctxDo((p) => distributeGaItems(p, editor.pageId, ctxIds(), "down"))}>Distribute down</button>
+    {/if}
+  </div>
+  <div class="ctx-veil" role="presentation" onpointerdown={() => (ctxMenu = null)} oncontextmenu={(e) => { e.preventDefault(); ctxMenu = null; }}></div>
+{/if}
 {#if atlas && isActive}
   <Atlas
     project={editor.project}
@@ -2634,6 +2698,39 @@
 </div>
 
 <style>
+  .ctx-menu {
+    position: fixed;
+    z-index: 61;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #ccd;
+    border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+    padding: 4px 0;
+    min-width: 150px;
+  }
+  .ctx-menu button {
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 4px 12px;
+    font-size: 13px;
+    border-radius: 0;
+  }
+  .ctx-menu button:hover {
+    background: #e8f0fd;
+  }
+  .ctx-menu hr {
+    border: none;
+    border-top: 1px solid #eee;
+    margin: 3px 0;
+  }
+  .ctx-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+  }
   .wrap {
     position: relative;
     width: 100%;

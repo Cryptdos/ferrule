@@ -23,7 +23,7 @@
  */
 import { AREA_UNITS, offsetRect, type Rect, type Vec } from "./geometry";
 import type { Project } from "./model";
-import { gaFrame, sheetToGa } from "./ga";
+import { gaFrame, railUnder, sheetToGa } from "./ga";
 import { moveElements, moveGaItems, OpError } from "./ops";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
@@ -142,7 +142,14 @@ export function distributeElements(project: Project, pageId: string, ids: string
 }
 
 /** GA items, as boxes in panel mm. Dimensions don't align: they follow what they measure. */
-function gaBoxes(project: Project, pageId: string, ids: string[]): { boxes: Box[]; usable: Rect } {
+/** A device sat on a level rail (v0.8 E199): it moves along its rail only. */
+function onRail(page: Project["pages"][number], it: { kind: string; x: number; y: number; w: number; h: number }): boolean {
+  if (it.kind !== "device") return false;
+  const r = railUnder(page, it);
+  return !!r && Math.abs(it.y + it.h / 2 - (r.y + r.h / 2)) < 1;
+}
+
+function gaBoxes(project: Project, pageId: string, ids: string[]): { boxes: Box[]; usable: Rect; railed: Set<string> } {
   const page = project.pages.find((p) => p.id === pageId);
   if (!page?.ga) throw new OpError("Not a GA sheet");
   const items = page.gaItems ?? [];
@@ -153,11 +160,30 @@ function gaBoxes(project: Project, pageId: string, ids: string[]): { boxes: Box[
   const frame = gaFrame(project, page);
   const a = sheetToGa(frame, [USABLE.x, USABLE.y]);
   const b = sheetToGa(frame, [USABLE.x + USABLE.w, USABLE.y + USABLE.h]);
-  return { boxes, usable: { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] } };
+  const railed = new Set(items.filter((i) => ids.includes(i.id) && onRail(page, i)).map((i) => i.id));
+  return { boxes, usable: { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] }, railed };
 }
 
-export function alignGaItems(project: Project, pageId: string, ids: string[], how: AlignHow, fromBox = false): void {
-  const { boxes, usable } = gaBoxes(project, pageId, ids);
+/** Moves each item by its delta, a device on a rail along its rail only (v0.8 E199); how many were held to it. */
+function moveHeld(project: Project, pageId: string, deltas: Iterable<[string, Vec]>, railed: Set<string>): number {
+  let held = 0;
+  for (const [id, d] of deltas) {
+    const r: Vec = [Math.round(d[0]), Math.round(d[1])];
+    if (railed.has(id) && r[1]) {
+      r[1] = 0;
+      held++;
+    }
+    if (r[0] || r[1]) moveGaItems(project, pageId, [id], r);
+  }
+  return held;
+}
+
+/**
+ * Align layout items (v0.8 E199): a door device by its hole's centre, which is its middle (E189); the rest by their
+ * outlines; a device on a rail along its rail only. Returns how many were held to their rail.
+ */
+export function alignGaItems(project: Project, pageId: string, ids: string[], how: AlignHow, fromBox = false): number {
+  const { boxes, usable, railed } = gaBoxes(project, pageId, ids);
   if (!boxes.length) throw new OpError("Pick something to align");
   // Two or more with a label plate clicked last (v0.8 E91): the rest move as one block, lined up with the
   // plate by the block's outline, so two lamps level with each other centre on it as a pair and keep their gap.
@@ -167,22 +193,15 @@ export function alignGaItems(project: Project, pageId: string, ids: string[], ho
     const rest = boxes.slice(0, -1);
     const block = { id: "", ...outline(rest) };
     const d = alignDeltas([block], how, last).get("")!;
-    const r: Vec = [Math.round(d[0]), Math.round(d[1])];
-    if (r[0] || r[1]) moveGaItems(project, pageId, rest.map((b) => b.id), r);
-    return;
+    return moveHeld(project, pageId, rest.map((b) => [b.id, d] as [string, Vec]), railed);
   }
-  for (const [id, d] of alignDeltas(boxes, how, target(boxes, usable, fromBox))) {
-    const r: Vec = [Math.round(d[0]), Math.round(d[1])];
-    if (r[0] || r[1]) moveGaItems(project, pageId, [id], r);
-  }
+  return moveHeld(project, pageId, alignDeltas(boxes, how, target(boxes, usable, fromBox)), railed);
 }
 
-export function distributeGaItems(project: Project, pageId: string, ids: string[], how: DistributeHow): void {
-  const { boxes } = gaBoxes(project, pageId, ids);
+/** Distribute layout items evenly between the outermost two (v0.8 E199); a device on a rail along it only. */
+export function distributeGaItems(project: Project, pageId: string, ids: string[], how: DistributeHow): number {
+  const { boxes, railed } = gaBoxes(project, pageId, ids);
   if (boxes.length < 3) throw new OpError("Pick three or more to distribute");
-  for (const [id, d] of distributeDeltas(boxes, how)) {
-    const r: Vec = [Math.round(d[0]), Math.round(d[1])];
-    if (r[0] || r[1]) moveGaItems(project, pageId, [id], r);
-  }
+  return moveHeld(project, pageId, distributeDeltas(boxes, how), railed);
 }
 

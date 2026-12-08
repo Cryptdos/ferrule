@@ -27,7 +27,7 @@
   import DevicesWindow from "./DevicesWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
   import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
@@ -279,12 +279,26 @@
   function align(how: AlignHow) {
     const ids = [...alignable];
     const box = editor.pickedByBox;
-    editor.apply((p) => (editor.mode === "ga" ? alignGaItems(p, editor.pageId, ids, how, box) : alignElements(p, editor.pageId, ids, how, box)));
+    let held = 0;
+    editor.apply((p) => {
+      if (editor.mode === "ga") held = alignGaItems(p, editor.pageId, ids, how, box);
+      else alignElements(p, editor.pageId, ids, how, box);
+    });
+    if (held) editor.flash(heldLine(held));
   }
   function distribute(how: DistributeHow) {
     const ids = [...alignable];
-    editor.apply((p) => (editor.mode === "ga" ? distributeGaItems(p, editor.pageId, ids, how) : distributeElements(p, editor.pageId, ids, how)));
+    let held = 0;
+    editor.apply((p) => {
+      if (editor.mode === "ga") held = distributeGaItems(p, editor.pageId, ids, how);
+      else distributeElements(p, editor.pageId, ids, how);
+    });
+    if (held) editor.flash(heldLine(held));
   }
+  /** Counts runs of arrow presses, each one undo (v0.8 E200). */
+  let nudgeRun = 0;
+  /** What a device on a rail couldn't do (v0.8 E199). */
+  const heldLine = (n: number) => `${n === 1 ? "A device on a rail" : `${n} devices on rails`} moved along ${n === 1 ? "its rail" : "their rails"} only`;
 
   /** + System: a new system, picked so it can be named at once. */
   function newSystem() {
@@ -522,11 +536,15 @@
       } else if ((e.key === "r" || e.key === "R") && gaIds.length) {
         editor.apply((p) => rotateGaItems(p, gaPage.id, gaIds));
       } else if (e.key.startsWith("Arrow") && gaIds.length) {
+        // Nudged 1 mm, Shift 5 mm (v0.8 E200); held, it repeats, and a run of presses is one undo. Stopped as a drag is:
+        // at the sheet's area, a device on a rail along it only.
         e.preventDefault();
-        const step = e.shiftKey ? 1 : 5;
+        const step = e.shiftKey ? 5 : 1;
         const d: [number, number] =
           e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : e.key === "ArrowUp" ? [0, -step] : [0, step];
-        editor.apply((p) => moveGaItems(p, gaPage.id, gaIds, d));
+        let held = 0;
+        editor.apply((p) => (held = nudgeGaItems(p, gaPage.id, gaIds, d)), { merge: `nudge:${nudgeRun}:${gaPage.id}:${gaIds.join(",")}` });
+        if (held) editor.flash(heldLine(held));
       } else if (e.key === "Escape") {
         if (canvas?.cancel()) return;
         // Then the window on top (13), then what's picked.
@@ -645,6 +663,10 @@
 
 <svelte:window
   onkeydown={onKey}
+  onkeyup={(e) => {
+    // A run of nudges ends when the arrow's let go (v0.8 E200): the next press is a new undo.
+    if (e.key.startsWith("Arrow")) nudgeRun++;
+  }}
   onpaste={(e) => {
     // Ctrl+V with a picture on the clipboard puts it on the sheet (Annotate).
     if (editor.mode === "simulate" || editor.mode === "ga" || editor.mode === "design" || isTyping(e.target) || inWindow(e.target) || open.project) return;

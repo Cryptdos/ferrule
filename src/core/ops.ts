@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2849,6 +2849,33 @@ export function closeUpGap(project: Project, pageId: string, gap: { rail: string
   }
   if (row.some((d) => d.x + d.w > gap.x + 0.6 && d.x < gap.x + gap.w - 0.6)) throw new OpError("Something's in the gap now: nothing moved");
   if (run.length) moveGaItems(project, pageId, run, [-gap.w, 0]);
+}
+
+/**
+ * The arrow keys on a layout (v0.8 E200): what's selected moved by `d`, stopped as a drag is, at the sheet's drawing
+ * area, and a device on a level rail along it only. Returns how many were held to their rail.
+ */
+export function nudgeGaItems(project: Project, pageId: string, ids: string[], d: Vec): number {
+  const page = gaPage(project, pageId);
+  const moving = page.gaItems.filter((i) => ids.includes(i.id) && !i.dim);
+  const railed = moving.filter((i) => {
+    const r = i.kind === "device" ? railUnder(page, i) : null;
+    return !!r && Math.abs(i.y + i.h / 2 - (r.y + r.h / 2)) < 1;
+  });
+  let [dx, dy] = d;
+  if (dy && railed.length) dy = 0;
+  // Kept on the sheet's drawing area.
+  const f = gaFrame(project, page);
+  const lo = sheetToGa(f, [0, 0]);
+  const hi = sheetToGa(f, [AREA_UNITS.w, AREA_UNITS.h]);
+  for (const i of moving) {
+    if (dx < 0) dx = Math.max(dx, Math.min(0, lo[0] - i.x));
+    if (dx > 0) dx = Math.min(dx, Math.max(0, hi[0] - i.x - i.w));
+    if (dy < 0) dy = Math.max(dy, Math.min(0, lo[1] - i.y));
+    if (dy > 0) dy = Math.min(dy, Math.max(0, hi[1] - i.y - i.h));
+  }
+  if (dx || dy) moveGaItems(project, pageId, ids, [dx, dy]);
+  return d[1] && railed.length ? railed.length : 0;
 }
 
 /**
