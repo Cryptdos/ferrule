@@ -784,6 +784,7 @@ const PIN_COUNT: Record<PointForm, number> = {
   "analogue-out": 2,
   "supply-in": 3,
   "supply-out": 2,
+  "supply-io": 2,
   through: 2,
   none: 2,
   comms: 3,

@@ -164,19 +164,22 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     }
     // A plant item draws through its first supply in or powered in: with its power from the panel (v0.8 E112),
     // its first ticked Power input, so its load counts through its Power section.
+    // An item with a power in/out (v0.8 E174), a UPS across its bus, draws through it: on what feeds the bus.
     const ticked = p.item.power === "panel" ? (p.item.points ?? []).find((q) => q.form === "supply-in" && p.item.powerPoints?.includes(q.name)) : undefined;
-    const first = ticked ?? (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
+    const io = (p.item.points ?? []).find((q) => q.form === "supply-io");
+    const first = ticked ?? io ?? (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
     return first?.name === p.pt.name ? plantVa(project, p.item) : undefined;
   };
 
   // The supplies each load feeds, and how efficiently.
-  const feeds = new Map<string, { supply: string; eff: number }[]>();
-  const feedOf = (supplyId: string): string | undefined => {
+  // A plant's output passes up to the first of its item's inputs that's live (v0.8 E174), in the item's order, or
+  // its first where none is or for the max; a power in/out to its item's power inputs alone.
+  const feedOf = (supplyId: string, live?: (load: string) => boolean): string | undefined => {
     if (els.get(supplyId)?.symbol === "transformer") return supplyId;
     const p = pointOf(supplyId);
     if (!p) return undefined;
-    const input = (p.item.points ?? []).find((q) => q.form === "supply-in" || q.form === "powered-in");
-    return input ? `plant:${p.item.id}:${input.name}` : undefined;
+    const ins = (p.item.points ?? []).filter((q) => q.form === "supply-in" || (p.pt.form !== "supply-io" && q.form === "powered-in")).map((q) => `plant:${p.item.id}:${q.name}`);
+    return (live ? ins.find(live) : undefined) ?? ins[0];
   };
   const effOf = (supplyId: string): number => {
     const el = els.get(supplyId);
@@ -192,10 +195,17 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
   };
   // A transformer is a load (its primary) and a supply (its secondary) under one id: its secondary's
   // total passes to its primary all the same (v0.8 E100).
-  for (const s of c.supplies) {
-    const f = feedOf(s.el);
-    if (f) feeds.set(f, [...(feeds.get(f) ?? []), { supply: s.el, eff: effOf(s.el) }]);
-  }
+  const feedsBy = (live?: (load: string) => boolean) => {
+    const out = new Map<string, { supply: string; eff: number }[]>();
+    for (const s of c.supplies) {
+      // A power in/out's max (v0.8 E174) is on each of its item's power inputs: any can carry its wires.
+      const p = !live && s.backup ? pointOf(s.el) : undefined;
+      const fs = p ? (p.item.points ?? []).filter((q) => q.form === "supply-in").map((q) => `plant:${p.item.id}:${q.name}`) : [feedOf(s.el, live)];
+      for (const f of fs) if (f) out.set(f, [...(out.get(f) ?? []), { supply: s.el, eff: effOf(s.el) }]);
+    }
+    return out;
+  };
+  const feeds = feedsBy();
 
   // What each supply gives, and the voltage its amps are worked at: its device's, or else the supply its
   // phase belongs to (v0.8 E103).
@@ -230,17 +240,21 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
   const solve = (mode: "worst" | "live") => {
     const uf = new UF();
     for (const l of c.links) if (mode === "worst" || l.closed(state!)) uf.union(l.a, l.b);
-    const supplies = c.supplies.filter((s) => mode === "worst" || !s.when || !!state!.energised[s.when]);
+    // A backup point (v0.8 E174) comes last: what else feeds its wires carries them for the max.
+    const supplies = c.supplies.filter((s) => mode === "worst" || !s.when || !!state!.energised[s.when]).sort((a, b) => (a.backup ? 1 : 0) - (b.backup ? 1 : 0));
+    const fd = mode === "live" ? feedsBy((id) => !!state!.energised[id]) : feeds;
     const order = supplies.map((s) => ({ s, ph: s.phases.map((p) => uf.find(p)), ret: new Set(s.ret.map((r) => uf.find(r))) }));
     const byLoad = new Map<string, string>();
     /** Which of its supply's lines each load is on, and whether it returns on its neutral (v0.8 E101). */
     const linesOf = new Map<string, { lines: number[]; neutral: boolean }>();
     const reached: string[] = [];
+    const endsOf = new Map<string, string[]>();
     for (const l of c.loads) {
       if (l.kind === "dry") continue;
       if (mode === "live" && !(l.kind === "lamp" ? state!.lamps[l.el] : state!.energised[l.el])) continue;
       // A lamp's test terminal is one of its ends (v0.8 E117): lit through LT, it draws as through +V, once.
       const ends = [l.a, ...(l.more ?? []), ...(l.test ? [l.test] : []), l.b].map((n) => uf.find(n));
+      if (!endsOf.has(l.el)) endsOf.set(l.el, ends);
       const from = order.find((o) => ends.some((e) => o.ph.includes(e)));
       if (!from) continue;
       if (!byLoad.has(l.el)) {
@@ -256,12 +270,16 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       if (busy.has(supply)) return 0;
       busy.add(supply);
       let sum = 0;
-      for (const [load, s] of byLoad) if (s === supply) sum += draw(load);
+      const S = mode === "worst" ? order.find((o) => o.s.el === supply && o.s.backup) : undefined;
+      // A backup point's max (v0.8 E174): everything on its wires, all on at once, as if nothing else fed them.
+      if (S) {
+        for (const [load, ends] of endsOf) if (load !== supply && ends.some((e) => S.ph.includes(e))) sum += draw(load);
+      } else for (const [load, s] of byLoad) if (s === supply) sum += draw(load);
       busy.delete(supply);
       totals.set(supply, sum);
       return sum;
     };
-    const draw = (load: string): number => (own(load) ?? 0) + (feeds.get(load) ?? []).reduce((a, f) => a + total(f.supply) / f.eff, 0);
+    const draw = (load: string): number => (own(load) ?? 0) + (fd.get(load) ?? []).reduce((a, f) => a + total(f.supply) / f.eff, 0);
     for (const s of supplies) total(s.el);
     // What each line of a three-phase supply carries (v0.8 E101), in amps at its voltage between lines:
     // a load from a line to neutral on its line at the phase voltage; between two lines on both at the

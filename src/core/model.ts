@@ -57,7 +57,7 @@ export const FORMAT = "ferrule";
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 47;
+export const FORMAT_VERSION = 48;
 
 export type ParamValue = string | number | boolean;
 
@@ -597,6 +597,11 @@ export type PointForm =
   | "analogue-out"
   | "supply-in"
   | "supply-out"
+  /**
+   * Power in/out (v0.8 E174): a backup source across the wires it backs up, a UPS or buffer module. A load while
+   * anything else feeds its wires; when nothing does, a source from its item's live power input.
+   */
+  | "supply-io"
   /** Power in on one terminal and the same out on another, one conductor (v0.7 E26). */
   | "through"
   | "comms"
@@ -628,6 +633,7 @@ export const POINT_FORMS: {
   { value: "analogue-in", label: "Analogue input", hint: "It takes a varying signal", group: "to", side: "AO", simulate: "It's on while a signal reaches it" },
   { value: "supply-in", label: "Power input", hint: "Power to the plant", group: "power", simulate: "It's on while it's powered" },
   { value: "supply-out", label: "Power output", hint: "Power from the plant, such as a PSU or a +10 V", group: "power", simulate: "You click it on and off, or it follows a condition" },
+  { value: "supply-io", label: "Power in/out", hint: "A backup across the wires it backs up, such as a UPS or buffer module: a load while something else feeds them, their source when nothing does", group: "power", simulate: "It changes over by itself: a load while something else feeds its wires; when nothing does, it feeds them from its live power input" },
   { value: "through", label: "Through", hint: "Power in on one terminal and out on another, one conductor: an inline meter, a filter, a surge unit", group: "power", simulate: "Current carries on through it, as through a terminal" },
   { value: "comms", label: "Comms", hint: "RS485, Modbus, BACnet and the like", group: "other", simulate: "Not simulated" },
 ];
@@ -687,6 +693,13 @@ export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does
     { role: "line", label: "Line", does: "Gives a voltage against Neutral while the point is on" },
     { role: "neutral", label: "Neutral", does: "Line's return" },
     { role: "+v", label: "+V", does: "Gives a voltage against 0V while the point is on" },
+    { role: "0v", label: "0V", does: "+V's return" },
+    { role: "earth", label: "Earth", does: "Drawn only" },
+  ],
+  "supply-io": [
+    { role: "line", label: "Line", does: "Takes power against Neutral while something else feeds it; gives it when nothing does" },
+    { role: "neutral", label: "Neutral", does: "Line's return" },
+    { role: "+v", label: "+V", does: "Takes power against 0V while something else feeds it; gives it when nothing does" },
     { role: "0v", label: "0V", does: "+V's return" },
     { role: "earth", label: "Earth", does: "Drawn only" },
   ],

@@ -63,6 +63,8 @@ interface Load {
   lines?: string[];
   /** Its three lines' terminal names, as Check words them (v0.8 E124): U, V, W. */
   lineNames?: string[];
+  /** A power in/out's load (v0.8 E174): off while its point backs its wires up, by its supply's `when`. */
+  backup?: string;
 }
 
 /** Timer functions the simulator knows (symbols.ts TIMER_FUNCTIONS). */
@@ -95,6 +97,11 @@ export interface Supply {
    * the primary's: P1 on the phase makes S1 live, P2 on the phase makes S2 live.
    */
   primary?: [string, string];
+  /**
+   * A power in/out (v0.8 E174): a backup source. It comes on, by itself, where nothing else feeds its wires and
+   * one of these, its item's power inputs (load ids), is live; `when` then reads on.
+   */
+  backup?: { inputs: string[] };
 }
 
 /** A plant output that follows up to two conditions, after a delay: "proven 5 s after SF-01 runs". */
@@ -460,6 +467,20 @@ export function compile(project: Project): Circuit {
         if (pair) links.push({ a: pn(pair[0]), b: pn(pair[1]), el: key, src: key, closed: () => true, fixed: true });
         continue;
       }
+      // A power in/out (v0.8 E174): a load while anything else feeds its wires; a source, from its item's live power
+      // input, when nothing does. Nothing is clicked or followed: it changes over by itself (settle, `pass`).
+      if (pt.form === "supply-io") {
+        const { sig, ret } = signalPins(pt);
+        const when = `${key}:backup`;
+        if (sig && ret) {
+          loads.push({ el: key, kind: "plant", a: pn(sig), b: pn(ret), backup: when });
+          const inputs = (item.points ?? []).filter((q) => q.form === "supply-in").map((q) => pointRef(item.id, q.name));
+          supplies.push({ el: key, phases: [pn(sig)], ret: [pn(ret)], when, backup: { inputs } });
+        }
+        // On while it gives: its wires backed up.
+        states.set(key, (s) => !!s.energised[when]);
+        continue;
+      }
       // An analogue point's Supply (v0.6 E11, E27): with one, its signal is there only while the plant is powered, Supply against Return.
       const supplyPin = isAnalogueForm(pt.form) ? pinWithRole(pt, "supply") : undefined;
       if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in" || pt.form === "analogue-in") {
@@ -602,12 +623,30 @@ export function initialState(c: Circuit): SimState {
 function pass(c: Circuit, s: SimState) {
   const uf = new UF();
   for (const l of c.links) if (l.closed(s)) uf.union(l.a, l.b);
+  const domsOf = (list: Supply[]) =>
+    list.map((x) => ({
+      phases: new Set(x.phases.map((p) => uf.find(p))),
+      ret: new Set(x.ret.map((r) => uf.find(r))),
+    }));
+  // Backup points (v0.8 E174), in one more pass with no timers: what's live with every one left out; then each
+  // whose wires are dead and one of whose item's power inputs is live comes on.
+  const backups = new Set<string>();
+  if (c.supplies.some((x) => x.backup)) {
+    const doms0 = domsOf(liveSupplies(c, s, uf, backups));
+    const roots0 = new Set(doms0.flatMap((d) => [...d.phases]));
+    const live0 = (a: string, b: string) => {
+      const [x, y] = [uf.find(a), uf.find(b)];
+      return x !== y && doms0.some((d) => (d.phases.has(x) && d.ret.has(y)) || (d.phases.has(y) && d.ret.has(x)) || (d.phases.has(x) && d.phases.has(y)));
+    };
+    for (const x of c.supplies) {
+      if (!x.backup || !x.when) continue;
+      if (x.phases.some((p) => roots0.has(uf.find(p)))) continue;
+      if (x.backup.inputs.some((id) => c.loads.some((l) => l.el === id && live0(l.a, l.b)))) backups.add(x.when);
+    }
+  }
   // Each live supply: its phases (kept apart) and its return.
-  const live = liveSupplies(c, s, uf);
-  const doms = live.map((x) => ({
-    phases: new Set(x.phases.map((p) => uf.find(p))),
-    ret: new Set(x.ret.map((r) => uf.find(r))),
-  }));
+  const live = liveSupplies(c, s, uf, backups);
+  const doms = domsOf(live);
   const phaseRoots = new Set(doms.flatMap((d) => [...d.phases]));
   const retRoots = new Set(doms.flatMap((d) => [...d.ret]));
   const across = (x: string, y: string) => {
@@ -625,7 +664,7 @@ function pass(c: Circuit, s: SimState) {
     return new Set(roots).size === roots.length && doms.some((d) => roots.every((r) => d.phases.has(r)));
   };
   const on = (l: Load) =>
-    l.kind === "dry" ? uf.find(l.a) === uf.find(l.b) : l.lines ? threeLive(l.lines) : across(l.a, l.b) || (!!l.test && across(l.test, l.b));
+    l.backup && backups.has(l.backup) ? false : l.kind === "dry" ? uf.find(l.a) === uf.find(l.b) : l.lines ? threeLive(l.lines) : across(l.a, l.b) || (!!l.test && across(l.test, l.b));
   // A short: a phase joined straight to its return, two phases of one supply
   // joined, or two different supplies feeding one conductor.
   const fedBy = new Map<string, number>();
@@ -639,11 +678,12 @@ function pass(c: Circuit, s: SimState) {
         const r = uf.find(p);
         const other = fedBy.get(r);
         fedBy.set(r, i);
-        // Two sources on the same distribution (a battery and the UPS output it backs) feed it together.
-        return other !== undefined && other !== i && !(x.dist && live[other]!.dist === x.dist);
+        // Two sources on the same distribution (a battery and the UPS output it backs) feed it together, as do two
+        // backup points on one bus (v0.8 E174).
+        return other !== undefined && other !== i && !(x.dist && live[other]!.dist === x.dist) && !(x.backup && live[other]!.backup);
       }),
     );
-  return { uf, phaseRoots, retRoots, short, on, live };
+  return { uf, phaseRoots, retRoots, short, on, live, backups };
 }
 
 /**
@@ -651,9 +691,10 @@ function pass(c: Circuit, s: SimState) {
  * whose primary is energised, with its secondary turned the way its primary
  * is fed. (A transformer fed from another transformer is worked out after it.)
  */
-function liveSupplies(c: Circuit, s: SimState, uf: UF): Supply[] {
+function liveSupplies(c: Circuit, s: SimState, uf: UF, backups?: Set<string>): Supply[] {
   const out: Supply[] = c.supplies.filter((x) => !x.when);
-  const pending = c.supplies.filter((x) => x.when && s.energised[x.when]);
+  // A backup point (v0.8 E174) is live as `pass` decides it, or as settled.
+  const pending = c.supplies.filter((x) => x.when && (x.backup && backups ? backups.has(x.when) : s.energised[x.when]));
   for (let round = 0; pending.length && round < 8; round++) {
     for (let i = 0; i < pending.length; i++) {
       const x = pending[i]!;
@@ -866,6 +907,15 @@ export function settle(c: Circuit, s: SimState): SimState {
         changed = true;
       }
     }
+    // Backup points' state (v0.8 E174), as this pass found it.
+    for (const x of c.supplies) {
+      if (!x.backup || !x.when) continue;
+      const v = r.backups.has(x.when);
+      if (!!next.energised[x.when] !== v) {
+        next.energised[x.when] = v;
+        changed = true;
+      }
+    }
     // Outputs' own state, so sources (a powered output, a supply out) switch with them.
     for (const [id, fn] of c.outputs) {
       const v = fn(next);
@@ -889,6 +939,7 @@ export function settle(c: Circuit, s: SimState): SimState {
     if (!changed) {
       for (const l of c.loads) if (l.kind !== "lamp") next.energised[l.el] = !!next.energised[l.el];
       for (const f of c.followers) next.energised[`${f.id}:f`] = !!next.energised[`${f.id}:f`];
+      for (const x of c.supplies) if (x.backup && x.when) next.energised[x.when] = !!next.energised[x.when];
       next.lamps = Object.fromEntries(c.loads.filter((l) => l.kind === "lamp").map((l) => [l.el, r.on(l)]));
       next.short = r.short;
       const live = new Set<string>();

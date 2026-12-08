@@ -39,7 +39,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1"]);
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power"]);
     for (const pg of p.pages.filter((x) => !x.ga)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(13);
+    expect(back.pages.length).toBe(14);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -199,7 +199,8 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     // Lit at rest: lamps 1 to 3, ON 1, ON 2 and FUSED; RUN on.
     expect(t.liveVa).toBeCloseTo(38, 6);
     expect(supplyFigureLines(t, "A")).toEqual(["Live 1.58 A · max 1.96 A of 4.17 A"]);
-    expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230, 6);
+    // And sheet 14's power supply (E174): the lamp's 6 VA and the UPS's 4 VA at 90%.
+    expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230 + 10 / 0.9, 6);
   });
 });
 
@@ -214,8 +215,8 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
     expect(deviceOver(f)).toEqual({ live: true, max: true });
     expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
   });
-  test("the incomer carries the transformer and the service socket; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
-    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("Live 1.17 A · max 1.20 A of 20 A");
+  test("the incomer carries the transformer, the service socket and sheet 14's power supply; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
+    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("Live 1.21 A · max 1.25 A of 20 A");
     const xf = by(parts.fusedTerminal!);
     expect(xf.fusedTerminal).toBe(true);
     expect(xf.ratedA).toBe(2);

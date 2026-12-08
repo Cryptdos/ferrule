@@ -602,7 +602,7 @@ export function controllerMapEntries(project: Project, ctrlId: string): import("
 /** A plant's sections: its Power (the points ticked under *From the panel*) and its Controls (the rest). */
 export type PlantSection = "power" | "controls";
 /** The forms a Power section is ticked from: *Power input*, *Power output*, *Through*. */
-export const POWER_FORMS: readonly PointForm[] = ["supply-in", "supply-out", "through"];
+export const POWER_FORMS: readonly PointForm[] = ["supply-in", "supply-out", "supply-io", "through"];
 
 /** The points a plant's Power section can be ticked from. */
 export const powerPointsOf = (item: PlantItem): IoPoint[] => (item.points ?? []).filter((p) => POWER_FORMS.includes(p.form));

@@ -37,7 +37,7 @@ export interface PanelRow {
   tag: string;
   label: string;
   /** What kind of row: how its control or its state reads. */
-  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "motor" | "input" | "unset" | "expect";
+  kind: "toggle" | "press" | "select" | "flag" | "coil" | "timer" | "lamp" | "motor" | "input" | "backup" | "unset" | "expect";
   /** A line under it: *Coil: click to flag*, *Plant output*, what a point not set up is missing. */
   sub?: string;
 }
@@ -119,6 +119,8 @@ export function panelRows(project: Project, c: Circuit): PanelRow[] {
         out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "unset", sub: missing });
         continue;
       }
+      // A power in/out (v0.8 E174): *Taking*, *Giving* or *Off*, as it changes over by itself.
+      if (pt.form === "supply-io" && c.points.has(ref)) out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "backup", sub: formLabel(pt.form) });
       if (!isInputForm(pt.form) || !c.points.has(ref)) continue;
       out.push({ key: `watch:${ref}`, tab: "watch", ref, ...pointRow(ref), kind: "input", sub: formLabel(pt.form) });
     }
