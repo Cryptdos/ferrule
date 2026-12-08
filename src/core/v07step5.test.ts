@@ -59,7 +59,8 @@ describe("v0.7 step 5: E34, a Panel data table", () => {
   test("a table in Annotate under Tables: every row there, those marked ticked to start", () => {
     const def = requireSymbol("paneldata");
     expect([def.name, def.group, def.bench]).toEqual(["Panel data", "Tables", "annotate"]);
-    expect(PANEL_DATA_ROWS).toHaveLength(24);
+    // 24, and 16 build rows (v0.8 E150), none ticked.
+    expect(PANEL_DATA_ROWS).toHaveLength(40);
     expect(PANEL_DATA_ROWS.filter((r) => r.on).map((r) => r.name)).toEqual([
       "Manufacturer",
       "Type or identification number",

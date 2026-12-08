@@ -23,6 +23,7 @@ import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign } from "../core/design";
 import { deviceSize, gaCandidates } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
+import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
 import { EARTH_DIST, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import type { Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
@@ -1002,6 +1003,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { w: 80, points: 2, x: 160 });
   const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2 };
+  // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
+  // ticked and one row of its own.
+  parts.panelData = addElement(p, doorPlate!.id, "paneldata", [76, 6]);
+  const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
+  const rows = panelData(parts.panelData).map((r, i) => ({ ...r, on: i >= build, value: i >= build ? r.example || "Yes" : "" }));
+  parts.buildNotes = addElement(p, doorPlate!.id, "paneldata", [76, 39], {
+    params: { heading: "BUILD NOTES", data: panelDataJson([...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r))) },
+  });
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
   return {
