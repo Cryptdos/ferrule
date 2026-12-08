@@ -49,7 +49,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
@@ -1197,11 +1197,14 @@ export function plantPinsParam(item: PlantItem, project?: Project, shown?: Reado
 }
 
 /** What a module view draws besides its pins: its type and heading. JSON. */
-export function moduleParam(item: PlantItem): string {
+export function moduleParam(item: PlantItem, project?: Project): string {
   if (!item.module) return "";
+  // Its controller's one choice of where its views say their name (v0.8 E144).
+  const side = project ? controllerOfModule(project, item)?.nameAt === "side" : false;
   return JSON.stringify({
     type: moduleTypeName(item.module),
     heading: moduleType(item.module.type).heading.toUpperCase(),
+    ...(side ? { nameAt: "side" } : {}),
     ...(item.module.commons?.length ? { commons: item.module.commons } : {}),
   });
 }
@@ -1880,7 +1883,7 @@ export function setGroupSide(project: Project, pageId: string, id: string, group
   else delete el.params.sides;
 }
 
-export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "pmark", "pmarkt", "phide", "first", "count"];
+export const PLANT_VIEW_KEYS = ["plant", "show", "terms", "pdesc", "pinfo", "ppins", "pgroups", "pbo", "pmod", "ptitle", "pmark", "pmarkt", "phide", "first", "count"];
 
 export function syncPlantViews(project: Project): void {
   // A module's runs kept inside it and apart, before its views' terminals are worked out from them (v0.8 E94).
@@ -1917,9 +1920,12 @@ export function syncPlantViews(project: Project): void {
       else delete el.params.pmarkt;
       // A controller's module is drawn at the top of the sheet, terminals underneath (controller.md §5).
       if (item?.module) {
-        el.params.pmod = moduleParam(item);
+        el.params.pmod = moduleParam(item, project);
         el.zone = "internal";
       } else delete el.params.pmod;
+      // Its title as its name band wraps it (v0.8 E144), kept so its layout knows the band's depth.
+      if (item?.module) el.params.ptitle = moduleTitle(project, el);
+      else delete el.params.ptitle;
       const keep = new Set(show);
       page.segments = page.segments.filter(
         (s) => !((s.from[0] === el.id && !keep.has(s.from[1])) || (s.to[0] === el.id && !keep.has(s.to[1]))),

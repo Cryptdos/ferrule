@@ -1,7 +1,7 @@
 /** v0.8 round one, step 2: marks and plant views (design-v0.8.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addPlant, placePlantView, setGroupSide, setPlantViewTerminals, setViewSide, updateElement } from "./ops";
+import { addPlant, placePlantView, setGroupSide, setPlantViewTerminals, setViewSide, syncPlantViews, updateElement } from "./ops";
 import { localGeometry, markOutline, markPrims, viewLayout, viewSides } from "./symbols";
 import { elementTexts } from "./tags";
 import { shownElsewhere } from "./modules";
@@ -55,12 +55,14 @@ describe("v0.8 E8, E9, E13: every mark has an outline, and the outline is what's
   });
 });
 
-describe("v0.8 E15: a terminal id that fits across is written across", () => {
+describe("v0.8 E15: a terminal id that fits across is written across (with Hide terminal numbers, since v0.8 E144)", () => {
   test("⊥ and –V across, Y40 up, on one view; the boxes as tall as Y40 needs", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const bat = addPlant(p, "BAT-01", "", ["1", "2", "3"], { pins: { "1": { id: "Y40" }, "2": { id: "⊥" }, "3": { id: "–V" } } });
+    bat.hideNumbers = true;
     const v = placePlantView(p, pg, bat.id, [30, 30]);
+    syncPlantViews(p);
     const lay = viewLayout(v);
     expect(lay.idsAcross).toBe(false);
     expect(lay.idH).toBeGreaterThan(2);
@@ -69,7 +71,7 @@ describe("v0.8 E15: a terminal id that fits across is written across", () => {
     expect([vert("Y40"), vert("⊥"), vert("–V")]).toEqual([true, false, false]);
   });
 
-  test("a module view with one-, two- and three-character ids together", () => {
+  test("with its numbers shown (v0.8 E144), every name is written across, small, beside its number's box", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const ctl = addController(p);
@@ -81,8 +83,8 @@ describe("v0.8 E15: a terminal id that fits across is written across", () => {
     m.pins[c!] = { ...(m.pins[c!] ?? {}), id: "RET" };
     const v = placePlantView(p, pg, m.id, [30, 30]);
     const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
-    const vert = (s: string) => ts.filter((x) => x.text === s).every((x) => !!x.vertical);
-    expect([vert("C"), vert("DI"), vert("RET")]).toEqual([false, false, true]);
+    const across = (s: string) => ts.filter((x) => x.text === s).every((x) => !x.vertical && x.size < 1);
+    expect([across("C"), across("DI"), across("RET")]).toEqual([true, true, true]);
   });
 });
 

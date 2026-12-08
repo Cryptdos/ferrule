@@ -586,12 +586,12 @@ describe("step 7b: terminal groups on any side (T15)", () => {
     expect(localGeometry(v, elementTexts(v, p))).toEqual(before);
   });
 
-  test("a module's default is the bottom; on top, its terminals face up", () => {
+  test("a module's terminals are on its bottom edge only (v0.8 E144): set to the top, they still face down", () => {
     const { project: p, modules } = fresh();
     const v = viewsOf(p, modules.ao.id)[0]!;
     setViewSide(p, v.page.id, v.el.id, "top");
     const g = localGeometry(v.el, elementTexts(v.el, p));
-    expect(new Set(g.terminals.map((t) => t.dir))).toEqual(new Set(["up"]));
+    expect(new Set(g.terminals.map((t) => t.dir))).toEqual(new Set(["down"]));
     setViewSide(p, v.page.id, v.el.id, "bottom");
     expect(v.el.params.side).toBeUndefined();
   });

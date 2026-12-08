@@ -466,7 +466,7 @@ function parseControllers(v: unknown, plant: PlantItem[]): Controller[] | undefi
     }
     // A module its controller doesn't list goes on the end of its rail.
     for (const it of plant) if (it.module?.controller === id && !slots.some((x) => x.module === it.id)) slots.push({ module: it.id });
-    out.push({ id, description: strOr(c.description), prefix: strOr(c.prefix) || "A", slots });
+    out.push({ id, description: strOr(c.description), prefix: strOr(c.prefix) || "A", slots, ...(c.nameAt === "side" ? { nameAt: "side" as const } : {}) });
   }
   // A module whose controller has gone is plain plant.
   for (const it of plant) if (it.module && !out.some((c) => c.id === it.module!.controller)) delete it.module;

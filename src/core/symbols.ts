@@ -2936,6 +2936,9 @@ export function lineOffsets(lines: TextSeg[][]): number[] {
   return lines.map((l, i) => (i ? (y += Math.max(...l.map((x) => x.size)) * 1.35) : 0));
 }
 
+/** A text out of the label block: a module's title inside its outline isn't dragged (v0.8 E144). */
+const unblock = (p: Prim): Prim => (p.t === "text" ? ({ ...p, block: false } as Prim) : p);
+
 /** A line of runs as text prims, from x (or centred on it), all in the label block. */
 export function segPrims(line: TextSeg[], x: number, y: number, anchor: "start" | "middle"): Prim[] {
   if (line.length === 1) return [{ ...text(x, y, line[0]!.text, line[0]!.size, anchor, line[0]!.role), block: true } as Prim];
@@ -3233,6 +3236,8 @@ export interface GeometryText {
   views?: string[];
   /** A plant view showing one of its sections (v0.8 E120): the other, and where it's drawn (sheet-column), if it is. */
   section?: { other: "power" | "controls"; at?: string };
+  /** A module view's channels with nothing allocated or wired (v0.8 E144): *SPARE* under each. */
+  spare?: string[];
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */
@@ -3669,6 +3674,8 @@ export const OPPOSITE_SIDE: Record<ViewSide, ViewSide> = { top: "bottom", bottom
 /** A view's side for its terminals (`params.side`; default plant top, module bottom) and any group's own (`params.sides`, JSON). */
 export function viewSides(el: Element): { view: ViewSide; groups: Record<string, ViewSide> } {
   const module = !!str(el, "pmod", "");
+  // A module view's terminals are on its bottom edge only (v0.8 E144), so its name band always has its room.
+  if (module) return { view: "bottom", groups: {} };
   const v = str(el, "side", "");
   const view = SIDES.includes(v as ViewSide) ? (v as ViewSide) : module ? "bottom" : "top";
   let groups: Record<string, ViewSide> = {};
@@ -3784,21 +3791,24 @@ export function viewLayout(el: Element) {
   const across = (s: ViewSide) => s === "top" || s === "bottom";
   const used = SIDES.filter((s) => sideRuns(s).length);
   const several = used.length > 1;
-  // A terminal's boxes (v0.7 E4): the id is what's read, so it's the large one. With an id, its
-  // number is in a square box at the edge, written across at 1.8 mm, and the id in a box behind
-  // it at 2.5 mm; with *Hide terminal numbers*, the id's box alone. With no id, the number stands
-  // in for it: one box, at 2.5 mm. Where every id on the view is one or two characters, ids are
-  // written across in square boxes; with any longer, the boxes are as tall as the longest needs, and
-  // each id is written across if it's one or two characters, up its box if longer (v0.8 E15). Every terminal's boxes together are the same height, so the rows stay even.
+  // A terminal (v0.8 E144, plant and modules alike): every one the same width, its number in a square box on the
+  // edge where the wire lands, its name small beside it inside the box (over it on the bottom edge, under it on the
+  // top, wrapping to two lines where it's long; beside it, across, on the left and right). With *Hide terminal
+  // numbers* (v0.7 E4) the name takes the number's box: across where every name is one or two characters, else as
+  // tall as the longest needs, each written across if it's one or two characters and up its box if longer (v0.8 E15).
+  const hide = bool(el, "phide", false);
   const ids = shown.map(pinId).filter(Boolean);
   const anyId = ids.length > 0;
   const idsAcross = ids.every((i) => [...i].length <= 2);
-  const numH = anyId && !bool(el, "phide", false) ? B : 0;
   const longest = Math.max(0, ...ids.map((i) => textWidth(i, TAG)));
-  const idH = anyId && !idsAcross ? Math.max(B, Math.ceil((longest + 0.4) * 2) / 2) : B;
+  const termLines = (t: string): string[] => (!hide && pinId(t) ? wrapText(pinId(t), DETAIL, P - 0.4).slice(0, 2) : []);
+  const nameLines = Math.max(0, ...shown.map((t) => termLines(t).length));
+  const numH = hide && anyId ? 0 : B;
+  const idH = hide && anyId ? (idsAcross ? B : Math.max(B, Math.ceil((longest + 0.4) * 2) / 2)) : nameLines ? Math.ceil((nameLines * DETAIL * LINE + 0.5) * 2) / 2 : 0;
   const rowH = numH + idH;
-  // Down the left and right the boxes stand side by side across the edge, ids written across.
-  const idW = anyId ? Math.max(B, Math.ceil((longest + 0.8) * 2) / 2) : B;
+  // Down the left and right the name stands beside its box, across.
+  const nameAcrossW = Math.max(0, ...shown.map((t) => (!hide && pinId(t) ? textWidth(pinId(t), DETAIL) : 0)));
+  const idW = hide && anyId ? Math.max(B, Math.ceil((longest + 0.8) * 2) / 2) : nameAcrossW ? Math.ceil((nameAcrossW + 0.8) * 2) / 2 : 0;
   const rowW = numH + idW;
 
   // --- The top and bottom: each laid out as the usual view lays out its row, its first terminal at 0.
@@ -3857,11 +3867,27 @@ export function viewLayout(el: Element) {
   // the group names and brackets.
   const hasMark = !!str(el, "pmark", "") && !module;
   const depth = (s: ViewSide) => (!sideRuns(s).length ? 0 : (across(s) ? rowH + nameBandAcross(s) : rowW + nameW(s)) + (hasMark && s === view ? MARK_GAP : 0));
-  const heading = module ? MODULE.heading : 0;
+  // A module's name inside its heavy outline (v0.8 E144), the controller's one choice for every view: *Name on top*, a
+  // band across the top, its title on the left and the channels' name on the right; *Name at the side*, a block inside
+  // on the left, the title over the channels' name. The title is the one kept on the view (`ptitle`, its tag, places,
+  // type, maker and model and controller), wrapped at its separators.
+  let pm: { heading?: string; nameAt?: string } = {};
+  try {
+    pm = module ? (JSON.parse(str(el, "pmod", "{}")) as typeof pm) : {};
+  } catch {
+    /* none */
+  }
+  const headText = pm.heading ?? "";
+  const titleText = str(el, "ptitle", "") || "{xref}";
+  const atSide = module && pm.nameAt === "side";
+  const blockW = atSide ? Math.ceil((Math.max(8, textWidth(headText, TAG), Math.min(14, Math.max(0, ...titleText.split(" · ").map((x) => textWidth(x, TAG))))) + 1.4) * 2) / 2 : 0;
+  const blockLines = atSide ? wrapTitle(titleText, TAG, blockW - 1.2) : [];
+  const blockH = atSide ? 0.6 + blockLines.length * TAG * LINE + (headText ? TAG * LINE + 0.3 : 0) + 0.4 : 0;
+  const heading = 0;
   const markRoom = 0;
 
   // --- Across: the left band, the inner width (the top and bottom rows), the right band.
-  const dL = depth("left");
+  const dL = depth("left") + blockW;
   const dR = depth("right");
   // The widest row sets the inner width; with more than one side it's even about the terminals (E7).
   let ref: ViewSide | null = null;
@@ -3892,8 +3918,10 @@ export function viewLayout(el: Element) {
   }
   let L = innerL - dL;
   let R = innerR + markRoom + dR;
-  if (R - L < 6) {
-    const more = (6 - (R - L)) / 2;
+  // A module with its name on top is at least as wide as its channels' name and a little of its title (v0.8 E144).
+  const least = module && !atSide && headText ? 1.2 + textWidth(headText, TAG) + 1.5 + 10 : 6;
+  if (R - L < least) {
+    const more = (least - (R - L)) / 2;
     L -= more;
     R += more;
   }
@@ -3955,11 +3983,14 @@ export function viewLayout(el: Element) {
   L -= (whole - (R - L)) / 2;
   R = L + whole;
 
-  // --- Down: the top band, the inner height (a module's heading; the left and right), the bottom band.
-  const dT = depth("top");
+  // --- Down: the top band (a module's name band), the inner height (the left and right), the bottom band.
+  const bandW = R - L - 1.2 - (headText ? textWidth(headText, TAG) + 1.5 : 0);
+  const bandLines = module && !atSide ? wrapTitle(titleText, TAG, Math.max(6, bandW)) : [];
+  const bandH = bandLines.length ? Math.ceil((0.5 + bandLines.length * TAG * LINE + 0.2) * 2) / 2 : 0;
+  const dT = depth("top") + bandH;
   const dB = depth("bottom");
   const lr = sideRuns("left").length || sideRuns("right").length;
-  const innerH = (lr ? Math.max(lengthDown("left"), lengthDown("right"), 4) : 0) + heading;
+  const innerH = (lr ? Math.max(lengthDown("left"), lengthDown("right"), 4) : 0) + heading + Math.max(0, Math.ceil(blockH * 2) / 2 - dB);
   const H = dT + innerH + dB;
   // Left and right runs, centred down the height left between the top and bottom bands (E7), on the grid.
   for (const s of ["left", "right"] as const) {
@@ -4050,6 +4081,8 @@ export function viewLayout(el: Element) {
     rowW,
     idsAcross,
     bands: { top: dT, bottom: dB, left: dL, right: dR },
+    nameBand: module ? { side: atSide, lines: atSide ? blockLines : bandLines, heading: headText, w: atSide ? blockW : 0, h: atSide ? blockH : bandH } : null,
+    nameLines,
     bracketOn,
     nameSize,
     heading,
@@ -4059,6 +4092,16 @@ export function viewLayout(el: Element) {
     cutLeft,
     cutRight,
   };
+}
+
+/**
+ * A plant view's *Text* is *Down* (v0.8 E144): set on the view, and drawn so only where nothing is on its bottom edge
+ * (no terminals there and its text below the box).
+ */
+export function textDown(el: Element, lay?: { terms: { side: ViewSide }[]; view: ViewSide }): boolean {
+  if (str(el, "ptext", "") !== "down" || str(el, "pmod", "")) return false;
+  const l = lay ?? viewLayout(el);
+  return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom");
 }
 
 /** The one drawing of a plant or module view (v0.7 E19), from `viewLayout`: everything is drawn on every side it applies to. */
@@ -4125,10 +4168,12 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   if (broken.has("top")) edges.top -= NOTCH;
   if (broken.has("bottom")) edges.bottom += NOTCH;
   const { left: eL, right: eR, top: eT, bottom: eB } = edges;
-  prims.push(broken.has("top") ? line(...breakLine("top")) : line([eL, eT], [eR, eT]));
-  prims.push(broken.has("bottom") ? line(...breakLine("bottom")) : line([eL, eB], [eR, eB]));
-  prims.push(broken.has("left") ? line(...breakLine("left")) : line([eL, eT], [eL, eB]));
-  prims.push(broken.has("right") ? line(...breakLine("right")) : line([eR, eT], [eR, eB]));
+  // A heavy outline (v0.8 E144), plant and modules alike, its breaks too.
+  const HEAVY = lineUnits("thick");
+  prims.push(heavy(HEAVY, ...(broken.has("top") ? breakLine("top") : [[eL, eT], [eR, eT]] as Vec[])));
+  prims.push(heavy(HEAVY, ...(broken.has("bottom") ? breakLine("bottom") : [[eL, eB], [eR, eB]] as Vec[])));
+  prims.push(heavy(HEAVY, ...(broken.has("left") ? breakLine("left") : [[eL, eT], [eL, eB]] as Vec[])));
+  prims.push(heavy(HEAVY, ...(broken.has("right") ? breakLine("right") : [[eR, eT], [eR, eB]] as Vec[])));
   let pboBelow = 0;
   // The words beside a break, *power by others*'s or a section's (E120), placed the one way.
   const words = pbo ? ["POWER BY", "OTHERS"] : away;
@@ -4150,42 +4195,50 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     // (ratingAt; *Label back to its place* puts it back).
     else prims.push(mark({ ...text(left - 0.9, top - 1.6, w1, DETAIL, "end", "note"), rating: true } as Prim), mark({ ...text(left - 0.9, top - 0.2, w2, DETAIL, "end", "note"), rating: true } as Prim));
   }
-  // Each terminal (v0.7 E4): with an id, its number in a square box at the edge, written across
-  // at 1.8 mm, and its id in a box behind it at 2.5 mm, across where every id is short, else up
-  // it; with numbers hidden, the id's box alone at the edge. With no id, one box the depth of the
-  // row, its number at 2.5 mm as an id is written. A port's symbol takes the number box's place
-  // (v0.6 E48), and stands alone where there's none.
+  // Each terminal (v0.8 E144): its number in a square box on the edge, where the wire lands, at 2.5 mm where it fits
+  // and 1.8 mm where it's longer; its name small beside it, inside the box: over it on the bottom edge, under it on the
+  // top, up to two lines, and across beside it on the left and right. A port's symbol takes the number box's place
+  // (v0.6 E48). With *Hide terminal numbers* (v0.7 E4) the name is in the box at 2.5 mm, across, or up it where it's
+  // longer than two characters and any is (v0.8 E15).
   const { numH, idH, rowH, idW, rowW, idsAcross } = lay;
+  const hide = bool(el, "phide", false);
   // Text in a box: across, centred; or up it.
   const across = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => text(cx, cy + (size * CAP_HEIGHT) / 2, s, size, "middle", role);
   const up = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => ({ t: "text", at: [cx + size * CAP_HEIGHT * 0.5, cy], text: s, size, anchor: "middle", role, vertical: true });
-  // If it fits across, it goes across (v0.8 E15): the choice is each id's, one or two characters across its
-  // box and three or more up it; the boxes stay as tall as the longest needs.
-  const named = (cx: number, cy: number, s: string, role: TextRole, horizontal: boolean) => (horizontal || idsAcross || [...s].length <= 2 ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
+  const named = (cx: number, cy: number, s: string, role: TextRole) => (idsAcross || [...s].length <= 2 ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
+  const numSize = (s: string) => (textWidth(s, TAG) <= B - 0.3 ? TAG : DETAIL);
+  const nameLh = DETAIL * LINE;
   for (const tm of lay.terms) {
     const a = tm.x;
     const id = tm.pinId;
+    const lines = !hide && id ? wrapText(id, DETAIL, PLANT.pitch - 0.4).slice(0, 2) : [];
     if (tm.side === "top" || tm.side === "bottom") {
       const onTop = tm.side === "top";
-      // From the edge inwards: the number box, then the id box.
       const yAt = (from: number, depth: number) => (onTop ? top + from : bottom - from - depth);
-      if (tm.port) {
-        prims.push(...portPrims(tm.port, tm.at, tm.dir));
-        if (id && numH) prims.push(rect(a - half, yAt(numH, idH), B, idH), (named(a, yAt(numH, idH) + idH / 2, id, "note", false)));
-      } else if (id) {
-        if (numH) prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, DETAIL, "term"));
-        prims.push(rect(a - half, yAt(numH, idH), B, idH), (named(a, yAt(numH, idH) + idH / 2, id, "note", false)));
-      } else prims.push(rect(a - half, yAt(0, rowH), B, rowH), named(a, yAt(0, rowH) + rowH / 2, tm.name, "term", false));
+      if (hide && id) {
+        prims.push(rect(a - half, yAt(0, idH), B, idH), named(a, yAt(0, idH) + idH / 2, id, "term"));
+        continue;
+      }
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      else prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, numSize(tm.name), "term"));
+      // The name beside the box, inside: its last line nearest the box on the bottom edge, its first on the top.
+      lines.forEach((l, i) => {
+        const y = onTop ? top + numH + 0.25 + DETAIL * CAP_HEIGHT + i * nameLh : bottom - numH - 0.3 - (lines.length - 1 - i) * nameLh;
+        prims.push(text(a, y, l, DETAIL, "middle", "note"));
+      });
     } else {
       const onLeft = tm.side === "left";
       const xAt = (from: number, depth: number) => (onLeft ? left + from : right - from - depth);
-      if (tm.port) {
-        prims.push(...portPrims(tm.port, tm.at, tm.dir));
-        if (id && numH) prims.push(rect(xAt(numH, idW), a - half, idW, B), (across(xAt(numH, idW) + idW / 2, a, id, TAG, "note")));
-      } else if (id) {
-        if (numH) prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, DETAIL, "term"));
-        prims.push(rect(xAt(numH, idW), a - half, idW, B), (across(xAt(numH, idW) + idW / 2, a, id, TAG, "note")));
-      } else prims.push(rect(xAt(0, rowW), a - half, rowW, B), across(xAt(0, rowW) + rowW / 2, a, tm.name, TAG, "term"));
+      if (hide && id) {
+        prims.push(rect(xAt(0, idW), a - half, idW, B), across(xAt(0, idW) + idW / 2, a, id, TAG, "term"));
+        continue;
+      }
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      else prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, numSize(tm.name), "term"));
+      if (!hide && id) {
+        const y = a + (DETAIL * CAP_HEIGHT) / 2;
+        prims.push(onLeft ? text(left + numH + 0.4, y, id, DETAIL, "start", "note") : text(right - numH - 0.4, y, id, DETAIL, "end", "note"));
+      }
     }
   }
   // Each named group: its bracket beside its boxes, its name beyond it (v0.6 E1), the same on every side.
@@ -4236,8 +4289,29 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     } catch {
       /* drawn without a heading */
     }
-    // Its heading (ANALOGUE OUTPUTS) stays 2.5 mm: it spreads nothing (v0.7 E12).
-    if (inf.heading) prims.push(text((left + right) / 2, top + lay.bands.top + MODULE.heading - 0.6, inf.heading, TAG, "middle", "note"));
+    void inf;
+    // Its name inside the outline (v0.8 E144): the title (its tag, places, type, maker and model, controller) and the
+    // channels' name (ANALOGUE OUTPUTS, 2.5 mm), in a band across the top or a block on the left.
+    const nb = lay.nameBand;
+    if (nb) {
+      const fit = (w: number) => (t?.xref ? wrapTitle(t.xref, TAG, w) : nb.lines);
+      if (nb.side) {
+        const lines = fit(nb.w - 1.2);
+        const x = left + 0.6;
+        lines.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), x, top + 0.6 + TAG * CAP_HEIGHT + i * TAG * LINE, "start").map(unblock)));
+        if (nb.heading) prims.push(text(x, top + 0.6 + TAG * CAP_HEIGHT + lines.length * TAG * LINE + 0.3, nb.heading, TAG, "start", "note"));
+      } else {
+        const headW = nb.heading ? textWidth(nb.heading, TAG) + 1.5 : 0;
+        const lines = fit(Math.max(6, right - left - 1.2 - headW));
+        lines.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), left + 0.6, top + 0.5 + TAG * CAP_HEIGHT + i * TAG * LINE, "start").map(unblock)));
+        if (nb.heading) prims.push(text(right - 0.6, top + 0.5 + TAG * CAP_HEIGHT, nb.heading, TAG, "end", "note"));
+      }
+    }
+    // *SPARE* under a channel with nothing allocated or wired (v0.8 E144), as a job is written along its wire.
+    for (const gname of t?.spare ?? []) {
+      const g = lay.groups.find((x) => x.name === gname.toUpperCase() && x.side === "bottom");
+      if (g) prims.push({ t: "text", at: [g.x0 - 0.55 + DETAIL * CAP_HEIGHT * 0.5, bottom + MODULE.labelGap], text: "SPARE", size: DETAIL, anchor: "end", role: "note", vertical: true });
+    }
     const g = MODULE.labelGap;
     for (const l of lay.labels) {
       const [x, y] = l.at;
@@ -4256,21 +4330,29 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   const clear = (lay.mark && lay.mark.edge === (above ? "top" : "bottom") ? markOut : 0) + (above ? 0 : pboBelow);
   const ys = (offs: number[], i: number) => (above ? top - 0.7 - clear - (offs[offs.length - 1]! - offs[i]!) : bottom + 1.8 + clear + offs[i]!);
   if (module) {
-    const title = t?.xref ? wrapTitle(t.xref, TAG, right - left) : ["{xref}"];
-    if (above && title.length < 2 && !t?.views?.length) prims.push(text(left, top - 0.7, "{xref}", TAG, "start", "tag"));
-    else if (above) title.forEach((l, i) => prims.push(...segPrims(titleSegs(l, t?.views), left, top - 0.7 - (title.length - 1 - i) * TAG * LINE, "start")));
-    else {
-      const lines = title.map((l) => titleSegs(l, t?.views));
-      const offs = lineOffsets(lines);
-      lines.forEach((l, i) => prims.push(...segPrims(l, left, ys(offs, i), "start")));
-    }
+    // A module's name is inside its outline (v0.8 E144): nothing outside.
   } else {
     const wrapW = viewTextWidth(el, right - left);
     const lines = [...viewTagLines(t, wrapW)];
     for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) for (const w of wrapText(l, DETAIL, wrapW)) lines.push([{ text: w, size: DETAIL, role: "note" }]);
     if (el.label) lines.push([{ text: "{label}", size: TAG, role: "label" }]);
-    const offs = lineOffsets(lines);
-    lines.forEach((l, i) => prims.push(...segPrims(l, (left + right) / 2, ys(offs, i), "middle")));
+    if (textDown(el, lay)) {
+      // *Down* (v0.8 E144): each line up the page, side by side below the box, its end against it, so small plant sits
+      // side by side at terminal spacing. Its tag, description and information unwrapped.
+      const down: TextSeg[] = [{ text: "{tag}", size: TAG, role: "tag" }];
+      for (const l of [str(el, "pdesc", ""), ...str(el, "pinfo", "").split("\n")].filter(Boolean)) down.push({ text: l, size: DETAIL, role: "note" });
+      if (el.label) down.push({ text: "{label}", size: TAG, role: "label" });
+      const gap = (q: TextSeg) => q.size * 1.35;
+      const total = down.reduce((a, q) => a + gap(q), 0) - gap(down[down.length - 1]!) ;
+      let x = (left + right) / 2 - total / 2;
+      for (const q of down) {
+        prims.push({ ...text(x + (q.size * CAP_HEIGHT) / 2, bottom + 0.8 + clear, q.text, q.size, "end", q.role), vertical: true, block: true } as Prim);
+        x += gap(q);
+      }
+    } else {
+      const offs = lineOffsets(lines);
+      lines.forEach((l, i) => prims.push(...segPrims(l, (left + right) / 2, ys(offs, i), "middle")));
+    }
   }
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
   return { prims, terminals, body: { x: eL, y: eT, w: eR - eL, h: eB - eT } };

@@ -182,6 +182,13 @@
   <div class="who"><strong>{controllerTag(editor.project, ctrl)} {ctrl.description || "Controller"}</strong><span class="hint">The panel's controller</span></div>
   <label>Description <input value={ctrl.description} placeholder="e.g. AHU-1 outstation" onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { description: e.currentTarget.value }))} /></label>
   <label title="The letters its modules' tags start with: A unless the project uses another">Prefix <input value={ctrl.prefix} onchange={(e) => editor.apply((p) => updateController(p, ctrl.id, { prefix: e.currentTarget.value }))} /></label>
+  <!-- Where every module view of it says its name, inside its outline (v0.8 E144): one choice for the controller. -->
+  <label title="Where each of its module views says its tag, type and channels' name, inside the box">Module views
+    <select value={ctrl.nameAt === "side" ? "side" : "top"} onchange={(e) => { const v = e.currentTarget.value as "top" | "side"; editor.apply((p) => updateController(p, ctrl.id, { nameAt: v })); }}>
+      <option value="top">Name on top</option>
+      <option value="side">Name at the side</option>
+    </select>
+  </label>
   <div class="actions end">
     <button
       class="danger"

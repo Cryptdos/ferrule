@@ -31,9 +31,12 @@ export function addController(project: Project, description = "", prefix = "A"):
   return c;
 }
 
-export function updateController(project: Project, id: string, patch: { description?: string; prefix?: string }): void {
+export function updateController(project: Project, id: string, patch: { description?: string; prefix?: string; nameAt?: "top" | "side" }): void {
   const c = getController(project, id);
   if (patch.description !== undefined) c.description = patch.description.trim();
+  // Where every one of its module views says its name (v0.8 E144): one choice for the whole controller.
+  if (patch.nameAt === "side") c.nameAt = "side";
+  else if (patch.nameAt === "top") delete c.nameAt;
   if (patch.prefix !== undefined) {
     c.prefix = prefixOrA(patch.prefix);
     // Its modules' tags start with it.

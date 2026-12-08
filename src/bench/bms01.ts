@@ -541,10 +541,11 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // extract drive's (v0.8 E88: each drive drawn once, on its own sheet).
   linkOut("sfd-bus-0", [host, "1"], 6, 48);
   linkOut("sfd-bus-1", [host, "2"], 6, 51);
-  const psuM = view(modules.psu, 40, 40);
+  // Clear of the host, now its name band is inside its outline (v0.8 E144).
+  const psuM = view(modules.psu, 52, 40);
   const psuPins = chPins(modules.psu, modules.psu.points![0]!.name);
-  w([psuM, psuPins[0]!], tap(c24, 40));
-  w([psuM, psuPins[1]!], tap(c0, 44));
+  w([psuM, psuPins[0]!], tap(c24, 52));
+  w([psuM, psuPins[1]!], tap(c0, 56));
 
   // ===========================================================================
   // Sheets 6–9: one module each, field devices below the boundary.

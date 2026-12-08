@@ -77,7 +77,7 @@ describe("v0.8 E89: any sides, and breaks only on free edges", () => {
     expect(viewLayout(w).mark!.edge).toBe("left");
   });
 
-  test("a split module with a corner layout: its break only on a free edge", () => {
+  test("a split module: its break at the end of its run; its terminals stay on the bottom (v0.8 E144)", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const m = addModule(p, addController(p, "C").id, { type: "di", channels: 8, pattern: { ids: "DI", group: "DI#" } });
@@ -85,6 +85,6 @@ describe("v0.8 E89: any sides, and breaks only on free edges", () => {
     // Its own side the bottom; the run leaves channels out at its right end.
     expect(breaks(v, p)).toEqual(["right"]);
     setGroupSide(p, pg, v.id, "DI4", "right");
-    expect(breaks(v, p)).toEqual([]);
+    expect(breaks(v, p)).toEqual(["right"]);
   });
 });

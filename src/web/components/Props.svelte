@@ -46,7 +46,7 @@
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
   import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, contactPole, isBar, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { canFlip, canRotate, contactPole, isBar, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
@@ -613,7 +613,8 @@
           />
         </label>
       {/if}
-      <!-- Which side its terminals are on (v0.4.x T15). -->
+      <!-- Which side its terminals are on (v0.4.x T15); a module's are on its bottom edge only (v0.8 E144). -->
+      {#if !item?.module}
       <label>Terminals on
         <select value={viewSides(one).view} onchange={(e) => { const id = one.id; const v = e.currentTarget.value as ViewSide; editor.apply((p) => setViewSide(p, editor.pageId, id, v)); }}>
           <option value="top">The top</option>
@@ -646,6 +647,7 @@
             {/each}
           </tbody>
         </table>
+      {/if}
       {/if}
       {#if item?.module}
         <!-- A module view shows a run of channels (v0.8 E94): how many, in sequence from its first; nothing to tick. -->
@@ -1029,6 +1031,17 @@
             editor.apply((p) => rotateElements(p, editor.pageId, ids));
           }}>{sel.length === 1 && sel[0]!.symbol === "text" ? (sel[0]!.rot ? "Level (R)" : "Read up the page (R)") : "Rotate (R)"}</button
         >
+      {/if}
+      {#if sel.every((e) => e.symbol === "plant-view" && !e.params.pmod)}
+        <!-- A plant view's text (v0.8 E144): under the box, or each line up the page side by side below it; set on several
+             at once. *Down* isn't offered where a view has terminals on its bottom edge. -->
+        {@const downOk = sel.every((e) => { const l = viewLayout(e); return l.view !== "bottom" && !l.terms.some((t) => t.side === "bottom"); })}
+        <label title="Under: tag, description and information under the box. Down: each up the page, side by side below it">Text
+          <select value={sel.every((e) => textDown(e)) ? "down" : "under"} onchange={(e) => { const ids = sel.map((x) => x.id); const v = e.currentTarget.value; editor.apply((p) => { for (const id of ids) updateElement(p, editor.pageId, id, { params: { ptext: v === "down" ? "down" : "" } }); }); }}>
+            <option value="under">Under</option>
+            <option value="down" disabled={!downOk}>Down</option>
+          </select>
+        </label>
       {/if}
       {#if sel.every((e) => canFlip(e))}
         <!-- Flip: only on the parts that flip (v0.6 E5), and only the symbol turns over. -->
