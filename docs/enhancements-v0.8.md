@@ -2582,7 +2582,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a rail dragged between two runs, held midway, the gaps reading the same.
 
-- [ ] **E202. Simulate draws a live wire in its own colour.** *Tweak. SM (how wires draw in Simulate), `Sheet.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the mock-up (Simulate's wire colours): to try as drawn.*
+- [x] **E202. Simulate draws a live wire in its own colour.** *Built: PR 304.* *Tweak. SM (how wires draw in Simulate), `Sheet.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the mock-up (Simulate's wire colours): to try as drawn.*
 
   **What's wanted.** *Your remark:* every live wire is red and black whatever its voltage; working a 230 V circuit, it read as 24 V. Simulate should follow the colours set in Draft. *And red is a fault's.*
 
