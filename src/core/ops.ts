@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2807,6 +2807,48 @@ export function setTrunkingWidth(project: Project, pageId: string, id: string, w
     it.y = r(it.y + it.h / 2 - width / 2);
     it.h = width;
   }
+}
+
+/**
+ * A device placed on a layout (v0.8 E195): on a rail it goes against its neighbour, or in between two that touch with
+ * the ones after it pushed along; `free` (Alt) where it's put. Refused, nothing changed, where they'd run off the rail.
+ */
+export function placeGaDevice(project: Project, pageId: string, item: Omit<GaItem, "id">, opts: { free?: boolean } = {}): GaItem {
+  const page = gaPage(project, pageId);
+  const at = railPlacement(page, item, { free: opts.free });
+  if ("error" in at) throw new OpError(at.error);
+  for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, 0]);
+  return addGaItem(project, pageId, { ...item, x: at.x, y: at.y });
+}
+
+/** A device dragged on a layout (v0.8 E195): as placing, the one dragged left out of the row it's dropped into. */
+export function dropGaDevice(project: Project, pageId: string, id: string, to: { x: number; y: number }, opts: { free?: boolean } = {}): void {
+  const page = gaPage(project, pageId);
+  const it = page.gaItems.find((x) => x.id === id);
+  if (!it) throw new OpError(`No GA item "${id}"`);
+  const at = railPlacement(page, { x: to.x, y: to.y, w: it.w, h: it.h }, { free: opts.free, ignore: [id] });
+  if ("error" in at) throw new OpError(at.error);
+  for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, 0]);
+  moveGaItems(project, pageId, [id], [at.x - it.x, at.y - it.y]);
+}
+
+/** *Close up* (v0.8 E195): the run of devices touching the far side of a gap in a row moves back along the rail by it. */
+export function closeUpGap(project: Project, pageId: string, gap: { rail: string; x: number; w: number }): void {
+  const page = gaPage(project, pageId);
+  const rail = page.gaItems.find((x) => x.id === gap.rail);
+  if (!rail) return;
+  const row = railRow(page, rail);
+  let end = gap.x + gap.w;
+  const run: string[] = [];
+  for (const d of row) {
+    if (d.x < end - 0.6) continue;
+    if (d.x > end + 0.6) break;
+    // Nothing else has come into the gap since.
+    run.push(d.id);
+    end = d.x + d.w;
+  }
+  if (row.some((d) => d.x + d.w > gap.x + 0.6 && d.x < gap.x + gap.w - 0.6)) throw new OpError("Something's in the gap now: nothing moved");
+  if (run.length) moveGaItems(project, pageId, run, [-gap.w, 0]);
 }
 
 /**

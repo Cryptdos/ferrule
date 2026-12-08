@@ -125,6 +125,8 @@ export class Editor {
   /** What Ctrl and a click picks up next as it places (v0.8 E179): the next row of *Place parts* as it's shown, kept by
    *  the window while it's open; none at the end of the list or with the window closed. */
   placeNext: GaPlace | null = $state(null);
+  /** The devices last placed on a layout sheet, in order (v0.8 E196, E197): what the next is offered against. */
+  placedTrail: { pageId: string; ids: string[] } = $state({ pageId: "", ids: [] });
   /** How the Dimension tool measures: the gaps along a run, or each distance from the first point. */
   gaDimStyle: "chain" | "baseline" = $state("chain");
   /** Sheet settings open in the floating properties box (nothing need be selected). */
@@ -530,11 +532,20 @@ export class Editor {
     this.focusRequest++;
   }
 
-  flash(msg: string): void {
+  /** A line to act on beside the toast's message (v0.8 E195's *Close up*), while it shows. */
+  messageAction: { label: string; run: () => void } | null = $state(null);
+  flash(msg: string, action?: { label: string; run: () => void }): void {
     this.message = msg;
-    setTimeout(() => {
-      if (this.message === msg) this.message = "";
-    }, 4000);
+    this.messageAction = action ?? null;
+    setTimeout(
+      () => {
+        if (this.message === msg) {
+          this.message = "";
+          this.messageAction = null;
+        }
+      },
+      action ? 10000 : 4000,
+    );
   }
 
   scheduleSave(): void {

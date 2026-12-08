@@ -27,8 +27,8 @@
   import DevicesWindow from "./DevicesWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, deleteGaItems, duplicateGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
-  import { duplicable } from "../../core/ga";
+  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { duplicable, rowGap } from "../../core/ga";
   import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
@@ -512,7 +512,12 @@
         if (copies.length) editor.selection = copies;
       } else if ((e.key === "Delete" || e.key === "Backspace") && gaIds.length) {
         e.preventDefault();
-        editor.apply((p) => deleteGaItems(p, gaPage.id, gaIds));
+        // One device out of a row (v0.8 E195): Close up offered for the gap it leaves.
+        const one = gaIds.length === 1 ? (gaPage.gaItems ?? []).find((i) => i.id === gaIds[0]) : undefined;
+        const gap = one ? rowGap(gaPage, one) : null;
+        const ok = editor.apply((p) => deleteGaItems(p, gaPage.id, gaIds));
+        const pid = gaPage.id;
+        if (ok && gap) editor.flash(`Deleted: it leaves a ${Number(gap.w.toFixed(1))} mm gap in its row`, { label: "Close up", run: () => editor.apply((p) => closeUpGap(p, pid, gap)) });
         editor.selection = [];
       } else if ((e.key === "r" || e.key === "R") && gaIds.length) {
         editor.apply((p) => rotateGaItems(p, gaPage.id, gaIds));
@@ -846,7 +851,7 @@
         <button onclick={() => (editor.linking = null)}>Cancel</button>
       </div>
     {/if}
-    {#if editor.message}<div class="toast">{editor.message}</div>{/if}
+    {#if editor.message}<div class="toast">{editor.message}{#if editor.messageAction}{@const act = editor.messageAction}<button class="toast-act" onclick={() => { act.run(); editor.message = ""; editor.messageAction = null; }}>{act.label}</button>{/if}</div>{/if}
     {#if editor.stampLinks}<StampLinks {editor} />{/if}
   </main>
   {#if editor.ask}<Ask {editor} />{/if}
@@ -1197,6 +1202,16 @@
   /* Pick by type (v0.8 E108): no wider than it needs, whatever a type's name. */
   .picktype {
     max-width: 12em;
+  }
+  .toast-act {
+    margin-left: 10px;
+    font-size: 12px;
+    padding: 1px 8px;
+    background: #fff;
+    color: #223;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
   }
   .toast {
     position: absolute;
