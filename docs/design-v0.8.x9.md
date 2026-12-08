@@ -1,0 +1,133 @@
+# Ferrule v0.8.x9: the plan for the ninth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Eight fix builds followed, the eighth on 7 and 8 December (`design-v0.8.x8.md`, PRs 283 to 314, build 0.8.118). **This plan is the ninth:** E206 to E233, raised by the user on 8 December talking through and testing build 0.8.118, ruled entry by entry the same day, and built on the user's word that evening.
+
+**28 entries, in five parts.**
+
+- **Wire numbers:** a fused or switched terminal starts a new number (E219); a volt-free loop numbered from its switch (E221); wire numbers at 2.0 mm, along the wire where there's no room beside it (E220); a supply's conductor marking its wires with its name (E232).
+- **Keys, hints, toasts and Check:** one scheme for the modifier keys (E206, with E217's rail code), a hint box read from one table of keys (E207), toasts (E209 to E211), Check's list re-ordered (E212).
+- **Simulate:** a backup fed from a backup (E214); a softer glow, grey edges and dead rails (E228); the door's switches and buttons working their parts (E223).
+- **The door and details:** door devices drawn bolder (E231), a lamp's code centred and hidden while lit (E224), legends on a label plate with no box (E226), a layout working through a detail's frame (E225), a detail at 1:1.5 (E227).
+- **The layout and the rest:** a distance typed to place an item (E216), a rail and its earth bar centred as a pair (E208), an earth bar's length from its points (E229), the earth points needed said (E230), a group's line flat (E215), a feed's name and bracket clear of its wire (E233), a lamp's colour code in one place (E218), link ends followed quickly (E213), the Devices window tiling (E222).
+
+**The user's QA of 0.8.118 isn't finished.** It carries on beside this build and is merged into this build's QA (§4, step 10).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/rules.md`: the standing rules, R1 to R45. Each is cited by its number.
+3. `docs/enhancements-v0.8.md`: the list, 233 entries. Read the head's bullet *Raised and ruled talking through 0.8.118*, then E206 to E233, every one, before step 1.
+4. `docs/functional-specification.md`: what build 0.8.118 does.
+5. `design-v0.8.x8.md` §6: what the eighth build decided.
+6. In the folder, staged to look at and never brought into the repo: `qa-v0.8.118.md` (the user's run, part done) and `next-session.md` (what's still to rule).
+
+**There are no mock-ups to open.** E231's was ruled from a picture in a chat; the entry says everything it showed.
+
+**Each entry names where its code is, as read at 0.8.118.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **The rules stand** (`docs/rules.md`). This build turns round one: **R41** (the modifier keys), rewritten by E206 in the PR that builds it. R21 was reworded with E207 when it was logged. E223 turns round v0.3's ruling that the door only shows in Simulate, which isn't a numbered rule. Nothing else is turned round; a step that finds it must turn one round stops that PR and says so in §6.
+- **This build is E206 to E233, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E12, E18, E19 beyond its feed, E20, E21, E23. Nor E6, E3, E110, E168, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`.
+- **Kept as built, ruled 8 Dec 2026, and not to be "tidied":** *SPARE* rows on a coil's table; lamp tags; a wire's number printing where it goes into a terminal; a drop onto a rail with no number keeping its own (E152).
+- **One drawing, in black and white** (R22). E231's door devices are bolder, not coloured.
+- **Everything dragged on a schematic sheet is free, and snaps to half a unit with Ctrl** (E206, E217). E217's sweep finds any that isn't.
+- **A feed's name and bracket are placed by which way its wire leaves** (E233), not dragged into place.
+- **`docs/rules.md` is the repo's.** It's synced out to the folder and never brought in from it.
+- **Nothing moves by itself; it's offered** (R31). E220's number written along its wire is where it's first drawn, not something moved: Check's CK-85 still says where one sits on a wire or part.
+- **Nothing is drawn under 1.8 mm** (R30). E220's 2.0 mm is for sheet-column wire numbers only: a supply's number on a wire, tags, terminal numbers and rail names stay 2.3 mm.
+- **Simulate changes nothing outside Simulate** (R32). E223's clicks on the door are clicks on the schematic part, through one piece of code.
+- **Red is a fault, amber a warning** (R36). E228 changes how strong and how grey, not what the colours mean.
+- **Check gets no finding the list doesn't ask for** (R39). E230's info line is asked for; E211 and E212 change how findings are shown, not what's found.
+- **A bug is seen failing before it's fixed.** E221 was reproduced on KS-01 (sheet 6's INHIBIT loop reads 5-6) but its cause wasn't traced. E225's phantom squares and E224's off-centre code were logged from the user's pictures. Each is made to fail first; one that can't be is parked, with what was tried in §6.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is parked, the reason in §6, and the build carries on with what doesn't depend on it.
+- **The specification moves with the code,** in the same PR, keeping IDs.
+- **No professional references,** and no links to chats or sessions in the repo.
+
+## 2a. What was read before this plan, and what wasn't
+
+Read at 0.8.118 while the entries were logged (8 Dec 2026):
+
+- **E217.** `Canvas.svelte`: the `railcode` drag rounds to half a unit, a quarter with Ctrl; `labelDrag` (`labeldrag.ts`) is free, half a unit with Ctrl, for labels, ratings, rail names and coil tables; a wire's text follows `fractionAlong`, with no key.
+- **E218.** `symbols.ts`, the lamp: its code at `(LAMP_COLOUR_X, 0.45)`, or `(LAMP_COLOUR_X, 1.9)` with a test terminal.
+- **E219.** `renumber.ts`: rule 1 gives a wire on a supply the supply's number, *terminal or not*; rule 2 gives a wire on a terminal the terminal's. `joinGroups` (`conductors.ts`) bridges every terminal's two sides into one conductor unless `unbridged` says not, which only Simulate passes (E80).
+- **E220.** `wires.ts`: `labelAround` puts an upright number `BESIDE` (0.45 units) left of a vertical leg, else right, by `room`. `textWidth("99-99")` at 2.3 mm is 5.70 mm; a motor's lines are 3 units apart (5.54 mm). At 2.0 mm `9-99` is 3.95 mm and `99-99` 4.95 mm.
+- **E221.** `feed.ts`: built on KS-01, `feeds` returns nothing for the conductor on S6-34's terminal 14 (to the module's input on sheet 5 through a link pair) and nothing for 6-32 (a plant view's pin, terminal 6-32, S6-34's 13). Rule 3's fallback then takes the earliest sheet. In `feeds`, a join is counted only where `j.el` is the terminal's own element id; a plant's contact and a view's pins are links under other ids. Likely the cause, not proved.
+- **E224.** `GaLayer.svelte`: the code is placed with `dominant-baseline="central"`.
+- **E225.** `Canvas.svelte`: guides, gaps and the midway hold are each guarded by `!g.through`.
+- **E227.** `ga.ts`: `DETAIL_ZOOMS = [2, 1, 0.5, 0.2]`.
+- **E228.** `Canvas.svelte`: `.sim-rail-glow` at 0.75 opacity, 1 unit wide; `.sim-rail-edge` `#333`; only live rails are redrawn, so a dead one stays as drafted.
+- **E229, E230.** `ga.ts`: `earthBarHoles` spreads any number of points between fixings set in by the bar's width. `checks.ts`: `earthBarChecks` returns nothing when the points are enough.
+- **E213, E214.** Tried when logged, by the session that logged them (their entries say what was found).
+- **E233.** `tags.ts`: a feed's bracket is given only among feeds with the same `pos[1]`, each within 4 units across. `drawFeed` (`symbols.ts`) puts the name at y −0.5 and the bracket at −2.4 to −2.8 whichever way the wire leaves.
+- **E232.** `renumber.ts` rule 1: `c.number = String(d.tag)`; a `Distribution` holds a `name` and a numerical `tag`.
+
+**Read against each other, 8 Dec 2026, and corrected in the list:** E206's line for a rail's colour code now points at E217 (free, half a unit with Ctrl); E223's latch is Alt and a click, E206's key, not Shift.
+
+**Not read against the source:** E206 to E212, E215, E216, E222, E223, E226, E231. Each step starts by reading its entries' code.
+
+## 3. The order of work
+
+One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The version moves on by one a PR; `main` stands at 0.8.124, so step 0 is 0.8.125.
+
+| Step | Entries | Format | What may move on a print |
+|---|---|---|---|
+| 0 | The list, this plan, `CLAUDE.md` | no | nothing |
+| 1 | (a) E219, E221; (b) E220; (c) E232 | yes (c) | wire numbers after a fused or switched terminal and on loops into inputs; every sheet-column wire number, smaller, and some along their wires; for E232, CP-02 sheet 14's drops and KS-01's case |
+| 2 | E215, E218, E233 | no | every plant and module view's group lines; every lamp with no test terminal, and a rail-fed lamp's rail name; every feed whose wire doesn't leave downwards |
+| 3 | (a) E206, E217; (b) E207 | no | nothing |
+| 4 | (a) E209, E210; (b) E211, E212 | no | nothing |
+| 5 | E213 | no | nothing |
+| 6 | E214, E228 | no | nothing (Simulate isn't printed) |
+| 7 | (a) E231, E224, E226; (b) E225, E227; (c) E223 | no | every door sheet and every detail of one |
+| 8 | (a) E216, E208; (b) E229, E230 | yes (b), if a bar's length is no longer kept | earth bars on KS-01's and DB-01's backplates |
+| 9 | E222 | no | nothing |
+| 10 | The build | | |
+
+**Why this order.** Step 1 changes which number a wire has before it changes its size, so the sheets are re-read once. Step 3 puts the key table in before anything later adds a key to it (E216's typed distance, E223's Alt and a click, E225's Alt). Step 7 draws the door anew (E231) before Simulate is worked from it (E223). Step 8's centred pair (E208) is built before the bar's length changes under it (E229), in the same step.
+
+## 4. The steps
+
+**Step 0.** Bring the folder's `enhancements.md` in as `docs/enhancements-v0.8.md` and this plan as `docs/design-v0.8.x9.md`. Bring `CLAUDE.md` up to date: *Where the work is* (the ninth fix build, E206 to E233, from PR 321, version 0.8.125; the list 233 entries, 229 to build); this plan's §3 table in place of x8's; the folder's table gains `design-v0.8.x9.md`, and `kickoff-v0.8.x9.md` joins what never comes in.
+
+**Step 1.** Numbers. (a) E221 first: make KS-01's sheet 6 fail in a test, find why no feed is found, fix it, then E219 on top, which reads the same feed to tell a fused terminal's supply side. The five fixtures' numbers are read against their benchmark docs and the docs moved. (b) E220: 2.0 mm for sheet-column numbers, a supply's number left at 2.3 mm, and *along the wire* as the third place `room` tries. Every sheet of the five fixtures is looked at where the diff shows a number moved; KS-01 gains a motor on a sheet past 9 in columns past 9, the defining case. (c) E232: the tick, rule 1 giving the name, Check's two findings; KS-01 gains an uninterrupted supply, UL and UN in yellow, ticked; CP-02's UL and UN are ticked, and its sheet 14 re-read.
+
+**Step 2.** E215's flat line, E218's lamp code and E233's feed, its name and bracket placed away from its wire, in a row or a column. Three small changes to symbols; one PR.
+
+**Step 3.** (a) E206: the one table of keys, and every drag and click reading from it; E217's rail code and wire text go in as rows, with E217's sweep: every drag in Draft and Annotate listed in §6 with what it does free and with Ctrl, and any odd one out brought to the one rule. `docs/rules.md` R41 is rewritten here. Alt is tried on Windows first, as E206 says. (b) E207: the hint box, read from that table.
+
+**Step 4.** (a) the toasts that say what moved, and the one that stays. (b) Check's toast and its list.
+
+**Step 5.** E213, timed before and after on CP-01 and CP-02; the times in §6.
+
+**Step 6.** Simulate. E214's repeated backup pass; E228's glow, edges, dead rails and the key.
+
+**Step 7.** The door. (a) E231 with E224 and E226, as they're one redrawing of a door device and its legend. (b) E225, each of its three faults seen failing first on KS-01 sheet 15; E227. (c) E223: a click on a door device handed to its schematic part, through a detail's frame too.
+
+**Step 8.** The layout. (a) E216's typed distance and E208's pair. (b) E229: a bar's length from its points; KS-01's and DB-01's bars rebuilt to it; E230's line in Properties and in Check.
+
+**Step 9.** E222: the Devices window in a tile.
+
+**Step 10.** The build, as `CLAUDE.md` says: the five fixtures rebuilt; one sweep of screenshots of every interface entry, looked through together; publish; CP-01, DB-01, CP-02 and KS-01 added and opened in the built exe; `qa-v0.8.<n>.md` written in the folder (KS-01 first, a section a step, every entry with something to try, then **what's left unticked of `qa-v0.8.118.md`** as a section of its own, re-read against what this build changed so nothing withdrawn or redrawn is asked for as it was); one push notification with the release's link; the report.
+
+## 5. Built as drafted, to be judged in testing
+
+- **E220:** 2.0 mm numbers on full sheets, printed; how often a number turns along its wire.
+- **E228:** the glow at 0.4 and the grey edge, on KS-01 sheet 1 and CP-02 sheet 2.
+- **E229:** bars at three times the thread against real ones.
+- **E231:** a button's second ring and an emergency stop's dashed ring (both my calls in the entry); the code's size at small scales.
+- **E219:** the numbers after each fused terminal on CP-02 against its drawing.
+- **E206:** Alt on Windows.
+- **E232:** the name as the wire's mark everywhere (my call in the entry).
+- **E233:** names and brackets below and at the side; the supply's name written up the page beside a column.
+
+## 6. Changed during build
+
+*(Each small judgement call, with its step and PR.)*
+
+## 7. What follows
+
+The user's QA of this build, with the rest of 0.8.118's. What it finds is E234 on. Round two starts only on the user's word, with a plan of its own. Still to rule: `next-session.md` in the folder.
