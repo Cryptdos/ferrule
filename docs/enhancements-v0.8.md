@@ -2740,7 +2740,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's Check: its groups and counts, one folded; a new finding made, at the top under *New* and in its group.
 
-- [ ] **E213. Following a link end takes up to two seconds.** *Fix. `ElementView.svelte` (`elementTexts`, `contactTable`), `Sheet.svelte` (`sheetWireTexts`), `elementindex.ts` (E84). Raised 8 Dec 2026, on build 0.8.118, on CP-01.*
+- [x] **E213. Following a link end takes up to two seconds.** *Built: PR 330.* *Fix. `ElementView.svelte` (`elementTexts`, `contactTable`), `Sheet.svelte` (`sheetWireTexts`), `elementindex.ts` (E84). Raised 8 Dec 2026, on build 0.8.118, on CP-01.*
 
   **What's wrong.** *Your remark:* working on CP-01 was quite slow; moving across links had about a second's delay. It does: on CP-01, double-clicking a link end to go to its partner on another sheet takes 0.5 to 2 s, where switching sheets takes 30 to 80 ms.
 

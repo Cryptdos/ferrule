@@ -8,14 +8,24 @@
   let {
     el,
     project,
+    texts,
+    rows: given,
     dx = 0,
     dy = 0,
-  }: { el: Element; project: Project; dx?: number; dy?: number } = $props();
+  }: {
+    el: Element;
+    project: Project;
+    /** Its texts and contact table, worked out by the sheet with an index (v0.8 E213); else here. */
+    texts?: ReturnType<typeof elementTexts>;
+    rows?: ReturnType<typeof contactTable>;
+    dx?: number;
+    dy?: number;
+  } = $props();
 
-  const geom = $derived(localGeometry(el, elementTexts(el, project)));
+  const geom = $derived(localGeometry(el, texts ?? elementTexts(el, project)));
   const table = $derived.by(() => {
     if (!isMaster(el)) return [];
-    const rows = contactTable(project, el);
+    const rows = given ?? contactTable(project, el);
     return contactTablePrims(rows, contactTableAt(el, geom.body, rows.length), displayTag(el, project));
   });
   // "@logo" shows the project's title block logo, wherever it's wanted (a cover sheet).

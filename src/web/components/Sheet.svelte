@@ -8,6 +8,9 @@
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
   import { sheetWireTexts } from "../../core/wireroom";
+  import { withElementIndex } from "../../core/elementindex";
+  import { elementTexts } from "../../core/tags";
+  import { contactTable, isMaster } from "../../core/xref";
   import { coreCss } from "../../core/wirecolours";
   import { LIVE_NO_COLOUR, liveColours } from "../livecolours";
   import { cloudPath } from "../../core/titleblock";
@@ -102,7 +105,12 @@
   const condById = $derived(new Map(project.conductors.map((c) => [c.id, c])));
   /** What each wire prints: its leg's colour, and its number once per sheet or where its leg's colour differs (v0.6 E4). */
   // Every wire's text, upright and placed where it has room (v0.8 E153): clear of the wires, the parts and each other.
-  const wireTextMap = $derived(sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt));
+  // Parts found by an index while they're worked out (v0.8 E84, E213): each part's texts and contact table, and the
+  // sheet's wire texts, look parts up by id (a wire's size and supply, a link's partner) and would search every sheet.
+  const wireTextMap = $derived(withElementIndex(project, () => sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt)));
+  const partTexts = $derived(
+    withElementIndex(project, () => new Map(page.elements.map((el) => [el.id, { texts: elementTexts(el, project), rows: isMaster(el) ? contactTable(project, el) : undefined }]))),
+  );
   /** Wires that share a terminal from the same side are drawn fanned in (v0.6 E46). */
   const fans = $derived(fanIn(page, (s) => routes?.get(s.id) ?? routeOf(page, s)));
   /** Terminal strip lines are drawn over the terminals they cross (v0.2.1 note 1). */
@@ -215,6 +223,8 @@
           ? { ...el, params: { ...el.params, ...(ops?.[el.id] ? { __op: true } : {}), ...(positions?.[el.id] !== undefined ? { __pos: positions[el.id]! } : {}) } }
           : el}
         {project}
+        texts={partTexts.get(el.id)?.texts}
+        rows={partTexts.get(el.id)?.rows}
         dx={o?.[0] ?? 0}
         dy={o?.[1] ?? 0}
       />
