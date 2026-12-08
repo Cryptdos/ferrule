@@ -2395,7 +2395,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door and its detail: lamps with legends above, left and right, each label in its box and its colour code in its lens; one relabelled in Draft, both following.
 
-- [ ] **E185. A click on a part with the Detail tool makes a detail of that part.** *Tweak. Layout's Detail tool (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a click on a label plate, and a tiny detail *A* in its corner.*
+- [x] **E185. A click on a part with the Detail tool makes a detail of that part.** *Built: PR 309.* *Tweak. Layout's Detail tool (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a click on a label plate, and a tiny detail *A* in its corner.*
 
   **What's wanted.** *Your remark:* clicking on a label plate with the Detail tool doesn't make a detail sized to the plate's bounds.
 
@@ -2416,7 +2416,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker dragged half off, then right off: drawn both times, and in Check.
 
-- [ ] **E187. A detail's frame can be turned a quarter turn.** *Missing. The frame on a detail sheet (`ga.ts`, `frameView`, `GaProps.svelte`: *Rotate* isn't offered on a frame). Raised and ruled 7 Dec 2026, on build 0.8.86, on a reference sheet with its details on their sides.*
+- [x] **E187. A detail's frame can be turned a quarter turn.** *Built: PR 309.* *Missing. The frame on a detail sheet (`ga.ts`, `frameView`, `GaProps.svelte`: *Rotate* isn't offered on a frame). Raised and ruled 7 Dec 2026, on build 0.8.86, on a reference sheet with its details on their sides.*
 
   **What's wanted.** *Your remark:* details shown at 90° so more go on a sheet: up to four, where perhaps only three fit unturned.
 
@@ -2488,7 +2488,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: *MODE* by itself with its plate, *HAND*, *OFF* and *AUTO* round it; dragged onto a label plate, the plate gone and the words on the label plate; its detail.
 
-- [ ] **E193. *Place detail…* is a table of every detail, edited there.** *Tweak. `PlacePartsDialog.svelte` (its detail side), `GaProps.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts: neither is built.*
+- [x] **E193. *Place detail…* is a table of every detail, edited there.** *Built: PR 309.* *Tweak. `PlacePartsDialog.svelte` (its detail side), `GaProps.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts: neither is built.*
 
   **What's wanted.** *Your ruling:* the detail's caption on the sheet stays as it is. The details' window becomes a table, with all of a detail's information in it, and a detail's properties are edited there.
 
