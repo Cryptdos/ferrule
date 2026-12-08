@@ -2818,7 +2818,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: 3 into 1-68, 1-68 out to FUSED. CP-02's fused terminals against their drawing.
 
-- [ ] **E220. Wire numbers at 2.0 mm, and along the wire where there's no room beside it.** *Tweak. `wires.ts` (`labelAround`, `WIRE_TEXT`), `geometry.ts` (`TEXT_MM`), E153, R30. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E220. Wire numbers at 2.0 mm, and along the wire where there's no room beside it.** *Built: PR 323.* *Tweak. `wires.ts` (`labelAround`, `WIRE_TEXT`), `geometry.ts` (`TEXT_MM`), E153, R30. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remark:* with four-digit sheet-column numbers, wires at the standard pitch run into each other (a motor's three lines, each `99-99`). Call it the defining case for wire font sizes. At 2.3 mm `99-99` is 5.70 mm wide; a part's poles are 3 units apart, 5.54 mm, and a number sits 0.83 mm off its wire. Nothing at or above 1.8 mm fits `99-99` there with room to spare.
 

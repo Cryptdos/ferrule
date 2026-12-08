@@ -915,11 +915,29 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([dN, "27"], [qDoor, "3"]);
   w([qDoor, "2"], [doorLamp, "+V"]);
   w([qDoor, "4"], [doorLamp, "-V"]);
+  // A motor past sheet 9, in columns past 9 (E220, the defining case for wire number sizes): its three sheet-column
+  // numbers, five characters each, between poles 3 units apart. At 2.0 mm each is written along its wire.
+  const e1 = rail(P1!.id, 90, 10, 40);
+  const e2 = rail(P2!.id, 90, 12, 40);
+  const e3 = rail(P3!.id, 90, 14, 40);
+  const qWide = add("isolator", 100, 22, { label: "MOTOR ISOLATOR", params: { poles: 3 } });
+  const wide = add("motor", 103, 40, { label: "WIDE NUMBERS" });
+  parts.wideIsolator = qWide;
+  parts.wideMotor = wide;
+  w([e1, "10"], [qWide, "1"]);
+  w([e2, "13"], [qWide, "3"]);
+  w([e3, "16"], [qWide, "5"]);
+  wires.wideU = w([qWide, "2"], [wide, "U"]);
+  wires.wideV = w([qWide, "4"], [wide, "V"]);
+  wires.wideW = w([qWide, "6"], [wide, "W"]);
   note(76, 50, [
     "On the GA (sheets 12 and 13): DOOR ISOLATOR's body on",
     "the backplate behind the door, its handle on the door",
     "straight in front of it. Drag either: the other follows.",
     "Free its handle, then Line up again (E115).",
+    "WIDE NUMBERS (E220): 2.0 mm, 10-51 left of its wire and",
+    "10-54 right, where there's room; 10-52 between them has none",
+    "either side, so it's written along its wire. None touching.",
   ]);
 
   // ---------------------------------------------------------------- Devices (v0.8.x5 step 3)

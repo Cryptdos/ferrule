@@ -40,6 +40,11 @@ export const TEXT_MM = {
    * (v0.8 E153, from 2.5). The title block and the frame's numbers keep 2.5 (`note`).
    */
   tag: 2.3,
+  /**
+   * A wire's sheet-column number (`9-99`, `99-99`): 2.0 mm (v0.8 E220), so four characters read across between poles
+   * 3 units apart. A supply's number on a wire (`3`) stays at the tag size: it's the rail's name carried onto the wire.
+   */
+  wire: 2.0,
   /** Contact tables, cross-references, pin ids, wire colours and functions, ratings, captions. */
   detail: 1.8,
   /** Notes and text. */

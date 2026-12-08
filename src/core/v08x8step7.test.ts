@@ -94,19 +94,21 @@ describe("E153: Check says where a number still sits on something (CK-85)", () =
     const p = newProject("x");
     const pg = p.pages[0]!;
     const q = addElement(p, pg.id, "isolator", [20, 10], { params: { function: "breaker", poles: 3, operator: "none" } });
-    const t = addElement(p, pg.id, "socket", [20, 40]);
+    // Its wires short (since v0.8 E220 a number with no room either side is written along a wire long enough for it).
+    const t = addElement(p, pg.id, "socket", [20, 22]);
     connect(p, pg.id, [q.id, "2"], [t.id, "L"]);
     connect(p, pg.id, [q.id, "4"], [t.id, "N"]);
     connect(p, pg.id, [q.id, "6"], [t.id, "E"]);
     refreshConductors(p);
     renumber(p);
-    for (const c of p.conductors) c.number = "10-100";
+    // Too long for the gap either side, and (since v0.8 E220) for the wire's length read along it.
+    for (const c of p.conductors) c.number = "10-100-100-100";
     const f = checkProject(p).filter((m) => /sits on/.test(m.message));
     expect(f.length).toBeGreaterThan(0);
     expect(f[0]!.level).toBe("info");
-    expect(f[0]!.message).toMatch(/^Sheet 1: wire 10-100's number sits on a wire: slide it clear along its wire$/);
+    expect(f[0]!.message).toMatch(/^Sheet 1: wire 10-100-100-100's number sits on a wire: slide it clear along its wire$/);
   });
-  test("KS-01: sheet 9's chain at 6 apart, every number upright and clear (sheet 1's wire round K1-52, the case, is in its snapshot)", () => {
+  test("KS-01: sheet 9's chain at 6 apart, every number upright and clear (sheet 1's wire round K1-52 was the case until v0.8 E220's 2.0 mm numbers gave it room)", () => {
     expect(wireTextHits(ks, sheets.chain)).toEqual([]);
     const texts = [...sheetWireTexts(ks, sheets.chain).values()].flat();
     expect(texts.length).toBeGreaterThan(5);
