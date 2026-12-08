@@ -2102,7 +2102,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a plant item with power only, its view closed on all four sides.
 
-- [ ] **E160. A device is edited in the Devices window.** *Tweak. The Devices window (E114), `DeviceProps.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E160. A device is edited in the Devices window.** *Built: PR 301.* *Tweak. The Devices window (E114), `DeviceProps.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* the Devices window floats over Simulate, which is very good, but a device can't be edited from it. Its properties should be in the window, so they're edited there.
 
@@ -2113,7 +2113,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Simulate on, the Devices window over it: pick a device, change its draw in the window, the figures behind move.
 
-- [ ] **E161. A plant item's Properties says where its device is edited.** *Tweak. Plant's Properties. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E161. A plant item's Properties says where its device is edited.** *Built: PR 301.* *Tweak. Plant's Properties. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* a plant item's device details can't be changed from plant, only in Devices. That's fine, but it isn't clear: there's a link, and it isn't obvious what it's for.
 
@@ -2138,7 +2138,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, a case of its own: a wire started at a corner, at a hop and beside a crossing, each joined with a junction.
 
-- [ ] **E164. Simulate has a *Devices* button, and its *no draw set* line opens Devices.** *Tweak. Simulate's bar, `SimPanel.svelte` (the *no draw set* line, E118), the Devices window (E114, E160). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E164. Simulate has a *Devices* button, and its *no draw set* line opens Devices.** *Built: PR 301.* *Tweak. Simulate's bar, `SimPanel.svelte` (the *no draw set* line, E118), the Devices window (E114, E160). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* *30 loads have no draw set: they count as 0. Pick them* only highlights a simulated part. It should open Devices, so they're edited inside Simulate; and Simulate's top bar could do with a *Devices* button.
 
