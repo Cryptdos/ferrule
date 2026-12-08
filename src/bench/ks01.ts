@@ -935,7 +935,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   for (const k of [k1, k2]) k.device = relay.id;
   // The supply fan and the damper actuator are particular products (E139): Generic unticked, each with a device, so its
   // view prints its maker and model under its description.
-  fan.device = dev({ name: "Supply fan 400 V", part: "FAN-200", kind: "plant", w: 1, h: 1 }).id;
+  // A drive taking 230 V on U, V and W with no neutral (E165): across 400 V, a warning. The duct heater takes 400 V,
+  // its N wired: nothing said.
+  fan.device = dev({ name: "Supply fan drive 230 V", part: "FAN-200", kind: "plant", w: 1, h: 1, takes: { v: 230, kind: "ac" } }).id;
+  heater.device = dev({ name: "Duct heater 400 V", part: "DH-400", kind: "plant", w: 1, h: 1, takes: { v: 400, kind: "ac" } }).id;
   act.device = dev({ name: "Damper actuator 24 V", part: "ACT-24", kind: "plant", w: 1, h: 1 }).id;
   for (const it of [fan, act]) updatePlant(p, it.id, { generic: false });
   // Sheet 8's relay has a pole more than it has contacts drawn: its table's last row SPARE (E154).
