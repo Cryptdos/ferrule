@@ -106,9 +106,9 @@ describe("v0.8 E16: a field wire takes no colour and passes none on", () => {
   });
 });
 
-describe("v0.8 E35: a link end with no label prints its own place; a label prints smaller", () => {
+describe("v0.8 E35: a link end with no label prints its own place (on one line since E148)", () => {
   const texts = (g: ReturnType<typeof localGeometry>) => g.prims.flatMap((x) => (x.t === "text" && x.text ? [x] : []));
-  test("unlabelled ends: each its own place at 2.5 mm over its partner's in brackets at 1.8 mm, centred", () => {
+  test("unlabelled ends: its own place, then its partner's in brackets, one line at 1.8 mm", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const pg2 = addPage(p, "Two").id;
@@ -118,34 +118,22 @@ describe("v0.8 E35: a link end with no label prints its own place; a label print
     const ta = elementTexts(a, p);
     const tb = elementTexts(b, p);
     expect([ta.own, ta.xref]).toEqual([linkPlace(p.pages[0]!, a), `(${linkPlace(p.pages[1]!, b)})`]);
-    const ga = texts(localGeometry(a, ta));
-    expect(ga.map((x) => [x.text === "{xref}" ? ta.xref : x.text, x.size, x.anchor])).toEqual([
-      [ta.own, textUnits("tag"), "middle"],
-      [ta.xref, textUnits("detail"), "middle"],
-    ]);
-    expect(ga[0]!.at[0]).toBe(ga[1]!.at[0]);
-    expect(ga[0]!.at[1]).toBeLessThan(ga[1]!.at[1]);
-    // Its partner reads the other way round: its own place over this one's.
+    expect(texts(localGeometry(a, ta)).map((x) => [x.text, x.size])).toEqual([[`${ta.own} ${ta.xref}`, textUnits("detail")]]);
+    // Its partner reads the other way round.
     expect([tb.own, tb.xref]).toEqual([linkPlace(p.pages[1]!, b), `(${ta.own})`]);
     // Two ends in one column: told apart by a letter.
     const c = addElement(p, pg, "link", [20, 40]);
     expect(elementTexts(c, p).own).not.toBe(ta.own);
   });
 
-  test("a label prints at 1.8 mm under the bracket, both centred, its wrapped lines too; no own place", () => {
+  test("a label then its partner's place, one line at 1.8 mm, wherever it points; no own place", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const a = addElement(p, pg, "link", [20, 20], { label: "TO EPS CONTACTOR" });
-    a.params.labelWidth = 6;
     for (const rot of [0, 90, 180, 270] as const) {
       a.rot = rot;
       const g = texts(localGeometry(a, { tag: "", label: a.label, xref: "(2-26)", own: "1-11" }));
-      expect(g.some((x) => x.text === "1-11")).toBe(false);
-      const labels = g.filter((x) => x.role === "label");
-      expect(labels.length).toBeGreaterThan(1);
-      expect(labels.every((x) => x.size === textUnits("detail") && x.anchor === "middle")).toBe(true);
-      const xs = new Set(g.map((x) => x.at[0]));
-      expect(xs.size).toBe(1);
+      expect(g.map((x) => [x.text, x.size])).toEqual([["TO EPS CONTACTOR (2-26)", textUnits("detail")]]);
     }
   });
 

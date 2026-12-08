@@ -169,7 +169,7 @@ describe("timer functions", () => {
 });
 
 describe("link ends", () => {
-  test("pairing turns the other one round so one goes and one comes; both are outlines, struck through until linked", () => {
+  test("pairing turns the other one round so one goes and one comes; small open arrowheads, struck through until linked (v0.8 E148)", () => {
     const { p, add } = sheet();
     const a = add("link", 10, 10);
     const b = add("link", 50, 10);
@@ -177,11 +177,12 @@ describe("link ends", () => {
     expect(b.params.source).toBe(false);
     expect(linkedTarget(p, a)).toBe(b.id);
     expect(linkedTarget(p, b)).toBe(a.id);
-    // Coming and going are drawn differently, both as outlines: a head of three corners, a notched tail of six.
-    const shape = (el: typeof a) => localGeometry(el, "").prims.find((x) => x.t === "poly") as { pts: unknown[]; fill: boolean };
-    expect([shape(a).pts.length, shape(a).fill]).toEqual([3, false]);
-    expect([shape(b).pts.length, shape(b).fill]).toEqual([6, false]);
-    const struck = (el: typeof a) => localGeometry(el, "").prims.some((x) => x.t === "line");
+    // Coming and going drawn the two ways: a source's head points away from its wire, a destination's back into it.
+    const lines = (el: typeof a) => localGeometry(el, "").prims.filter((x): x is Extract<typeof x, { t: "line" }> => x.t === "line");
+    const apex = (el: typeof a) => lines(el)[0]!.pts[1]![1];
+    expect(apex(a)).toBeGreaterThan(0);
+    expect(apex(b)).toBe(0);
+    const struck = (el: typeof a) => lines(el).length > 1;
     expect([struck(a), struck(b)]).toEqual([false, false]);
     pairLinkEnds(p, a.id, null);
     expect([struck(a), struck(b)]).toEqual([true, true]);

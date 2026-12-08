@@ -399,7 +399,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   const sock = add("socket", 52, 50, { label: "13A SOCKET" });
   w([fSock, "2"], [sock, "L"]);
   w([fSock, "4"], [sock, "N"]);
-  const pe = add("earth", 60, 50, { params: { type: "protective" } });
+  const pe = add("earth", 60, 49, { params: { type: "protective" } });
   w([sock, "E"], [pe, "E"]);
 
   // ===========================================================================

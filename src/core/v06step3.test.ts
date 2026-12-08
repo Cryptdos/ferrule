@@ -267,38 +267,30 @@ describe("v0.6 step 3: E7, the transformer", () => {
   });
 });
 
-describe("v0.6 step 3: E13, a link end's place over its label, one block", () => {
-  test("the place sits over the label and the two drag together", () => {
+describe("v0.6 step 3: E13, a link end's place and label, one block (one line since v0.8 E148)", () => {
+  test("the place follows the label on one line, and drags with it", () => {
     const { p, pg } = sheet();
     const a = addElement(p, pg, "link", [20, 20], { label: "FAN RUN" });
     const texts = { tag: "", label: "FAN RUN", xref: "(2-14)" };
+    const line = (g: ReturnType<typeof localGeometry>) => g.prims.filter((q): q is Extract<Prim, { t: "text" }> => q.t === "text" && !!q.text);
     for (const rot of [0, 90, 180, 270] as const) {
       a.rot = rot;
-      const g = localGeometry(a, texts);
-      const lab = g.prims.find((q) => q.t === "text" && q.role === "label") as Extract<Prim, { t: "text" }>;
-      const ref = g.prims.find((q) => q.t === "text" && q.role === "xref") as Extract<Prim, { t: "text" }>;
-      expect(ref.at[1]).toBeLessThan(lab.at[1]);
-      expect(ref.at[0]).toBe(lab.at[0]);
-      expect(ref.anchor).toBe(lab.anchor);
-      expect(inLabelBlock(ref)).toBe(true);
+      const g = line(localGeometry(a, texts));
+      expect(g.map((x) => x.text)).toEqual(["FAN RUN (2-14)"]);
+      expect(inLabelBlock(g[0]!)).toBe(true);
     }
-    // Dragged: both go.
+    // Dragged: it goes.
     a.rot = 0;
     const before = labelBlockRect(a, localGeometry(a, texts))!;
     a.labelAt = [3, -2];
-    const g = localGeometry(a, texts);
-    const after = labelBlockRect(a, g)!;
+    const after = labelBlockRect(a, localGeometry(a, texts))!;
     expect([after.x - before.x, after.y - before.y]).toEqual([3, -2]);
-    const ref = g.prims.find((q) => q.t === "text" && q.role === "xref") as Extract<Prim, { t: "text" }>;
-    const was = localGeometry({ ...a, labelAt: undefined }, texts).prims.find((q) => q.t === "text" && q.role === "xref") as Extract<Prim, { t: "text" }>;
-    expect(ref.at[0] - was.at[0]).toBe(3);
     // An unlinked end has no place: its label alone, on the wire's line on a horizontal end.
     a.rot = 270;
     a.labelAt = undefined;
-    const lone = localGeometry(a, { tag: "", label: "FAN RUN", xref: "" });
-    const lab = lone.prims.find((q) => q.t === "text" && q.role === "label") as Extract<Prim, { t: "text" }>;
-    // At 1.8 mm since v0.8 E35.
-    expect(lab.at[1]).toBeCloseTo((textUnits("detail") * CAP_HEIGHT) / 2, 9);
+    const lone = line(localGeometry(a, { tag: "", label: "FAN RUN", xref: "" }));
+    expect(lone.map((x) => x.text)).toEqual(["FAN RUN"]);
+    expect(lone[0]!.at[1]).toBeCloseTo((textUnits("detail") * CAP_HEIGHT) / 2, 9);
   });
 });
 

@@ -556,7 +556,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const tx1 = add("transformer", 26, 30, { label: "TX1", params: { rating: "230/24V 300VA" } });
   w([fPri, "2"], [tx1, "P1"]);
   w([fPri, "4"], [tx1, "P2"]);
-  w([tx1, "E"], [add("earth", 34, 36, { params: { type: "protective" } }), "E"]);
+  w([tx1, "E"], [add("earth", 34, 35, { params: { type: "protective" } }), "E"]);
   const fSec = add("isolator", 26, 42, { label: "10A TYPE D", params: { function: "breaker", poles: 1, operator: "none" } });
   w([tx1, "S1"], [fSec, "1"]);
   w([fSec, "2"], tap(R.cct, 50));
@@ -776,7 +776,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const sock = add("socket", 10, 66, { label: "13A SOCKET\nFOR LAPTOP USE" });
   w([fSock, "2"], [sock, "L"]);
   w([fSock, "4"], [sock, "N"]);
-  w([sock, "E"], [add("earth", 24, 60, { params: { type: "protective" } }), "E"]);
+  w([sock, "E"], [add("earth", 24, 59, { params: { type: "protective" } }), "E"]);
   // The network transformer, a breaker on each side, onto G and G0.
   const fTx2 = add("isolator", 36, 52, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(ul, 36), [fTx2, "1"]);
@@ -784,7 +784,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const tx2 = add("transformer", 36, 64, { label: "TX2", params: { rating: "230/24V 300VA" } });
   w([fTx2, "2"], [tx2, "P1"]);
   w([fTx2, "4"], [tx2, "P2"]);
-  w([tx2, "E"], [add("earth", 44, 70, { params: { type: "protective" } }), "E"]);
+  w([tx2, "E"], [add("earth", 44, 69, { params: { type: "protective" } }), "E"]);
   const fG = add("isolator", 50, 74, { label: "10A TYPE D", params: { function: "breaker", poles: 1, operator: "none" } });
   w([tx2, "S1"], [fG, "1"]);
   // G and G0 on to the controller and the network switch (sheet 15).
@@ -799,7 +799,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const psu = view(PSU, 110, 62);
   w([fPsu, "2"], [psu, "L"]);
   w([fPsu, "4"], [psu, "N"]);
-  w([psu, "E"], [add("earth", 102, 58, { params: { type: "protective" } }), "E"]);
+  w([psu, "E"], [add("earth", 102, 57, { params: { type: "protective" } }), "E"]);
   const r24 = rail(D.V24, 100, 82, 42);
   const r0dc = rail(D.VDC0, 100, 84, 42);
   w([psu, "+"], tap(r24, xOf(psu, "+")));
@@ -821,7 +821,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const psuV = view(psuM, 10, 28);
   w([psuV, "1"], tap(cG, xOf(psuV, "1")));
   w([psuV, "2"], tap(cG0, xOf(psuV, "2")));
-  w([psuV, "3"], [add("earth", xOf(psuV, "3") + 6, 34, { params: { type: "protective" } }), "E"]);
+  w([psuV, "3"], [add("earth", xOf(psuV, "3") + 6, 33, { params: { type: "protective" } }), "E"]);
   const hostV = view(host, 40, 28);
   for (const pin of ["1", "2", "3"]) {
     const t = term(xOf(hostV, pin));

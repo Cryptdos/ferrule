@@ -4,7 +4,7 @@
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
   import { blockHalf } from "../../core/blocks";
-  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isFieldWire, isScreenWire, labelOnLinkEnd, legLabels, routeOf, wireTexts } from "../../core/wires";
+  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isFieldWire, isScreenWire, labelOnLinkEnd, legLabels, routeOf, wireTexts } from "../../core/wires";
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
   import { coreCss } from "../../core/wirecolours";
@@ -92,6 +92,8 @@
   const field = $derived(new Set(page.segments.filter((s) => isFieldWire(page, s)).map((s) => s.id)));
 
   const onBusbar = (ref: [string, string]) => isBar(page.elements.find((e) => e.id === ref[0]));
+  /** Data cables, a wire to a port, are dotted (v0.8 E147): never taken for a field wire's dashes. */
+  const data = $derived(new Set(page.segments.filter((s) => isDataCable(project, page, s)).map((s) => s.id)));
   /** Wires from a cable screen are dashed like the screen (26). */
   const screen = $derived(new Set(page.segments.filter((s) => isScreenWire(page, s)).map((s) => s.id)));
 
@@ -135,7 +137,7 @@
       {@const drawn = (fan?.points ?? pts).map((p) => p.join(",")).join(" ")}
       {@const c = condById.get(seg.conductor)}
       <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
-      <polyline class:field={field.has(seg.id) && !flow?.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
+      <polyline class:field={field.has(seg.id) && !flow?.has(seg.id)} class:data={data.has(seg.id) && !flow?.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
       {#if flow?.has(seg.id)}
         <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). A field wire carrying
              current is drawn solid under them, so they read as moving (v0.8 E105); dashed again when it carries none. -->
@@ -303,6 +305,12 @@
   }
   .wires polyline.screen {
     stroke-dasharray: 0.6 0.4;
+  }
+  /* Round dots, evenly spaced (v0.8 E147): a data cable, plainly not a field wire's dashes. */
+  .wires polyline.data {
+    stroke-dasharray: 0.01 0.55;
+    stroke-linecap: round;
+    stroke-width: calc(var(--thin) * 1.6);
   }
   .section rect {
     fill: none;

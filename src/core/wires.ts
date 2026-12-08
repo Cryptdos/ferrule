@@ -233,6 +233,20 @@ export function isFieldWire(page: Page, seg: Segment): boolean {
   return end(seg.from) || end(seg.to);
 }
 
+/**
+ * A data cable (v0.8 E147): a wire with an end on a port, a plant's or module's terminal shown as an Ethernet or
+ * USB port (v0.6 E48). Drawn dotted, so it isn't taken for a field wire, which is dashed. A comms cable's cores
+ * (RS485 on ordinary terminals) aren't data cables: they stay dashed, as field wires are.
+ */
+export function isDataCable(project: Pick<Project, "plant">, page: Page, seg: Segment): boolean {
+  return [seg.from, seg.to].some(([id, t]) => {
+    const el = page.elements.find((e) => e.id === id);
+    if (el?.symbol !== "plant-view") return false;
+    const item = project.plant.find((p) => p.id === el.params.plant);
+    return !!item?.pins?.[t]?.shownAs;
+  });
+}
+
 /** Is this part an earth: the earth symbol, or a terminal of the Earth type (9, 24)? */
 export function isEarthPart(el: Element | undefined): boolean {
   return !!el && (el.symbol === "earth" || (el.symbol === "terminal" && el.params.function === "earth"));

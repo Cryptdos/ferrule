@@ -607,7 +607,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const c0 = rail(V0!.id, 4, 50, 140);
   // An earth block with one wire on terminal 8 and an earth drawn off one end (E48).
   const eb = add("connector-block", 20, 20, { params: { terminals: 10, strip: "double" } });
-  const earth = add("earth", 30, 40);
+  const earth = add("earth", 30, 39);
   parts.earthBlock = eb;
   w([eb, "E2"], [earth, "E"]);
   const scr = add("terminal", 40, 20, { params: { function: "earth" } });
@@ -836,7 +836,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([rcd, "4"], [plug, "S2"]);
   w([plug, "P1"], [socket, "L"]);
   w([plug, "P2"], [socket, "N"]);
-  w([socket, "E"], [add("earth", 132, 40, { params: { type: "protective" } }), "E"]);
+  w([socket, "E"], [add("earth", 132, 39, { params: { type: "protective" } }), "E"]);
   note(96, 66, [
     "Contacts, buttons, coils, lamps and breakers are 4 units",
     "from terminal to terminal, their heads, boxes and marks",
