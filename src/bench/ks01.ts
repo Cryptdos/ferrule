@@ -1256,7 +1256,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const details = addGaPage(p, "Details", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, backup.id);
   const sp = detailSpace();
   const frameB = addGaItem(p, details.id, { kind: "frame", detail: detB.id, x: sp.x + 5, y: sp.y + 5, w: 1, h: 1, zoom: 1, turned: true });
-  const frameC = addGaItem(p, details.id, { kind: "frame", detail: detC.id, x: sp.x + 5 + frameB.w + 10, y: sp.y + 5, w: 1, h: 1, zoom: 0.5 });
+  // C at 1:1.5 (E227), between 1:1 and 1:2.
+  const frameC = addGaItem(p, details.id, { kind: "frame", detail: detC.id, x: sp.x + 5 + frameB.w + 10, y: sp.y + 5, w: 1, h: 1, zoom: 1 / 1.5 });
   const row2 = sp.y + 5 + Math.max(frameB.h, frameC.h) + CAPTION_MM + 5;
   const frameA = addGaItem(p, details.id, { kind: "frame", detail: detA.id, x: sp.x + 5, y: row2, w: 1, h: 1, zoom: 0.5 });
   const frameD = addGaItem(p, details.id, { kind: "frame", detail: detD.id, x: sp.x + 5 + frameA.w + 10, y: row2, w: 1, h: 1, zoom: 0.5 });
@@ -1273,7 +1274,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "Place detail…: A to E in a table,",
       "E Not shown yet. Rename or rescale",
       "one in its row: its caption follows",
-      "(E193).",
+      "(E193). C at 1:1.5 (E227).",
     ].join("\n"),
   });
   Object.assign(ga, { detA, detB, detC, detD, detE, frameA, frameB, frameC, frameD });

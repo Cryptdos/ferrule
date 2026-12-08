@@ -1365,8 +1365,8 @@ export function cutoutText(s: string | undefined): string {
 // ---------------------------------------------------------------------------
 // Detail sheets (design-v0.3 §6)
 
-/** The scales a frame can be: paper mm per real mm (2:1, 1:1, 1:2, 1:5). */
-export const DETAIL_ZOOMS = [2, 1, 0.5, 0.2];
+/** The scales a frame can be: paper mm per real mm (2:1, 1:1, 1:1.5, 1:2, 1:5; 1:1.5 v0.8 E227). */
+export const DETAIL_ZOOMS = [2, 1, 1 / 1.5, 0.5, 0.2];
 
 /** A frame's scale as it's written: 2:1, 1:1, 1:5. */
 export const zoomText = (k: number) => (k >= 1 ? `${Number(k.toFixed(2))}:1` : `1:${Number((1 / k).toFixed(2))}`);

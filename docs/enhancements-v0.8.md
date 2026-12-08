@@ -2871,7 +2871,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 12: codes centred; in Simulate, a lit lamp with no letters on it.
 
-- [ ] **E225. Through a detail's frame, a layout works as it does on its own sheet.** *Fix. `Canvas.svelte` (the `gadrag` gesture's `through`, the selection's outlines), E177, E198, E185. Raised 8 Dec 2026, on build 0.8.118.*
+- [x] **E225. Through a detail's frame, a layout works as it does on its own sheet.** *Built: PR 333.* *Fix. `Canvas.svelte` (the `gadrag` gesture's `through`, the selection's outlines), E177, E198, E185. Raised 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remarks:* snapping and alignment references don't work when aligning through a detail box; phantom blue squares show when dragging an item through one; three items picked on a label plate have no highlight boxes, so it isn't obvious they're selected.
 
@@ -2891,7 +2891,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 12 and detail A: L1 to L3 on the PHASES plate with no boxes.
 
-- [ ] **E227. A detail can be 1:1.5.** *Tweak. `ga.ts` (`DETAIL_ZOOMS`), E193. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E227. A detail can be 1:1.5.** *Built: PR 333.* *Tweak. `ga.ts` (`DETAIL_ZOOMS`), E193. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your remark:* 1:1 is too big and 1:2 comes out too small; it only has to be big enough to present well, not easy to copy to scale off a print. A panel is marked out from the written dimensions, not scaled off the paper.
 
