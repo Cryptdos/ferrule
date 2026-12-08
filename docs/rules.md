@@ -1,0 +1,107 @@
+# Ferrule's standing rules
+
+What Ferrule is and does, and what it doesn't: the rules every build is made to. Adopted 8 Dec 2026, at build 0.8.118, by gathering what had been spread across `CLAUDE.md`, each plan's ground rules, the list's *Looked at and left as they are*, `DESIGN.md` and the specification.
+
+## How this list works
+
+- **One list.** Every standing rule about the product is here, and only here. `CLAUDE.md` and each plan cite a rule by its number (*R6*) rather than restating it. A plan's ground rules keep only what's particular to its build: its entries and its scope.
+- **A rule changes only by an entry** that says it turns the rule round. The old line is struck through, with the entry's number and the date, and never deleted. A new rule gets the next number, and numbers are never reused.
+- **Going forward only.** Judgement calls made in past builds (each plan's §6) aren't gathered here. One becomes a rule when you raise it, or when you confirm it in testing.
+- **Reviewed at step 0** of each build: anything a build will turn round is named in its plan.
+- **How the work is done** (PRs, syncing the folder, print pictures, reports) is `CLAUDE.md`'s, not this list's.
+- **This is the user's list.** It's synced with the notes folder as `rules.md`, as the entries list is.
+
+## A. Ethos
+
+- **R1. Functionality first.** The interface can be plain; it must be readable and quick. Effort goes where it saves drafting time, not into decoration.
+- **R2. Beautiful drawings without fuss.** A clean relay-logic layout: rails across the top and bottom, coils in a row, contacts above them, terminals on a rail, field plant below.
+- **R3. Generate, don't type.** Tags, wire and terminal numbers, cross-references and labels come from the data. A copied tag that doesn't match should be impossible.
+- **R4. Keep it small.** No font pickers, no styling options. If it doesn't make drawings faster or more correct, it waits.
+- **R5. Simple, consistent parts; no Swiss-army-knife features.**
+
+## B. Where things live
+
+- **R6. One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step that made it.
+- **R7. A new thing is a setting on a part that exists,** wherever it can be, and plant wherever it's a device with terminals. A new part is the last resort.
+- **R8. Plant and modules share one piece of code** wherever an entry covers both. They drifted apart once (v0.7 E19).
+- **R9. Nothing is built in but the Earth** (E149). New parts are parts like any other; new settings start empty or as today. Projects and supplies start empty; preferred setups go in templates.
+- **R10. Nothing is filled in by itself where it's set by hand:** a point's terminal roles (v0.6 E27), Panel data (v0.7 E34).
+- **R11. A colour set by hand is never changed by anything automatic** (E92).
+- **R12. A device is edited where it lives,** in the project or the library, and synced only by hand. A project opens with its own devices and reads nothing from the library until the Devices window is open. Importing never overwrites (E114).
+- **R13. A door device's text is its part's label and nothing else,** with no tag beside a label (E184).
+- **R14. A push button's colour is its device's,** and it isn't on the schematic (E141).
+- **R15. Design templates are a list of their own,** separate from Draft's.
+- **R16. Controllers and their modules stay tagged A** (v0.7 E30).
+
+## C. What Ferrule doesn't do
+
+Settled, and not to creep back.
+
+- **R17. No Generate tool** for plant, recipes or built-in plant types.
+- **R18. No Door view and no fascia note in Design.**
+- **R19. Allocation is manual.** Suggest only proposes.
+- **R20. One controller per panel; one project is one panel** (v0.7 E29).
+- **R21. No Help window, ever** (E11). Help is documentation, outside the application.
+- **R22. One drawing, drawn one way** (E140, E152). No Streamlined view, no colour print; print and PDF ask nothing.
+- **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.
+- **R24. No guides in Draft** (E178).
+- **R25. No chain stubs on a module view** (E144).
+- **R26. A panel switch stays a contact** with *Operated by*, not a part of its own (E3, looked at and left).
+- **R27. A motor's phase rotation isn't checked** (E124). A reversing starter swaps two phases on purpose, and which way a motor turns is found at commissioning. A line missing, or two terminals on one line, is checked.
+
+## D. Drawing
+
+- **R28. Plant is drawn once** (E88, E94, E112). A plant view shows whole sections: its Power, its Controls, or both. A module view shows a run of channels in sequence, never ticked one by one.
+- **R29. A door device isn't sized or turned by hand:** it's its device's size (E189).
+- **R30. Nothing is drawn under 1.8 mm.** Text sizes are set in millimetres.
+- **R31. Nothing moves by itself; it's offered** (ruled 8 Dec 2026, from E153, E155 and E195). Where something sits on something else, Check says so and what to drag (CK-11, CK-81, CK-85). Where a gap could be closed, *Close up* is offered, not done.
+
+## E. Simulate, loads and ratings
+
+- **R32. Simulate changes nothing outside Simulate** (ruled 3 Dec 2026, E80). The drawing, the numbers, Check and the file are untouched by it.
+- **R33. Loads and ratings are Simulate's alone** (E107; CK-18 withdrawn). They're worked out only there, off the drawing's thread. Nothing in Draft, Layout or Check works them out or reports them.
+- **R34. A fused terminal is read against its rating,** in Simulate (E167, turning R33 round for fused terminals).
+- **R35. *Max*, never *worst case*:** everything a thing can reach, all on at once, with no diversity and no inrush.
+- **R36. Red is a fault, amber a warning.** A load over a rating is never red (E107), and nothing live is red for being live (E202).
+- **R37. `-- A` stays where amps aren't known,** with why said beside it (E118).
+- **R38. A supply's voltage can always be typed.** The list offers and never restricts (E123).
+
+## F. Check
+
+- **R39. Check gets no finding the list doesn't ask for** (E49). An abundance of unnecessary warnings stops people resolving the real ones.
+
+## G. The interface
+
+- **R40. Names in the interface are the ones the entries give.** On top of v0.7's:
+  - *Clear all numbers* and *Auto number* (E31)
+  - *Legend* with *Below*, *Above*, *Left*, *Right* (E5)
+  - *Add pictures…* (E14)
+  - plate tags *LP1, LP2…* (E1)
+  - *Go to device* (E134)
+  - *Guides* (E177)
+  - *Feed* and *Rail*, a rail's *Draws as* (E143)
+  - *Name on top* and *Name at the side* (E144)
+  - *Under* and *Down*, a plant view's *Text* (E144)
+  - *Wired* and *From a rail*, a lamp's test feed (E142)
+  - *power in/out* (E174)
+  - *Panel wire* and *Field core* (E169)
+  - *Waiting* (E203)
+  - *SPARE* (E144, E154)
+
+  There's no *Streamlined* (E152).
+- **R41. What the modifier keys mean,** wherever they're used. A new use fits one of these, or an entry says why not.
+  - **Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.
+  - **Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.
+  - **Alt:** just there, for one drag or drop: no guides or distances, no butting on a rail, no snap midway.
+  - **Right-click:** Layout's align and distribute menu, the only right-click menu.
+  - **Esc:** cancel, then close the top window, then clear the selection.
+
+## H. Files
+
+- **R42. No backwards compatibility before release** (v0.5 A30). A change to what a file must hold moves `FORMAT_VERSION` on. A file of any other format is refused, naming the Ferrule it needs.
+- **R43. Files made on test builds aren't kept** (ruled 4 Dec 2026). The examples and KS-01 are rebuilt with every format change.
+
+## I. Words and references
+
+- **R44. Standards named are your references.** Never write that Ferrule complies with one.
+- **R45. Generic examples only.** No firms, clients, drawing numbers or product names from reference material, in the code, the docs or the examples.

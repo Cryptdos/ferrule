@@ -658,7 +658,7 @@ General arrangement (GA) sheets drawn to scale. Positions and sizes are in milli
 - **LA-15** A **Device (no schematic part)** takes its own name (for the bill of materials), tag, size and door cut-out (`22.3` round, or `92 x 92`).
 - **LA-16** **Label plates** are at true size; text may have a second line; *Engraved text height* in mm; the text sits in the middle or at any of eight places round the edge. Every plate is tagged **LP1, LP2…** (v0.8 E1), shown in its Properties and not typed: a plate takes the next number when it's placed (pasted or copied too), and a deleted plate's number isn't given out again (LP1, LP2, LP3 placed, LP2 deleted: the next is LP4). The project keeps the highest number given; Renumber and *Lock numbering* leave plate tags alone. On a view where a plate's words won't fit at their engraved height (and never under 1.8 mm on paper), they're left off and its tag is printed in their place, the plate's outline still at true size in its true place; where they fit, they're drawn as before, so a detail at a larger scale carries the wording.
 - **LA-17** **Dimensions**: click each point (snapping to edges and middles), then double-click where the line goes. *Chain* gives the gaps along a run; *Baseline* each distance from the first point. A dimension follows the items it's on when they move.
-- **LA-18** Dragging moves an item in 5 mm steps (`Shift`: 1 mm), and stops at the sheet's drawing area, so nothing is lost off the sheet (v0.8 E186). **Every item on a layout sheet is drawn wherever it is** (v0.8 E186), on its plate, half off it or right off it, on screen and in print; Check says which are off (CK-44). **Shift and drag draws a selection box** (v0.8 E182) from wherever it starts, over a part or not, and moves nothing; what's wholly inside it is added to what's selected, so a rail or trunking it's drawn across isn't caught with the parts on it. Shift and click adds or takes away one part. A drag on the empty sheet outside the enclosure draws a box too; inside it, empty space pans. Arrow keys nudge 5 mm, `Shift`+arrow 1 mm. `R` rotates (not a door device, v0.8 E189). `Del` removes it from the GA (not from the schematic).
+- **LA-18** Dragging moves an item in 5 mm steps (`Shift`: 1 mm), and stops at the sheet's drawing area, so nothing is lost off the sheet (v0.8 E186). **Every item on a layout sheet is drawn wherever it is** (v0.8 E186), on its plate, half off it or right off it, on screen and in print; Check says which are off (CK-44). **Shift and drag draws a selection box** (v0.8 E182) from wherever it starts, over a part or not, and moves nothing; what's wholly inside it is added to what's selected, so a rail or trunking it's drawn across isn't caught with the parts on it. Shift and click adds or takes away one part. A drag on the empty sheet outside the enclosure draws a box too; inside it, empty space pans. Arrow keys nudge 1 mm, `Shift`+arrow 5 mm (v0.8 E200, LA-59). `R` rotates (not a door device, v0.8 E189). `Del` removes it from the GA (not from the schematic).
 - **LA-19** An item's Properties gives X, Y, width, height, *Rotate*, *Delete*, a link to the schematic part on its sheet, and its device, shown, not set, with *In Design →* to its row in Design's Devices view (DE-86).
 - **LA-20** Labels sit in the middle of each device, across or along it, whichever is longer. On very small devices the text shrinks, but stays readable on an A4 print.
 - **LA-21** A selected rail shows its fill: *n of m mm (x%), k devices*, with overlaps and overhangs counted.
@@ -980,10 +980,14 @@ Design's findings appear only once a project uses Design.
 | Mouse | Does |
 |---|---|
 | Click | Select; place; operate (Simulate) |
-| `Shift`/`Ctrl`+click | Add to the selection |
+| `Shift`/`Ctrl`+click | Add to the selection (Layout: add or take away one) |
 | Drag on a part | Move |
-| Drag a selected part's label, a rail's end name, a selected coil's contact table | Move it anywhere (`Ctrl`: half-unit steps) |
-| Drag on empty paper | Box-select |
+| Drag a selected part's label, a rail's end name, a selected coil's contact table | Move it anywhere (`Ctrl`: half-unit steps; a rail's colour code a quarter, DR-52) |
+| Drag on empty paper | Box-select (Layout: inside the enclosure it pans) |
+| `Shift`+drag (Layout) | Box-select from anywhere, over a part or not (LA-18) |
+| `Ctrl`+click while placing (Layout) | Place it and pick up the next in *Place parts* (LA-51) |
+| `Alt` held while dragging or dropping (Annotate, Layout) | Just there: no guides or distances, no butting on a rail, no snap midway (WN-31, LA-52, LA-56, LA-57) |
+| Right-click with two or more selected (Layout) | Align and distribute (LA-58) |
 | Double-click a contact, a link end or a row of a coil's contact table | Jump to its coil, its partner, or that contact (a coil goes nowhere: its contact table does that; v0.8 E156) |
 | Scroll | Zoom; in a number box, step the value (`Shift`: ten steps) |
 | Middle-drag | Pan |
