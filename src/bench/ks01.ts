@@ -41,6 +41,7 @@ import {
   addSwitchedLine,
   setLampTestFeed,
   conductorsOf,
+  updateDistribution,
   connect,
   linkContact,
   pairLinkEnds,
@@ -755,12 +756,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateElement(p, page.id, kc.id, { params: { xrefDx: 4, xrefDy: -6 } });
   parts.tableCoil = kc;
   // A cable screen, dashed (E67), its cable text a block of its own, dragged apart from its label (E87).
-  const scr2 = add("screen", 110, 40, { label: "SENSOR CABLE", params: { span: 6, cable: "2C 0.75 mm² SCREENED" } });
+  // Up 4 units with the table under it, for the uninterrupted supply's two rows (E232).
+  const scr2 = add("screen", 110, 36, { label: "SENSOR CABLE", params: { span: 6, cable: "2C 0.75 mm² SCREENED" } });
   updateElement(p, page.id, scr2.id, { ratingAt: [0, 2] });
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
-  // Up 4 units for the backup sheet's supply (E174), so its two rows fit.
-  const sizes = addElement(p, page.id, "wiresizes", [110, 43], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
+  const sizes = addElement(p, page.id, "wiresizes", [110, 39], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -930,6 +932,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.wideU = w([qWide, "2"], [wide, "U"]);
   wires.wideV = w([qWide, "4"], [wide, "V"]);
   wires.wideW = w([qWide, "6"], [wide, "W"]);
+  // An uninterrupted supply (E232), UL and UN in yellow, each ticked *Mark with name*: the rails read UL and UN at
+  // their ends, and the wire on through a plain terminal to ON UPS reads UL, its number not printed anywhere.
+  const unint = addSupply(p, { name: "Uninterrupted", voltage: 230, system: "1ph", conductors: [{ name: "UL", colour: "Ye" }, { name: "UN", colour: "Ye" }] });
+  const [UL, UN] = conductorsOf(p, unint.id);
+  // Tags clear of the backed-up supply's made later (sheet 14), so its numbers stay as they were; not printed anyway.
+  [UL!, UN!].forEach((d, i) => updateDistribution(p, d.id, { markWithName: true, tag: 20 + i }));
+  const rUL = rail(UL!.id, 6, 62, 40);
+  const rUN = rail(UN!.id, 6, 82, 40);
+  const xUps = add("terminal", 20, 68, { params: { strip: "X0" } });
+  const upsLamp = add("lamp", 20, 75, { label: "ON UPS" });
+  parts.upsTerminal = xUps;
+  parts.upsLamp = upsLamp;
+  wires.upsDrop = w([rUL, "14"], [xUps, "1"]);
+  wires.upsOn = w([xUps, "2"], [upsLamp, "+V"]);
+  wires.upsBack = w([upsLamp, "-V"], [rUN, "14"]);
+  // Fed by an Incoming supply of its own, so Check doesn't say nothing supplies it.
+  const incU = add("supply", 34, 55, { label: "230V UPS", params: { supply: unint.id } });
+  w([incU, "L"], [rUL, "28"]);
+  w([incU, "N"], [rUN, "31"]);
   note(76, 50, [
     "On the GA (sheets 12 and 13): DOOR ISOLATOR's body on",
     "the backplate behind the door, its handle on the door",
@@ -938,6 +959,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "WIDE NUMBERS (E220): 2.0 mm, 10-51 left of its wire and",
     "10-54 right, where there's room; 10-52 between them has none",
     "either side, so it's written along its wire. None touching.",
+    "ON UPS (E232): UL and UN ticked Mark with name. The rails",
+    "read UL and UN, no number; the wire past X0 reads UL, in the",
+    "wire list and the markers too. Untick UL: its number is back.",
   ]);
 
   // ---------------------------------------------------------------- Devices (v0.8.x5 step 3)

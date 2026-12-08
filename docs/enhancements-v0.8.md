@@ -2948,7 +2948,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 12 and its details; CP-02's door at 1:13.7 and its detail A.
 
-- [ ] **E232. A supply's conductor can mark its wires with its name.** *Missing. `model.ts` (`Distribution`), `renumber.ts` (rule 1), `SuppliesDialog.svelte`, `checks.ts`; v0.5 A23, NU-7. Raised and ruled 8 Dec 2026, on build 0.8.118. Turns round, for a ticked conductor only, 25 Nov 2026's ruling that a supply's wires carry a number.*
+- [x] **E232. A supply's conductor can mark its wires with its name.** *Built: PR 324.* *Missing. `model.ts` (`Distribution`), `renumber.ts` (rule 1), `SuppliesDialog.svelte`, `checks.ts`; v0.5 A23, NU-7. Raised and ruled 8 Dec 2026, on build 0.8.118. Turns round, for a ticked conductor only, 25 Nov 2026's ruling that a supply's wires carry a number.*
 
   **What's wanted.** *Your remark:* a panel with L, N and UL, UN for an uninterrupted supply, its wires yellow: great for safety, saying at the wire that it may still be live. *Your ruling:* a small tick on a supply that says *Mark with name*, so every wire connected carries that name instead of the number, in the wire markers export.
 

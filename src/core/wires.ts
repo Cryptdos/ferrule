@@ -5,7 +5,7 @@
  */
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Rect, type Vec } from "./geometry";
-import { EARTH_DIST, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
+import { EARTH_DIST, supplyMark, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
@@ -314,13 +314,17 @@ function longestLeg(pts: Vec[]): number {
 
 export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Segment) => Vec[]): Set<string> {
   const out = new Set<string>();
-  const best = new Map<string, { id: string; len: number }>();
+  const best = new Map<string, { id: string; len: number; drop: boolean }>();
+  // A drop onto a rail or block prints no number of its own (v0.8 E152), so a wire's other legs are preferred for its
+  // number, the longest of them: a wire marked UL from its rail through a terminal reads UL past it (v0.8 E232).
+  const bars = new Set(page.elements.filter((e) => isBar(e)).map((e) => e.id));
   for (const seg of page.segments) {
     if (seg.showNumber === true) out.add(seg.id);
     if (seg.showNumber !== undefined || !numberByDefault(page, seg, earth)) continue;
     const len = longestLeg(route(seg));
+    const drop = bars.has(seg.from[0]) || bars.has(seg.to[0]);
     const b = best.get(seg.conductor);
-    if (!b || len > b.len) best.set(seg.conductor, { id: seg.id, len });
+    if (!b || (b.drop && !drop) || (b.drop === drop && len > b.len)) best.set(seg.conductor, { id: seg.id, len, drop });
   }
   // A conductor already numbered by hand on this sheet doesn't get a second one.
   const byHand = new Set(page.segments.filter((s) => s.showNumber === true).map((s) => s.conductor));
@@ -584,7 +588,7 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   for (const c of project.conductors) {
     if (!page.segments.some((x) => x.conductor === c.id)) continue;
     const d = supplyOf(project, c);
-    if (d && c.number === String(d.tag)) supplied.add(c.id);
+    if (d && c.number === supplyMark(d)) supplied.add(c.id);
   }
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
@@ -606,10 +610,10 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   return out;
 }
 
-/** The number a rail or block prints at its end: its supply's tag (v0.8 E36), or none. */
+/** The number a rail or block prints at its end: its supply's tag (v0.8 E36), or its name where it marks with it (E232). */
 function railNumber(project: Project, bar: Element): string {
   const d = typeof bar.params.dist === "string" && bar.params.dist ? project.distributions.find((x) => x.id === bar.params.dist) : undefined;
-  return d?.tag === undefined ? "" : String(d.tag);
+  return d ? supplyMark(d) : "";
 }
 
 /** The label a wire prints by the usual rules: see `legLabels`. */

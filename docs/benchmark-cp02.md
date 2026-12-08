@@ -17,7 +17,7 @@ On sheets 7, 9 and 10 the 0V rail's colour code at its left end is slid along th
 | FCCT | CCT through the fire alarm healthy and emergency stop healthy relays: drops on either |
 | PCCT | FCCT through both pressurisation units' healthy relays: the heat pumps run on it |
 | LT | Lamp test: CCT while the lamp test button is held, onto every lamp's test terminal |
-| UL, UN | The UPS's output (local rails) |
+| UL, UN | The UPS's output: a supply of its own, each conductor ticked *Mark with name* (v0.8 E232), so the rails read `UL` and `UN` at each end and every wire on them is marked UL or UN, its number not printed |
 | G, G0 | 24 V AC from TX2: the controller, the network switch, the pressure sensors |
 | +24V, 0VDC | From the 24 V DC power supply: the display and the flow meters |
 

@@ -124,7 +124,7 @@ describe("CP-02 fixture", () => {
     const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/Sheet \d+(, rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([
       "73 items have a fixed tag or a locked number",
-      "a power rail is on no supply, so its wires are numbered by position, not by a supply",
+      // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).
       "Spare: 17 controller channels",
       "EMERGENCY STOP (S2-47) is drawn in the field but isn't plant in Design's table",
       // A number between drops 3 apart, too long for the gap either side and its wire too short to write it along

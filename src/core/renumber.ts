@@ -26,7 +26,7 @@ import { feeds } from "./feed";
 import { refreshConductors, supplyOf } from "./conductors";
 import { keepsNumber, keepsPlantTag, keepsTag, numberingLocked } from "./locks";
 import { columnOf, type Vec } from "./geometry";
-import type { Conductor, Element, Page, Project } from "./model";
+import { supplyMark, type Conductor, type Element, type Page, type Project } from "./model";
 import { assignAddresses, collisionSuffix, type Placed } from "./numbering";
 import { requireSymbol, terminalPoint } from "./symbols";
 import { tagPrefix } from "./tags";
@@ -258,13 +258,14 @@ export function renumber(project: Project): RenumberResult {
   const condItems: Item[] = [];
   const takenWires = new Set<string>();
   for (const c of project.conductors) if (keepsNumber(project, c)) takenWires.add(c.number);
-  // 1. A wire on a supply carries the supply's number (v0.5 A23), terminal or not.
+  // 1. A wire on a supply carries the supply's number (v0.5 A23), through plain terminals; its name where its conductor
+  // is ticked *Mark with name* (v0.8 E232).
   const fromTerminal = new Set<string>();
   for (const c of project.conductors) {
     if (keepsNumber(project, c)) continue;
     const d = supplyOf(project, c);
     if (!d) continue;
-    c.number = String(d.tag);
+    c.number = supplyMark(d);
     fromTerminal.add(c.id);
     result.wires++;
   }

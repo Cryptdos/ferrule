@@ -3445,7 +3445,7 @@ export function deleteSupply(project: Project, id: string): void {
 }
 
 /** A conductor's name, tag or colour; its role is its supply's. */
-export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string; size?: string }): Distribution {
+export function updateDistribution(project: Project, id: string, patch: { name?: string; tag?: number | string; colour?: string; size?: string; markWithName?: boolean }): Distribution {
   const d = project.distributions.find((x) => x.id === id);
   if (!d) throw new OpError(`No conductor "${id}"`);
   if (patch.name !== undefined) {
@@ -3455,6 +3455,11 @@ export function updateDistribution(project: Project, id: string, patch: { name?:
     d.name = name;
   }
   if (patch.tag !== undefined) d.tag = supplyTag(patch.tag);
+  // *Mark with name* (v0.8 E232): off to start; its number is kept either way.
+  if (patch.markWithName !== undefined) {
+    if (patch.markWithName) d.markWithName = true;
+    else delete d.markWithName;
+  }
   // Its size (v0.7 E33): every wire on it has it, unless given its own.
   if (patch.size !== undefined) {
     const v = cleanSize(patch.size);

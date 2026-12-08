@@ -541,7 +541,8 @@ export function wireSizeRows(project: Project, el: Element): string[][] {
   const rows = project.supplies.flatMap((s) =>
     project.distributions
       .filter((d) => d.supply === s.id)
-      .map((d) => [[d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(d.size ?? "")]),
+      // A conductor marked with its name (v0.8 E232) prints no number.
+      .map((d) => [[d.markWithName ? undefined : d.tag, s.name, d.name].filter((x) => x !== undefined && x !== "").join(" "), colourText(d.colour), mm(d.size ?? "")]),
   );
   for (const r of el.sizeRows ?? []) rows.push([r.name, colourText(r.colour), mm(cleanSize(r.size))]);
   return rows;

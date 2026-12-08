@@ -8,6 +8,8 @@ import { isBar } from "./symbols";
 import { legLabels } from "./wires";
 import { barColour } from "./wirecolours";
 import type { Page, Project, Segment } from "./model";
+import { refreshConductors } from "./conductors";
+import { renumber } from "./renumber";
 
 await AvoidLib.load();
 const { project: p } = buildKs01(AvoidLib.getInstance());
@@ -22,8 +24,13 @@ describe("E152: a drop onto a rail or block prints no number, on every drawing",
   test("no drop prints a number", () => {
     for (const { pg, s } of drops) expect(legLabels(p, pg).get(s.id)?.number).toBeUndefined();
   });
-  test("a drop onto a rail with no number of its own keeps the wire's: CP-02's UPS output rails", () => {
+  test("a drop onto a rail with no number of its own keeps the wire's: CP-02's UPS output rails, made local again", () => {
     const { project: q } = buildCp02(null);
+    // Since v0.8 E232 they're a supply of their own, marked UL and UN: taken off it, they're the case again.
+    const ups = q.distributions.filter((d) => d.name === "UL" || d.name === "UN").map((d) => d.id);
+    for (const pg of q.pages) for (const e of pg.elements) if (isBar(e) && ups.includes(String(e.params.dist))) delete e.params.dist;
+    refreshConductors(q);
+    renumber(q);
     const kept = q.pages.flatMap((pg) =>
       pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ s, l: legLabels(q, pg).get(s.id) })).filter(({ l }) => l?.number),
     );
