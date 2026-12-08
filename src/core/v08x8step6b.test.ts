@@ -61,6 +61,8 @@ describe("E143: a feed", () => {
     const q = copy(p);
     const dist = parts.feed0!.params.dist;
     for (const pg of q.pages) pg.elements = pg.elements.filter((e) => !(e.symbol === "rail" && e.params.dist === dist && e.params.drawsAs !== "feed"));
-    expect(checkProject(q).filter((f) => /the feed 0V has no rail drawn as a rail on any sheet/.test(f.message)).length).toBe(1);
+    // One for each 0V feed: sheet 11 has three since v0.8 E233's cases.
+    const zeroFeeds = q.pages.flatMap((pg) => pg.elements).filter((e) => e.params.drawsAs === "feed" && e.params.dist === dist).length;
+    expect(checkProject(q).filter((f) => /the feed 0V has no rail drawn as a rail on any sheet/.test(f.message)).length).toBe(zeroFeeds);
   });
 });

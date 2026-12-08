@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { newProject, type Element, type Page, type Segment } from "./model";
 import { addElement, addPage, addPlant, deleteElements, linkFromSource, placePlantView, setBoundary } from "./ops";
 import { inLabelBlock, labelBlockRect, localGeometry, PLANT, viewLayout, requireSymbol, segsWidth, tagWithPlaces, terminalPoint, type Prim } from "./symbols";
-import { textUnits, type Vec } from "./geometry";
+import { lineUnits, textUnits, type Vec } from "./geometry";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { elementTexts } from "./tags";
 import { linkPlace, locate } from "./xref";
@@ -16,7 +16,8 @@ const sheet = () => {
   const p = newProject("t");
   return { p, pg: p.pages[0]!.id };
 };
-const brackets = (el: Element) => localGeometry(el, "U1").prims.filter((q) => q.t === "line" && q.pts.length === 4 && q.w !== undefined);
+// A group's line: flat since v0.8 E215, two points at the thin weight.
+const brackets = (el: Element) => localGeometry(el, "U1").prims.filter((q) => q.t === "line" && q.pts.length === 2 && q.w === lineUnits("thin"));
 
 describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () => {
   test("a view's terminals are 3 apart in boxes 2 wide, so a two- and a three-pole part wire straight down", () => {
@@ -46,11 +47,11 @@ describe("v0.6 step 3: E1, terminals 3 apart and a bracket for each group", () =
     const v = placePlantView(p, pg, named.id, [20, 76]);
     const bs = brackets(v);
     expect(bs.length).toBe(2);
-    // From the outside edge of the first box to the outside edge of the last, ends turned up.
+    // From the outside edge of the first box to the outside edge of the last, flat (v0.8 E215).
     const lay = viewLayout(v);
     const power = bs.find((b) => b.t === "line" && b.pts[0]![0] === lay.terms[0]!.x - 1)!;
-    expect(power.t === "line" && power.pts[2]![0]).toBe(lay.terms[1]!.x + 1);
-    expect(power.t === "line" && power.pts[0]![1] < power.pts[1]![1]).toBe(true);
+    expect(power.t === "line" && power.pts[1]![0]).toBe(lay.terms[1]!.x + 1);
+    expect(power.t === "line" && power.pts[0]![1] === power.pts[1]![1]).toBe(true);
     const plain = addPlant(p, "U2", "", ["1", "2"]);
     expect(brackets(placePlantView(p, pg, plain.id, [80, 76])).length).toBe(0);
   });

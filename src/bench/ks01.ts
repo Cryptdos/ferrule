@@ -743,6 +743,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     w([t24, String(l.pos[0] - 4)], [l, "+V"]);
     w([l, "-V"], [t0, String(l.pos[0] - 4)]);
   }
+  // The third's test terminal fed *From a rail*, 24V (E218): the name starts clear of its circle and runs out to the right.
+  setLampTestFeed(p, page.id, [lampsLt[2]!.id], V24!.id);
+  parts.railFedLamp = lampsLt[2]!;
   // 0V's colour code slid along its rail towards the lamps, a label of its own; its name left in the column (E155).
   updateElement(p, page.id, t0.id, { codeAt: { end: "left", at: 22 } });
   parts.slidCode = t0;
@@ -772,6 +775,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "colour code slid along its rail by itself (E155).",
     "RUN RELAY's contact table dragged clear.",
     "The screen dashed, its cable dragged below its label.",
+    "The third RUN's T fed from 24V by name: 24V clear of the lamp;",
+    "every lamp's colour below right, T or not (E218).",
     "Wire sizes: supplies, then Signals and External voltages.",
   ]);
 
@@ -1021,6 +1026,40 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.feed0 = fd0;
   wires.feed24 = w([fd24, "0"], [rv, "1"]);
   wires.feed0 = w([fd0, "0"], [rv, "2"]);
+  // A feed's name on the side away from its wire (E233): a second router, its supply on its bottom edge, fed by a pair
+  // below it with their wires going up (names and bracket below); a third, its supply on its left edge, fed by a pair
+  // one above the other with their wires to the right (names at the left, the bracket down their left, CONTROLS up
+  // the page beside it).
+  const routerUp = addPlant(p, "", "Panel router, fed from below", ["1", "2"], {
+    prefix: "U",
+    points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
+  });
+  setPlantDesign(p, routerUp.id, { inPanel: true });
+  const rvUp = placePlantView(p, feeds.id, routerUp.id, [40, 55]);
+  setGroupSide(p, feeds.id, rvUp.id, "Power", "bottom");
+  // Its tag and description at its right, clear of the wires out of its bottom edge.
+  updateElement(p, feeds.id, rvUp.id, { labelAt: [10, -4] });
+  const upAt = (t: string) => terminalPoint(rvUp, t)!;
+  const fu24 = add("rail", upAt("1")[0], upAt("1")[1] + 8, { params: { dist: V24!.id, length: 2, drawsAs: "feed" } });
+  const fu0 = add("rail", upAt("2")[0], upAt("2")[1] + 8, { params: { dist: V0!.id, length: 2, drawsAs: "feed" } });
+  parts.feedUp24 = fu24;
+  parts.feedUp0 = fu0;
+  wires.feedUp24 = w([fu24, "0"], [rvUp, "1"]);
+  wires.feedUp0 = w([fu0, "0"], [rvUp, "2"]);
+  const routerSide = addPlant(p, "", "Panel router, fed from the side", ["1", "2"], {
+    prefix: "U",
+    points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
+  });
+  setPlantDesign(p, routerSide.id, { inPanel: true });
+  const rvSide = placePlantView(p, feeds.id, routerSide.id, [80, 74]);
+  setGroupSide(p, feeds.id, rvSide.id, "Power", "left");
+  const sideAt = (t: string) => terminalPoint(rvSide, t)!;
+  const fs24 = add("rail", sideAt("1")[0] - 10, sideAt("1")[1], { params: { dist: V24!.id, length: 2, drawsAs: "feed" } });
+  const fs0 = add("rail", sideAt("2")[0] - 10, sideAt("2")[1], { params: { dist: V0!.id, length: 2, drawsAs: "feed" } });
+  parts.feedSide24 = fs24;
+  parts.feedSide0 = fs0;
+  wires.feedSide24 = w([fs24, "0"], [rvSide, "1"]);
+  wires.feedSide0 = w([fs0, "0"], [rvSide, "2"]);
   note(76, 20, [
     "The router's supply from two feeds, 24V and 0V, side by",
     "side under one bracket reading CONTROLS: no rail line,",
@@ -1029,6 +1068,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "feeds 24V). The wire check lists its two wires as drops",
     "onto 24V and 0V. Set one to Rail in its Properties and",
     "back; Go to lists where its rails are drawn (E143).",
+    "Below: a pair with wires going up, names and bracket under",
+    "them; a pair one above the other, wires to the right, names",
+    "at the left and the bracket down their left (E233).",
   ]);
 
   // The door and the backplate behind it (E115): the isolator's body placed on the plate, its handle placed with it.

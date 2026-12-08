@@ -1,6 +1,8 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
-import { EARTH_DIST, plantLabel, voltageBand, type Element, type Project } from "./model";
+import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
+import { textUnits } from "./geometry";
+import { textWidth } from "./textwidth";
 import { coilType, contactPole, isBar, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
@@ -126,22 +128,33 @@ export function elementTexts(el: Element, project: Project): GeometryText {
       const band = voltageBand(sup);
       if (band) t.band = band;
     }
-    // Feeds of one supply side by side group by themselves (v0.8 E143): the first carries the bracket and the supply's
-    // name. Side by side: on one line, each within 4 units of the next.
+    // A feed's name sits on the side of its point away from its wire (v0.8 E233): wire down, name above; up, below;
+    // to the right, at the left; to the left, at the right. With no wire yet, above.
+    // Feeds of one supply group by themselves (v0.8 E143, E233): in a row or in a column, each within 4 units of the
+    // next, their wires leaving the same way. The first (leftmost, or highest) carries the bracket and the supply's name.
     if (el.params.drawsAs === "feed" && sup) {
       const page = locate(project, el.id)?.page;
+      const side = page ? feedSide(page, el) : "above";
+      t.feedSide = side;
+      const row = side === "above" || side === "below";
       const same = (page?.elements ?? []).filter((e) => {
-        if (e.symbol !== "rail" || e.params.drawsAs !== "feed" || e.pos[1] !== el.pos[1]) return false;
+        if (e.symbol !== "rail" || e.params.drawsAs !== "feed") return false;
+        if (row ? e.pos[1] !== el.pos[1] : e.pos[0] !== el.pos[0]) return false;
         const de = project.distributions.find((x) => x.id === e.params.dist);
-        return de?.supply === sup.id;
+        return de?.supply === sup.id && feedSide(page!, e) === side;
       });
-      const xs = same.map((e) => e.pos[0]).sort((a, b) => a - b);
+      const at = (e: Element) => (row ? e.pos[0] : e.pos[1]);
+      const sorted = [...same].sort((a, b) => at(a) - at(b));
+      const vs = sorted.map(at);
       // The run of feeds el is in, each within 4 of the next.
-      let from = xs.indexOf(el.pos[0]);
+      let from = vs.indexOf(at(el));
       let to = from;
-      while (from > 0 && xs[from]! - xs[from - 1]! <= 4) from--;
-      while (to < xs.length - 1 && xs[to + 1]! - xs[to]! <= 4) to++;
-      if (to > from && xs[from] === el.pos[0]) t.feedGroup = { to: xs[to]! - el.pos[0], name: sup.name.toUpperCase() };
+      while (from > 0 && vs[from]! - vs[from - 1]! <= 4) from--;
+      while (to < vs.length - 1 && vs[to + 1]! - vs[to]! <= 4) to++;
+      if (to > from && vs[from] === at(el)) {
+        const width = row ? 0 : Math.max(...sorted.slice(from, to + 1).map((e) => feedNameWidth(project, e)));
+        t.feedGroup = { to: vs[to]! - at(el), name: sup.name.toUpperCase(), ...(row ? {} : { column: true, width }) };
+      }
     }
   } else if (el.symbol === "link") {
     // A linked destination says what its source says, unless told not to (70).
@@ -178,4 +191,28 @@ export function calloutNumber(project: Project, el: Element): number {
     if (e.id === el.id) return n;
   }
   return 1;
+}
+
+/** Which side of its point a feed's name goes (v0.8 E233): away from the way its wire leaves. With no wire, above. */
+export function feedSide(page: Page, el: Element): "above" | "below" | "left" | "right" {
+  const seg = page.segments.find((s) => s.from[0] === el.id || s.to[0] === el.id);
+  if (!seg) return "above";
+  const pts = routeOf(page, seg);
+  const run = seg.from[0] === el.id ? pts : [...pts].reverse();
+  const a = run[0];
+  const b = run.find((q) => a && (q[0] !== a[0] || q[1] !== a[1]));
+  if (!a || !b) return "above";
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  if (Math.abs(dy) >= Math.abs(dx)) return dy > 0 ? "above" : "below";
+  return dx > 0 ? "left" : "right";
+}
+
+/** How wide a feed's name is, its number and earth sign included (v0.8 E233): for a column's bracket, beyond the widest. */
+function feedNameWidth(project: Project, el: Element): number {
+  const d = project.distributions.find((x) => x.id === el.params.dist);
+  if (!d) return 0;
+  const marked = d.markWithName && d.name.trim();
+  const num = marked || d.tag === undefined ? "" : String(d.tag);
+  return textWidth(d.name, textUnits("tag")) + (num ? textWidth(num, textUnits("detail")) + 0.3 : 0) + (d.id === EARTH_DIST ? 2 : 0);
 }
