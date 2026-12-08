@@ -2178,7 +2178,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's T1-62: the greyed box; its device taken off, the box typed in again.
 
-- [ ] **E167. A fused terminal has a rating, read against its load as the rest are.** *Tweak. SM-22, DE-89, PT-4; `supplyload.ts` (`fusedTerminal`), `deviceOver`. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns round E107's ruling of 5 Dec 2026 (*shows its load and is never checked*).*
+- [x] **E167. A fused terminal has a rating, read against its load as the rest are.** *Built: PR 302.* *Tweak. SM-22, DE-89, PT-4; `supplyload.ts` (`fusedTerminal`), `deviceOver`. Raised and ruled 7 Dec 2026, on build 0.8.86. Turns round E107's ruling of 5 Dec 2026 (*shows its load and is never checked*).*
 
   **What's wanted.** *Your ruling:* it helps, making a bill of materials up front, to set a fuse's rating and check it against a value. A fused terminal comes into line with the rest.
 

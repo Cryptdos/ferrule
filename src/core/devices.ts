@@ -307,8 +307,9 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
     gives: any || ["transformer", "module", "plant"].includes(kind),
     poles: any || ["relay", "contactor", "timer"].includes(kind),
     ways: any || kind === "block",
-    // A protective or switching device's rated current and what prints with it (v0.8 E107): not a terminal strip's.
-    rated: any || ["mcb", "isolator", "fuse", "contactor"].includes(kind),
+    // A protective or switching device's rated current and what prints with it (v0.8 E107), and a fused terminal's
+    // (E167); not a plain terminal strip's.
+    rated: any || ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind),
   };
 }
 
@@ -456,6 +457,7 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   mcb: ["ratedA", "prints"],
   isolator: ["ratedA", "prints"],
   fuse: ["ratedA", "prints"],
+  fuseTerminal: ["ratedA", "prints"],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
   lamp: ["takes", "va"],
   motor: ["takes", "va"],
@@ -482,7 +484,7 @@ export function kindColumns(kind: string, devices: readonly Partial<ProjectDevic
 function simulateReads(kind: string, col: DeviceCol): boolean {
   if (col === "va") return ["relay", "timer", "contactor", "lamp", "motor", "socket", "module", "plant"].includes(kind);
   if (col === "ratingVa") return kind === "transformer";
-  if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor"].includes(kind);
+  if (col === "ratedA") return ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind);
   if (col === "efficiency") return kind === "transformer";
   return false;
 }

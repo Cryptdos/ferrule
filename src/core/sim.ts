@@ -389,7 +389,7 @@ export function compile(project: Project): Circuit {
           if (!isOpenableTerminal(el)) break;
           const closed = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
           link(el, "1", "2", closed);
-          // A fused or switched fuse terminal shows the load through it, never read against a rating (v0.8 E107).
+          // A fused or switched fuse terminal shows the load through it, read against its rating (v0.8 E167).
           if (el.params.function === "fuse" || el.params.function === "fuse-disconnect") pole(el, "fusedTerminal");
           ops.set(el.id, (s) => !closed(s));
           inputs.push({ el: el.id, kind: "toggle", label: el.label || "Terminal (click to open)", initial: 1 });

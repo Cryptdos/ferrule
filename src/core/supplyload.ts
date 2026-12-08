@@ -24,7 +24,7 @@ import { ampsRating, type Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
 import { elementGives, plantGives } from "./supplies";
 import { supplyOf } from "./conductors";
-import { ratingDevice } from "./symbols";
+import { ratingDevice, typedAmps } from "./symbols";
 
 /** A power supply's efficiency when none is set. */
 export const DEFAULT_EFFICIENCY = 0.85;
@@ -47,7 +47,7 @@ export interface DeviceLoad {
   poles: { live?: number[]; worst: number[] };
   /** Its device's rated current, amps; never on a fused or switched fuse terminal. */
   ratedA?: number;
-  /** A fused or switched fuse terminal: its load shown, never read against a rating. */
+  /** A fused or switched fuse terminal: its load read against its rating as any device's is (v0.8 E167, turning round E107). */
   fusedTerminal: boolean;
   /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
   why?: string;
@@ -407,7 +407,8 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const el = els.get(id);
     const supply = w.supply ? c.supplies.find((x) => x.el === w.supply) : undefined;
     const volts = w.supply ? voltsOf(w.supply) : undefined;
-    const ratedA = dev.kind === "rated" && el ? positive(ratingDevice(project, el)?.ratedA) : undefined;
+    // A fused terminal (v0.8 E167): its strip's device's rated current, else its typed rating, as a fuse's is read.
+    const ratedA = !el ? undefined : dev.kind === "rated" ? positive(ratingDevice(project, el)?.ratedA) : positive(ratingDevice(project, el)?.ratedA) ?? typedAmps(String(el.params.rating ?? ""));
     const strip = el?.symbol === "terminal" ? String(el.params.strip ?? "X1") : "";
     devicesOut.push({
       id,
@@ -522,7 +523,7 @@ export const highestPole = (amps: number[] | undefined): number => (amps?.some((
 
 /** Is a device over its rated current, live or at its max (v0.8 E107)? A warning, amber; a part with no rated current never is. */
 export function deviceOver(d: DeviceLoad): { live: boolean; max: boolean } {
-  if (!d.ratedA || d.fusedTerminal) return { live: false, max: false };
+  if (!d.ratedA) return { live: false, max: false };
   const live = highestPole(d.poles.live);
   const max = highestPole(d.poles.worst);
   return { live: !Number.isNaN(live) && live > d.ratedA + 1e-9, max: !Number.isNaN(max) && max > d.ratedA + 1e-9 };

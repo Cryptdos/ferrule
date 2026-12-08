@@ -486,7 +486,7 @@
         <p class="hint">Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.</p>
       {/if}
     {/if}
-    {#each def.params.filter((x) => !x.hidden && (!x.hideOff || paramApplies(x, one, editor.project))) as p (p.key)}
+    {#each def.params.filter((x) => !x.hidden && (typeof x.hideOff === "function" ? !x.hideOff(one) : !x.hideOff || paramApplies(x, one, editor.project))) as p (p.key)}
       {@const v = one.params[p.key] ?? p.default}
       {#if !paramApplies(p, one, editor.project)}
         <label class="off" title="Doesn't apply to this {def.name.toLowerCase()} as it's set">
