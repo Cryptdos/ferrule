@@ -154,8 +154,9 @@ describe("KS-01 sheet 1: a fused terminal opened in Simulate (E80)", () => {
     expect(open.live.includes(c.wireNode.get(wires.fusedFeed!.id)!)).toBe(true);
     expect(sim.toggle(c, open, parts.fusedTerminal!.id).lamps[parts.fusedLamp!.id]).toBe(true);
   });
-  test("one conductor on the drawing: the terminal's two sides keep one number", () => {
-    expect(numberOf(wires.fusedFeed!)).toBe(numberOf(wires.fusedOn!));
+  test("two wires on the drawing (E219): the rail's side keeps 3, the side past the fuse takes the terminal's number", () => {
+    expect(numberOf(wires.fusedFeed!)).toBe("3");
+    expect(numberOf(wires.fusedOn!)).toBe(parts.fusedTerminal!.tag);
   });
 });
 

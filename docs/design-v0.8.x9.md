@@ -128,6 +128,9 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 
 *(Each small judgement call, with its step and PR.)*
 
+- **Step 1a, PR 322. E221's cause, found.** KS-01 sheet 6 was made to fail first (no feed for the wire out of INHIBIT). Feeds count hops along Simulate's flow, which takes only the parts on a loop through a supply; a wire into a volt-free input (DI1's common unwired) carries no current back, so the whole branch from the door switch on had no count. Not the plant's contact: its pins are counted once the branch is. The counts now carry on along every closed part (never a load) from the nodes the flow reached. 6-34 on both sheets; no other example's number moved.
+- **Step 1a, PR 322. E219: which side is the supply's.** The entry reads it from E34's feed. Conductors are worked out at every edit, and the feed needs a Simulate compile, too slow to run each time; so a fused or switched terminal parts where a supply (a block or rail assigned one) is on exactly one side, read from the wiring alone. That's every case on the examples: KS-01's 1-68 and CP-01's fourteen fused terminals off 24V. A fused or switched terminal with no supply on either side (CP-01's and CP-02's disconnect terminals between a contact and plant, CP-01's 13-25 and 15-25) stays one wire with its own number, as the entry says for one with no feed. A fused terminal fed from a breaker's outgoing wire rather than a rail is that case too: one wire, the terminal's number. Raise it if that one should part as well. CP-01's prints don't move: its parted wires' field sides print no number.
+
 ## 7. What follows
 
 The user's QA of this build, with the rest of 0.8.118's. What it finds is E234 on. Round two starts only on the user's word, with a plan of its own. Still to rule: `next-session.md` in the folder.
