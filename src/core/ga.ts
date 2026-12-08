@@ -18,7 +18,7 @@ import { controllerName, modulesOf, viewsOf } from "./modules";
 import { isSlave, slavesOf } from "./xref";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
-import { textWidth } from "./textwidth";
+import { CAP_HEIGHT, textWidth } from "./textwidth";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -1662,6 +1662,30 @@ export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legen
   if (side === "right") return { hole, legend: { x: x + w + LEGEND_GAP, y: y + h / 2 - lh / 2, w: lw, h: lh } };
   if (side === "below") return { hole, legend: { x: x + w / 2 - lw / 2, y: y + h + LEGEND_GAP, w: lw, h: lh } };
   return { hole, legend: { x: x + w / 2 - lw / 2, y: y - LEGEND_GAP - lh, w: lw, h: lh } };
+}
+
+/** The gap between a push button's two lines (PB over its colour), as a share of the code's size (v0.8 E224, E231). */
+export const DOOR_CODE_GAP = 0.4;
+
+/**
+ * What's written inside a door device (v0.8 E231, E224): a lamp's code, PB over a push button's colour, ES. As large
+ * as fits a circle of `radius` (its lens or its cap), its lines' capitals centred in it; null where it won't fit at
+ * `smallest`, so the device is drawn empty and a detail reads it (E184). `baselines` are each line's offset from the
+ * centre, down, to its baseline: placed by the capitals' height, not the font's middle line, so the code sits in the
+ * middle of the circle (E224).
+ */
+export function doorCode(lines: string[], radius: number, smallest: number): { size: number; baselines: number[] } | null {
+  const n = lines.length;
+  if (!n || radius <= 0) return null;
+  // At size 1: the widest line, and the block's height from the top of the first capitals to the last baseline.
+  const w1 = Math.max(...lines.map((l) => textWidth(l, 1)));
+  const h1 = n * CAP_HEIGHT + (n - 1) * DOOR_CODE_GAP;
+  // Its corners kept a little in from the circle; at the smallest size they may reach it, as before (E141).
+  const k = Math.hypot(w1 / 2, h1 / 2);
+  const size = Math.max((radius * 0.86) / k, Math.min(smallest, radius / k));
+  if (size < smallest) return null;
+  const top = (-h1 * size) / 2;
+  return { size, baselines: lines.map((_, i) => top + size * (CAP_HEIGHT + i * (CAP_HEIGHT + DOOR_CODE_GAP))) };
 }
 
 /** The centre of a door device's hole: the middle of the device itself, wherever its legend is (v0.8 E5, E189). */

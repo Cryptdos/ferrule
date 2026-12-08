@@ -2861,7 +2861,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 12 in Simulate: hold LAMP TEST on the door and the three lamps light; turn DOOR ISOLATOR and MODE.
 
-- [ ] **E224. A door lamp's code is centred in its lens, and hidden while it's lit.** *Fix and tweak. `GaLayer.svelte` (the lens, its `code` text), E141. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E224. A door lamp's code is centred in its lens, and hidden while it's lit.** *Built: PR 332.* *Fix and tweak. `GaLayer.svelte` (the lens, its `code` text), E141. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remark:* should probably stop printing the lamp colour in Simulate; and the colour isn't centred on the lamp's circle.
 
@@ -2881,7 +2881,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 15, detail A: drag L2 past L1 and L3 with a guide and its distances showing and nothing blue left behind; box the three and see three outlines.
 
-- [ ] **E226. A legend on a label plate is the plate's own engraving: no box.** *Tweak. `GaLayer.svelte` (a door device's legend), `ga.ts` (`doorLegendText`), E192, E184. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E226. A legend on a label plate is the plate's own engraving: no box.** *Built: PR 332.* *Tweak. `GaLayer.svelte` (a door device's legend), `ga.ts` (`doorLegendText`), E192, E184. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your ruling:* when a legend for a lamp is drawn over a label plate, its box should be invisible: it isn't a plate on a plate, it's text engraved on the backing plate.
 
@@ -2932,7 +2932,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 13: the line in a bar's Properties; Check's info line; delete a bar and it turns to the warning.
 
-- [ ] **E231. Door devices drawn bolder: a heavy ring, a bold hatch, a large code.** *Tweak. `GaLayer.svelte` (a door device's lens, button and code), E141, E184. Raised and ruled 8 Dec 2026, on build 0.8.118, from a mock-up (option A).*
+- [x] **E231. Door devices drawn bolder: a heavy ring, a bold hatch, a large code.** *Built: PR 332.* *Tweak. `GaLayer.svelte` (a door device's lens, button and code), E141, E184. Raised and ruled 8 Dec 2026, on build 0.8.118, from a mock-up (option A).*
 
   **What's wanted.** *Your remark:* bring the layout's icons for lamps and buttons nearer a reference drawing's: very well presented and easy to understand. *Your ruling:* option A of the mock-up.
 

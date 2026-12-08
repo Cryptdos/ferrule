@@ -29,7 +29,9 @@
     plateTextLayout,
     doorDeviceLayout,
     doorDevicePart,
+    doorCode,
     doorLegendText,
+    plateUnder,
     legendLines,
     legendTextMm,
     legendText,
@@ -165,9 +167,9 @@
     <rect width="1.2" height="1.2" fill="#f2d21b" />
     <rect width="0.6" height="1.2" fill="#2f9e44" />
   </pattern>
-  <!-- A lamp's lens on the door (v0.8 E141): a light diagonal hatch under its colour code. -->
-  <pattern id="ga-lens-hatch" width="0.3" height="0.3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="0.3" stroke="#8a8a8a" stroke-width="0.07" />
+  <!-- A lamp's lens on the door (v0.8 E141, E231): a bold diagonal hatch in black under its colour code. -->
+  <pattern id="ga-lens-hatch" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="0.45" stroke="#000" stroke-width="0.1" />
   </pattern>
 </defs>
 <g class="ga" data-dxf="LAYOUT">
@@ -306,9 +308,14 @@
         {@const tm = legendTextMm(ga.scale)}
         {@const lines = dp.kind === "handle" || dp.kind === "selector" ? [] : legendLines(doorLegendText(project, dp.el), it.w, tm)}
         {@const lgm = doorDeviceLayout(it, lines, tm).legend}
-        <!-- What's written inside it (a lamp's code, PB, ES) only where it fits there at 1.8 mm: at a small scale the
-             device is too small, and its detail shows it. -->
-        {@const fitsIn = (t: string, n = 1) => textWidth(t, SMALLEST) <= r * 1.5 && n * SMALLEST <= r * 2.05}
+        <!-- What's written inside it (a lamp's code, PB, ES) as large as fits its lens or cap (E231), its capitals centred
+             (E224); none where it won't fit at 1.8 mm: at a small scale the device is too small, and its detail shows it. -->
+        <!-- Where it won't fit its lens or cap at 1.8 mm it may run over the rings, within the bezel, on its halo, as it did. -->
+        {@const codeIn = (ls: string[], ri: number) => doorCode(ls, ri, SMALLEST) ?? doorCode(ls, r, SMALLEST)}
+        <!-- The bezel's weight (E231), kept to a third of its radius on a small door so its lens still shows. -->
+        {@const bezelW = Math.min(0.25, r * 0.33)}
+        <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
+        {@const onPlate = !!plateUnder(page, it)}
         {#if dp.kind === "handle"}
           <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
                tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
@@ -318,8 +325,8 @@
           {@const ac = [-ax[1]!, ax[0]!]}
           {@const P = (t: number, s: number) => `${cx + ax[0]! * t * r + ac[0]! * s * r},${cy + ax[1]! * t * r + ac[1]! * s * r}`}
           <rect class="device" {x} {y} width={w} height={h} />
-          <circle class="bezel" {cx} {cy} r={r * 0.92} />
-          <circle class="bezel" {cx} {cy} r={r * 0.74} />
+          <circle class="collar" {cx} {cy} r={r * 0.92} />
+          <circle class="collar" {cx} {cy} r={r * 0.74} />
           <line class="tick" x1={cx} y1={cy - r * 0.92} x2={cx} y2={cy - r * 1.04} />
           <line class="tick" x1={cx + r * 0.92} y1={cy} x2={cx + r * 1.04} y2={cy} />
           <polygon class="grip" points="{P(0.86, -0.07)} {P(0.86, 0.07)} {P(-0.62, 0.22)} {P(-0.72, 0.16)} {P(-0.72, -0.16)} {P(-0.62, -0.22)}" />
@@ -330,38 +337,48 @@
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {:else}
           {#if lines.length}
-            <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is. -->
-            <rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />
+            <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is; no box on a label plate (E226). -->
+            {#if !onPlate}<rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />{/if}
             {#each legendText(ga.scale).words ? lines : [] as line, i (i)}
               <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
             {/each}
           {/if}
-          <circle class="bezel" {cx} {cy} {r} />
+          <!-- Its bezel, a heavy outer ring (E231). An emergency stop's mushroom head is a dashed ring outside its bezel, wider
+               than its hole: at the device's edge, its bezel inside it, so it keeps off its legend. -->
+          {@const estop = dp.kind === "pushbutton" && dp.el.params.head === "estop"}
+          {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" />{/if}
+          <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} />
           {#if dp.kind === "lamp"}
             {@const code = String(dp.el.params.colour ?? "") || "Wh"}
-            {#if lit?.has(dp.el.id)}
-              <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does, its code still read. -->
+            {@const on = !!lit?.has(dp.el.id)}
+            {#if on}
+              <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does, and shows no code (E224). -->
               <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(dp.el.params.colour)} />
               <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(dp.el.params.colour)} />
             {:else}
-              <!-- Its colour said by its code over a light hatch (v0.8 E141): black and white prints tell them apart. In
-                   Simulate an unlit lamp is drawn dim. -->
+              <!-- Its colour said by its code over a bold hatch (v0.8 E141, E231): nothing on a layout is printed in colour.
+                   In Simulate an unlit lamp is drawn dim, its code too. -->
               <circle class="lens" class:off={!!lit} {cx} {cy} r={r * 0.72} />
               <circle class="lens-hatch" class:off={!!lit} {cx} {cy} r={r * 0.72} />
+              {@const c = codeIn([code], r * 0.72)}
+              {#if c}<text class="code halo" class:off={!!lit} x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{code}</text>{/if}
             {/if}
-            {#if fitsIn(code)}<text class="code halo" x={cx} y={cy} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">{code}</text>{/if}
           {:else if dp.kind === "pushbutton"}
-            <circle class="button" {cx} {cy} r={r * 0.72} />
-            <circle class="button-in" {cx} {cy} r={r * 0.55} />
-            {#if dp.el.params.head === "estop"}
-              <!-- An emergency stop is identified only (v0.8 E141): ES, always. -->
-              {#if fitsIn("ES")}<text class="code halo" x={cx} y={cy} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">ES</text>{/if}
+            {#if estop}
+              <!-- An emergency stop is identified only (v0.8 E141): ES, large, inside its bezel (E231). -->
+              {@const c = doorCode(["ES"], r * 0.85 - 0.16, SMALLEST) ?? doorCode(["ES"], r * 0.85, SMALLEST)}
+              {#if c}<text class="code halo" x={cx} y={cy + c.baselines[0]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">ES</text>{/if}
             {:else}
-              <!-- PB over its device's colour, black with none (v0.8 E141). -->
+              <!-- PB over its device's colour, black with none (v0.8 E141); a second thin ring inside the first, its cap
+                   (E231), so a button is told from a lamp even where the code won't fit. -->
               {@const pc = deviceById(project, dp.el.device)?.colour ?? "Bk"}
-              {#if fitsIn("PB", 2)}
-              <text class="code halo" x={cx} y={cy - SMALLEST * 0.55} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">PB</text>
-              <text class="code halo" x={cx} y={cy + SMALLEST * 0.55} font-size={SMALLEST} text-anchor="middle" dominant-baseline="central">{pc}</text>
+              <circle class="button" {cx} {cy} r={r * 0.72} />
+              <circle class="button-in" {cx} {cy} r={r * 0.58} />
+              {@const c = codeIn(["PB", pc], r * 0.58)}
+              {#if c}
+                {#each ["PB", pc] as t, i (i)}
+                  <text class="code halo" x={cx} y={cy + c.baselines[i]!} font-size={c.size} style:stroke-width={c.size * 0.2} text-anchor="middle">{t}</text>
+                {/each}
               {/if}
             {/if}
           {:else}
@@ -371,7 +388,7 @@
             {@const sp = selectorPlate(project, page, it)}
             {#if sp}
               {#if !sp.onPlate}<rect class="legend" x={X(sp.x)} y={Y(sp.y)} width={u(sp.w)} height={u(sp.h)} />{/if}
-              <circle class="bezel" {cx} {cy} {r} />
+              <circle class="bezel" {cx} {cy} {r} style:stroke-width={bezelW} />
               {#each sp.ticks as t, i (i)}
                 {@const a = (t.angle * Math.PI) / 180}
                 <line class="tick" x1={cx + Math.sin(a) * r} y1={cy - Math.cos(a) * r} x2={cx + Math.sin(a) * r * 1.35} y2={cy - Math.cos(a) * r * 1.35} />
@@ -554,15 +571,30 @@
     stroke: #000;
     stroke-width: 0.06;
   }
-  .bezel,
+  /* A door device's bezel, a heavy outer ring (v0.8 E231), about twice its rings' weight before; inside it thin ones. */
+  .bezel {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.25;
+  }
   .button,
   .button-in {
     fill: #fff;
     stroke: #000;
-    stroke-width: 0.12;
-  }
-  .button-in {
     stroke-width: 0.07;
+  }
+  /* An emergency stop's mushroom head, wider than its hole (E231). */
+  .head {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.08;
+    stroke-dasharray: 5.5 2.83;
+  }
+  /* A rotary isolator's collar (v0.8 E173), as drawn. */
+  .collar {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.12;
   }
   .detailbox {
     fill: none;
@@ -586,7 +618,7 @@
   .lens {
     fill: #fff;
     stroke: #000;
-    stroke-width: 0.1;
+    stroke-width: 0.07;
   }
   .lens-hatch {
     fill: url(#ga-lens-hatch);
@@ -597,6 +629,9 @@
   }
   .code {
     font-weight: 600;
+  }
+  .code.off {
+    opacity: 0.4;
   }
   /* A rotary isolator's grip handle (v0.8 E173). */
   .grip {
