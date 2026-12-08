@@ -13,7 +13,7 @@ Generic, like the other examples: no names, firms, parts or drawing numbers. Dra
 | Mains | L (Bn), N (Bu) | In on sheet 1 through an Incoming supply and a two-pole isolator |
 | Controls | 24V (Rd), 0V (Bk) | AC control (+V and 0V, v0.8 E102), from sheet 1's transformer through a two-pole breaker |
 | Spare 24V | S24 (Rd), S0V (Bk) | Nothing feeds it, on purpose (sheets 2 and 4); sheet 10's door isolator is on it, so it adds no load |
-| Three phase | L1 (Bn), L2 (Bk), L3 (Gy), N (Bu) | In on sheet 1 through an Incoming supply of its own, straight to a duct heater (v0.8 E81), and onto L1, L2, L3 and N rails for three lamps and a pump (v0.8 E101, E106); off its L1 and L2, a 400/24 V transformer across the two (v0.8 E122) |
+| Three phase | L1 (Bn), L2 (Bk), L3 (Gy), N (Bu) | In on sheet 1 through an Incoming supply of its own, straight to a duct heater (v0.8 E81; its power from the panel, its view showing Power, whole: it has no Controls, E159), and onto L1, L2, L3 and N rails for three lamps and a pump (v0.8 E101, E106); off its L1 and L2, a 400/24 V transformer across the two (v0.8 E122) |
 
 ## Devices (v0.8.x5 step 3)
 

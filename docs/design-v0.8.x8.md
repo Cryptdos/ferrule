@@ -157,6 +157,8 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 - **Step 3a (E145): the fixtures' earths moved up a unit.** The shorter stem moves an earth's terminal up a unit; with the earth where it was, its wire took a jog to reach it (CP-01 sheet 23). Every earth the five fixtures place is moved up one unit instead, so its terminal, and its wire, stay where they were and only the symbol is smaller.
 - **Step 3a (E147): what a data cable is.** A wire with an end on a port (a plant's or module's terminal shown as Ethernet or USB, DR-93): CP-01's USB lead on sheet 23 is the one on the fixtures. Export DXF has one broken line type, so it goes out dashed there.
 - **Step 3a (E148): an unlabelled end keeps its own place.** E148 says *what it goes to, then its place*. With no label there's nothing it goes to, and dropping E35's own place would lose how an unlabelled pair is found from each other's bracket, so it reads its own place then its partner's, `23-6 (12-29)`, on the one line at 1.8 mm (E35 had 2.5 mm over 1.8 mm). A label is one line now: a *Label width* no longer wraps it. A source's head points away from its wire, a destination's back into it, as the old head and notched tail did; both are open chevrons.
+- **Step 3b (E157): the outline moves, the terminals don't.** A broken edge is drawn 0.6 out (the notch's depth), with the words beside it; the terminals and everything placed from the box stay where they were, so the box only grows on its broken sides.
+- **Step 3b (E159): KS-01's duct heater is the case.** Its power now *From the panel* with its one point ticked, its view showing *Power*: whole, with no break. Nothing else of sheet 1 changes.
 
 ## 7. After this build
 
