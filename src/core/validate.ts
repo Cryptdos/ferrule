@@ -304,6 +304,7 @@ export function parseSupplies(sv: unknown, dv: unknown, project = false): { supp
       ...(typeof d.colour === "string" && d.colour ? { colour: colourCode(d.colour) } : {}),
       ...(typeof d.size === "string" && cleanSize(d.size) ? { size: cleanSize(d.size) } : {}),
       ...(typeof d.tag === "number" && Number.isInteger(d.tag) && d.tag >= 0 ? { tag: d.tag } : {}),
+      ...(d.markWithName === true ? { markWithName: true } : {}),
     };
     return out;
   };

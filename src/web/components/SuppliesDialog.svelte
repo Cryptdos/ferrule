@@ -148,7 +148,7 @@
       </div>
       <table>
         <thead>
-          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size</th><th>Sheets</th><th></th></tr>
+          <tr><th>Role</th><th>Name</th><th title="Every wire on this conductor carries this number (0 is fine for a 0 V)">Tag</th><th title="Every wire on this conductor is marked with its name in place of its number: on the drawing, the wire list and the markers">Mark with name</th><th>Colour</th><th title="Every wire on this conductor has this size unless given its own, which prints on its label (mm²)">Size</th><th>Sheets</th><th></th></tr>
         </thead>
         <tbody>
           {#each supplyTree(editor.project, s.id) as { d, depth } (d.id)}
@@ -172,15 +172,26 @@
               {/if}
               <td><input value={d.name} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { name: e.currentTarget.value }))} /></td>
               <td class="tag">
+                <!-- Kept, greyed, while its name marks its wires (v0.8 E232): it comes back when the tick is taken off. -->
                 <input
                   type="number"
                   min="0"
                   step="1"
+                  class:unused={d.markWithName}
+                  title={d.markWithName ? "Not printed: its wires are marked with its name. Kept for when Mark with name is unticked" : undefined}
                   value={d.tag ?? ""}
                   onchange={(e) => {
                     const el = e.currentTarget;
                     if (!editor.apply((p) => updateDistribution(p, d.id, { tag: Number(el.value) }))) el.value = String(d.tag ?? "");
                   }}
+                />
+              </td>
+              <td class="mark">
+                <input
+                  type="checkbox"
+                  aria-label="Mark with name"
+                  checked={d.markWithName === true}
+                  onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { markWithName: e.currentTarget.checked }))}
                 />
               </td>
               <td class="colour"><ColourSelect value={d.colour} onchange={(v) => changeDistributionColour(editor, d.id, v)} /></td>
@@ -202,7 +213,7 @@
             </tr>
             {#if d.from}
               {@const t = switchedText(d)}
-              <tr class="by"><td></td><td colspan="6" class:warn={t.warn}>{t.text}</td></tr>
+              <tr class="by"><td></td><td colspan="7" class:warn={t.warn}>{t.text}</td></tr>
             {/if}
           {/each}
         </tbody>
@@ -314,6 +325,12 @@
   }
   td.role {
     color: #445;
+  }
+  td.tag input.unused {
+    color: var(--muted, #888);
+  }
+  td.mark {
+    text-align: center;
   }
   td.tag input,
   td.size input {

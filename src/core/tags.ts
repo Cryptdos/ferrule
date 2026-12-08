@@ -114,7 +114,8 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     // On the panel's Earth (v0.8 E149): its name as it is, the earth sign beside it; it has no number.
     if (d?.id === EARTH_DIST) t.earth = true;
     // Printed number first, the conductor's name small in brackets after it (v0.8 E36): `1 (L)`, `4 (CCT)`.
-    else if (d) t.barName = { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
+    // Ticked *Mark with name* (v0.8 E232): its name in the number's place, at its size, no brackets and no number.
+    else if (d) t.barName = d.markWithName && d.name.trim() ? { number: d.name.trim(), conductor: "", marked: true } : { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
     // Its colour, as Colour check reads it: its own, else its distribution's (v0.8 E132).
     const code = colourText(String(el.params.colour ?? "") || d?.colour);
     if (code) t.barColour = code;

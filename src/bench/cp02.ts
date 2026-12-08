@@ -349,7 +349,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const FCCT = addSwitchedLine(p, cCCT!.id, { name: "FCCT", colour: "Rd" });
   const PCCT = addSwitchedLine(p, FCCT.id, { name: "PCCT", colour: "Rd" });
   const LT = addSwitchedLine(p, cCCT!.id, { name: "LT", colour: "Rd" });
-  const D = { L: mL!, N: mN!, CCT: cCCT!, V0: c0!, FCCT, PCCT, LT, G: nG!, G0: nG0!, V24: d24!, VDC0: d0! };
+  // The UPS's output (v0.8 E232): a supply of its own, UL and UN each ticked *Mark with name*, so every wire on them
+  // reads UL or UN, the drops on sheet 14 too, and their numbers aren't printed.
+  const upsOut = addSupply(p, { name: "UPS", voltage: 230, system: "1ph", conductors: [{ name: "UL", colour: "Bn" }, { name: "UN", colour: "Bu" }] });
+  const [uL, uN] = conductorsOf(p, upsOut.id);
+  for (const d of [uL!, uN!]) updateDistribution(p, d.id, { markWithName: true });
+  const D = { L: mL!, N: mN!, CCT: cCCT!, V0: c0!, FCCT, PCCT, LT, G: nG!, G0: nG0!, V24: d24!, VDC0: d0!, UL: uL!, UN: uN! };
   for (const [d, size] of [
     [D.L, "2.5"],
     [D.N, "2.5"],
@@ -764,8 +769,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   ups.pos[0] += 10 - xOf(ups, "1");
   w(tap(l14, xOf(ups, "1")), [ups, "1"]);
   w(tap(n14, xOf(ups, "3")), [ups, "3"]);
-  const ul = add("rail", 6, 42, { params: { name: "UL", colour: "Bn", length: 136, bothEnds: true } });
-  const un = add("rail", 6, 44, { params: { name: "UN", colour: "Bu", length: 136, bothEnds: true } });
+  const ul = add("rail", 6, 42, { params: { dist: D.UL.id, length: 136, bothEnds: true } });
+  const un = add("rail", 6, 44, { params: { dist: D.UN.id, length: 136, bothEnds: true } });
   // Its tag and description beside the output's wires, clear of them.
   updateElement(p, page.id, ups.id, { labelAt: [11, 0] });
   w([ups, "2"], tap(ul, xOf(ups, "2")));

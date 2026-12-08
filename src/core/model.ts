@@ -57,7 +57,7 @@ export const FORMAT = "ferrule";
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 50;
+export const FORMAT_VERSION = 51;
 
 export type ParamValue = string | number | boolean;
 
@@ -1022,6 +1022,11 @@ export interface Distribution {
    */
   tag?: number;
   /**
+   * *Mark with name* (v0.8 E232): every wire on it is marked with its name (`UL`) in place of its number, on the
+   * drawing, the wire list and the schedules; its number isn't printed anywhere, and is kept for when it's unticked.
+   */
+  markWithName?: boolean;
+  /**
    * A switched line (E49): the line of the same supply it's switched from, its
    * own or another switched line, never a return. Its role is that line's: it
    * shares the supply's voltage, band and return. What switches it is read
@@ -1223,4 +1228,13 @@ export function newProject(id: string, title = "Untitled project"): Project {
     backups: { ...DEFAULT_BACKUPS },
     inspectionChecks: [...DEFAULT_INSPECTION_CHECKS],
   };
+}
+
+/**
+ * The mark a supply's conductor gives every wire on it (v0.5 A23, v0.8 E232): its name where *Mark with name* is
+ * ticked and it has one, else its number; none with neither.
+ */
+export function supplyMark(d: Distribution): string {
+  if (d.markWithName && d.name.trim()) return d.name.trim();
+  return d.tag === undefined ? "" : String(d.tag);
 }

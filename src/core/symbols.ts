@@ -2631,8 +2631,9 @@ export function isFeed(el: Element): boolean {
  * line. The first of feeds of one supply side by side carries their bracket and the supply's name over them.
  */
 function drawFeed(el: Element, t: GeometryText | undefined): Omit<Geometry, "bbox"> {
-  const name = t?.barName?.conductor ?? (t?.name || str(el, "name", ""));
-  const num = t?.barName?.number ?? "";
+  // Marked with its name (v0.8 E232): the name alone, no number after it.
+  const name = t?.barName?.marked ? t.barName.number : (t?.barName?.conductor ?? (t?.name || str(el, "name", "")));
+  const num = t?.barName?.marked ? "" : (t?.barName?.number ?? "");
   const nw = textWidth(name, TAG);
   const uw = num ? textWidth(num, DETAIL) + 0.3 : 0;
   // On the Earth (v0.8 E149): the earth sign before its name, the two centred over the point.
@@ -2672,7 +2673,8 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   // `1 (L)` at the right (v0.8 E39); a local one's name as it is. Each run's width, for the tag before it.
   type Run = { s: string; size: number };
   const nmb: Run[] = t?.barName?.number ? [{ s: t.barName.number, size: TAG }] : [];
-  const cond: Run[] = t?.barName ? [{ s: `(${t.barName.conductor})`, size: DETAIL }] : [];
+  // Marked with its name (v0.8 E232): the name alone, in the number's place.
+  const cond: Run[] = t?.barName && !t.barName.marked ? [{ s: `(${t.barName.conductor})`, size: DETAIL }] : [];
   const parts: Run[] = t?.barName ? [...nmb, ...cond] : name ? [{ s: name, size: TAG }] : [];
   // Laid out left to right from where the name starts: before the left end, after the right one. The number is next
   // to the bar at both ends (v0.8 E39): `(FCCT) 9` at the left, `9 (FCCT)` at the right.
@@ -3325,7 +3327,7 @@ export interface GeometryText {
   /** A busbar's name: its distribution's, or its own when it's local. */
   name?: string;
   /** On a supply (v0.8 E36): a block's or rail's number and its conductor's name, printed `1 (L)`. */
-  barName?: { number: string; conductor: string };
+  barName?: { number: string; conductor: string; marked?: boolean };
   /** A rail's or block's colour code, its own else its distribution's (v0.8 E132): `Rd`. */
   barColour?: string;
   /** An Incoming supply's conductors' names, by role (v0.6 E29). */

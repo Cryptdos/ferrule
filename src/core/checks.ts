@@ -10,7 +10,7 @@ import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from 
 import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
-import { EARTH_DIST, portLabel, portsMate, plantLabel } from "./model";
+import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
@@ -595,6 +595,25 @@ export function supplyTagChecks(project: Project): Finding[] {
   for (const d of project.distributions) if (d.tag !== undefined) byTag.set(d.tag, [...(byTag.get(d.tag) ?? []), d.name]);
   for (const [tag, names] of byTag)
     if (names.length > 1) out.push({ level: "error", message: `Supplies ${names.join(" and ")} have the same tag, ${tag}: every wire on either would be numbered ${tag}`, ids: [] });
+  // A name used as a mark is checked as a number is (v0.8 E232): two conductors marking their wires the same, or a
+  // ticked one with no name.
+  const byMark = new Map<string, string[]>();
+  for (const d of project.distributions) {
+    if (!d.markWithName) continue;
+    const mark = supplyMark(d);
+    if (!d.name.trim()) {
+      out.push({ level: "error", message: `A conductor of ${project.supplies.find((s) => s.id === d.supply)?.name ?? "a supply"} is ticked Mark with name but has no name: its wires would be unmarked`, ids: [] });
+      continue;
+    }
+    byMark.set(mark, [...(byMark.get(mark) ?? []), d.name]);
+  }
+  for (const d of project.distributions) {
+    if (d.markWithName || d.tag === undefined) continue;
+    const list = byMark.get(String(d.tag));
+    if (list) list.push(d.name);
+  }
+  for (const [mark, names] of byMark)
+    if (names.length > 1) out.push({ level: "error", message: `Conductors ${names.join(" and ")} would mark their wires the same, ${mark}: rename one, or untick Mark with name`, ids: [] });
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const el of page.elements) {

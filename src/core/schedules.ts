@@ -1,7 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
-import { plantLabel } from "./model";
+import { plantLabel, supplyMark } from "./model";
 import { colourText } from "./wirecolours";
 import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./model";
 import { rotate, type Vec } from "./geometry";
@@ -348,7 +348,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
       const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
       // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.
       const supply = !field && cond ? supplyOf(project, cond) : undefined;
-      const text = supply ? String(supply.tag) : term ? displayTag(term.el, project) || own : own;
+      const text = supply ? supplyMark(supply) : term ? displayTag(term.el, project) || own : own;
       const real = (e: (typeof ends)[number]) => e.el!.symbol !== "junction" && e.el!.symbol !== "link";
       // Which end of a field core is in the field: a device out there, not the terminal.
       const fieldEnd = field ? (ends.find((e) => real(e) && e.el!.zone === "external" && e.el!.symbol !== "terminal") ?? ends.find((e) => real(e) && e.el!.symbol !== "terminal")) : undefined;
@@ -364,7 +364,7 @@ export function wireMarkers(project: Project): MarkerRow[] {
   }
   // A lamp's test wire from a rail by name (v0.8 E142): a panel wire on that supply, both its ends marked.
   for (const f of railFedTests(project)) {
-    const text = f.dist.tag === undefined ? "" : String(f.dist.tag);
+    const text = supplyMark(f.dist);
     for (let i = 0; i < 2; i++) rows.push({ text, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: f.dist.size ?? "" });
   }
   return rows;
