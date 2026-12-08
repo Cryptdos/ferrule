@@ -21,3 +21,14 @@ export function tableRelease(g: { movable: boolean; moved: boolean; delta: Vec; 
   if (g.moved) return "none";
   return "select";
 }
+
+/**
+ * A fraction along a route, kept free or, snapped (Ctrl, v0.8 E217), moved to the nearest half unit along it: a wire's
+ * text slides as every label does.
+ */
+export function snapAlong(points: Vec[], f: number, snap: boolean): number {
+  if (!snap) return f;
+  const total = points.slice(1).reduce((a, q, i) => a + Math.abs(q[0] - points[i]![0]) + Math.abs(q[1] - points[i]![1]), 0);
+  if (!total) return f;
+  return Math.max(0, Math.min(1, (Math.round(f * total * 2) / 2) / total));
+}

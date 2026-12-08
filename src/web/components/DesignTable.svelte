@@ -5,6 +5,7 @@
    * first point: its tag or description picks the plant, from the point's
    * name across picks the point. Ctrl or Shift adds plant to what's picked.
    */
+  import { held } from "../keys";
   import { goesTo, pointType, systemGroups } from "../../core/design";
   import { POINT_FORMS, type PlantItem } from "../../core/model";
   import { plantLabel } from "../../core/ops";
@@ -26,7 +27,7 @@
 
   function pickPlant(e: MouseEvent, id: string, point?: string) {
     const cur = editor.designPick;
-    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+    if (held(e, "select-add")) {
       const has = cur.plant.includes(id);
       editor.designPick = { plant: has ? cur.plant.filter((x) => x !== id) : [...cur.plant, id] };
     } else {

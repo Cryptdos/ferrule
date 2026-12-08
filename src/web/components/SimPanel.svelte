@@ -6,6 +6,7 @@
    * what it feeds, as a tree) and Expectations. On every tab: *This sheet / All sheets*, a search, and a
    * sort. Where it was left is the editor's while the project is open (`editor.simPanel`).
    */
+  import { held } from "../keys";
   import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
@@ -277,13 +278,13 @@
   {#if r.kind === "press"}
     <button
       class="pill op {st.tone}"
-      title="Held while the mouse button is down; Shift+click to hold it on"
-      onpointerdown={(e) => sim.hold(r.ref, e.shiftKey ? sim.value(r.ref) !== 1 : true)}
-      onpointerup={(e) => !e.shiftKey && sim.hold(r.ref, false)}
-      onpointerleave={(e) => e.buttons && !e.shiftKey && sim.hold(r.ref, false)}>{st.text}</button
+      title="Held while the mouse button is down; Alt+click to hold it on"
+      onpointerdown={(e) => sim.hold(r.ref, held(e, "sim-latch") ? sim.value(r.ref) !== 1 : true)}
+      onpointerup={(e) => !held(e, "sim-latch") && sim.hold(r.ref, false)}
+      onpointerleave={(e) => e.buttons && !held(e, "sim-latch") && sim.hold(r.ref, false)}>{st.text}</button
     >
   {:else if r.kind === "flag"}
-    <button class="pill op {st.tone}" title="Flag it by hand: its contacts go over, its coil unpowered (Shift+click puts a timer over at once)" onclick={(e) => sim.flag(r.ref, e.shiftKey)}>{st.text}</button>
+    <button class="pill op {st.tone}" title="Flag it by hand: its contacts go over, its coil unpowered (Alt+click puts a timer over at once)" onclick={(e) => sim.flag(r.ref, held(e, "sim-flag-now"))}>{st.text}</button>
   {:else}
     <button class="pill op {st.tone}" onclick={() => sim.operate(r.ref)}>{st.text}</button>
   {/if}
@@ -424,7 +425,7 @@
     <span><svg width="26" height="8"><rect x="1" y="1" width="24" height="6" rx="1" fill="none" stroke="#d42020" stroke-width="1.2" /></svg>Red: a fault</span>
   </div>
   <p class="hint">
-    Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Shift+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
+    Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Alt+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Alt+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
   </p>
 </div>
 

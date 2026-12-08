@@ -356,8 +356,8 @@
         }}>Delete</button
       >
     </div>
-    {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
+    {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm). Its size is its detail's at its scale.</p>
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

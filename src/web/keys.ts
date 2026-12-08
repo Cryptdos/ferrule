@@ -1,0 +1,138 @@
+/**
+ * The one table of keys (v0.8 E206, E207): every modifier key and short key Ferrule reads is a row here, with where it
+ * applies, the key, and what it does. The canvas and the editor decide what to do by this table (`held`), and the hint
+ * box (E207) shows its rows that apply now; the specification's keys and mouse tables are written from it. A new key is
+ * a new row, and its hint comes with it. A test fails where code reads Ctrl, Alt or Shift anywhere but here.
+ *
+ * The scheme (E206, R41): **Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** Keys
+ * people already know keep their meaning: Shift+click and Ctrl+click add to a selection, Shift and a drag on a layout
+ * boxes, Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+A, Ctrl+D and Ctrl+V as they are.
+ */
+
+/** Where a row applies: a workbench (Draft, Annotate, Layout, Simulate) or anywhere. */
+export type Bench = "draft" | "annotate" | "layout" | "simulate";
+
+/**
+ * What a row is about (E207): what the pointer is over, or the tool in use. `sheet` is anywhere on the sheet with
+ * nothing in hand; the hint box shows nothing for it on its own.
+ */
+export type KeyContext =
+  | "sheet"
+  | "part"
+  | "coil"
+  | "coil-tag"
+  | "rail"
+  | "rail-code"
+  | "wire"
+  | "wire-text"
+  | "label"
+  | "terminal"
+  | "placing"
+  | "drawing-wire"
+  | "dragging"
+  | "layout-item"
+  | "layout-placing"
+  | "layout-dragging"
+  | "number-box"
+  | "sim-button"
+  | "sim-contactor"
+  | "sim-timer"
+  | "sim-coil";
+
+type Mod = "shift" | "ctrl" | "alt";
+
+export interface KeyRow {
+  id: string;
+  /** The workbenches it applies on; none: everywhere. */
+  bench?: Bench[];
+  /** What it's about: what's under the pointer, or the tool in use. */
+  on: KeyContext[];
+  /** As shown: `Alt+click`, `Ctrl`, `R`. */
+  key: string;
+  /** What it does, in a few words. */
+  does: string;
+  /** The modifiers it reads: held when any of them is down (Ctrl takes Cmd on a Mac). */
+  mods?: Mod[];
+  /** Two modifiers that must both be down. */
+  both?: [Mod, Mod];
+}
+
+export const KEYS = [
+  // --- Selecting, kept as people expect it ----------------------------------------------------------------------
+  { id: "select-add", on: ["part", "wire", "coil", "rail", "terminal", "layout-item"], key: "Shift+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
+  { id: "box-add", on: ["sheet"], key: "Shift+drag", does: "box, adding to the selection", mods: ["shift", "ctrl"] },
+  { id: "layout-box", bench: ["layout"], on: ["layout-item", "sheet"], key: "Shift+drag", does: "a selection box, moving nothing", mods: ["shift"] },
+  { id: "layout-pick-add", bench: ["layout"], on: ["layout-item"], key: "Ctrl+click", does: "add to or take from the selection", mods: ["ctrl"] },
+  // --- Ctrl, fine control ---------------------------------------------------------------------------------------
+  { id: "label-snap", bench: ["draft", "annotate"], on: ["label", "coil-tag", "rail", "coil"], key: "Ctrl", does: "half-unit steps while dragging a label, name or table", mods: ["ctrl"] },
+  { id: "rail-code-snap", bench: ["draft", "annotate"], on: ["rail-code"], key: "Ctrl", does: "half-unit steps along the rail", mods: ["ctrl"] },
+  { id: "wire-text-snap", bench: ["draft", "annotate"], on: ["wire-text"], key: "Ctrl", does: "half-unit steps along the wire", mods: ["ctrl"] },
+  { id: "mark-snap", bench: ["draft"], on: ["part"], key: "Ctrl", does: "half-unit steps sliding a plant's mark", mods: ["ctrl"] },
+  { id: "layout-fine", bench: ["layout"], on: ["layout-dragging", "layout-placing"], key: "Ctrl", does: "1 mm steps (5 mm without)", mods: ["ctrl"] },
+  { id: "zoom-fast", on: ["sheet"], key: "Ctrl+wheel", does: "zoom in bigger steps", mods: ["ctrl"] },
+  // --- Alt, the alternative -------------------------------------------------------------------------------------
+  { id: "keep-placing", bench: ["draft", "annotate"], on: ["placing"], key: "Alt+click", does: "place and keep placing", mods: ["alt"] },
+  { id: "layout-place-next", bench: ["layout"], on: ["layout-placing"], key: "Alt+click", does: "place and pick up the next", mods: ["alt"] },
+  { id: "coil-tag-out", bench: ["draft"], on: ["coil", "coil-tag"], key: "Alt+drag", does: "pull the tag out of its box", mods: ["alt"] },
+  { id: "layout-free", bench: ["layout"], on: ["layout-dragging"], key: "Alt", does: "no helpers: no guides or distances, no butting, no midway", mods: ["alt"] },
+  { id: "layout-fine-free", bench: ["layout"], on: ["layout-dragging"], key: "Ctrl+Alt", does: "1 mm steps with the helpers off", both: ["ctrl", "alt"] },
+  { id: "sim-latch", bench: ["simulate"], on: ["sim-button"], key: "Alt+click", does: "latch it in; again to let it out", mods: ["alt"] },
+  { id: "sim-push-in", bench: ["simulate"], on: ["sim-contactor"], key: "Alt+click", does: "leave it pushed in", mods: ["alt"] },
+  { id: "sim-flag-now", bench: ["simulate"], on: ["sim-timer"], key: "Alt+click", does: "flag it over at once, its time skipped", mods: ["alt"] },
+  // --- Shift, the bigger step -----------------------------------------------------------------------------------
+  { id: "nudge-big", on: ["part", "layout-item"], key: "Shift+arrow", does: "a bigger nudge (2 units; 5 mm on a layout)", mods: ["shift"] },
+  { id: "number-big", on: ["number-box"], key: "Shift+wheel", does: "ten steps at a time", mods: ["shift"] },
+  { id: "picture-stretch", bench: ["annotate"], on: ["dragging"], key: "Shift", does: "stretch a picture out of its shape", mods: ["shift"] },
+  // --- Short keys, as they are ----------------------------------------------------------------------------------
+  { id: "shortcut", on: ["sheet"], key: "Ctrl+Z · Ctrl+Y · Ctrl+S", does: "undo, redo, save", mods: ["ctrl"] },
+  { id: "redo", on: ["sheet"], key: "Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
+  { id: "nudge", on: ["part", "layout-item"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout)" },
+  { id: "part-key", bench: ["draft", "annotate", "layout"], on: ["sheet"], key: "1 to 6", does: "pick a part from the workbench's list" },
+  // Alt on its own stays on the sheet: Ferrule stops it reaching the browser's menu (E206, tried on Windows).
+  { id: "menu-alt", on: ["sheet"], key: "Alt", does: "kept on the sheet, never the browser's menu", mods: ["alt"] },
+  { id: "turn", bench: ["draft", "annotate"], on: ["placing"], key: "R", does: "turn" },
+  { id: "cancel", on: ["placing", "drawing-wire", "layout-placing", "dragging", "layout-dragging"], key: "Esc", does: "drop it" },
+  { id: "wire-finish", bench: ["draft"], on: ["drawing-wire"], key: "Click a terminal", does: "finish the wire there" },
+  { id: "wire-bare", bench: ["draft"], on: ["drawing-wire"], key: "Double-click", does: "end on bare paper: a link end" },
+  { id: "sim-hold", bench: ["simulate"], on: ["sim-button"], key: "Click", does: "held while the mouse is down" },
+  { id: "sim-push", bench: ["simulate"], on: ["sim-contactor"], key: "Click", does: "pushed in while the mouse is down" },
+  { id: "sim-flag", bench: ["simulate"], on: ["sim-timer", "sim-coil"], key: "Click", does: "flag it by hand" },
+] as const satisfies readonly KeyRow[];
+
+export type KeyId = (typeof KEYS)[number]["id"];
+
+/** What a pointer or key event carries of the modifiers. */
+export interface Mods {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey?: boolean;
+}
+
+const down = (e: Mods, m: Mod) => (m === "shift" ? e.shiftKey : m === "alt" ? e.altKey : e.ctrlKey || !!e.metaKey);
+
+/** Is a row's key held? The one place Ferrule reads Ctrl, Alt or Shift (E206, E207). */
+export function held(e: Mods | null | undefined, id: KeyId): boolean {
+  if (!e) return false;
+  const row = KEYS.find((r) => r.id === id) as KeyRow | undefined;
+  if (!row) return false;
+  if (row.both) return down(e, row.both[0]) && down(e, row.both[1]);
+  return (row.mods ?? []).some((m) => down(e, m));
+}
+
+/** Is Ctrl (or Cmd) down: for the short keys (Ctrl+Z and the rest), read through the table's `shortcut` row. */
+export const ctrlHeld = (e: Mods) => held(e, "shortcut");
+
+/** The rows that apply on a workbench for what's in hand or under the pointer (E207's box). */
+export function keysFor(bench: Bench, on: KeyContext[]): KeyRow[] {
+  const rows = (KEYS as readonly KeyRow[]).filter((r) => (!r.bench || r.bench.includes(bench)) && r.on.some((c) => on.includes(c)));
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(`${r.key}|${r.does}`) && seen.add(`${r.key}|${r.does}`));
+}
+
+/** Which modifiers a row lights up with, held now (E207: pressing a key lights its line). */
+export function lit(e: Mods | null, row: KeyRow): boolean {
+  if (!e) return false;
+  if (row.both) return down(e, row.both[0]) && down(e, row.both[1]);
+  return !!row.mods?.length && row.mods.some((m) => down(e, m));
+}

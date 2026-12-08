@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
   import { untrack } from "svelte";
@@ -465,11 +466,13 @@
   const inWindow = (t: EventTarget | null) => t instanceof Element && !!t.closest('[role="dialog"]');
 
   function onKey(e: KeyboardEvent) {
+    // Alt held for a click or a drag (v0.8 E206) never reaches the browser's menu.
+    if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
     // Windows don't block the drawing: keys work on it unless a window has the focus.
     if (isTyping(e.target) || inWindow(e.target)) return;
-    const ctrl = e.ctrlKey || e.metaKey;
+    const ctrl = ctrlHeld(e);
     // Keys 1 to 6 pick a part from the workbench's list (v0.6 E20).
-    const n = /^[1-6]$/.test(e.key) && !ctrl && !e.altKey ? Number(e.key) : 0;
+    const n = /^[1-6]$/.test(e.key) && !ctrl && !held(e, "menu-alt") ? Number(e.key) : 0;
     const keyBench = editor.mode === "draft" ? "draft" : editor.mode === "annotate" ? "annotate" : editor.mode === "ga" ? "layout" : null;
     if (n && keyBench) {
       const key = partKeys(keyBench, settings.partKeys)[n - 1];
@@ -483,7 +486,7 @@
     if (editor.mode === "design") {
       if (ctrl && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) editor.redo();
+        if (held(e, "redo")) editor.redo();
         else editor.undo();
       } else if (ctrl && e.key.toLowerCase() === "y") {
         e.preventDefault();
@@ -504,7 +507,7 @@
       const gaIds = (gaPage.gaItems ?? []).filter((i) => editor.selection.includes(i.id)).map((i) => i.id);
       if (ctrl && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) editor.redo();
+        if (held(e, "redo")) editor.redo();
         else editor.undo();
       } else if (ctrl && e.key.toLowerCase() === "y") {
         e.preventDefault();
@@ -539,12 +542,12 @@
         // Nudged 1 mm, Shift 5 mm (v0.8 E200); held, it repeats, and a run of presses is one undo. Stopped as a drag is:
         // at the sheet's area, a device on a rail along it only.
         e.preventDefault();
-        const step = e.shiftKey ? 5 : 1;
+        const step = held(e, "nudge-big") ? 5 : 1;
         const d: [number, number] =
           e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : e.key === "ArrowUp" ? [0, -step] : [0, step];
-        let held = 0;
-        editor.apply((p) => (held = nudgeGaItems(p, gaPage.id, gaIds, d)), { merge: `nudge:${nudgeRun}:${gaPage.id}:${gaIds.join(",")}` });
-        if (held) editor.flash(heldLine(held));
+        let kept = 0;
+        editor.apply((p) => (kept = nudgeGaItems(p, gaPage.id, gaIds, d)), { merge: `nudge:${nudgeRun}:${gaPage.id}:${gaIds.join(",")}` });
+        if (kept) editor.flash(heldLine(kept));
       } else if (e.key === "Escape") {
         if (canvas?.cancel()) return;
         // Then the window on top (13), then what's picked.
@@ -577,7 +580,7 @@
     const pageId = editor.pageId;
     if (ctrl && e.key.toLowerCase() === "z") {
       e.preventDefault();
-      if (e.shiftKey) editor.redo();
+      if (held(e, "redo")) editor.redo();
       else editor.undo();
     } else if (ctrl && e.key.toLowerCase() === "y") {
       e.preventDefault();
@@ -648,7 +651,7 @@
       editor.placeSymbol = null;
     } else if (e.key.startsWith("Arrow") && ids.length) {
       e.preventDefault();
-      const step = e.shiftKey ? 2 : 1;
+      const step = held(e, "nudge-big") ? 2 : 1;
       const d: [number, number] =
         e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : e.key === "ArrowUp" ? [0, -step] : [0, step];
       editor.apply((p) => moveElements(p, pageId, ids, d));
@@ -666,6 +669,9 @@
   onkeyup={(e) => {
     // A run of nudges ends when the arrow's let go (v0.8 E200): the next press is a new undo.
     if (e.key.startsWith("Arrow")) nudgeRun++;
+    // Alt pressed and let go on its own stays on the sheet (v0.8 E206): on Windows the browser would take the focus
+    // to its menu.
+    if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
   }}
   onpaste={(e) => {
     // Ctrl+V with a picture on the clipboard puts it on the sheet (Annotate).
