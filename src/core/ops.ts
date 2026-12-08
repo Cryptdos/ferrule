@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2531,6 +2531,11 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
     it.plateNo = project.plateTags;
   } else delete it.plateNo;
   if (it.kind !== "device") delete it.legend;
+  // Trunking lies across or up and down (v0.8 E190): drawn taller than wide, it's upright.
+  if (it.kind === "trunking") {
+    if (it.upright || (it.upright === undefined && it.h > it.w)) it.upright = true;
+    else delete it.upright;
+  } else delete it.upright;
   // A detail gets the next free letter; a frame shows one detail, once, at the largest scale that fits (design-v0.3 §6).
   if (it.kind === "detail") it.letter = nextDetailLetter(project);
   if (it.kind === "frame") {
@@ -2673,6 +2678,11 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
   // A door device is its device's size, and has no text of its own (v0.8 E184, E189).
   const door = !!doorDevicePart(project, it);
   if (door && (patch.w !== undefined || patch.h !== undefined)) throw new OpError("A door device is its device's size: change it in Devices");
+  // Trunking's width is picked from its list, never typed or dragged (v0.8 E190): only its length changes here.
+  if (it.kind === "trunking") {
+    if (it.upright) delete patch.w;
+    else delete patch.h;
+  }
   if (patch.w !== undefined) it.w = Math.max(1, r(patch.w));
   if (patch.h !== undefined) it.h = Math.max(1, r(patch.h));
   if (patch.text !== undefined && !door) it.text = patch.text;
@@ -2768,12 +2778,63 @@ export function rotateGaItems(project: Project, pageId: string, ids: string[]): 
       if (it.turned) delete it.turned;
       else it.turned = true;
     }
+    // A run of trunking turned keeps its width and length (v0.8 E190).
+    if (it.kind === "trunking") {
+      if (it.upright) delete it.upright;
+      else it.upright = true;
+    }
     const cx = it.x + it.w / 2;
     const cy = it.y + it.h / 2;
     [it.w, it.h] = [it.h, it.w];
     it.x = Math.round((cx - it.w / 2) * 2) / 2;
     it.y = Math.round((cy - it.h / 2) * 2) / 2;
   }
+}
+
+/**
+ * Trunking's width (v0.8 E190), one of `TRUNKING_WIDTHS`, about the run's centre line; its length and the way it lies
+ * kept.
+ */
+export function setTrunkingWidth(project: Project, pageId: string, id: string, width: number): void {
+  const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+  if (!it || it.kind !== "trunking") throw new OpError("Pick a run of trunking");
+  if (!TRUNKING_WIDTHS.includes(width)) throw new OpError(`Trunking comes ${TRUNKING_WIDTHS.slice(0, -1).join(", ")} or ${TRUNKING_WIDTHS.at(-1)} mm wide`);
+  const r = (v: number) => Math.round(v * 2) / 2;
+  if (it.upright) {
+    it.x = r(it.x + it.w / 2 - width / 2);
+    it.w = width;
+  } else {
+    it.y = r(it.y + it.h / 2 - width / 2);
+    it.h = width;
+  }
+}
+
+/**
+ * Ctrl+D on a layout (v0.8 E191): a copy of each selected rail, run of trunking, label plate, dimension and earth bar,
+ * `d` down and across; a plate's copy takes the next tag. A device (a schematic part, placed once), a detail and a
+ * frame aren't copied. A dimension copied with what it measures measures the copies; alone, it measures the same
+ * things, its line `d` further out. Returns the copies' ids.
+ */
+export function duplicateGaItems(project: Project, pageId: string, ids: string[], d: Vec): string[] {
+  const page = gaPage(project, pageId);
+  const picked = page.gaItems.filter((it) => ids.includes(it.id) && duplicable(it));
+  const map = new Map<string, string>();
+  const out: string[] = [];
+  for (const it of picked.filter((x) => x.kind !== "dim")) {
+    const { id: _id, plateNo: _n, ...rest } = JSON.parse(JSON.stringify(it)) as GaItem;
+    const c = addGaItem(project, pageId, { ...rest, x: it.x + d[0], y: it.y + d[1] });
+    map.set(it.id, c.id);
+    out.push(c.id);
+  }
+  for (const it of picked.filter((x) => x.kind === "dim")) {
+    const { id: _id, ...rest } = JSON.parse(JSON.stringify(it)) as GaItem;
+    const dim = rest.dim!;
+    dim.points = dim.points.map((q) => (q.item && map.has(q.item) ? { ...q, item: map.get(q.item)!, v: q.v + (dim.axis === "h" ? d[0] : d[1]) } : q));
+    dim.at += dim.axis === "h" ? d[1] : d[0];
+    const c = addGaItem(project, pageId, { ...rest, dim });
+    out.push(c.id);
+  }
+  return out;
 }
 
 /**

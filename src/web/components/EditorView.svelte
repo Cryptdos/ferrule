@@ -27,7 +27,8 @@
   import DevicesWindow from "./DevicesWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, deleteGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addProjectDevice, deleteGaItems, duplicateGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { duplicable } from "../../core/ga";
   import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
@@ -494,6 +495,21 @@
       } else if (ctrl && e.key.toLowerCase() === "y") {
         e.preventDefault();
         editor.redo();
+      } else if (ctrl && e.key.toLowerCase() === "d") {
+        // Ctrl+D (v0.8 E191): never the browser's bookmark; a copy of what isn't a schematic part, a step down and
+        // across, selected.
+        e.preventDefault();
+        if (!gaIds.length) return;
+        let copies: string[] = [];
+        editor.apply((p) => (copies = duplicateGaItems(p, gaPage.id, gaIds, [5, 5])));
+        const left = (gaPage.gaItems ?? []).filter((i) => gaIds.includes(i.id) && !duplicable(i));
+        if (left.length)
+          editor.flash(
+            left.some((i) => i.kind === "device")
+              ? `${left.length === 1 ? "A device is" : "Devices are"} placed once: Ctrl+D copies rails, trunking, label plates, dimensions and earth bars`
+              : "A detail and its frame aren't copied: draw another with the Detail tool",
+          );
+        if (copies.length) editor.selection = copies;
       } else if ((e.key === "Delete" || e.key === "Backspace") && gaIds.length) {
         e.preventDefault();
         editor.apply((p) => deleteGaItems(p, gaPage.id, gaIds));

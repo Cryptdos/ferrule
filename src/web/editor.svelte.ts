@@ -117,6 +117,8 @@ export class Editor {
   /** After a stamp (v0.4.x T6): contacts that kept their coil outside it, and arrows (or contacts) to link again. */
   stampLinks: { kept: { contact: string; coil: string }[]; relink: string[] } | null = $state(null);
   /** A schematic device (or terminal strip) being placed on a GA sheet. */
+  /** The width a new run of trunking starts at: the one last used (v0.8 E190). */
+  trunkingWidth = $state(40);
   gaPlace: { refs: string[]; part?: "handle"; modules?: { id: string; w: number; h: number }[]; detail?: string; zoom?: number; turned?: true; w: number; h: number; label: string } | null = $state(null);
   /** How the Dimension tool measures: the gaps along a run, or each distance from the first point. */
   gaDimStyle: "chain" | "baseline" = $state("chain");

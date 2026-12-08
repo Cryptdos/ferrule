@@ -1246,6 +1246,15 @@ export function frameView(project: Project, frame: GaItem): FrameView | null {
   return { frame, det: d.it, page: d.page, src, k, dx: fx - qx, dy: fy - qy, ...(turn ? { turn } : {}) };
 }
 
+/** Trunking's standard widths, mm (v0.8 E190): picked from these, never typed or dragged. */
+export const TRUNKING_WIDTHS = [15, 25, 40, 60, 80, 100, 120, 150];
+/** A run of trunking's width across it and its length along it, whichever way it lies (v0.8 E190). */
+export function trunkingSize(it: Pick<GaItem, "w" | "h" | "upright">): { width: number; length: number } {
+  return it.upright ? { width: it.w, length: it.h } : { width: it.h, length: it.w };
+}
+/** What Ctrl+D copies on a layout (v0.8 E191): what isn't a part of the schematic, nor a detail or its frame. */
+export const duplicable = (it: Pick<GaItem, "kind">) => it.kind === "rail" || it.kind === "trunking" || it.kind === "label" || it.kind === "dim" || it.kind === "earthbar";
+
 /** The Detail tool's click on a layout item (v0.8 E185): a detail round it as drawn (a door device with its legend, a
  *  selector with its plate), 5 mm clear each side; none round a dimension, a detail or a frame. */
 export const DETAIL_MARGIN_MM = 5;
