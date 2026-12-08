@@ -53,6 +53,19 @@ function closedCounts(c: Circuit): Map<string, number> {
       else near.set(v, [[w, e.zero ? 0 : 1]]);
     }
   }
+  // A live branch that goes nowhere carries no current, so Simulate's flow leaves it out: a wire out of a
+  // switch into an input, or on to nothing (v0.8 E221). It's still fed from the supply side it hangs off:
+  // its counts carry on along every closed part from the nodes the flow reached (never through a load).
+  const flowing = new Set(near.keys());
+  for (const l of closed.links) {
+    if (flowing.has(l.a) && flowing.has(l.b)) continue;
+    const step = c.openable?.has(l.el) ? 0 : 1;
+    for (const [v, w] of [[l.a, l.b], [l.b, l.a]] as const) {
+      const list = near.get(v);
+      if (list) list.push([w, step]);
+      else near.set(v, [[w, step]]);
+    }
+  }
   // An analogue output is a signal, not a feed (E34: a signal between two devices keeps today's rule).
   const signals = new Set(c.supplies.filter((x) => c.points.get(x.el)?.form === "analogue-out").flatMap((x) => x.phases));
   const dist = new Map<string, number>();

@@ -115,8 +115,49 @@ export function joinGroups(project: Project, unbridged?: (el: Element) => boolea
   return { groups: uf.groups().sort((a, b) => a[0]!.localeCompare(b[0]!)), segKey };
 }
 
+/**
+ * The fused and switched terminals that part their two sides into two wires (v0.8 E219): those with a
+ * supply on one side and not the other. The side the supply is on keeps its number; the other side is a
+ * wire of its own and takes the terminal's (rule 2). With a supply on neither side, or both, the
+ * terminal is one wire, as before: the side current comes in by isn't known, so nothing is parted.
+ * Read from the wiring alone, so every edit can read it: a supply is a block or rail assigned one.
+ */
+export function partedTerminals(project: Project): Set<string> {
+  const out = new Set<string>();
+  const openable = new Map<string, Element>();
+  for (const page of project.pages) for (const el of page.elements) if (isOpenable(el)) openable.set(el.id, el);
+  if (!openable.size) return out;
+  const tagged = new Set(project.distributions.filter((d) => d.tag !== undefined).map((d) => d.id));
+  const onSupply = new Set<string>();
+  for (const page of project.pages)
+    for (const el of page.elements) if (isBar(el) && typeof el.params.dist === "string" && tagged.has(el.params.dist)) onSupply.add(el.id);
+  if (!onSupply.size) return out;
+  const { groups } = joinGroups(project, (el) => openable.has(el.id));
+  const groupOf = new Map<string, number>();
+  const supplied = new Set<number>();
+  groups.forEach((g, i) => {
+    for (const k of g) {
+      groupOf.set(k, i);
+      if (onSupply.has(unkey(k)[0])) supplied.add(i);
+    }
+  });
+  for (const [id, el] of openable) {
+    // A terminal's two sides are its bridged group's two names.
+    const sides = (requireSymbol(el.symbol).bridged?.(el, project) ?? []).flat();
+    const pieces = new Set(sides.map((t) => groupOf.get(key([id, t]))).filter((g): g is number => g !== undefined));
+    if (pieces.size !== 2) continue;
+    const fed = [...pieces].filter((g) => supplied.has(g)).length;
+    if (fed === 1) out.add(id);
+  }
+  return out;
+}
+
+const isOpenable = (el: Element) =>
+  el.symbol === "terminal" && ["fuse", "disconnect", "fuse-disconnect"].includes(String(el.params.function ?? "plain"));
+
 export function refreshConductors(project: Project): void {
-  const { groups, segKey } = joinGroups(project);
+  const parted = partedTerminals(project);
+  const { groups, segKey } = joinGroups(project, parted.size ? (el) => parted.has(el.id) : undefined);
   const old = project.conductors;
   const oldOf = new Map<string, Conductor>();
   for (const c of old) for (const t of c.terminals) oldOf.set(key(t), c);

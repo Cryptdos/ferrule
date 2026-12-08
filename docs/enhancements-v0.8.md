@@ -2805,7 +2805,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: TESTED beside FUSED, their codes in the same place; a lamp fed *From a rail* named *24V*, the name clear of its circle.
 
-- [ ] **E219. A fused or switched terminal starts a new wire number.** *Tweak. `conductors.ts` (`joinGroups`, a terminal's `bridged`), `renumber.ts` (rule 1), NU-7, E80. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E219. A fused or switched terminal starts a new wire number.** *Built: PR 322.* *Tweak. `conductors.ts` (`joinGroups`, a terminal's `bridged`), `renumber.ts` (rule 1), NU-7, E80. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your ruling:* after a fuse or a switch it's no longer 3, or that rail: it's a fused or a switched potential. Plain terminals are transparent. As built, a wire on a supply carries the supply's number through every terminal, a fused one too: on KS-01 sheet 1 the wire is 3 above fused terminal 1-68 and 3 below it.
 
@@ -2830,7 +2830,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 and a motor on a sheet past 9 with columns past 9: its three numbers along their wires, none touching. CP-02 sheet 12, printed.
 
-- [ ] **E221. A volt-free loop is numbered from its switch, not from the input it ends on.** *Fix. `feed.ts` (`feeds`, `closedCounts`), `renumber.ts` (rule 3), E34. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E221. A volt-free loop is numbered from its switch, not from the input it ends on.** *Built: PR 322.* *Fix. `feed.ts` (`feeds`, `closedCounts`), `renumber.ts` (rule 3), E34. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remark:* this wire becomes 5-6 though it's fed from 6-34. Current is drawn 3, 6-31, B6-31, 6-32, S6-34, then 5-6, which makes no sense; the link end is drawn sourcing from the switch's output, into the controller. On KS-01, built here: the wire from S6-34's terminal 14 through a link pair to the module's input on sheet 5 has no feed found, and neither has 6-32 before it, though Simulate draws current through both. A wire with no feed is numbered from its end on the earliest sheet, which is the input on sheet 5: 5-6.
 

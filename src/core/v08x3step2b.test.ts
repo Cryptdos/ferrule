@@ -5,16 +5,21 @@ const CP02_TIMEOUT = 30_000;
 import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { checkProject } from "./checks";
+import { refreshConductors } from "./conductors";
 import { flowOnPage } from "./flow";
 import type { Project } from "./model";
 import { pointRef } from "./points";
 import * as sim from "./sim";
 import { displayTag } from "./tags";
 
-/** A copy with every openable terminal made a plain one: what Simulate drew before E80. */
+/**
+ * A copy with every openable terminal made a plain one: what Simulate drew before E80. Its conductors are
+ * read again: a plain terminal is one wire, where a fused one on a supply is two (v0.8 E219).
+ */
 function plain(p: Project): Project {
   const q = structuredClone(p);
   for (const pg of q.pages) for (const e of pg.elements) if (sim.isOpenableTerminal(e)) e.params.function = "plain";
+  refreshConductors(q);
   return q;
 }
 
@@ -36,7 +41,7 @@ describe("v0.8 E80: a fused or switched terminal can be opened in Simulate", () 
     ["CP-01", buildCp01],
     ["CP-02", buildCp02],
   ] as const) {
-    test(`${name}, every terminal closed: Simulate draws exactly as with plain terminals, and its numbers and Check findings don't change`, () => {
+    test(`${name}, every terminal closed: Simulate draws exactly as with plain terminals, and Check's findings don't change`, () => {
       const p = build(null).project;
       const q = plain(p);
       expect(p.pages.some((pg) => pg.elements.some(sim.isOpenableTerminal))).toBe(true);
@@ -51,7 +56,7 @@ describe("v0.8 E80: a fused or switched terminal can be opened in Simulate", () 
         };
         expect(drawn(p, act)).toEqual(drawn(q, act));
       }
-      expect(p.conductors.map((x) => x.number)).toEqual(q.conductors.map((x) => x.number));
+      // Its numbers do: a fused or switched terminal on a supply starts a new one (v0.8 E219), tested in v08x9step1a.
       const strip = (fs: ReturnType<typeof checkProject>) => fs.map((f) => `${f.level}: ${f.message}`);
       expect(strip(checkProject(p))).toEqual(strip(checkProject(q)));
     }, CP02_TIMEOUT);
