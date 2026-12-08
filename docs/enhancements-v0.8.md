@@ -1923,7 +1923,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 5's UIO and DI: equal cells, long names wrapped, *SPARE* under spare channels, the name band on top. Sheet 3's flow switch and temperature sensor set to *Down*, side by side; the damper actuator *Under*; the meters (terminals on every side) with their names outside. The controller set to *Name at the side*: every view follows. CP-02's module sheets 20 to 26 narrower than before.
 
-- [ ] **E145. A smaller earth.** *Tweak. PT (earth). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and the mock-up (*Earth, network port, data cable*).*
+- [x] **E145. A smaller earth.** *Built: PR 288.* *Tweak. PT (earth). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and the mock-up (*Earth, network port, data cable*).*
 
   **What's wrong.** The earth draws far too large: bars 2.4 units (about 4.4 mm) wide on a 2 unit stem, bigger than the terminal it hangs from.
 
@@ -1933,13 +1933,13 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's earths against the terminals they hang from; each type placed side by side.
 
-- [ ] **E146. A network port reads as one.** *Tweak. PT (ports). Raised and ruled 7 Dec 2026, on build 0.8.86, from the same mock-up.*
+- [x] **E146. A network port reads as one.** *Built: PR 288.* *Tweak. PT (ports). Raised and ruled 7 Dec 2026, on build 0.8.86, from the same mock-up.*
 
   **What's wanted.** The Ethernet port is a square with a slot. It's to be a socket: its outline, the latch's step at the edge, and a row of pins inside, as the mock-up. Black line only; its size as now, so nothing beside it moves. The USB ports are as they are.
 
   **To look at once built.** A controller's and a switch's ports on the network sheets of CP-01 and CP-02.
 
-- [ ] **E147. Data cables are dotted, not dashed.** *Tweak. DR (wire kinds), network drawing. Raised and ruled 7 Dec 2026, on build 0.8.86, from the same mock-up.*
+- [x] **E147. Data cables are dotted, not dashed.** *Built: PR 288.* *Tweak. DR (wire kinds), network drawing. Raised and ruled 7 Dec 2026, on build 0.8.86, from the same mock-up.*
 
   **What's wrong.** A data cable is drawn dashed, as a field wire is, so the two look alike on a sheet.
 
@@ -1950,7 +1950,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01's and CP-02's network sheets: cables dotted; a field wire beside one, plainly different.
 
-- [ ] **E148. A lighter link end.** *Tweak. DR-34 (link ends). Raised and ruled 7 Dec 2026, on build 0.8.86, from the mock-up (*Link ends*, the middle one).*
+- [x] **E148. A lighter link end.** *Built: PR 288.* *Tweak. DR-34 (link ends). Raised and ruled 7 Dec 2026, on build 0.8.86, from the mock-up (*Link ends*, the middle one).*
 
   **What's wrong.** A link end is a tall open arrow with two lines of text, heavy for what it says.
 
