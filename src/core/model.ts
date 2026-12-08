@@ -390,6 +390,11 @@ export interface PlantItem {
   powerPoints?: string[];
   /** *Hide terminal numbers* (v0.7 E4): a terminal with an id shows its id alone. One with none still shows its number. */
   hideNumbers?: boolean;
+  /**
+   * *Generic* (v0.8 E139): a placeholder, not a particular product yet; its view says *Generic* where its device's
+   * maker and model would go. Ticked on a new plant.
+   */
+  generic?: boolean;
   /** The real device it is, from the project's device table (v0.5 A70): a module's model, a drive, a sensor. Picked in Design's Devices view. */
   device?: string;
   /** A small picture inside its view's box (v0.4.x M1): what kind of device it is. *Other* draws `markText` instead (v0.5 A66). */

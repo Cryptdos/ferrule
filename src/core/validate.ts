@@ -346,6 +346,7 @@ export function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
+      ...(pl.generic === true ? { generic: true } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),
       ...(pl.mark === "other" && typeof pl.markText === "string" && markLetters(pl.markText) ? { markText: markLetters(pl.markText) } : {}),

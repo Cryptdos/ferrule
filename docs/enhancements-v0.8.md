@@ -1829,7 +1829,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 8's changeovers (the relay's 31/32/34, the timer's, the contactor's); CP-02's alarm relays; streamlined, each still reads as a switch.
 
-- [ ] **E139. A plant view shows its maker and model, or *Generic*.** *Missing. DE-89, DR-95. Raised and ruled 7 Dec 2026, on build 0.8.86: the first of the next batch.*
+- [x] **E139. A plant view shows its maker and model, or *Generic*.** *Built: PR 294.* *Missing. DE-89, DR-95. Raised and ruled 7 Dec 2026, on build 0.8.86: the first of the next batch.*
 
   **What's wanted.** *Your remarks:* a plant view should show its maker and model, so the plant can be identified in the field. A tick, *Generic*, is for a placeholder plant that isn't a particular product yet.
 

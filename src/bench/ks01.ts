@@ -45,6 +45,7 @@ import {
   setGroupSide,
   setPlantViewShows,
   updateElement,
+  updatePlant,
   updateProjectInfo,
   setWireColour,
   setWireKind,
@@ -499,7 +500,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], 5);
   // The DI: all eight on one view, and a further view placed and left blank (E61, E94).
   parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
-  parts.diEmpty = placePlantView(p, page.id, di.id, [70, 60]);
+  parts.diEmpty = placePlantView(p, page.id, di.id, [70, 64]);
   // DI1 carries on to sheet 6's door switch, through a link end.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
   w([parts.diFirst, "1"], [fromDoor, "1"]);
@@ -599,7 +600,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "The views (E144): each number in its box, its name small",
       "beside it; SPARE under unused channels; a module's name",
       "inside its outline. Set the controller to Name at the",
-      "side: every module view follows.",
+      "side: every module view follows. The actuator and the",
+      "fan print their maker and model; the rest Generic (E139).",
     ].join("\n"),
     params: { width: 40 },
   });
@@ -904,6 +906,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
   for (const l of phaseLamps) l.device = lamp230.id;
   for (const k of [k1, k2]) k.device = relay.id;
+  // The supply fan and the damper actuator are particular products (E139): Generic unticked, each with a device, so its
+  // view prints its maker and model under its description.
+  fan.device = dev({ name: "Supply fan 400 V", part: "FAN-200", kind: "plant", w: 1, h: 1 }).id;
+  act.device = dev({ name: "Damper actuator 24 V", part: "ACT-24", kind: "plant", w: 1, h: 1 }).id;
+  for (const it of [fan, act]) updatePlant(p, it.id, { generic: false });
   // Sheet 8's relay has a pole more than it has contacts drawn: its table's last row SPARE (E154).
   // (It says its poles alone, so Simulate's loads on sheet 1 are as they were.)
   parts.relay!.device = dev({ name: "Relay 4CO", part: "RLY-4C", kind: "relay", w: 27, h: 80, poles: 4 }).id;

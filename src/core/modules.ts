@@ -540,8 +540,6 @@ export function moduleTitle(project: Project, el: Element): string {
   const at = moduleOnRail(project, item);
   if (at) parts.push(at);
   parts.push(moduleTypeName(item.module));
-  const who = makerModel(project, item);
-  if (who) parts.push(who);
   const first = viewsOf(project, item.id)[0];
   if (first && first.el.id !== el.id) {
     // A continuation: the points it shows.
@@ -555,14 +553,21 @@ export function moduleTitle(project: Project, el: Element): string {
       else if (ctrl.description) parts.push(ctrl.description);
     }
   }
+  // Its maker and model, or *Generic*, at the end (v0.8 E139).
+  const who = makerModel(project, item);
+  if (who) parts.push(who);
   return parts.join(" · ");
 }
 
 /** A plant item's or module's device (v0.5 A70). */
 const deviceOf = (project: Project, item: PlantItem) => (item.device ? project.devices?.find((d) => d.id === item.device) : undefined);
 
-/** A module's maker and model, from its device (v0.5 A38): "Generic UIO-16X". */
+/**
+ * A plant's or module's maker and model, from its device (v0.5 A38): "Maker A UIO-16X"; *Generic* where it's ticked
+ * (v0.8 E139), and nothing where it isn't and has no device.
+ */
 export function makerModel(project: Project, item: PlantItem): string {
+  if (item.generic) return "Generic";
   const d = deviceOf(project, item);
   return d ? [d.maker, d.part].filter(Boolean).join(" ") : "";
 }

@@ -389,6 +389,12 @@
       {/if}
       {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
       <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
+      <!-- Its maker and model, printed under its description on its view, or *Generic* (v0.8 E139). -->
+      <label class="tick" title="A placeholder, not a particular product yet: its view says Generic where its maker and model would go"><input type="checkbox" checked={plant.generic === true} onchange={(e) => { const on = e.currentTarget.checked; editor.apply((p) => updatePlant(p, plant.id, { generic: on })); }} /> Generic</label>
+      <div class="grid2 maker" class:greyed={plant.generic === true}>
+        <label>Maker <input value={dev?.maker ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's maker: edited in Devices" /></label>
+        <label>Model <input value={dev?.part ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's part number: edited in Devices" /></label>
+      </div>
       <div class="actions">
         <button onclick={() => editor.openTerminals(plant.id)} title="Its terminals, and the points they make">Terminals…</button>
         <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
@@ -433,6 +439,21 @@
 </div>
 
 <style>
+  /* Its maker and model, from its device (v0.8 E139): greyed while it's Generic. */
+  .maker {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .maker.greyed {
+    opacity: 0.45;
+  }
+  .maker label,
+  .maker input {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
   .addrs {
     font-size: 12px;
     color: #445;
