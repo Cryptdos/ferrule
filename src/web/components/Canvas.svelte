@@ -79,7 +79,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { doorDevicePart, handleTie, placedParts } from "../../core/ga";
+  import { detailAround, doorDevicePart, handleTie, placedParts } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -666,7 +666,7 @@
         const fx = Math.min(Math.max(mm[0] - pl.w / 2, sp.x + 5), sp.x + sp.w - 5 - pl.w);
         const fy = Math.min(Math.max(mm[1] - pl.h / 2, sp.y + 5), sp.y + sp.h - 5 - CAPTION_MM - pl.h);
         const ok = editor.apply((p) => {
-          id = addGaItem(p, editor.pageId, { kind: "frame", detail: det, x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true), w: pl.w, h: pl.h }).id;
+          id = addGaItem(p, editor.pageId, { kind: "frame", detail: det, x: snapMm(Math.max(sp.x + 5, fx), true), y: snapMm(Math.max(sp.y + 5, fy), true), w: pl.w, h: pl.h, ...(pl.zoom ? { zoom: pl.zoom } : {}), ...(pl.turned ? { turned: true as const } : {}) }).id;
         });
         editor.gaPlace = null;
         if (ok) editor.selection = [id];
@@ -1456,11 +1456,21 @@
       const h = Math.max(5, g.size[1] + g.delta[1]);
       editor.apply((p) => updateGaItem(p, g.pageId ?? editor.pageId, g.id, { w, h }));
     } else if (g.kind === "ganew" && g.what === "detail") {
-      // A detail: the dashed box as dragged, lettered (design-v0.3 §6).
-      const x = Math.min(g.start[0], g.cur[0]);
-      const y = Math.min(g.start[1], g.cur[1]);
-      const w = Math.max(10, Math.abs(g.cur[0] - g.start[0]));
-      const h = Math.max(10, Math.abs(g.cur[1] - g.start[1]));
+      // A detail: the dashed box as dragged, lettered (design-v0.3 §6). A click on an item makes one round it, 5 mm
+      // clear each side (v0.8 E185); a click on bare sheet makes none.
+      let x = Math.min(g.start[0], g.cur[0]);
+      let y = Math.min(g.start[1], g.cur[1]);
+      let w = Math.max(10, Math.abs(g.cur[0] - g.start[0]));
+      let h = Math.max(10, Math.abs(g.cur[1] - g.start[1]));
+      if (Math.abs(g.cur[0] - g.start[0]) < 2 && Math.abs(g.cur[1] - g.start[1]) < 2) {
+        const on = hitGa(pointer ?? [0, 0]);
+        const r = on && detailAround(editor.project, page, on);
+        if (!r) {
+          editor.flash("Drag to draw a detail, or click on an item to make one round it");
+          return;
+        }
+        ({ x, y, w, h } = r);
+      }
       let id = "";
       editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "detail", x, y, w, h, text: "" }).id));
       if (id) {

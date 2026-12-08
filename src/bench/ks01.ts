@@ -21,11 +21,11 @@
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign } from "../core/design";
-import { deviceSize, gaCandidates } from "../core/ga";
+import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
 import { EARTH_DIST, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
-import type { Vec } from "../core/geometry";
+import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
 import {
   addElement,
@@ -68,7 +68,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1119,11 +1119,46 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.buildNotes = addElement(p, doorPlate!.id, "paneldata", [76, 39], {
     params: { heading: "BUILD NOTES", data: panelDataJson([...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r))) },
   });
+  // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
+  // On the door: A, made as the Detail tool's click on the PHASES plate makes it (E185), round the plate and its lamps;
+  // B, a tall one dragged round RUNNING and LAMP TEST; C and D, clicks on MODE and the emergency stop. On the plate
+  // behind: E, round the first earth bar, not shown yet. The sheet after the last, so nothing before it moves but the
+  // count in the title blocks: B turned, as it fits at 1:1 only on its side (E187), C beside it; A and D under them.
+  const detail = (pg: Page, r: { x: number; y: number; w: number; h: number }, text: string) => addGaItem(p, pg.id, { kind: "detail", ...r, text });
+  const detA = detail(doorFront, detailAround(p, doorFront, phasePlate)!, "PHASES PLATE");
+  const detB = detail(doorFront, { x: 35, y: 150, w: 55, h: 160 }, "LAMPS");
+  const detC = detail(doorFront, detailAround(p, doorFront, ga6)!, "MODE SELECTOR");
+  const detD = detail(doorFront, detailAround(p, doorFront, ga5)!, "EMERGENCY STOP");
+  const detE = detail(doorPlate!, detailAround(p, doorPlate!, bar1)!, "EARTH BAR");
+  const details = addGaPage(p, "Details", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, backup.id);
+  const sp = detailSpace();
+  const frameB = addGaItem(p, details.id, { kind: "frame", detail: detB.id, x: sp.x + 5, y: sp.y + 5, w: 1, h: 1, zoom: 1, turned: true });
+  const frameC = addGaItem(p, details.id, { kind: "frame", detail: detC.id, x: sp.x + 5 + frameB.w + 10, y: sp.y + 5, w: 1, h: 1, zoom: 0.5 });
+  const row2 = sp.y + 5 + Math.max(frameB.h, frameC.h) + CAPTION_MM + 5;
+  const frameA = addGaItem(p, details.id, { kind: "frame", detail: detA.id, x: sp.x + 5, y: row2, w: 1, h: 1, zoom: 0.5 });
+  const frameD = addGaItem(p, details.id, { kind: "frame", detail: detD.id, x: sp.x + 5 + frameA.w + 10, y: row2, w: 1, h: 1, zoom: 0.5 });
+  addElement(p, details.id, "text", [Math.ceil((frameD.x + frameD.w - sp.x) / UNIT_MM) + 3, Math.round((row2 - sp.y) / UNIT_MM)], {
+    params: { width: 36 },
+    label: [
+      "WHAT TO CHECK",
+      "B turned a quarter turn: reads",
+      "from the right, its caption upright.",
+      "At 1:1 it fits only on its side",
+      "(E187).",
+      "Detail on the door, a click on the",
+      "PHASES plate: A, round it (E185).",
+      "Place detail…: A to E in a table,",
+      "E Not shown yet. Rename or rescale",
+      "one in its row: its caption follows",
+      "(E193).",
+    ].join("\n"),
+  });
+  Object.assign(ga, { detA, detB, detC, detD, detE, frameA, frameB, frameC, frameD });
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details },
     ga,
     parts,
     wires,

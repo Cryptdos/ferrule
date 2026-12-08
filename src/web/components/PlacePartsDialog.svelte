@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { allDetails, CAPTION_MM, detailSpace, fitZoom, frameOf, gaCandidates, zoomText, type GaCandidate } from "../../core/ga";
+  import { allDetails, CAPTION_MM, DETAIL_ZOOMS, detailSpace, fitZoom, frameOf, gaCandidates, zoomText, type GaCandidate } from "../../core/ga";
+  import { rotateGaItems, updateGaItem } from "../../core/ops";
   import { displayTag } from "../../core/tags";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
@@ -28,24 +29,64 @@
   const key = (c: Pick<GaCandidate, "refs" | "part" | "modules">) => (c.modules ? c.modules.map((m) => m.id).join(",") : c.refs.join(",")) + (c.part ? `#${c.part}` : "");
   const picked = $derived(editor.gaPlace ? key(editor.gaPlace) : "");
 
-  // On a detail sheet: the details not shown yet (design-v0.3 §6). Each is shown in one frame only.
-  const details = $derived(
-    view === "detail" ? allDetails(editor.project).filter((d) => !frameOf(editor.project, d.it.id) && `${d.it.letter} ${d.it.text ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())) : [],
-  );
-  function pickDetail(d: (typeof details)[number]) {
+  // Place detail… (v0.8 E193): a table of every detail in the project, placed or not, each edited in its row: its name,
+  // its scale and its turn, the same the detail's and its frame's Properties hold. Each is shown in one frame only.
+  /** A scale and a turn chosen for a detail not shown yet, used when it's placed. */
+  let chosen: Record<string, { zoom?: number; turned?: boolean }> = $state({});
+  type Col = "letter" | "name" | "scale" | "drawn" | "shown" | "size";
+  let sortBy: Col = $state("letter");
+  const rows = $derived.by(() => {
+    const s = q.trim().toLowerCase();
+    const list = allDetails(editor.project)
+      .filter((d) => `${d.it.letter} ${d.it.text ?? ""}`.toLowerCase().includes(s))
+      .map((d) => {
+        const fr = frameOf(editor.project, d.it.id);
+        const zoom = fr ? (fr.it.zoom ?? 1) : (chosen[d.it.id]?.zoom ?? fitZoom(d.it.w, d.it.h));
+        const turned = fr ? !!fr.it.turned : !!chosen[d.it.id]?.turned;
+        const [w, h] = turned ? [d.it.h * zoom, d.it.w * zoom] : [d.it.w * zoom, d.it.h * zoom];
+        const sp = detailSpace();
+        const fits = w <= sp.w - 10 && h + CAPTION_MM <= sp.h - 10;
+        return { d, fr, zoom, turned, w: Math.round(w), h: Math.round(h), fits };
+      });
+    const key = (r: (typeof list)[number]): string | number =>
+      sortBy === "name" ? (r.d.it.text ?? "") : sortBy === "scale" ? -r.zoom : sortBy === "drawn" ? r.d.page.number : sortBy === "shown" ? (r.fr?.page.number ?? 9999) : sortBy === "size" ? r.w * r.h : (r.d.it.letter ?? "");
+    return [...list].sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      return typeof ka === "number" && typeof kb === "number" ? ka - kb : String(ka).localeCompare(String(kb), undefined, { numeric: true });
+    });
+  });
+  type Row = (typeof rows)[number];
+  function rename(r: Row, text: string) {
+    editor.apply((p) => updateGaItem(p, r.d.page.id, r.d.it.id, { text }));
+  }
+  function rescale(r: Row, zoom: number) {
+    if (r.fr) editor.apply((p) => updateGaItem(p, r.fr!.page.id, r.fr!.it.id, { zoom }));
+    else chosen = { ...chosen, [r.d.it.id]: { ...chosen[r.d.it.id], zoom } };
+  }
+  function turn(r: Row) {
+    if (r.fr) editor.apply((p) => rotateGaItems(p, r.fr!.page.id, [r.fr!.it.id]));
+    else chosen = { ...chosen, [r.d.it.id]: { ...chosen[r.d.it.id], turned: !r.turned } };
+  }
+  function place(r: Row) {
     editor.tool = "select";
-    const k = fitZoom(d.it.w, d.it.h);
     editor.gaPlace =
-      editor.gaPlace?.detail === d.it.id ? null : { refs: [], detail: d.it.id, w: d.it.w * k, h: d.it.h * k, label: `detail ${d.it.letter}` };
-    const sp = detailSpace();
-    const fits = d.it.w * k <= sp.w - 10 && d.it.h * k + CAPTION_MM <= sp.h - 10;
+      editor.gaPlace?.detail === r.d.it.id ? null : { refs: [], detail: r.d.it.id, w: r.w, h: r.h, label: `detail ${r.d.it.letter}`, zoom: r.zoom, ...(r.turned ? { turned: true as const } : {}) };
     if (editor.gaPlace)
       editor.flash(
-        fits
-          ? `Click on the sheet to place detail ${d.it.letter} at ${zoomText(k)}; change the scale in its properties.`
-          : `Detail ${d.it.letter} is too big for a sheet even at ${zoomText(k)}: draw a smaller detail, or place it and let it run over.`,
+        r.fits
+          ? `Click on the sheet to place detail ${r.d.it.letter} at ${zoomText(r.zoom)}.`
+          : `Detail ${r.d.it.letter} is too big for a sheet at ${zoomText(r.zoom)}: pick a smaller scale, turn it, or place it and let it run over.`,
       );
   }
+  const heads: { col: Col; label: string }[] = [
+    { col: "letter", label: "Detail" },
+    { col: "name", label: "Name" },
+    { col: "scale", label: "Scale" },
+    { col: "drawn", label: "Drawn on" },
+    { col: "shown", label: "Shown on" },
+    { col: "size", label: "Size" },
+  ];
 
   function pick(c: GaCandidate) {
     if (!fits(c)) return;
@@ -55,17 +96,43 @@
   }
 </script>
 
-<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={360} {onclose}>
+<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 360} {onclose}>
   <input class="search" type="search" placeholder={view === "detail" ? "Find a detail…" : "Find a part…"} bind:value={q} />
   {#if view === "detail"}
-    <div class="list">
-      {#each details as d (d.it.id)}
-        <button class="cand" class:active={editor.gaPlace?.detail === d.it.id} onclick={() => pickDetail(d)} title="{d.it.w} × {d.it.h} mm on sheet {d.page.number}">
-          <span>Detail {d.it.letter}{d.it.text ? `: ${d.it.text}` : ""}</span><span class="dim">sh {d.page.number} · {d.it.w}×{d.it.h}</span>
-        </button>
-      {:else}
-        <p class="hint">Every detail is shown. Draw one with the Detail tool on a backplate or door sheet.</p>
-      {/each}
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            {#each heads as h (h.col)}<th><button class="head" class:on={sortBy === h.col} onclick={() => (sortBy = h.col)}>{h.label}</button></th>{/each}
+            <th>Turned</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as r (r.d.it.id)}
+            <tr class:active={editor.gaPlace?.detail === r.d.it.id}>
+              <td>{r.d.it.letter}</td>
+              <td><input value={r.d.it.text ?? ""} placeholder="e.g. LAMP PLATE" onchange={(e) => rename(r, e.currentTarget.value)} /></td>
+              <td>
+                <select value={String(r.zoom)} onchange={(e) => rescale(r, Number(e.currentTarget.value))}>
+                  {#each DETAIL_ZOOMS as z (z)}<option value={String(z)}>{zoomText(z)}</option>{/each}
+                </select>
+              </td>
+              <td>{r.d.page.number}</td>
+              <td>{r.fr ? r.fr.page.number : "Not shown yet"}</td>
+              <td class="num" class:over={!r.fits} title={r.fits ? "Its size on paper at this scale" : "Too big for a detail sheet at this scale"}>{r.w} × {r.h}</td>
+              <td><button class="small" class:on={r.turned} onclick={() => turn(r)} title="A quarter turn: its detail drawn on its side, its caption upright">{r.turned ? "Turned" : "Rotate"}</button></td>
+              <td class="acts">
+                {#if !r.fr}<button class="small" onclick={() => place(r)}>Place</button>{/if}
+                <button class="small" onclick={() => editor.goTo(r.fr ? r.fr.it.id : r.d.it.id)}>Show</button>
+              </td>
+            </tr>
+            {#if !r.fits}<tr class="note"><td></td><td colspan="7">Too big for a detail sheet at {zoomText(r.zoom)}: pick a smaller scale, or turn it.</td></tr>{/if}
+          {:else}
+            <tr><td colspan="8" class="hint">No details yet. Draw one with the Detail tool on a backplate or door sheet, or click an item with it.</td></tr>
+          {/each}
+        </tbody>
+      </table>
     </div>
   {:else if !page.ga}
     <p class="hint">Open a GA sheet to place parts on it.</p>
@@ -128,5 +195,52 @@
     font-size: 12px;
     color: #667;
     margin: 4px 0;
+  }
+  .table {
+    max-height: 55vh;
+    overflow: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 2px 4px;
+    border-bottom: 1px solid #eef;
+    white-space: nowrap;
+  }
+  th .head {
+    border: none;
+    background: none;
+    font-weight: 600;
+    padding: 0;
+    cursor: pointer;
+  }
+  th .head.on {
+    text-decoration: underline;
+  }
+  td input {
+    width: 140px;
+  }
+  tr.active td {
+    background: #e8f0fd;
+  }
+  td.num.over {
+    color: #b06000;
+  }
+  tr.note td {
+    color: #b06000;
+    font-size: 11px;
+    border-bottom: none;
+  }
+  .small.on {
+    border-color: #1e6ee6;
+  }
+  .acts {
+    display: flex;
+    gap: 4px;
   }
 </style>

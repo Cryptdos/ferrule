@@ -2538,8 +2538,9 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
     if (!d) throw new OpError("A frame shows a detail: pick one in Place detail…");
     if (frameOf(project, d.it.id)) throw new OpError(`Detail ${d.it.letter} is already shown in a frame`);
     it.zoom = it.zoom && DETAIL_ZOOMS.includes(it.zoom) ? it.zoom : fitZoom(d.it.w, d.it.h);
-    it.w = d.it.w * it.zoom;
-    it.h = d.it.h * it.zoom;
+    // Turned a quarter turn (v0.8 E187): its detail's size turned.
+    it.w = (it.turned ? d.it.h : d.it.w) * it.zoom;
+    it.h = (it.turned ? d.it.w : d.it.h) * it.zoom;
   }
   // A door device (v0.8 E189): its device's size, about where it was put, and no text of its own (E184).
   const ds = doorDeviceSize(project, it);
@@ -2760,7 +2761,13 @@ export function moveGaItems(project: Project, pageId: string, ids: string[], d: 
 /** Turn items a quarter turn (swap width and height) about their centres. A door device isn't turned (v0.8 E189). */
 export function rotateGaItems(project: Project, pageId: string, ids: string[]): void {
   for (const it of gaPage(project, pageId).gaItems) {
-    if (!ids.includes(it.id) || it.dim || doorDevicePart(project, it)) continue;
+    // A detail's box isn't turned (v0.8 E187: only a frame's showing of it turns).
+    if (!ids.includes(it.id) || it.dim || it.kind === "detail" || doorDevicePart(project, it)) continue;
+    // A frame turns its showing of its detail a quarter turn, or back (v0.8 E187); the detail itself doesn't turn.
+    if (it.kind === "frame") {
+      if (it.turned) delete it.turned;
+      else it.turned = true;
+    }
     const cx = it.x + it.w / 2;
     const cy = it.y + it.h / 2;
     [it.w, it.h] = [it.h, it.w];

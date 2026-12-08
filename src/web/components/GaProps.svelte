@@ -339,7 +339,7 @@
     {/if}
     <div class="buttons">
       <!-- No Rotate on a door device (v0.8 E189): its legend's side is its Legend. -->
-      {#if one.kind !== "dim" && one.kind !== "frame" && one.kind !== "detail" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
+      {#if one.kind !== "dim" && one.kind !== "detail" && !doorSize}<button onclick={() => editor.apply((p) => rotateGaItems(p, ip.id, [one.id]))} title="R">Rotate</button>{/if}
       <button
         class="danger"
         onclick={() => {

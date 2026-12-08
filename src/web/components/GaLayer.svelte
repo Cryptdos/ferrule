@@ -229,7 +229,8 @@
       {#if fv}
         <clipPath id="frame-clip-{it.id}"><rect {x} {y} width={w} height={h} /></clipPath>
         <g clip-path="url(#frame-clip-{it.id})">
-          <g transform="translate({fv.dx} {fv.dy})">
+          <!-- A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, about the frame's middle. -->
+          <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
             <!-- Edits made through the frame show while they're dragged; its own dimensions are drawn with it. -->
             <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           </g>
