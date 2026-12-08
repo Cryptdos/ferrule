@@ -2070,7 +2070,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 8: click a row, nothing moves; double click it, the contact is shown and highlighted.
 
-- [ ] **E157. A break mark stands clear of the terminals.** *Fix. `breakLine` (`src/core/symbols.ts`, E137). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a view's Power break on its right edge, its kink across the last terminal (PE).*
+- [x] **E157. A break mark stands clear of the terminals.** *Built: PR 289.* *Fix. `breakLine` (`src/core/symbols.ts`, E137). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a view's Power break on its right edge, its kink across the last terminal (PE).*
 
   **What's wanted.** *Your remark:* not enough room between the terminals and the break mark; it's moved out so it doesn't overlap them.
 
@@ -2093,7 +2093,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, Simulate on, the Devices window open: set the transformer's device to 80% and Mains' load rises by a quarter of the transformer's share as you type.
 
-- [ ] **E159. No break for a section a plant item doesn't have.** *Fix. `symbols.ts` (the view's break and its words, E112, E137), `modules.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a duct heater with Power terminals only, its Power view broken on the right with *CONTROLS NOT DRAWN*.*
+- [x] **E159. No break for a section a plant item doesn't have.** *Built: PR 289.* *Fix. `symbols.ts` (the view's break and its words, E112, E137), `modules.ts`. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a duct heater with Power terminals only, its Power view broken on the right with *CONTROLS NOT DRAWN*.*
 
   **What's wanted.** *Your remark:* a plant item with no controls shouldn't show the break.
 
