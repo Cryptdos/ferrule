@@ -18,7 +18,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-212 entries, E1 to E212: 208 to build in v0.8, two looked at and left as they are (E3; E168, not wanted), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 to E138 out of QA on build 0.8.81, the sixth; E139 to E205 out of QA on build 0.8.86, the seventh, and a reference drawing set read against it; E206 to E212 out of talking through build 0.8.118, the eighth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+215 entries, E1 to E215: 211 to build in v0.8, two looked at and left as they are (E3; E168, not wanted), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 to E138 out of QA on build 0.8.81, the sixth; E139 to E205 out of QA on build 0.8.86, the seventh, and a reference drawing set read against it; E206 to E215 out of talking through and trying build 0.8.118, the eighth. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -45,7 +45,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Not an entry:** the CP-02-building tests time out at 5 s on a slow machine; the third fix build gives them longer (its step 0).
 - **Found testing build 0.8.71, 5 Dec 2026, for the sixth fix build:** E116 (a three-wire power input crossed out for want of a neutral), E117 (a lamp lit through LT left out of the loads), E118 (one figure on a load that's on or off; *no draw set*; why a figure is `-- A`), E119 (a contactor pushed in at its poles), E120 (a plant's Power and Controls each say where the other is, with a *Go to*: left out of E112), E121 (a break drawn as one zigzag on a straight edge), E122 (current round a load across two lines), E123 (a supply's voltage picked from a list; 230 V to neutral, not 231), E124 (Check on a three-phase load's lines), E125 (the Devices table: columns by kind, rows inset), E126 (a KS-01 case: a 24 V actuator) and E127 (a simplified view of a schematic sheet, on screen and in print; out of `..\v0.9.0 Notes\ideas.md`). They go out as one fix build, by the plan `design-v0.8.x6.md`. **Already there, so not an entry:** a transformer wired across two lines of a 400 V supply with a 230 V primary is flagged by Check today (*takes 230 V AC; it's fed from Three phase, 400 V AC*), and passes with a 400 V one. A three-phase transformer isn't a part, and isn't asked for.
 - **Found testing build 0.8.81, 5 Dec 2026, for the seventh fix build:** E128 (*Streamlined view*: a plant's and module's terminals and *LT* kept, marked by the serial's place, not *Status*), E129 (only coils and their contacts keep tags in it), E130 (no number on a drop onto a rail in it), E131 (print in colour or black and white), E132 (a rail prints its colour), E133 (*Colour check* draws a rail in its colour, not black edged in it), E134 (*Go to device* in Properties), E135 (a transformer's rating from its device), E136 (a coil a 2:1 box with its tag inside), E137 (a break the drafting break line, Power's left and Controls' right), E138 (a changeover's pivot circle). Ruled as raised, with questions answered the same afternoon.
-- **Raised and ruled talking through 0.8.118, 8 Dec 2026, for the ninth fix build:** E206 (Ctrl fine control, Alt the alternative, Shift the bigger step), E207 (a hint box read from one table of keys; rewords R21), E208 (a rail and its earth bar centred as a pair), E209 (a toast when something moves by itself), E210 (a toast with a button stays until the next edit), E211 (a toast for what Check found new), E212 (Check: new at the top, then grouped by kind). E206 and E207 go together. Built on your word, by a plan of their own. Still to rule: `next-session.md` in the folder. A written guide outside the app and a walk-through example wait until Ferrule is feature complete (ruled 8 Dec 2026).
+- **Raised and ruled talking through 0.8.118, 8 Dec 2026, for the ninth fix build:** E206 (Ctrl fine control, Alt the alternative, Shift the bigger step), E207 (a hint box read from one table of keys; rewords R21), E208 (a rail and its earth bar centred as a pair), E209 (a toast when something moves by itself), E210 (a toast with a button stays until the next edit), E211 (a toast for what Check found new), E212 (Check: new at the top, then grouped by kind), E213 (following a link end is slow), E214 (a backup fed from another backup comes on), E215 (a group's line is flat). E206 and E207 go together. Built on your word, by a plan of their own. Still to rule: `next-session.md` in the folder. A written guide outside the app and a walk-through example wait until Ferrule is feature complete (ruled 8 Dec 2026).
 - **Round two, 8 entries:** E2, E4, E12, E18, E19, E20, E21, E23. (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -2014,6 +2014,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A drop onto a rail or a block prints no number, on any drawing** (ruled 7 Dec 2026, E130's rule made general): the rail's number is at its end, and a wire straight onto it with no number of its own can only be the rail's. Its colour isn't printed either, unless set by hand to differ from the rail's. The wire list has both.
   - **Stays:** the serial in the footer (E7), `S/N 482-1390-576` alone.
   - DR-102 is withdrawn; SC-9, SC-11 and WN-2 go back to one print.
+  - **A drop onto a rail or block with no number of its own keeps its own number** (left as built, ruled 8 Dec 2026, after 0.8.118): with none, the wire would have no number at all.
 
   **To look at once built.** No *Streamlined* button in Draft, Annotate or Simulate; Print and Export PDF go straight ahead; the footer reads the serial alone.
 
@@ -2738,6 +2739,38 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - The level filter (*All*, *Errors*, *Warnings*, *Info*) and *Hide info* stay as they are.
 
   **To look at once built.** KS-01's Check: its groups and counts, one folded; a new finding made, at the top under *New* and in its group.
+
+- [ ] **E213. Following a link end takes up to two seconds.** *Fix. `ElementView.svelte` (`elementTexts`, `contactTable`), `Sheet.svelte` (`sheetWireTexts`), `elementindex.ts` (E84). Raised 8 Dec 2026, on build 0.8.118, on CP-01.*
+
+  **What's wrong.** *Your remark:* working on CP-01 was quite slow; moving across links had about a second's delay. It does: on CP-01, double-clicking a link end to go to its partner on another sheet takes 0.5 to 2 s, where switching sheets takes 30 to 80 ms.
+
+  - **Why:** as a sheet is drawn, each part's texts and the sheet's wire labels look parts up by their id (a wire's size, its supply, a link's partner). Check and the canvas's outlines do this through E84's index; these two don't, so every lookup searches every sheet. Most of the second goes there.
+  - **The fix:** the same index for drawing a sheet: each part's texts and contact table, and the sheet's wire texts. Tried on CP-01 and not kept: a jump comes down to 0.12 to 0.4 s.
+  - **Timed before and after** on CP-01 and CP-02: following a link, switching sheets, a click in Simulate and Check. The times go in the plan's §6. Anything else found slow on the way is logged, not built.
+  - Nothing changes on paper.
+
+  **To look at once built.** CP-01: a link end double-clicked to its partner on another sheet and back, with no wait you can feel. The print pictures don't move.
+
+- [ ] **E214. Simulate: a backup fed from another backup comes on.** *Tweak. `sim.ts` (`compile`, the backup pass), E174. Raised and ruled 8 Dec 2026, after 0.8.118.*
+
+  **What's wrong.** E174 brings backup points on in one pass. A UPS whose battery input is on another UPS's backed-up bus stays off when the mains goes, even though the first UPS is holding that bus up.
+
+  - ***Your ruling:* the pass repeats until nothing more comes on.** Each time round, every backup point whose wires are dead and whose input is now live comes on.
+  - **Still no timers;** nothing blinks or chatters. A backup that has come on stays on until the next change, when it's all worked out afresh.
+  - **Backups that only feed each other,** with nothing else behind them, don't come on: nothing feeds them.
+  - **KS-01 gets the case:** two UPSs, the second's battery input on the first's bus. With the mains off, both buses are live. With the first's battery off too, both are dead.
+
+  **To look at once built.** KS-01's case: the mains clicked off and on, then the first's battery.
+
+- [ ] **E215. Plant: a group's line is flat.** *Tweak. `symbols.ts` (`groupBracket`, `PLANT.bracketEnd`), DR-66. Raised and ruled 8 Dec 2026, after 0.8.118.*
+
+  **What's wanted.** *Your ruling:* take off the small turned-up ends of a group's line on plant; just a flat line.
+
+  - **A named group's line runs from the outside edge of its first box to the outside edge of its last,** with neither end turned back. Its gap from the boxes and the group's name stay where they are.
+  - **Plant and module views alike,** on every side: one piece of code draws them all.
+  - Every sheet with a plant or module view moves a little, by the ends going.
+
+  **To look at once built.** KS-01's plant and module sheets; CP-02's controller.
 
 ## Layout
 
