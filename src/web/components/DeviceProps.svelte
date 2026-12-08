@@ -8,7 +8,7 @@
    */
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { deviceSays, type DeviceEntry, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceSays, type DeviceEntry, type ProjectDevice, type Takes } from "../../core/devices";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -38,7 +38,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms">>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour">>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -153,6 +153,14 @@
           <label title="What it gives out of what it takes in: its load passes up to what feeds it divided by this">Efficiency % <input type="number" min="1" max="100" value={dev.efficiency ? Math.round(dev.efficiency * 100) : ""} placeholder="85" onchange={(e) => save({ efficiency: num(e.currentTarget.value) / 100 || 0 })} /></label>
         </div>
       {/if}
+    {/if}
+    {#if dev.kind === "pushbutton"}
+      <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
+      <label title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
+        <select value={dev.colour ?? "Bk"} onchange={(e) => save({ colour: e.currentTarget.value })}>
+          {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+        </select>
+      </label>
     {/if}
     {#if says.poles}
       <label title="How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more">Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>

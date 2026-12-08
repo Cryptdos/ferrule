@@ -46,25 +46,24 @@ describe("v0.8 E1: label plates, a tag each, and no text where it won't fit", ()
 });
 
 describe("v0.8 E5: a door device's legend above, below, left or right", () => {
-  test("left or right makes the box wider than tall; the hole's centre doesn't move; back to below is 30 × 40 again", () => {
+  // Rewritten for v0.8 E189: the device is its own size, the legend outside it, the start above (E180).
+  test("only the legend moves; the device keeps its size and its centre; above is the start", () => {
     const { p, ga } = door();
     const lamp = addElement(p, p.pages[0]!.id, "lamp", [20, 20]);
     const it = addGaItem(p, ga.id, { kind: "device", x: 100, y: 100, w: 30, h: 40, refs: [lamp.id] });
     const hole = doorHoleCentre(it);
-    expect(doorDeviceLayout(it).hole).toEqual({ x: 100, y: 100, w: 30, h: 30 });
+    expect([it.w, it.h]).toEqual([22, 22]);
     for (const side of ["left", "right", "above", "below"] as const) {
-      updateGaItem(p, ga.id, it.id, { legend: side === "below" ? undefined : side });
+      updateGaItem(p, ga.id, it.id, { legend: side === "above" ? undefined : side });
       expect(doorHoleCentre(it)).toEqual(hole);
-      if (side === "left" || side === "right") expect(it.w).toBeGreaterThan(it.h);
-      else expect([it.w, it.h]).toEqual([30, 40]);
-      const { hole: h, legend: l } = doorDeviceLayout(it);
-      expect([h.w, h.h]).toEqual([30, 30]);
-      if (side === "left") expect(l.x + l.w).toBe(h.x);
-      if (side === "right") expect(h.x + h.w).toBe(l.x);
-      if (side === "above") expect(l.y + l.h).toBe(h.y);
-      if (side === "below") expect(h.y + h.h).toBe(l.y);
+      expect([it.w, it.h]).toEqual([22, 22]);
+      const { hole: h, legend: l } = doorDeviceLayout(it, ["LAMP"]);
+      expect(h).toEqual({ x: it.x, y: it.y, w: 22, h: 22 });
+      if (side === "left") expect(l.x + l.w).toBeLessThan(h.x);
+      if (side === "right") expect(h.x + h.w).toBeLessThan(l.x);
+      if (side === "above") expect(l.y + l.h).toBeLessThan(h.y);
+      if (side === "below") expect(h.y + h.h).toBeLessThan(l.y);
     }
-    expect(it.legend).toBeUndefined();
     updateGaItem(p, ga.id, it.id, { legend: "left" });
     expect(parseProject(JSON.parse(JSON.stringify(p))).pages.find((pg) => pg.id === ga.id)!.gaItems![0]!.legend).toBe("left");
   });
@@ -80,8 +79,9 @@ describe("v0.8 E5: dimensions measure a door device's hole", () => {
       const d = addGaDim(p, ga.id, { axis, style: "chain", at: 20, points: [{ v: 0, item: ENCL, edge: "start" }, { v: 0, item: it.id, edge: "mid" }] });
       const read = () => dimLayout(p, page, d).texts.map((t) => t.text);
       const before = read();
-      expect(before).toEqual([axis === "h" ? "115" : "115"]);
-      for (const side of ["left", "right", "above"] as const) {
+      // The lamp is 22 mm (v0.8 E189), placed about the box it was given: its middle 115 still.
+      expect(before).toEqual([axis === "h" ? "115" : "120"]);
+      for (const side of ["left", "right", "below"] as const) {
         updateGaItem(p, ga.id, it.id, { legend: side });
         expect(read()).toEqual(before);
       }

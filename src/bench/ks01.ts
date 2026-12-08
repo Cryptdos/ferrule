@@ -50,6 +50,7 @@ import {
   setPlantViewShows,
   updateElement,
   updateGaItem,
+  updateProjectDevice,
   updatePlant,
   updateProjectInfo,
   setWireColour,
@@ -862,6 +863,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([key, "14"], [run, "A1"]);
   w([run, "A2"], [h0, "76"]);
   const runLamp = add("lamp", 96, 34, { label: "RUNNING", params: { colour: "Gn" } });
+  parts.runLamp = runLamp;
   const runC = add("contact", 96, 20);
   linkContact(p, runC.id, run.id);
   const mcb = add("isolator", 96, 13, { label: "2A TYPE B", params: { function: "breaker", poles: 1, operator: "none" } });
@@ -991,6 +993,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const [doorPlate] = addPlatesForDoors(p, doorFront.id);
   const qSize = deviceSize(p, qDoor);
   const qBody = addGaItem(p, doorPlate!.id, { kind: "device", x: 140, y: 60, w: qSize.w, h: qSize.h, refs: [qDoor.id] });
+  // Door devices (v0.8 E141, E180, E183, E184, E189), each its device's size with its legend outside it, saying its
+  // part's label: RUNNING's green lens, its legend above; LAMP 1's at the left and LAMP 2's at the right; LAMP TEST, a
+  // push button whose device is green; the emergency stop, ES; the MODE selector. L1, L2 and L3 under a label plate
+  // placed after them: drawn and picked over it.
+  const onDoor = (el: Element, x: number, y: number) => addGaItem(p, doorFront.id, { kind: "device", x, y, w: 22, h: 22, refs: [el.id] });
+  const ga1 = onDoor(parts.runLamp!, 50, 175);
+  const ga2 = onDoor(parts.lamp1!, 190, 175);
+  updateGaItem(p, doorFront.id, ga2.id, { legend: "left" });
+  const ga3 = onDoor(lamps[1]!, 230, 175);
+  updateGaItem(p, doorFront.id, ga3.id, { legend: "right" });
+  const pbDev = dev({ name: "Push button 22 mm green", part: "PB-22G", kind: "pushbutton", w: 22, h: 22 });
+  updateProjectDevice(p, pbDev.id, { colour: "Gn" });
+  lt.device = pbDev.id;
+  const ga4 = onDoor(lt, 50, 275);
+  const ga5 = onDoor(parts.estop!, 150, 275);
+  const ga6 = onDoor(parts.modeSelector!, 260, 275);
+  const phaseGa = phaseLamps.map((l, i) => onDoor(l, 90 + i * 80, 405));
+  const phasePlate = addGaItem(p, doorFront.id, { kind: "label", x: 60, y: 375, w: 280, h: 70, text: "PHASES", textMm: 6 });
+  updateGaItem(p, doorFront.id, phasePlate.id, { textAt: "bottom" });
 
   // ---------------------------------------------------------------- 14. Backup power (E174)
   // A UPS across its 24 V bus, a *Power in/out*: a load on the power supply while mains is on; with mains off it
@@ -1085,7 +1106,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, doorPlate!.id, bar1.id, { w: 120, points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { w: 80, points: 2, x: 160 });
-  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2 };
+  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
   // ticked and one row of its own.
   parts.panelData = addElement(p, doorPlate!.id, "paneldata", [76, 6]);

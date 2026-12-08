@@ -1853,7 +1853,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Print and Export PDF: the two choices only; KS-01 sheet 1 printed in black and white with its colour codes; *Colour check* on screen as in 0.8.86.
 
-- [ ] **E141. On the door layout a lamp says its colour in its lens, and a push button has a colour.** *Missing. LA (door parts), PT (lamp, push button). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing's door sheet.*
+- [x] **E141. On the door layout a lamp says its colour in its lens, and a push button has a colour.** *Built: PR 306.* *Missing. LA (door parts), PT (lamp, push button). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing's door sheet.*
 
   **What's wanted.** Prints are black and white (E140), and on the door layout a lamp's lens is filled with its colour, which prints as a flat grey: amber, red and green look alike. A push button says its colour nowhere.
 
@@ -2242,7 +2242,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02, a plant point's *Follows*: type a tag, the list narrows to it.
 
-- [ ] **E173. A rotary isolator on the door draws a grip handle.** *Tweak. The isolator's layout part (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the filled one, with today's marks).*
+- [x] **E173. A rotary isolator on the door draws a grip handle.** *Built: PR 306.* *Tweak. The isolator's layout part (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the filled one, with today's marks).*
 
   **What's wanted.** *Your ruling:* the filled draft, with *0* and *I* and not *OFF* and *ON*; a bit of charm, for no real downside.
 
@@ -2331,7 +2331,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: four lamps placed in a row with Ctrl held, each highlighted in the list in turn.
 
-- [ ] **E180. A door device's legend starts above it.** *Tweak. LA-9 (E5), the door device's layout part (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86; widened the same day from lamps to every door device.*
+- [x] **E180. A door device's legend starts above it.** *Built: PR 306.* *Tweak. LA-9 (E5), the door device's layout part (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86; widened the same day from lamps to every door device.*
 
   **What's wanted.** *Your ruling:* start all legends on a layout above.
 
@@ -2366,7 +2366,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a box drawn over four breakers on a rail: the four selected, the rail not.
 
-- [ ] **E183. A label plate is drawn under the door devices on it.** *Bug. `GaLayer.svelte` (the order layout items are drawn and picked in), the label plate. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a large label plate drawn over a lamp, half hiding it.*
+- [x] **E183. A label plate is drawn under the door devices on it.** *Built: PR 306.* *Bug. `GaLayer.svelte` (the order layout items are drawn and picked in), the label plate. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a large label plate drawn over a lamp, half hiding it.*
 
   **What's wanted.** *Your remark:* a label plate is drawn on top of lamps; the lamps aren't brought above it, so a plate with lamps on it can't be laid out.
 
@@ -2379,7 +2379,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: a plate placed after three lamps, dragged over them: the lamps on top, each still picked by a click.
 
-- [ ] **E184. A door device's text is its part's label, written in its legend, wherever the legend is.** *Bug. The door device's layout part (`ga.ts`, `GaLayer.svelte`), the detail frame's drawing of it, LA-9 (E5). Raised and ruled 7 Dec 2026, on build 0.8.86, from screenshots: three lamps with their legends above, the boxes empty and *Lamp T1*, *Lamp T2*, *Lamp T3* written under the lamps; and a detail of them, each label written inside its lamp with other text in its legend.*
+- [x] **E184. A door device's text is its part's label, written in its legend, wherever the legend is.** *Built: PR 306.* *Bug. The door device's layout part (`ga.ts`, `GaLayer.svelte`), the detail frame's drawing of it, LA-9 (E5). Raised and ruled 7 Dec 2026, on build 0.8.86, from screenshots: three lamps with their legends above, the boxes empty and *Lamp T1*, *Lamp T2*, *Lamp T3* written under the lamps; and a detail of them, each label written inside its lamp with other text in its legend.*
 
   **What's wanted.** *Your ruling:* labels follow legends, and every label on a layout is inherited from the part in Draft. In a detail the label is drawn inside the lamp: that goes, and the detail reads as the door devices were ruled (E141).
 
@@ -2438,7 +2438,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A copy of KS-01 beside the original on the list: two file names; opened, the Project window and the bar's name each say which.
 
-- [ ] **E189. A door device is its device's size, and isn't resized or turned.** *Tweak. The door device's layout part (`ga.ts`, `GaProps.svelte`, `GaLayer.svelte`), LA-9 (E5). Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E189. A door device is its device's size, and isn't resized or turned.** *Built: PR 306.* *Tweak. The door device's layout part (`ga.ts`, `GaProps.svelte`, `GaLayer.svelte`), LA-9 (E5). Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remarks:* lamps and the like can be resized, and shouldn't be: they're a set size, from their device or the default. That size is the lamp itself; the legend round it is padding, and no part of the device's dimensions. And turning a lamp does nothing useful and breaks it.
 

@@ -4,12 +4,12 @@
  */
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
-import { earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
+import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
-import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
+import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
@@ -337,6 +337,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...railFedChecks(project));
   out.push(...feedChecks(project));
   out.push(...earthBarChecks(project));
+  out.push(...doorLegendChecks(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
     for (const el of page.elements)
@@ -918,6 +919,35 @@ export function earthConnections(project: Project): number {
     }
   }
   return n;
+}
+
+/**
+ * A door device's legend running onto a neighbour (v0.8 E184, CK-87): its box, sized to its text, overlapping another
+ * door device or another legend on the same door. Label plates are left out: a device is mounted through one.
+ */
+function doorLegendChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
+  for (const page of project.pages) {
+    if (page.ga?.view !== "door-front" || page.ga.of) continue;
+    const items = (page.gaItems ?? []).filter((it) => it.kind === "device");
+    const boxes = items.map((it) => ({ it, box: { x: it.x, y: it.y, w: it.w, h: it.h }, legend: doorLegendBox(project, it, page.ga!.scale) }));
+    const name = (it: GaItem) => {
+      const dp = doorDevicePart(project, it);
+      return dp ? displayTag(dp.el, project) : it.tag || it.text || "a device";
+    };
+    for (const a of boxes) {
+      if (!a.legend) continue;
+      for (const b of boxes) {
+        if (a === b) continue;
+        if (hit(a.legend, b.box) || (b.legend && hit(a.legend, b.legend) && a.it.id < b.it.id)) {
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${name(a.it)}'s legend runs onto ${name(b.it)}${b.legend && hit(a.legend, b.legend) && !hit(a.legend, b.box) ? "'s legend" : ""}`, pageId: page.id, ids: [a.it.id, b.it.id] });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function earthBarChecks(project: Project): Finding[] {

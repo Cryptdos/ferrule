@@ -106,7 +106,8 @@ describe("GA door views", () => {
     const drawn = drawnGaItems(p, back);
     expect(drawn.length).toBe(1);
     expect(drawn[0]!.own).toBe(false);
-    expect(drawn[0]!.it.x).toBe(800 - 50 - 30);
+    // A door device is its device's size (v0.8 E189): 22 mm about where its 30 × 40 box was put.
+    expect(drawn[0]!.it.x).toBe(800 - it.x - 22);
     // From inside, the front's left leaf is on the right, hinged on the other side.
     expect(sheetLeaves(p, back).map((l) => [l.index, l.x, l.hinge])).toEqual([
       [1, 0, "left"],
