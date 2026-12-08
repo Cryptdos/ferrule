@@ -9,7 +9,7 @@ import { EARTH_DIST, type Element, type Page, type Project, type Segment, type T
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
-import { wireSize } from "./conductors";
+import { supplyOf, wireSize } from "./conductors";
 
 const eq = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1];
 
@@ -331,6 +331,8 @@ export function numberedSegments(page: Page, earth: Set<string>, route: (seg: Se
 /** What a wire's label prints, in its order: number, colour, size (v0.7 E33), cable (v0.6 E48). */
 export interface WireLabel {
   number?: string;
+  /** The number is its supply's (v0.5 A23), printed at the tag size, not a sheet-column number (v0.8 E220). */
+  supplyNumber?: boolean;
   colour?: string;
   size?: string;
   cable?: string;
@@ -343,13 +345,17 @@ export interface WireText {
   vertical: boolean;
   anchor: "start" | "middle" | "end";
   role: "number" | "colour" | "size" | "cable";
-  /** The number is at the tag size (2.3 mm, v0.8 E153); the colour, size and cable at the detail size. */
-  size: "tag" | "detail";
+  /**
+   * A sheet-column number at the wire size (2.0 mm, v0.8 E220), a supply's number at the tag size (2.3 mm, v0.8 E153);
+   * the colour, size and cable at the detail size.
+   */
+  size: "tag" | "wire" | "detail";
 }
 
-const WIRE_TEXT = { tag: textUnits("tag"), detail: textUnits("detail") };
-const sizeOf = (role: WireText["role"]): WireText["size"] => (role === "number" ? "tag" : "detail");
-const textLen = (s: string, role: WireText["role"]) => textWidth(s, WIRE_TEXT[sizeOf(role)]);
+const WIRE_TEXT = { tag: textUnits("tag"), wire: textUnits("wire"), detail: textUnits("detail") };
+type Part = { text: string; role: WireText["role"]; size: WireText["size"] };
+const sizeOf = (role: WireText["role"], supply?: boolean): WireText["size"] => (role === "number" ? (supply ? "tag" : "wire") : "detail");
+const textLen = (s: string, size: WireText["size"]) => textWidth(s, WIRE_TEXT[size]);
 /** Gap between a wire's number and its colour. */
 const TEXT_GAP = 0.8;
 /** How far the label sits off its wire, so the wire underlines it. */
@@ -366,7 +372,7 @@ export type Room = (r: Rect) => boolean;
 /** Where a wire's text is drawn, as a box: its baseline at `at`, upright (v0.8 E153) or read up the wire. */
 export function wireTextBox(t: WireText): Rect {
   const h = WIRE_TEXT[t.size] * CAP_HEIGHT;
-  const w = textLen(t.text, t.role);
+  const w = textLen(t.text, t.size);
   if (t.vertical) return { x: t.at[0] - h, y: t.at[1] - w / 2, w: h, h: w };
   const x = t.anchor === "end" ? t.at[0] - w : t.anchor === "middle" ? t.at[0] - w / 2 : t.at[0];
   return { x, y: t.at[1] - h, w, h };
@@ -399,14 +405,12 @@ export function wireTexts(
     labelAt?: number;
     /** What's clear on the sheet (v0.8 E153), for text beside a vertical leg. */
     room?: Room;
+    /** The number is its supply's: the tag size, not the wire size (v0.8 E220). */
+    supplyNumber?: boolean;
   },
 ): WireText[] {
   if (points.length < 2) return [];
-  const parts: { text: string; role: WireText["role"] }[] = [];
-  if (info.number) parts.push({ text: info.number, role: "number" });
-  if (info.colour) parts.push({ text: info.colour, role: "colour" });
-  if (info.size) parts.push({ text: info.size, role: "size" });
-  if (info.cable) parts.push({ text: info.cable, role: "cable" });
+  const parts = labelParts(info);
   if (!parts.length) return [];
   if (info.labelAt !== undefined) {
     // Slid by hand (E87): where it was put, left of a vertical leg else right of it.
@@ -470,7 +474,34 @@ export function wireTexts(
         if (!numberOnly && numberClear(moved, room)) numberOnly = moved;
       }
   }
-  return numberOnly ?? first;
+  // No room for it upright left or right anywhere on the wire: written along it (v0.8 E220), as before E153, where it's
+  // clear; else upright where its number is clear; else along it where its number is; else where it was (Check says so).
+  let alongNumber: WireText[] | null = null;
+  for (const k of runs) {
+    const p = points[k]!;
+    const q = points[k + 1]!;
+    if (p[0] !== q[0]) continue;
+    const l = legLen(p, q);
+    const m0 = k === i ? mid : l / 2;
+    for (let n = 0; n * 0.5 < l; n++)
+      for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
+        if (m - need / 2 < 0 || m + need / 2 > l) continue;
+        const up = labelAround(along(p, q, m), true, parts, room, true);
+        if (allClear(up, room)) return up;
+        if (!alongNumber && numberClear(up, room)) alongNumber = up;
+      }
+  }
+  return numberOnly ?? alongNumber ?? first;
+}
+
+/** A label's pieces, in order: number, colour, size, cable. */
+function labelParts(label: WireLabel): Part[] {
+  const parts: Part[] = [];
+  if (label.number) parts.push({ text: label.number, role: "number", size: sizeOf("number", label.supplyNumber) });
+  if (label.colour) parts.push({ text: label.colour, role: "colour", size: "detail" });
+  if (label.size) parts.push({ text: label.size, role: "size", size: "detail" });
+  if (label.cable) parts.push({ text: label.cable, role: "cable", size: "detail" });
+  return parts;
 }
 
 /** The point a distance along a straight run from a to b. */
@@ -488,16 +519,11 @@ function numberClear(texts: WireText[], room: Room): boolean {
 /** Is all of a label clear where it's put? */
 const allClear = (texts: WireText[], room: Room): boolean => texts.every((t) => room(wireTextBox(t)));
 
-const labelLength = (parts: { text: string; role: WireText["role"] }[]) =>
-  parts.reduce((s, p) => s + textLen(p.text, p.role), 0) + TEXT_GAP * (parts.length - 1);
+const labelLength = (parts: Part[]) => parts.reduce((s, p) => s + textLen(p.text, p.size), 0) + TEXT_GAP * (parts.length - 1);
 
 /** Does a label fit its wire: no longer than the wire's longest run? */
 export function labelFits(points: Vec[], label: WireLabel): boolean {
-  const parts: { text: string; role: WireText["role"] }[] = [];
-  if (label.number) parts.push({ text: label.number, role: "number" });
-  if (label.colour) parts.push({ text: label.colour, role: "colour" });
-  if (label.size) parts.push({ text: label.size, role: "size" });
-  if (label.cable) parts.push({ text: label.cable, role: "cable" });
+  const parts = labelParts(label);
   if (!parts.length) return true;
   let longest = 0;
   for (let i = 0; i < points.length - 1; i++) longest = Math.max(longest, Math.abs(points[i]![0] - points[i + 1]![0]) + Math.abs(points[i]![1] - points[i + 1]![1]));
@@ -553,6 +579,13 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
   }
   const out = new Map<string, WireLabel>();
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
+  // A wire whose number is its supply's (v0.5 A23) prints it at the tag size (v0.8 E220).
+  const supplied = new Set<string>();
+  for (const c of project.conductors) {
+    if (!page.segments.some((x) => x.conductor === c.id)) continue;
+    const d = supplyOf(project, c);
+    if (d && c.number === String(d.tag)) supplied.add(c.id);
+  }
   for (const s of page.segments) {
     const n = number.get(s.conductor) ?? "";
     // A drop onto a rail or block (v0.8 E152, E130's rule on every drawing): its number is the rail's, at the rail's
@@ -568,7 +601,7 @@ export function legLabels(project: Project, page: Page, route: (seg: Segment) =>
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;
-    out.set(s.id, { ...(!railsNumber && shows.has(s.id) && n ? { number: n } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
+    out.set(s.id, { ...(!railsNumber && shows.has(s.id) && n ? { number: n, ...(supplied.has(s.conductor) ? { supplyNumber: true } : {}) } : {}), ...(colour ? { colour } : {}), ...(size ? { size } : {}), ...(cab ? { cable: cab } : {}) });
   }
   return out;
 }
@@ -596,19 +629,22 @@ export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: W
   return atLink && !labelFits(points, label);
 }
 
-/** The label's pieces in reading order, centred on a point of the wire: left to right, or bottom up. */
-function labelAround(c: Vec, vertical: boolean, parts: { text: string; role: WireText["role"] }[], room?: Room): WireText[] {
+/**
+ * The label's pieces in reading order, centred on a point of the wire: left to right, or bottom up. `up`: on a vertical
+ * leg, every piece read up the wire, left of it, as before E153 (v0.8 E220's third place).
+ */
+function labelAround(c: Vec, vertical: boolean, parts: Part[], room?: Room, up = false): WireText[] {
   const need = labelLength(parts);
   let d = -need / 2;
   return parts.map((p) => {
-    const w = textLen(p.text, p.role);
+    const w = textLen(p.text, p.size);
     const along = d + w / 2;
     d += w + TEXT_GAP;
-    const size = sizeOf(p.role);
+    const size = p.size;
     if (!vertical) return { text: p.text, at: [c[0] + along, c[1] - OFF_WIRE] as Vec, vertical: false, anchor: "middle" as const, role: p.role, size };
     // A size or a cable, which can run long, still reads up the wire, left of it: only the number and its colour are
     // ruled upright (v0.8 E153).
-    if (p.role === "size" || p.role === "cable") return { text: p.text, at: [c[0] - OFF_WIRE, c[1] - along] as Vec, vertical: true, anchor: "middle" as const, role: p.role, size };
+    if (up || p.role === "size" || p.role === "cable") return { text: p.text, at: [c[0] - OFF_WIRE, c[1] - along] as Vec, vertical: true, anchor: "middle" as const, role: p.role, size };
     // Beside a vertical leg (v0.8 E153): upright, each keeping its own place along the wire (the colour where it sat,
     // apart from the number), centred on it; left of the leg, else right where the left has no room.
     const y = c[1] - along + (WIRE_TEXT[size] * CAP_HEIGHT) / 2;

@@ -23,6 +23,9 @@ export interface Hit {
 /** Do two boxes overlap, by more than a hair? */
 const over = (a: Rect, b: Rect, e = 0.08) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > e && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > e;
 
+/** How far a wire's text keeps clear of a vertical wire beside it, in units (v0.8 E220): about 0.4 mm. */
+const WIRE_CLEAR = 0.2;
+
 /** A run of wire as a thin box. */
 const legBox = (a: Vec, b: Vec): Rect => ({ x: Math.min(a[0], b[0]) - 0.05, y: Math.min(a[1], b[1]) - 0.05, w: Math.abs(a[0] - b[0]) + 0.1, h: Math.abs(a[1] - b[1]) + 0.1 });
 
@@ -72,6 +75,9 @@ export function sheetWireTexts(
   at: (s: Segment) => number | undefined = (s) => s.labelAt,
 ): Map<string, WireText[]> {
   const all = obstacles(project, page, route);
+  // Text keeps a little clear of a vertical wire beside it (v0.8 E220): poles 3 units apart take four characters at
+  // 2.0 mm with room between, and a fifth is written along its wire rather than touching the next.
+  const near = all.map((o) => (o.hit.kind === "wire" && o.r.h > o.r.w ? { ...o, r: { ...o.r, x: o.r.x - WIRE_CLEAR, w: o.r.w + 2 * WIRE_CLEAR } } : o));
   const placed: { r: Rect; seg: string }[] = [];
   const labels = legLabels(project, page, route);
   const onBar = (ref: [string, string]) => isBar(page.elements.find((e) => e.id === ref[0]));
@@ -82,7 +88,7 @@ export function sheetWireTexts(
     const label = labels.get(seg.id) ?? {};
     const a = at(seg);
     if (a === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
-    const room: Room = (r) => !all.some((o) => o.hit.id !== seg.id && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
+    const room: Room = (r) => !near.some((o) => o.hit.id !== seg.id && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
     const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), room });
     for (const t of texts) placed.push({ r: wireTextBox(t), seg: seg.id });
     out.set(seg.id, texts);

@@ -84,6 +84,7 @@
     `--thick: ${lineUnits("thick")}`,
     `--detail: ${textUnits("detail")}px`,
     `--tag: ${textUnits("tag")}px`,
+    `--wire: ${textUnits("wire")}px`,
     `--heading: ${textUnits("heading")}px`,
   ].join("; ");
   const dots = $derived(routes ? [] : connectionDots(page));
@@ -191,6 +192,7 @@
             data-wiretext={seg.id}
             data-role={t.role}
             class:tagsize={t.size === "tag"}
+            class:wiresize={t.size === "wire"}
             x={tat[0]}
             y={tat[1]}
             text-anchor={t.anchor}
@@ -392,5 +394,9 @@
   }
   .wirenum.tagsize {
     font-size: var(--tag);
+  }
+  /* A sheet-column wire number (v0.8 E220). */
+  .wirenum.wiresize {
+    font-size: var(--wire);
   }
 </style>

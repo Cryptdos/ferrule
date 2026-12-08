@@ -132,7 +132,8 @@ describe("terminals a column apart (v0.3 §2)", () => {
       ],
       { number: "7-30", colour: "Bu" },
     );
-    expect(w.find((x) => x.role === "number")!.size).toBe("tag");
+    // A sheet-column number at the wire size, 2.0 mm (v0.8 E220).
+    expect(w.find((x) => x.role === "number")!.size).toBe("wire");
     expect(w.find((x) => x.role === "colour")!.size).toBe("detail");
   });
 });
