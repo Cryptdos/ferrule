@@ -82,7 +82,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, doorDevicePart, handleTie, nextAtPitch, nextOnRail, placedParts, rowGap } from "../../core/ga";
+  import { detailAround, doorDevicePart, handleTie, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -209,6 +209,10 @@
 
   /** Cancel a wire in progress or a drag. Returns true if there was one. */
   export function cancel(): boolean {
+    if (trunkStart) {
+      trunkStart = null;
+      return true;
+    }
     if (pending || gesture || polyDraft.length || dimDraft.length) {
       pending = null;
       gesture = null;
@@ -656,6 +660,48 @@
     return { layout: dimLayout(editor.project, page, it), snap: clicks[clicks.length - 1]! };
   });
 
+  /** Trunking's first click (v0.8 E194): where the run starts; the next click ends it. */
+  let trunkStart: Vec | null = $state(null);
+  /** The area a run of trunking or a rail is kept in and snaps to, mm from its origin. */
+  const layoutArea = () => {
+    const z = dimFrame(editor.project, page).size;
+    return { w: z.w, h: z.h };
+  };
+  /** About 1.2 units on paper, in mm: how close a run's end or a rail's middle comes to snap. */
+  const mmReach = () => (frame ? 1.2 * UNIT_MM * frame.scale : 5);
+  /** The run drawn so far, to the pointer. */
+  const trunkPreview = $derived.by(() => {
+    if (!trunkStart || !pointer || !frame || editor.tool !== "ga-trunking") return null;
+    return trunkingRun(page, trunkStart, sheetToGa(frame, pointer), editor.trunkingWidth, layoutArea(), mmReach());
+  });
+  /** A rail drawn or dragged, held midway between two runs (v0.8 E201): the move and its two gaps. */
+  const railMid = $derived.by(() => {
+    const g = gesture as Gesture;
+    if (!frame || altHeld) return null;
+    if (g?.kind === "ganew" && g.what === "rail" && !g.through) {
+      const r = newRail(g);
+      const m = railMidway(page, r, layoutArea(), mmReach());
+      return m ? { m, r } : null;
+    }
+    if (g?.kind === "gadrag" && g.ids.length === 1 && !g.through) {
+      const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
+      if (!it) return null;
+      const r = { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h };
+      const m = railMidway(page, r, layoutArea(), mmReach(), [it.id]);
+      return m ? { m, r } : null;
+    }
+    return null;
+  });
+  /** A rail as it's drawn by a drag: along the line dragged, 35 mm across. */
+  function newRail(g: { start: Vec; cur: Vec }) {
+    const dx = Math.abs(g.cur[0] - g.start[0]);
+    const dy = Math.abs(g.cur[1] - g.start[1]);
+    const len = Math.max(20, dx >= dy ? dx : dy);
+    const x = Math.min(g.start[0], g.cur[0]);
+    const y = Math.min(g.start[1], g.cur[1]);
+    return dx >= dy ? { x, y: g.start[1] - 17.5, w: len, h: 35 } : { x: g.start[0] - 17.5, y, w: 35, h: len };
+  }
+
   /** *Close up* (v0.8 E195): offered on the line, never done by itself. */
   function offerCloseUp(pageId: string, gap: { rail: string; x: number; w: number }) {
     editor.flash(`It leaves a ${Number(gap.w.toFixed(1))} mm gap in its row`, { label: "Close up", run: () => editor.apply((p) => closeUpGap(p, pageId, gap)) });
@@ -800,6 +846,24 @@
       const what = editor.tool === "ga-rail" ? "rail" : "trunking";
       if (!sheetTakes(editor.project, page, what)) {
         editor.flash(page.ga?.view === "door-front" ? "DIN rail and trunking go on the backplate or the door back" : "Nothing but dimensions goes on this sheet");
+        return;
+      }
+      // Trunking by two clicks (v0.8 E194): a click where it starts, a click where it ends; the tool stays on.
+      if (what === "trunking") {
+        const at: Vec = [snapMm(mm[0], fine), snapMm(mm[1], fine)];
+        if (!trunkStart) {
+          trunkStart = at;
+          return;
+        }
+        const run = trunkingRun(page, trunkStart, at, editor.trunkingWidth, layoutArea(), mmReach());
+        trunkStart = null;
+        if ((run.upright ? run.h : run.w) < 2) {
+          editor.flash("No room for a run there: it would lie over another");
+          return;
+        }
+        let id = "";
+        editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "trunking", x: run.x, y: run.y, w: run.w, h: run.h, ...(run.upright ? { upright: true as const } : {}) }).id));
+        if (id) editor.selection = [id];
         return;
       }
       const s: Vec = [snapMm(mm[0], fine), snapMm(mm[1], fine)];
@@ -968,6 +1032,12 @@
     // Trunking at the width in use, along the line dragged as a rail is (v0.8 E190).
     const tw = editor.trunkingWidth;
     if (g.what === "trunking") box = box.w >= box.h ? { x, y: g.start[1] - tw / 2, w: box.w, h: tw } : { x: g.start[0] - tw / 2, y, w: tw, h: box.h };
+    // A rail as it'll be drawn, 35 mm across, held midway between two runs where it is (v0.8 E201).
+    if (g.what === "rail" && !g.through) {
+      const r = newRail(g);
+      const m = railMid?.m;
+      box = { ...r, x: r.x + (m?.axis === "x" ? m.d : 0), y: r.y + (m?.axis === "y" ? m.d : 0) };
+    }
     return gaRect(g.through ? toFrameMm(g.through, box) : { id: "", kind: "rail", ...box });
   });
 
@@ -1307,6 +1377,15 @@
         g.delta = [g.delta[0] + s.dx, g.delta[1] + s.dy];
         g.guides = s.guides;
       } else if (g.kind === "gadrag") g.guides = [];
+      // A rail dragged alone is held midway between two runs (v0.8 E201), over any guide.
+      if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !e.altKey) {
+        const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
+        const m = it ? railMidway(page, { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h }, layoutArea(), mmReach(), [it.id]) : null;
+        if (m) {
+          g.delta = m.axis === "x" ? [g.delta[0] + m.d, g.delta[1]] : [g.delta[0], g.delta[1] + m.d];
+          g.guides = [];
+        }
+      }
       // It can't be lost off the sheet (v0.8 E186): a drag stops at the drawing area, as a part's does in Draft.
       if (g.kind === "gadrag" && !g.through) {
         const moving = (page.gaItems ?? []).filter((i) => g.ids.includes(i.id) && !i.dim);
@@ -1570,11 +1649,13 @@
       const len = Math.max(20, horizontal ? dx : dy);
       let id = "";
       const onPage = g.through?.page.id ?? editor.pageId;
+      // Held midway between two runs (v0.8 E201).
+      const mid = what === "rail" ? railMid?.m : null;
       editor.apply((p) => {
         id = addGaItem(p, onPage, {
           kind: what,
-          x: horizontal ? x : (what === "rail" ? x : g.start[0]) - across / 2,
-          y: horizontal ? (what === "rail" ? y : g.start[1]) - across / 2 : y,
+          x: (horizontal ? x : (what === "rail" ? x : g.start[0]) - across / 2) + (mid?.axis === "x" ? mid.d : 0),
+          y: (horizontal ? (what === "rail" ? y : g.start[1]) - across / 2 : y) + (mid?.axis === "y" ? mid.d : 0),
           w: horizontal ? len : across,
           h: horizontal ? across : len,
         }).id;
@@ -2477,11 +2558,28 @@
             <text class="pitch-text" x={(a.x + b.x) / 2 + (a.x === b.x ? 0.8 : 0)} y={(a.y + b.y) / 2 - (a.y === b.y ? 0.8 : 0)} text-anchor={a.x === b.x ? "start" : "middle"}>{Number(offered.pitch.mm.toFixed(1))}</text>
           {/if}
         {/if}
+      {:else if trunkPreview}
+        <!-- A run being drawn (v0.8 E194), from its first click to the pointer, butted to what it meets. -->
+        {@const r = gaRect({ id: "", kind: "trunking", ...trunkPreview })}
+        {#if r}<rect class="stamp" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
       {:else if editor.gaPlace && pointer && frame}
         {@const pl = editor.gaPlace}
         {@const mm = sheetToGa(frame, pointer)}
         {@const r = gaRect({ id: "", kind: "device", x: mm[0] - pl.w / 2, y: mm[1] - pl.h / 2, w: pl.w, h: pl.h })}
         {#if r}<rect class="stamp" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
+      {/if}
+      {#if railMid}
+        <!-- Held midway (v0.8 E201): the two gaps, equal, measured. -->
+        {@const { m, r } = railMid}
+        {@const half = m.axis === "y" ? r.h / 2 : r.w / 2}
+        {@const along = m.axis === "y" ? r.x + r.w / 2 : r.y + r.h / 2}
+        {#each [[m.a, m.at - half], [m.at + half, m.b]] as [p, q], i (i)}
+          {@const s0 = gaRect(m.axis === "y" ? { id: "", kind: "rail", x: along, y: p!, w: 0, h: q! - p! } : { id: "", kind: "rail", x: p!, y: along, w: q! - p!, h: 0 })}
+          {#if s0}
+            <line class="pitch" x1={s0.x} y1={s0.y} x2={s0.x + s0.w} y2={s0.y + s0.h} />
+            <text class="pitch-text" x={s0.x + s0.w / 2 + (m.axis === "y" ? 0.6 : 0)} y={s0.y + s0.h / 2 - (m.axis === "x" ? 0.6 : 0)} text-anchor={m.axis === "y" ? "start" : "middle"} dominant-baseline="central">{m.gap}</text>
+          {/if}
+        {/each}
       {/if}
       {#if cloudPreview}
         <path class="cloud-ghost" d={cloudPath(cloudPreview)} />
