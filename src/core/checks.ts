@@ -932,7 +932,7 @@ function doorLegendChecks(project: Project): Finding[] {
   for (const page of project.pages) {
     if (page.ga?.view !== "door-front" || page.ga.of) continue;
     const items = (page.gaItems ?? []).filter((it) => it.kind === "device");
-    const boxes = items.map((it) => ({ it, box: { x: it.x, y: it.y, w: it.w, h: it.h }, legend: doorLegendBox(project, it, page.ga!.scale) }));
+    const boxes = items.map((it) => ({ it, box: { x: it.x, y: it.y, w: it.w, h: it.h }, legend: doorLegendBox(project, it, page.ga!.scale, page) }));
     const name = (it: GaItem) => {
       const dp = doorDevicePart(project, it);
       return dp ? displayTag(dp.el, project) : it.tag || it.text || "a device";
@@ -942,7 +942,9 @@ function doorLegendChecks(project: Project): Finding[] {
       for (const b of boxes) {
         if (a === b) continue;
         if (hit(a.legend, b.box) || (b.legend && hit(a.legend, b.legend) && a.it.id < b.it.id)) {
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${name(a.it)}'s legend runs onto ${name(b.it)}${b.legend && hit(a.legend, b.legend) && !hit(a.legend, b.box) ? "'s legend" : ""}`, pageId: page.id, ids: [a.it.id, b.it.id] });
+          // A selector's legend is its plate (v0.8 E192).
+          const what = (it: GaItem) => (doorDevicePart(project, it)?.kind === "selector" ? "plate" : "legend");
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${name(a.it)}'s ${what(a.it)} runs onto ${name(b.it)}${b.legend && hit(a.legend, b.legend) && !hit(a.legend, b.box) ? `'s ${what(b.it)}` : ""}`, pageId: page.id, ids: [a.it.id, b.it.id] });
         }
       }
     }
