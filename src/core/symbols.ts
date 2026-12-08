@@ -1643,16 +1643,18 @@ const SYMBOLS: SymbolDef[] = [
       const ways = num(el, "ways", 2, 1, 12);
       const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
+      // 4 units from terminal to terminal (v0.8 E204), as every in-line part is since E95: the socket and the pin as
+      // they were, their leads shorter.
       for (let i = 0; i < ways; i++) {
         const x = i * 3;
         prims.push(
-          line([x, -3], [x, -1.3]),
+          line([x, -HALF], [x, -1.3]),
           { t: "arc", from: [x - 0.7, -0.6], to: [x + 0.7, -0.6], r: 0.7, sweep: 1 },
-          line([x, 3], [x, 0.2]),
+          line([x, HALF], [x, 0.2]),
           rect(x - 0.25, -0.4, 0.5, 0.6, true),
-          term(x + 0.45, -2.2, String(i + 1)),
+          term(x + 0.45, -1.45, String(i + 1)),
         );
-        terminals.push({ name: `S${i + 1}`, at: [x, -3], dir: "up" }, { name: `P${i + 1}`, at: [x, 3], dir: "down" });
+        terminals.push({ name: `S${i + 1}`, at: [x, -HALF], dir: "up" }, { name: `P${i + 1}`, at: [x, HALF], dir: "down" });
       }
       if (ways > 1) prims.push(dashed([0.8, 1.4], [(ways - 1) * 3 - 0.8, 1.4]));
       prims.push(...tagAndLabel(-1.2, el));

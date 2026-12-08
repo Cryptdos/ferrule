@@ -532,6 +532,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x8, step 2c (2026-12-07) | E163: `wire` takes a point on a named wire as its nearest point on that wire's route, `splitSegment` keeps one that's on it off the grid. E171: `operatedContact` places its text from the blade at rest. E175: `autoColourOf` picks *Auto* on a copy. | Each seen failing first; what's said is worked out as what's done. |
 | v0.8.x8, step 3a (2026-12-08) | E145: the earth's prims scaled, its terminal at `[0, -1]`; the fixtures' earths a unit higher. E146: `portPrims`' Ethernet as a socket. E147: `isDataCable` (`wires.ts`), `.data` dotted in `Sheet.svelte`. E148: the link end a chevron 0.6 long, its text one line. | Lighter symbols on the same footprints, so nothing beside them moves. |
 | v0.8.x8, step 3b (2026-12-08) | E157: `drawView`'s `edges`, a broken side 0.6 out (`NOTCH`), its outline, words and body from them. E159: `otherSection` gives none where the other section has no terminals. | One piece of code for every break; a section exists only where it has terminals. |
+| v0.8.x8, step 3c (2026-12-08) | E204: the plug and socket's terminals at ±`HALF`, its mark closer. | Every in-line part 4 units from terminal to terminal. |
 
 ## 16. Open questions
 

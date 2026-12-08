@@ -833,16 +833,17 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const rcdN = rail(N!.id, 112, 22, 30);
   w([rcdL, "8"], [rcd, "1"]);
   w([rcdN, "11"], [rcd, "3"]);
-  // A plug and socket between, which E95 doesn't name: its ways are still 6 units long, for you to judge.
-  const plug = add("plug-socket", 120, 36, { label: "FLYING LEAD" });
+  // A plug and socket between, 4 units from terminal to terminal as every in-line part (E204), in line with the RCD
+  // above and the socket outlet below, at the chain's 3 unit gap.
+  const plug = add("plug-socket", 120, 35, { label: "FLYING LEAD" });
   parts.plug = plug;
-  const socket = add("socket", 120, 47, { label: "SERVICE SOCKET" });
+  const socket = add("socket", 120, 44, { label: "SERVICE SOCKET" });
   parts.serviceSocket = socket;
   w([rcd, "2"], [plug, "S1"]);
   w([rcd, "4"], [plug, "S2"]);
   w([plug, "P1"], [socket, "L"]);
   w([plug, "P2"], [socket, "N"]);
-  w([socket, "E"], [add("earth", 132, 39, { params: { type: "protective" } }), "E"]);
+  w([socket, "E"], [add("earth", 132, 36, { params: { type: "protective" } }), "E"]);
   note(96, 66, [
     "Contacts, buttons, coils, lamps and breakers are 4 units",
     "from terminal to terminal, their heads, boxes and marks",
@@ -852,8 +853,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "key's tags clear of their heads.",
     "The chain of six fits between the rails, 7 units apart:",
     "each gap holds its wire's number and colour.",
-    "FLYING LEAD, a plug and socket, isn't named in E95: it",
-    "stays 6 units. Shorten it too, or leave it?",
+    "FLYING LEAD, a plug and socket, is 4 units too (E204),",
+    "in line with the RCD and the socket outlet.",
   ]);
 
   // ---------------------------------------------------------------- 10. Through the door (E115)

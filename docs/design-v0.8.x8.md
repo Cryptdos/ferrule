@@ -159,6 +159,7 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 - **Step 3a (E148): an unlabelled end keeps its own place.** E148 says *what it goes to, then its place*. With no label there's nothing it goes to, and dropping E35's own place would lose how an unlabelled pair is found from each other's bracket, so it reads its own place then its partner's, `23-6 (12-29)`, on the one line at 1.8 mm (E35 had 2.5 mm over 1.8 mm). A label is one line now: a *Label width* no longer wraps it. A source's head points away from its wire, a destination's back into it, as the old head and notched tail did; both are open chevrons.
 - **Step 3b (E157): the outline moves, the terminals don't.** A broken edge is drawn 0.6 out (the notch's depth), with the words beside it; the terminals and everything placed from the box stay where they were, so the box only grows on its broken sides.
 - **Step 3b (E159): KS-01's duct heater is the case.** Its power now *From the panel* with its one point ticked, its view showing *Power*: whole, with no break. Nothing else of sheet 1 changes.
+- **Step 3c (E204): KS-01's flying lead re-laid at the chain's pitch.** The connector's terminals are ±2 as every in-line part's; on KS-01 sheet 9 it moves up a unit (y 35) and the socket outlet up three (y 44), each a 3 unit gap from the part above, as the chain's parts are; the socket's earth moves with it. It's on no other fixture.
 
 ## 7. After this build
 
