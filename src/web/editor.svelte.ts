@@ -334,10 +334,24 @@ export class Editor {
     this.redoStack = [];
     this.syncHistoryFlags();
     this.scheduleSave();
+    this.edited();
     return true;
   }
 
   private lastMerge: string | null = null;
+
+  /** Edits made so far (v0.8 E210): a toast with a button stays until the next one. */
+  edits = 0;
+  private messageAt = -1;
+  /** An edit, undo or redo: a toast with a button on it goes (v0.8 E210). */
+  private edited(): void {
+    this.edits++;
+    if (this.messageAction && this.edits > this.messageAt) {
+      this.message = "";
+      this.messageAction = null;
+      this.messageTone = null;
+    }
+  }
 
   undo(): void {
     this.lastMerge = null;
@@ -345,6 +359,7 @@ export class Editor {
     if (!prev) return;
     this.redoStack.push(JSON.stringify($state.snapshot(this.project)));
     this.restore(prev);
+    this.edited();
   }
 
   redo(): void {
@@ -352,6 +367,7 @@ export class Editor {
     if (!next) return;
     this.undoStack.push(JSON.stringify($state.snapshot(this.project)));
     this.restore(next);
+    this.edited();
   }
 
   private restore(json: string): void {
@@ -534,18 +550,31 @@ export class Editor {
 
   /** A line to act on beside the toast's message (v0.8 E195's *Close up*), while it shows. */
   messageAction: { label: string; run: () => void } | null = $state(null);
-  flash(msg: string, action?: { label: string; run: () => void }): void {
+  /** A toast for Check's findings (v0.8 E211): red where any is an error, amber where they're warnings (R36). */
+  messageTone: "error" | "warning" | null = $state(null);
+  /**
+   * A toast (v0.8 E209, E210). One that only tells something fades after a few seconds; one with a button on it
+   * (*Close up*, *Show*) stays until the next edit, or until it's closed with its ✕.
+   */
+  flash(msg: string, action?: { label: string; run: () => void }, opts: { tone?: "error" | "warning" } = {}): void {
     this.message = msg;
     this.messageAction = action ?? null;
-    setTimeout(
-      () => {
-        if (this.message === msg) {
-          this.message = "";
-          this.messageAction = null;
-        }
-      },
-      action ? 10000 : 4000,
-    );
+    this.messageTone = opts.tone ?? null;
+    this.messageAt = this.edits;
+    if (action) return;
+    setTimeout(() => {
+      if (this.message === msg && !this.messageAction) {
+        this.message = "";
+        this.messageTone = null;
+      }
+    }, 5000);
+  }
+
+  /** The toast closed with its ✕ (v0.8 E210). */
+  closeMessage(): void {
+    this.message = "";
+    this.messageAction = null;
+    this.messageTone = null;
   }
 
   scheduleSave(): void {
