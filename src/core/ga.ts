@@ -819,6 +819,79 @@ export function nextAtPitch(a: Pick<GaItem, "x" | "y" | "w" | "h">, b: Pick<GaIt
 }
 
 // ---------------------------------------------------------------------------
+// Trunking by two clicks (v0.8 E194) and a rail midway (E201)
+
+type Box = { x: number; y: number; w: number; h: number };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+
+/**
+ * A run of trunking from one click to the next (v0.8 E194), at `width`: across or up and down, whichever the second
+ * click is further along. Its ends and sides snap within `reach` to the area's edges and other runs' sides and ends, and
+ * it's kept inside the area; where it meets another run it butts up to it, at a corner or a tee, never over it.
+ */
+export function trunkingRun(page: Page, a: Vec, b: Vec, width: number, area: { w: number; h: number }, reach: number): Box & { upright: boolean } {
+  const upright = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]);
+  const runs = (page.gaItems ?? []).filter((i) => i.kind === "trunking");
+  // Along it (u) and across it (v), as if it lay across.
+  const U = upright ? 1 : 0;
+  const V = upright ? 0 : 1;
+  const stops = (k: 0 | 1) => [0, k === 0 ? area.w : area.h, ...runs.flatMap((r) => (k === 0 ? [r.x, r.x + r.w] : [r.y, r.y + r.h]))];
+  const snap = (v: number, k: 0 | 1) => {
+    let best = v;
+    let d = reach;
+    for (const s of stops(k)) if (Math.abs(s - v) <= d) [best, d] = [s, Math.abs(s - v)];
+    return best;
+  };
+  const lim = (k: 0 | 1) => (k === 0 ? area.w : area.h);
+  let u0 = Math.max(0, Math.min(snap(Math.min(a[U]!, b[U]!), U as 0 | 1), lim(U as 0 | 1)));
+  let u1 = Math.max(0, Math.min(snap(Math.max(a[U]!, b[U]!), U as 0 | 1), lim(U as 0 | 1)));
+  // Across: its edge nearest a stop snaps to it; kept inside.
+  let v0 = a[V]! - width / 2;
+  const lo = snap(v0, V as 0 | 1);
+  const hi = snap(v0 + width, V as 0 | 1);
+  if (lo !== v0 && (hi === v0 + width || Math.abs(lo - v0) <= Math.abs(hi - v0 - width))) v0 = lo;
+  else if (hi !== v0 + width) v0 = hi - width;
+  v0 = Math.max(0, Math.min(v0, lim(V as 0 | 1) - width));
+  const box = (p: number, q: number): Box => (upright ? { x: v0, y: p, w: width, h: q - p } : { x: p, y: v0, w: q - p, h: width });
+  // Butted up to what it meets: each run it would lie over cuts it back to that run's side, from the end nearer it.
+  for (const r of runs) {
+    if (!overlaps(box(u0, u1), r)) continue;
+    const r0 = upright ? r.y : r.x;
+    const r1 = upright ? r.y + r.h : r.x + r.w;
+    if ((r0 + r1) / 2 - u0 < u1 - (r0 + r1) / 2) u0 = Math.max(u0, r1);
+    else u1 = Math.min(u1, r0);
+  }
+  const r2 = (v: number) => Math.round(v * 2) / 2;
+  const out = box(r2(u0), r2(Math.max(u1, u0 + 1)));
+  return { x: r2(out.x), y: r2(out.y), w: out.w, h: out.h, upright };
+}
+
+/**
+ * A rail midway (v0.8 E201): drawn or dragged between two runs of trunking that face each other, or a run and the
+ * area's edge, its centre line snaps to the line midway, within `reach`. Gives the move across it, and the two gaps.
+ */
+export function railMidway(page: Page, rail: Box, area: { w: number; h: number }, reach: number, ignore: string[] = []): { d: number; gap: number; axis: "x" | "y"; a: number; b: number; at: number } | null {
+  const upright = rail.h > rail.w;
+  const runs = (page.gaItems ?? []).filter((i) => i.kind === "trunking" && !ignore.includes(i.id));
+  // Across the rail (c) and along it (span).
+  const c = upright ? rail.x + rail.w / 2 : rail.y + rail.h / 2;
+  const [s0, s1] = upright ? [rail.y, rail.y + rail.h] : [rail.x, rail.x + rail.w];
+  let before: { edge: number; run: boolean } = { edge: 0, run: false };
+  let after: { edge: number; run: boolean } = { edge: upright ? area.w : area.h, run: false };
+  for (const r of runs) {
+    const [r0, r1, q0, q1] = upright ? [r.x, r.x + r.w, r.y, r.y + r.h] : [r.y, r.y + r.h, r.x, r.x + r.w];
+    if (q1 <= s0 || q0 >= s1) continue;
+    if (r1 <= c && r1 >= before.edge) before = { edge: r1, run: true };
+    if (r0 >= c && r0 <= after.edge) after = { edge: r0, run: true };
+  }
+  if (!before.run && !after.run) return null;
+  const mid = (before.edge + after.edge) / 2;
+  if (Math.abs(mid - c) > reach) return null;
+  const at = Math.round(mid * 2) / 2;
+  return { d: at - c, gap: Math.round((at - before.edge - (upright ? rail.w : rail.h) / 2) * 10) / 10, axis: upright ? "x" : "y", a: before.edge, b: after.edge, at };
+}
+
+// ---------------------------------------------------------------------------
 // Terminal strips keep up with the schematic (note 45)
 
 /** A GA item's strip name: set, or (an item from before) its first terminal's strip. */

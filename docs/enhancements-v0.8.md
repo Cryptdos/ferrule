@@ -2501,7 +2501,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 with three details: the table; one renamed and rescaled in its row, its caption following; one placed from its row.
 
-- [ ] **E194. Trunking is drawn with two clicks, and joins the runs it meets.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E194. Trunking is drawn with two clicks, and joins the runs it meets.** *Built: PR 313.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.** A run of trunking is drawn as a wire is: a click where it starts, a click where it ends, at the width in use (E190).
 
@@ -2573,7 +2573,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A lamp nudged 1 mm and 5 mm, its X and Y following.
 
-- [ ] **E201. A rail snaps midway between two runs of trunking.** *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
+- [x] **E201. A rail snaps midway between two runs of trunking.** *Built: PR 313.* *Missing. Layout's placing (`Canvas.svelte`, `ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (the layout placement boards): all eight to build.*
 
   **What's wanted.**
 
