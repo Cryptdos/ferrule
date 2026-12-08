@@ -64,6 +64,18 @@ function namesAtOf(v: unknown): { namesAt?: { left?: [number, number]; right?: [
   return out.left || out.right ? { namesAt: out } : {};
 }
 
+/** A rail's slid colour codes (v0.8 E155): only an end that's slid. */
+function codesAtOf(v: unknown): { codesAt?: { left?: number; right?: number } } {
+  if (!v || typeof v !== "object") return {};
+  const o = v as Record<string, unknown>;
+  const out: { left?: number; right?: number } = {};
+  for (const end of ["left", "right"] as const) {
+    const at = o[end];
+    if (typeof at === "number" && Number.isFinite(at) && at) out[end] = at;
+  }
+  return out.left !== undefined || out.right !== undefined ? { codesAt: out } : {};
+}
+
 export function parseProject(input: unknown): Project {
   if (!isObj(input)) throw new ProjectFormatError("Not a project: expected a JSON object");
   if (input.format !== FORMAT) throw new ProjectFormatError('Not a Ferrule project (missing format: "ferrule")');
@@ -579,6 +591,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(isVec(e.tagAt) && (e.tagAt[0] || e.tagAt[1]) ? { tagAt: [e.tagAt[0], e.tagAt[1]] as [number, number] } : {}),
       ...(isVec(e.ratingAt) && (e.ratingAt[0] || e.ratingAt[1]) ? { ratingAt: [e.ratingAt[0], e.ratingAt[1]] as [number, number] } : {}),
       ...namesAtOf(e.namesAt),
+      ...codesAtOf(e.codesAt),
       ...(e.symbol === "wiresizes" && Array.isArray(e.sizeRows)
         ? {
             sizeRows: e.sizeRows.filter(isObj).map((r) => ({

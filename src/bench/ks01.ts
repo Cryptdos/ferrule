@@ -704,6 +704,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     w([t24, String(l.pos[0] - 4)], [l, "+V"]);
     w([l, "-V"], [t0, String(l.pos[0] - 4)]);
   }
+  // 0V's colour code slid along its rail towards the lamps, a label of its own; its name left in the column (E155).
+  updateElement(p, page.id, t0.id, { codeAt: { end: "left", at: 22 } });
+  parts.slidCode = t0;
   // A coil and its contact, the contact table dragged (E42, E46).
   const kc = add("coil", 90, 60, { label: "RUN RELAY" });
   const kk = add("contact", 90, 30);
@@ -724,7 +727,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Ratings stand apart from their labels, dragged (fuse,",
     "transformer, motor). Labels at 1.8 mm under the tag;",
     "the middle lamp's wraps. A row of lamps with T, clear.",
-    "Rail names line up in a column at the left ends.",
+    "Rail names line up in a column at the left ends; 0V's",
+    "colour code slid along its rail by itself (E155).",
     "RUN RELAY's contact table dragged clear.",
     "The screen dashed, its cable dragged below its label.",
     "Wire sizes: supplies, then Signals and External voltages.",

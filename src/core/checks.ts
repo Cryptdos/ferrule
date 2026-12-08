@@ -11,7 +11,7 @@ import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { portLabel, portsMate, plantLabel } from "./model";
-import { benchOf, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { supplyOf, withElementIndex } from "./conductors";
 import { blockWays, routeOf } from "./wires";
@@ -329,6 +329,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...controllerChecks(project));
   out.push(...designChecks(project));
   out.push(...labelOverlaps(project));
+  out.push(...codeOverlaps(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
     for (const el of page.elements)
@@ -799,6 +800,47 @@ export function labelOverlaps(project: Project): Finding[] {
         said.add(key);
         const name = (el: Element) => (displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol);
         out.push({ level: "info", message: `Sheet ${page.number}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * A rail's colour code that sits on a part, a part's label or a wire (v0.8 E155): said, as a label over a part is
+ * (CK-11), to slide it clear along the rail. Nothing moves by itself.
+ */
+export function codeOverlaps(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const over = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.1;
+  for (const page of project.pages) {
+    if (page.ga) continue;
+    const parts = page.elements
+      .filter((el) => benchOf(el) === "draft" && !NOT_A_BODY.has(el.symbol))
+      .map((el) => {
+        const g = localGeometry(el, elementTexts(el, project));
+        const b = g.body;
+        const blocks = [labelBlockRect(el, g), ratingBlockRect(el, g)].filter((r): r is NonNullable<typeof r> => !!r);
+        return { el, rects: [{ x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, ...blocks] };
+      });
+    for (const rail of page.elements.filter(isBar)) {
+      const codes = codeRects(rail, localGeometry(rail, elementTexts(rail, project)));
+      for (const { r } of codes) {
+        const hits: string[] = [];
+        for (const p of parts) if (p.rects.some((q) => over(r, q))) hits.push(displayTag(p.el, project) ? elementName(project, p.el) : getSymbol(p.el.symbol)?.name || p.el.symbol);
+        const crossed = page.segments.filter((seg) => {
+          const pts = routeOf(page, seg);
+          return pts.some((a, i) => i > 0 && over(r, { x: Math.min(a[0], pts[i - 1]![0]) - 0.05, y: Math.min(a[1], pts[i - 1]![1]) - 0.05, w: Math.abs(a[0] - pts[i - 1]![0]) + 0.1, h: Math.abs(a[1] - pts[i - 1]![1]) + 0.1 }));
+        });
+        if (!hits.length && !crossed.length) continue;
+        const what = [...hits, ...(crossed.length ? [crossed.length === 1 ? "a wire" : `${crossed.length} wires`] : [])].join(" and ");
+        out.push({
+          level: "info",
+          message: `Sheet ${page.number}: ${elementTexts(rail, project).name || "a rail"}'s colour code sits on ${what}: slide it clear along the rail`,
+          pageId: page.id,
+          ids: [rail.id, ...parts.filter((p) => hits.length && p.rects.some((q) => over(r, q))).map((p) => p.el.id)],
+        });
       }
     }
   }

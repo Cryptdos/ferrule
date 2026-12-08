@@ -2050,7 +2050,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 8: the three tables, each row a pole, a kind and a place, nothing run together; a spare pole on a coil whose device has more poles than are drawn.
 
-- [ ] **E155. A rail's colour code slides along the rail, apart from its name.** *Tweak. DR-52, `colourCode` (E132). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a rail's end among a column of lamps, its name and its code both on a lamp's tag.*
+- [x] **E155. A rail's colour code slides along the rail, apart from its name.** *Built: PR 292.* *Tweak. DR-52, `colourCode` (E132). Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a rail's end among a column of lamps, its name and its code both on a lamp's tag.*
 
   **What's wanted.** *Your remark:* the colour on the rail needs to be a label of its own, moving independently of the rail's name. Not a free label: it slides along the rail, as a wire's colour does.
 

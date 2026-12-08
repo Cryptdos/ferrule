@@ -101,6 +101,11 @@ export interface Element {
   tagAt?: Vec;
   /** A power rail's or distribution block's name at each end, moved by this much from its place (v0.7 E13). */
   namesAt?: { left?: Vec; right?: Vec };
+  /**
+   * A power rail's colour code at each end, slid along the rail by this much from its place, apart from its name
+   * (v0.8 E155).
+   */
+  codesAt?: { left?: number; right?: number };
   /** A Wire sizes table's rows added by hand, under its supplies' (v0.8 E38): printed text, read by nothing. */
   sizeRows?: WireSizeRow[];
   /** Symbol-specific settings (lamp colour, rail label, pole count…). */

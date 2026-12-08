@@ -69,6 +69,8 @@ export type Prim =
       breakWords?: boolean;
       /** A rail's or block's colour code in its name (v0.8 E132). */
       colourCode?: boolean;
+      /** A rail's colour code at that end, slid along the rail by itself (v0.8 E155). */
+      codeEnd?: "left" | "right";
       /** A coil's tag in its box (v0.8 E136): a block of its own, dragged by itself (`tagAt`), not with the label. */
       ownTag?: boolean;
     };
@@ -2615,10 +2617,13 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
       x += textWidth(q.s, q.size) + GAP;
     }
     // Its colour (v0.8 E132), small, just above the bar inside its end, as a wire's colour sits on its wire: the name
-    // sits in the margin, so the code isn't added to it.
+    // sits in the margin, so the code isn't added to it. A label of its own (v0.8 E155): slid along the rail by itself,
+    // kept on it, and moving the name doesn't move it.
     if (t?.barName && t.barColour) {
-      const cy = (end === "left" ? ly : ry) - 0.45;
-      out.push({ ...text(end === "left" ? 0.4 : len - 0.4, cy, t.barColour, DETAIL, end === "left" ? "start" : "end", "note"), endName: end, colourCode: true } as Prim);
+      const w = textWidth(t.barColour, DETAIL);
+      const base = end === "left" ? 0.4 : len - 0.4;
+      const at = end === "left" ? Math.max(0, Math.min(len - w, base + (el.codesAt?.left ?? 0))) : Math.max(w, Math.min(len, base + (el.codesAt?.right ?? 0)));
+      out.push({ ...text(at, -0.45, t.barColour, DETAIL, end === "left" ? "start" : "end", "note"), codeEnd: end, colourCode: true } as Prim);
     }
     return out;
   };
@@ -3518,6 +3523,17 @@ export function endNameRects(el: Element, g: Geometry): { end: "left" | "right";
     byEnd.set(p.endName, was ? unionRect(was, r) : r);
   }
   return [...byEnd].map(([end, r]) => ({ end, r }));
+}
+
+/** A rail's colour codes on the sheet (v0.8 E155): the box round each end's, to slide it by. */
+export function codeRects(el: Element, g: Geometry): { end: "left" | "right"; r: Rect }[] {
+  const out: { end: "left" | "right"; r: Rect }[] = [];
+  for (const p of g.prims) {
+    if (p.t !== "text" || !p.codeEnd || !p.text) continue;
+    const b = textBounds(p);
+    out.push({ end: p.codeEnd, r: { x: b.x + el.pos[0], y: b.y + el.pos[1], w: b.w, h: b.h } });
+  }
+  return out;
 }
 
 /** An element's label block on the sheet: the box round its tags and labels, or null if it has none. */

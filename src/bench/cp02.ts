@@ -1199,6 +1199,13 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
+  // The air handling units' and a fan sheet's 0V code, under a wire into the terminals below: slid along the rail
+  // between it and the next drop, clear of both (v0.8 E155).
+  for (const n of [7, 9, 10]) {
+    const pg = p.pages.find((x) => x.number === n)!;
+    const v0 = pg.elements.filter((e) => e.symbol === "rail" && e.params.dist === D.V0.id).sort((a, b) => a.pos[0] - b.pos[0])[0]!;
+    updateElement(p, pg.id, v0.id, { codeAt: { end: "left", at: 2.2 } });
+  }
   // The valves' drives go through heat pump 2's mode relays: checked on the drawing, confirmed.
   for (const it of MV) confirmWiring(p, it.id, "Drive open");
   void powerSheet;
