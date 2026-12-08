@@ -580,11 +580,47 @@ export interface GaCandidate {
   /** Its door handle rather than its body. */
   part?: "handle";
   label: string;
+  /** What it is (v0.8 E181): *Lamp*, *Push button*, *Relay*, *Terminal strip*, *Module*… */
+  kind: string;
+  /** Its part's label from the schematic, where it has one. */
+  text?: string;
+  /** Its colour code (v0.8 E141): a lamp's, or a push button's device's. */
+  code?: string;
   /** For sorting and showing where it is. */
   sheet: number;
   door: boolean;
   w: number;
   h: number;
+}
+
+const KIND_NAMES: Record<string, string> = {
+  timer: "Timer",
+  contactor: "Contactor",
+  relay: "Relay",
+  mcb: "Breaker",
+  isolator: "Isolator",
+  fuse: "Fuse",
+  transformer: "Transformer",
+  socket: "Socket",
+  plugSocket: "Plug and socket",
+  connBlock: "Connector block",
+  block: "Distribution block",
+  panelSwitch: "Switch",
+};
+/** What a schematic part placed on a layout is, said in a word or two (v0.8 E181). */
+export function partKind(project: Project, el: Element): string {
+  if (el.symbol === "lamp") return "Lamp";
+  if (el.symbol === "pushbutton") return el.params.head === "estop" ? "Emergency stop" : el.params.head === "key" ? "Key switch" : "Push button";
+  if (el.symbol === "selector") return "Selector";
+  const k = sizeKey(project, el)?.key;
+  return (k && KIND_NAMES[k]) || getSymbol(el.symbol)?.name || el.symbol;
+}
+/** A kind's chip in *Place parts* (v0.8 E181): *Lamps*, *Switches*, *Plugs and sockets*. */
+export function kindPlural(kind: string): string {
+  if (kind === "Plant") return kind;
+  if (kind === "Plug and socket") return "Plugs and sockets";
+  if (/(ch|sh|s|x)$/.test(kind)) return `${kind}es`;
+  return `${kind}s`;
 }
 
 /**
@@ -609,17 +645,18 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
         continue;
       }
       const size = deviceSize(project, el);
-      out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, sheet: pg.number, door: isDoorDevice(project, el), ...size });
+      const code = el.symbol === "lamp" ? String(el.params.colour ?? "") || "Wh" : el.symbol === "pushbutton" && el.params.head !== "estop" ? (deviceById(project, el.device)?.colour ?? "Bk") : undefined;
+      out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, door: isDoorDevice(project, el), ...size });
     }
     for (const el of pg.elements) {
       if (!hasDoorHandle(el) || placed.has(placeKey(el.id, "handle"))) continue;
       const s = gaSizes(project).handle!;
-      out.push({ refs: [el.id], part: "handle", label: `${tagOf(el) || "Isolator"} handle`, sheet: pg.number, door: true, w: s.w, h: s.h });
+      out.push({ refs: [el.id], part: "handle", label: `${tagOf(el) || "Isolator"} handle`, kind: "Isolator handle", ...(el.label?.trim() ? { text: el.label.trim() } : {}), sheet: pg.number, door: true, w: s.w, h: s.h });
     }
   }
   for (const [strip, s] of strips) {
     const { w, h } = stripSize(project, s.refs);
-    out.push({ refs: s.refs, label: `${strip} (${s.refs.length} terminals)`, sheet: s.sheet, door: false, w, h });
+    out.push({ refs: s.refs, label: `${strip} (${s.refs.length} terminals)`, kind: "Terminal strip", sheet: s.sheet, door: false, w, h });
   }
   // Plant in the panel (v0.4.x T3), once drawn: one item each, like any panel part.
   for (const it of project.plant) {
@@ -628,7 +665,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
     if (!views.length) continue;
     const size = moduleGaSize(project, it);
     // Placed as a controller's module is: a GA item naming the plant item (its `module`).
-    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), sheet: views[0]!.page.number, door: false, ...size });
+    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), kind: "Plant", sheet: views[0]!.page.number, door: false, ...size });
   }
   // A controller is one item: its modules side by side on a rail, in rail order (controller.md §8).
   for (const c of project.controllers ?? []) {
@@ -640,6 +677,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
       refs: [],
       modules: sized,
       label: `${controllerName(project, c)} (${mods.length} module${mods.length === 1 ? "" : "s"})`,
+      kind: "Module",
       sheet: Number.isFinite(sheet) ? sheet : 0,
       door: false,
       w: Math.round(sized.reduce((a, m) => a + m.w, 0) * 10) / 10,

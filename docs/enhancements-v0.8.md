@@ -2319,7 +2319,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: the switch off, a lamp dragged past another with no line and no snap; Alt the same for one drag.
 
-- [ ] **E179. Holding Ctrl while placing picks up the next part.** *Tweak. Layout's placing (`Canvas.svelte`, `editor.gaPlace`), `PlacePartsDialog.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
+- [x] **E179. Holding Ctrl while placing picks up the next part.** *Built: PR 311.* *Tweak. Layout's placing (`Canvas.svelte`, `editor.gaPlace`), `PlacePartsDialog.svelte`. Raised and ruled 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* placing parts on a layout, holding Ctrl picks up the next item in the list ready to place; and the list highlights the part that's picked up.
 
@@ -2341,7 +2341,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's door: a new lamp and a new push button, each legend above.
 
-- [ ] **E181. *Place parts* says what each part is, and filters and sorts.** *Tweak. `PlacePartsDialog.svelte`, `gaCandidates` (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (A). Goes with E179.*
+- [x] **E181. *Place parts* says what each part is, and filters and sorts.** *Built: PR 311.* *Tweak. `PlacePartsDialog.svelte`, `gaCandidates` (`ga.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (A). Goes with E179.*
 
   **What's wanted.** *Your ruling:* draft A: one list, filtered by kind, sorted by any column. Placing with Ctrl held won't move on to another kind, so you know you're placing lamps only until they run out; and filtering and sorting help find parts and set the order they're placed in.
 

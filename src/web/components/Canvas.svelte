@@ -662,6 +662,13 @@
     const sm = thru ? toSourceMm(thru, mm) : mm;
     if (editor.gaPlace) {
       const pl = editor.gaPlace;
+      // Ctrl and a click (v0.8 E179): placed, and the next in Place parts' list picked up; else nothing picked up.
+      const next = e.ctrlKey || e.metaKey ? editor.placeNext : null;
+      const following = (ok: boolean) => {
+        if (!ok || !(e.ctrlKey || e.metaKey)) return;
+        editor.gaPlace = next;
+        editor.flash(next ? `Placed. Picked up ${next.label}: click to place it` : "Placed. That was the last in the list: nothing more picked up");
+      };
       // A detail's frame, centred where you click (design-v0.3 §6).
       if (pl.detail) {
         let id = "";
@@ -687,6 +694,7 @@
         });
         editor.gaPlace = null;
         if (ok) editor.selection = ids;
+        following(ok);
         return;
       }
       let at: Vec = [snapMm(mm[0] - pl.w / 2, fine), snapMm(mm[1] - pl.h / 2, fine)];
@@ -708,6 +716,7 @@
         else if (before[other] && after.handle?.it.free) editor.flash(`Its ${mine} couldn't line up with its ${other} here: placed where you put it, its handle freed`);
         else if (before[other] && handleTie(editor.project, pl.refs[0]!)) editor.flash(`Lined up with its ${other} on sheet ${after[other]!.page.number}`);
       }
+      following(ok);
       return;
     }
     if (editor.tool === "ga-detail") {
