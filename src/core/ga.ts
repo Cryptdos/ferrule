@@ -891,6 +891,45 @@ export function railMidway(page: Page, rail: Box, area: { w: number; h: number }
   return { d: at - c, gap: Math.round((at - before.edge - (upright ? rail.w : rail.h) / 2) * 10) / 10, axis: upright ? "x" : "y", a: before.edge, b: after.edge, at };
 }
 
+/**
+ * Distances while a layout item is dragged (v0.8 E198): the gap from the dragged outline to the nearest item each way
+ * (left, right, above, below) that lies across from it, or to the area's edge where nothing is nearer; one each way at
+ * most, only within `reach`. Each a measuring line, `from` the dragged outline `to` what it measures to.
+ */
+export function dragGaps(moving: Box, others: Box[], area: { x0: number; y0: number; w: number; h: number }, reach: number): { from: Vec; to: Vec; gap: number }[] {
+  const out: { from: Vec; to: Vec; gap: number }[] = [];
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const mx = moving.x + moving.w / 2;
+  const my = moving.y + moving.h / 2;
+  const acrossY = (o: Box) => o.y < moving.y + moving.h && o.y + o.h > moving.y;
+  const acrossX = (o: Box) => o.x < moving.x + moving.w && o.x + o.w > moving.x;
+  // Where the line runs: the middle of what both share, across.
+  const midY = (o: Box) => (Math.max(o.y, moving.y) + Math.min(o.y + o.h, moving.y + moving.h)) / 2;
+  const midX = (o: Box) => (Math.max(o.x, moving.x) + Math.min(o.x + o.w, moving.x + moving.w)) / 2;
+  const pick = (cands: { gap: number; from: Vec; to: Vec }[], edge: { gap: number; from: Vec; to: Vec }) => {
+    const best = cands.filter((c) => c.gap >= 0).sort((a, b) => a.gap - b.gap)[0];
+    const c = best && best.gap <= edge.gap ? best : edge;
+    if (c.gap >= 0 && c.gap <= reach) out.push({ ...c, gap: r1(c.gap) });
+  };
+  pick(
+    others.filter(acrossY).filter((o) => o.x + o.w <= moving.x + 0.01).map((o) => ({ gap: moving.x - (o.x + o.w), from: [moving.x, midY(o)] as Vec, to: [o.x + o.w, midY(o)] as Vec })),
+    { gap: moving.x - area.x0, from: [moving.x, my], to: [area.x0, my] },
+  );
+  pick(
+    others.filter(acrossY).filter((o) => o.x >= moving.x + moving.w - 0.01).map((o) => ({ gap: o.x - (moving.x + moving.w), from: [moving.x + moving.w, midY(o)] as Vec, to: [o.x, midY(o)] as Vec })),
+    { gap: area.x0 + area.w - (moving.x + moving.w), from: [moving.x + moving.w, my], to: [area.x0 + area.w, my] },
+  );
+  pick(
+    others.filter(acrossX).filter((o) => o.y + o.h <= moving.y + 0.01).map((o) => ({ gap: moving.y - (o.y + o.h), from: [midX(o), moving.y] as Vec, to: [midX(o), o.y + o.h] as Vec })),
+    { gap: moving.y - area.y0, from: [mx, moving.y], to: [mx, area.y0] },
+  );
+  pick(
+    others.filter(acrossX).filter((o) => o.y >= moving.y + moving.h - 0.01).map((o) => ({ gap: o.y - (moving.y + moving.h), from: [midX(o), moving.y + moving.h] as Vec, to: [midX(o), o.y] as Vec })),
+    { gap: area.y0 + area.h - (moving.y + moving.h), from: [mx, moving.y + moving.h], to: [mx, area.y0 + area.h] },
+  );
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Terminal strips keep up with the schematic (note 45)
 
