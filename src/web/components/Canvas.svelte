@@ -1,6 +1,6 @@
 <script lang="ts">
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
-  import { held } from "../keys";
+  import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
   import Atlas from "./Atlas.svelte";
@@ -1383,10 +1383,74 @@
     }
   }
 
+  /**
+   * The hint box (v0.8 E207): what the keys do for what the pointer is over or the tool in use, read from the one table
+   * of keys. Nothing when there's neither. The modifiers held now light their lines.
+   */
+  let mods = $state<Mods | null>(null);
+  const keepMods = (e: Mods) => (mods = modsOf(e));
+  const hintBench = $derived<Bench>(sim ? "simulate" : page.ga ? "layout" : bench);
+  const hintContext = $derived.by((): KeyContext[] => {
+    if (!isActive) return [];
+    const g = gesture;
+    const at = pointer;
+    if (sim) {
+      if (!at) return [];
+      const hit = hitElement(at);
+      if (!hit) return [];
+      const input = simInputAt(hit, at);
+      if (input && sim.isPress(input)) return ["sim-button"];
+      if (sim.pushCoil(hit.id)) return ["sim-contactor"];
+      if (sim.isFlaggable(hit.id)) return [isTimerCoil(hit) ? "sim-timer" : "sim-coil"];
+      return [];
+    }
+    if (page.ga) {
+      if (g?.kind === "gadrag") return ["layout-dragging"];
+      if (editor.gaPlace) return ["layout-placing"];
+      return at && hitGa(at) ? ["layout-item"] : [];
+    }
+    if (g?.kind === "drag") return ["dragging"];
+    if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return ["label"];
+    if (g?.kind === "railcode") return ["rail-code"];
+    if (g?.kind === "wiretext") return ["wire-text"];
+    if (editor.tool === "place") return ["placing"];
+    if (editor.tool === "wire") return ["drawing-wire"];
+    if (!at || g) return [];
+    // What's under the pointer by its body, not its texts' box, so a coil reads as a coil beside its table.
+    const hit = hitBody(at) ?? hitElement(at);
+    if (hit) return hit.symbol === "coil" ? ["coil"] : isBar(hit) ? ["rail"] : hit.symbol === "terminal" ? ["terminal"] : hit.symbol === "plant-view" ? ["plant"] : ["part"];
+    return hitWire(at) ? ["wire"] : [];
+  });
+  function hitBody(pt: Vec): Element | null {
+    for (let i = page.elements.length - 1; i >= 0; i--) {
+      const el = page.elements[i]!;
+      if (el.symbol === "junction" || benchOf(el) !== bench) continue;
+      const g = geoms.get(el.id);
+      if (g && pointInRect([pt[0] - el.pos[0], pt[1] - el.pos[1]], g.body, 0.3)) return el;
+    }
+    return null;
+  }
+  // Clear of a floating window over the sheet's bottom right (the Simulate panel): the box moves left of it.
+  let wrapEl: HTMLDivElement | undefined = $state();
+  let hintsRight = $state(10);
+  $effect(() => {
+    void hintRows.length;
+    if (!wrapEl || !hintRows.length) return;
+    const w = wrapEl.getBoundingClientRect();
+    let right = 10;
+    for (const f of document.querySelectorAll<HTMLElement>(".float")) {
+      const r = f.getBoundingClientRect();
+      if (r.width && r.bottom > w.bottom - 200 && r.right > w.right - 360 && r.left < w.right) right = Math.max(right, w.right - r.left + 10);
+    }
+    hintsRight = right;
+  });
+  const hintRows = $derived(hintContext.length ? keysFor(hintBench, hintContext) : []);
+
   /** Alt as the pointer last moved: a device dropped with it goes where it's dropped (v0.8 E195). */
   let altHeld = false;
   function onPointerMove(e: PointerEvent) {
     altHeld = held(e, "layout-free");
+    keepMods(e);
     pointer = toUnits(e);
     const g = gesture;
     if (!g) return;
@@ -2263,7 +2327,9 @@
 </script>
 
 <svelte:window
+  onblur={() => (mods = null)}
   onkeydown={(e) => {
+    keepMods(e);
     if (e.key === "Enter" && isActive && polyDraft.length && !isTyping(e.target)) {
       e.preventDefault();
       finishPolygon();
@@ -2284,6 +2350,7 @@
     }
   }}
   onkeyup={(e) => {
+    keepMods(e);
     if (e.code !== "Space") return;
     const tapped = spaceDown && !spacePanned && performance.now() - spaceAt < 400 && !isTyping(e.target);
     spaceDown = false;
@@ -2291,7 +2358,7 @@
   }}
 />
 
-<div class="wrap" style:--paper={paperColour(settings)}>
+<div class="wrap" bind:this={wrapEl} style:--paper={paperColour(settings)}>
 <svg
   bind:this={svg}
   class="canvas {cursorClass}"
@@ -2698,6 +2765,15 @@
   </div>
   <div class="ctx-veil" role="presentation" onpointerdown={() => (ctxMenu = null)} oncontextmenu={(e) => { e.preventDefault(); ctxMenu = null; }}></div>
 {/if}
+{#if hintRows.length}
+  <!-- The hint box (v0.8 E207): a key and what it does, a line each, read from the one table of keys; the key held now
+       lights its line. Nothing to open, no switch: it shows only when there's something to say. -->
+  <div class="hints" role="note" aria-label="Keys" style:right="{hintsRight}px">
+    {#each hintRows as r (r.id)}
+      <div class="hint-line" class:lit={lit(mods, r)}><span class="hint-key">{r.key}</span> <span class="hint-does">{r.does}</span></div>
+    {/each}
+  </div>
+{/if}
 {#if atlas && isActive}
   <Atlas
     project={editor.project}
@@ -2748,6 +2824,35 @@
     position: relative;
     width: 100%;
     height: 100%;
+  }
+  /* The hint box (v0.8 E207): small, bottom right of the sheet, passing clicks through. */
+  .hints {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    max-width: 340px;
+    padding: 5px 8px;
+    border: 1px solid var(--border, #ccc);
+    border-radius: 4px;
+    background: var(--panel, rgba(255, 255, 255, 0.94));
+    color: var(--text, #333);
+    font: 12px/1.45 system-ui, sans-serif;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  }
+  .hint-line {
+    display: grid;
+    grid-template-columns: 7.5em 1fr;
+    gap: 6px;
+    opacity: 0.85;
+  }
+  .hint-line.lit {
+    opacity: 1;
+    font-weight: 600;
+    color: var(--accent, #0a58ca);
+  }
+  .hint-key {
+    font-weight: 600;
   }
   .canvas {
     /* On screen the sheet is the paper chosen in Settings (v0.6 E42; warm off-white to start, note 63) on .wrap, for the overview too; print and PDF stay white. */

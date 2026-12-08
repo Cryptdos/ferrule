@@ -2662,7 +2662,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Simulate: a push button latched with Alt and a click.
   - On Windows: Alt pressed and let go on a sheet leaves the focus on the sheet.
 
-- [ ] **E207. A hint box says what the keys do, for what you're hovering over or the tool in use.** *Missing. Every workbench (`Canvas.svelte`, `EditorView.svelte`); a new table of keys. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E206. Rewords R21.*
+- [x] **E207. A hint box says what the keys do, for what you're hovering over or the tool in use.** *Built: PR 327.* *Missing. Every workbench (`Canvas.svelte`, `EditorView.svelte`); a new table of keys. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E206. Rewords R21.*
 
   **What's wanted.** *Your ruling:* a hint is seen as you work, with nothing to open; a Help window has to be opened and read, and nobody wants to. Ferrule stays with hints.
 
