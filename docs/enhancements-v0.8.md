@@ -2475,7 +2475,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a run of trunking, Ctrl+D, a second beside it; a breaker, Ctrl+D, the line saying it's placed once.
 
-- [ ] **E192. A selector's legend names its positions, on a plate the switch goes through.** *Tweak. The selector's layout part (`ga.ts`, `GaLayer.svelte`), LA-9. Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (B) and your sketch of a plate round the switch.*
+- [x] **E192. A selector's legend names its positions, on a plate the switch goes through.** *Built: PR 307.* *Tweak. The selector's layout part (`ga.ts`, `GaLayer.svelte`), LA-9. Raised and ruled 7 Dec 2026, on build 0.8.86, on the drafts (B) and your sketch of a plate round the switch.*
 
   **What's wanted.** *Your ruling:* draft B; and printed straight onto the backing label plate where there is one. It has to be something a maker can make where the switch isn't on a label plate.
 

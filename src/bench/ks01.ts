@@ -662,6 +662,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const ca = add("terminal", 60, BOUNDARY);
   const cb = add("terminal", 63, BOUNDARY);
   const hand = add("selector", 67, 36, { label: "INHIBIT" });
+  parts.inhibit = hand;
   const dil = add("link", 67, 20, { label: "TO DI1" });
   pairLinkEnds(p, dil.id, fromDoor.id);
   w([c24, "56"], [ca, "1"]);
@@ -1012,6 +1013,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const phaseGa = phaseLamps.map((l, i) => onDoor(l, 90 + i * 80, 405));
   const phasePlate = addGaItem(p, doorFront.id, { kind: "label", x: 60, y: 375, w: 280, h: 70, text: "PHASES", textMm: 6 });
   updateGaItem(p, doorFront.id, phasePlate.id, { textAt: "bottom" });
+  // INHIBIT, a selector on the PHASES plate (E192): no plate of its own, its ticks and label engraved on that one; its
+  // positions have no names, so ticks and no words.
+  const ga7 = onDoor(parts.inhibit!, 300, 390);
 
   // ---------------------------------------------------------------- 14. Backup power (E174)
   // A UPS across its 24 V bus, a *Power in/out*: a load on the power supply while mains is on; with mains off it
@@ -1106,7 +1110,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, doorPlate!.id, bar1.id, { w: 120, points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { w: 80, points: 2, x: 160 });
-  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
+  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
   // ticked and one row of its own.
   parts.panelData = addElement(p, doorPlate!.id, "paneldata", [76, 6]);

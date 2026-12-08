@@ -1389,9 +1389,73 @@ export function setDoorLegend(it: GaItem, side: "below" | "above" | "left" | "ri
   else it.legend = side;
 }
 
-/** A door device's legend box on the door, mm, as drawn on its sheet at `scale` (v0.8 E184); none for a handle or selector. */
-export function doorLegendBox(project: Project, it: GaItem, scale: number): { x: number; y: number; w: number; h: number } | null {
+/** A selector's positions round the top of it, left to right (v0.8 E192): 0 and I; I, 0 and II; 1 to 4. */
+export function selectorWords(el: Element): string[] {
+  const p = (k: string) => String(el.params[k] ?? "").trim();
+  const n = el.params.positions === "3" ? 3 : el.params.positions === "4" ? 4 : 2;
+  return n === 2 ? [p("pos0"), p("pos1")] : n === 3 ? [p("pos1"), p("pos0"), p("pos2")] : [p("pos1"), p("pos2"), p("pos3"), p("pos4")];
+}
+
+/** Each position's direction, degrees from straight up, spread over the top (v0.8 E192). */
+const SELECTOR_ANGLES: Record<number, number[]> = { 2: [-45, 45], 3: [-45, 0, 45], 4: [-67.5, -22.5, 22.5, 67.5] };
+
+/** The label plate a door device sits on, if any: the one its middle is on. */
+export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | undefined {
+  const cx = it.x + it.w / 2;
+  const cy = it.y + it.h / 2;
+  return (page.gaItems ?? []).find((p) => p.kind === "label" && cx > p.x && cx < p.x + p.w && cy > p.y && cy < p.y + p.h);
+}
+
+/**
+ * A selector's legend plate on the door (v0.8 E192), mm: a square the switch goes through, a word at each position
+ * round its top, each with a tick, turned along its direction, and the switch's label under it. Sized from the switch
+ * and its longest word, no part of the switch's own size (E189). `onPlate`: it sits on a label plate, so no plate of
+ * its own is drawn and the words are engraved on that one.
+ */
+export function selectorPlate(project: Project, page: Page, it: GaItem): { x: number; y: number; w: number; h: number; words: { text: string; angle: number; at: [number, number] }[]; labels: string[]; labelAt: [number, number]; textMm: number; shown: boolean; onPlate: boolean; ticks: { angle: number }[] } | null {
   const dp = doorDevicePart(project, it);
+  if (!dp || dp.kind !== "selector") return null;
+  const { mm: tm, words: shown } = legendText(page.ga?.scale ?? 1);
+  const names = selectorWords(dp.el);
+  const angles = SELECTOR_ANGLES[names.length] ?? SELECTOR_ANGLES[2]!;
+  const cx = it.x + it.w / 2;
+  const cy = it.y + it.h / 2;
+  // Far enough out that neighbouring words, each along its tangent, clear each other.
+  let R = it.w / 2 + LEGEND_GAP + tm * 0.9;
+  for (let i = 1; i < names.length; i++) {
+    const gap = (textWidth(names[i - 1]!, tm) + textWidth(names[i]!, tm)) / 2 + tm * 0.6;
+    R = Math.max(R, gap / (2 * Math.sin((((angles[i]! - angles[i - 1]!) / 2) * Math.PI) / 180)));
+  }
+  const pad = legendPad(tm);
+  const words = names.map((text, i) => {
+    const a = (angles[i]! * Math.PI) / 180;
+    return { text, angle: angles[i]!, at: [cx + R * Math.sin(a), cy - R * Math.cos(a)] as [number, number] };
+  });
+  // How far the words reach: each its width along its direction's tangent, its height along it.
+  let half = it.w / 2 + pad;
+  let top = it.h / 2 + pad;
+  for (const w of words) {
+    const a = (w.angle * Math.PI) / 180;
+    const tw = textWidth(w.text, tm) / 2;
+    half = Math.max(half, Math.abs(w.at[0] - cx) + tw * Math.abs(Math.cos(a)) + (tm / 2) * Math.abs(Math.sin(a)) + pad);
+    top = Math.max(top, cy - w.at[1] + tw * Math.abs(Math.sin(a)) + (tm / 2) * Math.abs(Math.cos(a)) + pad);
+  }
+  // Its label under it, onto more lines past the words' width (or 36 mm), as a legend's.
+  const labels = legendLines(doorLegendText(project, dp.el), Math.max(it.w, 2 * (half - pad)), tm);
+  half = Math.max(half, ...labels.map((l) => textWidth(l, tm) / 2 + pad));
+  const bottom = it.h / 2 + LEGEND_GAP + tm * (labels.length * 1.3 - 0.1) + pad;
+  const side = Math.max(half * 2, top + bottom);
+  const y = cy - top - (side - top - bottom) / 2;
+  return { x: cx - side / 2, y, w: side, h: side, words, labels, labelAt: [cx, cy + it.h / 2 + LEGEND_GAP + tm * 0.6], textMm: tm, shown, onPlate: !!plateUnder(page, it), ticks: angles.map((angle) => ({ angle })) };
+}
+
+/** A door device's legend box on the door, mm, as drawn on its sheet at `scale` (v0.8 E184); a selector's its plate (E192); none for a handle. */
+export function doorLegendBox(project: Project, it: GaItem, scale: number, page?: Page): { x: number; y: number; w: number; h: number } | null {
+  const dp = doorDevicePart(project, it);
+  if (dp?.kind === "selector" && page) {
+    const sp = selectorPlate(project, page, it);
+    return sp && !sp.onPlate ? { x: sp.x, y: sp.y, w: sp.w, h: sp.h } : null;
+  }
   if (!dp || dp.kind === "handle" || dp.kind === "selector") return null;
   const tm = legendTextMm(scale);
   return doorDeviceLayout(it, legendLines(doorLegendText(project, dp.el), it.w, tm), tm).legend;

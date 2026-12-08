@@ -34,6 +34,7 @@
     legendTextMm,
     legendText,
     legendPad,
+    selectorPlate,
     plateShowsText,
     plateTag,
     type DrawnGaItem,
@@ -363,6 +364,26 @@
               {/if}
             {/if}
           {:else}
+            <!-- A selector's legend plate (v0.8 E192): a square it goes through, a word at each position round its top
+                 with a tick, turned along its direction, and its label under it; where it sits on a label plate, no
+                 plate of its own, the words engraved on that one. -->
+            {@const sp = selectorPlate(project, page, it)}
+            {#if sp}
+              {#if !sp.onPlate}<rect class="legend" x={X(sp.x)} y={Y(sp.y)} width={u(sp.w)} height={u(sp.h)} />{/if}
+              <circle class="bezel" {cx} {cy} {r} />
+              {#each sp.ticks as t, i (i)}
+                {@const a = (t.angle * Math.PI) / 180}
+                <line class="tick" x1={cx + Math.sin(a) * r} y1={cy - Math.cos(a) * r} x2={cx + Math.sin(a) * r * 1.35} y2={cy - Math.cos(a) * r * 1.35} />
+              {/each}
+              {#if sp.shown}
+                {#each sp.words as wd, i (i)}
+                  {#if wd.text}<text class="tag" x={X(wd.at[0])} y={Y(wd.at[1])} font-size={u(sp.textMm)} text-anchor="middle" dominant-baseline="central" transform="rotate({wd.angle} {X(wd.at[0])} {Y(wd.at[1])})">{wd.text}</text>{/if}
+                {/each}
+                {#each sp.labels as line, i (i)}
+                  <text class="tag" x={X(sp.labelAt[0])} y={Y(sp.labelAt[1] + i * sp.textMm * 1.3)} font-size={u(sp.textMm)} text-anchor="middle" dominant-baseline="central">{line}</text>
+                {/each}
+              {/if}
+            {/if}
             <circle class="button" {cx} {cy} r={r * 0.72} />
             {#if dp.el.params.head === "key"}
               <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} />
