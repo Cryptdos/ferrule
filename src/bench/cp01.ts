@@ -573,7 +573,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const sock = add("socket", 30, 32, { label: "230V AC SOCKET\nFOR LAPTOP USE ONLY" });
   w([fSock, "2"], [sock, "L"]);
   w([fSock, "4"], [sock, "N"]);
-  w([sock, "E"], [add("earth", 42, 26, { params: { type: "protective" } }), "E"]);
+  w([sock, "E"], [add("earth", 42, 25, { params: { type: "protective" } }), "E"]);
   // The power supply, with the panel live lamp on its breaker.
   const fPsu = add("isolator", 54, 16, { label: "6A TYPE D", params: { function: "breaker", poles: 2, operator: "none" } });
   w(tap(bL, 54), [fPsu, "1"]);
@@ -584,7 +584,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const psu = view(PSU, 54, 46);
   w([fPsu, "2"], [psu, "L"]);
   w([fPsu, "4"], [psu, "N"]);
-  w([psu, "E"], [add("earth", 48, 40, { params: { type: "protective" } }), "E"]);
+  w([psu, "E"], [add("earth", 48, 39, { params: { type: "protective" } }), "E"]);
   // Out through the 24 V breaker, and the UPS across the 24 V with its two batteries in series.
   const f24 = add("isolator", 90, 36, { label: "16A TYPE B", params: { function: "breaker", poles: 1, operator: "none" } });
   w([psu, "+"], [f24, "1"]);
@@ -820,7 +820,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const psuV = view(psuM, 10, 30);
   w([psuV, "1"], tap(r24, xOf(psuV, "1")));
   w([psuV, "2"], tap(r0, xOf(psuV, "2")));
-  w([psuV, "3"], [add("earth", xOf(psuV, "3") + 6, 36, { params: { type: "protective" } }), "E"]);
+  w([psuV, "3"], [add("earth", xOf(psuV, "3") + 6, 35, { params: { type: "protective" } }), "E"]);
   const hostV = view(host, 34, 30);
   const hmi = view(HMI, 122, 50);
   w(tap(r24, xOf(hmi, "+")), [hmi, "+"]);

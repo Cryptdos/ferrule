@@ -248,7 +248,7 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   w([qInc, "5"], tap(b10.l3, 18));
   w([qInc, "7"], tap(b10.n, 21));
   // The supply's earth onto the earth bar.
-  const eInc = add("earth", 30, 66, { params: { type: "protective" } });
+  const eInc = add("earth", 30, 65, { params: { type: "protective" } });
   w(tap(b10.e, 30), [eInc, "E"]);
   const incSheet = page;
 

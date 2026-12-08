@@ -132,27 +132,20 @@ describe("terminals", () => {
 });
 
 describe("link ends", () => {
-  test("the place above the label, one block: right of a vertical wire, past the end of a horizontal one (71, v0.6 E13)", () => {
+  test("one line beside it, its label then its partner's place: right of a vertical end, past the tip of a horizontal one (71, v0.8 E148)", () => {
     const { localGeometry, inLabelBlock } = require("./symbols") as typeof import("./symbols");
     const { p, pg } = project();
     const a = addElement(p, pg, "link", [20, 20], { label: "TO PUMP" });
-    const g = localGeometry(a, { tag: "", label: "TO PUMP", xref: "2-14" });
-    const lab = g.prims.find((x) => x.t === "text" && x.role === "label") as any;
-    const ref = g.prims.find((x) => x.t === "text" && x.role === "xref") as any;
-    expect(lab.at[0]).toBeGreaterThan(0);
-    expect(ref.at[0]).toBe(lab.at[0]);
-    expect(ref.at[1]).toBeLessThan(lab.at[1]);
-    expect(inLabelBlock(ref) && inLabelBlock(lab)).toBe(true);
+    const one = (g: ReturnType<typeof localGeometry>) => g.prims.filter((x) => x.t === "text" && x.text) as any[];
+    const g = one(localGeometry(a, { tag: "", label: "TO PUMP", xref: "(2-14)" }));
+    expect(g.map((x) => x.text)).toEqual(["TO PUMP (2-14)"]);
+    expect(g[0].at[0]).toBeGreaterThan(0);
+    expect(inLabelBlock(g[0])).toBe(true);
     a.rot = 270;
-    const h = localGeometry(a, { tag: "", label: "TO PUMP", xref: "2-14" });
-    const hl = h.prims.find((x) => x.t === "text" && x.role === "label") as any;
-    const hr = h.prims.find((x) => x.t === "text" && x.role === "xref") as any;
-    // Past its tip, the place above the wire's line and the label below it.
-    expect(hl.at[0]).toBeGreaterThan(1.8);
-    expect(hr.at[0]).toBe(hl.at[0]);
-    expect(hr.at[1]).toBeLessThan(0);
-    // The label at 1.8 mm since v0.8 E35: its top still below the wire's line.
-    expect(hl.at[1] - textUnits("detail") * CAP_HEIGHT).toBeGreaterThan(0);
+    const h = one(localGeometry(a, { tag: "", label: "TO PUMP", xref: "(2-14)" }));
+    // Past its tip, centred on the wire's line.
+    expect(h[0].at[0]).toBeGreaterThan(0.6);
+    expect(h[0].at[1]).toBeCloseTo((textUnits("detail") * CAP_HEIGHT) / 2, 9);
   });
 
   test("Link… makes the clicked end the destination; it shows its source's label (70)", () => {

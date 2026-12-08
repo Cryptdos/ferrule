@@ -1838,31 +1838,32 @@ const SYMBOLS: SymbolDef[] = [
     kind: () => null,
     draw(el) {
       const type = str(el, "type", "earth");
-      // The three bars of the general earth, under a stem from the terminal.
-      const bars: Prim[] = [line([-1.2, 0], [1.2, 0]), line([-0.8, 0.5], [0.8, 0.5]), line([-0.4, 1], [0.4, 1])];
-      let prims: Prim[] = [line([0, -2], [0, 0]), ...bars];
-      let body: Rect = { x: -1.2, y: 0, w: 2.4, h: 1 };
+      // Smaller (v0.8 E145): about 2.6 mm wide on a 1.8 mm stem, no bigger than the terminal it hangs from. The
+      // general earth's three bars 1.4, 0.9 and 0.4 wide, 0.3 apart, on a 1 unit stem; every type by the same measure.
+      const STEM = 1;
+      const bars: Prim[] = [line([-0.7, 0], [0.7, 0]), line([-0.45, 0.3], [0.45, 0.3]), line([-0.2, 0.6], [0.2, 0.6])];
+      let prims: Prim[] = [line([0, -STEM], [0, 0]), ...bars];
+      let body: Rect = { x: -0.7, y: 0, w: 1.4, h: 0.6 };
       if (type === "protective") {
-        // In a circle.
-        // The earth sign centred in its circle: the stem runs in from the top, the bars sit just below the middle (26).
-        const pe: Prim[] = [line([-1, -0.25], [1, -0.25]), line([-0.65, 0.3], [0.65, 0.3]), line([-0.3, 0.85], [0.3, 0.85])];
-        prims = [line([0, -2], [0, -0.25]), ...pe, circle(0, 0, 1.5)];
-        body = { x: -1.5, y: -1.5, w: 3, h: 3 };
+        // In a circle, the earth sign centred in it: the stem runs in from the top, the bars just below the middle (26).
+        const pe: Prim[] = [line([-0.55, -0.15], [0.55, -0.15]), line([-0.35, 0.15], [0.35, 0.15]), line([-0.15, 0.45], [0.15, 0.45])];
+        prims = [line([0, -STEM], [0, -0.15]), ...pe, circle(0, 0, 0.85)];
+        body = { x: -0.85, y: -0.85, w: 1.7, h: 1.7 };
       } else if (type === "functional") {
         // In a cup: an arc under the bars.
-        prims = [line([0, -2], [0, -0.3]), ...bars.map((b) => shift(b, 0, -0.3)), { t: "arc", from: [-1.5, -0.3], to: [1.5, -0.3], r: 1.5, sweep: 0 }];
-        body = { x: -1.5, y: -0.3, w: 3, h: 1.5 };
+        prims = [line([0, -STEM], [0, -0.2]), ...bars.map((b) => shift(b, 0, -0.2)), { t: "arc", from: [-0.9, -0.2], to: [0.9, -0.2], r: 0.9, sweep: 0 }];
+        body = { x: -0.9, y: -0.2, w: 1.8, h: 0.9 };
       } else if (type === "chassis") {
         // A bar with hatching under it.
-        prims = [line([0, -2], [0, 0]), line([-1.2, 0], [1.2, 0])];
-        for (const x of [-1.2, -0.2, 0.8]) prims.push(line([x + 0.4, 0], [x - 0.2, 0.9]));
-        body = { x: -1.4, y: 0, w: 2.6, h: 0.9 };
+        prims = [line([0, -STEM], [0, 0]), line([-0.7, 0], [0.7, 0])];
+        for (const x of [-0.7, -0.1, 0.5]) prims.push(line([x + 0.25, 0], [x - 0.1, 0.55]));
+        body = { x: -0.8, y: 0, w: 1.5, h: 0.55 };
       } else if (type === "equipotential") {
         // A triangle pointing down.
-        prims = [line([0, -2], [0, 0]), { t: "poly", pts: [[-1.2, 0], [1.2, 0], [0, 1.5]], fill: false }];
-        body = { x: -1.2, y: 0, w: 2.4, h: 1.5 };
+        prims = [line([0, -STEM], [0, 0]), { t: "poly", pts: [[-0.7, 0], [0.7, 0], [0, 0.9]], fill: false }];
+        body = { x: -0.7, y: 0, w: 1.4, h: 0.9 };
       }
-      return { prims, terminals: [{ name: "E", at: [0, -2], dir: "up" }], body };
+      return { prims, terminals: [{ name: "E", at: [0, -STEM], dir: "up" }], body };
     },
   },
   {
@@ -1890,57 +1891,37 @@ const SYMBOLS: SymbolDef[] = [
     draw(el, t) {
       const source = el.params.source !== false;
       const label = t?.label ?? el.label;
-      // Drawn along +y, away from its wire, in the footprint of the old arrow. A source is the
-      // outline of an arrowhead pointing away; a destination the outline of an arrow's tail,
-      // notched at the back, pointing into its wire: together one arrow cut in two.
-      const w = 0.6;
-      const h = 1.8;
-      const k = 0.7;
-      const shape: Prim = source
-        ? { t: "poly", pts: [[-w, 0], [w, 0], [0, h]], fill: false }
-        : { t: "poly", pts: [[0, 0], [w, k], [w, h], [0, h - k], [-w, h], [-w, k]], fill: false };
+      // Lighter (v0.8 E148): a small open arrowhead at the wire's end, a third of the old arrow's length. A source
+      // points away along +y, out of its wire; a destination points back into its wire: the two halves of an arrow,
+      // as before, told apart at a glance.
+      const w = 0.35;
+      const h = 0.6;
+      const shape: Prim = source ? line([-w, 0], [0, h], [w, 0]) : line([-w, h], [0, 0], [w, h]);
       const linked = el.links.length > 0;
       // Not linked yet: struck through, on paper as on screen.
-      const strike: Prim[] = linked ? [] : [line([-1.1, h + 0.4], [1.1, -0.4])];
-      // Its block (v0.8 E35), dragged as one as a lamp's tag and label are (v0.6 E13): with a label, its
-      // partner's place in brackets over the label, both at 1.8 mm; with none, its own place at 2.5 mm
-      // over its partner's in brackets, so an end is found from its partner's bracket by reading. Every
-      // line, a wrapped label's too, is centred on the others. Unlinked, it has no bracket. The block sits
-      // where it always has: past the end of it on a horizontal end, to the right of a vertical one.
+      const strike: Prim[] = linked ? [] : [line([-0.6, h + 0.3], [0.6, -0.3])];
+      // One small line beside it (v0.8 E148): what it goes to, then its partner's place in brackets, `DI1 (6-34)`,
+      // dragged as one as a lamp's tag and label are (v0.6 E13). With no label, its own place (v0.8 E35) then its
+      // partner's, `23-6 (12-29)`, so an end is still found from its partner's bracket by reading. It sits where the
+      // old block did: past the end of it on a horizontal end, to the right of a vertical one.
       const xref = t?.xref ?? "";
       const own = t?.own ?? "";
-      const lines: { text: string; size: number; role: TextRole; width: number }[] = [];
-      if (xref) lines.push({ text: "{xref}", size: DETAIL, role: "xref", width: textWidth(xref, DETAIL) });
-      if (label) {
-        const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
-        for (const l of width ? wrapText(label, DETAIL, width) : label.split("\n")) lines.push({ text: l, size: DETAIL, role: "label", width: textWidth(l, DETAIL) });
-      } else if (own) lines.unshift({ text: own, size: TAG, role: "note", width: textWidth(own, TAG) });
+      const oneLine = (label ?? "").replace(/\s*\n\s*/g, " ").trim();
+      const words = [oneLine || own, xref].filter(Boolean).join(" ");
       const placed = (at: Vec, s: string, size: number, anchor: Anchor, role: TextRole): Extract<Prim, { t: "text" }> => ({ t: "text", at, text: s, size, anchor, role, placed: true });
       const texts: Prim[] = [];
       const rot = el.rot;
-      if (lines.length) {
-        const W = Math.max(...lines.map((l) => l.width));
-        // Baselines down the block: each line a line's height below the one above it.
-        const tops: number[] = [];
-        let y = 0;
-        lines.forEach((l, i) => {
-          y += i ? l.size * 1.25 : l.size * CAP_HEIGHT;
-          tops.push(y);
-        });
-        const H = y;
-        let cx: number;
-        let y0: number;
+      if (words) {
+        const role: TextRole = oneLine ? "label" : "note";
+        const cap = DETAIL * CAP_HEIGHT;
         if (rot === 0 || rot === 180) {
-          // The block's foot at the far end of a downward end, its head at the far end of an upward one.
-          cx = 1 + W / 2;
-          y0 = rot === 0 ? h - 0.2 - H : -h + 0.2;
+          // Beside the arrowhead, its foot level with the tip of a downward end, its head with an upward one's.
+          const y = rot === 0 ? h : -h + cap;
+          texts.push({ ...placed([w + 0.5, y], words, DETAIL, "start", role), block: true });
         } else {
-          // Pointing right: on past its tip; pointing left: before it. One line is centred on the wire's
-          // line; with more, the wire's line runs between the first and the second, as it always has.
-          cx = rot === 270 ? h + 0.8 + W / 2 : -h - 0.8 - W / 2;
-          y0 = lines.length === 1 ? -H / 2 : -0.3 - tops[0]!;
+          // Pointing right: on past its tip; pointing left: before it. Centred on the wire's line.
+          texts.push({ ...placed([rot === 270 ? h + 0.5 : -h - 0.5, cap / 2], words, DETAIL, rot === 270 ? "start" : "end", role), block: true });
         }
-        lines.forEach((l, i) => texts.push({ ...placed([cx, y0 + tops[i]!], l.text, l.size, "middle", l.role), block: true }));
       }
       // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3). Above a
       // horizontal end, reading left to right; alongside a vertical one, against its left side reading
@@ -2819,9 +2800,20 @@ export function portPrims(kind: PortKind, c: Vec, out: Dir): Prim[] {
   const shape = (...pts: Vec[]): Prim => ({ t: "line", pts: [...pts, pts[0]!].map(map) });
   const solid = (...pts: Vec[]): Prim => ({ t: "poly", pts: pts.map(map), fill: true });
   switch (kind) {
-    case "ethernet":
-      // RJ45: a square, its latch's slot at the edge.
-      return [shape([-0.8, 0.3], [-0.35, 0.3], [-0.35, 0.75], [0.35, 0.75], [0.35, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9])];
+    case "ethernet": {
+      // RJ45 as a socket (v0.8 E146): its outline, the latch's step at the edge, a row of pins at the far side. The
+      // size it was, so nothing beside it moves.
+      const pins: Prim[] = [];
+      for (let i = 0; i < 7; i++) {
+        const u = -0.6 + i * 0.2;
+        pins.push({ t: "line", pts: [map([u, 1.9]), map([u, 1.54])] });
+      }
+      return [
+        shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]),
+        { t: "line", pts: ([[-0.47, 0.3], [-0.47, 0.66], [-0.2, 0.66], [-0.2, 0.9], [0.2, 0.9], [0.2, 0.66], [0.47, 0.66], [0.47, 0.3]] as Vec[]).map(map) },
+        ...pins,
+      ];
+    }
     case "usb-a":
       // Wide and flat, its tongue a bar inside.
       return [shape([-0.9, 0.7], [0.9, 0.7], [0.9, 1.5], [-0.9, 1.5]), solid([-0.6, 0.95], [0.6, 0.95], [0.6, 1.2], [-0.6, 1.2])];
