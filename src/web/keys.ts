@@ -131,6 +131,9 @@ export function keysFor(bench: Bench, on: KeyContext[]): KeyRow[] {
   return rows.filter((r) => !seen.has(`${r.key}|${r.does}`) && seen.add(`${r.key}|${r.does}`));
 }
 
+/** The modifiers an event carries, kept to light the hint box's lines (E207). */
+export const modsOf = (e: Mods): Mods => ({ shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: !!e.metaKey });
+
 /** Which modifiers a row lights up with, held now (E207: pressing a key lights its line). */
 export function lit(e: Mods | null, row: KeyRow): boolean {
   if (!e) return false;

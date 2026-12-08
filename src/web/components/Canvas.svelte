@@ -1,6 +1,6 @@
 <script lang="ts">
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
-  import { held, keysFor, lit, type Bench, type KeyContext, type Mods } from "../keys";
+  import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
   import Atlas from "./Atlas.svelte";
@@ -1388,7 +1388,7 @@
    * of keys. Nothing when there's neither. The modifiers held now light their lines.
    */
   let mods = $state<Mods | null>(null);
-  const keepMods = (e: Mods) => (mods = { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: !!e.metaKey });
+  const keepMods = (e: Mods) => (mods = modsOf(e));
   const hintBench = $derived<Bench>(sim ? "simulate" : page.ga ? "layout" : bench);
   const hintContext = $derived.by((): KeyContext[] => {
     if (!isActive) return [];
