@@ -2619,7 +2619,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 9: FLYING LEAD in line with the RCD above and the socket outlet below, at the chain's pitch. *This moves every plug and socket on a print.*
 
-- [ ] **E205. CP-01's Modbus bus runs device to device in the field, and back to the panel to end.** *Fixture. `src/bench/cp01.ts`, `scripts/build-cp01.ts`, `docs/benchmark-cp01.md`. Raised on your run of 0.8.86 (marked *drawn wrong*), ruled 7 Dec 2026.*
+- [x] **E205. CP-01's Modbus bus runs device to device in the field, and back to the panel to end.** *Built: PR 299.* *Fixture. `src/bench/cp01.ts`, `scripts/build-cp01.ts`, `docs/benchmark-cp01.md`. Raised on your run of 0.8.86 (marked *drawn wrong*), ruled 7 Dec 2026.*
 
   **What's wrong.** CP-01's fans' Modbus bus is drawn through the panel's X2 terminals at each fan (E88's re-lay): out to a fan, back to the panel, out to the next.
 

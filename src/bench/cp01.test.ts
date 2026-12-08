@@ -104,7 +104,10 @@ describe("CP-01 example", () => {
         .elements.map((e) => `${e.symbol}@${e.pos.join(",")}`)
         .sort()
         .join(" ");
-    expect(shape(14)).toBe(shape(12));
+    // The fans differ only by where the bus comes in and goes on (v0.8 E205): the supply fan's three terminals from
+    // the controller, and link ends in the field. The rest is the template's.
+    const noBus = (n: number) => shape(n).split(" ").filter((x) => !/^(terminal@(56|59|62),60|link@)/.test(x)).join(" ");
+    expect(noBus(14)).toBe(noBus(12));
     expect(shape(15)).toBe(shape(13));
     for (const n of [18, 19, 20]) expect(shape(n)).toBe(shape(17));
     expect(p.templates.map((t) => t.name)).toEqual(["AHU fan", "Damper", "Extract fan unit"]);
