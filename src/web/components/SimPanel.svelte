@@ -9,7 +9,7 @@
   import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
+  import { deviceFigureLines, deviceOver, highestPole, loadFigureLines, loadText, noDrawLoads, noDrawText, overRating, overText, supplyFigureLines, ampsText, type LoadFigure } from "../../core/supplyload";
   import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
   import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
@@ -206,7 +206,7 @@
   // --- Faults and warnings, above the tabs -------------------------------------------------------------
   const list = $derived(things(editor.project));
   const alerts = $derived.by(() => {
-    const out: { key: string; red: boolean; text: string; at?: string; ids?: string[] }[] = [];
+    const out: { key: string; red: boolean; text: string; at?: string; ids?: string[]; devices?: string[] }[] = [];
     if (unsupplied(sim.circuit)) out.push({ key: "unsupplied", red: true, text: "Nothing supplies this project: draw an Incoming supply." });
     if (s.short) out.push({ key: "short", red: true, text: "Short circuit: the supply is shorted to 0V through closed contacts." });
     if (s.unstable) out.push({ key: "chatter", red: true, text: "The circuit doesn't settle: relays chatter." });
@@ -227,11 +227,14 @@
         const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
         if (t) out.push({ key: `over:${d.id}`, red: false, text: `Warning: ${t}.`, at: d.id });
       }
-      // Loads with no draw (v0.8 E118): one amber line counting them, picking them when clicked. They count as 0.
+      // Loads with no draw (v0.8 E118): one amber line counting them. They count as 0. Those with a device whose draw
+      // isn't set open the Devices window on it (v0.8 E164); those with no device at all are counted apart and picked
+      // on the drawing, each to be given one.
       const none = loadsOn.loads.filter((l) => !l.drawn);
       if (none.length) {
-        const ids = [...new Set(none.map((l) => (l.id.startsWith("plant:") ? pointView(editor.project, l.id)?.el.id : l.id)).filter((x): x is string => !!x))];
-        out.push({ key: "nodraw", red: false, text: `${noDrawText(none.length)}.`, ids });
+        const { devices, bare } = noDrawLoads(editor.project, none);
+        const ids = [...new Set(bare.map((l) => (l.id.startsWith("plant:") ? pointView(editor.project, l.id)?.el.id : l.id)).filter((x): x is string => !!x))];
+        out.push({ key: "nodraw", red: false, text: `${noDrawText(none.length)}${bare.length ? `; ${bare.length} ${bare.length === 1 ? "has" : "have"} no device` : ""}.`, ids, devices });
       }
     }
     return out;
@@ -350,7 +353,10 @@
         {#each alertsShown as a (a.key)}
           <div class="alert" class:red={a.red}>
             <span>{a.text}</span>
-            {#if a.at}<button class="show" onclick={() => go(a.at)} onmouseenter={() => ring(a.at)} onmouseleave={() => ring(undefined)}>Show it</button>{:else if a.ids?.length}<button class="show" onclick={() => pick(a.ids!)}>Pick them</button>{/if}
+            {#if a.at}<button class="show" onclick={() => go(a.at)} onmouseenter={() => ring(a.at)} onmouseleave={() => ring(undefined)}>Show it</button>{:else}
+              {#if a.devices?.length}<button class="show" onclick={() => editor.openDevices(a.devices!)} title="The Devices window, its devices whose draw isn't set first, to type each in">Edit in Devices</button>{/if}
+              {#if a.ids?.length}<button class="show" onclick={() => pick(a.ids!)} title={a.devices?.length ? "The loads with no device, on the drawing, each to be given one" : undefined}>{a.devices?.length ? "Pick those with none" : "Pick them"}</button>{/if}
+            {/if}
           </div>
         {/each}
         {#if alerts.length > 3}

@@ -213,7 +213,7 @@
         <!-- No voltages or loads here (v0.5 A38): they're the plant's device's. -->
         {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
         {@const out = pt.form === "supply-out" || pt.form === "powered-out"}
-        <p class="hint">What it {out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. <button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)}>Devices →</button></p>
+        <p class="hint">What it {out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. Set on its device. <button class="link" onclick={() => (pdev ? editor.goToDevice(pdev.id) : editor.showDevice(`plant:${plant.id}`))}>Edit in Devices →</button></p>
       {/if}
       <PointTerminals {editor} item={plant} point={pt} />
       {#if isOutputForm(pt.form)}
@@ -391,7 +391,9 @@
       <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
       <!-- Its maker and model, printed under its description on its view, or *Generic* (v0.8 E139). -->
       <label class="tick" title="A placeholder, not a particular product yet: its view says Generic where its maker and model would go"><input type="checkbox" checked={plant.generic === true} onchange={(e) => { const on = e.currentTarget.checked; editor.apply((p) => updatePlant(p, plant.id, { generic: on })); }} /> Generic</label>
-      <div class="grid2 maker" class:greyed={plant.generic === true}>
+      <!-- Its device's details, read only here (v0.8 E161): greyed, under one line saying where they're edited. -->
+      <p class="setline">Set on its device. <button class="link" onclick={() => (dev ? editor.goToDevice(dev.id) : editor.showDevice(`plant:${plant.id}`))} title={dev ? "The Devices window, with its device picked to edit" : "Its row in the Devices view, where a device is picked for it"}>Edit in Devices →</button></p>
+      <div class="grid2 maker greyed">
         <label>Maker <input value={dev?.maker ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's maker: edited in Devices" /></label>
         <label>Model <input value={dev?.part ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's part number: edited in Devices" /></label>
       </div>
@@ -439,6 +441,11 @@
 </div>
 
 <style>
+  .setline {
+    margin: 4px 0 2px;
+    font-size: 11px;
+    color: #667;
+  }
   /* Its maker and model, from its device (v0.8 E139): greyed while it's Generic. */
   .maker {
     display: grid;

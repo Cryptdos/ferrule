@@ -74,6 +74,17 @@ export class Editor {
     this.designPick = { plant: [], device: id };
     this.open.devices = true;
   }
+  /**
+   * The Devices window opened where you are (v0.8 E164: over Simulate), on some of the project's devices: sorted to
+   * the top of the Project tab, the first picked and scrolled to, ready to type in (E160, E162).
+   */
+  openDevices(ids: string[]): void {
+    this.devicesFirst = ids;
+    this.designPick = ids.length ? { plant: [], device: ids[0]! } : { plant: [] };
+    this.open.devices = true;
+  }
+  /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
+  devicesFirst: string[] = $state([]);
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */
   designFolded: string[] = $state([]);
   /** The plant or module the Terminals window shows (A67). */

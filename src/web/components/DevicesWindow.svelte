@@ -18,6 +18,7 @@
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
+  import DeviceProps from "./DeviceProps.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -125,12 +126,17 @@
       return c * sort.dir || a.name.localeCompare(b.name, undefined, { numeric: true });
     };
     const says = (l: Line) => kindColumns(l.kind, [l.dev]).map((c) => deviceCell(l.dev, c, l.kind).text);
-    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(cmp);
+    // Opened on some devices (v0.8 E164, the draws not set): those first, on the Project tab.
+    const first = tab === "project" ? editor.devicesFirst : [];
+    const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
+    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
   /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
   const groups = $derived.by(() => {
     const order = [...SUITS.map((s) => s.key), ""];
-    const keys = [...new Set(shown.map((l) => l.kind))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    // A group with a device listed first (v0.8 E164) comes first.
+    const lead = (k: string) => Number(shown.some((l) => l.kind === k && tab === "project" && editor.devicesFirst.includes(l.id)));
+    const keys = [...new Set(shown.map((l) => l.kind))].sort((a, b) => lead(b) - lead(a) || order.indexOf(a) - order.indexOf(b));
     return keys.map((k) => {
       const ls = shown.filter((l) => l.kind === k);
       // Its kind's columns (v0.8 E125), named in its heading; any other kind, every one its devices have set.
@@ -283,7 +289,7 @@
   const count = (n: number) => (n > 1 ? ` (${n})` : "");
 </script>
 
-<Modal title="Devices" store="devices" width={1120} {onclose}>
+<Modal title="Devices" store="devices" width={1120} onclose={() => ((editor.devicesFirst = []), onclose())}>
   {#if useLib}
     <div class="tabs" role="tablist">
       <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
@@ -376,6 +382,13 @@
       {/each}
     </div>
   </div>
+  {#if picked}
+    <!-- The picked device's properties, edited here (v0.8 E160): the same piece of code as the Properties panel's,
+         flowed in columns under the table. Over Simulate, a figure changed here moves its figures at once (E158). -->
+    <div class="dprops">
+      <DeviceProps {editor} rows={deviceRows(editor.project)} />
+    </div>
+  {/if}
 </Modal>
 
 {#if steps.length}
@@ -442,6 +455,19 @@
   }
   .danger {
     color: #a33;
+  }
+  .dprops {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #dde1e5;
+    border-radius: 5px;
+    background: #fafbfc;
+    columns: 3 300px;
+    column-gap: 18px;
+    font-size: 12px;
+  }
+  .dprops :global(> *) {
+    break-inside: avoid;
   }
   .table {
     border: 1px solid #dde1e5;
