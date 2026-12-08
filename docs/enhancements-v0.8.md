@@ -2709,7 +2709,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker deleted from the row, a minute's wait, *Close up* still there; another edit, gone.
 
-- [ ] **E211. A toast says what Check found new.** *Missing. Check (`checks.ts`, `ChecksDialog.svelte`), the toast. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E212.*
+- [x] **E211. A toast says what Check found new.** *Built: PR 329.* *Missing. Check (`checks.ts`, `ChecksDialog.svelte`), the toast. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E212.*
 
   **What's wrong.** *Your remark:* changing something deliberately while testing raises an error in Check, and then you have to scroll through Check to find which one is new.
 
@@ -2720,7 +2720,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a wire deleted off a lamp, an amber toast naming it, *Show* opening Check at it; put back, nothing; a tag made a duplicate, a red toast.
 
-- [ ] **E212. Check: what's new at the top, then grouped by kind.** *Tweak. `ChecksDialog.svelte`, `checks.ts`. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E211.*
+- [x] **E212. Check: what's new at the top, then grouped by kind.** *Built: PR 329.* *Tweak. `ChecksDialog.svelte`, `checks.ts`. Raised and ruled 8 Dec 2026, after 0.8.118. Goes with E211.*
 
   **What's wrong.** *Your remark:* Check is becoming a valuable tool and needs some sorting. The work is done by kind, not by sheet: twelve parts with no device are done together, not sheet by sheet.
 

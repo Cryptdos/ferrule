@@ -1,5 +1,6 @@
 <script lang="ts">
   import { confirmWiring } from "../../core/wiring";
+  import { CHECK_GROUP_NAMES, findingKey, groupOf, type Finding } from "../../core/checks";
   import { countFindings, findingCounts } from "../checkcount";
   import type { Editor } from "../editor.svelte";
   import { saveSettings, settings } from "../settings.svelte";
@@ -27,7 +28,93 @@
   ] as const;
   /** Where each stepping finding's Show has got to (v0.7 E27). */
   let steps: Record<string, number> = $state({});
+  /**
+   * Sorted (v0.8 E212): what's new since the last edit at the top, under *New* (what E211's toast said); below it, by
+   * kind in seven groups, each headed with its counts and folding away; within a group, in sheet order.
+   */
+  const sheetOf = (f: Finding) => {
+    const n = f.pageId ? editor.project.pages.find((p) => p.id === f.pageId)?.number : undefined;
+    return n ?? Number(/^Sheet (\d+)/.exec(f.message)?.[1] ?? 0);
+  };
+  const fresh = $derived(findings.filter((f) => editor.newFindings.has(findingKey(f))));
+  const groups = $derived(
+    CHECK_GROUP_NAMES.map((name) => ({
+      name,
+      list: findings
+        .map((f, i) => ({ f, i }))
+        .filter(({ f }) => (f.group ?? groupOf(f)) === name)
+        .sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i)
+        .map(({ f }) => f),
+    })).filter((g) => g.list.length),
+  );
+  const countsText = (list: Finding[]) => {
+    const n = (l: Finding["level"]) => list.filter((f) => f.level === l).length;
+    const say = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : "");
+    return [say(n("error"), "error", "errors"), say(n("warning"), "warning", "warnings"), say(n("info"), "info", "info")].filter(Boolean).join(", ");
+  };
+  let folded: Record<string, boolean> = $state({});
 </script>
+
+{#snippet row(f: Finding)}
+      <li class={f.level}>
+    <span class="lvl">{f.level}</span>
+    <span class="msg">{f.message}</span>
+    {#if f.confirm}
+      {@const c = f.confirm}
+      <button title="You've checked the drawing: it's wired. Kept until the wiring at either end changes" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point))}>Confirm by hand</button>
+    {/if}
+    {#if f.unconfirm}
+      {@const c = f.unconfirm}
+      <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>
+    {/if}
+    {#if f.expectation}
+      <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
+      <button
+        onclick={() => {
+          editor.open.expectations = true;
+          onclose();
+        }}>Show</button
+      >
+    {:else if f.devices}
+      {@const key = f.devices}
+      <button
+        onclick={() => {
+          editor.showDevice(key);
+          onclose();
+        }}>Show</button
+      >
+    {:else if f.design && !f.ids.length}
+      {@const d = f.design}
+      <button
+        onclick={() => {
+          editor.mode = "design";
+          editor.designView = "plant";
+          editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
+          onclose();
+        }}>Show</button
+      >
+    {:else if f.ids.length && f.step}
+      <!-- Steps through what it's about, one at a time, the window staying open (v0.7 E27). -->
+      {@const at = (steps[f.message] ?? -1) + 1}
+      <button
+        onclick={() => {
+          const i = at % f.ids.length;
+          steps[f.message] = i;
+          editor.goTo(f.ids[i]!, { workbench: true });
+          editor.selection = [f.ids[i]!].filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
+        }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
+      >
+    {:else if f.ids.length}
+      <button
+        onclick={() => {
+          editor.goTo(f.ids[0]!, { workbench: true });
+          editor.selection = f.ids.filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
+          onclose();
+        }}>Show</button
+      >
+    {/if}
+  </li>
+{/snippet}
 
 <Modal title="Checks" {onclose} wide>
   <div class="tabs counts" role="group" aria-label="Show">
@@ -48,68 +135,22 @@
     >
   </div>
   {#if every.length === 0}<p class="summary">No problems found.</p>{:else if all.length === 0}<p class="summary">No errors or warnings.</p>{/if}
-  <ul>
-    {#each findings as f, i (i)}
-      <li class={f.level}>
-        <span class="lvl">{f.level}</span>
-        <span class="msg">{f.message}</span>
-        {#if f.confirm}
-          {@const c = f.confirm}
-          <button title="You've checked the drawing: it's wired. Kept until the wiring at either end changes" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point))}>Confirm by hand</button>
-        {/if}
-        {#if f.unconfirm}
-          {@const c = f.unconfirm}
-          <button title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, c.plant, c.point, false))}>Back to review</button>
-        {/if}
-        {#if f.expectation}
-          <!-- An expectation it's about (v0.6 E19): Show opens the Expectations window. -->
-          <button
-            onclick={() => {
-              editor.open.expectations = true;
-              onclose();
-            }}>Show</button
-          >
-        {:else if f.devices}
-          {@const key = f.devices}
-          <button
-            onclick={() => {
-              editor.showDevice(key);
-              onclose();
-            }}>Show</button
-          >
-        {:else if f.design && !f.ids.length}
-          {@const d = f.design}
-          <button
-            onclick={() => {
-              editor.mode = "design";
-              editor.designView = "plant";
-              editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
-              onclose();
-            }}>Show</button
-          >
-        {:else if f.ids.length && f.step}
-          <!-- Steps through what it's about, one at a time, the window staying open (v0.7 E27). -->
-          {@const at = (steps[f.message] ?? -1) + 1}
-          <button
-            onclick={() => {
-              const i = at % f.ids.length;
-              steps[f.message] = i;
-              editor.goTo(f.ids[i]!, { workbench: true });
-              editor.selection = [f.ids[i]!].filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
-            }}>{at === 0 ? "Show" : `Next (${(at % f.ids.length) + 1} of ${f.ids.length})`}</button
-          >
-        {:else if f.ids.length}
-          <button
-            onclick={() => {
-              editor.goTo(f.ids[0]!, { workbench: true });
-              editor.selection = f.ids.filter((id) => editor.page.elements.some((e) => e.id === id) || editor.page.segments.some((s) => s.id === id));
-              onclose();
-            }}>Show</button
-          >
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  {#if fresh.length}
+    <h4 class="group new">New <span class="gn">{countsText(fresh)}</span></h4>
+    <ul>
+      {#each fresh as f, i (i)}{@render row(f)}{/each}
+    </ul>
+  {/if}
+  {#each groups as g (g.name)}
+    <h4 class="group">
+      <button class="fold" aria-expanded={!folded[g.name]} onclick={() => (folded[g.name] = !folded[g.name])}>{folded[g.name] ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.list)}</span></button>
+    </h4>
+    {#if !folded[g.name]}
+      <ul>
+        {#each g.list as f, i (i)}{@render row(f)}{/each}
+      </ul>
+    {/if}
+  {/each}
   <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
   <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
 </Modal>
@@ -146,6 +187,26 @@
   }
   .summary {
     margin: 0 0 8px;
+  }
+  /* Check's groups (v0.8 E212). */
+  .group {
+    margin: 10px 0 2px;
+    font-size: 13px;
+  }
+  .group.new {
+    color: #1550b0;
+  }
+  .fold {
+    border: none;
+    background: none;
+    padding: 2px 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .gn {
+    font-weight: 400;
+    color: #667;
   }
   .counts {
     display: flex;

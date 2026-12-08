@@ -10,7 +10,7 @@ import { routesStale } from "../core/wires";
 import { markGaSeen, syncDetailFrames, syncDoorDevices, syncGaStrips } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { benchOf } from "../core/symbols";
-import { checkProject, type Finding } from "../core/checks";
+import { checkProject, findingKey, type Finding } from "../core/checks";
 import { api, ConflictError } from "./api";
 import { dropOn, findLeaf, leaves, removeLeaf, setContent, sheetLeaf, splitLeaf, tileId, type DropZone, type TileNode } from "./tiles";
 import { getAvoid } from "./avoid";
@@ -211,13 +211,38 @@ export class Editor {
    * running when another edit lands is dropped (its worker stopped). Where
    * there's no Worker (tests), it runs here.
    */
+  /**
+   * What Check found new since the last edit (v0.8 E211, E212): each by its level and words, errors and warnings only.
+   * Shown at the top of the Check window under *New*, and said on a toast.
+   */
+  newFindings: Set<string> = $state(new Set());
+  private checkAfterEdit = false;
+  private gotFindings(list: Finding[]): void {
+    const before = new Set(this.findings.map(findingKey));
+    this.findings = list;
+    if (!this.checkAfterEdit) return;
+    this.checkAfterEdit = false;
+    // Findings already there never toast again; an info line never does (E211).
+    const fresh = list.filter((f) => f.level !== "info" && !before.has(findingKey(f)));
+    this.newFindings = new Set(fresh.map(findingKey));
+    if (!fresh.length) return;
+    // One toast an edit; a toast with a button from this same edit (*Close up*) stays as it is.
+    if (this.messageAction && this.messageAt === this.edits) return;
+    const errors = fresh.filter((f) => f.level === "error").length;
+    const warnings = fresh.length - errors;
+    const said =
+      fresh.length === 1
+        ? `New ${fresh[0]!.level}: ${fresh[0]!.message}`
+        : [errors ? `${errors} new error${errors === 1 ? "" : "s"}` : "", warnings ? `${warnings} new warning${warnings === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+    this.flash(said, { label: "Show", run: () => (this.open.checks = true) }, { tone: errors ? "error" : "warning" });
+  }
   private checker: Worker | null = null;
   private checkId = 0;
   private checkBusy = false;
   runCheck(): void {
     const project = $state.snapshot(this.project) as Project;
     if (typeof Worker === "undefined") {
-      this.findings = checkProject(project);
+      this.gotFindings(checkProject(project));
       return;
     }
     if (this.checkBusy && this.checker) {
@@ -230,7 +255,7 @@ export class Editor {
         if (e.data.id !== this.checkId) return;
         this.checkBusy = false;
         // A worker that fails gives way to running Check here, as before.
-        this.findings = e.data.findings ?? checkProject($state.snapshot(this.project) as Project);
+        this.gotFindings(e.data.findings ?? checkProject($state.snapshot(this.project) as Project));
       };
     }
     this.checkBusy = true;
@@ -343,9 +368,10 @@ export class Editor {
   /** Edits made so far (v0.8 E210): a toast with a button stays until the next one. */
   edits = 0;
   private messageAt = -1;
-  /** An edit, undo or redo: a toast with a button on it goes (v0.8 E210). */
+  /** An edit, undo or redo: a toast with a button on it goes (v0.8 E210), and Check's new findings are read (E211). */
   private edited(): void {
     this.edits++;
+    this.checkAfterEdit = true;
     if (this.messageAction && this.edits > this.messageAt) {
       this.message = "";
       this.messageAction = null;

@@ -49,7 +49,7 @@ describe("v0.8 E49: a module's spare channels are one info line", () => {
     const f = checkProject(p);
     expect(f.filter((x) => /isn't wired to anything/.test(x.message))).toEqual([]);
     const spare = f.filter((x) => /^Spare:/.test(x.message));
-    expect(spare).toEqual([{ level: "info", message: "Spare: 6 controller channels", ids: [] }]);
+    expect(spare).toEqual([{ level: "info", message: "Spare: 6 controller channels", ids: [], group: "Plant and controller" }]);
   });
 
   test("plant's two findings are untouched: an unwired input a warning, an unwired output an info line marked spare", () => {
