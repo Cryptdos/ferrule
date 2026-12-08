@@ -53,8 +53,9 @@ export const FORMAT = "ferrule";
  * 45: v0.8.x8 step 6a (E142), a lamp's test feed from a rail by name (testRail); with what steps 4 and 5 added: a
  *     contact's pole set by hand (poleByHand), a rail's slid colour codes (codesAt), Generic (generic), a plant view's
  *     Text (ptext), a controller's module views' name (nameAt).
+ * 46: v0.8.x8 step 6b (E143), a rail's Draws as (drawsAs): Rail or Feed.
  */
-export const FORMAT_VERSION = 45;
+export const FORMAT_VERSION = 46;
 
 export type ParamValue = string | number | boolean;
 

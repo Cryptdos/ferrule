@@ -1888,7 +1888,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1: TESTED wired from its dot, ON 1 and ON 2 *From a rail* with *LT* and no wire; hold LAMP TEST, all three light. CP-02 sheet 2 and 11: lamps on other sheets fed from the LT rail by name. The wire list: a row for each.
 
-- [ ] **E143. A rail can be drawn as a *Feed*: just its name where a wire ends.** *Missing. DR-52, PT (rail). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and mock-ups (*Feed 1*, *Feed 2*).*
+- [x] **E143. A rail can be drawn as a *Feed*: just its name where a wire ends.** *Built: PR 296.* *Missing. DR-52, PT (rail). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and mock-ups (*Feed 1*, *Feed 2*).*
 
   **What's wanted.** To bring a supply to a part on another sheet today, a rail is drawn across the sheet or each wire takes a link arrow with its own tag and place. The reference ends the wires at the supply's conductor names under one bracket: cleaner, and it says only what matters, which rail feeds it.
 

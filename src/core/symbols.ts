@@ -2583,18 +2583,47 @@ const LAMP_STUB = 2;
 /** Distribution blocks and power rails: whole-unit taps, a name, a distribution. */
 function barParams(): ParamDef[] {
   return [
-    { key: "length", label: "Length (units)", type: "number", min: 2, max: 150, default: 20 },
+    // A rail drawn as a *Feed* (v0.8 E143): just its conductor's name where a wire ends, no line; the same part.
+    { key: "drawsAs", label: "Draws as", type: "select", default: "rail", options: [{ value: "rail", label: "Rail" }, { value: "feed", label: "Feed" }], when: (el) => el.symbol === "rail", hideOff: true },
+    { key: "length", label: "Length (units)", type: "number", min: 2, max: 150, default: 20, when: (el) => !isFeed(el), hideOff: true },
     // Picked from the project's distribution list (Props); empty: Local, this bar alone.
     { key: "dist", label: "Supply", type: "text", default: "", hidden: true },
     // On a supply's conductor, its name and colour are the conductor's (v0.6 E29); a local one has its own.
     { key: "name", label: "Name", type: "text", default: "", when: (el) => !el.params.dist, hideOff: true, placeholder: "e.g. La" },
-    { key: "bothEnds", label: "Name at both ends", type: "bool", default: false },
+    { key: "bothEnds", label: "Name at both ends", type: "bool", default: false, when: (el) => !isFeed(el), hideOff: true },
     // The same colours as a wire (T4); its wires with none take it (v0.6 E4).
     { key: "colour", label: "Core colour", type: "select", default: "", options: BUSBAR_COLOUR_OPTIONS, when: (el) => !el.params.dist, hideOff: true },
   ];
 }
 
+/** A rail drawn as a *Feed* (v0.8 E143). */
+export function isFeed(el: Element): boolean {
+  return el.symbol === "rail" && el.params.drawsAs === "feed";
+}
+
+/**
+ * A feed (v0.8 E143): its conductor's name, its number small after it, over the one point a wire is drawn to, and no
+ * line. The first of feeds of one supply side by side carries their bracket and the supply's name over them.
+ */
+function drawFeed(el: Element, t: GeometryText | undefined): Omit<Geometry, "bbox"> {
+  const name = t?.barName?.conductor ?? (t?.name || str(el, "name", ""));
+  const num = t?.barName?.number ?? "";
+  const nw = textWidth(name, TAG);
+  const uw = num ? textWidth(num, DETAIL) + 0.3 : 0;
+  const x0 = -(nw + uw) / 2;
+  const prims: Prim[] = [{ ...text(x0, -0.5, name, TAG, "start", "note"), endName: "left" } as Prim];
+  if (num) prims.push({ ...text(x0 + nw + 0.3, -0.5, num, DETAIL, "start", "note"), endName: "left" } as Prim);
+  const g = t?.feedGroup;
+  if (g) {
+    const a = -1.4;
+    const b = g.to + 1.4;
+    prims.push({ t: "line", pts: [[a, -2.4], [a, -2.8], [b, -2.8], [b, -2.4]], w: lineUnits("thin") }, text((a + b) / 2, -3.3, g.name, DETAIL, "middle", "note"));
+  }
+  return { prims, terminals: [{ name: "0", at: [0, 0], dir: "any" }], body: { x: x0 - 0.2, y: -0.5 - TAG * CAP_HEIGHT - 0.2, w: nw + uw + 0.4, h: TAG * CAP_HEIGHT + 0.7 } };
+}
+
 function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagged: boolean): Omit<Geometry, "bbox"> {
+  if (isFeed(el)) return drawFeed(el, t);
   const len = num(el, "length", 20, 2, 150);
   const name = t?.name ?? str(el, "name", "");
   const label = t?.label ?? el.label;
@@ -3247,6 +3276,8 @@ export interface GeometryText {
   maker?: string;
   /** A lamp's test terminal fed *From a rail* (v0.8 E142): the rail's name, printed above its stub. */
   testRail?: string;
+  /** The first of feeds of one supply side by side (v0.8 E143): how far the last is along, and the supply's name. */
+  feedGroup?: { to: number; name: string };
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */

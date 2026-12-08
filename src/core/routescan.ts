@@ -62,7 +62,8 @@ function crosses(p1: Vec, p2: Vec, q1: Vec, q2: Vec): boolean {
 
 /** A bar's line on the sheet: horizontal or vertical, its two ends. */
 function barLine(el: Element): [Vec, Vec] {
-  const len = typeof el.params.length === "number" ? el.params.length : 0;
+  // A feed is a point, not a line (v0.8 E143).
+  const len = typeof el.params.length === "number" && el.params.drawsAs !== "feed" ? el.params.length : 0;
   const v: Vec = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
   return [el.pos, [el.pos[0] + v[0] * len, el.pos[1] + v[1] * len]];
 }

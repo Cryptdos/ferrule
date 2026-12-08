@@ -1892,6 +1892,8 @@
     for (const el of page.elements) {
       if (!isBar(el)) continue;
       if (!editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)))) continue;
+      // A feed is a point: nothing to draw along (v0.8 E143).
+      if (el.params.drawsAs === "feed") continue;
       const len = Number(el.params.length) || 0;
       const v = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
       out.push({ x1: el.pos[0], y1: el.pos[1], x2: el.pos[0] + v[0]! * len, y2: el.pos[1] + v[1]! * len, bar: el.symbol === "busbar" });

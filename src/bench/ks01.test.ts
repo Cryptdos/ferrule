@@ -38,8 +38,8 @@ function flowing(page: Page, state: sim.SimState) {
 const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined ? undefined : s.from[0] === a.id ? v : -v);
 
 describe("KS-01 fixture", () => {
-  test("ten schematic sheets, each with its What to check note, and a door with its backplate (E115)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Door", "Backplate: C1 R1"]);
+  test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143)", () => {
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1"]);
     for (const pg of p.pages.filter((x) => !x.ga)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(12);
+    expect(back.pages.length).toBe(13);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });

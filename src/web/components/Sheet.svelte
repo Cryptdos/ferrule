@@ -206,7 +206,7 @@
     <!-- Busbars in their colour: their own, else their distribution's. Drawn over the parts (v0.8 E133), so a rail is
          its colour, edged as a wire is, not black with a coloured border; its junction dots drawn again on top. -->
     {#each page.elements.filter((e) => isBar(e)) as el (el.id)}
-      {@const len = Number(el.params.length) || 0}
+      {@const len = el.params.drawsAs === "feed" ? 0 : Number(el.params.length) || 0}
       {@const own = String(el.params.colour ?? "")}
       {@const dist = project.distributions.find((d) => d.id === el.params.dist)}
       {@const css = coreCss(own || dist?.colour)}
