@@ -1902,7 +1902,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a controller's power terminals wired to two feeds, *G* and *G0*, under one bracket reading the supply's name; live in Simulate with the supply on; its wires in the wire list as drops onto those conductors. One switched to *Rail* and back.
 
-- [ ] **E144. Module views: every terminal the same width, its number in a box on the edge; a heavy outline with the name inside; *SPARE* under unused channels.** *Tweak. DR-65, DR-91, DR-95 (module views). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and mock-ups (*A*, *B*, *C*).*
+- [x] **E144. Module views: every terminal the same width, its number in a box on the edge; a heavy outline with the name inside; *SPARE* under unused channels.** *Built: PR 293.* *Tweak. DR-65, DR-91, DR-95 (module views). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and mock-ups (*A*, *B*, *C*).*
 
   **What's wanted.** A module view's cell is as wide as its terminal's name, so a long name (*24VAC OUT*, *RS485 A*) stretches the module across the sheet. The reference's modules read better: a number in a square box where the wire lands, a short name over it, a heavy outline, the name inside.
 
