@@ -9,6 +9,7 @@
   import { cloudsOn } from "../../core/ops";
   import { sheetWireTexts } from "../../core/wireroom";
   import { coreCss } from "../../core/wirecolours";
+  import { LIVE_NO_COLOUR, liveColours } from "../livecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
   import { benchOf, isBar } from "../../core/symbols";
@@ -132,17 +133,39 @@
   {/if}
   {@render under?.()}
   <g class="wires" class:dim={dimDraft} data-dxf="WIRES">
+    {#if live}
+      <!-- Live wires' pale glow (v0.8 E202), all under every wire, so no glow covers another wire. -->
+      {#each page.segments.filter((x) => live.has(x.id)) as seg (seg.id)}
+        {@const fan = fans.get(seg.id)}
+        <polyline class="live-glow" points={(fan?.points ?? routes?.get(seg.id) ?? routeOf(page, seg)).map((p) => p.join(",")).join(" ")} />
+      {/each}
+    {/if}
     {#each page.segments as seg (seg.id)}
       {@const pts = routes?.get(seg.id) ?? routeOf(page, seg)}
       {@const fan = fans.get(seg.id)}
       {@const drawn = (fan?.points ?? pts).map((p) => p.join(",")).join(" ")}
       {@const c = condById.get(seg.conductor)}
-      <!-- Live wires are red, whatever their core colour: a black or grey core would hide it. -->
-      <polyline class:field={field.has(seg.id) && !flow?.has(seg.id)} class:data={data.has(seg.id) && !flow?.has(seg.id)} class:screen={screen.has(seg.id)} class:live={!!live?.has(seg.id)} points={drawn} />
+      {@const isLive = !!live?.has(seg.id)}
+      <!-- Simulate (v0.8 E202): a live wire thick, in its own colour as drafted, on a pale glow, so a black, grey or
+           white one still reads as live; a light one edged dark; one with no colour the stand-in violet. Dead: thin
+           and grey. Red is a fault's: nothing is red for being live. -->
+      {@const lc = isLive ? liveColours(field.has(seg.id) && !seg.colourSet ? undefined : seg.colour) : null}
+      {#if lc?.light}<polyline class="live-edge" points={drawn} />{/if}
+      <polyline
+        class:field={field.has(seg.id) && !flow?.has(seg.id)}
+        class:data={data.has(seg.id) && !flow?.has(seg.id)}
+        class:screen={screen.has(seg.id)}
+        class:live={isLive}
+        class:dead={!!live && !isLive}
+        style:stroke={lc?.css[0]}
+        points={drawn}
+      />
+      {#if lc?.css[1]}<polyline class="live live-second" style:stroke={lc.css[1]} points={drawn} />{/if}
       {#if flow?.has(seg.id)}
-        <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17). A field wire carrying
-             current is drawn solid under them, so they read as moving (v0.8 E105); dashed again when it carries none. -->
-        <polyline class="flow" class:rev={flow.get(seg.id) === -1} points={drawn} />
+        <!-- Current flowing: dashes moving from the live side round to the return (v0.6 E17), light on a dark wire and
+             dark on a light one (v0.8 E202). A field wire carrying current is drawn solid under them, so they read
+             as moving (v0.8 E105); dashed again when it carries none. -->
+        <polyline class="flow" class:rev={flow.get(seg.id) === -1} class:on-light={!!lc?.light} points={drawn} />
       {/if}
       {#if colourCheck}
         <!-- A field wire shows only a colour set on it by hand (v0.8 E90): one left from before it was a field wire isn't used. -->
@@ -275,8 +298,29 @@
     stroke-linecap: square;
   }
   .wires polyline.live {
-    stroke: #d42020;
+    stroke: #8a5cd6;
     stroke-width: var(--thick);
+  }
+  /* Simulate (v0.8 E202): dead is thin and grey; live sits on a pale glow, a light wire edged dark. */
+  .wires polyline.dead {
+    stroke: #a8a8a8;
+  }
+  .wires polyline.live-glow {
+    stroke: #ffe27a;
+    stroke-opacity: 0.75;
+    stroke-width: calc(var(--thick) * 3.2);
+    stroke-linecap: round;
+  }
+  .wires polyline.live-edge {
+    stroke: #333;
+    stroke-width: calc(var(--thick) + 0.12);
+  }
+  .wires polyline.live-second {
+    stroke-dasharray: 1 1;
+    stroke-linecap: butt;
+  }
+  .wires polyline.flow.on-light {
+    stroke: #222;
   }
   .wires polyline.flow {
     stroke: #fff;
