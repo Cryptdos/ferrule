@@ -2190,6 +2190,8 @@ const SYMBOLS: SymbolDef[] = [
     params: [
       // Each row's tick and value, as JSON (`panelData`): edited row by row in Properties.
       { key: "data", label: "Rows", type: "text", default: "", hidden: true },
+      // Its heading, typed (v0.8 E150): a second table can read BUILD NOTES.
+      { key: "heading", label: "Heading", type: "text", default: "PANEL DATA", hidden: true },
       {
         key: "size",
         label: "Size",
@@ -2201,7 +2203,7 @@ const SYMBOLS: SymbolDef[] = [
     kind: () => null,
     draw(el) {
       const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
-      const r = panelDataTable(panelData(el).filter((x) => x.on), size);
+      const r = panelDataTable(panelData(el).filter((x) => x.on), size, str(el, "heading", "PANEL DATA") || "PANEL DATA");
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },

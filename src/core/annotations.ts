@@ -415,33 +415,108 @@ export const PANEL_DATA_ROWS: { key: string; name: string; example: string; on: 
   { key: "emc", name: "EMC environment", example: "A", on: false },
   { key: "enclosure", name: "Enclosure", example: "800 × 1000 × 300, steel", on: true },
   { key: "weight", name: "Weight", example: "", on: false },
+  // What the enclosure is and how it's built and fitted (v0.8 E150): for whoever orders and builds it. None ticked.
+  { key: "encMaterial", name: "Enclosure material", example: "Mild steel", on: false },
+  { key: "encFinish", name: "Enclosure finish", example: "RAL 7035", on: false },
+  { key: "mountPlate", name: "Mounting plate", example: "Galvanised steel", on: false },
+  { key: "glandPlate", name: "Gland plate", example: "Top, aluminium", on: false },
+  { key: "mainsEntry", name: "Mains cable entry", example: "Top", on: false },
+  { key: "controlsEntry", name: "Controls cable entry", example: "Top", on: false },
+  { key: "outgoing", name: "Outgoing cables", example: "Top", on: false },
+  { key: "mounting", name: "Mounting", example: "Wall", on: false },
+  { key: "plinth", name: "Plinth", example: "100 mm", on: false },
+  { key: "doorType", name: "Door type", example: "Single, plain", on: false },
+  { key: "doorHinge", name: "Door hinge", example: "Left", on: false },
+  { key: "lock", name: "Lock", example: "Key type, padlockable", on: false },
+  { key: "weather", name: "Weather protection", example: "Rain canopy", on: false },
+  { key: "cooling", name: "Ventilation and cooling", example: "Fan and filter", on: false },
+  { key: "heater", name: "Anti-condensation heater", example: "", on: false },
+  { key: "liftingEyes", name: "Lifting eyes", example: "", on: false },
 ];
 
-/** A Panel data table's rows as set on it: each row's tick and value (`params.data`, JSON), the rows marked on ticked when it says nothing. */
-export function panelData(el: Element): { key: string; name: string; example: string; on: boolean; value: string }[] {
-  let set: Record<string, { on?: boolean; value?: string }> = {};
+/** A Panel data row as set on a table: one of `PANEL_DATA_ROWS`, or a row of the drafter's own (v0.8 E150). */
+export interface PanelDataRow {
+  /** A built-in row's key, or `own:<id>`. */
+  key: string;
+  name: string;
+  example: string;
+  on: boolean;
+  value: string;
+  /** A row of the drafter's own: its name typed, and deleted as it was added. */
+  own?: true;
+}
+
+/**
+ * A Panel data table's rows as set on it, in its order: each built-in row's tick and value (`params.data`, JSON), the
+ * rows marked on ticked when it says nothing; and its own rows (v0.8 E150, `_own`), placed among them by `_order`.
+ * A row the order doesn't name goes where it stands in the list (a built-in row after the one before it).
+ */
+export function panelData(el: Element): PanelDataRow[] {
+  let set: Record<string, unknown> = {};
   try {
     const raw = JSON.parse(String(el.params.data ?? "{}")) as unknown;
-    if (raw && typeof raw === "object") set = raw as typeof set;
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) set = raw as typeof set;
   } catch {
     /* none set */
   }
-  return PANEL_DATA_ROWS.map((r) => {
-    const s = set[r.key] ?? {};
+  const built: PanelDataRow[] = PANEL_DATA_ROWS.map((r) => {
+    const s = (set[r.key] ?? {}) as { on?: unknown; value?: unknown };
     return { ...r, on: typeof s.on === "boolean" ? s.on : r.on, value: typeof s.value === "string" ? s.value : "" };
   });
+  const own: PanelDataRow[] = (Array.isArray(set._own) ? set._own : [])
+    .filter((o): o is { id: string; name?: unknown; value?: unknown; on?: unknown } => !!o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string")
+    .map((o) => ({ key: `own:${o.id}`, name: typeof o.name === "string" ? o.name : "", example: "", on: o.on !== false, value: typeof o.value === "string" ? o.value : "", own: true as const }));
+  const all = [...built, ...own];
+  const order = Array.isArray(set._order) ? (set._order as unknown[]).filter((k): k is string => typeof k === "string" && all.some((r) => r.key === k)) : [];
+  if (!order.length) return all;
+  // In the order kept; the rest after the row before them in the list, or at the end.
+  const out = order.map((k) => all.find((r) => r.key === k)!);
+  all.forEach((r, i) => {
+    if (out.includes(r)) return;
+    const before = all.slice(0, i).reverse().find((x) => out.includes(x));
+    out.splice(before ? out.indexOf(before) + 1 : 0, 0, r);
+  });
+  return out;
+}
+
+/** A Panel data table's rows written back (v0.8 E150): each built-in row's tick and value, its own rows, the order. */
+export function panelDataJson(rows: PanelDataRow[]): string {
+  const out: Record<string, unknown> = {};
+  for (const r of rows) if (!r.own) out[r.key] = { on: r.on, value: r.value };
+  const own = rows.filter((r) => r.own).map((r) => ({ id: r.key.slice(4), name: r.name, value: r.value, ...(r.on ? {} : { on: false }) }));
+  if (own.length) out._own = own;
+  out._order = rows.map((r) => r.key);
+  return JSON.stringify(out);
+}
+
+/** A row of the drafter's own added to a table's rows, at the end, ticked (v0.8 E150). */
+export function addPanelDataRow(rows: PanelDataRow[], name = ""): PanelDataRow[] {
+  let n = 1;
+  while (rows.some((r) => r.key === `own:r${n}`)) n++;
+  return [...rows, { key: `own:r${n}`, name, example: "", on: true, value: "", own: true }];
+}
+
+/** A row moved up (-1) or down (1) among a table's rows (v0.8 E150). */
+export function movePanelDataRow(rows: PanelDataRow[], key: string, by: -1 | 1): PanelDataRow[] {
+  const i = rows.findIndex((r) => r.key === key);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= rows.length) return rows;
+  const out = [...rows];
+  [out[i], out[j]] = [out[j]!, out[i]!];
+  return out;
 }
 
 /** The Panel data table: a heading across, then a name and its value for each ticked row. */
-export function panelDataTable(rows: { name: string; value: string }[], size: number): { prims: Prim[]; w: number; h: number } {
+export function panelDataTable(rows: { name: string; value: string }[], size: number, heading = "PANEL DATA"): { prims: Prim[]; w: number; h: number } {
   const rowH = size * 1.8;
   const pad = size * 0.5;
   const nameW = Math.max(size * 12, ...rows.map((r) => textWidth(r.name, size))) + 2 * pad;
   const valueW = Math.max(size * 16, ...rows.map((r) => textWidth(r.value, size))) + 2 * pad;
-  const w = nameW + valueW;
+  // A typed heading wider than the rows widens the table (v0.8 E150).
+  const w = Math.max(nameW + valueW, textWidth(heading, size) + 2 * pad);
   const n = rows.length + 1;
   const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
-  const prims: Prim[] = [txt(w / 2, mid(0), "PANEL DATA", size, true, "middle")];
+  const prims: Prim[] = [txt(w / 2, mid(0), heading, size, true, "middle")];
   rows.forEach((r, i) => {
     prims.push(txt(pad, mid(i + 1), r.name, size));
     if (r.value) prims.push(txt(nameW + pad, mid(i + 1), r.value, size));

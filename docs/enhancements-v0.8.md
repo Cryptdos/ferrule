@@ -1976,7 +1976,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A new project: *Earth* there, nothing to set up. KS-01 sheet 3: an earth rail under the meters, dash-dot with its symbol, the RS485 screen dropped onto it. KS-01 sheet 12, the backplate: two earth bars of different lengths beside the terminal strip, untagged, their points drawn. Check: the count of earth connections against the bars' points, short until a second bar is drawn.
 
-- [ ] **E150. Build notes in the Panel data table: build rows, rows of your own, and a heading you can type.** *Missing. AN (Panel data, v0.7 E34). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing's notes table.*
+- [x] **E150. Build notes in the Panel data table: build rows, rows of your own, and a heading you can type.** *Built: PR 300.* *Missing. AN (Panel data, v0.7 E34). Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing's notes table.*
 
   **What's wanted.** The Panel data table's rows are the assembly's electrical ratings, with only *Degree of protection*, *Form of internal separation*, *Enclosure* and *Weight* of how it's built. The reference's notes table says what the builder and installer need: what the enclosure and plates are made of, its finish, and where cables come in.
 
