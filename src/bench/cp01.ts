@@ -454,7 +454,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const bus = (d: { id: string }, x: number, y: number, length: number, label = "") => add("busbar", x, y, { label, params: { dist: d.id, length } });
   // Terminal strips by part of the panel: the fire alarm X1, the AHU X2, the fan units X3, the controller X4, then its modules.
   let strip = "X1";
-  const term = (x: number, y: number, fn = "plain", label = "") => add("terminal", x, y, { label, params: { function: fn, strip } });
+  // A fused terminal's fuse is its rating (v0.8 E167), not its label.
+  const term = (x: number, y: number, fn = "plain", label = "") =>
+    add("terminal", x, y, fn === "fuse" || fn === "fuse-disconnect" ? { params: { function: fn, strip, rating: label } } : { label, params: { function: fn, strip } });
   const coil = (x: number, y: number, label: string) => add("coil", x, y, { label });
   const contact = (x: number, y: number, of: Element | null, kind: "no" | "nc" | "co" = "no") => {
     const c = add("contact", x, y, kind === "no" ? {} : { params: { contact: kind } });

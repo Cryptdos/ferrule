@@ -196,7 +196,7 @@
       if (!d) return { lines: [], tone: "idle" };
       const o = deviceOver(d);
       const hi = highestPole(d.poles.worst);
-      return { lines: deviceFigureLines(d, unit), tone: o.live || o.max ? "warn" : "idle", ...(d.ratedA && !d.fusedTerminal && !Number.isNaN(hi) ? { bar: hi / d.ratedA } : {}), ...(d.ratedA && !d.fusedTerminal ? {} : { pill: "No rating" }), ...(d.why ? { why: d.why } : {}) };
+      return { lines: deviceFigureLines(d, unit), tone: o.live || o.max ? "warn" : "idle", ...(d.ratedA && !Number.isNaN(hi) ? { bar: hi / d.ratedA } : {}), ...(d.ratedA ? {} : { pill: "No rating" }), ...(d.why ? { why: d.why } : {}) };
     }
     const l = loadsOn.loads.find((y) => y.id === r.ref);
     if (!l) return { lines: [], tone: "idle" };

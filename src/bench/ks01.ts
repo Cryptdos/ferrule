@@ -232,13 +232,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A fused terminal on a lamp's feed (E80): clicked open in Simulate, the lamp drops.
   const u24 = rail(V24!.id, 118, 12, 26);
   const u0 = rail(V0!.id, 118, 36, 26);
-  const xf = add("terminal", 132, 20, { params: { strip: "X0", function: "fuse" } });
-  const fusedLamp = add("lamp", 132, 29, { label: "FUSED" });
+  // Its fuse 2 A (E167): read against its lamp's load in Simulate. Clear of the transformer's rating text.
+  const xf = add("terminal", 136, 20, { params: { strip: "X0", function: "fuse", rating: "2A" } });
+  const fusedLamp = add("lamp", 136, 29, { label: "FUSED" });
   parts.fusedTerminal = xf;
   parts.fusedLamp = fusedLamp;
-  wires.fusedFeed = w([u24, "14"], [xf, "1"]);
+  wires.fusedFeed = w([u24, "18"], [xf, "1"]);
   wires.fusedOn = w([xf, "2"], [fusedLamp, "+V"]);
-  w([fusedLamp, "-V"], [u0, "14"]);
+  w([fusedLamp, "-V"], [u0, "18"]);
   // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds V and RUN's A1, and W is wired
   // to that A1 too. Its terminals are apart, so no current is drawn through it as if it were wire.
   const m24 = rail(V24!.id, 46, 18, 18);
@@ -315,8 +316,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Lamp test held: TESTED lights, its T wire runs.",
     "Lift Fault made: its feed and return run, not Alarm's.",
     "ON 1, 2 test fed from LT by name. Held: all lit (E142).",
-    "Duct heater: L1-L3 and N run; Power only, whole (E159).",
-    "The fused terminal clicked open: FUSED goes out.",
+    "Duct heater: L1-L3, N run; Power only, whole (E159).",
+    "Fused terminal: of 2 A (E167). Opened: FUSED out.",
     "TIED's V and W on 24V, RUN on: none on TIED's wires.",
     "PUMP runs: in on U, V and W; L1 to L3 one a phase.",
   ]);

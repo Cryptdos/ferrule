@@ -214,12 +214,15 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
     expect(deviceOver(f)).toEqual({ live: true, max: true });
     expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
   });
-  test("the incomer carries the transformer and the service socket; the fused terminal shows its load and is never read against a rating", () => {
+  test("the incomer carries the transformer and the service socket; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
     expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("Live 1.17 A · max 1.20 A of 20 A");
     const xf = by(parts.fusedTerminal!);
     expect(xf.fusedTerminal).toBe(true);
-    expect(xf.ratedA).toBeUndefined();
-    expect(deviceFigureLines(xf, "VA")).toEqual(["Live 5 VA · max 5 VA"]);
+    expect(xf.ratedA).toBe(2);
+    expect(deviceFigureLines(xf, "A")[0]).toMatch(/ of 2 A$/);
+    expect(deviceOver(xf)).toEqual({ live: false, max: false });
+    // Loaded past it: amber.
+    expect(deviceOver({ ...xf, ratedA: 0.1 })).toEqual({ live: true, max: true });
   });
   test("sheet 9's RCD carries the service socket's 230 VA; the pump's contactor its three lines, read against its coil's device", () => {
     expect(deviceFigureLines(by(parts.rcd!), "A")).toEqual(["Live 1.00 A · max 1.00 A of 6 A"]);

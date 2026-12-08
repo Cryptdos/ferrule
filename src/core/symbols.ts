@@ -104,8 +104,12 @@ export interface ParamDef {
   default: ParamValue;
   /** Only applies when this returns true (otherwise shown greyed out, or not at all with `hideOff`). */
   when?: (el: Element, project?: Project) => boolean;
-  /** Not shown at all when it doesn't apply (v0.5 A36, A37), rather than greyed out. */
-  hideOff?: boolean;
+  /**
+   * Not shown at all when it doesn't apply (v0.5 A36, A37), rather than greyed out. A test: not shown where it says so,
+   * greyed elsewhere where it doesn't apply (a fused terminal's rating, v0.8 E167: hidden on a plain one, greyed where
+   * its device gives it).
+   */
+  hideOff?: boolean | ((el: Element) => boolean);
   /** The choices that are valid for this element as it's set (v0.5 A41); `options` holds them all. */
   optionsFor?: (el: Element) => { value: string; label: string }[];
   /** What it reads as when it doesn't apply. */
@@ -1420,6 +1424,18 @@ const SYMBOLS: SymbolDef[] = [
         when: (el) => el.params.onBlock !== true,
         fixed: "Shown on the terminal block",
       },
+      // A fused or switched fuse terminal's fuse rating (v0.8 E167): its strip's device's rated current where that
+      // says one, else typed; read against its load in Simulate, printed with it.
+      {
+        key: "rating",
+        label: "Rating",
+        type: "text",
+        default: "",
+        placeholder: "e.g. 2A",
+        when: (el, project) => isFusedTerminal(el) && (!project || !ratedByDevice(project, el)),
+        hideOff: (el) => !isFusedTerminal(el),
+        fixed: "From its device",
+      },
       // Set by the sheet: the terminal sits in the panel boundary's terminal block.
       { key: "onBlock", label: "In the terminal block", type: "bool", default: false, hidden: true },
     ],
@@ -1466,6 +1482,9 @@ const SYMBOLS: SymbolDef[] = [
         }
       }
       const earth = fn === "earth";
+      // A fused terminal's rating (v0.8 E167), its device's where it has one: printed where a label would go, the label
+      // under it.
+      const rating = isFusedTerminal(el) ? (t?.rating ?? str(el, "rating", "")) : "";
       if (onBlock) {
         // A cell of the boundary's terminal block, a column wide (v0.3 §2), its number written up the cell.
         // An earth terminal prints no number: its earth sign is centred in the cell (27, 13).
@@ -1485,6 +1504,7 @@ const SYMBOLS: SymbolDef[] = [
             // It stays in its cell when the label is dragged (v0.7 E5).
             block: false,
           });
+        if (rating) prims.push(ratingText(CELL_HALF_W + 0.15, -half - 1.2, rating));
         if (el.label) prims.push(text(CELL_HALF_W + 0.15, half + 1, "{label}", DETAIL, "start", "label"));
         return {
           prims,
@@ -1508,6 +1528,7 @@ const SYMBOLS: SymbolDef[] = [
         text(0.6, 0.1, "{tag}", TAG, "start", "tag"),
         // Its strip on the other side, when asked for.
         ...(strip ? [text(-0.6, -0.15, strip, DETAIL, "end", "note")] : []),
+        ...(rating ? [ratingText(0.65, -1.6, rating)] : []),
         ...(el.label ? [text(0.65, 1.0, "{label}", DETAIL, "start", "label")] : []),
       );
       return {
@@ -4425,6 +4446,19 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
  * Does a protective or switching part print its rating from its device (v0.8 E107)? Its device has a
  * rated current: an isolator's every function but an overload relay's, and a fuse.
  */
+/** A fused or switched fuse terminal (v0.8 E167). */
+export function isFusedTerminal(el: Element): boolean {
+  return el.symbol === "terminal" && (el.params.function === "fuse" || el.params.function === "fuse-disconnect");
+}
+
+/** A typed rating's current, amps (v0.8 E167): its first number, in mA where it says so (*500mA*, *2 A T*). */
+export function typedAmps(rating: string): number | undefined {
+  const m = /(\d+(?:\.\d+)?)\s*(mA|A)?/i.exec(rating);
+  if (!m) return undefined;
+  const v = Number(m[1]) / (m[2]?.toLowerCase() === "ma" ? 1000 : 1);
+  return v > 0 ? v : undefined;
+}
+
 export function ratedByDevice(project: Project, el: Element): boolean {
   const d = ratingDevice(project, el);
   // A transformer prints its device's rating (v0.8 E135): what it takes and gives, and its VA.
@@ -4438,6 +4472,11 @@ export function ratedByDevice(project: Project, el: Element): boolean {
  */
 export function ratingDevice(project: Project, el: Element): NonNullable<Project["devices"]>[number] | undefined {
   if (el.symbol === "transformer") return el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
+  // A fused terminal (v0.8 E167): its strip's device, where that's a fused terminal's.
+  if (isFusedTerminal(el)) {
+    const d = project.devices?.find((x) => x.id === project.stripDevices?.[String(el.params.strip ?? "X1")]);
+    return d && (d.kind === "fuseTerminal" || !d.kind) ? d : undefined;
+  }
   if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;
   let id = el.device;
   if (!id && el.symbol === "isolator" && str(el, "function", "isolator") === "contactor" && el.links.length) {

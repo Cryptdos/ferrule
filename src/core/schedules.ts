@@ -13,7 +13,8 @@ import { earthBarSize, gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
-import { isBar } from "./symbols";
+import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
+import { deviceRatingText } from "./devices";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { railFedTests, supplyOf, wireSize } from "./conductors";
 import { conductorBand } from "./supplies";
@@ -452,6 +453,15 @@ export function billOfMaterials(project: Project): BomRow[] {
         const tags = it.module ? [modTag] : strip ? [`${it.strip ?? first.params.strip ?? "X1"}`] : refs.map((e) => displayTag(e, project) + (it.part === "handle" ? " handle" : ""));
         const qty = strip ? refs.length : 1;
         const dev = gaItemDevice(project, it);
+        // A strip's fused terminals (v0.8 E167): a line for each fuse rating, its terminals by tag. With none, *not set*.
+        if (strip) {
+          const fuses = new Map<string, string[]>();
+          for (const e of refs.filter(isFusedTerminal)) {
+            const r = ratedByDevice(project, e) ? (deviceRatingText(ratingDevice(project, e)) ?? "") : String(e.params.rating ?? "").trim();
+            fuses.set(r, [...(fuses.get(r) ?? []), displayTag(e, project)]);
+          }
+          for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
+        }
         // A distribution block is a line of its own, saying the ways it needs (v0.5 A23).
         const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";
         if (dev) {
