@@ -15,7 +15,7 @@ import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar } from "./symbols";
 import { blockWays, earthConductors, isFieldWire, routeOf } from "./wires";
-import { supplyOf, wireSize } from "./conductors";
+import { railFedTests, supplyOf, wireSize } from "./conductors";
 import { conductorBand } from "./supplies";
 
 export interface TerminalRow {
@@ -358,6 +358,11 @@ export function wireMarkers(project: Project): MarkerRow[] {
         rows.push({ text, what, wire: own, where: address(page, e.el!.pos), colour, size });
       }
     }
+  }
+  // A lamp's test wire from a rail by name (v0.8 E142): a panel wire on that supply, both its ends marked.
+  for (const f of railFedTests(project)) {
+    const text = f.dist.tag === undefined ? "" : String(f.dist.tag);
+    for (let i = 0; i < 2; i++) rows.push({ text, what: "wire", wire: text, where: address(f.page, f.el.pos), colour: colourText(f.dist.colour), size: f.dist.size ?? "" });
   }
   return rows;
 }

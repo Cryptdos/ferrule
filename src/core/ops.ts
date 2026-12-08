@@ -225,6 +225,24 @@ export function setPartPoints(project: Project, pageId: string, id: string, poin
  * set now (a changeover contact or selector, a plant view, the incoming
  * supply), from the *Flip* tick in Properties. Only the symbol turns over.
  */
+/**
+ * A lamp's test feed (v0.8 E142): *Wired* (null) or *From a rail* (a conductor's id), on several lamps at once. From a
+ * rail, a wire on its test terminal goes, as none can be drawn there.
+ */
+export function setLampTestFeed(project: Project, pageId: string, ids: string[], dist: string | null): void {
+  const page = getPage(project, pageId);
+  if (dist && !project.distributions.some((d) => d.id === dist)) throw new OpError("No such conductor");
+  for (const id of ids) {
+    const el = getElement(page, id);
+    if (el.symbol !== "lamp" || el.params.testPin !== true) continue;
+    if (dist) {
+      el.params.testRail = dist;
+      page.segments = page.segments.filter((s) => !((s.from[0] === id && s.from[1] === "LT") || (s.to[0] === id && s.to[1] === "LT")));
+    } else delete el.params.testRail;
+  }
+  refreshConductors(project);
+}
+
 export function setFlip(project: Project, pageId: string, ids: string[], on: boolean): void {
   const page = getPage(project, pageId);
   const els = ids.map((id) => getElement(page, id)).filter(canFlip);
@@ -468,6 +486,13 @@ export function connect(project: Project, pageId: string, fromRef: TerminalRef, 
     if (!terminalPoint(el, ref[1])) throw new OpError(`${el.symbol} has no terminal "${ref[1]}"`);
   }
   if (sameRef(from, to)) throw new OpError("Can't wire a terminal to itself");
+  // A lamp's test terminal fed from a rail takes no wire (v0.8 E142).
+  for (const ref of [from, to]) {
+    const el = getElement(page, ref[0]);
+    if (el.symbol === "lamp" && ref[1] === "LT" && typeof el.params.testRail === "string" && el.params.testRail) {
+      throw new OpError("Its test terminal is fed from a rail by name: set its Test feed to Wired to wire it");
+    }
+  }
   // A part whose sides are one conductor can be wired across; a plant view never is, its Through points included (v0.7 E26).
   const self = getElement(page, from[0]);
   if (from[0] === to[0] && (!requireSymbol(self.symbol).bridged || self.symbol === "plant-view")) {

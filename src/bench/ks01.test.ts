@@ -109,19 +109,19 @@ describe("KS-01 sheet 1: a lamp's current on the side that lights it (E77), and 
   const page = sheets.current;
   const c = sim.compile(p);
   const rest = sim.initialState(c);
-  test("at rest ON 1 and ON 2 are lit through +V: their feeds run, their LT wires don't", () => {
+  test("at rest ON 1 and ON 2 are lit through +V, their test terminals fed from LT by name; TESTED's LT wire doesn't run", () => {
     const f = flowing(page, rest);
     for (const n of [1, 2]) {
       expect(rest.lamps[parts[`on${n}`]!.id]).toBe(true);
       expect(f(wires[`on${n}Feed`]!)).toBeDefined();
-      expect(f(wires[`on${n}Lt`]!)).toBeUndefined();
+      expect(parts[`on${n}`]!.params.testRail).toBe(parts.ltRail!.params.dist);
     }
     expect(f(wires.lt!)).toBeUndefined();
   });
-  test("lamp test held: every LT wire runs, and TESTED, lit through LT alone, shows nothing on its +V side", () => {
+  test("lamp test held: all three lit, TESTED's LT wire runs, and TESTED, lit through LT alone, shows nothing on its +V side", () => {
     const held = sim.hold(c, rest, parts.lampTest!.id, true);
     const f = flowing(page, held);
-    for (const n of [1, 2]) expect(f(wires[`on${n}Lt`]!)).toBeDefined();
+    for (const l of [parts.ltLamp!, parts.on1!, parts.on2!]) expect(held.lamps[l.id]).toBe(true);
     expect(f(wires.lt!)).toBeDefined();
     const testedPlus = page.segments.filter((x) => (x.from[0] === parts.ltLamp!.id && x.from[1] === "+V") || (x.to[0] === parts.ltLamp!.id && x.to[1] === "+V"));
     expect(testedPlus.length).toBe(1);

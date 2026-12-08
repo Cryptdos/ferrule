@@ -207,6 +207,21 @@ export function wireSize(project: Project, c: Conductor): { size: string; printe
  * blocks and rails that pick it). Each join is two terminal refs and the
  * element that makes it.
  */
+/**
+ * Lamps whose test terminal takes its feed *From a rail* (v0.8 E142): read everywhere as a drop onto that rail's
+ * conductor, with no wire drawn. Each with its sheet and the conductor.
+ */
+export function railFedTests(project: Project): { page: Page; el: Element; dist: Distribution }[] {
+  const out: { page: Page; el: Element; dist: Distribution }[] = [];
+  for (const page of project.pages)
+    for (const el of page.elements) {
+      if (el.symbol !== "lamp" || el.params.testPin !== true || typeof el.params.testRail !== "string" || !el.params.testRail) continue;
+      const dist = project.distributions.find((d) => d.id === el.params.testRail);
+      if (dist) out.push({ page, el, dist });
+    }
+  return out;
+}
+
 export function netJoins(project: Project): { a: TerminalRef; b: TerminalRef; el: string }[] {
   const out: { a: TerminalRef; b: TerminalRef; el: string }[] = [];
   const firstOn = new Map<string, TerminalRef>(); // distribution id → a terminal on it
@@ -228,6 +243,8 @@ export function netJoins(project: Project): { a: TerminalRef; b: TerminalRef; el
       }
     }
   }
+  // A lamp's test terminal fed from a rail by name is on that rail's conductor (v0.8 E142).
+  for (const f of railFedTests(project)) onDist(f.dist.id, [f.el.id, "LT"], f.el.id);
   // Only blocks and rails join a distribution: an incoming supply or a plant's supply out
   // is wired to its block like anything else (v0.5 A57).
   // A field link between panel parts joins them electrically, its numbers apart (v0.8 E66).

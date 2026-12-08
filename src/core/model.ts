@@ -50,8 +50,11 @@ export const FORMAT = "ferrule";
  * 42: v0.8.x5 step 8 (E115), a door handle freed from its body (free).
  * 43: v0.8.x7 step 2 (E7), the project's serial number (project.serialNo).
  * 44: v0.8.x7 step 4 (E136), a coil's tag has a place of its own (tagAt).
+ * 45: v0.8.x8 step 6a (E142), a lamp's test feed from a rail by name (testRail); with what steps 4 and 5 added: a
+ *     contact's pole set by hand (poleByHand), a rail's slid colour codes (codesAt), Generic (generic), a plant view's
+ *     Text (ptext), a controller's module views' name (nameAt).
  */
-export const FORMAT_VERSION = 44;
+export const FORMAT_VERSION = 45;
 
 export type ParamValue = string | number | boolean;
 

@@ -83,6 +83,11 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     const spare = [...byGroup].filter(([, used]) => !used).map(([g]) => g);
     if (spare.length) t.spare = spare;
   }
+  // A lamp's test terminal fed from a rail by name (v0.8 E142): the rail's name over its stub.
+  if (el.symbol === "lamp" && el.params.testPin === true && typeof el.params.testRail === "string" && el.params.testRail) {
+    const d = project.distributions.find((x) => x.id === el.params.testRail);
+    if (d) t.testRail = d.name;
+  }
   // A plant view showing one of its sections (v0.8 E120): where the other is, said beside its break.
   if (el.symbol === "plant-view" && !el.params.pmod) {
     // Its maker and model, or *Generic* (v0.8 E139).

@@ -181,6 +181,11 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 - **Step 5b (E139): every fixture's plant prints *Generic*.** New plant is ticked, and the fixtures make theirs new, so every plant view on them gains the line, and every module's title ends in *Generic*. KS-01's supply fan and damper actuator are unticked, with a device each saying only its maker and part (*Maker A FAN-200*, *Maker A ACT-24*), so Simulate's loads stay as they were; Check's count of things with no device goes from 63 to 61. KS-01's blank DI view moves down again, clear of the actuator's new line.
 - **Step 5b (E139): the two fields greyed.** A plant's Properties show *Maker* and *Model* read from its device (it's edited in Devices), greyed while it's *Generic*. A module's Properties have the tick too; its maker and model are in its device line already.
 - **Step 5b: the format.** *Generic* is a new field on plant, absent meaning unticked; files from earlier builds aren't kept (ruled 4 Dec 2026), and the fixtures are rebuilt, so `FORMAT_VERSION` stays.
+- **Step 6a (E142): the stub and its colour.** The stub runs a unit out from the bulb's right side to a dot 0.36 across, the terminal at the dot (it was 2 units up beside +V); the lamp's colour code moves below right where a lamp has the stub, and stays where it was on a lamp without one.
+- **Step 6a (E142): the rail's name** prints at 1.8 mm over the stub, its conductor's name alone (*LT*, not its number).
+- **Step 6a (E142): KS-01** needed a rail to feed by name: sheet 1's lamp test now feeds a switched line, *LT* (tag 11, switched from 24V), a short rail under the button; TESTED is wired from its dot to it; ON 1 and ON 2 are *From a rail*. The button's feed is taken from further left on 24V so it clears the button's tag. The Wire sizes table on sheet 7 has LT's row. **CP-02**: sheets 2 and 11's lamps are *From a rail*, the rest wired.
+- **Step 6a (E142): its wire in the lists.** The wire check has a row for it (the rail's number, the lamp's T, the rail by name, its colour and size, the lamp's sheet-column); the wire markers its two ends, at the lamp's place.
+- **Step 6a: the format** moves to 45, taking in steps 4 and 5's new fields too (step 4a's note).
 
 ## 7. After this build
 

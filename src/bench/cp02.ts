@@ -59,6 +59,7 @@ import {
   setGroupSide,
   updateDistribution,
   updateElement,
+  setLampTestFeed,
   updateProjectInfo,
   updateRevision,
   wire,
@@ -1195,6 +1196,12 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   }
   void ENCL;
 
+  // Sheets 2 and 11's lamps take their test feed from the LT rail by name (v0.8 E142): no wires to it there; the
+  // rest stay wired, so both are cases.
+  for (const n of [2, 11]) {
+    const pg = p.pages.find((x) => x.number === n)!;
+    setLampTestFeed(p, pg.id, pg.elements.filter((e) => e.symbol === "lamp" && e.params.testPin === true).map((e) => e.id), LT.id);
+  }
   // --- Finish: number everything, route every wire ------------------------------------------
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);

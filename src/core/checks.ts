@@ -13,7 +13,7 @@ import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind,
 import { portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
-import { supplyOf, withElementIndex } from "./conductors";
+import { railFedTests, supplyOf, withElementIndex } from "./conductors";
 import { blockWays, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
@@ -233,6 +233,8 @@ function checkAll(project: Project): Finding[] {
         const w = new Set(wired.get(el.id) ?? []);
         // A screen's drain can leave from either end: one wired is the screen wired.
         if (el.symbol === "screen" && w.size) for (const n of names) w.add(n);
+        // A lamp's test terminal fed from a rail by name is connected (v0.8 E142).
+        if (el.symbol === "lamp" && typeof el.params.testRail === "string" && el.params.testRail) w.add("LT");
         if (w.size === 0) {
           out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || el.symbol} isn't connected`, pageId: page.id, ids: [el.id] });
         } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && el.symbol !== "connector-block" && names.some((n) => !w.has(n))) {
@@ -330,6 +332,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...designChecks(project));
   out.push(...labelOverlaps(project));
   out.push(...codeOverlaps(project));
+  out.push(...railFedChecks(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
     for (const el of page.elements)
@@ -845,6 +848,22 @@ export function codeOverlaps(project: Project): Finding[] {
     }
   }
   return out;
+}
+
+/**
+ * A lamp's test terminal fed from a rail by name (v0.8 E142) whose rail isn't drawn anywhere: it has no number,
+ * colour or feed (CK-82).
+ */
+function railFedChecks(project: Project): Finding[] {
+  const drawn = new Set(project.pages.flatMap((pg) => pg.elements.filter((e) => isBar(e) && typeof e.params.dist === "string").map((e) => e.params.dist as string)));
+  return railFedTests(project)
+    .filter((f) => !drawn.has(f.dist.id))
+    .map((f) => ({
+      level: "warning" as const,
+      message: `Sheet ${f.page.number}: ${displayTag(f.el, project) || "a lamp"}'s test feed is from ${f.dist.name}, which isn't drawn on any sheet: draw its rail somewhere, or wire the lamp`,
+      pageId: f.page.id,
+      ids: [f.el.id],
+    }));
 }
 
 /** Forms that drive their signal, and forms that receive one, from the device's own side. */
