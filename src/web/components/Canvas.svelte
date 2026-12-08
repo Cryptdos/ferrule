@@ -88,6 +88,7 @@
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
+  import { EARTH_DIST } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
@@ -2292,6 +2293,20 @@
     }
     return out;
   });
+  /** Rails not live in Simulate (v0.8 E228): drawn thin and grey, as a dead wire is. A rail on no supply is dead. */
+  const deadRails = $derived.by(() => {
+    if (!sim || !simLive) return [];
+    const live = new Set(liveRails.map((r) => `${r.x1},${r.y1},${r.x2},${r.y2}`));
+    const out: { x1: number; y1: number; x2: number; y2: number; bar: boolean }[] = [];
+    for (const el of page.elements) {
+      if (!isBar(el) || el.params.drawsAs === "feed" || el.params.dist === EARTH_DIST) continue;
+      const len = Number(el.params.length) || 0;
+      const v = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
+      const r = { x1: el.pos[0], y1: el.pos[1], x2: el.pos[0] + v[0]! * len, y2: el.pos[1] + v[1]! * len, bar: el.symbol === "busbar" };
+      if (!live.has(`${r.x1},${r.y1},${r.x2},${r.y2}`)) out.push(r);
+    }
+    return out;
+  });
   const lampColour = lampGlow;
   /** Lamps lit in Simulate, for the door GA (design-v0.3 §4). */
   /** Supplies' loads in Simulate (v0.4.x M12), by supply id; only once the project gives draws or ratings. */
@@ -2581,8 +2596,13 @@
         <!-- A selected rail's colour code at an end: slide it along the rail (v0.8 E155). -->
         <rect class="labelblock code" class:moving={n.moving} x={n.x - 0.15} y={n.y - 0.1} width={n.w + 0.3} height={n.h + 0.2} />
       {/each}
+      {#each deadRails as r, i (i)}
+        <!-- A dead rail thin and grey (v0.8 E228), as a dead wire is: a rail on no supply is dead. -->
+        <line class="sim-rail-blank" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+        <line class="sim-rail-dead" x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+      {/each}
       {#each liveRails as r, i (i)}
-        <!-- Live in its own colour, edged dark where it's light (v0.8 E202); its glow is under the wires. -->
+        <!-- Live in its own colour, edged mid-grey where it's light (v0.8 E202, E228); its glow is under the wires. -->
         {#if r.light}<line class="sim-rail-edge" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />{/if}
         <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} style:stroke={r.css[0]} />
         {#if r.css[1]}<line class="sim-rail second" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} style:stroke={r.css[1]} />{/if}
@@ -3061,22 +3081,37 @@
     stroke-dasharray: 1 1;
     stroke-linecap: butt;
   }
+  /* E228: as a wire's (Sheet.svelte, SIM_LOOK): a fainter, narrower glow; a light rail's edge thin and mid-grey. */
   .sim-rail-glow {
     stroke: #ffe27a;
-    stroke-opacity: 0.75;
-    stroke-width: 1;
+    stroke-opacity: 0.4;
+    stroke-width: 0.8;
     stroke-linecap: round;
   }
   .sim-rail-glow.bar {
-    stroke-width: 1.6;
+    stroke-width: 1.3;
   }
   .sim-rail-edge {
-    stroke: #333;
-    stroke-width: 0.42;
+    stroke: #8c8c8c;
+    stroke-width: 0.36;
     stroke-linecap: square;
   }
   .sim-rail-edge.bar {
-    stroke-width: 0.72;
+    stroke-width: 0.66;
+  }
+  /* A dead rail thin and grey, as a dead wire is (E228): the paper first, so the drafted heavy line doesn't show. */
+  .sim-rail-blank {
+    stroke: var(--paper, #fff);
+    stroke-width: 0.75;
+    stroke-linecap: square;
+  }
+  .sim-rail-blank.bar {
+    stroke-width: 1.05;
+  }
+  .sim-rail-dead {
+    stroke: #a8a8a8;
+    stroke-width: 0.135;
+    stroke-linecap: square;
   }
   .countdown rect {
     fill: #1b2230;

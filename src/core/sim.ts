@@ -628,20 +628,28 @@ function pass(c: Circuit, s: SimState) {
       phases: new Set(x.phases.map((p) => uf.find(p))),
       ret: new Set(x.ret.map((r) => uf.find(r))),
     }));
-  // Backup points (v0.8 E174), in one more pass with no timers: what's live with every one left out; then each
-  // whose wires are dead and one of whose item's power inputs is live comes on.
+  // Backup points (v0.8 E174), with no timers: what's live with every one left out; then each whose wires are dead and
+  // one of whose item's power inputs is live comes on. The pass repeats until nothing more comes on (v0.8 E214), so a
+  // backup fed from another backup's bus comes on after it; backups that only feed each other, with nothing behind
+  // them, never start. Nothing blinks: a backup on stays on until the next change, when it's all worked out afresh.
   const backups = new Set<string>();
   if (c.supplies.some((x) => x.backup)) {
-    const doms0 = domsOf(liveSupplies(c, s, uf, backups));
-    const roots0 = new Set(doms0.flatMap((d) => [...d.phases]));
-    const live0 = (a: string, b: string) => {
-      const [x, y] = [uf.find(a), uf.find(b)];
-      return x !== y && doms0.some((d) => (d.phases.has(x) && d.ret.has(y)) || (d.phases.has(y) && d.ret.has(x)) || (d.phases.has(x) && d.phases.has(y)));
-    };
-    for (const x of c.supplies) {
-      if (!x.backup || !x.when) continue;
-      if (x.phases.some((p) => roots0.has(uf.find(p)))) continue;
-      if (x.backup.inputs.some((id) => c.loads.some((l) => l.el === id && live0(l.a, l.b)))) backups.add(x.when);
+    for (let more = true, round = 0; more && round < 32; round++) {
+      more = false;
+      const doms0 = domsOf(liveSupplies(c, s, uf, backups));
+      const roots0 = new Set(doms0.flatMap((d) => [...d.phases]));
+      const live0 = (a: string, b: string) => {
+        const [x, y] = [uf.find(a), uf.find(b)];
+        return x !== y && doms0.some((d) => (d.phases.has(x) && d.ret.has(y)) || (d.phases.has(y) && d.ret.has(x)) || (d.phases.has(x) && d.phases.has(y)));
+      };
+      for (const x of c.supplies) {
+        if (!x.backup || !x.when || backups.has(x.when)) continue;
+        if (x.phases.some((p) => roots0.has(uf.find(p)))) continue;
+        if (x.backup.inputs.some((id) => c.loads.some((l) => l.el === id && live0(l.a, l.b)))) {
+          backups.add(x.when);
+          more = true;
+        }
+      }
     }
   }
   // Each live supply: its phases (kept apart) and its return.
