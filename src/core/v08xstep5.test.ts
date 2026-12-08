@@ -70,20 +70,15 @@ describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-ju
 });
 
 describe("v0.8 E44: a lamp's test terminal is on its right", () => {
-  test("LT 2 units right of +V, entering the bulb from the right; the tag and label where a plain lamp has them; +V's name clear of LT's line", () => {
+  test("LT 2 units right of +V, entering the bulb from the right; the tag and label where a plain lamp has them; no terminal names drawn (v0.8 E151)", () => {
     const withLt = geo("lamp", { testPin: true });
     const plain = geo("lamp");
     const lt = withLt.g.terminals.find((t) => t.name === "LT")!;
     expect(lt.at).toEqual([2, -2]); // in line with +V, 2 units up (v0.8 E95)
     expect(lt.dir).toBe("up");
-    const ltName = texts(withLt.g).find((x) => x.text === "LT")!;
-    expect(ltName.anchor).toBe("start");
-    expect(ltName.at[0]).toBeGreaterThan(2);
     const pos = (g: typeof plain.g) => texts(g).filter((x) => x.role === "tag" || x.role === "label").map((x) => [x.at[0], x.at[1]]);
     expect(pos(withLt.g)).toEqual(pos(plain.g));
-    // +V's name, from 0.45, ends before LT's line at 2.
-    const pv = texts(withLt.g).find((x) => x.text === "+V")!;
-    expect(pv.at[0] + textWidth("+V", pv.size)).toBeLessThan(2);
+    expect(texts(withLt.g).some((x) => ["LT", "+V", "-V", "C", "S", "T"].includes(x.text))).toBe(false);
     expect(withLt.g.body.x).toBe(plain.g.body.x);
   });
 });

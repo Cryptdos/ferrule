@@ -291,6 +291,7 @@ export function stampTemplate(project: Project, templateId: string, opts: StampO
     el.tag = "";
     delete el.params.locked;
     delete el.params.pole;
+    delete el.params.poleByHand;
     el.links = src.links.map((l) => ids.get(l)).filter((l): l is string => !!l);
     // A contact's coil outside the stamp, still in this project: linked on both sides.
     if (isSlave(src)) {

@@ -37,7 +37,7 @@ import { importTemplate, saveSheetTemplate, stampTemplate } from "./templates";
 import { duplicatePlant, stepTag } from "./design";
 import { masterOf } from "./xref";
 import { loadText, overRating, supplyLoads } from "./supplyload";
-import { contactTable, slavesOf } from "./xref";
+import { contactMarkAt, contactTable, printedTerminal, slavesOf } from "./xref";
 import { stampSaved } from "../server/storage";
 import { parseProject } from "./validate";
 import { VERSION } from "./version";
@@ -1247,13 +1247,16 @@ describe("step 15: relay pins from the part (M4; wire colour by function went in
   test("Draft numbers a relay's terminals; its device's poles are read only by Check (v0.5 A70)", () => {
     const { project: p } = fresh();
     const coil = p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "coil" && slavesOf(p, e).length === 4)!;
-    const iec = contactTable(p, coil).map((r) => r[1]);
-    // A relay's poles numbered as a changeover's (v0.8 E75): normally open n1/n4.
+    const named = () => slavesOf(p, coil).map((s) => `${contactMarkAt(p, s.el, "13")}-${contactMarkAt(p, s.el, "14")}`);
+    const iec = named();
+    // A relay's poles numbered as a changeover's (v0.8 E75): normally open n1/n4; named in the wire list, not drawn
+    // (E151); the table by pole (E154).
     expect(iec).toEqual(["11-14", "21-24", "31-34", "41-44"]);
+    expect(contactTable(p, coil).map((r) => r[0])).toEqual(["/1", "/2", "/3", "/4"]);
     p.devices!.push({ id: "rly", name: "Relay 2CO", maker: "", part: "", kind: "relay", w: 27, h: 80, d: 0, serial: "", poles: 2 });
     coil.device = "rly";
     // Its numbers don't change with a device.
-    expect(contactTable(p, coil).map((r) => r[1])).toEqual(iec);
+    expect(named()).toEqual(iec);
     const poles = () => checkProject(p).filter((f) => /uses \d+ poles and its device/.test(f.message));
     expect(poles().map((f) => f.message)).toEqual([expect.stringMatching(/uses 4 poles and its device, Relay 2CO, has 2$/)]);
     p.devices!.find((d) => d.id === "rly")!.poles = 4;
@@ -1270,9 +1273,11 @@ describe("§13 tests to add: timed contacts", () => {
     const co = addElement(p, pg, "contact", [60, 30], { params: { contact: "co" } });
     linkContact(p, nc.id, t.id);
     linkContact(p, co.id, t.id);
-    const marks = (el: Element) => localGeometry(el, elementTexts(el, p)).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
+    // What its terminals are named in the wire list (v0.8 E151: none drawn).
+    const marks = (el: Element) => localGeometry(el, "").terminals.map((x) => printedTerminal(p, el, x.name) ?? x.name);
     const arcs = (el: Element) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "arc").length;
-    expect(contactTable(p, t).map((r) => r[1])).toEqual(["15-16", "15-16/18"]);
+    expect(contactTable(p, t).map((r) => r[1])).toEqual(["NC", "CO"]);
+    expect(localGeometry(nc, elementTexts(nc, p)).prims.some((x) => x.t === "text" && x.text === "15")).toBe(false);
     expect(marks(nc)).toEqual(expect.arrayContaining(["15", "16"]));
     expect(marks(co)).toEqual(expect.arrayContaining(["15", "16", "18"]));
     expect([arcs(nc), arcs(co)]).toEqual([1, 1]);
@@ -1285,6 +1290,6 @@ describe("§13 tests to add: timed contacts", () => {
     linkContact(p, nc.id, null);
     expect(arcs(nc)).toBe(0);
     expect(marks(nc)).toEqual(expect.arrayContaining(["21", "22"]));
-    expect(contactTable(p, t).map((r) => r[1])).toEqual(["15-16/18"]);
+    expect(contactTable(p, t).map((r) => r[1])).toEqual(["CO"]);
   });
 });

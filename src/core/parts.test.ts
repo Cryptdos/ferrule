@@ -78,8 +78,8 @@ describe("isolators", () => {
     expect(paramApplies(op, add("isolator", 30, 10, { function: "contactor" }))).toBe(false);
     // A breaker set to a rotary handle before still draws no handle.
     const b = add("isolator", 40, 10, { function: "breaker", operator: "turn" });
-    const turn = localGeometry(add("isolator", 50, 10, { function: "isolator", operator: "turn" }), "").prims.length;
-    expect(localGeometry(b, "").prims.filter((x) => x.t === "line").length).toBeLessThan(turn);
+    const plain = localGeometry(add("isolator", 50, 10, { function: "breaker" }), "").prims;
+    expect(localGeometry(b, "").prims).toEqual(plain);
   });
 
   test("A47: an isolator's operator can't be none; one that says none is drawn with a rotary handle", () => {
@@ -105,7 +105,8 @@ describe("isolators", () => {
     connect(p, pg, [cct.id, "70"], [q.id, "11"]);
     connect(p, pg, [q.id, "12"], [h.id, "+V"]);
     connect(p, pg, [h.id, "-V"], [ov.id, "70"]);
-    expect(contactTable(p, k).map((r) => r[0])).toEqual(["Main", "NC"]);
+    // Main first, then the auxiliary by its pole (v0.8 E154).
+    expect(contactTable(p, k).map((r) => r.slice(0, 2).join(" ").trim())).toEqual(["Main", "/1 NC"]);
     const c = compile(p);
     let st = initialState(c);
     expect(st.lamps[h.id]).toBe(true);

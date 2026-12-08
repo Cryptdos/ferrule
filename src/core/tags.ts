@@ -1,7 +1,7 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { plantLabel, voltageBand, type Element, type Project } from "./model";
-import { coilType, isBar, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
+import { coilType, contactPole, isBar, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
 import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
@@ -41,11 +41,22 @@ export function displayTag(el: Element, project: Project): string {
   return prefix ? `${prefix}?` : "";
 }
 
+/**
+ * A part's tag as it's drawn and named in the wire list (v0.8 E151): a contact worked by a coil says its pole after
+ * the coil's tag, `K2-12/2`; everything else its tag as `displayTag` gives it.
+ */
+export function partTag(el: Element, project: Project): string {
+  const tag = displayTag(el, project);
+  if (el.symbol !== "contact") return tag;
+  const m = masterOf(project, el);
+  return m && m.el.symbol === "coil" && tag ? `${tag}/${contactPole(el, isTimed(project, el))}` : tag;
+}
+
 /** Everything an element needs to draw its texts. */
 export function elementTexts(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
-  const t: GeometryText = { tag: displayTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
+  const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
   if (isTimed(project, el)) {
     const coil = masterOf(project, el)!.el;
     t.timed = typeof coil.params.mode === "string" ? coil.params.mode : "on";

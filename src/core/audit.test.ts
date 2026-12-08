@@ -7,7 +7,7 @@ import { listSymbols, localGeometry, terminalNames, terminalPoint } from "./symb
 import { elementTexts } from "./tags";
 import { controlBusbars } from "./testing";
 import { parseProject } from "./validate";
-import { contactTable } from "./xref";
+import { contactMarkAt, contactTable } from "./xref";
 
 function ladder() {
   const p = newProject("t");
@@ -52,8 +52,11 @@ describe("contacts follow their timer (6, 32, 76)", () => {
     // The mark (two stems and an arc) on the timed contact only.
     const arcs = (el: typeof timed) => localGeometry(el, elementTexts(el, p)).prims.filter((x) => x.t === "arc").length;
     expect([arcs(timed), arcs(inst)]).toEqual([1, 0]);
-    // A timer's timed contact n5/n8, its instantaneous one as a relay's, n1/n4 (v0.8 E75).
-    expect(contactTable(p, t).map((r) => r[1])).toEqual(["15-18", "11-14"]);
+    // A timer's timed contact n5/n8, its instantaneous one as a relay's, n1/n4 (v0.8 E75): named so in the wire
+    // list, not drawn (E151); the table by pole and kind (E154).
+    expect([contactMarkAt(p, timed, "13"), contactMarkAt(p, timed, "14"), contactMarkAt(p, inst, "13"), contactMarkAt(p, inst, "14")]).toEqual(["15", "18", "11", "14"]);
+    // Not renumbered here, so both are on the first pole of their kind.
+    expect(contactTable(p, t).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/1 NO"]);
   });
 });
 
@@ -107,14 +110,14 @@ describe("selector (33, 35, 75)", () => {
     expect(terminalNames(add("selector", 100, 30, { poles: 2, changeover: true }))).toEqual(["12", "14", "11", "22", "24", "21"]);
   });
 
-  test("the legend sits under the head, clear of the terminal numbers (34)", () => {
+  test("the legend sits under the head; no terminal numbers drawn (34, v0.8 E151)", () => {
     const { add } = ladder();
     const s = add("selector", 20, 30, { positions: "3", changeover: true });
     const g = localGeometry(s, "S1");
-    // The legend is the position names, I – 0 – II; a 3-position changeover is numbered 3, 2 (common), 1.
-    const legend = g.prims.find((x) => x.t === "text" && x.text === "II");
-    const twelve = g.prims.find((x) => x.t === "text" && x.text === "3");
-    expect(legend && legend.t === "text" && twelve && twelve.t === "text" ? legend.at[1] - twelve.at[1] : 0).toBeGreaterThan(3);
+    // The legend is the position names, I – 0 – II; a 3-position changeover is numbered 3, 2 (common), 1, in the
+    // wire list only.
+    expect(g.prims.some((x) => x.t === "text" && x.text === "II")).toBe(true);
+    expect(g.prims.some((x) => x.t === "text" && ["1", "2", "3"].includes(x.text))).toBe(false);
   });
 });
 

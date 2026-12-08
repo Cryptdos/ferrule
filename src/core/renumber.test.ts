@@ -85,9 +85,11 @@ describe("cross-references", () => {
     expect(displayTag(b, p)).toBe("K1-16");
     expect(a.params.pole).toBe(1);
     expect(b.params.pole).toBe(2);
+    // Each contact's tag says its pole (v0.8 E151); the table names poles, not terminals (E154).
+    expect([elementTexts(a, p).tag, elementTexts(b, p).tag]).toEqual(["K1-16/1", "K1-16/2"]);
     expect(contactTable(p, k1)).toEqual([
-      ["NO", "11-14", "1-41"], // same sheet: still in full (21); a relay's poles are changeovers' (v0.8 E75)
-      ["NC", "21-22", "2-21"],
+      ["/1", "NO", "1-41"], // same sheet: still in full (21)
+      ["/2", "NC", "2-21"],
     ]);
     // Position tags already say where the coil is, so no extra cross-reference.
     expect(elementTexts(a, p).xref).toBe("");

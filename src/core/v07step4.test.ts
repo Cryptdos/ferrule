@@ -135,7 +135,7 @@ describe("v0.7 step 4: E25, a contact worked by a quantity", () => {
     expect(noCoil.map((f) => f.ids)).toEqual([[plain.id]]);
   });
 
-  test("linking it to a coil clears it: the contact takes the coil's tag and plain shape", () => {
+  test("linking it to a coil clears it: the contact takes the coil's tag, with its pole (v0.8 E151), and plain shape", () => {
     const { p, pg } = sheet();
     const k = addElement(p, pg, "coil", [20, 60]);
     const c = addElement(p, pg, "contact", [40, 40], { params: { operatedBy: "flow" } });
@@ -145,7 +145,7 @@ describe("v0.7 step 4: E25, a contact worked by a quantity", () => {
     expect(requireSymbol("contact").params.find((x) => x.key === "operatedBy")!.when!(c, p)).toBe(false);
     expect(localGeometry(c, "").prims.length).toBeLessThan(before);
     renumber(p);
-    expect(elementTexts(c, p).tag).toBe(k.tag);
+    expect(elementTexts(c, p).tag).toBe(`${k.tag}/1`);
   });
 
   test("in Simulate it's clicked as any unlinked contact, named by what works it", () => {
