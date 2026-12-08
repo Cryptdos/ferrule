@@ -51,7 +51,7 @@
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
-  import { WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
+  import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
@@ -410,6 +410,8 @@
         Supply
         <select value={String(one.params.dist ?? "")} onchange={(e) => setParam("dist", e.currentTarget.value)}>
           <option value="">None (local: joins nothing, gives no number)</option>
+          <!-- The panel's one Earth (v0.8 E149), built in. -->
+          <option value={EARTH_DIST}>Earth (E)</option>
           {#each editor.project.supplies as s (s.id)}
             <optgroup label={s.name}>
               {#each supplyTree(editor.project, s.id) as { d } (d.id)}
@@ -419,7 +421,7 @@
           {/each}
         </select>
       </label>
-      {#if !editor.project.supplies.length}
+      {#if !editor.project.supplies.length && one.params.dist !== EARTH_DIST}
         <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
       {/if}
       {#if one.params.drawsAs === "feed" && one.params.dist}
@@ -434,6 +436,8 @@
       {#if one.symbol === "busbar"}
         {@const n = blockWays(editor.project, one)}
         <p class="hint">{n} wire{n === 1 ? "" : "s"}: needs at least {n} way{n === 1 ? "" : "s"}</p>
+      {:else if one.params.dist === EARTH_DIST}
+        <p class="hint">An earth rail: drawn thin and dash-dot, the earth sign by its name. Every earth symbol, earth terminal and earth block is on the Earth.</p>
       {:else}
         {@const d = editor.project.distributions.find((x) => x.id === one.params.dist)}
         {@const sup = d ? editor.project.supplies.find((x) => x.id === d.supply) : undefined}

@@ -34,7 +34,7 @@
         class="tool"
         class:active={editor.tool === t.tool}
         disabled={!ok}
-        title={ok ? t.how : page.ga?.view === "detail" ? "A detail sheet holds frames: Place detail…" : t.kind === "label" ? "Label plates go on a door front" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
+        title={ok ? t.how : page.ga?.view === "detail" ? "A detail sheet holds frames: Place detail…" : t.kind === "label" ? "Label plates go on a door front" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
         onclick={() => pickItem(editor, "layout", t.tool, { toggle: true })}
       >
         <Icon name={t.icon} size={16} /> <span>{t.name}</span>

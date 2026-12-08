@@ -15,6 +15,7 @@
     frameCaption,
     frameView,
     isDoorView,
+    earthBarHoles,
     mmToUnits,
     parseCutout,
     scaleText,
@@ -246,6 +247,18 @@
       {:else}
         <line class="slots" x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} />
       {/if}
+    {:else if it.kind === "earthbar"}
+      <!-- An earth bar (v0.8 E149), to size: its points along it at an even pitch, a fixing at each end. No tag. -->
+      {@const holes = earthBarHoles(it)}
+      {@const r = Math.max(0.12, u(holes.d) / 2)}
+      <rect class="ebar" {x} {y} width={w} height={h} />
+      {#each holes.points as q, i (i)}<circle class="ebarhole" cx={x + u(q[0])} cy={y + u(q[1])} {r} />{/each}
+      {#each holes.fixings as q, i (i)}
+        {@const fr = Math.max(0.15, Math.min(u(Math.min(it.w, it.h)) * 0.32, r * 1.2))}
+        <circle class="ebarfix" cx={x + u(q[0])} cy={y + u(q[1])} r={fr} />
+        <line class="ebarfix" x1={x + u(q[0]) - fr} y1={y + u(q[1])} x2={x + u(q[0]) + fr} y2={y + u(q[1])} />
+        <line class="ebarfix" x1={x + u(q[0])} y1={y + u(q[1]) - fr} x2={x + u(q[0])} y2={y + u(q[1]) + fr} />
+      {/each}
     {:else if it.kind === "trunking"}
       <rect class="trunking" {x} {y} width={w} height={h} />
       <rect class="trunking-in" x={x + Math.min(w, h) * 0.15} y={y + Math.min(w, h) * 0.15} width={Math.max(0, w - Math.min(w, h) * 0.3)} height={Math.max(0, h - Math.min(w, h) * 0.3)} />
@@ -448,6 +461,17 @@
     stroke: #000;
     stroke-width: 0.08;
     stroke-dasharray: 0.5 0.35;
+  }
+  .ebar {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.15;
+  }
+  .ebarhole,
+  .ebarfix {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.08;
   }
   .trunking {
     fill: #f7f7f7;

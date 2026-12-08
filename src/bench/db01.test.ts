@@ -136,7 +136,6 @@ describe("DB-01 fixture", () => {
     const notes = found.map((m) => m.message.replace(/Sheet \d+: /, "")).filter((m, i, a) => a.indexOf(m) === i);
     expect(notes).toEqual([
       "3 items have a fixed tag or a locked number",
-      "a power rail is on no supply, so its wires are numbered by position, not by a supply",
       "Sheet 4, rail 1: 207 of 680 mm used (30%), 4 devices",
       "Sheet 4, rail 2: 324 of 680 mm used (48%), 8 devices",
       "Sheet 4, rail 3: 52 of 680 mm used (8%), 1 device",

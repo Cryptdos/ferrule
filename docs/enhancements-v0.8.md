@@ -1960,7 +1960,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheets 3 and 5, CP-02's link pairs: each lighter, its place still read at a glance; double-click still goes there.
 
-- [ ] **E149. One earth: a built-in Earth conductor, an earth rail that looks like one, and earth bars on the layout.** *The bar reworded 7 Dec 2026: no tag, its holes counted by Check.* *Missing. PT (earth, rail), LA (layout parts), CK. Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and a photo of a panel's earth bars.*
+- [x] **E149. One earth: a built-in Earth conductor, an earth rail that looks like one, and earth bars on the layout.** *Built: PR 297.* *The bar reworded 7 Dec 2026: no tag, its holes counted by Check.* *Missing. PT (earth, rail), LA (layout parts), CK. Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing and a photo of a panel's earth bars.*
 
   **What's wanted.** Every panel has one earth, but Ferrule has none of its own: an earth rail is a rail on whatever conductor is named for it, drawn solid like a supply's, and an earth terminal's role is only drawn. The reference draws an earth bar as a thin dash-dot rail, *E BAR* with an earth symbol at its end, the cable screens dropping onto it. On the panel, earth bars are lengths of copper with studs for ring crimps, one beside each terminal strip, as many as the panel needs.
 

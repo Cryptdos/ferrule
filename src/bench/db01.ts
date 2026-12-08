@@ -25,8 +25,9 @@ import { addNetwork, putOnNetwork } from "../core/network";
 import { setAddress, setNetworkSetting } from "../core/addresses";
 import { GA_ORIGIN, fitScale, gaCandidates } from "../core/ga";
 import { UNIT_MM } from "../core/geometry";
-import { type Element, type IoPoint, type Page, type ParamValue, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
+import { type Element, type IoPoint, type Page, type ParamValue, type PinRole, type PlantItem, type PlantMark, type Project, EARTH_DIST, newProject } from "../core/model";
 import {
+  addEarthBar,
   addElement,
   addGaItem,
   addGaPage,
@@ -180,7 +181,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   /** The five bars across the top of a distribution sheet, named at both ends. */
   const bars = () => {
     const [l1, l2, l3, n] = [L1, L2, L3, N].map((d, i) => add("rail", RX, RY[i]!, { params: { dist: d.id, length: RLEN, bothEnds: true } }));
-    const e = add("rail", RX, RY[4]!, { params: { name: "E", colour: "GnYe", length: RLEN, bothEnds: true } });
+    // The earth bar, on the panel's Earth (v0.8 E149): dash-dot, the earth sign by its name.
+    const e = add("rail", RX, RY[4]!, { params: { dist: EARTH_DIST, length: RLEN, bothEnds: true } });
     return { l1: l1!, l2: l2!, l3: l3!, n: n!, e };
   };
   type Bars = ReturnType<typeof bars>;
@@ -409,6 +411,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
         x += c.w + 8;
       }
     });
+    // The earth bar under the terminals (v0.8 E149), as one commonly found in a panel.
+    addEarthBar(p, back.id, [285, 945]);
   }
   void firstSpare;
 

@@ -9,7 +9,7 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
-import { plantLabel } from "./model";
+import { EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
 import type { ProjectDevice } from "./devices";
@@ -263,6 +263,28 @@ export function gaFrame(project: Project, page: Page): GaFrame {
   return leaf && sheetLeaves(project, page).length > 1 ? { scale: ga.scale, x0: leaf.x, w: leaf.w, h: size.h } : { scale: ga.scale, x0: 0, w: size.w, h: size.h };
 }
 
+/** An earth bar's measures (v0.8 E149): its length along it, its width across, its thickness, its points and their size. */
+export function earthBarSize(it: GaItem): { length: number; width: number; thick: number; points: number; hole: string } {
+  return { length: Math.max(it.w, it.h), width: Math.min(it.w, it.h), thick: it.thick ?? EARTH_BAR.thick, points: it.points ?? EARTH_BAR.points, hole: it.hole ?? EARTH_BAR.hole };
+}
+
+/**
+ * Where an earth bar's holes are (v0.8 E149), in mm from its top-left corner: a fixing at each end, in from it by its
+ * width (no more than a sixth of its length), and its connection points along it at an even pitch between them, a
+ * width clear of each fixing; one point sits in the middle. `d` is a point's hole, its thread's size (M5: 5 mm).
+ */
+export function earthBarHoles(it: GaItem): { fixings: [number, number][]; points: [number, number][]; d: number } {
+  const z = earthBarSize(it);
+  const along = it.w >= it.h;
+  const inset = Math.min(z.width, z.length / 6);
+  const at = (s: number): [number, number] => (along ? [s, it.h / 2] : [it.w / 2, s]);
+  const a = Math.min(2 * inset, z.length / 2);
+  const b = z.length - a;
+  const pts = z.points === 1 ? [z.length / 2] : Array.from({ length: z.points }, (_, i) => a + ((b - a) * i) / (z.points - 1));
+  const d = Number(/^M\s*(\d+(?:\.\d+)?)$/i.exec(z.hole)?.[1] ?? 5);
+  return { fixings: [at(inset), at(z.length - inset)], points: pts.map(at), d };
+}
+
 /** Which kinds of GA item go on a view. */
 export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   // A detail sheet holds frames, and nothing else; a detail rectangle goes on any other GA sheet (design-v0.3 §6).
@@ -272,6 +294,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "dim") return true;
   if (kind === "label") return view === "door-front";
   if (kind === "rail" || kind === "trunking") return view !== "door-front";
+  // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
+  if (kind === "earthbar") return view === "backplate";
   return true;
 }
 
@@ -463,6 +487,8 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
   // A motor drawn as a part (v0.8 E106): a load with a device, never on a GA.
   { key: "motor", label: "Motor" },
+  // An earth bar on the layout (v0.8 E149): a part of its own, with no tag.
+  { key: "earthBar", label: "Earth bar" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -480,6 +506,7 @@ export function elementDevice(project: Project, el: Element): ProjectDevice | un
 
 /** The device of what a GA item places: its part, its strip, or its plant item. A door handle has none. */
 export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | undefined {
+  if (it.kind === "earthbar") return deviceById(project, it.device);
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
   const strip = itemStrip(project, it);

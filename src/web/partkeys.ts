@@ -46,15 +46,17 @@ export function paletteItems(bench: "draft" | "annotate"): PaletteItem[] {
   return [...groups.values()].flat();
 }
 
-export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device";
+export type GaToolKey = "ga-rail" | "ga-trunking" | "ga-dim" | "ga-label" | "ga-detail" | "ga-device" | "ga-earthbar";
 /** Layout's tools, in the order they're listed. */
-export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail"; how: string }[] = [
+export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; icon: "rail" | "trunking" | "dimension" | "plate" | "detail" | "earthbar"; how: string }[] = [
   { tool: "ga-rail", kind: "rail", name: "DIN rail", icon: "rail", how: "Drag along where it goes (35 mm)." },
   { tool: "ga-trunking", kind: "trunking", name: "Trunking", icon: "trunking", how: "Drag out its size." },
   { tool: "ga-dim", kind: "dim", name: "Dimension", icon: "dimension", how: "Click each point (it snaps to edges and middles), then double-click where the line goes." },
   { tool: "ga-label", kind: "label", name: "Label plate", icon: "plate", how: "Click where it goes on the door; set its text and size in its properties." },
   { tool: "ga-device", kind: "device", name: "Device (no schematic part)", icon: "plate", how: "Click where it goes: an operator screen and the like, on no schematic. Set its name, tag, size and cut-out in its properties." },
   { tool: "ga-detail", kind: "detail", name: "Detail", icon: "detail", how: "Drag a box round an area to show it larger on a detail sheet; give it a title in its properties." },
+  // An earth bar (v0.8 E149): a part of its own, with no tag. Last, so the number keys pick what they did.
+  { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; set its size and points in its properties." },
 ];
 
 export type KeyBench = "draft" | "annotate" | "layout";

@@ -30,7 +30,7 @@ Drawn entirely through the core operations, as the editor and the MCP tools draw
 | 13 | Way 3, a B4A breaker to the kitchenette extract fan; way 4 split to its lines, L1 a B6A breaker through the panel thermostat to the heater, L2 and L3 spare |
 | 14 | Ways 5 and 6: spare |
 
-Each distribution sheet has a rail for L1, L2, L3 and N on the supply, and a local earth bar, named at both ends: they carry the bars across the sheets, as the original's *1/L1 BAR* ends do.
+Each distribution sheet has a rail for L1, L2, L3 and N on the supply, and an earth rail on the panel's Earth (v0.8 E149: thin, dash-dot, the earth sign by its name E), named at both ends: they carry the bars across the sheets, as the original's *1/L1 BAR* ends do.
 
 ## Where it differs from the original
 
@@ -59,6 +59,6 @@ Each is Ferrule's way of drawing the same thing.
 - the meter: each line and the neutral keep their number and colour through it; its port on the metering bus at unit 1;
 - the thermostat tagged B; the cover's wire sizes table; the revision's status; the door's label plate, handle, rain hood and panel data; the incomer's 120mm² wires;
 - the thermostat on the backplate and the bill of materials; the three-phase loads fed at 230 V;
-- Check: no errors, no warnings; its notes are the fixed tags (the plant's), the earth bar on no supply, and the backplate's rails;
+- Check: no errors, no warnings; its notes are the fixed tags (the plant's) and the backplate's rails; the backplate's earth bar (450 mm, 20 points) has the points its earth connections need (v0.8 E149);
 - saving and opening again;
 - Simulate: a supply through the meter powers the toilet AHU at rest, and the extract fan; the heater runs only with its thermostat made; the main isolator off powers nothing.

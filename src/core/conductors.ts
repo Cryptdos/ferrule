@@ -13,8 +13,8 @@
  * number of each conductor that still exists (matched by the terminals it
  * shares with its old self), so numbers don't jump about while drawing.
  */
-import { type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
-import { fieldEnd } from "./wires";
+import { EARTH_DIST, type Conductor, type Distribution, type Element, type Page, type Project, type Segment, type TerminalRef, newId, sizeText } from "./model";
+import { fieldEnd, isOnEarth } from "./wires";
 import { elementById } from "./elementindex";
 export { withElementIndex } from "./elementindex";
 import { isBar, requireSymbol } from "./symbols";
@@ -245,6 +245,15 @@ export function netJoins(project: Project): { a: TerminalRef; b: TerminalRef; el
   }
   // A lamp's test terminal fed from a rail by name is on that rail's conductor (v0.8 E142).
   for (const f of railFedTests(project)) onDist(f.dist.id, [f.el.id, "LT"], f.el.id);
+  // An earth symbol, an earth terminal and an earth block are on the panel's Earth (v0.8 E149), wired to a rail or not.
+  for (const page of project.pages) {
+    const wiredTo = new Map<string, string>();
+    for (const s of page.segments) for (const [id, t] of [s.from, s.to]) if (!wiredTo.has(id)) wiredTo.set(id, t);
+    for (const el of page.elements) {
+      const t = wiredTo.get(el.id);
+      if (t !== undefined && isOnEarth(el)) onDist(EARTH_DIST, [el.id, t], el.id);
+    }
+  }
   // Only blocks and rails join a distribution: an incoming supply or a plant's supply out
   // is wired to its block like anything else (v0.5 A57).
   // A field link between panel parts joins them electrically, its numbers apart (v0.8 E66).

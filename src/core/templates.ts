@@ -72,7 +72,8 @@ function capture(
     ...els.filter((e) => e.symbol === "supply" && typeof e.params.supply === "string").map((e) => e.params.supply as string),
   ]);
   const supplies = project.supplies.filter((x) => supplyIds.has(x.id));
-  const distributions = project.distributions.filter((d) => supplyIds.has(d.supply));
+  // The Earth (v0.8 E149) isn't carried: every project has its own, and a rail on it stays on it.
+  const distributions = project.distributions.filter((d) => d.supply && supplyIds.has(d.supply));
   return {
     id: newId("tpl"),
     name: name.trim() || page.title || "Template",

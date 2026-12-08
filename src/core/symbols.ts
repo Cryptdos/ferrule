@@ -36,7 +36,7 @@ import type { SymbolKind } from "./designations";
 export type Anchor = "start" | "middle" | "end";
 
 export type Prim =
-  | { t: "line"; pts: Vec[]; w?: number; dash?: boolean }
+  | { t: "line"; pts: Vec[]; w?: number; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
   | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean; /** Paper-white and no outline: what's under it doesn't show (a plant's mark on its edge, v0.7 E6). */ bg?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
   | { t: "arc"; from: Vec; to: Vec; r: number; sweep: 0 | 1 }
@@ -179,6 +179,8 @@ const W = lineUnits("thin");
 const BAR_W = lineUnits("frame");
 const RAIL_ELV_W = 0.35 / UNIT_MM;
 const RAIL_LV_W = 0.5 / UNIT_MM;
+/** An earth rail (v0.8 E149): thinner than any supply's, and dash-dot. */
+const RAIL_EARTH_W = 0.25 / UNIT_MM;
 /** Part tags, labels and names. */
 const TAG = textUnits("tag");
 /** Terminal numbers, ratings, functions, colours, cross-references. */
@@ -2610,8 +2612,11 @@ function drawFeed(el: Element, t: GeometryText | undefined): Omit<Geometry, "bbo
   const num = t?.barName?.number ?? "";
   const nw = textWidth(name, TAG);
   const uw = num ? textWidth(num, DETAIL) + 0.3 : 0;
-  const x0 = -(nw + uw) / 2;
+  // On the Earth (v0.8 E149): the earth sign before its name, the two centred over the point.
+  const sw = t?.earth ? EARTH_SIGN_W : 0;
+  const x0 = -(nw + uw - sw) / 2;
   const prims: Prim[] = [{ ...text(x0, -0.5, name, TAG, "start", "note"), endName: "left" } as Prim];
+  if (t?.earth) prims.push(...railEarthSign(x0 - EARTH_SIGN_W / 2, -1.45));
   if (num) prims.push({ ...text(x0 + nw + 0.3, -0.5, num, DETAIL, "start", "note"), endName: "left" } as Prim);
   const g = t?.feedGroup;
   if (g) {
@@ -2619,11 +2624,21 @@ function drawFeed(el: Element, t: GeometryText | undefined): Omit<Geometry, "bbo
     const b = g.to + 1.4;
     prims.push({ t: "line", pts: [[a, -2.4], [a, -2.8], [b, -2.8], [b, -2.4]], w: lineUnits("thin") }, text((a + b) / 2, -3.3, g.name, DETAIL, "middle", "note"));
   }
-  return { prims, terminals: [{ name: "0", at: [0, 0], dir: "any" }], body: { x: x0 - 0.2, y: -0.5 - TAG * CAP_HEIGHT - 0.2, w: nw + uw + 0.4, h: TAG * CAP_HEIGHT + 0.7 } };
+  return { prims, terminals: [{ name: "0", at: [0, 0], dir: "any" }], body: { x: x0 - sw - 0.2, y: -0.5 - TAG * CAP_HEIGHT - 0.2, w: sw + nw + uw + 0.4, h: TAG * CAP_HEIGHT + 0.7 } };
+}
+
+/** The room an earth sign takes beside a name (v0.8 E149), the gap to the name included. */
+const EARTH_SIGN_W = 2;
+
+/** The small earth sign (v0.8 E145) beside an earth rail's name (v0.8 E149): its stem's top at (cx, top). */
+function railEarthSign(cx: number, top: number): Prim[] {
+  const y = top + 0.55;
+  return [line([cx, top], [cx, y]), line([cx - 0.7, y], [cx + 0.7, y]), line([cx - 0.45, y + 0.3], [cx + 0.45, y + 0.3]), line([cx - 0.2, y + 0.6], [cx + 0.2, y + 0.6])];
 }
 
 function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagged: boolean): Omit<Geometry, "bbox"> {
   if (isFeed(el)) return drawFeed(el, t);
+  const earth = t?.earth === true && el.symbol === "rail";
   const len = num(el, "length", 20, 2, 150);
   const name = t?.name ?? str(el, "name", "");
   const label = t?.label ?? el.label;
@@ -2646,6 +2661,8 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
     const out: Prim[] = [];
     let x = end === "left" ? -0.8 + lx - nameW : len + 0.8 + rx;
     const y = 0.45 + (end === "left" ? ly : ry);
+    // An earth rail's sign (v0.8 E149): before its name at the left end, after it at the right.
+    if (earth) out.push(...railEarthSign(end === "left" ? x - EARTH_SIGN_W / 2 : x + nameW + EARTH_SIGN_W / 2, y - 0.95));
     for (const q of runs(end)) {
       out.push({ ...text(x, y, q.s, q.size, "start", "note"), endName: end } as Prim);
       x += textWidth(q.s, q.size) + GAP;
@@ -2663,7 +2680,7 @@ function drawBar(el: Element, t: GeometryText | undefined, weight: number, tagge
   };
   return {
     prims: [
-      heavy(weight, [0, 0], [len, 0]),
+      earth ? { t: "line", pts: [[0, 0], [len, 0]], w: RAIL_EARTH_W, dash: "dashdot" } : heavy(weight, [0, 0], [len, 0]),
       // The name at the left end and the tag just before it, on the bar's line, clear
       // of the wires tapping it and of bars stacked above and below.
       ...endTexts("left"),
@@ -3292,6 +3309,8 @@ export interface GeometryText {
   names?: Partial<Record<ConductorRole, string>>;
   /** A power rail's supply's voltage band, which sets how heavy it's drawn (v0.5 A23). */
   band?: "elv" | "lv";
+  /** A block or rail on the panel's Earth (v0.8 E149): an earth rail draws thin and dash-dot, the earth sign by its name. */
+  earth?: boolean;
   /** A contact timed by its timer coil: the coil's function (on, off, on-off…), so the delay mark is drawn. */
   timed?: string;
   /** A contact's coil's type (v0.8 E75): its marks are numbered as that kind of device's are. */

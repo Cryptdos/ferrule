@@ -15,7 +15,7 @@ import { tidyPower } from "./modules";
 import { freeHandlesOutOfLine } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -109,7 +109,7 @@ export function parseProject(input: unknown): Project {
     ...(isObj(input.numberingLock) ? { numberingLock: { at: strOr(input.numberingLock.at) } } : {}),
     ...(typeof input.plateTags === "number" && Number.isInteger(input.plateTags) && input.plateTags > 0 ? { plateTags: input.plateTags } : {}),
     plant: parsePlant(input.plant),
-    ...parseSupplies(input.supplies, input.distributions),
+    ...parseSupplies(input.supplies, input.distributions, true),
     pages: [],
     conductors: [],
     revisions: arr(input.revisions)
@@ -281,7 +281,7 @@ function parseAssets(v: unknown): Project["assets"] {
  * and has one of its system's roles, each role once; one that doesn't is
  * dropped, and a supply missing a role gets it, as a new supply would.
  */
-export function parseSupplies(sv: unknown, dv: unknown): { supplies: Project["supplies"]; distributions: Project["distributions"] } {
+export function parseSupplies(sv: unknown, dv: unknown, project = false): { supplies: Project["supplies"]; distributions: Project["distributions"] } {
   const systems = new Set(SUPPLY_SYSTEMS.map((x) => x.value as string));
   const supplies = arr(sv)
     .filter(isObj)
@@ -325,10 +325,13 @@ export function parseSupplies(sv: unknown, dv: unknown): { supplies: Project["su
       more = true;
     }
   }
+  // The panel's one Earth (v0.8 E149) first, as built in: every project holds it, and nothing of it is the file's to
+  // set. A template's supplies hold no Earth: the project it goes into has its own.
+  if (project) distributions.push(earthDistribution());
   // In the file's order.
   for (const d of given) {
     const x = ok.get(d.id as string);
-    if (x && !distributions.includes(x)) distributions.push(x);
+    if (x && x.id !== EARTH_DIST && !distributions.includes(x)) distributions.push(x);
   }
   return { supplies, distributions };
 }
@@ -711,7 +714,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
   }
   const gaItems = arr(pg.gaItems)
     .filter(isObj)
-    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame"].includes(String(it.kind)))
+    .filter((it) => typeof it.id === "string" && ["rail", "trunking", "device", "label", "dim", "detail", "frame", "earthbar"].includes(String(it.kind)))
     .map((it): GaItem => ({
       id: it.id as string,
       kind: it.kind as GaItem["kind"],
@@ -736,6 +739,11 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),
       ...(it.kind === "dim" && typeof it.frame === "string" && it.frame ? { frame: it.frame } : {}),
       ...(it.kind === "dim" ? { dim: parseDim(it.dim) } : {}),
+      // An earth bar (v0.8 E149): its thickness, points and their size; and its device.
+      ...(it.kind === "earthbar" && typeof it.thick === "number" && it.thick > 0 ? { thick: it.thick } : {}),
+      ...(it.kind === "earthbar" && typeof it.points === "number" && Number.isInteger(it.points) && it.points >= 1 ? { points: it.points } : {}),
+      ...(it.kind === "earthbar" && typeof it.hole === "string" && it.hole.trim() ? { hole: it.hole.trim() } : {}),
+      ...(it.kind === "earthbar" && typeof it.device === "string" && it.device ? { device: it.device } : {}),
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);
   const boundaryY = typeof pg.boundaryY === "number" && Number.isFinite(pg.boundaryY) ? pg.boundaryY : null;
