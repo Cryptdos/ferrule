@@ -2681,7 +2681,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Simulate: over a push button.
   - An empty sheet with nothing in hand shows no box.
 
-- [ ] **E208. A rail with an earth bar beside it: the pair sits midway between the trunking.** *Tweak. E201's midway (`railMidway`, `ga.ts`). Raised and ruled 8 Dec 2026, after 0.8.118, from a built panel.*
+- [x] **E208. A rail with an earth bar beside it: the pair sits midway between the trunking.** *Built: PR 335.* *Tweak. E201's midway (`railMidway`, `ga.ts`). Raised and ruled 8 Dec 2026, after 0.8.118, from a built panel.*
 
   **What's wanted.** *Your remark:* on a built panel the field side had more room than the panel side, the terminals pushed towards one run of trunking. With an earth bar running beside the terminals, it's the pair that's centred, so both still have room to be wired.
 
@@ -2772,7 +2772,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's plant and module sheets; CP-02's controller.
 
-- [ ] **E216. Layout: type a distance to place an item.** *Missing. Layout's distances (E198, `Canvas.svelte`, `ga.ts`), E177. Raised and ruled 8 Dec 2026, after 0.8.118, in place of snapping to the sheet's margins.*
+- [x] **E216. Layout: type a distance to place an item.** *Built: PR 335.* *Missing. Layout's distances (E198, `Canvas.svelte`, `ga.ts`), E177. Raised and ruled 8 Dec 2026, after 0.8.118, in place of snapping to the sheet's margins.*
 
   **What's wanted.** *Your remark:* sometimes you want to place something from a dimension.
 

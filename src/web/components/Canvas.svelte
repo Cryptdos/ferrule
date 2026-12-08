@@ -84,7 +84,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, doorDevicePart, handleTie, dragGaps, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
+  import { detailAround, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -712,6 +712,58 @@
     return dragGaps(box, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale);
   });
 
+  /**
+   * The one layout item picked (v0.8 E216): its distances, as a drag shows them (E198), to click and type. Off with
+   * the *Guides* switch (E178), as while dragging; none on a detail sheet, where items are seen through frames.
+   */
+  const pickedGaps = $derived.by((): { id: string; from: Vec; to: Vec; gap: number }[] => {
+    if (sim || editor.mode !== "ga" || !frame || !page.ga || page.ga.view === "detail" || gesture || settings.guides === false) return [];
+    if (editor.selection.length !== 1) return [];
+    const it = (page.gaItems ?? []).find((i) => i.id === editor.selection[0]);
+    if (!it || it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return [];
+    const others = (page.gaItems ?? []).filter((i) => i.id !== it.id && !i.dim && i.kind !== "detail" && i.kind !== "frame");
+    const z = dimFrame(editor.project, page).size;
+    return dragGaps({ x: it.x, y: it.y, w: it.w, h: it.h }, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale).map((q) => ({ ...q, id: it.id }));
+  });
+  /** A distance being typed (v0.8 E216): which, and where its box is on screen. */
+  let gapEdit: { q: { id: string; from: Vec; to: Vec; gap: number }; left: number; top: number; text: string } | null = $state(null);
+  function openGapEdit(q: { id: string; from: Vec; to: Vec; gap: number }, e: MouseEvent) {
+    // On the click, not the press: the press would take the focus from the box as it opens.
+    e.stopPropagation();
+    const t = (e.currentTarget as SVGElement).getBoundingClientRect();
+    const w = wrapEl?.getBoundingClientRect();
+    gapEdit = { q, left: t.left + t.width / 2 - (w?.left ?? 0), top: t.top + t.height / 2 - (w?.top ?? 0), text: String(q.gap) };
+  }
+  /** The item moved along the distance's line so the gap is what's typed: one edit, landing as if dragged there. */
+  function setGap(q: { id: string; from: Vec; to: Vec; gap: number }, want: number) {
+    const d = gapMove(q, want);
+    if (!d[0] && !d[1]) return;
+    const pid = editor.pageId;
+    const it = (page.gaItems ?? []).find((i) => i.id === q.id);
+    if (!it) return;
+    const before = devicesAt(pid);
+    const ok = editor.apply((p) => {
+      if (it.kind === "device") {
+        const n = { ...it, x: it.x + d[0], y: it.y + d[1] };
+        const ry = snapToRail(page, n);
+        dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld });
+      } else moveGaItems(p, pid, [it.id], d);
+    });
+    const pushed = ok ? pushedLine(pid, before, [it.id]) : null;
+    if (pushed) editor.flash(pushed);
+  }
+  function gapKey(e: KeyboardEvent) {
+    e.stopPropagation();
+    if (e.key === "Escape") gapEdit = null;
+    else if (e.key === "Enter" && gapEdit) {
+      const v = Number(gapEdit.text.replace(",", "."));
+      const q = gapEdit.q;
+      gapEdit = null;
+      if (Number.isFinite(v) && v >= 0) setGap(q, Math.round(v * 2) / 2);
+      else editor.flash("Type a distance in mm, 0 or more");
+    }
+  }
+
   /** Layout's right-click menu (v0.8 E199), where it was opened. */
   let ctxMenu: { x: number; y: number; n: number } | null = $state(null);
   const CTX_ALIGN: [AlignHow, string][] = [
@@ -793,7 +845,7 @@
     return `${pushed.length === 1 ? "1 part" : `${pushed.length} parts`} pushed along ${far} mm: Ctrl+Z puts them back`;
   }
   /** A rail held midway (v0.8 E201, E208, E209): the gap each side. */
-  const midwayLine = (gap: number) => `Rail held midway: ${gap} mm each side`;
+  const midwayLine = (gap: number, pair?: boolean) => (pair ? `Rail and its earth bar held midway: ${gap} mm each side` : `Rail held midway: ${gap} mm each side`);
 
   function offerCloseUp(pageId: string, gap: { rail: string; x: number; w: number }) {
     editor.flash(`It leaves a ${Number(gap.w.toFixed(1))} mm gap in its row`, { label: "Close up", run: () => editor.apply((p) => closeUpGap(p, pageId, gap)) });
@@ -1815,7 +1867,7 @@
       // What moved by itself is said (v0.8 E209): parts pushed along the rail, a rail held midway.
       const pushed = ok ? pushedLine(pid, before, g.ids) : null;
       if (pushed) editor.flash(pushed);
-      else if (ok && midNow && g.ids.length === 1) editor.flash(midwayLine(midNow.m.gap));
+      else if (ok && midNow && g.ids.length === 1) editor.flash(midwayLine(midNow.m.gap, midNow.m.pair));
       if (ok && gap && now && was && (Math.abs(now.x - was.x) > 0.6 || Math.abs(now.y - was.y) > 0.6)) offerCloseUp(pid, gap);
     } else if (g.kind === "gasize" && (g.delta[0] || g.delta[1])) {
       const w = Math.max(5, g.size[0] + g.delta[0]);
@@ -1868,7 +1920,7 @@
       });
       if (id) editor.selection = [id];
       // Said, as anything that moves by itself is (v0.8 E209).
-      if (made && mid) editor.flash(midwayLine(mid.gap));
+      if (made && mid) editor.flash(midwayLine(mid.gap, mid.pair));
     } else if (g.kind === "point" && (g.delta[0] || g.delta[1])) {
       const pts = pointPreview(g);
       editor.apply((p) => setPartPoints(p, editor.pageId, g.id, pts));
@@ -2813,6 +2865,16 @@
         {@const r = gaRect({ id: "", kind: "device", x: mm[0] - pl.w / 2, y: mm[1] - pl.h / 2, w: pl.w, h: pl.h })}
         {#if r}<rect class="stamp" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
       {/if}
+      {#each pickedGaps as q, i (i)}
+        <!-- The picked item's distances (v0.8 E216): click one, type a figure in mm, Enter to move it there. -->
+        {@const a = gaRect({ id: "", kind: "rail", x: q.from[0], y: q.from[1], w: 0, h: 0 })}
+        {@const b = gaRect({ id: "", kind: "rail", x: q.to[0], y: q.to[1], w: 0, h: 0 })}
+        {#if a && b && (Math.abs(a.x - b.x) > 0.3 || Math.abs(a.y - b.y) > 0.3)}
+          <line class="pitch" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+          <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
+          <text class="pitch-text typable" x={(a.x + b.x) / 2 + (a.x === b.x ? 0.6 : 0)} y={(a.y + b.y) / 2 - (a.y === b.y ? 0.6 : 0)} text-anchor={a.x === b.x ? "start" : "middle"} dominant-baseline="central" onpointerdown={(e) => (e.stopPropagation(), e.preventDefault())} onclick={(e) => openGapEdit(q, e)}>{q.gap}</text>
+        {/if}
+      {/each}
       {#each dragDistances as q, i (i)}
         <!-- A distance while dragging (v0.8 E198): a thin measuring line and its figure, gone when the drag ends. -->
         {@const a = gaRect({ id: "", kind: "rail", x: q.from[0], y: q.from[1], w: 0, h: 0 })}
@@ -2823,11 +2885,10 @@
         {/if}
       {/each}
       {#if railMid}
-        <!-- Held midway (v0.8 E201): the two gaps, equal, measured. -->
+        <!-- Held midway (v0.8 E201): the two gaps, equal, measured; to the outside of a rail and its earth bar (E208). -->
         {@const { m, r } = railMid}
-        {@const half = m.axis === "y" ? r.h / 2 : r.w / 2}
         {@const along = m.axis === "y" ? r.x + r.w / 2 : r.y + r.h / 2}
-        {#each [[m.a, m.at - half], [m.at + half, m.b]] as [p, q], i (i)}
+        {#each [[m.a, m.lo], [m.hi, m.b]] as [p, q], i (i)}
           {@const s0 = gaRect(m.axis === "y" ? { id: "", kind: "rail", x: along, y: p!, w: 0, h: q! - p! } : { id: "", kind: "rail", x: p!, y: along, w: q! - p!, h: 0 })}
           {#if s0}
             <line class="pitch" x1={s0.x} y1={s0.y} x2={s0.x + s0.w} y2={s0.y + s0.h} />
@@ -2887,6 +2948,11 @@
   </div>
   <div class="ctx-veil" role="presentation" onpointerdown={() => (ctxMenu = null)} oncontextmenu={(e) => { e.preventDefault(); ctxMenu = null; }}></div>
 {/if}
+  {#if gapEdit}
+    <!-- A distance typed (v0.8 E216): Enter moves the item so the gap is this, Esc leaves it. -->
+    <!-- svelte-ignore a11y_autofocus -->
+    <input class="gap-edit" style:left="{gapEdit.left}px" style:top="{gapEdit.top}px" bind:value={gapEdit.text} onkeydown={gapKey} onblur={() => (gapEdit = null)} autofocus aria-label="Distance in mm" />
+  {/if}
 {#if hintRows.length}
   <!-- The hint box (v0.8 E207): a key and what it does, a line each, read from the one table of keys; the key held now
        lights its line. Nothing to open, no switch: it shows only when there's something to say. -->
@@ -2948,6 +3014,23 @@
     height: 100%;
   }
   /* The hint box (v0.8 E207): small, bottom right of the sheet, passing clicks through. */
+  /* A distance being typed (v0.8 E216), over its figure. */
+  .gap-edit {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 64px;
+    padding: 2px 4px;
+    border: 1px solid #1e6ee6;
+    border-radius: 3px;
+    font: 12px system-ui, sans-serif;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    z-index: 5;
+  }
+  .pitch-text.typable {
+    pointer-events: auto;
+    cursor: text;
+  }
   .hints {
     position: absolute;
     right: 10px;

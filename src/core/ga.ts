@@ -869,8 +869,10 @@ export function trunkingRun(page: Page, a: Vec, b: Vec, width: number, area: { w
 /**
  * A rail midway (v0.8 E201): drawn or dragged between two runs of trunking that face each other, or a run and the
  * area's edge, its centre line snaps to the line midway, within `reach`. Gives the move across it, and the two gaps.
+ * With an earth bar alongside it in the channel (v0.8 E208), it's the pair's outline that's held midway (`pair`): `lo`
+ * and `hi` are the outline's edges across, the rail's own where there's no bar.
  */
-export function railMidway(page: Page, rail: Box, area: { w: number; h: number }, reach: number, ignore: string[] = []): { d: number; gap: number; axis: "x" | "y"; a: number; b: number; at: number } | null {
+export function railMidway(page: Page, rail: Box, area: { w: number; h: number }, reach: number, ignore: string[] = []): { d: number; gap: number; axis: "x" | "y"; a: number; b: number; at: number; lo: number; hi: number; pair?: true } | null {
   const upright = rail.h > rail.w;
   const runs = (page.gaItems ?? []).filter((i) => i.kind === "trunking" && !ignore.includes(i.id));
   // Across the rail (c) and along it (span).
@@ -885,10 +887,38 @@ export function railMidway(page: Page, rail: Box, area: { w: number; h: number }
     if (r0 >= c && r0 <= after.edge) after = { edge: r0, run: true };
   }
   if (!before.run && !after.run) return null;
+  const half = (upright ? rail.w : rail.h) / 2;
   const mid = (before.edge + after.edge) / 2;
-  if (Math.abs(mid - c) > reach) return null;
-  const at = Math.round(mid * 2) / 2;
-  return { d: at - c, gap: Math.round((at - before.edge - (upright ? rail.w : rail.h) / 2) * 10) / 10, axis: upright ? "x" : "y", a: before.edge, b: after.edge, at };
+  // An earth bar alongside it (v0.8 E208): lying the same way, in the same channel, along the rail. It's the pair's
+  // outline that's held midway, the bar staying where it is and the rail moving.
+  const across = (b: Box): [number, number] => (upright ? [b.x, b.x + b.w] : [b.y, b.y + b.h]);
+  const bars = (page.gaItems ?? [])
+    .filter((b) => b.kind === "earthbar" && !ignore.includes(b.id) && b.h > b.w === upright)
+    .filter((b) => {
+      const [b0, b1] = across(b);
+      const [q0, q1] = upright ? [b.y, b.y + b.h] : [b.x, b.x + b.w];
+      return b0 >= before.edge - 0.01 && b1 <= after.edge + 0.01 && q1 > s0 && q0 < s1;
+    })
+    .sort((p, q) => Math.abs((across(p)[0] + across(p)[1]) / 2 - c) - Math.abs((across(q)[0] + across(q)[1]) / 2 - c));
+  const bar = bars[0] ? across(bars[0]) : null;
+  // The rail's middle that puts the pair's (or the rail's own) outline midway, on whichever side of the bar it is.
+  const railBefore = bar ? c < (bar[0] + bar[1]) / 2 : false;
+  const want = !bar ? mid : railBefore ? Math.min(2 * mid - bar[1] + half, bar[0] - half) : Math.max(2 * mid - bar[0] - half, bar[1] + half);
+  if (Math.abs(want - c) > reach) return null;
+  const at = Math.round(want * 2) / 2;
+  const lo = bar && !railBefore ? bar[0] : at - half;
+  const hi = bar && railBefore ? bar[1] : at + half;
+  return { d: at - c, gap: Math.round((lo - before.edge) * 10) / 10, axis: upright ? "x" : "y", a: before.edge, b: after.edge, at, lo, hi, ...(bar ? { pair: true } : {}) };
+}
+
+/**
+ * A layout item's typed distance (v0.8 E216): the move along a distance's line (as `dragGaps` gives it, `from` on the
+ * item) that makes the gap `want` mm.
+ */
+export function gapMove(q: { from: Vec; to: Vec; gap: number }, want: number): Vec {
+  const along = q.from[0] !== q.to[0] ? 0 : 1;
+  const move = Math.sign(q.to[along]! - q.from[along]!) * (q.gap - want) || 0;
+  return along === 0 ? [move, 0] : [0, move];
 }
 
 /**
