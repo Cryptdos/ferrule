@@ -340,7 +340,8 @@ export function legendToPositions(legend: string, three: boolean): Record<string
 /** The width a label written on several lines wraps at to keep those lines: its widest line, in whole units. */
 export function labelWidthFor(label: string, project?: Pick<Project, "plant" | "project" | "pages" | "revisions">): number {
   const lines = (project ? resolveFields(label, project as Project) : label).split("\n");
-  return Math.ceil(Math.max(...lines.map((l) => textWidth(l.trim(), textUnits("tag")))) + 0.5);
+  // Measured at 2.5 mm, as it was before tags went to 2.3 (v0.8 E153): a label's wrap doesn't change with the tags.
+  return Math.ceil(Math.max(...lines.map((l) => textWidth(l.trim(), textUnits("note")))) + 0.5);
 }
 
 export function updateElement(project: Project, pageId: string, id: string, patch: ElementPatch): void {

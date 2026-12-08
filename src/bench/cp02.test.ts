@@ -126,6 +126,12 @@ describe("CP-02 fixture", () => {
       "a power rail is on no supply, so its wires are numbered by position, not by a supply",
       "Spare: 17 controller channels",
       "EMERGENCY STOP (S2-47) is drawn in the field but isn't plant in Design's table",
+      // Upright numbers between drops 3 apart, too long for the gap either side (v0.8 E153): Check says so.
+      "wire 8-39's number sits on a wire: slide it clear along its wire",
+      "wire 12-29's number sits on a wire: slide it clear along its wire",
+      "wire 12-29's colour code sits on a wire: slide it clear along its wire",
+      "wire 14-57A's number sits on a wire: slide it clear along its wire",
+      "wire 15-22's number sits on a wire: slide it clear along its wire",
       "3 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
     ]);

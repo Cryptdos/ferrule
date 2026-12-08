@@ -4,10 +4,10 @@
  * These helpers are pure so the UI, the router and tests share them.
  */
 import { BLOCK_INSET } from "./blocks";
-import { textUnits, type Vec } from "./geometry";
+import { textUnits, type Rect, type Vec } from "./geometry";
 import { EARTH_DIST, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
-import { textWidth } from "./textwidth";
+import { CAP_HEIGHT, textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
 import { wireSize } from "./conductors";
 
@@ -339,11 +339,11 @@ export interface WireLabel {
 export interface WireText {
   text: string;
   at: Vec;
-  /** Reads up the page, beside a vertical leg. */
+  /** Reads up the page: a size or cable beside a vertical leg. A number and colour are upright since v0.8 E153. */
   vertical: boolean;
   anchor: "start" | "middle" | "end";
   role: "number" | "colour" | "size" | "cable";
-  /** The number is at the tag size (2.5 mm, v0.3 §2); the colour, size and cable at the detail size. */
+  /** The number is at the tag size (2.3 mm, v0.8 E153); the colour, size and cable at the detail size. */
   size: "tag" | "detail";
 }
 
@@ -354,6 +354,23 @@ const textLen = (s: string, role: WireText["role"]) => textWidth(s, WIRE_TEXT[si
 const TEXT_GAP = 0.8;
 /** How far the label sits off its wire, so the wire underlines it. */
 const OFF_WIRE = 0.35;
+/** How far upright text sits beside a vertical leg (v0.8 E153). */
+const BESIDE = 0.45;
+
+/**
+ * Is a box clear (v0.8 E153): nothing else of the sheet, another wire or a part, under it. Given by the sheet for a
+ * wire's text beside a vertical leg (`sheetRoom`); without one, everywhere is clear.
+ */
+export type Room = (r: Rect) => boolean;
+
+/** Where a wire's text is drawn, as a box: its baseline at `at`, upright (v0.8 E153) or read up the wire. */
+export function wireTextBox(t: WireText): Rect {
+  const h = WIRE_TEXT[t.size] * CAP_HEIGHT;
+  const w = textLen(t.text, t.role);
+  if (t.vertical) return { x: t.at[0] - h, y: t.at[1] - w / 2, w: h, h: w };
+  const x = t.anchor === "end" ? t.at[0] - w : t.anchor === "middle" ? t.at[0] - w / 2 : t.at[0];
+  return { x, y: t.at[1] - h, w, h };
+}
 
 /**
  * A wire's label (v0.5 A26, design-wire-labels-and-links §2): its number then
@@ -380,6 +397,8 @@ export function wireTexts(
     railTo?: boolean;
     /** Slid along the wire by hand: 0–1 of its length. */
     labelAt?: number;
+    /** What's clear on the sheet (v0.8 E153), for text beside a vertical leg. */
+    room?: Room;
   },
 ): WireText[] {
   if (points.length < 2) return [];
@@ -390,10 +409,11 @@ export function wireTexts(
   if (info.cable) parts.push({ text: info.cable, role: "cable" });
   if (!parts.length) return [];
   if (info.labelAt !== undefined) {
+    // Slid by hand (E87): where it was put, left of a vertical leg else right of it.
     const { at, leg } = pointAlong(points, info.labelAt);
     const a = points[leg]!;
     const b = points[leg + 1] ?? a;
-    return labelAround(at, a[0] === b[0] && a[1] !== b[1], parts);
+    return labelAround(at, a[0] === b[0] && a[1] !== b[1], parts, info.room);
   }
   const legLen = (a: Vec, b: Vec) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   let i = 0;
@@ -411,9 +431,62 @@ export function wireTexts(
     if (railA && !railB) mid = 0.3 + need / 2;
     else if (railB && !railA) mid = len - 0.3 - need / 2;
   }
-  const c: Vec = [a[0] + ((b[0] - a[0]) / len) * mid, a[1] + ((b[1] - a[1]) / len) * mid];
-  return labelAround(c, a[0] === b[0], parts);
+  const vertical = a[0] === b[0];
+  const first = labelAround(along(a, b, mid), vertical, parts, info.room);
+  // Upright (v0.8 E153), placed where it has room: beside a vertical run left of it, else right; on either, else moved
+  // along the wire, half a unit at a time either way from the middle of its longest run, then along its other runs,
+  // longest first, each kept on its run. Where all of it is clear comes first; else where its number is; nowhere
+  // clear, where it was (Check says so).
+  const room = info.room;
+  if (!room || allClear(first, room)) return first;
+  let numberOnly = numberClear(first, room) ? first : null;
+  // On a horizontal run the label needs its length; on a vertical one each upright text needs only its own line, so it
+  // fits wherever its texts' lines all lie beside the run.
+  const fits = (p: Vec, q: Vec, m: number, texts: WireText[]) => {
+    const l = legLen(p, q);
+    if (p[1] === q[1]) return m - need / 2 >= 0 && m + need / 2 <= l;
+    const [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
+    return texts.every((t) => {
+      const b = wireTextBox(t);
+      return b.y >= y0 - 0.01 && b.y + b.h <= y1 + 0.01;
+    });
+  };
+  const runs = points
+    .slice(1)
+    .map((q, k) => k)
+    .filter((k) => legLen(points[k]!, points[k + 1]!) > 0)
+    .sort((x, y) => (x === i ? -1 : y === i ? 1 : legLen(points[y]!, points[y + 1]!) - legLen(points[x]!, points[x + 1]!)));
+  for (const k of runs) {
+    const p = points[k]!;
+    const q = points[k + 1]!;
+    const l = legLen(p, q);
+    const m0 = k === i ? mid : l / 2;
+    for (let n = 0; n * 0.5 < l; n++)
+      for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
+        if (m < 0 || m > l) continue;
+        const moved = labelAround(along(p, q, m), p[0] === q[0], parts, room);
+        if (!fits(p, q, m, moved)) continue;
+        if (allClear(moved, room)) return moved;
+        if (!numberOnly && numberClear(moved, room)) numberOnly = moved;
+      }
+  }
+  return numberOnly ?? first;
 }
+
+/** The point a distance along a straight run from a to b. */
+function along(a: Vec, b: Vec, m: number): Vec {
+  const len = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+  return len ? [a[0] + ((b[0] - a[0]) / len) * m, a[1] + ((b[1] - a[1]) / len) * m] : a;
+}
+
+/** Is a label's number (or, with none, its first text) clear where it's put? */
+function numberClear(texts: WireText[], room: Room): boolean {
+  const t = texts.find((x) => x.role === "number") ?? texts[0];
+  return !t || room(wireTextBox(t));
+}
+
+/** Is all of a label clear where it's put? */
+const allClear = (texts: WireText[], room: Room): boolean => texts.every((t) => room(wireTextBox(t)));
 
 const labelLength = (parts: { text: string; role: WireText["role"] }[]) =>
   parts.reduce((s, p) => s + textLen(p.text, p.role), 0) + TEXT_GAP * (parts.length - 1);
@@ -524,15 +597,25 @@ export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: W
 }
 
 /** The label's pieces in reading order, centred on a point of the wire: left to right, or bottom up. */
-function labelAround(c: Vec, vertical: boolean, parts: { text: string; role: WireText["role"] }[]): WireText[] {
+function labelAround(c: Vec, vertical: boolean, parts: { text: string; role: WireText["role"] }[], room?: Room): WireText[] {
   const need = labelLength(parts);
   let d = -need / 2;
   return parts.map((p) => {
     const w = textLen(p.text, p.role);
     const along = d + w / 2;
     d += w + TEXT_GAP;
-    const at: Vec = vertical ? [c[0] - OFF_WIRE, c[1] - along] : [c[0] + along, c[1] - OFF_WIRE];
-    return { text: p.text, at, vertical, anchor: "middle" as const, role: p.role, size: sizeOf(p.role) };
+    const size = sizeOf(p.role);
+    if (!vertical) return { text: p.text, at: [c[0] + along, c[1] - OFF_WIRE] as Vec, vertical: false, anchor: "middle" as const, role: p.role, size };
+    // A size or a cable, which can run long, still reads up the wire, left of it: only the number and its colour are
+    // ruled upright (v0.8 E153).
+    if (p.role === "size" || p.role === "cable") return { text: p.text, at: [c[0] - OFF_WIRE, c[1] - along] as Vec, vertical: true, anchor: "middle" as const, role: p.role, size };
+    // Beside a vertical leg (v0.8 E153): upright, each keeping its own place along the wire (the colour where it sat,
+    // apart from the number), centred on it; left of the leg, else right where the left has no room.
+    const y = c[1] - along + (WIRE_TEXT[size] * CAP_HEIGHT) / 2;
+    const left: WireText = { text: p.text, at: [c[0] - BESIDE, y], vertical: false, anchor: "end", role: p.role, size };
+    if (!room || room(wireTextBox(left))) return left;
+    const right: WireText = { ...left, at: [c[0] + BESIDE, y], anchor: "start" };
+    return room(wireTextBox(right)) ? right : left;
   });
 }
 

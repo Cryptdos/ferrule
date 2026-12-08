@@ -35,8 +35,11 @@ export const TEXT_MM = {
   title: 5,
   /** Section box titles, title block main fields. */
   heading: 3.5,
-  /** Part tags, labels, busbar names, link end labels, plant names; terminal, pin and wire numbers (v0.3 §2). */
-  tag: 2.5,
+  /**
+   * Part tags, busbar and rail names, link end labels, plant names; terminal, pin and wire numbers (v0.3 §2): 2.3 mm
+   * (v0.8 E153, from 2.5). The title block and the frame's numbers keep 2.5 (`note`).
+   */
+  tag: 2.3,
   /** Contact tables, cross-references, pin ids, wire colours and functions, ratings, captions. */
   detail: 1.8,
   /** Notes and text. */

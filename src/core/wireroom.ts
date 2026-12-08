@@ -1,0 +1,111 @@
+/**
+ * Room for a wire's text (v0.8 E153): what on a sheet its number and colour mustn't sit on, other wires and the
+ * parts, so text beside a vertical leg is placed where it's clear: left of the leg, else right, else moved along it.
+ * One piece of code for the drawing and for Check, which says where one still sits on something (CK-85).
+ */
+import { blockHalf } from "./blocks";
+import { AREA_UNITS, type Rect, type Vec } from "./geometry";
+import type { Page, Project, Segment } from "./model";
+import { benchOf, isBar, isFeed, labelBlockRect, localGeometry, ratingBlockRect, textBounds } from "./symbols";
+import { elementTexts } from "./tags";
+import { BLOCK_INSET, labelOnLinkEnd, legLabels, routeOf, wireTextBox, wireTexts, type Room, type WireText } from "./wires";
+
+/** Parts a wire's text may sit on without harm: none of them is drawn where text would hide it. */
+const NOT_IN_THE_WAY = new Set(["junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "strip-line", "screen", "link"]);
+
+/** What a wire's text has met, as Check names it. */
+export interface Hit {
+  /** A wire's id, or a part's. */
+  id: string;
+  kind: "wire" | "part";
+}
+
+/** Do two boxes overlap, by more than a hair? */
+const over = (a: Rect, b: Rect, e = 0.08) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > e && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > e;
+
+/** A run of wire as a thin box. */
+const legBox = (a: Vec, b: Vec): Rect => ({ x: Math.min(a[0], b[0]) - 0.05, y: Math.min(a[1], b[1]) - 0.05, w: Math.abs(a[0] - b[0]) + 0.1, h: Math.abs(a[1] - b[1]) + 0.1 });
+
+/** The things on a sheet a wire's text mustn't sit on, each with what it is. */
+function obstacles(project: Project, page: Page, route: (s: Segment) => Vec[]): { r: Rect; hit: Hit }[] {
+  const out: { r: Rect; hit: Hit }[] = [];
+  for (const s of page.segments) {
+    const pts = route(s);
+    for (let i = 1; i < pts.length; i++) out.push({ r: legBox(pts[i - 1]!, pts[i]!), hit: { id: s.id, kind: "wire" } });
+  }
+  for (const el of page.elements) {
+    if (benchOf(el) !== "draft" || NOT_IN_THE_WAY.has(el.symbol)) continue;
+    const g = localGeometry(el, elementTexts(el, project));
+    if (el.symbol === "rail") {
+      // A rail is a line, as a wire is; a feed (v0.8 E143) is its name.
+      const len = isFeed(el) ? 0 : Number(el.params.length) || 0;
+      if (len) out.push({ r: legBox(el.pos, [el.pos[0] + len, el.pos[1]]), hit: { id: el.id, kind: "part" } });
+    } else {
+      const b = g.body;
+      out.push({ r: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, hit: { id: el.id, kind: "part" } });
+    }
+    for (const r of [labelBlockRect(el, g), ratingBlockRect(el, g)]) if (r) out.push({ r, hit: { id: el.id, kind: "part" } });
+    // Every other text of it too: a module's channel names under its terminals, a contact table, a rail's name.
+    for (const p of g.prims) {
+      if (p.t !== "text" || !p.text) continue;
+      const b = textBounds(p);
+      out.push({ r: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, hit: { id: el.id, kind: "part" } });
+    }
+  }
+  // The panel boundary's terminal block, across the sheet.
+  if (page.boundaryY !== null) {
+    const h = blockHalf(page);
+    out.push({ r: { x: BLOCK_INSET, y: page.boundaryY - h, w: AREA_UNITS.w - BLOCK_INSET * 2, h: 2 * h }, hit: { id: "", kind: "part" } });
+  }
+  return out;
+}
+
+/**
+ * Every wire's text on a sheet as it's drawn (DR-24, v0.8 E153): each label by the rules, placed where it has room,
+ * in the sheet's order, each kept clear of the wires, the parts and the text already placed. None where a link end
+ * carries it (A27). `at` says where a wire's text is slid to by hand, if it is (while it's dragged, too).
+ */
+export function sheetWireTexts(
+  project: Project,
+  page: Page,
+  route: (s: Segment) => Vec[] = (s) => routeOf(page, s),
+  at: (s: Segment) => number | undefined = (s) => s.labelAt,
+): Map<string, WireText[]> {
+  const all = obstacles(project, page, route);
+  const placed: { r: Rect; seg: string }[] = [];
+  const labels = legLabels(project, page, route);
+  const onBar = (ref: [string, string]) => isBar(page.elements.find((e) => e.id === ref[0]));
+  const out = new Map<string, WireText[]>();
+  for (const seg of page.segments) {
+    if (!project.conductors.some((c) => c.id === seg.conductor)) continue;
+    const pts = route(seg);
+    const label = labels.get(seg.id) ?? {};
+    const a = at(seg);
+    if (a === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
+    const room: Room = (r) => !all.some((o) => o.hit.id !== seg.id && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
+    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), room });
+    for (const t of texts) placed.push({ r: wireTextBox(t), seg: seg.id });
+    out.set(seg.id, texts);
+  }
+  return out;
+}
+
+/**
+ * Where a wire's printed text still sits on another wire or a part (v0.8 E153, CK-85), once placed where it has room:
+ * each text with what it sits on.
+ */
+export function wireTextHits(project: Project, page: Page): { seg: Segment; text: WireText; hits: Hit[] }[] {
+  const route = (s: Segment) => routeOf(page, s);
+  const all = obstacles(project, page, route);
+  const texts = sheetWireTexts(project, page, route);
+  const out: { seg: Segment; text: WireText; hits: Hit[] }[] = [];
+  for (const seg of page.segments)
+    for (const t of texts.get(seg.id) ?? []) {
+      const box = wireTextBox(t);
+      const hits = all.filter((o) => o.hit.id !== seg.id && over(box, o.r)).map((o) => o.hit);
+      const seen = new Set<string>();
+      const once = hits.filter((h) => !seen.has(h.id) && seen.add(h.id));
+      if (once.length) out.push({ seg, text: t, hits: once });
+    }
+  return out;
+}

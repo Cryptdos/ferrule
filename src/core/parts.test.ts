@@ -287,7 +287,7 @@ describe("wire colour", () => {
 
 describe("wire text placement", () => {
   test("A26: one label, number then colour in the reading direction, whichever end the wire was drawn from", () => {
-    const { wireTexts } = require("./wires") as typeof import("./wires");
+    const { wireTexts, wireTextBox } = require("./wires") as typeof import("./wires");
     const down: [number, number][] = [
       [10, 10],
       [10, 40],
@@ -295,10 +295,11 @@ describe("wire text placement", () => {
     const t = wireTexts(down, { number: "17-38", colour: "Bu" });
     expect(t.map((x) => [x.role, x.text])).toEqual([["number", "17-38"], ["colour", "Bu"]]);
     const [num, colour] = t as [any, any];
-    expect(t.every((x) => x.vertical)).toBe(true);
-    // Bottom up: the number below the colour, both just left of the wire, the pair centred on it.
+    // Upright beside a vertical leg (v0.8 E153), each in its own place along it: the number below the colour, both
+    // just left of the wire, ending against it, the pair centred on it.
+    expect(t.every((x) => !x.vertical && x.anchor === "end")).toBe(true);
     expect(num.at[1]).toBeGreaterThan(colour.at[1]);
-    expect(new Set(t.map((x) => x.at[0]))).toEqual(new Set([9.65]));
+    expect(new Set(t.map((x) => x.at[0]))).toEqual(new Set([9.55]));
     expect(Math.abs((num.at[1] + colour.at[1]) / 2 - 25)).toBeLessThan(1.5);
     // Drawn the other way, the same label in the same place.
     const up = wireTexts([[10, 40], [10, 10]], { number: "17-38", colour: "Bu" });
@@ -307,9 +308,12 @@ describe("wire text placement", () => {
     const across = wireTexts([[40, 10], [10, 10]], { number: "17-38", colour: "Bu" });
     expect(across[0]!.at[0]).toBeLessThan(across[1]!.at[0]);
     expect(across.every((x) => x.at[1] === 9.65)).toBe(true);
-    // One or the other alone prints alone, mid-wire.
-    expect(wireTexts(down, { number: "17-38" })[0]!.at[1]).toBe(25);
-    expect(wireTexts(down, { colour: "Bu" }).map((x) => [x.role, x.at[1]])).toEqual([["colour", 25]]);
+    // One or the other alone prints alone, its line centred mid-wire.
+    const one = wireTexts(down, { number: "17-38" })[0]!;
+    expect(one.at[1] - wireTextBox(one).h / 2).toBeCloseTo(25);
+    const c = wireTexts(down, { colour: "Bu" });
+    expect(c.map((x) => x.role)).toEqual(["colour"]);
+    expect(c[0]!.at[1] - wireTextBox(c[0]!).h / 2).toBeCloseTo(25);
   });
 
   test("on a wire no longer than its text, the text is centred on it (T6)", () => {

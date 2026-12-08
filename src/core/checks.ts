@@ -14,6 +14,7 @@ import { EARTH_DIST, portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
+import { wireTextHits } from "./wireroom";
 import { blockWays, isEarthBar, isOnEarth, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
@@ -332,6 +333,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...designChecks(project));
   out.push(...labelOverlaps(project));
   out.push(...codeOverlaps(project));
+  out.push(...wireTextOverlaps(project));
   out.push(...railFedChecks(project));
   out.push(...feedChecks(project));
   out.push(...earthBarChecks(project));
@@ -807,6 +809,36 @@ export function labelOverlaps(project: Project): Finding[] {
         const name = (el: Element) => (displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol);
         out.push({ level: "info", message: `Sheet ${page.number}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * A wire's number or colour code that still sits on another wire or a part once placed where it has room (v0.8 E153,
+ * CK-85): said, as a label over a part is (CK-11), to slide it clear along its wire. Nothing moves by itself.
+ */
+export function wireTextOverlaps(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const page of project.pages) {
+    if (page.ga) continue;
+    for (const { seg, text, hits } of wireTextHits(project, page)) {
+      const c = project.conductors.find((x) => x.id === seg.conductor);
+      const wire = c?.number ? `wire ${c.number}` : "a wire";
+      const what = text.role === "number" ? "number" : text.role === "colour" ? "colour code" : text.role === "size" ? "size" : "cable";
+      const parts = hits.filter((h) => h.kind === "part");
+      const wires = hits.filter((h) => h.kind === "wire").length;
+      const names = parts.map((h) => {
+        const el = page.elements.find((e) => e.id === h.id);
+        return !el ? "the terminal block" : displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol;
+      });
+      const on = [...new Set(names), ...(wires ? [wires === 1 ? "a wire" : `${wires} wires`] : [])].join(" and ");
+      out.push({
+        level: "info",
+        message: `Sheet ${page.number}: ${wire}'s ${what} sits on ${on}: slide it clear along its wire`,
+        pageId: page.id,
+        ids: [seg.id, ...parts.map((h) => h.id).filter(Boolean)],
+      });
     }
   }
   return out;

@@ -59,6 +59,6 @@ Each is Ferrule's way of drawing the same thing.
 - the meter: each line and the neutral keep their number and colour through it; its port on the metering bus at unit 1;
 - the thermostat tagged B; the cover's wire sizes table; the revision's status; the door's label plate, handle, rain hood and panel data; the incomer's 120mm² wires;
 - the thermostat on the backplate and the bill of materials; the three-phase loads fed at 230 V;
-- Check: no errors, no warnings; its notes are the fixed tags (the plant's) and the backplate's rails; the backplate's earth bar (450 mm, 20 points) has the points its earth connections need (v0.8 E149);
+- Check: no errors, no warnings; its notes are the fixed tags (the plant's), the backplate's rails, and wire 13-10's number on sheet 13, between the outgoing breaker's poles 3 apart, too long for the gap either side (v0.8 E153, CK-85); the backplate's earth bar (450 mm, 20 points) has the points its earth connections need (v0.8 E149);
 - saving and opening again;
 - Simulate: a supply through the meter powers the toilet AHU at rest, and the extract fan; the heater runs only with its thermostat made; the main isolator off powers nothing.

@@ -19,7 +19,7 @@
   }
 </script>
 
-<g class="tb" transform="translate({TITLE_BLOCK_MM.x} {TITLE_BLOCK_MM.y})" style="--detail: {TEXT_MM.detail}px; --tag: {TEXT_MM.tag}px; --thin: {LINE_MM.thin}; --frame: {LINE_MM.frame}">
+<g class="tb" transform="translate({TITLE_BLOCK_MM.x} {TITLE_BLOCK_MM.y})" style="--detail: {TEXT_MM.detail}px; --tag: {TEXT_MM.note}px; --thin: {LINE_MM.thin}; --frame: {LINE_MM.frame}">
   <rect class="outer" x="0" y="0" width={tb.w} height={tb.h} />
   <rect x={tb.logo.x} y={tb.logo.y} width={tb.logo.w} height={tb.logo.h} />
   {#if project.logo && project.assets?.[project.logo]}
@@ -34,7 +34,7 @@
     />
   {/if}
   {#each tb.cells as c (c.label)}
-    {@const size = c.big ? TEXT_MM.heading : TEXT_MM.tag}
+    {@const size = c.big ? TEXT_MM.heading : TEXT_MM.note}
     <rect x={c.x} y={c.y} width={c.w} height={c.h} />
     <text class="label" x={c.x + 0.8} y={c.y + 1.8}>{c.label}</text>
     {#if c.value}
@@ -77,7 +77,7 @@
         class="rev"
         x={x + 1}
         y={rv.statusH + rv.rowH * (r + 1 + REVISION_ROWS - rv.rows.length) - 1.1}
-        textLength={fit(v, TEXT_MM.tag, col.w - 1.6)}
+        textLength={fit(v, TEXT_MM.note, col.w - 1.6)}
         lengthAdjust="spacingAndGlyphs">{v}</text
       >
     {/each}
