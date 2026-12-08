@@ -350,6 +350,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const tt = addPlant(p, "", "Temperature sensor", ["1", "2"], { prefix: "B", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"] }] });
   plant.temp = tt;
   const ttv = placePlantView(p, page.id, tt.id, [70, 72]);
+  // Both sensors' text *Down* (E144): each line up the page below its box, side by side.
+  for (const v of [fsv, ttv]) updateElement(p, page.id, v.id, { params: { ptext: "down" } });
+  parts.flowView = fsv;
+  parts.tempView = ttv;
   const te = add("terminal", 70, BOUNDARY);
   const tf = add("terminal", 73, BOUNDARY);
   const tlink = add("link", 76, 40, { label: "TO CONTROLLER" });
@@ -407,6 +411,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "the link and into S; RING's both ways round into S.",
     "HAND BN: its drop's top set Bn by hand, the leg below",
     "Auto and brown too; the top's list reads Auto · Rd (E175).",
+    "The flow switch's and the sensor's text Down: each line up",
+    "the page below its box, side by side (E144).",
   ]);
 
   // ---------------------------------------------------------------- 4. Numbers
@@ -493,7 +499,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.uioB = placePlantView(p, page.id, uio.id, [60, 26], 5);
   // The DI: all eight on one view, and a further view placed and left blank (E61, E94).
   parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
-  parts.diEmpty = placePlantView(p, page.id, di.id, [80, 54]);
+  parts.diEmpty = placePlantView(p, page.id, di.id, [70, 60]);
   // DI1 carries on to sheet 6's door switch, through a link end.
   const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
   w([parts.diFirst, "1"], [fromDoor, "1"]);
@@ -590,6 +596,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "drops at once. An analogue point is on or off: 0 V,",
       "then 10 V, nothing between. The expectation, IO8 on",
       "when IO7 is, reads Waiting, 10 s down, then Held (E203).",
+      "The views (E144): each number in its box, its name small",
+      "beside it; SPARE under unused channels; a module's name",
+      "inside its outline. Set the controller to Name at the",
+      "side: every module view follows.",
     ].join("\n"),
     params: { width: 40 },
   });

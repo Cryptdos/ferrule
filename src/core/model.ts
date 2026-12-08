@@ -513,6 +513,8 @@ export interface Controller {
   /** Letters its modules' tags start with: A unless the project says otherwise. */
   prefix: string;
   slots: ControllerSlot[];
+  /** Where every one of its module views says its name (v0.8 E144): unset, *Name on top*; `side`, *Name at the side*. */
+  nameAt?: "side";
 }
 
 /** A place on the controller's rail: a module (a plant item's id) or a spare slot. */

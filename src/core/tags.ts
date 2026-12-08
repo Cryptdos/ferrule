@@ -1,10 +1,10 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { plantLabel, voltageBand, type Element, type Project } from "./model";
-import { coilType, contactPole, isBar, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
+import { coilType, contactPole, isBar, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
-import { isTimed, linkPlace, masterOf, xrefText } from "./xref";
+import { isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
@@ -71,6 +71,17 @@ export function elementTexts(el: Element, project: Project): GeometryText {
   if (el.symbol === "plant-view" && el.params.pmod) {
     const views = otherViewPlaces(project, el);
     if (views.length) t.views = views;
+    // *SPARE* under a channel with nothing allocated to it and no wire on it here (v0.8 E144).
+    const page = locate(project, el.id)?.page;
+    const wired = new Set((page?.segments ?? []).flatMap((sg) => [sg.from, sg.to].filter((r) => r[0] === el.id).map((r) => r[1])));
+    const shown = new Set(String(el.params.show ?? "").split(",").filter(Boolean));
+    const byGroup = new Map<string, boolean>();
+    for (const q of parsePlantPins(String(el.params.ppins ?? ""))) {
+      if (!q.label || !shown.has(q.pin)) continue;
+      byGroup.set(q.label, (byGroup.get(q.label) ?? false) || !!q.job || wired.has(q.pin));
+    }
+    const spare = [...byGroup].filter(([, used]) => !used).map(([g]) => g);
+    if (spare.length) t.spare = spare;
   }
   // A plant view showing one of its sections (v0.8 E120): where the other is, said beside its break.
   if (el.symbol === "plant-view" && !el.params.pmod) {

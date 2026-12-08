@@ -37,17 +37,17 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(30);
   });
 
-  test("with an id: the number in a square box at the edge at 1.8 mm, the id behind it at 2.5 mm; hidden, the id alone", () => {
+  test("with an id: the number in a square box at the edge at 2.5 mm, the id small beside it, inside (v0.8 E144); hidden, the id alone", () => {
     const { p, pg } = sheet();
     const g = psu(p);
     const v = placePlantView(p, pg, g.id, [20, 20]);
     const lay = viewLayout(v);
-    // Every id is one or two characters: across, in square boxes.
+    // The number's box on the edge; the id's line beside it inside.
     expect([lay.numH, lay.idH, lay.idsAcross]).toEqual([2, 2, true]);
     const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
     const one = ts.find((x) => x.text === "1")!;
     const l = ts.find((x) => x.text === "L")!;
-    expect([one.size < l.size, !!one.vertical, !!l.vertical]).toEqual([true, false, false]);
+    expect([one.size > l.size, !!one.vertical, !!l.vertical]).toEqual([true, false, false]);
     expect(one.at[1]).toBeLessThan(l.at[1]);
     updatePlant(p, g.id, { hideNumbers: true });
     const hidden = viewLayout(v);
@@ -63,19 +63,24 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(viewLayout(v).rowH).toBe(2);
     const n = texts(localGeometry(v, elementTexts(v, p)).prims).find((x) => x.text === "2")!;
     expect([n.size, !!n.vertical]).toEqual([localGeometry(v, "").prims.flatMap((x) => (x.t === "text" && x.role === "term" ? [x.size] : []))[0], false]);
-    // Mixed: L and N with ids, 3 to 5 without: each one box the full height of the two.
+    // Mixed: L and N with ids, 3 to 5 without: every terminal one square box on the edge (v0.8 E144), the row as deep
+    // as the names beside the boxes need.
     const fc = addPlant(p, "U1", "Fan controller", ["1", "2", "3", "4", "5"], { pins: { "1": { id: "L" }, "2": { id: "N" } } });
     const fv = placePlantView(p, pg, fc.id, [60, 20]);
     const lay = viewLayout(fv);
     const rects = localGeometry(fv, "").prims.filter((x) => x.t === "poly");
     const heights = rects.map((r) => (r.t === "poly" ? Math.max(...r.pts.map((q) => q[1])) - Math.min(...r.pts.map((q) => q[1])) : 0));
-    expect(heights.filter((h) => Math.abs(h - lay.rowH) < 1e-9).length).toBe(3);
+    expect(heights.filter((h) => Math.abs(h - 2) < 1e-9).length).toBe(5);
+    expect(lay.rowH).toBe(4);
   });
 
   test("an id longer than two characters is written up its box, the short ones across (v0.8 E15); the view grows taller for it", () => {
     const { p, pg } = sheet();
+    // With *Hide terminal numbers*: the id is in the box (v0.8 E144).
     const short = addPlant(p, "U1", "", ["11", "12", "14"], { pins: { "11": { id: "C" }, "12": { id: "NC" }, "14": { id: "NO" } } });
     const long = addPlant(p, "U2", "", ["11", "12", "14"], { pins: { "11": { id: "COM" }, "12": { id: "NC" }, "14": { id: "NO" } } });
+    short.hideNumbers = true;
+    long.hideNumbers = true;
     const a = viewLayout(placePlantView(p, pg, short.id, [20, 20]));
     const vb = placePlantView(p, pg, long.id, [60, 20]);
     const b = viewLayout(vb);
@@ -127,7 +132,7 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(r.terminals.map((x) => [x, r.pins?.[x]?.id])).toEqual([["1", "C"], ["2", "C"]]);
   });
 
-  test("a module's channels: ids at 2.5 mm, numbers small; Generate is as it was", () => {
+  test("a module's channels: numbers at 2.5 mm, ids small beside them (v0.8 E144); Generate is as it was", () => {
     const { p, pg } = sheet();
     const c = addController(p, "C");
     const m = addModule(p, c.id, { type: "ao", channels: 2 });
@@ -136,7 +141,7 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     const ids = ts.filter((x) => m.terminals.some((k) => m.pins?.[k]?.id === x.text));
     const nums = ts.filter((x) => m.terminals.includes(x.text));
     expect(ids.length).toBeGreaterThan(0);
-    expect(Math.min(...ids.map((x) => x.size))).toBeGreaterThan(Math.max(...nums.map((x) => x.size)));
+    expect(Math.max(...ids.map((x) => x.size))).toBeLessThan(Math.min(...nums.map((x) => x.size)));
     // Properties name a point's terminals by their ids.
     expect(roleProblems(m, m.points![0]!).join(" ")).not.toMatch(/\b\d+ has no role/);
   });

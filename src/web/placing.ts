@@ -43,7 +43,7 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     ppins: plantPinsParam(item, editor.project),
     pbo: item.power === "others",
     ...(shows ? { shows } : {}),
-    ...(item.module ? { pmod: moduleParam(item) } : {}),
+    ...(item.module ? { pmod: moduleParam(item, editor.project) } : {}),
   };
   editor.flash(`Click on the sheet to place ${item.tag || "it"}${item.module ? ", at the top" : ""}`);
   return true;
