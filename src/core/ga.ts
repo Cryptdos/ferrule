@@ -1193,8 +1193,10 @@ export function syncDetailFrames(project: Project): boolean {
     const d = detailOf(project, it);
     if (!d) continue;
     const k = it.zoom ?? 1;
-    const w = Math.round(d.it.w * k * 2) / 2;
-    const h = Math.round(d.it.h * k * 2) / 2;
+    // Turned a quarter turn (v0.8 E187): its detail's size turned.
+    const [dw, dh] = it.turned ? [d.it.h, d.it.w] : [d.it.w, d.it.h];
+    const w = Math.round(dw * k * 2) / 2;
+    const h = Math.round(dh * k * 2) / 2;
     if (w !== it.w || h !== it.h) {
       it.w = w;
       it.h = h;
@@ -1218,9 +1220,11 @@ export interface FrameView {
   /** The source sheet drawn at the frame's scale. */
   src: Page;
   k: number;
-  /** Add to the zoomed source sheet's units to get the detail sheet's. */
+  /** Add to the zoomed source sheet's units to get the detail sheet's (before a turned frame's turn). */
   dx: number;
   dy: number;
+  /** Turned a quarter turn clockwise about the frame's middle, `turn`'s centre in the detail sheet's units (v0.8 E187). */
+  turn?: [number, number];
 }
 
 export function frameView(project: Project, frame: GaItem): FrameView | null {
@@ -1231,20 +1235,45 @@ export function frameView(project: Project, frame: GaItem): FrameView | null {
   const f = gaFrame(project, src);
   const qx = GA_ORIGIN[0] + ((d.it.x - f.x0) * k) / UNIT_MM;
   const qy = GA_ORIGIN[1] + ((d.it.y - (f.y0 ?? 0)) * k) / UNIT_MM;
-  const fx = GA_ORIGIN[0] + frame.x / UNIT_MM;
-  const fy = GA_ORIGIN[1] + frame.y / UNIT_MM;
-  return { frame, det: d.it, page: d.page, src, k, dx: fx - qx, dy: fy - qy };
+  // Turned (v0.8 E187): drawn as if unturned, about the frame's middle, then turned a quarter turn about it.
+  const W0 = d.it.w * k;
+  const H0 = d.it.h * k;
+  const ox = frame.turned ? frame.x + frame.w / 2 - W0 / 2 : frame.x;
+  const oy = frame.turned ? frame.y + frame.h / 2 - H0 / 2 : frame.y;
+  const fx = GA_ORIGIN[0] + ox / UNIT_MM;
+  const fy = GA_ORIGIN[1] + oy / UNIT_MM;
+  const turn: [number, number] | undefined = frame.turned ? [GA_ORIGIN[0] + (frame.x + frame.w / 2) / UNIT_MM, GA_ORIGIN[1] + (frame.y + frame.h / 2) / UNIT_MM] : undefined;
+  return { frame, det: d.it, page: d.page, src, k, dx: fx - qx, dy: fy - qy, ...(turn ? { turn } : {}) };
 }
 
-/** A point on a detail sheet (its mm) to the source sheet's mm, through a frame. */
-export const toSourceMm = (v: FrameView, mm: Vec): Vec => [v.det.x + (mm[0] - v.frame.x) / v.k, v.det.y + (mm[1] - v.frame.y) / v.k];
-/** A rectangle on the source sheet (mm) to the detail sheet's mm. */
-export const toFrameMm = (v: FrameView, r: { x: number; y: number; w: number; h: number }) => ({
-  x: v.frame.x + (r.x - v.det.x) * v.k,
-  y: v.frame.y + (r.y - v.det.y) * v.k,
-  w: r.w * v.k,
-  h: r.h * v.k,
-});
+/** The Detail tool's click on a layout item (v0.8 E185): a detail round it as drawn (a door device with its legend, a
+ *  selector with its plate), 5 mm clear each side; none round a dimension, a detail or a frame. */
+export const DETAIL_MARGIN_MM = 5;
+export function detailAround(project: Project, page: Page, it: GaItem): { x: number; y: number; w: number; h: number } | null {
+  if (it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return null;
+  const m = DETAIL_MARGIN_MM;
+  const lg = it.kind === "device" && page.ga ? doorLegendBox(project, it, page.ga.scale, page) : null;
+  const x0 = Math.min(it.x, lg?.x ?? Infinity);
+  const y0 = Math.min(it.y, lg?.y ?? Infinity);
+  const x1 = Math.max(it.x + it.w, lg ? lg.x + lg.w : -Infinity);
+  const y1 = Math.max(it.y + it.h, lg ? lg.y + lg.h : -Infinity);
+  // To the half mm, as items move.
+  const r = (v: number) => Math.round(v * 2) / 2;
+  return { x: r(x0 - m), y: r(y0 - m), w: r(x1 - x0 + 2 * m), h: r(y1 - y0 + 2 * m) };
+}
+
+/** A point on a detail sheet (its mm) to the source sheet's mm, through a frame; a turned one turned back (v0.8 E187). */
+export const toSourceMm = (v: FrameView, mm: Vec): Vec => {
+  const fx = mm[0] - v.frame.x;
+  const fy = mm[1] - v.frame.y;
+  if (v.frame.turned) return [v.det.x + fy / v.k, v.det.y + v.det.h - fx / v.k];
+  return [v.det.x + fx / v.k, v.det.y + fy / v.k];
+};
+/** A rectangle on the source sheet (mm) to the detail sheet's mm; through a turned frame, turned. */
+export const toFrameMm = (v: FrameView, r: { x: number; y: number; w: number; h: number }) =>
+  v.frame.turned
+    ? { x: v.frame.x + (v.det.y + v.det.h - (r.y + r.h)) * v.k, y: v.frame.y + (r.x - v.det.x) * v.k, w: r.h * v.k, h: r.w * v.k }
+    : { x: v.frame.x + (r.x - v.det.x) * v.k, y: v.frame.y + (r.y - v.det.y) * v.k, w: r.w * v.k, h: r.h * v.k };
 
 // ---------------------------------------------------------------------------
 // Label plates' tags (v0.8 E1) and door devices' legends (v0.8 E5)

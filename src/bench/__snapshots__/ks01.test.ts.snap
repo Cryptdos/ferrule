@@ -14,6 +14,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: screen isn't connected",
+  "warning: Sheet 13: detail E isn't shown on a detail sheet (Place detail…)",
   "warning: Input Supply fan Run (U#) isn't wired to anything",
   "warning: Input Pump Enable (U#) isn't wired to anything",
   "warning: Lift alarms Fault (U#) goes to a channel and has none",

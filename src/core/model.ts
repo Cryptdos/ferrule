@@ -323,6 +323,8 @@ export interface GaItem {
   frame?: string;
   /** A frame: its scale, paper mm per real mm (2 for 2:1, 0.5 for 1:2). Its w and h follow its detail × this. */
   zoom?: number;
+  /** A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, reading from the right; w and h swapped. */
+  turned?: true;
   /** A label plate's engraved text height, mm. */
   textMm?: number;
   /** Where a label plate's text sits (v0.4.x T12): unset, in the middle. */

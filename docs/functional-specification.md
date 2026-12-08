@@ -673,13 +673,16 @@ General arrangement (GA) sheets drawn to scale. Positions and sizes are in milli
 
 ### Details
 
-- **LA-26** The **Detail** tool drags a dashed box round an area on any GA sheet. Boxes are lettered A, B, C… across the project, take a title, and are labelled with the sheet they're shown on: `A (13)`.
-- **LA-27** A GA sheet whose view is Detail has no enclosure and no scale of its own. *Place detail…* puts each detail in a **frame**.
+- **LA-26** The **Detail** tool drags a dashed box round an area on any GA sheet, or a click on an item makes one round it (v0.8 E185, LA-45). Boxes are lettered A, B, C… across the project, take a title, and are labelled with the sheet they're shown on: `A (13)`.
+- **LA-27** A GA sheet whose view is Detail has no enclosure and no scale of its own. *Place detail…* puts each detail in a **frame**, from a table of every detail (v0.8 E193, LA-47).
 - **LA-28** A frame shows what's inside its box, cut off at the frame's edge, at the frame's own scale: 2:1, 1:1, 1:2 or 1:5 (the largest that fits, to start with, and again with *Fit* beside the scale in its Properties), with a caption `DETAIL A: SUPPLY FAN, 1:1 (12)` naming the sheet it's drawn on.
 - **LA-29** Moving or sizing the box changes the frame.
 - **LA-30** You can work through a frame: pick, move, size and edit what it shows, and add rail, trunking or label plates in it. The change is made on the sheet the detail is drawn on and shows in both; Properties says which sheet.
 - **LA-31** A dimension drawn in a frame belongs to the frame and shows only there.
 - **LA-32** A detail is shown in one frame.
+- **LA-45** **A click with the Detail tool on a layout item makes a detail round it** (v0.8 E185): round the item as it's drawn, a door device with its legend, a selector with its plate, a label plate with everything on it, 5 mm clear each side, to the half millimetre. Its letter is the next in turn, and it's resized by its corners and placed as any other. A drag draws one by hand, as before; a click on bare sheet, a dimension or a detail's outline makes none and says *Drag to draw a detail, or click on an item to make one round it*.
+- **LA-46** **A frame turns a quarter turn** (v0.8 E187): *Rotate* in its Properties and `R` turn it clockwise, and again turn it back. Its detail is drawn on its side, everything in it, text and all, reading from the right-hand side of the sheet, and the frame is its detail's size turned, at its scale. Its caption stays upright under it and says nothing of the turn. Working through it (LA-30) works the turned way. The detail itself, on the sheet it's drawn on, doesn't turn: `R` on a detail's box does nothing.
+- **LA-47** **Place detail… is a table of every detail in the project** (v0.8 E193), placed or not, a row each: its letter, its name, its scale (from 2:1, 1:1, 1:2, 1:5), the sheet it's drawn on, the sheet its frame is on or *Not shown yet*, its size on paper at that scale (mm), and *Rotate* (*Turned* when it is). The name, scale and turn are edited in the row: they're the detail's and its frame's own, so a change in the row or in either's Properties shows in both, and its caption follows. For one not shown yet, the scale and turn chosen are what *Place* puts on the sheet. From a row: *Place* (one not shown yet, on a detail sheet; a click on the sheet puts its frame there), *Show* (goes to its frame, or to where it's drawn). Where it won't fit a detail sheet at its scale, its size is amber and a line under the row says *Too big for a detail sheet at 1:1: pick a smaller scale, or turn it*. Sorted by letter to start; a click on a heading sorts by it. A search above finds a detail by its letter or name.
 
 ### Device table
 
