@@ -1870,7 +1870,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 11, the door: each lamp's code in a hatched lens, printed and on screen; lit in Simulate, glowing with its code. A push button whose device is green: *PB* over *Gn* in its button; the same button on its schematic sheet, no colour.
 
-- [ ] **E142. A lamp's test terminal can take its feed from a rail by name, with no wire drawn; and it's drawn as a stub with a dot.** *Missing. PT (lamp), DR-52, SM (lamp test), WN. Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing.*
+- [x] **E142. A lamp's test terminal can take its feed from a rail by name, with no wire drawn; and it's drawn as a stub with a dot.** *Built: PR 295.* *Missing. PT (lamp), DR-52, SM (lamp test), WN. Raised and ruled 7 Dec 2026, on build 0.8.86, from a reference drawing.*
 
   **What's wanted.** Every lamp with a test terminal needs the same wire drawn to the LT rail, which clutters a sheet of lamps. The reference draws a short stub out of the lamp's side ending in a small dot, *LT* above it, and no wire: the name says where it's wired.
 

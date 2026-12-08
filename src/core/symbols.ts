@@ -1356,9 +1356,11 @@ const SYMBOLS: SymbolDef[] = [
         default: "Wh",
       },
       { key: "testPin", label: "Lamp test terminal (T)", type: "bool", default: false },
+      // Its test feed (v0.8 E142), Wired or From a rail: set in Properties (a rail's conductor picked from a list).
+      { key: "testRail", label: "Test feed", type: "text", default: "", hidden: true },
     ],
     kind: () => "lamp",
-    draw(el) {
+    draw(el, t) {
       const r = LAMP_R;
       const d = r * Math.SQRT1_2;
       const colour = str(el, "colour", "Wh");
@@ -1371,19 +1373,20 @@ const SYMBOLS: SymbolDef[] = [
         line([-d, d], [d, -d]),
         term(0.45, TN_TOP, "+V"),
         term(0.45, TN_BOT, "-V"),
-        // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle and of +V and -V.
-        ...(colour ? [text(LAMP_COLOUR_X, 0.45, colour, DETAIL, "start", "note")] : []),
+        // Its colour (Ye, Rd) nearer the lamp (v0.8 E26), clear of the circle; below right where the test stub is on its
+        // right (v0.8 E142).
+        ...(colour ? [test ? text(LAMP_COLOUR_X, 1.9, colour, DETAIL, "start", "note") : text(LAMP_COLOUR_X, 0.45, colour, DETAIL, "start", "note")] : []),
       ];
       const terminals = vterms("+V", "-V");
       if (test) {
-        // Test terminal beside the supply, on the same side, so both wire from above; on the lamp's right (v0.8 E44),
-        // as it was on its left turned over, so the tag and label on the left keep a plain lamp's places.
-        // Enters the bulb from the side, clear of the cross.
-        prims.push(line([2, -HALF], [2, -1.2], [r * 0.87, -r * 0.5]), term(2.45, TN_TOP, "LT", "start"));
-        terminals.unshift({ name: "LT", at: [2, -HALF], dir: "up" });
+        // The test terminal (v0.8 E142): a short stub out of the lamp's right side ending in a small dot, the dot its
+        // terminal. Fed *From a rail*, the rail's name prints above the stub and no wire is drawn; *Wired*, nothing.
+        prims.push(line([r, 0], [LAMP_STUB, 0]), circle(LAMP_STUB, 0, 0.18, true));
+        if (t?.testRail) prims.push(text((r + LAMP_STUB) / 2 + 0.1, -0.45, t.testRail, DETAIL, "middle", "note"));
+        terminals.unshift({ name: "LT", at: [LAMP_STUB, 0], dir: "right" });
       }
       prims.push(...tagAndLabel(-1.8, el));
-      return { prims, terminals, body: { x: -r, y: -r, w: test ? r + 2 : 2 * r, h: 2 * r } };
+      return { prims, terminals, body: { x: -r, y: -r, w: test ? r + LAMP_STUB : 2 * r, h: 2 * r } };
     },
   },
   {
@@ -2574,6 +2577,8 @@ const SYMBOLS: SymbolDef[] = [
 export const LAMP_COLOUR_X = 1.2;
 /** A lamp's radius: 2 units across (v0.8 E95, was 2.6). */
 const LAMP_R = 1.0;
+/** Where a lamp's test stub ends, its dot and terminal (v0.8 E142): a unit out from its right side. */
+const LAMP_STUB = 2;
 
 /** Distribution blocks and power rails: whole-unit taps, a name, a distribution. */
 function barParams(): ParamDef[] {
@@ -3240,6 +3245,8 @@ export interface GeometryText {
   spare?: string[];
   /** A plant view's maker and model, from its device, or *Generic* (v0.8 E139): a line under its description. */
   maker?: string;
+  /** A lamp's test terminal fed *From a rail* (v0.8 E142): the rail's name, printed above its stub. */
+  testRail?: string;
   /** Label with any fields filled in. Defaults to the element's label. */
   label?: string;
   /** A link end whose wire is too short for its label: that label, which it prints (A27). */

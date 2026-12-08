@@ -69,19 +69,20 @@ describe("v0.8 E41: a part's label prints at 1.8 mm under its tag, both right-ju
   });
 });
 
-describe("v0.8 E44: a lamp's test terminal is on its right", () => {
-  test("LT 2 units right of +V, entering the bulb from the right; the tag and label where a plain lamp has them; no terminal names drawn (v0.8 E151)", () => {
+describe("v0.8 E44: a lamp's test terminal is on its right (its stub and dot since v0.8 E142)", () => {
+  test("a stub out of the lamp's right side to a dot, the dot its terminal; the tag and label where a plain lamp has them; no terminal names drawn", () => {
     const withLt = geo("lamp", { testPin: true });
     const plain = geo("lamp");
     const lt = withLt.g.terminals.find((t) => t.name === "LT")!;
-    expect(lt.at).toEqual([2, -2]); // in line with +V, 2 units up (v0.8 E95)
-    expect(lt.dir).toBe("up");
+    expect(lt.at).toEqual([2, 0]);
+    expect(lt.dir).toBe("right");
     const pos = (g: typeof plain.g) => texts(g).filter((x) => x.role === "tag" || x.role === "label").map((x) => [x.at[0], x.at[1]]);
     expect(pos(withLt.g)).toEqual(pos(plain.g));
     expect(texts(withLt.g).some((x) => ["LT", "+V", "-V", "C", "S", "T"].includes(x.text))).toBe(false);
     expect(withLt.g.body.x).toBe(plain.g.body.x);
   });
 });
+
 
 describe("v0.8 E39: a block's or rail's name at its left end, the conductor's name in brackets then the number", () => {
   test("a stack of rails with names of different lengths: the numbers in a column against the rails' left ends", async () => {

@@ -24,6 +24,7 @@
     updateWireSizeRow,
     setWireLabelAt,
     setFlip,
+    setLampTestFeed,
     rotateElements,
     setConductorNumber,
     setConductorCable,
@@ -1040,6 +1041,23 @@
           <select value={sel.every((e) => textDown(e)) ? "down" : "under"} onchange={(e) => { const ids = sel.map((x) => x.id); const v = e.currentTarget.value; editor.apply((p) => { for (const id of ids) updateElement(p, editor.pageId, id, { params: { ptext: v === "down" ? "down" : "" } }); }); }}>
             <option value="under">Under</option>
             <option value="down" disabled={!downOk}>Down</option>
+          </select>
+        </label>
+      {/if}
+      {#if sel.every((e) => e.symbol === "lamp" && e.params.testPin === true)}
+        <!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
+        {@const feed = sel.every((e) => e.params.testRail === sel[0]!.params.testRail) ? String(sel[0]!.params.testRail ?? "") : "~"}
+        <label title="Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire">Test feed
+          <select value={feed} onchange={(e) => { const ids = sel.map((x) => x.id); const v = e.currentTarget.value; if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }}>
+            {#if feed === "~"}<option value="~">Mixed</option>{/if}
+            <option value="">Wired</option>
+            {#each editor.project.supplies as s (s.id)}
+              <optgroup label="From a rail: {s.name}">
+                {#each supplyTree(editor.project, s.id) as { d } (d.id)}
+                  <option value={d.id}>{conductorLabel(editor.project, d)}{d.tag !== undefined ? ` ${d.tag}` : ""}</option>
+                {/each}
+              </optgroup>
+            {/each}
           </select>
         </label>
       {/if}

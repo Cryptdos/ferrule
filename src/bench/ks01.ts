@@ -36,6 +36,8 @@ import {
   addPlant,
   addSection,
   addSupply,
+  addSwitchedLine,
+  setLampTestFeed,
   conductorsOf,
   connect,
   linkContact,
@@ -154,8 +156,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const ltLamp = add("lamp", 90, 52, { label: "TESTED", params: { testPin: true } });
   parts.lampTest = lt;
   parts.ltLamp = ltLamp;
-  w([r24, "80"], [lt, "13"]);
-  wires.lt = w([lt, "14"], [ltLamp, "LT"]);
+  w([r24, "66"], [lt, "13"]);
+  // The lamp test line, LT, switched from 24V by the button (E142): a short rail under it, TESTED wired from its dot.
+  const ltLine = addSwitchedLine(p, V24!.id, { name: "LT", tag: 11, colour: "Rd" });
+  const ltRail = rail(ltLine.id, 84, 39, 10);
+  parts.ltRail = ltRail;
+  w([lt, "14"], [ltRail, "0"]);
+  wires.lt = w([ltRail, "8"], [ltLamp, "LT"]);
   // Its +V through a contact of FAULT, so at rest it's dark until the lamp test is held.
   const kFault = add("contact", 90, 45);
   w([r24, "86"], [kFault, "13"]);
@@ -191,14 +198,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([xd, "1"], [k2, "A1"]);
   w([k1, "A2"], [r0, "99"]);
   w([k2, "A2"], [r0, "109"]);
-  // Two lamps lit through +V, their test terminals on the lamp test's wire (E77): at rest no current
-  // on their LT wires; lamp test held, TESTED shows none on its +V wire.
+  // Two lamps lit through +V, their test terminals fed *From a rail*, LT, by name, with no wire (E77, E142): lamp test
+  // held, TESTED shows none on its +V wire.
   const onLamps = [126, 136].map((x, i) => add("lamp", x, 50, { label: `ON ${i + 1}`, params: { testPin: true } }));
   onLamps.forEach((l, i) => {
     wires[`on${i + 1}Feed`] = w([r24, String(l.pos[0] - 4)], [l, "+V"]);
-    wires[`on${i + 1}Lt`] = w([lt, "14"], [l, "LT"]);
     w([l, "-V"], [r0, String(l.pos[0] - 4)]);
   });
+  setLampTestFeed(p, page.id, onLamps.map((l) => l.id), ltLine.id);
   parts.on1 = onLamps[0]!;
   parts.on2 = onLamps[1]!;
   // A three-phase load straight off a three-phase supply (E81): current on L1, L2 and L3, N back.
@@ -304,7 +311,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Secondary breaker opened: nothing runs on S1 or S2.",
     "Lamp test held: TESTED lights, its T wire runs.",
     "Lift Fault made: its feed and return run, not Alarm's.",
-    "ON 1, 2 lit: T wires still. Held: TESTED's S still.",
+    "ON 1, 2 test fed from LT by name. Held: all lit (E142).",
     "Duct heater: L1, L2, L3 and N all run. Power only:",
     "its view whole, no break (E159).",
     "The fused terminal clicked open: FUSED goes out.",
@@ -710,7 +717,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([ttx, "P2"], [tn, "22"]);
   parts.fuse = fu;
   // Labels at 1.8 mm under the tag, one wrapped (E41); a row of lamps with LT, their texts clear (E44).
-  const lampsLt = [58, 66, 74].map((x) => add("lamp", x, 50, { label: x === 63 ? "A LONG LABEL THAT WRAPS" : "RUN", params: { testPin: true } }));
+  // 10 apart, so each stub and dot (E142) clears the next lamp's tag.
+  const lampsLt = [58, 68, 78].map((x) => add("lamp", x, 50, { label: x === 63 ? "A LONG LABEL THAT WRAPS" : "RUN", params: { testPin: true } }));
   updateElement(p, page.id, lampsLt[1]!.id, { params: { labelWidth: 6 } });
   for (const l of lampsLt) {
     w([t24, String(l.pos[0] - 4)], [l, "+V"]);
@@ -733,7 +741,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateElement(p, page.id, scr2.id, { ratingAt: [0, 2] });
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
-  const sizes = addElement(p, page.id, "wiresizes", [110, 50], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  const sizes = addElement(p, page.id, "wiresizes", [110, 47], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",

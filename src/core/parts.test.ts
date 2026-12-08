@@ -35,15 +35,16 @@ function sheet() {
 }
 
 describe("lamps", () => {
-  test("V+ and V-, with an optional test terminal on the supply side", () => {
+  test("V+ and V-, with an optional test terminal: a stub out of its right side ending in a dot (v0.8 E142)", () => {
     const { add } = sheet();
     expect(terminalNames(add("lamp", 10, 10))).toEqual(["+V", "-V"]);
     const t = add("lamp", 20, 10, { testPin: true });
     expect(terminalNames(t)).toEqual(["LT", "+V", "-V"]);
     const g = localGeometry(t, "");
     const tt = g.terminals.find((x) => x.name === "LT")!;
-    expect(tt.at[1]).toBe(-2); // in line with +V (v0.8 E95)
-    expect(tt.dir).toBe("up");
+    expect(tt.at).toEqual([2, 0]);
+    expect(tt.dir).toBe("right");
+    expect(g.prims.some((x) => x.t === "circle" && x.fill && x.c[0] === 2 && x.c[1] === 0)).toBe(true);
   });
 
   test("the test terminal lights the lamp", () => {

@@ -8,7 +8,7 @@
 import type { Project } from "./model";
 import { ROLE_NAMES, SUPPLY_SYSTEMS } from "./model";
 import { billOfMaterials, endName, pointsSchedule } from "./schedules";
-import { wireSize } from "./conductors";
+import { railFedTests, wireSize } from "./conductors";
 import { colourText } from "./wirecolours";
 import { describeConditions, things } from "./points";
 import { address } from "./xref";
@@ -84,6 +84,16 @@ function wires(project: Project): TestSheet {
         row: [c?.number ?? "", end(a, seg.from[1]), end(b, seg.to[1]), colourText(seg.colour), c ? wireSize(project, c).size : "", `${page.number}-${columnOf(p[0])}`],
       });
     }
+  }
+  // A lamp's test terminal fed from a rail by name (v0.8 E142): its wire, from the lamp to the rail's conductor.
+  for (const f of railFedTests(project)) {
+    const rail = [f.dist.name, f.dist.tag].filter((x) => x !== undefined && x !== "").join(" ");
+    rows.push({
+      sheet: f.page.number,
+      y: f.el.pos[1],
+      x: f.el.pos[0],
+      row: [f.dist.tag === undefined ? "" : String(f.dist.tag), endName(project, f.el, "LT"), rail, colourText(f.dist.colour), f.dist.size ?? "", `${f.page.number}-${columnOf(f.el.pos[0])}`],
+    });
   }
   rows.sort((p, q) => p.sheet - q.sheet || p.y - q.y || p.x - q.x);
   return { key: "wires", title: "Wire check", about: "Each wire, end to end", columns: ["No.", "Wire", "From", "To", "Colour", "Size (mm²)", "Sheet-col"], rows: numbered(rows.map((r) => r.row)), results: true };
