@@ -2751,7 +2751,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: a link end double-clicked to its partner on another sheet and back, with no wait you can feel. The print pictures don't move.
 
-- [ ] **E214. Simulate: a backup fed from another backup comes on.** *Tweak. `sim.ts` (`compile`, the backup pass), E174. Raised and ruled 8 Dec 2026, after 0.8.118.*
+- [x] **E214. Simulate: a backup fed from another backup comes on.** *Built: PR 331.* *Tweak. `sim.ts` (`compile`, the backup pass), E174. Raised and ruled 8 Dec 2026, after 0.8.118.*
 
   **What's wrong.** E174 brings backup points on in one pass. A UPS whose battery input is on another UPS's backed-up bus stays off when the mains goes, even though the first UPS is holding that bus up.
 
@@ -2899,7 +2899,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 15: detail B at 1:1.5, upright.
 
-- [ ] **E228. Simulate: a softer glow, a lighter edge on light wires, dead rails grey.** *Tweak. `Canvas.svelte` (`.sim-rail-glow`, `.sim-rail-edge`, the live wires), the panel's key (`SimPanel.svelte`), E202. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E228. Simulate: a softer glow, a lighter edge on light wires, dead rails grey.** *Built: PR 331.* *Tweak. `Canvas.svelte` (`.sim-rail-glow`, `.sim-rail-edge`, the live wires), the panel's key (`SimPanel.svelte`), E202. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your remarks:* the yellow highlight on wires is a bit strong and makes the wire's colour hard to tell; yellow and white wires have too strong a black outline; cables go grey when dead but rails stay black; the key's swatch for *Live, no colour set* doesn't match the sheet.
 

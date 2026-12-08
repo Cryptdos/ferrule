@@ -317,15 +317,17 @@
   .wires polyline.dead {
     stroke: #a8a8a8;
   }
+  /* E228: the glow fainter and narrower, so the wire's own colour reads first; a light wire's edge thin and mid-grey.
+     The same values as SIM_LOOK (livecolours.ts), which the Simulate panel's key draws from. */
   .wires polyline.live-glow {
     stroke: #ffe27a;
-    stroke-opacity: 0.75;
-    stroke-width: calc(var(--thick) * 3.2);
+    stroke-opacity: 0.4;
+    stroke-width: calc(var(--thick) * 2.6);
     stroke-linecap: round;
   }
   .wires polyline.live-edge {
-    stroke: #333;
-    stroke-width: calc(var(--thick) + 0.12);
+    stroke: #8c8c8c;
+    stroke-width: calc(var(--thick) + 0.06);
   }
   .wires polyline.live-second {
     stroke-dasharray: 1 1;

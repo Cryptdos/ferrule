@@ -7,6 +7,7 @@
    * sort. Where it was left is the editor's while the project is open (`editor.simPanel`).
    */
   import { held } from "../keys";
+  import { LIVE_NO_COLOUR, SIM_LOOK } from "../livecolours";
   import { describeExpectation, things } from "../../core/points";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
@@ -416,11 +417,12 @@
       {#if place.tab === "expect" && onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
     {/if}
   </div>
-  <!-- How wires draw (v0.8 E202): what thin grey, thick, the glow and the dashes mean. Red is a fault's. -->
+  <!-- How wires draw (v0.8 E202): what thin grey, thick, the glow and the dashes mean. Red is a fault's. Each swatch
+       drawn as the sheet draws it, from the same values (E228). -->
   <div class="key" aria-label="Key">
-    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#a8a8a8" stroke-width="1" /></svg>Dead</span>
-    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#ffe27a" stroke-opacity="0.75" stroke-width="7" /><line x1="1" y1="4" x2="25" y2="4" stroke="#6b3d1e" stroke-width="2.4" /></svg>Live, in its own colour</span>
-    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#ffe27a" stroke-opacity="0.75" stroke-width="7" /><line x1="1" y1="4" x2="25" y2="4" stroke="#8a5cd6" stroke-width="2.4" /></svg>Live, no colour set</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke={SIM_LOOK.dead} stroke-width="1" /></svg>Dead</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke={SIM_LOOK.glow} stroke-opacity={SIM_LOOK.glowOpacity} stroke-width="6.2" /><line x1="1" y1="4" x2="25" y2="4" stroke="#6b3d1e" stroke-width="2.4" /></svg>Live, in its own colour</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke={SIM_LOOK.glow} stroke-opacity={SIM_LOOK.glowOpacity} stroke-width="6.2" /><line x1="1" y1="4" x2="25" y2="4" stroke={LIVE_NO_COLOUR} stroke-width="2.4" /></svg>Live, no colour set</span>
     <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#1a1a1a" stroke-width="2.4" /><line x1="1" y1="4" x2="25" y2="4" stroke="#fff" stroke-width="0.8" stroke-dasharray="2 4" /></svg>Current flowing</span>
     <span><svg width="26" height="8"><rect x="1" y="1" width="24" height="6" rx="1" fill="none" stroke="#d42020" stroke-width="1.2" /></svg>Red: a fault</span>
   </div>

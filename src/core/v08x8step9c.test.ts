@@ -157,7 +157,7 @@ describe("E174: tried before it's built on", () => {
       expect(s.unstable).toBe(false);
     }
   });
-  test("a backup whose input is fed only from another backup's wires doesn't come on: one pass, as ruled", () => {
+  test("a backup whose input is fed only from another backup's wires comes on after it (v0.8 E214, turning round one pass)", () => {
     const { p, q, ups } = rig(1);
     // A second UPS whose Battery is the first's bus, its own bus a lamp of its own.
     const pg = p.pages[0]!.id;
@@ -179,6 +179,7 @@ describe("E174: tried before it's built on", () => {
     expect(s.lamps[l2.id]).toBe(true);
     s = sim.settle(c, sim.toggle(c, s, q.id));
     expect(s.energised[`${pointRef(ups[0]!.u.id, "Bus")}:backup`]).toBe(true);
-    expect(s.lamps[l2.id]).toBe(false);
+    // The pass repeats until nothing more comes on (E214): UPS 2's Battery is live from the first's bus, so it gives.
+    expect(s.lamps[l2.id]).toBe(true);
   });
 });

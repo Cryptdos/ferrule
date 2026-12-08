@@ -1170,6 +1170,27 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([backedLamp, "-V"], [rb0, railPin(rb0, 116)]);
   parts.mainsBackup = qm;
   parts.backedLamp = backedLamp;
+  // A backup fed from another backup (E214): a second UPS whose battery input is on the first's bus, its own bus
+  // straight to a lamp. With the mains off both buses are live (the pass repeats until nothing more comes on); with
+  // the first's batteries off too, both are dead.
+  const ups2 = addPlant(p, "", "UPS, second", ["+", "-", "B+", "B-"], {
+    prefix: "T",
+    points: [
+      { name: "Bus", form: "supply-io", pins: ["+", "-"], roles: { "+": "+v", "-": "0v" } },
+      { name: "Battery", form: "supply-in", pins: ["B+", "B-"], roles: { "B+": "+v", "B-": "0v" } },
+    ],
+  });
+  setPlantDesign(p, ups2.id, { inPanel: true });
+  ups2.device = ups.device;
+  plant.ups2 = ups2;
+  const uv2 = placePlantView(p, backup.id, ups2.id, [44, 64]);
+  drop(rb24, uv2, "B+");
+  drop(rb0, uv2, "B-");
+  const backedLamp2 = add("lamp", 62, 74, { label: "BACKED UP 2" });
+  // No device on it, so sheet 14's figures for the first UPS (E174) are as they were: the case is whether it lights.
+  w([uv2, "+"], [backedLamp2, "+V"]);
+  w([uv2, "-"], [backedLamp2, "-V"]);
+  parts.backedLamp2 = backedLamp2;
   note(76, 56, [
     "Simulate: click BATTERY 1 and 2 on. Mains on: the lamp",
     "lit, the UPS a load, its draw in the power supply's",
@@ -1177,6 +1198,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "still lit, the UPS Giving, its load on battery 1.",
     "Battery 1 off: on battery 2. Both off: the lamp out.",
     "Mains back: the UPS a load again (E174).",
+    "UPS 2's battery on UPS 1's bus: MAINS off, both lamps lit;",
+    "both batteries off too, both out (E214).",
   ]);
 
   for (const pg of p.pages) routePage(avoid, pg);

@@ -7,6 +7,12 @@ import { coreCss } from "../core/wirecolours";
 /** The stand-in colour for something live with no colour of its own: a mid violet. Sheet.svelte's `.live` says it too. */
 export const LIVE_NO_COLOUR = "#8a5cd6";
 
+/**
+ * Simulate's look (v0.8 E202, E228), one place for the sheet and the panel's key: a live wire's glow, fainter and
+ * narrower so the wire's own colour reads first; a light wire's thin mid-grey edge; dead wires and rails thin and grey.
+ */
+export const SIM_LOOK = { glow: "#ffe27a", glowOpacity: 0.4, edge: "#8c8c8c", dead: "#a8a8a8" } as const;
+
 /** A colour's relative lightness, 0 to 1, from `#rrggbb`. */
 function lightness(css: string): number {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(css);
