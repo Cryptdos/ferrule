@@ -2148,7 +2148,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 in Simulate: the button on the bar; the line's button opening Devices on the unset draws; one typed, the count falling by the loads that use it (E158).
 
-- [ ] **E165. Check says when a three-line load takes the line-to-neutral voltage and has no neutral.** *Missing. CK (a new statement), beside E124's and the *takes* finding (`src/core/supplies.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on a heater with L1, L2, L3 and N; widened the same day, on a drive with U, V, W and PE whose device takes 230 V and drew no finding on a 400 V supply.*
+- [x] **E165. Check says when a three-line load takes the line-to-neutral voltage and has no neutral.** *Built: PR 305.* *Missing. CK (a new statement), beside E124's and the *takes* finding (`src/core/supplies.ts`). Raised and ruled 7 Dec 2026, on build 0.8.86, on a heater with L1, L2, L3 and N; widened the same day, on a drive with U, V, W and PE whose device takes 230 V and drew no finding on a 400 V supply.*
 
   **What's wanted.** *Your ruling, on the table put to you:* neither voltage is wrong by itself; it's what the device takes against its neutral.
 
@@ -2211,7 +2211,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's marker list: 3-11 as *Field core*.
 
-- [ ] **E170. Check's three-line warning says what the terminal is on.** *Tweak. `lineChecks` (`src/core/supplies.ts`, E124). Raised 7 Dec 2026, on build 0.8.86.*
+- [x] **E170. Check's three-line warning says what the terminal is on.** *Built: PR 305.* *Tweak. `lineChecks` (`src/core/supplies.ts`, E124). Raised 7 Dec 2026, on build 0.8.86.*
 
   **What's wanted.** *Your remark:* *M6-66: W isn't on a line* came up with W wired to a line. Should it say something more exact?
 
