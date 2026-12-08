@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { labelDrag, tableRelease } from "../labeldrag";
+  import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
+  import { held } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
   import Atlas from "./Atlas.svelte";
@@ -487,8 +488,8 @@
     if (g?.kind === "gadrag" && g.guides && frame) return g.guides.flatMap((q) => one(q, (r) => gaRect(r)));
     return [];
   });
-  /** Snap guides on (v0.8 E178): the user's *Guides* switch, and not while Alt is held. */
-  const guidesOn = (e: PointerEvent) => settings.guides !== false && !e.altKey;
+  /** Snap guides on (v0.8 E178): the user's *Guides* switch, and not while Alt is held (E206's *layout-free*). */
+  const guidesOn = (e: PointerEvent) => settings.guides !== false && !held(e, "layout-free");
 
   function hitGa(pt: Vec): GaItem | null {
     // This sheet's own items only: a door's devices drawn from another sheet are edited there.
@@ -770,16 +771,19 @@
   function gaPointerDown(pt: Vec, e: PointerEvent): void {
     if (!frame) return;
     const mm = sheetToGa(frame, pt);
-    const fine = e.shiftKey;
+    // 1 mm steps with Ctrl, 5 mm without (v0.8 E206; it was Shift).
+    const fine = held(e, "layout-fine");
     // In a frame on a detail sheet: the source sheet, in its mm (design-v0.3 §6).
     const thru = page.ga?.view === "detail" && !editor.gaPlace ? throughAt(pt) : null;
     const sm = thru ? toSourceMm(thru, mm) : mm;
     if (editor.gaPlace) {
       const pl = editor.gaPlace;
-      // Ctrl and a click (v0.8 E179): placed, and the next in Place parts' list picked up; else nothing picked up.
-      const next = e.ctrlKey || e.metaKey ? editor.placeNext : null;
+      // Alt and a click (v0.8 E179, E206; it was Ctrl): placed, and the next in Place parts' list picked up; else
+      // nothing picked up.
+      const pickNext = held(e, "layout-place-next");
+      const next = pickNext ? editor.placeNext : null;
       const following = (ok: boolean, placed?: string) => {
-        if (!ok || !(e.ctrlKey || e.metaKey)) return;
+        if (!ok || !pickNext) return;
         editor.gaPlace = next;
         // At a rail's end the next is picked up free (v0.8 E196).
         const it = placed ? (page.gaItems ?? []).find((i) => i.id === placed) : undefined;
@@ -818,14 +822,15 @@
         following(ok);
         return;
       }
-      // On the place offered (v0.8 E196, E197), there; else where it's clicked, against a neighbour on a rail (E195),
-      // or with Alt just there.
+      // On the place offered (v0.8 E196, E197), there; else where it's clicked, against a neighbour on a rail (E195).
+      // Alt and a click picks up the next (E206), so placing butts on a rail as a drop without Alt does; a drag with
+      // Alt is what's just there.
       const there = onOffered(mm) ? offered : null;
       const at: Vec = there ? [there.x, there.y] : [snapMm(mm[0] - pl.w / 2, fine), snapMm(mm[1] - pl.h / 2, fine)];
       let id = "";
       const before = pl.refs.length === 1 ? placedParts(editor.project, pl.refs[0]!) : {};
       const ok = editor.apply((p) => {
-        id = placeGaDevice(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }, { free: e.altKey }).id;
+        id = placeGaDevice(p, editor.pageId, { kind: "device", x: at[0], y: at[1], w: pl.w, h: pl.h, refs: pl.refs, ...(pl.part ? { part: pl.part } : {}) }, { free: false }).id;
       });
       editor.gaPlace = null;
       if (ok) {
@@ -990,7 +995,7 @@
     if (ht) {
       const pid = throughPage(ht.v, ht.it);
       const same = editor.selection.every((id) => throughItems(ht.v).some((i) => i.id === id && throughPage(ht.v, i) === pid));
-      if ((e.shiftKey || e.ctrlKey) && same) {
+      if (held(e, "select-add") && same) {
         editor.selection = selected.has(ht.it.id) ? editor.selection.filter((x) => x !== ht.it.id) : [...editor.selection, ht.it.id];
         return;
       }
@@ -1006,12 +1011,12 @@
     const hit = hitGa(pt);
     // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
     // wholly inside it; Shift and click still adds or takes away the one part.
-    if (e.shiftKey) {
+    if (held(e, "layout-box")) {
       gesture = { kind: "band", start: pt, cur: pt, add: true, ga: true, ...(hit ? { hit: hit.id } : {}) };
       return;
     }
     if (hit) {
-      if (e.ctrlKey) {
+      if (held(e, "layout-pick-add")) {
         editor.selection = selected.has(hit.id) ? editor.selection.filter((x) => x !== hit.id) : [...editor.selection, hit.id];
         return;
       }
@@ -1083,13 +1088,15 @@
   function onWheel(e: WheelEvent) {
     e.preventDefault();
     const [mx, my] = toMm(e);
-    const factor = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015));
+    const factor = Math.exp(e.deltaY * (held(e, "zoom-fast") ? 0.01 : 0.0015));
     const w = Math.min(SHEET_MM.w * 4, Math.max(20, view.w * factor));
     const k = w / view.w;
     view = { x: mx - (mx - view.x) * k, y: my - (my - view.y) * k, w };
   }
 
   function onPointerDown(e: PointerEvent) {
+    // Alt and a click stays on the sheet (v0.8 E206): nothing of the browser's own.
+    if (held(e, "menu-alt")) e.preventDefault();
     // Clicking a tile makes it the one being worked on, then the click does what it does there.
     if (!isActive) editor.activateTile(tile);
     svg!.setPointerCapture(e.pointerId);
@@ -1118,7 +1125,8 @@
       if (hitTable(pt)) return;
       const hit = hitElement(pt);
       const input = hit ? simInputAt(hit, pt) : null;
-      if (input && sim.isPress(input) && !e.shiftKey) {
+      // Alt and a click latches it (v0.8 E206; it was Shift).
+      if (input && sim.isPress(input) && !held(e, "sim-latch")) {
         sim.hold(input, true);
         heldButton = input;
       } else if (input && sim.isPress(input)) {
@@ -1127,18 +1135,18 @@
         sim.operate(input);
       } else if (hit && sim.pushCoil(hit.id)) {
         // A contactor pushed in at its poles (v0.8 E119): its coil's flag. Held while the mouse is down;
-        // Shift+click leaves it in until it's clicked again; one pulled in already isn't pushed further.
+        // Alt+click (v0.8 E206) leaves it in until it's clicked again; one pulled in already isn't pushed further.
         const coil = sim.pushCoil(hit.id)!;
         if (sim.flagOf(coil)) sim.flag(coil);
         else if (sim.state.energised[coil]) return;
-        else if (e.shiftKey) sim.flag(coil);
+        else if (held(e, "sim-push-in")) sim.flag(coil);
         else {
           sim.push(hit.id, true);
           heldPush = hit.id;
         }
       } else if (hit && sim.isFlaggable(hit.id)) {
-        // A coil or timer is flagged by hand (v0.8 E22); Shift+click puts a timer over at once.
-        sim.flag(hit.id, e.shiftKey);
+        // A coil or timer is flagged by hand (v0.8 E22); Alt+click (v0.8 E206) puts a timer over at once.
+        sim.flag(hit.id, held(e, "sim-flag-now"));
       } else gesture = { kind: "pan", client: [e.clientX, e.clientY], start: { x: view.x, y: view.y } };
       return;
     }
@@ -1189,8 +1197,9 @@
       });
       if (id) editor.selection = [id];
       // Place one, then back to Select (note 72), unless the setting says keep placing or
-      // Ctrl is held: each Ctrl+click keeps the part for the next (A14). A plant view is always placed once.
-      if (symbol === "plant-view" || (!settings.keepPlacing && !e.ctrlKey)) {
+      // Alt is held: each Alt+click keeps the part for the next (A14, v0.8 E206; it was Ctrl). A plant view is always
+      // placed once.
+      if (symbol === "plant-view" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
         editor.tool = "select";
         editor.placeSymbol = null;
         editor.placeParams = {};
@@ -1289,10 +1298,10 @@
       gesture = { kind: "endname", id: en.el.id, end: en.end, start: pt, from: en.el.namesAt?.[en.end] ?? [0, 0], delta: [0, 0] };
       return;
     }
-    // A selected coil's tag moves by itself (v0.8 E136): out of its box with Shift held (a plain drag there moves the
-    // coil), and by a plain drag once it's out.
+    // A selected coil's tag moves by itself (v0.8 E136): out of its box with Alt held (v0.8 E206; it was Shift; a plain
+    // drag there moves the coil), and by a plain drag once it's out.
     const tb = selectedTagBlock();
-    if (tb && pointInRect(pt, tb.r, 0.1) && (e.shiftKey || !!tb.el.tagAt)) {
+    if (tb && pointInRect(pt, tb.r, 0.1) && (held(e, "coil-tag-out") || !!tb.el.tagAt)) {
       gesture = { kind: "ratingblock", tag: true, id: tb.el.id, start: pt, from: tb.el.tagAt ?? [0, 0], delta: [0, 0] };
       return;
     }
@@ -1355,7 +1364,7 @@
     }
     const id = hit?.id ?? wireHit?.seg.id;
     if (id) {
-      if (e.shiftKey || e.ctrlKey) {
+      if (held(e, "select-add")) {
         editor.selection = selected.has(id) ? editor.selection.filter((s) => s !== id) : [...editor.selection, id];
         if (!selected.has(id)) return;
       } else if (!selected.has(id)) {
@@ -1369,7 +1378,7 @@
         gesture = { kind: "leg", seg: wireHit.seg.id, leg: wireHit.leg, start: pt, original: pts, points: pts };
       }
     } else {
-      gesture = { kind: "band", start: pt, cur: pt, add: e.shiftKey || e.ctrlKey };
+      gesture = { kind: "band", start: pt, cur: pt, add: held(e, "box-add") };
       if (!gesture.add) editor.selection = [];
     }
   }
@@ -1377,7 +1386,7 @@
   /** Alt as the pointer last moved: a device dropped with it goes where it's dropped (v0.8 E195). */
   let altHeld = false;
   function onPointerMove(e: PointerEvent) {
-    altHeld = e.altKey;
+    altHeld = held(e, "layout-free");
     pointer = toUnits(e);
     const g = gesture;
     if (!g) return;
@@ -1406,7 +1415,8 @@
     } else if (g.kind === "gadrag" || g.kind === "gasize") {
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
-      g.delta = [snapMm(mm[0] - g.start[0], e.shiftKey), snapMm(mm[1] - g.start[1], e.shiftKey)];
+      // 5 mm steps, 1 mm with Ctrl (v0.8 E206; it was Shift).
+      g.delta = [snapMm(mm[0] - g.start[0], held(e, "layout-fine")), snapMm(mm[1] - g.start[1], held(e, "layout-fine"))];
       // Layout: the selection's edges and centre lines snap to other items' close by, a guide drawn (v0.8 E91).
       if (g.kind === "gadrag" && !g.through && guidesOn(e)) {
         const s = layoutSnap(g.ids, g.delta);
@@ -1416,7 +1426,7 @@
       // Distances to what's about, with the guides (v0.8 E198).
       if (g.kind === "gadrag") g.gaps = !g.through && guidesOn(e);
       // A rail dragged alone is held midway between two runs (v0.8 E201), over any guide.
-      if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !e.altKey) {
+      if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !held(e, "layout-free")) {
         const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
         const m = it ? railMidway(page, { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h }, layoutArea(), mmReach(), [it.id]) : null;
         if (m) {
@@ -1442,34 +1452,37 @@
     } else if (g.kind === "ganew") {
       if (!frame) return;
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
-      g.cur = [snapMm(mm[0], e.shiftKey), snapMm(mm[1], e.shiftKey)];
+      g.cur = [snapMm(mm[0], held(e, "layout-fine")), snapMm(mm[1], held(e, "layout-fine"))];
     } else if (g.kind === "point") {
       g.delta = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
     } else if (g.kind === "elsize") {
       let d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
       // A picture keeps its shape (hold Shift to stretch it).
-      if (g.keepShape && !e.shiftKey) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
+      if (g.keepShape && !held(e, "picture-stretch")) d = [d[0], Math.round(((g.size[0] + d[0]) * g.size[1]) / g.size[0]) - g.size[1]];
       g.delta = d;
     } else if (g.kind === "mark") {
       const el = page.elements.find((x) => x.id === g.id);
       if (el) {
         const lay = viewLayout(el);
-        g.t = nearestOnOutline(lay, [pointer[0] - el.pos[0], pointer[1] - el.pos[1]]);
+        // Freely round the outline, and in half units with Ctrl, as every label (v0.8 E217's sweep).
+        const at: Vec = [pointer[0] - el.pos[0], pointer[1] - el.pos[1]];
+        g.t = nearestOnOutline(lay, held(e, "mark-snap") ? [Math.round(at[0] * 2) / 2, Math.round(at[1] * 2) / 2] : at);
       }
     } else if (g.kind === "labelblock" || g.kind === "ratingblock" || g.kind === "endname") {
-      g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
+      g.delta = labelDrag(held(e, "label-snap"), pointer, g.start);
     } else if (g.kind === "railcode") {
-      // Along the rail and nowhere else, in half units (a quarter with Ctrl), as a wire's colour slides on its wire.
+      // Along the rail and nowhere else, freely, and in half units with Ctrl, as every label (v0.8 E217, turning round
+      // E155's halves and quarters).
       const d = (pointer[0] - g.start[0]) * g.dir[0] + (pointer[1] - g.start[1]) * g.dir[1];
-      const step = e.ctrlKey || e.metaKey ? 4 : 2;
-      g.along = Math.round(d * step) / step;
+      g.along = held(e, "rail-code-snap") ? Math.round(d * 2) / 2 : Math.round(d * 100) / 100;
     } else if (g.kind === "wiretext") {
+      // Freely along its wire, and in half units along it with Ctrl (v0.8 E217).
       const seg = page.segments.find((x) => x.id === g.seg);
-      if (seg) g.f = fractionAlong(routeOf(page, seg), pointer);
+      if (seg) g.f = snapAlong(routeOf(page, seg), fractionAlong(routeOf(page, seg), pointer), held(e, "wire-text-snap"));
     } else if (g.kind === "table") {
       // As a label is (v0.8 E42); nothing moves until its coil is selected (E46).
       if (Math.hypot(pointer[0] - g.start[0], pointer[1] - g.start[1]) > 0.3) g.moved = true;
-      if (g.movable) g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
+      if (g.movable) g.delta = labelDrag(held(e, "label-snap"), pointer, g.start);
     } else if (g.kind === "boundary") {
       g.y = Math.round(Math.max(0, Math.min(AREA_UNITS.h, pointer[1])));
     }

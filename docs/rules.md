@@ -89,10 +89,19 @@ Settled, and not to creep back.
   - *SPARE* (E144, E154)
 
   There's no *Streamlined* (E152).
-- **R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.
-  - **Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.
-  - **Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.
-  - **Alt:** just there, for one drag or drop: no guides or distances, no butting on a rail, no snap midway.
+- ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~
+  - ~~**Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.~~
+  - ~~**Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.~~
+  - ~~**Alt:** just there, for one drag or drop: no guides or distances, no butting on a rail, no snap midway.~~
+  - ~~**Right-click:** Layout's align and distribute menu, the only right-click menu.~~
+  - ~~**Esc:** cancel, then close the top window, then clear the selection.~~
+  *Turned round by E206, 8 Dec 2026 (v0.8.x9): Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.*
+- **R41. One scheme for the modifier keys,** wherever they're used (E206, 8 Dec 2026): **Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** Keys people already know keep their meaning. Every modifier and short key is a row of one table in the program (`src/web/keys.ts`), and code reads them only through it (E207 shows its rows as hints). A new use fits one of these, or an entry says why not.
+  - **Kept, as people expect them:** Shift+click and Ctrl+click add to or take from a selection; Shift and a drag on a layout boxes; Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+A, Ctrl+D and Ctrl+V.
+  - **Ctrl, fine control:** everything dragged on a schematic sheet (a label, rating, tag, rail's name or colour code, coil's table, wire's text, plant's mark) moves freely and snaps to half a unit with Ctrl (E217). A layout drag goes in 5 mm steps, 1 mm with Ctrl.
+  - **Alt, the alternative:** placing in Draft, Alt and a click places and keeps placing; placing on a layout, Alt and a click places and picks up the next; Alt and a drag pulls a coil's tag out of its box; in Simulate, Alt and a click latches a push button, leaves a contactor in and flags a timer at once; dragging on a layout, Alt turns the helpers off (no guides or distances, no butting on a rail, no snap midway). Alt on its own stays on the sheet.
+  - **Shift, the bigger step:** the arrow keys (Draft 2 units, a layout 5 mm) and scrolling in a number box (ten steps).
+  - **Ctrl and Alt together** where both apply: a layout drag in 1 mm steps with the helpers off.
   - **Right-click:** Layout's align and distribute menu, the only right-click menu.
   - **Esc:** cancel, then close the top window, then clear the selection.
 

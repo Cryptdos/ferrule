@@ -148,7 +148,7 @@
     if (!fits(c)) return;
     editor.tool = "select";
     editor.gaPlace = picked === key(c) ? null : asPlace(c);
-    if (editor.gaPlace) editor.flash(`Click on the sheet to place ${c.label}; Ctrl and click places it and picks up the next. Devices snap onto a DIN rail.`);
+    if (editor.gaPlace) editor.flash(`Click on the sheet to place ${c.label}; Alt and click places it and picks up the next. Devices snap onto a DIN rail.`);
   }
 </script>
 
@@ -227,9 +227,9 @@
     </div>
     <p class="foot">
       {#if pickedRow}
-        Picked up: <b>{pickedRow.label}</b>. {nextRow ? `Ctrl and click places it and picks up ${nextRow.label}.` : "It's the last in the list: Ctrl and click picks up nothing more."}
+        Picked up: <b>{pickedRow.label}</b>. {nextRow ? `Alt and click places it and picks up ${nextRow.label}.` : "It's the last in the list: Alt and click picks up nothing more."}
       {:else}
-        Pick a part, then click on the sheet to place it. Hold Ctrl as you click to pick up the next in the list.
+        Pick a part, then click on the sheet to place it. Hold Alt as you click to pick up the next in the list.
       {/if}
     </p>
   {/if}

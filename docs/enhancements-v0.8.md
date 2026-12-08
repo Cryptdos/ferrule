@@ -2633,7 +2633,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01's fan sheets (12, 14, 16, 23 at 0.8.86) and its layout: the bus out once, fan to fan, and back to its end terminals. *This moves those sheets on a print.*
 
-- [ ] **E206. Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** *Tweak. Every modifier key in Draft, Annotate, Layout and Simulate (`Canvas.svelte`, `EditorView.svelte`, `SimPanel.svelte`). Raised and ruled 8 Dec 2026, after 0.8.118, talking through approachability. Turns round R41. Goes with E207.*
+- [x] **E206. Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** *Built: PR 326.* *Tweak. Every modifier key in Draft, Annotate, Layout and Simulate (`Canvas.svelte`, `EditorView.svelte`, `SimPanel.svelte`). Raised and ruled 8 Dec 2026, after 0.8.118, talking through approachability. Turns round R41. Goes with E207.*
 
   **What's wrong.** Shift means three things on a layout sheet: a finer step while dragging (1 mm), a selection box, and a bigger nudge (5 mm). Ctrl and Alt are as mixed. Someone who doesn't know the keys can't guess them.
 
@@ -2784,7 +2784,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: a breaker picked, its distance to the plate's edge clicked, 25 typed: it sits 25 mm from the edge; Ctrl+Z puts it back.
 
-- [ ] **E217. A rail's colour code slides freely; Ctrl snaps it.** *Fix. `Canvas.svelte` (the `railcode` drag), E155, E42. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E217. A rail's colour code slides freely; Ctrl snaps it.** *Built: PR 326.* *Fix. `Canvas.svelte` (the `railcode` drag), E155, E42. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remark:* rail labels drag freely, with Ctrl to snap, but the rail colour codes added lately snap by default. Reversed. It needs to be consistent across the app. It is reversed: a label, a rating, a rail's name and a coil's table drag freely and snap to half a unit with Ctrl (`labelDrag`); a rail's code snaps to half a unit by itself and to a quarter with Ctrl.
 

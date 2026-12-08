@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { held } from "../keys";
   import { addPage, addSparePage, deletePage, duplicatePage, movePage } from "../../core/ops";
   import NewGaSheetDialog from "./NewGaSheetDialog.svelte";
   import { columnOf } from "../../core/geometry";
@@ -87,7 +88,7 @@
 
   function pick(e: MouseEvent, page: Page, id: string) {
     if (page.id !== editor.pageId) editor.setPage(page.id);
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    if (held(e, "select-add")) {
       editor.selection = selected.has(id) ? editor.selection.filter((x) => x !== id) : [...editor.selection, id];
       return;
     }
