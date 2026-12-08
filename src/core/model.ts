@@ -57,7 +57,7 @@ export const FORMAT = "ferrule";
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 49;
+export const FORMAT_VERSION = 50;
 
 export type ParamValue = string | number | boolean;
 
@@ -325,6 +325,8 @@ export interface GaItem {
   zoom?: number;
   /** A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, reading from the right; w and h swapped. */
   turned?: true;
+  /** Trunking run up and down (v0.8 E190): its width across, `w`, and its length `h`; else across the sheet, `h` and `w`. */
+  upright?: true;
   /** A label plate's engraved text height, mm. */
   textMm?: number;
   /** Where a label plate's text sits (v0.4.x T12): unset, in the middle. */

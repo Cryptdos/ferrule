@@ -1,6 +1,6 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
-  import { addPlatesForDoors, setHandleFree, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, sizeEarthBar } from "../../core/ops";
+  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, sizeEarthBar } from "../../core/ops";
   import {
     GA_SCALES,
     VIEW_NAMES,
@@ -34,7 +34,7 @@
     plateTag,
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
-  import { doorDeviceSize, earthBarSize, handleTie, hasDoorHandle, placedParts } from "../../core/ga";
+  import { doorDeviceSize, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -325,6 +325,14 @@
         <!-- A door device is its device's size, or the default for its kind (v0.8 E189): read only here. -->
         <label>Width (mm)<input type="number" value={one.w} disabled /></label>
         <label>Height (mm)<input type="number" value={one.h} disabled /></label>
+      {:else if one.kind === "trunking"}
+        <!-- Trunking comes in standard widths, picked here; only its length is typed or dragged (v0.8 E190). -->
+        {@const ts = trunkingSize(one)}
+        <label>Width (mm)<select value={String(ts.width)} onchange={(e) => { const w = Number(e.currentTarget.value); editor.trunkingWidth = w; editor.apply((p) => setTrunkingWidth(p, ip.id, one.id, w)); }}>
+          {#if !TRUNKING_WIDTHS.includes(ts.width)}<option value={String(ts.width)} disabled>{ts.width} (not a standard width)</option>{/if}
+          {#each TRUNKING_WIDTHS as w (w)}<option value={String(w)}>{w}</option>{/each}
+        </select></label>
+        <label>Length (mm)<input type="number" step="5" min="5" value={ts.length} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.upright ? { h: num(e.currentTarget.value) } : { w: num(e.currentTarget.value) }))} /></label>
       {:else}
       <label>Width (mm)<input type="number" step="5" value={one.w} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { w: num(e.currentTarget.value) }))} /></label>
       <label>Height (mm)<input type="number" step="5" value={one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { h: num(e.currentTarget.value) }))} /></label>
@@ -349,7 +357,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm){doorSize ? "." : "; drag the corner square to size it."}</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Shift for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

@@ -556,6 +556,11 @@
   /** The sheet an item seen through a frame is edited on: the source sheet, or this one for a frame's dimension. */
   const throughPage = (v: FrameView, it: GaItem) => (it.kind === "dim" ? editor.pageId : v.page.id);
 
+  /** Where an item's sizing handle is: its corner; trunking's at the middle of its far end, as only its length is
+   *  dragged (v0.8 E190). */
+  const handleAt = (it: Pick<GaItem, "kind" | "upright">, r: { x: number; y: number; w: number; h: number }): Vec =>
+    it.kind === "trunking" ? (it.upright ? [r.x + r.w / 2, r.y + r.h] : [r.x + r.w, r.y + r.h / 2]) : [r.x + r.w, r.y + r.h];
+
   /** The one selected GA item's corner handle, for sizing rails, trunking, devices and label plates. */
   function gaCorner(): { it: GaItem; at: Vec } | null {
     if (editor.selection.length !== 1) return null;
@@ -564,7 +569,7 @@
     if (it && (it.kind === "dim" || it.kind === "frame" || doorDevicePart(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
-    return it && r ? { it, at: [r.x + r.w, r.y + r.h] } : null;
+    return it && r ? { it, at: handleAt(it, r) } : null;
   }
   /** The same, for one item selected through a frame. */
   function throughCorner(): { it: GaItem; v: FrameView; at: Vec } | null {
@@ -573,7 +578,7 @@
     const it = v ? throughItems(v).find((x) => x.id === editor.selection[0]) : undefined;
     if (!v || !it || it.kind === "dim" || doorDevicePart(editor.project, it)) return null;
     const r = throughRect(v, it);
-    return r ? { it, v, at: [r.x + r.w, r.y + r.h] } : null;
+    return r ? { it, v, at: handleAt(it, r) } : null;
   }
 
   // Dimensions: click each point (it snaps to the enclosure and to items'
@@ -892,7 +897,10 @@
     }
     if (g.kind === "gasize") {
       const it = items.find((i) => i.id === g.id);
-      return it ? new Map([[it.id, { ...it, w: Math.max(5, g.size[0] + g.delta[0]), h: Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
+      // Trunking: its length only (v0.8 E190).
+      const tw = it?.kind === "trunking" && it.upright;
+      const th = it?.kind === "trunking" && !it.upright;
+      return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
   });
@@ -902,7 +910,10 @@
     if (g?.kind !== "ganew" || !frame) return null;
     const x = Math.min(g.start[0], g.cur[0]);
     const y = Math.min(g.start[1], g.cur[1]);
-    const box = { x, y, w: Math.abs(g.cur[0] - g.start[0]), h: Math.abs(g.cur[1] - g.start[1]) };
+    let box = { x, y, w: Math.abs(g.cur[0] - g.start[0]), h: Math.abs(g.cur[1] - g.start[1]) };
+    // Trunking at the width in use, along the line dragged as a rail is (v0.8 E190).
+    const tw = editor.trunkingWidth;
+    if (g.what === "trunking") box = box.w >= box.h ? { x, y: g.start[1] - tw / 2, w: box.w, h: tw } : { x: g.start[0] - tw / 2, y, w: tw, h: box.h };
     return gaRect(g.through ? toFrameMm(g.through, box) : { id: "", kind: "rail", ...box });
   });
 
@@ -1483,17 +1494,17 @@
       const y = Math.min(g.start[1], g.cur[1]);
       const dx = Math.abs(g.cur[0] - g.start[0]);
       const dy = Math.abs(g.cur[1] - g.start[1]);
-      // A rail is 35 mm across; trunking as drawn (or 40 mm across if just a line).
+      // A rail is 35 mm across; trunking the width last used (v0.8 E190), its drag its length.
       const horizontal = dx >= dy;
-      const across = what === "rail" ? 35 : Math.max(40, horizontal ? dy : dx);
+      const across = what === "rail" ? 35 : editor.trunkingWidth;
       const len = Math.max(20, horizontal ? dx : dy);
       let id = "";
       const onPage = g.through?.page.id ?? editor.pageId;
       editor.apply((p) => {
         id = addGaItem(p, onPage, {
           kind: what,
-          x: horizontal ? x : x - (what === "rail" ? across / 2 : 0),
-          y: horizontal ? y - (what === "rail" ? across / 2 : 0) : y,
+          x: horizontal ? x : (what === "rail" ? x : g.start[0]) - across / 2,
+          y: horizontal ? (what === "rail" ? y : g.start[1]) - across / 2 : y,
           w: horizontal ? len : across,
           h: horizontal ? across : len,
         }).id;
@@ -2212,7 +2223,8 @@
             {#if r}
               <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
               {#if editor.selection.length === 1 && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
-                <rect class="handle" x={r.x + r.w - 0.5} y={r.y + r.h - 0.5} width="1" height="1" />
+                {@const at = handleAt(it, r)}
+                <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
               {/if}
             {/if}
           {/if}
@@ -2225,7 +2237,8 @@
             <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
             <!-- No corner square on a door device: it's its device's size (v0.8 E189). -->
             {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
-              <rect class="handle" x={r.x + r.w - 0.5} y={r.y + r.h - 0.5} width="1" height="1" />
+              {@const at = handleAt(it, r)}
+              <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
             {/if}
           {/if}
         {/if}
