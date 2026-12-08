@@ -28,6 +28,7 @@ import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import {
   addCloud,
+  addEarthBar,
   addElement,
   addGaDim,
   addGaItem,
@@ -1213,6 +1214,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 840, h: 60 });
   }
   placeModulesOnGa(p, back.id, modules.map((m) => m.id), [65, railsY[0]!]);
+  // The earth bar under the last trunking (v0.8 E149), as one commonly found in a panel.
+  addEarthBar(p, back.id, [280, 1115]);
   {
     const cands = gaCandidates(p, () => "").filter((c) => !c.door);
     const at = (c: (typeof cands)[number], x: number, y: number) =>

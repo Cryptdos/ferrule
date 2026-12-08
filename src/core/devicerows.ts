@@ -4,9 +4,9 @@
  * is. One row for each drawn part, one for each terminal strip, and one for
  * each module and plant item, in the field or in the panel.
  */
-import { SUITS, deviceById, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
+import { SUITS, earthBarSize, deviceById, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
 import type { ProjectDevice } from "./devices";
-import type { Element, Project } from "./model";
+import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
 import { deviceKeySuits, plantLabel } from "./ops";
 import { getSymbol } from "./symbols";
@@ -98,6 +98,13 @@ export function deviceRows(project: Project): DeviceRow[] {
     const key = `strip:${name}`;
     rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, type: "Terminal strip", suits: deviceKeySuits(project, key) ?? [], device: deviceById(project, project.stripDevices?.[name]), sheet: s.sheet });
   }
+  // Each earth bar on the layout (v0.8 E149): no tag, by its size, with the other blocks.
+  for (const pg of project.pages)
+    for (const it of pg.gaItems ?? []) {
+      if (it.kind !== "earthbar") continue;
+      const z = earthBarSize(it);
+      rows.push({ key: `ebar:${it.id}`, group: "other", tag: "", what: `Earth bar · ${z.length} mm, ${z.points} × ${z.hole}`, type: "Earth bar", suits: ["earthBar"], device: deviceById(project, it.device), sheet: pg.number });
+    }
   for (const it of project.plant) {
     const sheet = viewsOf(project, it.id)[0]?.page.number ?? 0;
     if (it.module) {
@@ -140,6 +147,7 @@ export function newDeviceFor(project: Project, key: string | undefined): { kind:
   if (!suits) return plain;
   const sizes = gaSizes(project);
   if (kind === "strip") return { kind: "terminal", w: sizes.terminal!.w, h: sizes.terminal!.h };
+  if (kind === "ebar") return { kind: "earthBar", w: EARTH_BAR.w, h: EARTH_BAR.h };
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id)!;
     return { kind: suits[0]!, ...moduleGaSize(project, { ...it, device: undefined }) };

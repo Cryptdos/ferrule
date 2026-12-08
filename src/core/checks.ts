@@ -4,17 +4,17 @@
  */
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
-import { plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
+import { earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
-import { portLabel, portsMate, plantLabel } from "./model";
+import { EARTH_DIST, portLabel, portsMate, plantLabel } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
-import { blockWays, routeOf } from "./wires";
+import { blockWays, isEarthBar, isOnEarth, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
@@ -334,6 +334,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...codeOverlaps(project));
   out.push(...railFedChecks(project));
   out.push(...feedChecks(project));
+  out.push(...earthBarChecks(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
     for (const el of page.elements)
@@ -348,7 +349,8 @@ function checkAll(project: Project): Finding[] {
 
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
   if (project.devices?.length) {
-    const rows = deviceRows(project);
+    // An earth bar (v0.8 E149) takes and draws nothing: its device is for the bill of materials alone.
+    const rows = deviceRows(project).filter((r) => r.type !== "Earth bar");
     const none = rows.filter((r) => !r.device);
     if (none.length)
       out.push({
@@ -408,7 +410,7 @@ function checkAll(project: Project): Finding[] {
         const door = page.ga.view === "door-front";
         const leaves = door && !page.ga.columns?.length ? sheetLeaves(project, page) : [];
         const e = 0.5;
-        const name = { rail: "a DIN rail", trunking: "trunking", device: "a device", label: "a label plate" } as Record<string, string>;
+        const name = { rail: "a DIN rail", trunking: "trunking", device: "a device", label: "a label plate", earthbar: "an earth bar" } as Record<string, string>;
         for (const it of page.gaItems ?? []) {
           const what = name[it.kind];
           if (!what) continue;
@@ -860,11 +862,44 @@ function feedChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages)
     for (const el of page.elements) {
-      if (el.symbol !== "rail" || el.params.drawsAs !== "feed" || typeof el.params.dist !== "string" || railed.has(el.params.dist)) continue;
+      // The Earth (v0.8 E149) comes in from nowhere: a feed on it needs no rail.
+      if (el.symbol !== "rail" || el.params.drawsAs !== "feed" || typeof el.params.dist !== "string" || el.params.dist === EARTH_DIST || railed.has(el.params.dist)) continue;
       const d = project.distributions.find((x) => x.id === el.params.dist);
       out.push({ level: "warning", message: `Sheet ${page.number}: the feed ${d?.name ?? ""} has no rail drawn as a rail on any sheet: draw one, where its supply comes in`.replace("feed  has", "feed has"), pageId: page.id, ids: [el.id] });
     }
   return out;
+}
+
+/**
+ * The earth connections against the earth bars' points (v0.8 E149, CK-84): each wire that ends on an earth rail (or a
+ * feed on the Earth) or on an earth symbol on the Earth, once, against the connection points of the earth bars on the
+ * layout. Only where the job has a backplate laid out; quiet where there are enough.
+ */
+export function earthConnections(project: Project): number {
+  let n = 0;
+  for (const pg of project.pages) {
+    if (pg.ga) continue;
+    const byId = new Map(pg.elements.map((e) => [e.id, e]));
+    for (const s of pg.segments) {
+      const ends = [byId.get(s.from[0]), byId.get(s.to[0])];
+      if (ends.some((e) => (e?.symbol === "rail" && isEarthBar(e)) || (e?.symbol === "earth" && isOnEarth(e)))) n++;
+    }
+  }
+  return n;
+}
+
+function earthBarChecks(project: Project): Finding[] {
+  const plate = project.pages.find((pg) => pg.ga?.view === "backplate");
+  if (!plate) return [];
+  const n = earthConnections(project);
+  if (!n) return [];
+  const bars = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar"));
+  const points = bars.reduce((a, it) => a + earthBarSize(it).points, 0);
+  const many = `${n} earth connection${n === 1 ? "" : "s"}`;
+  if (!bars.length) return [{ level: "warning", message: `Sheet ${plate.number}: ${many} and no earth bar on the layout`, pageId: plate.id, ids: [] }];
+  if (points >= n) return [];
+  const on = project.pages.find((pg) => (pg.gaItems ?? []).some((it) => it.kind === "earthbar"))!;
+  return [{ level: "warning", message: `Sheet ${on.number}: ${many}; the layout's bars have ${points} point${points === 1 ? "" : "s"}: ${n - points} short`, pageId: on.id, ids: bars.filter((b) => on.gaItems?.includes(b)).map((b) => b.id) }];
 }
 
 /**

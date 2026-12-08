@@ -54,8 +54,10 @@ export const FORMAT = "ferrule";
  *     contact's pole set by hand (poleByHand), a rail's slid colour codes (codesAt), Generic (generic), a plant view's
  *     Text (ptext), a controller's module views' name (nameAt).
  * 46: v0.8.x8 step 6b (E143), a rail's Draws as (drawsAs): Rail or Feed.
+ * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
+ *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 46;
+export const FORMAT_VERSION = 47;
 
 export type ParamValue = string | number | boolean;
 
@@ -287,7 +289,7 @@ export interface GaItem {
    * lettered). "frame": on a detail sheet, what's inside one detail, at the
    * frame's own scale (design-v0.3 §6).
    */
-  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame";
+  kind: "rail" | "trunking" | "device" | "label" | "dim" | "detail" | "frame" | "earthbar";
   x: number;
   y: number;
   w: number;
@@ -331,7 +333,18 @@ export interface GaItem {
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */
   dim?: GaDim;
+  /** An earth bar (v0.8 E149): its thickness in mm; its length and width are its w and h, the longer its length. */
+  thick?: number;
+  /** An earth bar: its connection points along it, at an even pitch between a fixing at each end. */
+  points?: number;
+  /** An earth bar: its points' size, as written ("M5"). */
+  hole?: string;
+  /** An earth bar: its device, for the bill of materials (picked in Design's Devices view). */
+  device?: string;
 }
+
+/** An earth bar as it starts (v0.8 E149): one commonly found in a panel, 450 mm long, 15 × 5 mm, 20 points, M5. */
+export const EARTH_BAR = { w: 450, h: 15, thick: 5, points: 20, hole: "M5" } as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */
 export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] as const;
@@ -932,7 +945,8 @@ export interface Supply {
 export type SupplySystem = "1ph" | "3ph" | "3ph-n" | "dc" | "dc-split" | "ac-control";
 
 /** What a conductor is in its supply: set by the system, shown and not picked. */
-export type ConductorRole = "line" | "l1" | "l2" | "l3" | "neutral" | "dc+" | "dc0" | "m" | "dc-";
+// "pe": the panel's one Earth (v0.8 E149), on no supply.
+export type ConductorRole = "line" | "l1" | "l2" | "l3" | "neutral" | "dc+" | "dc0" | "m" | "dc-" | "pe";
 
 /** Each system, the conductors it has by role, in order. */
 export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: ConductorRole[]; ac: boolean }[] = [
@@ -947,16 +961,24 @@ export const SUPPLY_SYSTEMS: { value: SupplySystem; label: string; roles: Conduc
 ];
 
 /** A role as shown, and a new conductor's name. */
-export const ROLE_NAMES: Record<ConductorRole, string> = { line: "Line", l1: "L1", l2: "L2", l3: "L3", neutral: "Neutral", "dc+": "+V", dc0: "0V", m: "M", "dc-": "-V" };
+export const ROLE_NAMES: Record<ConductorRole, string> = { line: "Line", l1: "L1", l2: "L2", l3: "L3", neutral: "Neutral", "dc+": "+V", dc0: "0V", m: "M", "dc-": "-V", pe: "Earth" };
+
+/**
+ * The panel's one Earth (v0.8 E149), built in: every project has it, on no supply, with no voltage and no load. Every
+ * earth symbol but a clean earth (FE), every terminal of the Earth type and every earth block is on it; a rail on it
+ * is an earth rail. A separate clean earth is an ordinary conductor of the drafter's naming.
+ */
+export const EARTH_DIST = "earth";
+export const earthDistribution = (): Distribution => ({ id: EARTH_DIST, supply: "", role: "pe", name: "E", colour: "GnYe" });
 
 /**
  * Where a role's conductor goes when the system changes (v0.6 E29): Line
  * becomes L1 and keeps its name, tag and colour, as a return stays a return.
  */
-export const ROLE_SLOT: Record<ConductorRole, string> = { line: "feed", l1: "feed", "dc+": "feed", l2: "feed2", l3: "feed3", neutral: "return", dc0: "return", m: "return", "dc-": "minus" };
+export const ROLE_SLOT: Record<ConductorRole, string> = { line: "feed", l1: "feed", "dc+": "feed", l2: "feed2", l3: "feed3", neutral: "return", dc0: "return", m: "return", "dc-": "minus", pe: "earth" };
 
 /** A role that feeds (Line, L1 to L3, +V; -V feeds against M), or returns (Neutral, 0V, M). */
-export const roleFeeds = (r: ConductorRole) => ROLE_SLOT[r] !== "return";
+export const roleFeeds = (r: ConductorRole) => ROLE_SLOT[r] !== "return" && r !== "pe";
 
 export const systemOf = (s: SupplySystem) => SUPPLY_SYSTEMS.find((x) => x.value === s) ?? SUPPLY_SYSTEMS[0]!;
 
@@ -1174,7 +1196,7 @@ export function newProject(id: string, title = "Untitled project"): Project {
     titleBlock: "default-a4",
     plant: [],
     supplies: [],
-    distributions: [],
+    distributions: [earthDistribution()],
     pages: [newPage(1, "Sheet 1")],
     conductors: [],
     revisions: [{ rev: "A", date: "", drawnBy: "", description: "First issue", status: "", clouds: [] }],

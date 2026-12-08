@@ -61,7 +61,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | 30 | The second digital output module |
 | 31 | The door: the display, every lamp and selector with its legend plate, the name and danger plates, the panel data |
 | 32 | Detail A: the legend plates at 1:5 (the original's label sheet) |
-| 33 | The backplate: the controller on the top rail, the rest below |
+| 33 | The backplate: the controller on the top rail, the rest below, the earth bar under the last rail (v0.8 E149) |
 
 ## Where it differs from the original
 

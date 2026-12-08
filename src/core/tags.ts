@@ -1,6 +1,6 @@
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
-import { plantLabel, voltageBand, type Element, type Project } from "./model";
+import { EARTH_DIST, plantLabel, voltageBand, type Element, type Project } from "./model";
 import { coilType, contactPole, isBar, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
@@ -111,8 +111,10 @@ export function elementTexts(el: Element, project: Project): GeometryText {
     // On a supply: a block or rail is named after it, with its tag (CCT 4, design-wire-numbering §2).
     const d = typeof el.params.dist === "string" && el.params.dist ? project.distributions.find((x) => x.id === el.params.dist) : undefined;
     t.name = d ? [d.name, d.tag].filter((x) => x !== undefined && x !== "").join(" ") : String(el.params.name ?? "");
+    // On the panel's Earth (v0.8 E149): its name as it is, the earth sign beside it; it has no number.
+    if (d?.id === EARTH_DIST) t.earth = true;
     // Printed number first, the conductor's name small in brackets after it (v0.8 E36): `1 (L)`, `4 (CCT)`.
-    if (d) t.barName = { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
+    else if (d) t.barName = { number: d.tag === undefined ? "" : String(d.tag), conductor: d.name };
     // Its colour, as Colour check reads it: its own, else its distribution's (v0.8 E132).
     const code = colourText(String(el.params.colour ?? "") || d?.colour);
     if (code) t.barColour = code;

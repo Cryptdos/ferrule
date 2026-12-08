@@ -35,7 +35,7 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 2 | Revisions and the symbol legend |
 | 3 | The door at true scale: two leaves, the lamps, the touchscreen, the label plates |
 | 4, 6, 7, 22 | Spare |
-| 5 | The backplate at true scale: the controller, the panel's parts, the terminal strips |
+| 5 | The backplate at true scale: the controller, the panel's parts, the terminal strips, the earth bar (v0.8 E149) |
 | 8 | Power: the incoming supply from below, the incomer isolator, the laptop socket on its RCBO, the power supply with the panel live lamp, the 24 V breaker and healthy lamp, the UPS and its batteries |
 | 9 | Power distribution: the 0 V and 24 V blocks |
 | 10 | Fire alarm interface: three groups, each a fused feed out to the fire alarm's contact back to a healthy relay, and the override switch back to its relay (the AHU's has two) |

@@ -36,6 +36,7 @@ import {
   type DoorLeaf,
   type GaDim,
   type GaItem,
+  EARTH_BAR,
   type GaSettings,
   type GaView,
   type Project,
@@ -58,7 +59,8 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo } from "./ga";
+import { DETAIL_ZOOMS, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize } from "./ga";
+export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
 
@@ -2498,7 +2500,7 @@ function gaPage(project: Project, pageId: string): Page & { ga: GaSettings; gaIt
 export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "id">): GaItem {
   const page = gaPage(project, pageId);
   if (!sheetTakes(project, page, item.kind)) {
-    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame" }[item.kind];
+    const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar" }[item.kind];
     const owner = doorOwner(project, page);
     throw new OpError(
       owner && owner !== page && page.ga.view === "door-front"
@@ -2687,7 +2689,43 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:2 or 1:5");
     it.zoom = patch.zoom;
   }
+  // An earth bar (v0.8 E149): its thickness, its points and their size.
+  if (it.kind === "earthbar") {
+    if (patch.thick !== undefined) {
+      if (!(patch.thick > 0)) throw new OpError("An earth bar's thickness is more than 0 mm");
+      it.thick = r(patch.thick);
+    }
+    if (patch.points !== undefined) {
+      if (!Number.isInteger(patch.points) || patch.points < 1 || patch.points > 200) throw new OpError("An earth bar has 1 to 200 connection points");
+      it.points = patch.points;
+    }
+    if (patch.hole !== undefined) {
+      if (!patch.hole.trim()) throw new OpError("An earth bar's points need a size, as M5");
+      it.hole = patch.hole.trim();
+    }
+  }
   syncDetailFrames(project);
+}
+
+/**
+ * An earth bar on the layout (v0.8 E149), centred where it's put: as one commonly found in a panel to start (450 mm
+ * long, 15 × 5 mm, 20 points, M5), lying along. No tag.
+ */
+export function addEarthBar(project: Project, pageId: string, at: Vec): GaItem {
+  return addGaItem(project, pageId, { kind: "earthbar", x: at[0] - EARTH_BAR.w / 2, y: at[1] - EARTH_BAR.h / 2, w: EARTH_BAR.w, h: EARTH_BAR.h, thick: EARTH_BAR.thick, points: EARTH_BAR.points, hole: EARTH_BAR.hole });
+}
+
+/** An earth bar's length or width typed (v0.8 E149): along it or across it, whichever way it lies. */
+export function sizeEarthBar(project: Project, pageId: string, id: string, patch: { length?: number; width?: number }): void {
+  const it = gaPage(project, pageId).gaItems.find((x) => x.id === id && x.kind === "earthbar");
+  if (!it) throw new OpError(`No earth bar "${id}"`);
+  const upright = it.h > it.w;
+  const { length, width } = earthBarSize(it);
+  const L = patch.length ?? length;
+  const W = patch.width ?? width;
+  if (!(L > 0) || !(W > 0)) throw new OpError("An earth bar's length and width are more than 0 mm");
+  if (W > L) throw new OpError("An earth bar's width is no more than its length");
+  updateGaItem(project, pageId, id, upright ? { w: W, h: L } : { w: L, h: W });
 }
 
 export function moveGaItems(project: Project, pageId: string, ids: string[], d: Vec): void {
@@ -2996,6 +3034,11 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       if (deviceId) el.device = deviceId;
       else delete el.device;
       touched.add(id);
+    } else if (kind === "ebar") {
+      // An earth bar on the layout (v0.8 E149).
+      const it = earthBarById(project, id)!;
+      if (deviceId) it.device = deviceId;
+      else delete it.device;
     } else if (kind === "strip") {
       project.stripDevices ??= {};
       if (deviceId) project.stripDevices[id] = deviceId;
@@ -3027,7 +3070,14 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
     const it = project.plant.find((x) => x.id === id);
     return it ? [it.module ? "module" : "plant"] : null;
   }
+  if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;
   return null;
+}
+
+/** An earth bar on the layout (v0.8 E149), by its id, on whichever sheet it's on. */
+export function earthBarById(project: Project, id: string): GaItem | undefined {
+  for (const pg of project.pages) for (const it of pg.gaItems ?? []) if (it.id === id && it.kind === "earthbar") return it;
+  return undefined;
 }
 
 /** How a Devices-view key is spoken of: a part's tag, a strip's name, a plant item's tag. */
@@ -3035,6 +3085,7 @@ export function deviceKeyName(project: Project, key: string): string {
   const [kind, ...rest] = key.split(":");
   const id = rest.join(":");
   if (kind === "strip") return `strip ${id}`;
+  if (kind === "ebar") return "an earth bar";
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id);
     return it ? plantLabel(it) : "that plant";

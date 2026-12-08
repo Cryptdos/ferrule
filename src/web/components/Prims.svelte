@@ -15,7 +15,7 @@
       <polyline
         points={pts(p.pts)}
         stroke-width={p.w ?? THIN}
-        stroke-dasharray={p.dash ? "0.6 0.4" : undefined}
+        stroke-dasharray={p.dash === "dashdot" ? "1.6 0.45 0.15 0.45" : p.dash ? "0.6 0.4" : undefined}
       />
     {:else if p.t === "poly"}
       {#if p.tint}

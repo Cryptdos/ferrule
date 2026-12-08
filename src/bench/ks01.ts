@@ -21,13 +21,14 @@
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign } from "../core/design";
-import { deviceSize } from "../core/ga";
+import { deviceSize, gaCandidates } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
-import { type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import { EARTH_DIST, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import type { Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
 import {
   addElement,
+  addEarthBar,
   addGaItem,
   addGaPage,
   addPlatesForDoors,
@@ -47,6 +48,7 @@ import {
   setGroupSide,
   setPlantViewShows,
   updateElement,
+  updateGaItem,
   updatePlant,
   updateProjectInfo,
   setWireColour,
@@ -389,14 +391,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const hm2 = meter("Heat meter 2");
   plant.heatMeter1 = hm1;
   plant.heatMeter2 = hm2;
-  const hv1 = placePlantView(p, page.id, hm1.id, [92, 76]);
-  const hv2 = placePlantView(p, page.id, hm2.id, [118, 76]);
+  const hv1 = placePlantView(p, page.id, hm1.id, [92, 70]);
+  const hv2 = placePlantView(p, page.id, hm2.id, [118, 70]);
   wires.rs485A = w([hv1, "A"], [hv2, "A"]);
   wires.rs485B = w([hv1, "B"], [hv2, "B"]);
+  // An earth rail under the meters (E149): on the panel's Earth, dash-dot with its sign; the RS485 cable's screen at
+  // the first meter and the temperature sensor's cable screen dropped onto it.
+  const eRail = rail(EARTH_DIST, 80, 86, 46);
+  const scr485 = add("screen", 92, 68, { params: { span: 3, dashed: true } });
+  const scrTemp = add("screen", 70, 68, { params: { span: 3, dashed: true } });
+  parts.earthRail = eRail;
+  parts.rs485Screen = scr485;
+  parts.sensorScreen = scrTemp;
+  wires.rs485Screen = w([scr485, "E"], [eRail, "18"]);
+  w([scrTemp, "E"], [eRail, "4"]);
   setWireColour(p, page.id, [wires.rs485A.id], "BuWh");
   setWireColour(p, page.id, [wires.rs485B.id], "WhBu");
-  // The A core's label slid onto its drop, clear of the B core running a unit above it.
-  setWireLabelAt(p, page.id, wires.rs485A.id, 0.06);
+  // The A core's label slid onto its drop at the second meter, clear of the B core running a unit above it and of the
+  // screen across the first meter's drops (E149).
+  setWireLabelAt(p, page.id, wires.rs485A.id, 0.94);
   // A drop off the red 24 V rail set brown by hand above a tee, the leg below it left *Auto* (E175): the lower leg
   // follows the brown, and the upper leg's *Auto* line says what picking it gives, red from the rail.
   const brownLamp = add("lamp", 86, 44, { label: "HAND BN" });
@@ -421,6 +434,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Auto and brown too; the top's list reads Auto · Rd (E175).",
     "The flow switch's and the sensor's text Down: each line up",
     "the page below its box, side by side (E144).",
+    "Earth rail E: dash-dot, its sign by E, two screens on it;",
+    "sheet 13's two earth bars: delete one, Check: short (E149).",
   ]);
 
   // ---------------------------------------------------------------- 4. Numbers
@@ -969,11 +984,23 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const [doorPlate] = addPlatesForDoors(p, doorFront.id);
   const qSize = deviceSize(p, qDoor);
   const qBody = addGaItem(p, doorPlate!.id, { kind: "device", x: 140, y: 60, w: qSize.w, h: qSize.h, refs: [qDoor.id] });
-  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody };
 
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
+  // Once numbered, so its strip is named: strip X0 on a DIN rail under it, and two earth bars of different lengths beside the strip (E149): together they
+  // have the points the drawing's earth connections need, and either alone is short.
+  addGaItem(p, doorPlate!.id, { kind: "rail", x: 10, y: 250, w: 330, h: 35 });
+  let sx = 20;
+  for (const c of gaCandidates(p, () => "").filter((c) => c.label.startsWith("X0"))) {
+    addGaItem(p, doorPlate!.id, { kind: "device", x: sx, y: 267.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+    sx += c.w;
+  }
+  const bar1 = addEarthBar(p, doorPlate!.id, [80, 345]);
+  updateGaItem(p, doorPlate!.id, bar1.id, { w: 120, points: 3, hole: "M6", x: 20 });
+  const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
+  updateGaItem(p, doorPlate!.id, bar2.id, { w: 80, points: 2, x: 160 });
+  const ga: Record<string, GaItem> = { doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2 };
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
   return {

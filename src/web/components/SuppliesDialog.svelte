@@ -19,7 +19,7 @@
     updateDistribution,
     updateSupply,
   } from "../../core/ops";
-  import { ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
+  import { EARTH_DIST, ROLE_NAMES, ROLE_SLOT, SUPPLY_SYSTEMS, VOLTAGES_OFFERED, WIRE_SIZES, roleFeeds, systemOf, toNeutral, voltageBand, type Distribution, type Supply, type SupplySystem } from "../../core/model";
   import { switchings } from "../../core/supplies";
   import { resolveFields } from "../../core/fields";
   import { displayTag } from "../../core/tags";
@@ -102,6 +102,10 @@
 
 <Modal title="Supplies" {onclose} wide>
   <p class="hint">Each supply is one voltage system. Its conductors are what blocks and rails pick: joined on every sheet, and every wire on one carries its tag.</p>
+  <!-- The panel's one Earth (v0.8 E149): built in, nothing to set up. -->
+  <p class="earth">
+    <b>Earth (E)</b>, built in: green-yellow, no voltage and no load. Every earth symbol, earth terminal and earth block is on it; a rail on it is an earth rail{usedOn(EARTH_DIST).length ? ` (sheets ${usedOn(EARTH_DIST).join(", ")})` : ""}.
+  </p>
   {#each editor.project.supplies as s (s.id)}
     <section class="supply">
       <div class="head">
@@ -224,6 +228,11 @@
 </Modal>
 
 <style>
+  .earth {
+    margin: 4px 0 10px;
+    font-size: 12px;
+    color: #445;
+  }
   .supply {
     border: 1px solid #dde;
     border-radius: 5px;

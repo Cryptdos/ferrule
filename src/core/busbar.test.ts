@@ -14,8 +14,8 @@ function project() {
 }
 
 describe("distributions (design-v0.2 §2)", () => {
-  test("new projects start with an empty list", () => {
-    expect(newProject("x").distributions).toEqual([]);
+  test("new projects start with the Earth alone (v0.8 E149)", () => {
+    expect(newProject("x").distributions).toEqual([{ id: "earth", supply: "", role: "pe", name: "E", colour: "GnYe" }]);
   });
 
   test("a busbar shows its distribution's name; a local one its own; control busbars carry no tag", () => {
@@ -97,13 +97,13 @@ describe("distributions (design-v0.2 §2)", () => {
     const q = newProject("q");
     const t2 = importTemplate(q, t);
     const r = stampTemplate(q, t2.id);
-    expect(q.distributions.map((d) => d.name)).toEqual(["CCT", "0V"]);
-    expect(r.page.elements[0]!.params.dist).toBe(q.distributions[0]!.id);
+    expect(q.distributions.map((d) => d.name)).toEqual(["E", "CCT", "0V"]);
+    expect(r.page.elements[0]!.params.dist).toBe(q.distributions[1]!.id);
     // Into one that has a supply of that name: its conductor of the same role is used.
     const z = newProject("z");
     const own = conductor(z, "CCT", "dc+");
     const r2 = stampTemplate(z, importTemplate(z, t).id);
-    expect(z.distributions).toHaveLength(2);
+    expect(z.distributions).toHaveLength(3); // the Earth, CCT and 0V
     expect(r2.page.elements[0]!.params.dist).toBe(own.id);
   });
 });

@@ -38,6 +38,7 @@ import { addNetwork, putOnNetwork } from "../core/network";
 import { pointRef } from "../core/points";
 import { confirmWiring } from "../core/wiring";
 import {
+  addEarthBar,
   addElement,
   addGaItem,
   addGaPage,
@@ -1181,6 +1182,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     const railsY = [140, 380, 620, 860, 1100];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 830, h: 35 });
     placeModulesOnGa(p, back.id, modules.map((m) => m.id), [70, railsY[0]!]);
+    // The earth bar under the last rail (v0.8 E149), as one commonly found in a panel.
+    addEarthBar(p, back.id, [285, 1200]);
     const cands = gaCandidates(p, () => "").filter((c) => !c.door && c.part !== "handle");
     let r = 1;
     let x = 70;

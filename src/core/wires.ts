@@ -5,7 +5,7 @@
  */
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Vec } from "./geometry";
-import type { Element, Page, Project, Segment, TerminalRef } from "./model";
+import { EARTH_DIST, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
 import { getSymbol, isBar, terminalDir, terminalPoint } from "./symbols";
 import { textWidth } from "./textwidth";
 import { barColour, colourCode, colourText } from "./wirecolours";
@@ -252,12 +252,27 @@ export function isEarthPart(el: Element | undefined): boolean {
   return !!el && (el.symbol === "earth" || (el.symbol === "terminal" && el.params.function === "earth"));
 }
 
-/** Earth conductors: those that reach an earth symbol or an earth terminal anywhere in the project (24). */
+/** A block or rail on the panel's Earth (v0.8 E149): an earth rail. */
+export function isEarthBar(el: Element | undefined): boolean {
+  return !!el && isBar(el) && el.params.dist === EARTH_DIST;
+}
+
+/**
+ * What's on the panel's Earth (v0.8 E149) by being what it is: an earth symbol, but a clean earth (FE), which is a
+ * job's own conductor; a terminal of the Earth type; an earth block.
+ */
+export function isOnEarth(el: Element | undefined): boolean {
+  if (!el) return false;
+  if (el.symbol === "earth") return el.params.type !== "functional";
+  return (el.symbol === "terminal" && el.params.function === "earth") || el.symbol === "connector-block";
+}
+
+/** Earth conductors: those that reach an earth symbol, an earth terminal or an earth rail anywhere in the project (24, v0.8 E149). */
 export function earthConductors(project: Project): Set<string> {
   const els = new Map<string, Element>();
   for (const pg of project.pages) for (const el of pg.elements) els.set(el.id, el);
   const out = new Set<string>();
-  for (const c of project.conductors) if (c.terminals.some((t) => isEarthPart(els.get(t[0])))) out.add(c.id);
+  for (const c of project.conductors) if (c.terminals.some((t) => isEarthPart(els.get(t[0])) || isEarthBar(els.get(t[0])))) out.add(c.id);
   return out;
 }
 

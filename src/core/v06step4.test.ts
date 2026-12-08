@@ -256,7 +256,7 @@ describe("v0.6 step 4: E29, supplies", () => {
       const s = addSupply(p, { name: system, voltage: 24, system });
       expect(conductorsOf(p, s.id).map((d) => d.name)).toEqual([...names]);
     }
-    expect(p.distributions.map((d) => d.tag)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+    expect(p.distributions.filter((d) => d.supply).map((d) => d.tag)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
     // Earth isn't a supply.
     expect(p.distributions.some((d) => /earth/i.test(d.role))).toBe(false);
   });
@@ -388,7 +388,7 @@ describe("v0.6 step 4: E29, supplies", () => {
     raw.distributions.push({ id: "dx", supply: "nope", role: "dc+", name: "X" }, { id: "dy", supply: raw.supplies[0].id, role: "l2", name: "Y" });
     const back = parseProject(raw);
     expect(back.supplies.map((s) => [s.name, s.voltage, s.system])).toEqual([["Controls", 24, "dc"]]);
-    expect(back.distributions.map((d) => d.name)).toEqual(["+V", "0V"]);
+    expect(back.distributions.map((d) => d.name)).toEqual(["E", "+V", "0V"]);
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(21);
   });
 });

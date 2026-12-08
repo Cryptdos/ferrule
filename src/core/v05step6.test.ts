@@ -26,7 +26,7 @@ describe("step 6a: a supply's tag", () => {
     const ctl = addSupply(p, { name: "Controls", voltage: 24, system: "dc" });
     const [l, n] = conductorsOf(p, mains.id);
     const [, ov] = conductorsOf(p, ctl.id);
-    expect(p.distributions.map((d) => d.tag)).toEqual([1, 2, 3, 4]);
+    expect(p.distributions.filter((d) => d.supply).map((d) => d.tag)).toEqual([1, 2, 3, 4]);
     updateDistribution(p, ov!.id, { tag: 0 });
     const more = addSupply(p, { name: "Other", system: "dc" });
     expect(conductorsOf(p, more.id).map((d) => d.tag)).toEqual([4, 5]);

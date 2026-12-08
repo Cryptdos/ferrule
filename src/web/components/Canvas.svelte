@@ -31,6 +31,7 @@
     addImage,
     addGaItem,
     addGaDevice,
+    addEarthBar,
     addGaDim,
     moveGaItems,
     updateGaItem,
@@ -479,6 +480,7 @@
     const order = [
       ...items.filter((i) => i.kind === "dim"),
       ...items.filter((i) => i.kind === "device" || i.kind === "label" || i.kind === "frame"),
+      ...items.filter((i) => i.kind === "earthbar"),
       ...items.filter((i) => i.kind === "rail" || i.kind === "trunking"),
       // A detail's dashed box is picked by its outline, so what's inside it can still be picked.
       ...items.filter((i) => i.kind === "detail"),
@@ -528,7 +530,7 @@
     const v = throughAt(pt);
     if (!v) return null;
     const items = throughItems(v);
-    const order = [...items.filter((i) => i.kind === "dim"), ...items.filter((i) => i.kind === "device" || i.kind === "label"), ...items.filter((i) => i.kind === "rail" || i.kind === "trunking")];
+    const order = [...items.filter((i) => i.kind === "dim"), ...items.filter((i) => i.kind === "device" || i.kind === "label"), ...items.filter((i) => i.kind === "earthbar" || i.kind === "rail" || i.kind === "trunking")];
     for (const it of order) {
       const r = throughRect(v, it);
       if (r && pointInRect(pt, r, 0.3)) return { it, v };
@@ -731,6 +733,20 @@
       }
       const s: Vec = [snapMm(mm[0], fine), snapMm(mm[1], fine)];
       gesture = { kind: "ganew", what, start: s, cur: s };
+      return;
+    }
+    if (editor.tool === "ga-earthbar") {
+      // An earth bar (v0.8 E149), centred where it's clicked.
+      if (!sheetTakes(editor.project, page, "earthbar")) {
+        editor.flash("An earth bar goes on the backplate");
+        return;
+      }
+      let id = "";
+      const ok = editor.apply((p) => (id = addEarthBar(p, editor.pageId, [snapMm(mm[0], fine), snapMm(mm[1], fine)]).id));
+      if (ok) {
+        editor.selection = [id];
+        editor.tool = "select";
+      }
       return;
     }
     if (editor.tool === "ga-device") {

@@ -9,12 +9,12 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { gaItemDevice, gaSizes, sizeKey } from "./ga";
+import { earthBarSize, gaItemDevice, gaSizes, sizeKey } from "./ga";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar } from "./symbols";
-import { blockWays, earthConductors, isFieldWire, routeOf } from "./wires";
+import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { railFedTests, supplyOf, wireSize } from "./conductors";
 import { conductorBand } from "./supplies";
 
@@ -84,6 +84,8 @@ export function endName(project: Project, el: Element | undefined, term: string)
   if (el.symbol === "junction") return "(junction)";
   const tag = displayTag(el, project);
   if (el.symbol === "terminal") return `${el.params.strip ?? "X1"}:${tag}`;
+  // An earth rail, or an earth symbol, says Earth (v0.8 E149): which bar it lands on is the builder's.
+  if (isEarthBar(el) || (el.symbol === "earth" && isOnEarth(el))) return "Earth";
   if (isBar(el)) return elementTexts(el, project).name || tag || (el.symbol === "rail" ? "rail" : "busbar");
   // A plant's terminal by what it's called (v0.7 E4): its id, told apart where it's repeated.
   const item = el.symbol === "plant-view" ? project.plant.find((p) => p.id === el.params.plant) : undefined;
@@ -434,6 +436,12 @@ export function billOfMaterials(project: Project): BomRow[] {
       } else if (it.kind === "trunking") {
         const across = Math.min(it.w, it.h);
         add(`trunking:${across}`, { item: `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
+      } else if (it.kind === "earthbar") {
+        // An earth bar (v0.8 E149): its device when one's picked, else by its size and points. No tag.
+        const dev = gaItemDevice(project, it);
+        const z = earthBarSize(it);
+        if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each" }, []);
+        else add(`ebar:${z.length}x${z.width}x${z.thick}:${z.points}${z.hole}`, { item: `Earth bar ${z.length} × ${z.width} × ${z.thick} mm, ${z.points} × ${z.hole} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, []);
       } else if (it.kind === "label") {
         add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [(it.text ?? "").replace(/\n/g, " / ")]);
       } else if (it.kind === "device") {
@@ -540,7 +548,7 @@ function conductorEnds(project: Project, els: Map<string, { e: Element; pg: Page
       const pt = other?.points?.find((q) => q.pins.includes(t));
       const where = address(pg, e.pos);
       out.push({ name: other && pt ? `${pointLabel(project, other, pt)}${other.module ? "" : ` (${where})`}` : `${other?.tag ?? "?"}:${other ? terminalLabel(other, t) : printedPin(t)}${other?.module ? "" : ` (${where})`}`, ...(other ? { plant: other.id } : {}) });
-    } else if (e.symbol === "earth") out.push({ name: "Earth" });
+    } else if (e.symbol === "earth" || isEarthBar(e)) out.push({ name: "Earth" });
     else if (e.symbol === "terminal") out.push({ name: `${e.params.strip ?? "X1"}:${displayTag(e, project)}`, terminal: true });
     else if (isBar(e)) out.push({ name: elementTexts(e, project).name || displayTag(e, project) || (e.symbol === "rail" ? "rail" : "busbar") });
     else out.push({ name: `${partTag(e, project) || e.symbol}:${printedTerminal(project, e, t) ?? t}` });
