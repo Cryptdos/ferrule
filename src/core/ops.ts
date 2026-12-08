@@ -2710,7 +2710,7 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     it.letter = letter;
   }
   if (patch.zoom !== undefined && it.kind === "frame") {
-    if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:2 or 1:5");
+    if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:1.5, 1:2 or 1:5");
     it.zoom = patch.zoom;
   }
   // An earth bar (v0.8 E149): its thickness, its points and their size.

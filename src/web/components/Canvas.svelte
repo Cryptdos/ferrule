@@ -443,15 +443,16 @@
   const snapReach = () => (8 * view.w) / Math.max(1, box.w);
 
   /** Layout's snap guides (v0.8 E91): the dragged items' outline against the sheet's other items, in mm, to the half mm items move by. */
-  function layoutSnap(ids: string[], d: Vec): { dx: number; dy: number; guides: Guide[] } {
-    const items = (page.gaItems ?? []).filter((i) => !i.dim);
-    const moving = items.filter((i) => ids.includes(i.id));
+  function layoutSnap(ids: string[], d: Vec, through?: FrameView): { dx: number; dy: number; guides: Guide[] } {
+    // Through a detail's frame (v0.8 E225): the source sheet's items seen in it, in its mm.
+    const items = through ? throughSeen(through) : (page.gaItems ?? []).filter((i) => !i.dim);
+    const moving = through ? (through.page.gaItems ?? []).filter((i) => ids.includes(i.id)) : items.filter((i) => ids.includes(i.id));
     if (!moving.length || !frame) return { dx: 0, dy: 0, guides: [] };
     const x0 = Math.min(...moving.map((i) => i.x)) + d[0];
     const y0 = Math.min(...moving.map((i) => i.y)) + d[1];
     const x1 = Math.max(...moving.map((i) => i.x + i.w)) + d[0];
     const y1 = Math.max(...moving.map((i) => i.y + i.h)) + d[1];
-    const mmPerUnit = Math.abs(sheetToGa(frame, [1, 0])[0] - sheetToGa(frame, [0, 0])[0]);
+    const mmPerUnit = Math.abs(sheetToGa(frame, [1, 0])[0] - sheetToGa(frame, [0, 0])[0]) / (through?.k ?? 1);
     return snapGuides({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, items.filter((i) => !ids.includes(i.id)), snapReach() * mmPerUnit, 0.5);
   }
 
@@ -486,7 +487,10 @@
       return [{ l: [line.x, line.y, line.x + line.w, line.y + line.h] as [number, number, number, number], target, tick: (q.axis === "x" ? [end.x - T, end.y, end.x + T, end.y] : [end.x, end.y - T, end.x, end.y + T]) as [number, number, number, number] }];
     };
     if (g?.kind === "drag" && g.guides) return g.guides.flatMap((q) => one(q, (r) => r));
-    if (g?.kind === "gadrag" && g.guides && frame) return g.guides.flatMap((q) => one(q, (r) => gaRect(r)));
+    if (g?.kind === "gadrag" && g.guides && frame) {
+      const v = g.through;
+      return g.guides.flatMap((q) => one(q, (r) => gaRect(v ? toFrameMm(v, r) : r)));
+    }
     return [];
   });
   /** Snap guides on (v0.8 E178): the user's *Guides* switch, and not while Alt is held (E206's *layout-free*). */
@@ -538,6 +542,25 @@
   /** What can be picked through a frame: the source sheet's own items, and the frame's dimensions. */
   function throughItems(v: FrameView): GaItem[] {
     return [...(v.page.gaItems ?? []).filter((i) => i.kind !== "dim" && i.kind !== "detail"), ...(page.gaItems ?? []).filter((i) => i.kind === "dim" && i.frame === v.frame.id)];
+  }
+  /** The source sheet's items a frame shows (v0.8 E225): those inside its detail's box, at least in part. */
+  function throughSeen(v: FrameView): GaItem[] {
+    return (v.page.gaItems ?? []).filter((i) => !i.dim && i.kind !== "detail" && seenIn(v, i));
+  }
+  const seenIn = (v: FrameView, it: Pick<GaItem, "x" | "y" | "w" | "h">) => it.x < v.det.x + v.det.w && it.x + it.w > v.det.x && it.y < v.det.y + v.det.h && it.y + it.h > v.det.y;
+  /** An item's outline through a frame (v0.8 E225): only in a frame that shows it, cut off at the frame's edge. */
+  function throughOutline(v: FrameView, it: GaItem): { x: number; y: number; w: number; h: number; whole: boolean } | null {
+    if (it.kind !== "dim" && !seenIn(v, it)) return null;
+    const r = throughRect(v, it);
+    const f = gaRect(v.frame);
+    if (!r || !f) return null;
+    if (it.kind === "dim") return { ...r, whole: true };
+    const x0 = Math.max(r.x - 0.3, f.x);
+    const y0 = Math.max(r.y - 0.3, f.y);
+    const x1 = Math.min(r.x + r.w + 0.3, f.x + f.w);
+    const y1 = Math.min(r.y + r.h + 0.3, f.y + f.h);
+    if (x1 <= x0 || y1 <= y0) return null;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, whole: x0 === r.x - 0.3 && y0 === r.y - 0.3 && x1 === r.x + r.w + 0.3 && y1 === r.y + r.h + 0.3 };
   }
   /** An item seen through a frame, in this sheet's units. */
   function throughRect(v: FrameView, it: GaItem) {
@@ -663,6 +686,11 @@
     return { layout: dimLayout(editor.project, page, it), snap: clicks[clicks.length - 1]! };
   });
 
+  /** A point on a detail's source sheet (mm) to the detail sheet's mm, through its frame. */
+  const frameMmPoint = (v: FrameView, q: Vec): Vec => {
+    const r = toFrameMm(v, { x: q[0], y: q[1], w: 0, h: 0 });
+    return [r.x, r.y];
+  };
   /** Distances while a layout item's dragged (v0.8 E198): to the nearest item each way, or the plate's edge. */
   const dragDistances = $derived.by(() => {
     const g = gesture as Gesture;
@@ -672,6 +700,13 @@
     const x0 = Math.min(...moving.map((i) => i.x));
     const y0 = Math.min(...moving.map((i) => i.y));
     const box = { x: x0, y: y0, w: Math.max(...moving.map((i) => i.x + i.w)) - x0, h: Math.max(...moving.map((i) => i.y + i.h)) - y0 };
+    // Through a detail's frame (v0.8 E225): to what the frame shows, or its edge, in the source sheet's mm.
+    const v = g.through;
+    if (v) {
+      const others = throughSeen(v).filter((i) => !g.ids.includes(i.id) && i.kind !== "frame");
+      const gaps = dragGaps(box, others, { x0: v.det.x, y0: v.det.y, w: v.det.w, h: v.det.h }, (30 * UNIT_MM * frame.scale) / v.k);
+      return gaps.map((q) => ({ ...q, from: frameMmPoint(v, q.from), to: frameMmPoint(v, q.to) }));
+    }
     const others = (page.gaItems ?? []).filter((i) => !g.ids.includes(i.id) && !i.dim && i.kind !== "detail" && i.kind !== "frame");
     const z = dimFrame(editor.project, page).size;
     return dragGaps(box, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale);
@@ -1016,10 +1051,15 @@
     }
     // Through a frame: pick and drag what it shows; it moves on its own sheet (design-v0.3 §6).
     const ht = page.ga?.view === "detail" ? hitThrough(pt) : null;
+    // Shift and drag (v0.8 E182) boxes through a frame as on its own sheet (E225); Shift and a click adds or takes away.
+    if (ht && held(e, "layout-box")) {
+      gesture = { kind: "band", start: pt, cur: pt, add: true, ga: true, hit: ht.it.id };
+      return;
+    }
     if (ht) {
       const pid = throughPage(ht.v, ht.it);
       const same = editor.selection.every((id) => throughItems(ht.v).some((i) => i.id === id && throughPage(ht.v, i) === pid));
-      if (held(e, "select-add") && same) {
+      if (held(e, "layout-pick-add") && same) {
         editor.selection = selected.has(ht.it.id) ? editor.selection.filter((x) => x !== ht.it.id) : [...editor.selection, ht.it.id];
         return;
       }
@@ -1506,13 +1546,13 @@
       // 5 mm steps, 1 mm with Ctrl (v0.8 E206; it was Shift).
       g.delta = [snapMm(mm[0] - g.start[0], held(e, "layout-fine")), snapMm(mm[1] - g.start[1], held(e, "layout-fine"))];
       // Layout: the selection's edges and centre lines snap to other items' close by, a guide drawn (v0.8 E91).
-      if (g.kind === "gadrag" && !g.through && guidesOn(e)) {
-        const s = layoutSnap(g.ids, g.delta);
+      if (g.kind === "gadrag" && guidesOn(e)) {
+        const s = layoutSnap(g.ids, g.delta, g.through);
         g.delta = [g.delta[0] + s.dx, g.delta[1] + s.dy];
         g.guides = s.guides;
       } else if (g.kind === "gadrag") g.guides = [];
       // Distances to what's about, with the guides (v0.8 E198).
-      if (g.kind === "gadrag") g.gaps = !g.through && guidesOn(e);
+      if (g.kind === "gadrag") g.gaps = guidesOn(e);
       // A rail dragged alone is held midway between two runs (v0.8 E201), over any guide.
       if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !held(e, "layout-free")) {
         const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
@@ -1840,10 +1880,10 @@
         if (g.hit) editor.selection = selected.has(g.hit) ? editor.selection.filter((x) => x !== g.hit) : [...editor.selection, g.hit];
         return;
       }
-      const hits = (page.gaItems ?? []).filter((it) => {
-        const q = gaRect(it);
-        return q && q.x >= r.x && q.y >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h <= r.y + r.h;
-      });
+      const inside = (q: { x: number; y: number; w: number; h: number } | null) => !!q && q.x >= r.x && q.y >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h <= r.y + r.h;
+      // Started in a frame (v0.8 E225): what that frame shows wholly inside the box, as on its own sheet.
+      const tv = page.ga?.view === "detail" ? throughAt(g.start) : null;
+      const hits: GaItem[] = tv ? throughSeen(tv).filter((it) => inside(throughRect(tv, it))) : (page.gaItems ?? []).filter((it) => inside(gaRect(it)));
       editor.selection = g.add ? [...new Set([...editor.selection, ...hits.map((x) => x.id)])] : hits.map((x) => x.id);
       editor.boxPicked = [...editor.selection];
     } else if (g.kind === "band") {
@@ -2537,33 +2577,6 @@
           {/each}
         {/if}
       {/each}
-      {#each frameViews as v (v.frame.id)}
-        {#each throughItems(v) as it (it.id)}
-          {#if selected.has(it.id)}
-            {@const r = throughRect(v, gaPreview?.get(it.id) ?? it)}
-            {#if r}
-              <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-              {#if editor.selection.length === 1 && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
-                {@const at = handleAt(it, r)}
-                <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
-              {/if}
-            {/if}
-          {/if}
-        {/each}
-      {/each}
-      {#each page.gaItems ?? [] as it (it.id)}
-        {#if selected.has(it.id)}
-          {@const r = gaRect(gaPreview?.get(it.id) ?? it)}
-          {#if r}
-            <rect class="sel" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-            <!-- No corner square on a door device: it's its device's size (v0.8 E189). -->
-            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
-              {@const at = handleAt(it, r)}
-              <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
-            {/if}
-          {/if}
-        {/if}
-      {/each}
       {#each page.segments as seg (seg.id)}
         {#if selected.has(seg.id)}
           {@const pts = fans.get(seg.id)?.points ?? previewRoutes?.get(seg.id) ?? routeOf(page, seg)}
@@ -2572,6 +2585,36 @@
       {/each}
     {/snippet}
     {#snippet over()}
+      {#each page.gaItems ?? [] as it (it.id)}
+        {#if selected.has(it.id)}
+          {@const r = gaRect(gaPreview?.get(it.id) ?? it)}
+          {#if r}
+            <!-- Over the layout (v0.8 E225), so a label plate doesn't hide the outlines of the devices on it. -->
+            <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
+            <!-- No corner square on a door device: it's its device's size (v0.8 E189). -->
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
+              {@const at = handleAt(it, r)}
+              <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
+            {/if}
+          {/if}
+        {/if}
+      {/each}
+      {#each frameViews as v (v.frame.id)}
+        <!-- What's picked through a frame (v0.8 E225): outlined over what the frame shows, so a plate doesn't hide its
+             devices' outlines, and only in a frame that shows it, cut off at its edge. -->
+        {#each throughItems(v) as it (it.id)}
+          {#if selected.has(it.id)}
+            {@const o = throughOutline(v, gaPreview?.get(it.id) ?? it)}
+            {#if o}
+              <rect class="sel through" x={o.x} y={o.y} width={o.w} height={o.h} />
+              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
+                {@const at = handleAt(it, { x: o.x + 0.3, y: o.y + 0.3, w: o.w - 0.6, h: o.h - 0.6 })}
+                <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
+              {/if}
+            {/if}
+          {/if}
+        {/each}
+      {/each}
       {#if labelBlock}
         <!-- The selected part's label block: drag it to move it (v0.4.x T14). -->
         <rect class="labelblock" class:moving={labelBlock.moving} x={labelBlock.x - 0.25} y={labelBlock.y - 0.2} width={labelBlock.w + 0.5} height={labelBlock.h + 0.4} />
@@ -2978,6 +3021,10 @@
     stroke: #1e6ee6;
     stroke-width: 0.12;
     stroke-dasharray: 0.5 0.3;
+  }
+  /* A layout's outlines, over it (v0.8 E225): the outline only, so the drawing under it isn't tinted. */
+  .sel.through {
+    fill: none;
   }
   .sel-wire {
     fill: none;
