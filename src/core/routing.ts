@@ -11,7 +11,7 @@ import { AREA_UNITS } from "./geometry";
 import type { Avoid, ConnRef } from "libavoid-js";
 import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
-import { benchOf, isBar, linkEndTurn, localGeometry, textBounds, type Prim } from "./symbols";
+import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, textBounds, type Prim } from "./symbols";
 import { contactTableAt, contactTableRect, isMaster } from "./xref";
 import { endDir, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
@@ -40,10 +40,19 @@ const INSET = 0.5;
 /** Symbols wires may cross or run along: conductors themselves, or a cable screen drawn over the cores. */
 const NOT_OBSTACLES = new Set(["junction", "busbar", "rail", "screen", "strip-line"]);
 
+/**
+ * A part's tag as it prints, near enough for keeping wires off it (tags allowed for before Renumber): a contact
+ * on a coil says its pole after a slash (v0.8 E151). Whether it's timed only moves an unnumbered NC's pole.
+ */
+function routeTag(el: Element): string {
+  const tag = el.tag || "K10-10";
+  return el.symbol === "contact" && el.links.length ? `${tag}/${contactPole(el, false)}` : tag;
+}
+
 /** Rough outline of a symbol's text, so wires keep off tags, labels and ratings. */
 function textRect(el: Element, p: Extract<Prim, { t: "text" }>): Rect | null {
   const s = p.text
-    .replace("{tag}", el.tag || "K10-10")
+    .replace("{tag}", routeTag(el))
     .replace("{label}", el.label ?? "")
     .replace("{xref}", "10-10");
   if (!s.trim()) return null;
@@ -109,7 +118,7 @@ function tableRect(el: Element): Rect | null {
 function textRects(el: Element): Rect[] {
   if (NOT_OBSTACLES.has(el.symbol) || el.symbol === "plant-view" || benchOf(el) !== "draft" || el.params.onBlock === true) return [];
   const out: Rect[] = [];
-  for (const p of localGeometry(el, el.tag || "K10-10").prims) {
+  for (const p of localGeometry(el, routeTag(el)).prims) {
     if (p.t !== "text" || (p.role !== "note" && p.role !== "tag")) continue;
     const t = textRect(el, p);
     if (t && t.w > 0.3) out.push(t);
@@ -124,13 +133,13 @@ function textRects(el: Element): Rect[] {
 function judgedTextRects(el: Element): Rect[] {
   if (NOT_OBSTACLES.has(el.symbol) || el.symbol === "plant-view" || benchOf(el) !== "draft" || el.params.onBlock === true) return [];
   const out: Rect[] = [];
-  for (const p of localGeometry(el, el.tag || "K10-10").prims) {
+  for (const p of localGeometry(el, routeTag(el)).prims) {
     if (p.t !== "text") continue;
     // Measured as it prints (textBounds), not the router's rough outline.
     // A field the router can't fill (a plant's tag in a label) counts as a typical tag, so the measure
     // doesn't hang on the field's own spelling.
     const s = p.text
-      .replace("{tag}", el.tag || "K10-10")
+      .replace("{tag}", routeTag(el))
       .replace("{label}", el.label ?? "")
       .replace("{xref}", "10-10")
       .replace(/\{[^}]*\}/g, "XX-00-00");
@@ -529,7 +538,9 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
       length: length(pts),
     });
     const [o, n] = [cost(was), cost(now)];
-    if (n.along > o.along || n.hug > o.hug || n.label > o.label || n.text > o.text || n.rails > o.rails || n.wires > o.wires || n.length > o.length * 1.5 + 4) x.seg.points = was;
+    // Off a rail it ran along, its own number's place is judged no more: the rule's measure of it is
+    // rough (up to 7 units), and the run along the rail is the fault (v0.8.x8 step 4a, E151).
+    if (n.along > o.along || n.hug > o.hug || (n.label > o.label && n.along === o.along) || n.text > o.text || n.rails > o.rails || n.wires > o.wires || n.length > o.length * 1.5 + 4) x.seg.points = was;
   }
 }
 

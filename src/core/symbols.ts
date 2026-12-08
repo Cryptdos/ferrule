@@ -630,9 +630,20 @@ export const isTimerCoil = (el: Element): boolean => el.symbol === "coil" && coi
  * timer's timed contacts n5/n8, n5/n6 and n5/n6/n8; its instantaneous ones as a relay's. A contact
  * with no coil, as a contactor's. Unnumbered, a pole is 1, or 2 for a closed contact not timed.
  */
+/** Parts whose terminal-role text is what's wired, and so still drawn (v0.8 E151). */
+const MARKS_KEPT = new Set(["plant-view", "connector-block", "supply"]);
+
+/**
+ * A contact's pole (v0.8 E151): the one its terminals are on, as its marks are numbered (21, 22, 24 are pole 2),
+ * set as it is now; unset, 1, or 2 for a normally closed contact not timed.
+ */
+export function contactPole(el: Element, timed: boolean): number {
+  return num(el, "pole", 0, 0, 9) || (contactKind(el) === "nc" && !timed ? 2 : 1);
+}
+
 export function contactMarkMap(el: Element, coil: CoilType | undefined, timed: boolean): Record<string, string> {
   const kind = contactKind(el);
-  const pole = num(el, "pole", 0, 0, 9) || (kind === "nc" && !timed ? 2 : 1);
+  const pole = contactPole(el, timed);
   const [o, c, co] = timed ? [[5, 8], [5, 6], [5, 6, 8]] : coil === "relay" || coil === "timer" ? [[1, 4], [1, 2], [1, 2, 4]] : [[3, 4], [1, 2], [1, 2, 4]];
   const m = (d: number) => `${pole}${d}`;
   if (kind === "nc") return { "21": m(c![0]!), "22": m(c![1]!) };
@@ -1342,7 +1353,7 @@ const SYMBOLS: SymbolDef[] = [
         options: LAMP_COLOURS.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` })),
         default: "Wh",
       },
-      { key: "testPin", label: "Lamp test terminal (LT)", type: "bool", default: false },
+      { key: "testPin", label: "Lamp test terminal (T)", type: "bool", default: false },
     ],
     kind: () => "lamp",
     draw(el) {
@@ -3265,7 +3276,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
   const def = requireSymbol(el.symbol);
   const d = def.draw(el, t);
   // With no cross-reference, close up the gap it would have left.
-  let raw = d.prims;
+  // No terminal markings on parts (v0.8 E151): a coil's A1, a contact's 13, a lamp's +V, a breaker's 1 aren't drawn,
+  // on any sheet; the terminals are still there, named in the wire list. What's wired is still written: a plant or
+  // module view's terminal numbers, an earth block's, and an incoming supply's conductor names.
+  let raw = MARKS_KEPT.has(el.symbol) ? d.prims : d.prims.filter((p) => !(p.t === "text" && p.role === "term"));
   const xrefPrim = raw.find((p) => p.t === "text" && p.text === "{xref}");
   if (xrefPrim && xrefPrim.t === "text" && !t.xref) {
     const y0 = xrefPrim.at[1];

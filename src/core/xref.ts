@@ -11,7 +11,7 @@ import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry"
 import type { Element, Page, Project } from "./model";
 import { locatedById } from "./elementindex";
 import { collisionSuffix } from "./numbering";
-import { coilType, contactKind, contactMarkMap, isolatorAux, isTimerCoil, type CoilType, type Prim } from "./symbols";
+import { coilType, contactKind, contactMarkMap, contactPole, isolatorAux, isTimerCoil, type CoilType, type Prim } from "./symbols";
 
 export const MASTER_SYMBOLS = new Set(["coil"]);
 const SLAVE_SYMBOLS = new Set(["contact"]);
@@ -142,24 +142,60 @@ export function contactMarkAt(project: Project, el: Element, terminal: string): 
   return contactMarkMap(el, m?.symbol === "coil" ? coilType(m) : undefined, isTimed(project, el))[terminal];
 }
 
-/** Rows of a coil's contact table: type, marks, where. A contactor's auxiliary contacts get a row each. */
+/**
+ * How a part's terminal is named in words (v0.8 E151, E83): a contact's by the mark it's numbered with (`14`), a
+ * lamp's as C (common), S (signal) or T (test input); undefined for anything named by its terminal as it is.
+ */
+export function printedTerminal(project: Project, el: Element, terminal: string): string | undefined {
+  if (el.symbol === "lamp") return LAMP_TERMINALS[terminal];
+  return contactMarkAt(project, el, terminal);
+}
+/** A lamp's terminals by what they are (v0.8 E151): kept as +V, -V and LT in the file, named C, S and T. */
+export const LAMP_TERMINALS: Record<string, string> = { "-V": "C", "+V": "S", LT: "T" };
+
+/**
+ * Rows of a coil's contact table (v0.8 E154): each a pole, a kind and a place, `/2`, `NC`, `8-16`. In pole order; a
+ * contactor's main contacts first, as *Main*, then its auxiliaries by their poles. A pole of the coil's device with
+ * nothing drawn on it has a row of its own, its pole, no kind and *SPARE*: only where the device says its poles, a
+ * contactor's main poles counted among them (as Check counts them), its auxiliaries' poles numbered from 1.
+ */
 export function contactTable(project: Project, el: Element): [string, string, string][] {
   return contactRows(project, el).map((r) => r.row);
 }
 
-/** The same rows, each with the contact it describes. */
+/** The same rows, each with the contact it describes (none for a spare pole). */
 export function contactRows(project: Project, el: Element): { row: [string, string, string]; id: string }[] {
   const here = locate(project, el.id)?.page;
-  return slavesOf(project, el).flatMap((s) => {
+  const main: { row: [string, string, string]; id: string }[] = [];
+  const poles: { pole: number; row: [string, string, string]; id: string; order: number }[] = [];
+  let order = 0;
+  // Poles the main contacts take: a contactor's device counts its main poles with its auxiliaries, as Check does.
+  let mainPoles = 0;
+  for (const s of slavesOf(project, el)) {
     const where = address(s.page, s.el.pos, here);
-    const rows: { row: [string, string, string]; id: string }[] = [
-      { row: [contactType(s.el), contactMarksIn(project, s.el), where], id: s.el.id },
-    ];
-    if (s.el.symbol === "isolator") {
-      for (const a of isolatorAux(s.el)) rows.push({ row: [a.nc ? "NC" : "NO", `${a.a}-${a.b}`, where], id: s.el.id });
+    if (s.el.symbol === "contact") {
+      const pole = contactPole(s.el, isTimed(project, s.el));
+      poles.push({ pole, row: [`/${pole}`, contactType(s.el), where], id: s.el.id, order: order++ });
+    } else if (s.el.symbol === "isolator") {
+      main.push({ row: ["", "Main", where], id: s.el.id });
+      mainPoles += Number(s.el.params.poles) || 1;
+      // A contactor's auxiliaries, by the pole their marks are numbered on (13-14 is pole 1).
+      isolatorAux(s.el).forEach((a, k) => {
+        const pole = Number(a.a.length > 2 ? a.a.slice(0, -2) : a.a.slice(0, 1)) || k + 1;
+        poles.push({ pole, row: [`/${pole}`, a.nc ? "NC" : "NO", where], id: s.el.id, order: order++ });
+      });
+    } else {
+      main.push({ row: ["", contactType(s.el), where], id: s.el.id });
+      mainPoles += 1;
     }
-    return rows;
-  });
+  }
+  // Spare poles: those of the coil's device with no contact drawn on them.
+  const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
+  const count = typeof dev?.poles === "number" && dev.poles > 0 ? Math.max(0, dev.poles - mainPoles) : 0;
+  const used = new Set(poles.map((x) => x.pole));
+  for (let n = 1; n <= count; n++) if (!used.has(n)) poles.push({ pole: n, row: [`/${n}`, "", "SPARE"], id: "", order: order++ });
+  poles.sort((a, b) => a.pole - b.pole || a.order - b.order);
+  return [...main, ...poles.map(({ row, id }) => ({ row, id }))];
 }
 
 /** Which row of a contact table a point (relative to the table's corner) is on, or -1. */
@@ -203,9 +239,9 @@ export function xrefText(project: Project, el: Element, masterTag: string): stri
 // Contact table layout, in grid units, sized for its text (the `detail` style).
 const TABLE_TEXT = textUnits("detail");
 const TABLE_ROW = TABLE_TEXT * 1.3;
-const TABLE_W = TABLE_TEXT * 8.2;
+const TABLE_W = TABLE_TEXT * 6.6;
 /** Where the marks column ends and the address column starts. */
-const TABLE_SEP = TABLE_TEXT * 5.1;
+const TABLE_SEP = TABLE_TEXT * 3.3;
 
 /**
  * Where a coil's contact table sits, relative to the coil, or wherever it
@@ -236,11 +272,13 @@ export function contactTablePrims(rows: [string, string, string][], at: Vec, coi
     { t: "line", pts: [[x0, top], [x0 + TABLE_W, top]], w: lineUnits("thin") },
     { t: "line", pts: [[sep, top], [sep, top + rows.length * TABLE_ROW + 0.3]], w: lineUnits("thin") },
   ];
-  rows.forEach(([type, marks, where], i) => {
+  // Each row (v0.8 E154): its pole and kind on the left of the line, `/1 NO`, its place, or *SPARE*, on the right; all
+  // of a row at 1.8 mm.
+  rows.forEach(([pole, kind, where], i) => {
     const y = top + (i + 1) * TABLE_ROW - 0.15;
+    const left = [pole, kind].filter(Boolean).join(" ");
     out.push(
-      { t: "text", at: [x0 + 0.1, y], text: type, size: TABLE_TEXT, anchor: "start", role: "xref" },
-      { t: "text", at: [sep - 0.2, y], text: marks, size: TABLE_TEXT, anchor: "end", role: "xref" },
+      { t: "text", at: [x0 + 0.1, y], text: left, size: TABLE_TEXT, anchor: "start", role: "xref" },
       { t: "text", at: [sep + 0.25, y], text: where, size: TABLE_TEXT, anchor: "start", role: "xref" },
     );
   });

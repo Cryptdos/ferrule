@@ -1989,7 +1989,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's cover or layout sheet: a second table headed *BUILD NOTES* with the build rows and one row of your own; the first table as it was.
 
-- [ ] **E151. Parts don't print their terminal markings; a contact says its pole in its tag; a lamp's terminals are C, S and T.** *Tweak. PT (coil, contact, lamp and the rest), DR-34, WN. Raised and ruled 7 Dec 2026, on build 0.8.86, on the print trial.*
+- [x] **E151. Parts don't print their terminal markings; a contact says its pole in its tag; a lamp's terminals are C, S and T.** *Built: PR 291.* *Tweak. PT (coil, contact, lamp and the rest), DR-34, WN. Raised and ruled 7 Dec 2026, on build 0.8.86, on the print trial.*
 
   **What's wanted.** *Your remarks:* a part's terminal markings (a coil's *A1* and *A2*, a contact's *11*, *12*, *14*, a lamp's *+V* and *−V*, a breaker's *1* and *2*) are clutter: the same on every part, and of no use to anyone competent reading the sheet. The reference prints none, and says a contact's pole in its tag (*FR1/1*).
 
@@ -2030,7 +2030,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheets 1 and 9 and CP-02 sheet 12, printed: every number upright, none on a wire or a part; the chain on sheet 9.
 
-- [ ] **E154. A coil's table names poles, not terminals.** *Tweak. `contactTablePrims` (`src/core/xref.ts`), the coil table's statements. Raised and ruled 7 Dec 2026, on build 0.8.86, from your sketch over the drafts. Follows E151.*
+- [x] **E154. A coil's table names poles, not terminals.** *Built: PR 291.* *Tweak. `contactTablePrims` (`src/core/xref.ts`), the coil table's statements. Raised and ruled 7 Dec 2026, on build 0.8.86, from your sketch over the drafts. Follows E151.*
 
   **What's wanted.** *Your sketch:* the table keeps its shape (the coil's tag over it, a rule under the tag, a line down between the columns) and each row reads pole and kind on the left of the line, the place on the right:
 

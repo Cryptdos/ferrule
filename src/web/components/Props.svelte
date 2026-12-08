@@ -45,8 +45,8 @@
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
-  import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, masterOf, partnerOf, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, isBar, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
+  import { canFlip, canRotate, contactPole, isBar, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, tagPrefix } from "../../core/tags";
@@ -72,6 +72,8 @@
     return `${name}:${ref[1]}`;
   };
   const secs = $derived(page.sections.filter((s) => editor.selection.includes(s.id)));
+  /** Parts whose terminals aren't drawn (v0.8 E151): Properties names them instead. */
+  const TERMS_NAMED = new Set(["contact", "coil", "lamp", "pushbutton", "selector", "isolator", "fuse", "transformer", "motor", "socket", "plug-socket"]);
   const one = $derived(sel.length === 1 ? sel[0]! : null);
   const def = $derived(one ? requireSymbol(one.symbol) : null);
 
@@ -125,6 +127,11 @@
     <!-- Its device, with *Go to device* (v0.8 E134): a part's own, or a plant view's plant's. None, no line. -->
     {@const devId = one.device ?? (one.symbol === "plant-view" ? editor.project.plant.find((x) => x.id === one.params.plant)?.device : undefined)}
     {@const dev = devId ? editor.project.devices?.find((d) => d.id === devId) : undefined}
+    {@const terms = TERMS_NAMED.has(one.symbol) ? localGeometry(one, "").terminals.map((t) => printedTerminal(editor.project, one, t.name) ?? t.name) : []}
+    {#if terms.length}
+      <!-- Not drawn on the part (v0.8 E151): what the wire list calls them. -->
+      <div class="devline" title="Its terminals, as the wire list names them: they aren't drawn on the sheet">Terminals: {terms.join(" · ")}</div>
+    {/if}
     {#if dev}
       <div class="devline">Device: {dev.name} <button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button></div>
     {/if}
@@ -148,6 +155,25 @@
       </label>
       {#if master}
         <button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to coil {displayTag(master.el, editor.project)} →</button>
+        {#if one.symbol === "contact"}
+          <!-- Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept. -->
+          <label title="The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it">
+            Pole
+            <input
+              type="number"
+              min="1"
+              max="9"
+              value={contactPole(one, isTimed(editor.project, one))}
+              onchange={(e) => {
+                const n = Math.round(Number(e.currentTarget.value));
+                if (!(n >= 1 && n <= 9)) return;
+                const id = one.id;
+                const pageId = editor.pageId;
+                editor.apply((p) => updateElement(p, pageId, id, { params: { pole: n, poleByHand: true } }));
+              }}
+            />
+          </label>
+        {/if}
       {/if}
     {/if}
     {#if def.kind(one) && !master}
@@ -181,7 +207,7 @@
       {/if}
       {#each slaves as s (s.el.id)}
         <button class="link-btn" onclick={() => editor.goTo(s.el.id)}>
-          {contactType(s.el)} {contactMarksIn(editor.project, s.el)} at {address(s.page, s.el.pos)} →
+          {s.el.symbol === "contact" ? `/${contactPole(s.el, isTimed(editor.project, s.el))} ` : ""}{contactType(s.el)} {contactMarksIn(editor.project, s.el)} at {address(s.page, s.el.pos)} →
         </button>
       {/each}
     {/if}

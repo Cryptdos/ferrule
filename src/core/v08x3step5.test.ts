@@ -10,7 +10,7 @@ import { endName } from "./schedules";
 import { testSheets } from "./testsheets";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
-import { contactTable } from "./xref";
+import { contactTable, printedTerminal } from "./xref";
 
 /** A coil of the given type with a normally open, a normally closed and a changeover contact, renumbered. */
 function coilWithThree(type: "relay" | "contactor" | "timer", extra?: "instant") {
@@ -23,28 +23,33 @@ function coilWithThree(type: "relay" | "contactor" | "timer", extra?: "instant")
   renumber(p);
   return { p, k, cs };
 }
+/**
+ * The names its terminals go by, in the wire list and Properties: no longer printed on the sheet (v0.8 E151), but
+ * numbered as the device in the field is (E75).
+ */
 const printed = (p: Project, el: Element) =>
-  localGeometry(el, elementTexts(el, p))
-    .prims.filter((x) => x.t === "text" && /^\d\d$/.test(x.text))
-    .map((x) => (x as { text: string }).text)
+  localGeometry(el, "")
+    .terminals.map((t) => printedTerminal(p, el, t.name) ?? t.name)
     .sort();
 
 describe("v0.8 E75: contacts numbered by their coil's type", () => {
   test("a relay: every pole a changeover, 11/14, 21/22, 31/32/34", () => {
     const { p, k, cs } = coilWithThree("relay");
-    expect(contactTable(p, k).map((r) => r[1])).toEqual(["11-14", "21-22", "31-32/34"]);
+    // The table by pole and kind (v0.8 E154); the terminals named as before, but not drawn (E151).
+    expect(contactTable(p, k).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/2 NC", "/3 CO"]);
+    expect(localGeometry(cs[0]!, elementTexts(cs[0]!, p)).prims.some((x) => x.t === "text" && /^\d\d$/.test(x.text))).toBe(false);
     expect(printed(p, cs[0]!)).toEqual(["11", "14"]);
     expect(printed(p, cs[1]!)).toEqual(["21", "22"]);
     expect(printed(p, cs[2]!)).toEqual(["31", "32", "34"]);
   });
   test("a contactor: dedicated contacts, as before, 13/14, 21/22, 31/32/34", () => {
     const { p, k, cs } = coilWithThree("contactor");
-    expect(contactTable(p, k).map((r) => r[1])).toEqual(["13-14", "21-22", "31-32/34"]);
+    expect(contactTable(p, k).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/2 NC", "/3 CO"]);
     expect(printed(p, cs[0]!)).toEqual(["13", "14"]);
   });
   test("a timer: timed 15/18, 25/26, 35/36/38; an instantaneous one a relay's, 41/44", () => {
     const { p, k, cs } = coilWithThree("timer", "instant");
-    expect(contactTable(p, k).map((r) => r[1])).toEqual(["15-18", "25-26", "35-36/38", "41-44"]);
+    expect(contactTable(p, k).map((r) => r.slice(0, 2).join(" "))).toEqual(["/1 NO", "/2 NC", "/3 CO", "/4 NO"]);
     expect(printed(p, cs[2]!)).toEqual(["35", "36", "38"]);
     expect(printed(p, cs[3]!)).toEqual(["41", "44"]);
   });
@@ -65,12 +70,12 @@ describe("v0.8 E83: a contact's terminal is named in words by its printed mark",
     expect(endName(p, no, "13")).toMatch(/:21$/);
     expect(endName(p, no, "14")).toMatch(/:24$/);
   });
-  test("CP-02's wire list names its contacts' ends by the marks on the sheet", () => {
+  test("CP-02's wire list names its contacts' ends by their terminals, the pole in the tag (E151)", () => {
     const p = buildCp02(null).project;
     const sheet = testSheets(p).find((x) => x.key === "wires")!;
     const contacts = p.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "contact" && e.links.length);
     expect(contacts.length).toBeGreaterThan(50);
-    // Every contact end named in the list carries a mark the contact prints.
+    // Every contact end named in the list carries one of the contact's terminals, after its tag and pole.
     const byTag = new Map<string, Set<string>>();
     for (const c of contacts) {
       const tag = elementTexts(c, p).tag;
@@ -81,7 +86,7 @@ describe("v0.8 E83: a contact's terminal is named in words by its printed mark",
     let named = 0;
     for (const r of sheet.rows) {
       for (const end of [r[2]!, r[3]!]) {
-        const m = /^(K\d+-\d+[A-Z]?):(\d\d)$/.exec(end);
+        const m = /^(K\d+-\d+[A-Z]?\/\d+):(\d\d)$/.exec(end);
         if (!m || !byTag.has(m[1]!)) continue;
         named++;
         expect(byTag.get(m[1]!)!.has(m[2]!)).toBe(true);

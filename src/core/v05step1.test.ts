@@ -12,7 +12,7 @@ const sheet = () => {
 
 describe("v0.5 step 1", () => {
   test("A13: the lamp test setting names its terminal LT", () => {
-    expect(requireSymbol("lamp").params.find((x) => x.key === "testPin")!.label).toBe("Lamp test terminal (LT)");
+    expect(requireSymbol("lamp").params.find((x) => x.key === "testPin")!.label).toBe("Lamp test terminal (T)");
   });
 
   test("A25: a push button carries colour through every pole, NO or NC", () => {

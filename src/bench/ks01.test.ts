@@ -17,7 +17,7 @@ import { elementTexts } from "../core/tags";
 import { terminalLabel } from "../core/terminals";
 import { parseProject } from "../core/validate";
 import { deviceFigureLines, deviceOver, supplyFigureLines, supplyLoads } from "../core/supplyload";
-import { contactTable } from "../core/xref";
+import { contactMarkAt, contactTable } from "../core/xref";
 import { testSheets } from "../core/testsheets";
 import { isFieldWire, legLabels, wireTexts } from "../core/wires";
 import { buildKs01 } from "./ks01";
@@ -449,18 +449,29 @@ describe("KS-01 sheet 7: text on the sheet", () => {
   });
 });
 
-describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83)", () => {
-  test("relay 11/14, 21/22, 31/32/34; contactor 13/14, 21/22, 31/32/34; timer 15/18, 25/26, 35/36/38", () => {
-    expect(contactTable(p, parts.relay!).map((r) => r[1])).toEqual(["11-14", "21-22", "31-32/34"]);
-    expect(contactTable(p, parts.contactor!).map((r) => r[1])).toEqual(["13-14", "21-22", "31-32/34"]);
-    expect(contactTable(p, parts.timer!).map((r) => r[1])).toEqual(["15-18", "25-26", "35-36/38"]);
+describe("KS-01 sheet 8: contacts numbered as the devices in the field are (E75, E83, E151, E154)", () => {
+  test("each contact tagged with its pole; each table a row a pole, its kind and place; the relay's fourth pole SPARE", () => {
+    const coil = parts.relay!.tag;
+    expect(contactTable(p, parts.relay!).map((r) => r[0])).toEqual(["/1", "/2", "/3", "/4"]);
+    expect(contactTable(p, parts.relay!).map((r) => r[1])).toEqual(["NO", "NC", "CO", ""]);
+    expect(contactTable(p, parts.relay!)[3]).toEqual(["/4", "", "SPARE"]);
+    expect([parts.relayNo!, parts.relayNc!, parts.relayCo!].map((c) => elementTexts(c, p).tag)).toEqual([`${coil}/1`, `${coil}/2`, `${coil}/3`]);
+    // Nothing of a terminal drawn on any part on the sheet.
+    for (const e of sheets.contacts.elements) expect(localGeometry(e, elementTexts(e, p)).prims.some((q) => q.t === "text" && q.role === "term")).toBe(false);
   });
-  test("the wire check names each contact's end by the mark it prints", () => {
+  test("relay 11/14, 21/22, 31/32/34; contactor 13/14, 21/22, 31/32/34; timer 15/18, 25/26, 35/36/38, in the wire list", () => {
+    const named = (c: Element) => localGeometry(c, "").terminals.map((t) => contactMarkAt(p, c, t.name)).join("/");
+    expect([parts.relayNo!, parts.relayNc!, parts.relayCo!].map(named)).toEqual(["11/14", "21/22", "32/34/31"]);
+    expect(named(parts.contactorNo!)).toBe("13/14");
+    expect(named(parts.timerNo!)).toBe("15/18");
+  });
+  test("the wire check names each contact's end by its terminal, after its tag and pole; a coil's by the coil's tag", () => {
     const rows = testSheets(p).find((x) => x.key === "wires")!.rows;
+    const all = rows.flatMap((r) => [r[2]!, r[3]!]);
     const tag = elementTexts(parts.relayCo!, p).tag;
-    const ends = rows.flatMap((r) => [r[2]!, r[3]!]).filter((x) => x.startsWith(`${tag}:`));
-    // The coil's A1 and A2 share its tag; its contacts' ends read as printed, never 13 or 12.
-    expect(new Set(ends)).toEqual(new Set(["A1", "A2", "11", "14", "21", "22", "31", "32", "34"].map((m) => `${tag}:${m}`)));
+    expect(new Set(all.filter((x) => x.startsWith(`${tag}:`)))).toEqual(new Set(["31", "32", "34"].map((m) => `${tag}:${m}`)));
+    const coil = parts.relay!.tag;
+    expect(new Set(all.filter((x) => x.startsWith(`${coil}:`)))).toEqual(new Set([`${coil}:A1`, `${coil}:A2`]));
   });
 });
 
@@ -515,7 +526,7 @@ describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
     const touching = boxes.filter((b) => lines.some((pts) => pts.slice(1).some((q, i) => hits(pts[i]!, q, b.r)))).map((b) => b.s);
     expect(touching).toEqual([]);
   });
-  test("the emergency stop's and the key's tags stand clear of their heads; the breaker's 1 beside its cross", () => {
+  test("the emergency stop's and the key's tags stand clear of their heads; the breaker draws no terminal numbers", () => {
     const tagRight = (e: Element) => {
       const t = localGeometry(e, elementTexts(e, p)).prims.find((q) => q.t === "text" && q.role === "tag")!;
       return t.t === "text" ? textBounds(t).x + textBounds(t).w : 0;
@@ -523,8 +534,7 @@ describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
     const leftmost = (e: Element) => Math.min(...strokes(e).flatMap((q) => (q.t === "line" || q.t === "poly" ? q.pts.map((v) => v[0]) : q.t === "circle" ? [q.c[0] - q.r] : q.t === "arc" ? [q.from[0] - q.r] : [])));
     expect(tagRight(parts.estop!)).toBeLessThan(leftmost(parts.estop!));
     expect(tagRight(parts.key!)).toBeLessThan(leftmost(parts.key!));
-    const one = localGeometry(parts.mcb!, "").prims.find((q) => q.t === "text" && q.text === "1")!;
-    expect(one.t === "text" && one.at[0]).toBeGreaterThan(0.4);
+    expect(localGeometry(parts.mcb!, "").prims.some((q) => q.t === "text" && q.text === "1")).toBe(false);
   });
 });
 

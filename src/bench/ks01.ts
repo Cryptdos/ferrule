@@ -235,7 +235,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const motor = add("motor", 50, 29, { label: "TIED" });
   const tie = add("junction", 55, 20);
   // Its contact table below and right of it, clear of the pump's wiring.
-  const runK = add("coil", 58, 27, { label: "RUN", params: { xrefDx: 1, xrefDy: 4 } });
+  const runK = add("coil", 58, 27, { label: "RUN", params: { xrefDx: 1, xrefDy: 10 } });
   parts.tiedMotor = motor;
   parts.runCoil = runK;
   wires.tiedFeed = w([m24, "9"], [tie, "j"]);
@@ -301,9 +301,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "lamps 1 to 3 run down from the rail, however drawn;",
     "their returns run into X0 and on to 0V.",
     "Secondary breaker opened: nothing runs on S1 or S2.",
-    "Lamp test held: TESTED lights, its LT wire runs.",
+    "Lamp test held: TESTED lights, its T wire runs.",
     "Lift Fault made: its feed and return run, not Alarm's.",
-    "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
+    "ON 1, 2 lit: T wires still. Held: TESTED's S still.",
     "Duct heater: L1, L2, L3 and N all run. Power only:",
     "its view whole, no break (E159).",
     "The fused terminal clicked open: FUSED goes out.",
@@ -404,7 +404,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "coloured by hand, printing Bu/Wh and Wh/Bu (E90).",
     "Sheet 1's incoming legs are dashed too: set by hand.",
     "Simulate: LOOPED's current runs from the rail, through",
-    "the link and into +V; RING's both ways round into +V.",
+    "the link and into S; RING's both ways round into S.",
     "HAND BN: its drop's top set Bn by hand, the leg below",
     "Auto and brown too; the top's list reads Auto · Rd (E175).",
   ]);
@@ -723,7 +723,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
     "transformer, motor). Labels at 1.8 mm under the tag;",
-    "the middle lamp's wraps. A row of lamps with LT, clear.",
+    "the middle lamp's wraps. A row of lamps with T, clear.",
     "Rail names line up in a column at the left ends.",
     "RUN RELAY's contact table dragged clear.",
     "The screen dashed, its cable dragged below its label.",
@@ -762,8 +762,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     w([other, "-V"], [k0, String(x + 24)]);
   }
   note(6, 76, [
-    "Relay: 11/14, 21/22, 31/32/34. Contactor: 13/14, 21/22, 31/32/34. Timer: 15/18, 25/26, 35/36/38.",
-    "The wire check and terminal plans name each contact's end by the mark it prints.",
+    "Each contact tagged with its pole, /1 to /3, and no terminal numbers; each table by pole, the relay's /4 SPARE.",
+    "The wire list and terminal plans keep each end's terminal: K8-8/2:22, a lamp's C or S.",
   ]);
 
   // ---------------------------------------------------------------- 9. In-line parts at 4 units (E95)
@@ -847,10 +847,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(96, 66, [
     "Contacts, buttons, coils, lamps and breakers are 4 units",
     "from terminal to terminal, their heads, boxes and marks",
-    "their size (E95). Nothing touches: terminal numbers clear",
-    "of every body; the breaker's 1 beside its cross; the",
-    "RCD's ring under the blades; the emergency stop's and the",
-    "key's tags clear of their heads.",
+    "their size (E95), no terminal numbers on any (E151).",
+    "Nothing touches: the RCD's ring under the blades; the",
+    "emergency stop's and the key's tags clear of their heads.",
     "The chain of six fits between the rails, 7 units apart:",
     "each gap holds its wire's number and colour.",
     "FLYING LEAD, a plug and socket, is 4 units too (E204),",
@@ -891,6 +890,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   for (const l of [...lamps, ltLamp, ...onLamps, fusedLamp]) l.device = lamp24.id;
   for (const l of phaseLamps) l.device = lamp230.id;
   for (const k of [k1, k2]) k.device = relay.id;
+  // Sheet 8's relay has a pole more than it has contacts drawn: its table's last row SPARE (E154).
+  // (It says its poles alone, so Simulate's loads on sheet 1 are as they were.)
+  parts.relay!.device = dev({ name: "Relay 4CO", part: "RLY-4C", kind: "relay", w: 27, h: 80, poles: 4 }).id;
   runK.device = contactor.id;
   tx.device = transformer.id;
   pumpM.device = pumpMotor.id;
