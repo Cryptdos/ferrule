@@ -2611,7 +2611,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 5: IO7 on: *Waiting, 10 s*, counting down, then *Held*. The actuator's feedback wire taken off: *Waiting*, then *Broken* at ten seconds.
 
-- [ ] **E204. A plug and socket is 4 units from terminal to terminal.** *Tweak. The plug-and-socket part (`symbols.ts`), E95. Raised on build 0.8.58 (E95's call), ruled 7 Dec 2026.*
+- [x] **E204. A plug and socket is 4 units from terminal to terminal.** *Built: PR 290.* *Tweak. The plug-and-socket part (`symbols.ts`), E95. Raised on build 0.8.58 (E95's call), ruled 7 Dec 2026.*
 
   **What's wanted.** *Your ruling:* update the socket to match. E95 brought in-line parts to 4 units; the plug and socket wasn't named in it and is still 6.
 
