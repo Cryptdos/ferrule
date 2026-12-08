@@ -342,7 +342,9 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
       if (inFrame(m)) out.push({ it: m, own: false, back });
     }
   }
-  for (const it of page.gaItems ?? []) if (inFrame(it)) out.push({ it, own: true, back: false });
+  // A sheet's own items are drawn wherever they are, on its plate, half off it or right off it (v0.8 E186): nothing
+  // is hidden by being dragged off; Check says what's off.
+  for (const it of page.gaItems ?? []) out.push({ it, own: true, back: false });
   // Label plates under everything else (v0.8 E183): door devices are mounted through them, whichever was placed first.
   return [...out.filter((d) => d.it.kind === "label"), ...out.filter((d) => d.it.kind !== "label")];
 }

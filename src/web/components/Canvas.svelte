@@ -125,7 +125,7 @@
     | { kind: "pan"; client: Vec; start: { x: number; y: number } }
     | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[] }
     | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[] }
-    | { kind: "band"; start: Vec; cur: Vec; add: boolean }
+    | { kind: "band"; start: Vec; cur: Vec; add: boolean; ga?: true; hit?: string }
     | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean }
     | { kind: "secmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "secsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
@@ -461,18 +461,26 @@
     return snapGuides({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, others, snapReach(), 1);
   }
 
-  /** The guides being drawn, in sheet units. */
-  const guideLines = $derived.by((): [number, number, number, number][] => {
+  /**
+   * The guides being drawn, in sheet units (v0.8 E177): each its line, from the dragged selection to what it's snapped
+   * to, that item's outline, and a tick where the guide ends on it.
+   */
+  const guideLines = $derived.by((): { l: [number, number, number, number]; target: { x: number; y: number; w: number; h: number }; tick: [number, number, number, number] }[] => {
     const g = gesture as Gesture;
-    if (g?.kind === "drag" && g.guides) return g.guides.map((q) => (q.axis === "x" ? [q.at, q.from, q.at, q.to] : [q.from, q.at, q.to, q.at]));
-    if (g?.kind === "gadrag" && g.guides && frame) {
-      return g.guides.flatMap((q): [number, number, number, number][] => {
-        const r = gaRect(q.axis === "x" ? { x: q.at, y: q.from, w: 0, h: q.to - q.from } : { x: q.from, y: q.at, w: q.to - q.from, h: 0 });
-        return r ? [[r.x, r.y, r.x + r.w, r.y + r.h]] : [];
-      });
-    }
+    const T = 0.6;
+    const one = (q: Guide, map: (r: { x: number; y: number; w: number; h: number }) => { x: number; y: number; w: number; h: number } | null) => {
+      const line = map(q.axis === "x" ? { x: q.at, y: Math.min(q.from, q.to), w: 0, h: Math.abs(q.to - q.from) } : { x: Math.min(q.from, q.to), y: q.at, w: Math.abs(q.to - q.from), h: 0 });
+      const end = map(q.axis === "x" ? { x: q.at, y: q.to, w: 0, h: 0 } : { x: q.to, y: q.at, w: 0, h: 0 });
+      const target = map(q.target);
+      if (!line || !end || !target) return [];
+      return [{ l: [line.x, line.y, line.x + line.w, line.y + line.h] as [number, number, number, number], target, tick: (q.axis === "x" ? [end.x - T, end.y, end.x + T, end.y] : [end.x, end.y - T, end.x, end.y + T]) as [number, number, number, number] }];
+    };
+    if (g?.kind === "drag" && g.guides) return g.guides.flatMap((q) => one(q, (r) => r));
+    if (g?.kind === "gadrag" && g.guides && frame) return g.guides.flatMap((q) => one(q, (r) => gaRect(r)));
     return [];
   });
+  /** Snap guides on (v0.8 E178): the user's *Guides* switch, and not while Alt is held. */
+  const guidesOn = (e: PointerEvent) => settings.guides !== false && !e.altKey;
 
   function hitGa(pt: Vec): GaItem | null {
     // This sheet's own items only: a door's devices drawn from another sheet are edited there.
@@ -837,8 +845,14 @@
       return;
     }
     const hit = hitGa(pt);
+    // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
+    // wholly inside it; Shift and click still adds or takes away the one part.
+    if (e.shiftKey) {
+      gesture = { kind: "band", start: pt, cur: pt, add: true, ga: true, ...(hit ? { hit: hit.id } : {}) };
+      return;
+    }
     if (hit) {
-      if (e.shiftKey || e.ctrlKey) {
+      if (e.ctrlKey) {
         editor.selection = selected.has(hit.id) ? editor.selection.filter((x) => x !== hit.id) : [...editor.selection, hit.id];
         return;
       }
@@ -846,8 +860,14 @@
       gesture = { kind: "gadrag", ids: [...editor.selection], start: mm, delta: [0, 0] };
       return;
     }
-    // Annotations on a GA sheet are picked in Annotate; here, empty space pans.
+    // Annotations on a GA sheet are picked in Annotate; here, empty space pans, but outside the enclosure a drag
+    // draws a box, as Draft's does (v0.8 E182).
     editor.selection = [];
+    const encl = frame ? gaRect({ x: frame.x0, y: frame.y0 ?? 0, w: frame.w, h: frame.h }) : null;
+    if (encl && !pointInRect(pt, encl, 0)) {
+      gesture = { kind: "band", start: pt, cur: pt, add: false, ga: true };
+      return;
+    }
     gesture = { kind: "pan", client: [e.clientX, e.clientY], start: { x: view.x, y: view.y } };
   }
 
@@ -1194,11 +1214,11 @@
       let d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
       // Annotate places things freely: edges and centre lines snap to others' close by, a guide drawn (v0.8 E91).
       // Draft keeps its grid. Whole units, as a drag always moves.
-      if (bench === "annotate") {
+      if (bench === "annotate" && guidesOn(e)) {
         const s = annotateSnap(g.ids, d);
         d = [d[0] + s.dx, d[1] + s.dy];
         g.guides = s.guides;
-      }
+      } else g.guides = [];
       if (d[0] !== g.delta[0] || d[1] !== g.delta[1]) g.delta = d;
     } else if (g.kind === "leg") {
       const d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
@@ -1214,10 +1234,25 @@
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
       g.delta = [snapMm(mm[0] - g.start[0], e.shiftKey), snapMm(mm[1] - g.start[1], e.shiftKey)];
       // Layout: the selection's edges and centre lines snap to other items' close by, a guide drawn (v0.8 E91).
-      if (g.kind === "gadrag" && !g.through) {
+      if (g.kind === "gadrag" && !g.through && guidesOn(e)) {
         const s = layoutSnap(g.ids, g.delta);
         g.delta = [g.delta[0] + s.dx, g.delta[1] + s.dy];
         g.guides = s.guides;
+      } else if (g.kind === "gadrag") g.guides = [];
+      // It can't be lost off the sheet (v0.8 E186): a drag stops at the drawing area, as a part's does in Draft.
+      if (g.kind === "gadrag" && !g.through) {
+        const moving = (page.gaItems ?? []).filter((i) => g.ids.includes(i.id) && !i.dim);
+        const rs = moving.flatMap((i) => gaRect({ ...i, x: i.x + g.delta[0], y: i.y + g.delta[1] }) ?? []);
+        if (rs.length) {
+          const k = Math.abs(sheetToGa(frame, [1, 0])[0] - sheetToGa(frame, [0, 0])[0]);
+          const x0 = Math.min(...rs.map((r) => r.x));
+          const y0 = Math.min(...rs.map((r) => r.y));
+          const x1 = Math.max(...rs.map((r) => r.x + r.w));
+          const y1 = Math.max(...rs.map((r) => r.y + r.h));
+          const fx = x0 < 0 ? -x0 : x1 > AREA_UNITS.w ? AREA_UNITS.w - x1 : 0;
+          const fy = y0 < 0 ? -y0 : y1 > AREA_UNITS.h ? AREA_UNITS.h - y1 : 0;
+          if (fx || fy) g.delta = [g.delta[0] + Math.round(fx * k * 2) / 2, g.delta[1] + Math.round(fy * k * 2) / 2];
+        }
       }
     } else if (g.kind === "ganew") {
       if (!frame) return;
@@ -1477,6 +1512,20 @@
     } else if (g.kind === "boundary" && g.y !== page.boundaryY) {
       const y = g.y;
       editor.apply((p) => setBoundary(p, editor.pageId, y));
+    } else if (g.kind === "band" && g.ga) {
+      // Layout's box (v0.8 E182): only what's wholly inside it, so a rail or the trunking it's drawn across isn't
+      // caught with the parts on it. A Shift and click on a part adds or takes away that part.
+      const r = bandRect(g.start, g.cur);
+      if (r.w < 0.2 && r.h < 0.2) {
+        if (g.hit) editor.selection = selected.has(g.hit) ? editor.selection.filter((x) => x !== g.hit) : [...editor.selection, g.hit];
+        return;
+      }
+      const hits = (page.gaItems ?? []).filter((it) => {
+        const q = gaRect(it);
+        return q && q.x >= r.x && q.y >= r.y && q.x + q.w <= r.x + r.w && q.y + q.h <= r.y + r.h;
+      });
+      editor.selection = g.add ? [...new Set([...editor.selection, ...hits.map((x) => x.id)])] : hits.map((x) => x.id);
+      editor.boxPicked = [...editor.selection];
     } else if (g.kind === "band") {
       const r = bandRect(g.start, g.cur);
       if (r.w < 0.2 && r.h < 0.2) return;
@@ -2296,8 +2345,11 @@
       {#if gaNew}
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
       {/if}
-      {#each guideLines as l, i (i)}
-        <line class="snap-guide" x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} />
+      {#each guideLines as q, i (i)}
+        <!-- What's snapped to, outlined; the guide to it, ticked where it ends on it (v0.8 E177). -->
+        <rect class="snap-target" x={q.target.x - 0.25} y={q.target.y - 0.25} width={q.target.w + 0.5} height={q.target.h + 0.5} />
+        <line class="snap-guide" x1={q.l[0]} y1={q.l[1]} x2={q.l[2]} y2={q.l[3]} />
+        <line class="snap-guide" x1={q.tick[0]} y1={q.tick[1]} x2={q.tick[2]} y2={q.tick[3]} />
       {/each}
       {#if dimPreview}
         {#if dimPreview.layout}
@@ -2618,6 +2670,13 @@
   .snap-guide {
     stroke: #e0368c;
     stroke-width: 0.12;
+    pointer-events: none;
+  }
+  .snap-target {
+    fill: none;
+    stroke: #e0368c;
+    stroke-width: 0.1;
+    stroke-dasharray: 0.4 0.3;
     pointer-events: none;
   }
   .band {

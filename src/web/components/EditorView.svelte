@@ -20,7 +20,7 @@
   import FloatBox from "./FloatBox.svelte";
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
-  import { settings } from "../settings.svelte";
+  import { saveSettings, settings } from "../settings.svelte";
   import { checkBadge, countFindings } from "../checkcount";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
@@ -779,6 +779,11 @@
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
+      {/if}
+      {#if editor.mode === "ga" || editor.mode === "annotate"}
+        <!-- Snap guides (v0.8 E178): Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
+        <span class="sep"></span>
+        <LabelButton icon="guides" label="Guides" active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Snap guides while dragging: edges and middles snap to what's near, a line drawn to it. Hold Alt for one drag without" />
       {/if}
     </div>
   </header>
