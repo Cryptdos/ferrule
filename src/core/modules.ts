@@ -685,6 +685,8 @@ export function otherSection(project: Project, el: Element): { other: PlantSecti
   const mine = viewSections(project, item).get(el.id) ?? [];
   if (mine.length !== 1) return null;
   const other: PlantSection = mine[0] === "power" ? "controls" : "power";
+  // A section with no terminals isn't there (v0.8 E159): power only, or controls only, the view is whole.
+  if (!sectionTerminals(item, [other]).length) return null;
   const at = sectionsDrawn(project, item, el.id).get(other);
   return at ? { other, at } : { other };
 }

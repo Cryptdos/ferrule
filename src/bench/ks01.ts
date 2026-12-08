@@ -207,9 +207,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const heater = addPlant(p, "", "Duct heater", ["L1", "L2", "L3", "N"], {
     prefix: "E",
     points: [{ name: "Power", form: "supply-in", pins: ["L1", "L2", "L3", "N"], roles: { L1: "line", L2: "line", L3: "line", N: "neutral" } }],
+    // Power from the panel, its Power a section (E112), and no Controls at all (E159): its view shows Power and is
+    // whole, no break and no *CONTROLS NOT DRAWN*.
+    power: "panel",
+    powerPoints: ["Power"],
   });
   plant.heater = heater;
   const hv = placePlantView(p, page.id, heater.id, [104, 26]);
+  setPlantViewShows(p, page.id, hv.id, "power");
   parts.heater = hv;
   (["L1", "L2", "L3", "N"] as const).forEach((t) => (wires[`heater${t}`] = w([inc3, t], [hv, t])));
   setWireKind(p, page.id, (["L1", "L2", "L3", "N"] as const).map((t) => wires[`heater${t}`]!.id), { field: true });
@@ -299,7 +304,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Lamp test held: TESTED lights, its LT wire runs.",
     "Lift Fault made: its feed and return run, not Alarm's.",
     "ON 1, 2 lit: LT wires still. Held: TESTED's +V still.",
-    "Duct heater: L1, L2, L3 and N all run.",
+    "Duct heater: L1, L2, L3 and N all run. Power only:",
+    "its view whole, no break (E159).",
     "The fused terminal clicked open: FUSED goes out.",
     "TIED's V and W on 24V, RUN on: none on TIED's wires.",
     "PUMP runs: in on U, V and W; L1 to L3 one a phase.",

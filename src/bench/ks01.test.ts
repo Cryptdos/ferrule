@@ -380,7 +380,8 @@ describe("KS-01 sheet 5: plant and module views", () => {
     expect(new Set(lay.terms.map((t) => t.side))).toEqual(new Set(["top", "right"]));
     const z = zigzags(corner);
     expect(z).toHaveLength(1);
-    expect(z[0]!.t === "line" && z[0]!.pts.every((q) => Math.abs(q[0] - lay.left) <= 0.6 + 1e-9)).toBe(true);
+    // On the left edge, which stands 0.6 out where it's broken (v0.8 E157).
+    expect(z[0]!.t === "line" && z[0]!.pts.every((q) => Math.abs(q[0] - (lay.left - 0.6)) <= 0.6 + 1e-9)).toBe(true);
     const every = parts.everySideMeter!;
     expect(new Set(viewLayout(every).terms.map((t) => t.side))).toEqual(new Set(["top", "right", "bottom", "left"]));
     expect(zigzags(every)).toHaveLength(0);

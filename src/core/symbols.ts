@@ -4051,11 +4051,16 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     [-0.3, -0.6],
     [0.5, 0.1],
   ];
+  // A broken edge stands out by the notch's depth (v0.8 E157), so the notch, which reaches 0.6 inward, stops where
+  // the plain edge was and clears the last terminal's box by the gap it has to an unbroken edge. Only the outline
+  // and the words beside it move: terminals are placed from the box as laid out.
+  const NOTCH = 0.6;
+  const edges = { left, right, top, bottom };
   const breakLine = (side: ViewSide): Vec[] => {
     const across = side === "left" || side === "right";
-    const [a0, a1] = across ? [top, bottom] : [left, right];
+    const [a0, a1] = across ? [edges.top, edges.bottom] : [edges.left, edges.right];
     const mid = (a0 + a1) / 2;
-    const edge = { left, right, top, bottom }[side];
+    const edge = edges[side];
     const out = side === "left" || side === "top" ? -1 : 1;
     return BREAK.map(([a, n], i) => {
       const along = i === 0 ? a0 + a : i === BREAK.length - 1 ? a1 + a : mid + a;
@@ -4083,10 +4088,15 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   if (pboEdge) broken.add(pboEdge);
   if (module && lay.cutLeft && free(rowStart)) broken.add(rowStart);
   if (module && lay.cutRight && free(rowEnd)) broken.add(rowEnd);
-  prims.push(broken.has("top") ? line(...breakLine("top")) : line([left, top], [right, top]));
-  prims.push(broken.has("bottom") ? line(...breakLine("bottom")) : line([left, bottom], [right, bottom]));
-  prims.push(broken.has("left") ? line(...breakLine("left")) : line([left, top], [left, bottom]));
-  prims.push(broken.has("right") ? line(...breakLine("right")) : line([right, top], [right, bottom]));
+  if (broken.has("left")) edges.left -= NOTCH;
+  if (broken.has("right")) edges.right += NOTCH;
+  if (broken.has("top")) edges.top -= NOTCH;
+  if (broken.has("bottom")) edges.bottom += NOTCH;
+  const { left: eL, right: eR, top: eT, bottom: eB } = edges;
+  prims.push(broken.has("top") ? line(...breakLine("top")) : line([eL, eT], [eR, eT]));
+  prims.push(broken.has("bottom") ? line(...breakLine("bottom")) : line([eL, eB], [eR, eB]));
+  prims.push(broken.has("left") ? line(...breakLine("left")) : line([eL, eT], [eL, eB]));
+  prims.push(broken.has("right") ? line(...breakLine("right")) : line([eR, eT], [eR, eB]));
   let pboBelow = 0;
   // The words beside a break, *power by others*'s or a section's (E120), placed the one way.
   const words = pbo ? ["POWER BY", "OTHERS"] : away;
@@ -4096,12 +4106,13 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     // E120's words follow the other view: double-clicked, they go to it (`breakWords`).
     const mark = (pr: Prim): Prim => (away ? ({ ...pr, breakWords: true } as Prim) : pr);
     // Right-aligned to a break on the left, left-aligned to one on the right, clear of its notch (v0.8 E137).
-    if (pboEdge === "left") prims.push(mark(text(left - 1.2, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(left - 1.2, mid + 1.2, w2, DETAIL, "end", "note")));
-    else if (pboEdge === "right") prims.push(mark(text(right + 1.2, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(right + 1.2, mid + 1.2, w2, DETAIL, "start", "note")));
-    else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, top - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
+    // They move out with the edge (v0.8 E157).
+    if (pboEdge === "left") prims.push(mark(text(eL - 1.2, mid - 0.2, w1, DETAIL, "end", "note")), mark(text(eL - 1.2, mid + 1.2, w2, DETAIL, "end", "note")));
+    else if (pboEdge === "right") prims.push(mark(text(eR + 1.2, mid - 0.2, w1, DETAIL, "start", "note")), mark(text(eR + 1.2, mid + 1.2, w2, DETAIL, "start", "note")));
+    else if (pboEdge === "top") prims.push(mark(text((left + right) / 2, eT - 0.9, `${w1} ${w2}`, DETAIL, "middle", "note")));
     else if (pboEdge === "bottom") {
-      prims.push(mark(text((left + right) / 2, bottom + 0.9 + DETAIL * CAP_HEIGHT, `${w1} ${w2}`, DETAIL, "middle", "note")));
-      pboBelow = 0.9 + DETAIL * LINE;
+      prims.push(mark(text((left + right) / 2, eB + 0.9 + DETAIL * CAP_HEIGHT, `${w1} ${w2}`, DETAIL, "middle", "note")));
+      pboBelow = eB - bottom + 0.9 + DETAIL * LINE;
     }
     // No free edge: the words on their own by the top left corner, a block dragged by itself as a rating is
     // (ratingAt; *Label back to its place* puts it back).
@@ -4230,7 +4241,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     lines.forEach((l, i) => prims.push(...segPrims(l, (left + right) / 2, ys(offs, i), "middle")));
   }
   const terminals: TerminalDef[] = lay.terms.map((tm) => ({ name: tm.id, at: tm.at, dir: tm.dir }));
-  return { prims, terminals, body: { x: left, y: top, w: right - left, h: bottom - top } };
+  return { prims, terminals, body: { x: eL, y: eT, w: eR - eL, h: eB - eT } };
 }
 
 /**
