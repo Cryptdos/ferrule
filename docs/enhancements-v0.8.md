@@ -18,7 +18,7 @@ Only decided points are here, ready to build. Remarks made while testing are not
 
 **A project drawn in 0.7.19 doesn't open in 0.8** (ruled 1 Dec 2026, in keeping with no backwards support before release): at 0.7.19 Ferrule refuses any file whose format isn't its own (`validate.ts`), and several entries here change the file. Nothing is written to bring an older file up to date. What's worth keeping is kept as an example's build script (E17), which is rebuilt with every change to the format.
 
-205 entries, E1 to E205: 202 to build in v0.8, one looked at and left as it is (E3), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 to E138 out of QA on build 0.8.81, the sixth; E139 on out of QA on build 0.8.86, the seventh, and a reference drawing set read against it. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
+205 entries, E1 to E205: 201 to build in v0.8, two looked at and left as they are (E3; E168, not wanted), one replaced (E110, by E114), and one moved to v0.9 (E6, Verify). E24 to E37 are fixes out of QA on 0.7.19, added after the lock; E38 to E51 are out of QA on the round-one build (0.8.9); E52 to E71 out of QA on build 0.8.20, the first fix build; E72 to E87 out of QA on build 0.8.33, the second; E88 to E95 out of QA on build 0.8.48, the third, and site drawings read against it; E96 to E115 out of QA on build 0.8.58, the fourth; E116 to E127 out of QA on build 0.8.71, the fifth; E128 to E138 out of QA on build 0.8.81, the sixth; E139 on out of QA on build 0.8.86, the seventh, and a reference drawing set read against it. E6 is what the Test workbench (Verify) is for, moved to v0.9; its details are in `test-workbench.md`, with its questions all ruled (its §10).
 
 Statements such as `LA-26` are from the functional specification, `docs/functional-specification.md` in the repo (a copy is in `..\v0.7.0 Notes`).
 
@@ -2191,7 +2191,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's fused terminal in Simulate: *of 2 A* after its load; loaded past it, amber.
 
-- [ ] **E168. A wire can be drawn under a coil's table.** *Bug. `Canvas.svelte` (what the pointer hits), the contact table. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a wire taken round a coil's table because it couldn't go through where the table is.*
+- ~~**E168. A wire can be drawn under a coil's table.**~~ *Not wanted: struck through, ruled 8 Dec 2026, after 0.8.118 (the wire tool already takes no click from a table; what went round one was the router, and that stays as E74 has it). Bug. `Canvas.svelte` (what the pointer hits), the contact table. Raised and ruled 7 Dec 2026, on build 0.8.86, from a screenshot: a wire taken round a coil's table because it couldn't go through where the table is.*
 
   **What's wanted.** *Your remark:* a wire can't be routed under a table: the table is on top and takes the pointer.
 
