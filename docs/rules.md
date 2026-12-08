@@ -41,7 +41,7 @@ Settled, and not to creep back.
 - **R18. No Door view and no fascia note in Design.**
 - **R19. Allocation is manual.** Suggest only proposes.
 - **R20. One controller per panel; one project is one panel** (v0.7 E29).
-- **R21. No Help window, ever** (E11). Help is documentation, outside the application.
+- **R21. No Help window, ever** (E11). Help is documentation, outside the application. A hint shown as you work, with nothing to open (E207's box, the line at the foot of the sheet, a toast), isn't a Help window; a Help window is one you have to open and read (ruled 8 Dec 2026, with E207).
 - **R22. One drawing, drawn one way** (E140, E152). No Streamlined view, no colour print; print and PDF ask nothing.
 - **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.
 - **R24. No guides in Draft** (E178).
@@ -89,7 +89,7 @@ Settled, and not to creep back.
   - *SPARE* (E144, E154)
 
   There's no *Streamlined* (E152).
-- **R41. What the modifier keys mean,** wherever they're used. A new use fits one of these, or an entry says why not.
+- **R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.
   - **Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.
   - **Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.
   - **Alt:** just there, for one drag or drop: no guides or distances, no butting on a rail, no snap midway.
