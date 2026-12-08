@@ -4,9 +4,10 @@
   import type { Page, Project, Segment } from "../../core/model";
   import type { Vec } from "../../core/geometry";
   import { blockHalf } from "../../core/blocks";
-  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isFieldWire, isScreenWire, labelOnLinkEnd, legLabels, routeOf, wireTexts } from "../../core/wires";
+  import { BLOCK_INSET, blockLabels, connectionDots, fanIn, fannedTextAt, isDataCable, isFieldWire, isScreenWire, routeOf } from "../../core/wires";
   import { resolveFields } from "../../core/fields";
   import { cloudsOn } from "../../core/ops";
+  import { sheetWireTexts } from "../../core/wireroom";
   import { coreCss } from "../../core/wirecolours";
   import { cloudPath } from "../../core/titleblock";
   import ElementView from "./ElementView.svelte";
@@ -91,7 +92,6 @@
   /** Field wires (out to plant) are drawn dashed and don't print their number unless asked to. */
   const field = $derived(new Set(page.segments.filter((s) => isFieldWire(page, s)).map((s) => s.id)));
 
-  const onBusbar = (ref: [string, string]) => isBar(page.elements.find((e) => e.id === ref[0]));
   /** Data cables, a wire to a port, are dotted (v0.8 E147): never taken for a field wire's dashes. */
   const data = $derived(new Set(page.segments.filter((s) => isDataCable(project, page, s)).map((s) => s.id)));
   /** Wires from a cable screen are dashed like the screen (26). */
@@ -99,7 +99,8 @@
 
   const condById = $derived(new Map(project.conductors.map((c) => [c.id, c])));
   /** What each wire prints: its leg's colour, and its number once per sheet or where its leg's colour differs (v0.6 E4). */
-  const labels = $derived(legLabels(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s)));
+  // Every wire's text, upright and placed where it has room (v0.8 E153): clear of the wires, the parts and each other.
+  const wireTextMap = $derived(sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt));
   /** Wires that share a terminal from the same side are drawn fanned in (v0.6 E46). */
   const fans = $derived(fanIn(page, (s) => routes?.get(s.id) ?? routeOf(page, s)));
   /** Terminal strip lines are drawn over the terminals they cross (v0.2.1 note 1). */
@@ -157,17 +158,9 @@
         {/if}
       {/if}
       {#if c}
-        {@const at = textAt?.(seg) ?? seg.labelAt}
-        <!-- Shown by the usual rules, unless the wire says otherwise. The function doesn't print (A26). -->
-        {@const label = labels.get(seg.id) ?? {}}
-        <!-- Too short for it, ending in a link end: the link end prints it (A27). -->
-        {@const carried = at === undefined && labelOnLinkEnd(page, seg, pts, label)}
-        {#each carried ? [] : wireTexts(pts, {
-          ...label,
-          railFrom: onBusbar(seg.from),
-          railTo: onBusbar(seg.to),
-          ...(at !== undefined ? { labelAt: at } : {}),
-        }) as t, i (i)}
+        <!-- Shown by the usual rules, unless the wire says otherwise; the function doesn't print (A26). Too short for it,
+             ending in a link end: the link end prints it (A27). Upright, placed where it has room (v0.8 E153). -->
+        {#each wireTextMap.get(seg.id) ?? [] as t, i (i)}
           <!-- On a run drawn fanned in, it goes with the run (v0.6 E46). -->
           {@const tat = fannedTextAt(t.at, fan)}
           <text

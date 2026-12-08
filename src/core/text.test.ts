@@ -22,7 +22,8 @@ const smallest = (prims: Prim[]) => Math.min(Infinity, ...prims.filter((p) => p.
 describe("text styles", () => {
   test("sizes are set in millimetres and the grid unit is 1.847 mm", () => {
     expect(UNIT_MM).toBeCloseTo(277 / 150, 6);
-    expect(textUnits("tag") * UNIT_MM).toBeCloseTo(2.5, 6);
+    // Tags and numbers at 2.3 mm (v0.8 E153, from 2.5).
+    expect(textUnits("tag") * UNIT_MM).toBeCloseTo(2.3, 6);
     expect(TEXT_MM.detail).toBe(1.8);
   });
 

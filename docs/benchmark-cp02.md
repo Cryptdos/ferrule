@@ -83,6 +83,6 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 - FCCT, PCCT and LT are switched lines; the door-interlocked isolator, the stop's head, the UPS's output following mains in or no fault;
 - the valves wired through the mode relays and confirmed; the legend plates on the door and detail A at 1:5;
 - the controller's modules, every channel used allocated and wired straight; the network's addresses; the revisions' statuses;
-- Check: no errors and no warnings; its notes listed, the modules' spare channels one of them, *Spare: 17 controller channels* (v0.8 E49);
+- Check: no errors and no warnings; its notes listed, the modules' spare channels one of them, *Spare: 17 controller channels* (v0.8 E49); five wires' numbers that sit on a wire, upright between drops 3 apart with no room either side (8-39, 12-29 and its colour, 14-57A, 15-22; v0.8 E153, CK-85);
 - saving and opening again;
 - Simulate: at rest the fire alarm isn't healthy and FCCT is dead; the UPS carries on with the isolator off until its fault is clicked; hand-off-auto runs a unit in Hand and on the controller's output in Auto; the fire alarm and the emergency stop (latched) each drop FCCT and stop it; a pressurisation unit alarm drops PCCT, stopping a heat pump but not an air handling unit; the lamp test lights every lamp; heat pump 2's heating or cooling by its selector, through its flow switch.

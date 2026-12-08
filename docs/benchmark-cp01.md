@@ -73,6 +73,6 @@ Each is Ferrule's way of drawing the same thing.
 - every number the tool's own: renumbering again changes nothing;
 - names from plant data, and the three templates stamped as above, each stamped unit's contacts its own relays';
 - the controller's modules and every channel allocated and wired straight to it (or confirmed through its relay);
-- Check: no errors and no warnings; the modules' spare channels one info line, *Spare: 23 controller channels* (v0.8 E49);
+- Check: no errors and no warnings; the modules' spare channels one info line, *Spare: 23 controller channels* (v0.8 E49); four wires' text sits on a wire, upright between drops 3 apart with no room either side (23-26, 25-8's colour, 25-10, 31-19; v0.8 E153, CK-85);
 - the door and backplate GAs, revision B's cloud, saving and opening again;
 - Simulate: at rest; the supply fan on fire alarm healthy and the BMS's enable once its damper is open; the override running both fans with no BMS and no fire alarm; the example's interlocks and expectations.

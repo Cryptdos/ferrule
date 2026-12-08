@@ -483,10 +483,10 @@ describe("KS-01 sheet 9: in-line parts at 4 units (E95)", () => {
       expect(Math.max(...ys) - Math.min(...ys)).toBe(4);
     }
   });
-  test("an interlock chain of six between the rails, 7 units apart", () => {
+  test("an interlock chain of six between the rails, 6 units apart (7 before E153: an upright number needs a line)", () => {
     const chain = sheets.chain.elements.filter((e) => e.pos[0] === parts.chain!.pos[0] && (e.symbol === "contact" || e.symbol === "coil")).map((e) => e.pos[1]).sort((a, b) => a - b);
     expect(chain).toHaveLength(6);
-    expect(chain.slice(1).map((y, i) => y - chain[i]!)).toEqual([7, 7, 7, 7, 7]);
+    expect(chain.slice(1).map((y, i) => y - chain[i]!)).toEqual([6, 6, 6, 6, 6]);
   });
   test("no text touches a part's lines: tags, labels, terminal numbers, nor a wire's number and colour", () => {
     const pg = sheets.chain;

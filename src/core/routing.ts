@@ -547,7 +547,7 @@ export function routePage(avoid: Avoid | null, page: Page, opts: RouteOptions = 
 
 /**
  * Where other wires' numbers and colours print, near enough: beside the middle of each one's longest
- * run, left of a vertical one and above a horizontal one (DR-24), up to 7 units long.
+ * run, above a horizontal one up to 7 units long, and upright left of a vertical one (DR-24, v0.8 E153).
  */
 function labelZones(routes: Vec[][]): Rect[] {
   const out: Rect[] = [];
@@ -562,7 +562,8 @@ function labelZones(routes: Vec[][]): Rect[] {
     const [p, q] = [pts[best]!, pts[best + 1]!];
     const half = Math.min(len, 7) / 2;
     const mid: Vec = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-    out.push(p[0] === q[0] ? { x: mid[0] - 1.45, y: mid[1] - half, w: 1.1, h: 2 * half } : { x: mid[0] - half, y: mid[1] - 1.45, w: 2 * half, h: 1.1 });
+    // Beside a vertical run its text is upright (v0.8 E153): a number's width left of it, a line high.
+    out.push(p[0] === q[0] ? { x: mid[0] - 0.45 - 3.6, y: mid[1] - 0.65, w: 3.6, h: 1.3 } : { x: mid[0] - half, y: mid[1] - 1.45, w: 2 * half, h: 1.1 });
   }
   return out;
 }

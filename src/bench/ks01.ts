@@ -314,8 +314,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Lamp test held: TESTED lights, its T wire runs.",
     "Lift Fault made: its feed and return run, not Alarm's.",
     "ON 1, 2 test fed from LT by name. Held: all lit (E142).",
-    "Duct heater: L1, L2, L3 and N all run. Power only:",
-    "its view whole, no break (E159).",
+    "Duct heater: L1-L3 and N run; Power only, whole (E159).",
     "The fused terminal clicked open: FUSED goes out.",
     "TIED's V and W on 24V, RUN on: none on TIED's wires.",
     "PUMP runs: in on U, V and W; L1 to L3 one a phase.",
@@ -808,13 +807,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // ---------------------------------------------------------------- 9. In-line parts at 4 units (E95)
   // A plant page: the plant and its boundary terminals at the bottom, and between the rails an interlock chain
   // of six parts, five switches worked by what they sense and the enable relay, each 4 units from terminal to
-  // terminal, the gaps as short as a wire's number and colour still fit beside them. The relay's contact
+  // terminal, the gaps as short as a wire's number and colour still fit beside them: 2 units since E153 (3 before),
+  // a number upright beside its wire taking a line's height. The relay's contact
   // enables the plant; a second rung carries the parts drawn anew: an emergency stop, a key switch, a breaker.
   const chain = sheet("In-line parts at 4 units");
   setBoundary(p, page.id, BOUNDARY);
   const h24 = rail(V24!.id, 4, 8, 140);
   const h0 = rail(V0!.id, 4, 52, 140);
-  const PITCH = 7;
+  const PITCH = 6;
   const sensed = [
     { by: "pressure", contact: "no", label: "PRESSURE\nHEALTHY" },
     { by: "temperature", contact: "nc", label: "FROST\nSTAT" },
@@ -847,10 +847,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([x2, "1"], [h0, String(x2.pos[0] - 4)]);
   // The parts drawn anew (E95): an emergency stop and a key switch in a chain to a relay, its lamp through a
   // breaker, and a residual current breaker on a pair of rails of its own.
-  // A step of 8 here: the longer numbers (9-41A) need the room.
+  // A step of 7 here (8 before E153): a number upright beside its wire takes a line's height however long it is
+  // (9-41A), but the key switch's label runs three lines down beside the wire, where its colour goes.
   const stop = add("pushbutton", 80, 13, { label: "EMERGENCY\nSTOP", params: { head: "estop", pole1: "nc" } });
-  const key = add("pushbutton", 80, 21, { label: "KEY\nSWITCH", params: { head: "key" } });
-  const run = add("coil", 80, 29, { label: "RUN" });
+  const key = add("pushbutton", 80, 20, { label: "KEY\nSWITCH", params: { head: "key" } });
+  const run = add("coil", 80, 27, { label: "RUN" });
   parts.estop = stop;
   parts.key = key;
   w([h24, "76"], [stop, "11"]);
@@ -889,8 +890,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "their size (E95), no terminal numbers on any (E151).",
     "Nothing touches: the RCD's ring under the blades; the",
     "emergency stop's and the key's tags clear of their heads.",
-    "The chain of six fits between the rails, 7 units apart:",
-    "each gap holds its wire's number and colour.",
+    "The chain of six fits between the rails, 6 units apart:",
+    "each gap holds its wire's number upright, and colour (E153).",
     "FLYING LEAD, a plug and socket, is 4 units too (E204),",
     "in line with the RCD and the socket outlet.",
   ]);

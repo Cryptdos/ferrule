@@ -22,7 +22,7 @@
     <line x1={x} y1={y0} x2={x} y2={y0 + (c % 10 === 0 ? 2 : 1.2)} />
   {/each}
   {#each labels as c (c)}
-    <text x={x0 + c * colW} y={y1 + 3.6} text-anchor="middle" font-size={TEXT_MM.tag}>{c}</text>
+    <text x={x0 + c * colW} y={y1 + 3.6} text-anchor="middle" font-size={TEXT_MM.note}>{c}</text>
   {/each}
   {#each sideTicks as dy (dy)}
     <line x1={x0} y1={y0 + dy} x2={x0 + 1.2} y2={y0 + dy} />

@@ -19,7 +19,7 @@ import { textWidth } from "./textwidth";
 import { AREA_UNITS, textUnits } from "./geometry";
 import { moduleTitle, viewsOf } from "./modules";
 import { addElement, addGaDevice, addPlant, connect, portGroups, setGroupPort, resetRoute, rotateElements, deletePlant, linkContact, setGroupSide, setViewSide, setViewSpan, setWireLabelAt, moveElements, placePlantView, addGaDim, addGaItem, addGaPage, addPlatesForDoors, joinDoorBelow, setPlateBehind, setBoundary, setGaSettings, splitDoor, updateElement } from "./ops";
-import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTexts } from "./wires";
+import { earthConductors, removeLoops, fractionAlong, isFieldWire, numberByDefault, pointAlong, wireTextBox, wireTexts } from "./wires";
 import { routePage } from "./routing";
 import { billOfMaterials, cableSchedule, groupMarkers, pointsSchedule, wireMarkers } from "./schedules";
 import { compile, initialState, toggle } from "./sim";
@@ -490,9 +490,10 @@ describe("step 6: movable labels (T14, T7, T13)", () => {
     expect(fractionAlong(pts, [5, 12])).toBeCloseTo(0.5);
     const t = wireTexts(pts, { number: "3-12", labelAt: 0.25 });
     expect(t.length).toBe(1);
-    // On the first leg, vertical, centred at y 7.5 beside it.
-    expect(t[0]!.vertical).toBe(true);
-    expect(t[0]!.at[1]).toBeCloseTo(7.5);
+    // On the first leg, vertical: upright left of it (v0.8 E153), its line centred at y 7.5.
+    expect(t[0]!.vertical).toBe(false);
+    expect(t[0]!.anchor).toBe("end");
+    expect(t[0]!.at[1] - wireTextBox(t[0]!).h / 2).toBeCloseTo(7.5);
     // Number and colour go together.
     const both = wireTexts(pts, { number: "3-12", colour: "Bn", labelAt: 0.75 });
     expect(both.map((x) => x.role)).toEqual(["number", "colour"]);
