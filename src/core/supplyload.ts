@@ -544,6 +544,18 @@ export const NO_DRAW = "no draw set";
 export const NO_VOLTS_GIVES = "No voltage is known here: set what its device gives";
 export const NO_VOLTS_SUPPLY = "No voltage is known here: set the supply's voltage";
 /** The panel's one line for loads with no draw (v0.8 E118): amber, counting them. */
+/**
+ * The loads with no draw (v0.8 E164), split: the project's devices whose draw isn't set, each once, to open in Devices
+ * and type in; and the loads with no device at all, to find on the drawing and give one.
+ */
+export function noDrawLoads(project: Project, loads: LoadFigure[]): { devices: string[]; bare: LoadFigure[] } {
+  const deviceOf = (id: string) =>
+    id.startsWith("plant:") ? project.plant.find((x) => x.id === id.split(":")[1])?.device : project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id)?.device;
+  const none = loads.filter((l) => !l.drawn);
+  const devices = [...new Set(none.map((l) => deviceOf(l.id)).filter((x): x is string => !!x && !!project.devices?.some((d) => d.id === x)))];
+  return { devices, bare: none.filter((l) => !deviceOf(l.id)) };
+}
+
 export function noDrawText(n: number): string {
   return n === 1 ? "1 load has no draw set: it counts as 0" : `${n} loads have no draw set: they count as 0`;
 }

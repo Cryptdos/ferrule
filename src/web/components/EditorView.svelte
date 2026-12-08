@@ -761,6 +761,8 @@
         <span class="sep"></span>
         <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Editing is off.</span>
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
+        <!-- The Devices window over Simulate (v0.8 E164): one window, as the one in Design is; a draw typed there moves the figures. -->
+        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
         <!-- The menus the workbenches share come first in their own group (D8): Check, Expectations…, Schedules. -->
