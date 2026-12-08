@@ -186,6 +186,9 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 - **Step 6a (E142): KS-01** needed a rail to feed by name: sheet 1's lamp test now feeds a switched line, *LT* (tag 11, switched from 24V), a short rail under the button; TESTED is wired from its dot to it; ON 1 and ON 2 are *From a rail*. The button's feed is taken from further left on 24V so it clears the button's tag. The Wire sizes table on sheet 7 has LT's row. **CP-02**: sheets 2 and 11's lamps are *From a rail*, the rest wired.
 - **Step 6a (E142): its wire in the lists.** The wire check has a row for it (the rail's number, the lamp's T, the rail by name, its colour and size, the lamp's sheet-column); the wire markers its two ends, at the lamp's place.
 - **Step 6a: the format** moves to 45, taking in steps 4 and 5's new fields too (step 4a's note).
+- **Step 6b (E143): how a feed looks.** Its conductor's name at 2.5 mm and its number at 1.8 mm after it, centred over the point its wire ends at; no dot, no line. *Side by side* is on one line, each within 4 units of the next (a part's terminals are 3 apart); the first carries the bracket, 1.4 units past each end, and the supply's name in capitals over it at 1.8 mm. A feed's *Length* isn't offered.
+- **Step 6b (E143): KS-01's case** is a sheet of its own, 11, *Feeds*: a panel router's 24 V supply from two feeds of the Controls supply. KS-01 has no controller power module, so a plant's power input stands in for the controller's terminals the entry names. The door and its backplate are now sheets 12 and 13.
+- **Step 6b: the format** moves to 46.
 
 ## 7. After this build
 

@@ -28,12 +28,12 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: S0V feeds 2 parts and nothing supplies it",
   "warning: M#: U, V and W aren't on a line",
   "warning: M#: V and W are both on L2",
-  "warning: 61 of 87 things have no device yet (K#, K#, K#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
+  "warning: 62 of 88 things have no device yet (K#, K#, K#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
   "info: Sheet 5: A#A's view shows no channels: set its Channels, or delete it",
   "info: Output Supply fan Fault (U#) isn't wired to anything (spare)",
   "info: Spare: 13 controller channels",
   "info: Door switch Open (B#) to A#A:DI1: confirmed by hand",
-  "info: 31 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
-  "info: 94 schematic parts aren't on a layout sheet, so aren't on the bill of materials (see the Layout workbench)",
+  "info: 32 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
+  "info: 95 schematic parts aren't on a layout sheet, so aren't on the bill of materials (see the Layout workbench)",
 ]
 `;

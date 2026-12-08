@@ -152,7 +152,8 @@ function judgedTextRects(el: Element): Rect[] {
 
 /** A bar's line on the sheet, its two ends. */
 function barLine(el: Element): [Vec, Vec] {
-  const len = typeof el.params.length === "number" ? el.params.length : 0;
+  // A feed is a point, not a line (v0.8 E143).
+  const len = typeof el.params.length === "number" && el.params.drawsAs !== "feed" ? el.params.length : 0;
   const v: Vec = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
   return [el.pos, [el.pos[0] + v[0] * len, el.pos[1] + v[1] * len]];
 }
@@ -694,6 +695,8 @@ export function slideRailTaps(page: Page): void {
       if (otherEnd[0] === rail.id) continue;
       const p = endPoint(page, otherEnd);
       if (!p) continue;
+      // A feed is one point (v0.8 E143): nothing to slide along.
+      if (rail.params.drawsAs === "feed") continue;
       const len = typeof rail.params.length === "number" ? rail.params.length : 0;
       const horizontal = rail.rot % 180 === 0;
       if (!faces(endDir(page, otherEnd), horizontal && rail.pos[1] > p[1], horizontal)) continue;

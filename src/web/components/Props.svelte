@@ -422,6 +422,15 @@
       {#if !editor.project.supplies.length}
         <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
       {/if}
+      {#if one.params.drawsAs === "feed" && one.params.dist}
+        <!-- A feed says no sheet (v0.8 E143): Go to lists where its conductor's rails are drawn. -->
+        {@const rails = editor.project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "rail" && e.params.dist === one.params.dist && e.params.drawsAs !== "feed").map((e) => ({ e, pg })))}
+        <div class="sub">Go to</div>
+        {#if !rails.length}<p class="hint">Its conductor has no rail drawn as a rail yet.</p>{/if}
+        {#each rails as r (r.e.id)}
+          <button class="link-btn" onclick={() => editor.goTo(r.e.id)}>Rail on sheet {r.pg.number}, {address(r.pg, r.e.pos)} →</button>
+        {/each}
+      {/if}
       {#if one.symbol === "busbar"}
         {@const n = blockWays(editor.project, one)}
         <p class="hint">{n} wire{n === 1 ? "" : "s"}: needs at least {n} way{n === 1 ? "" : "s"}</p>

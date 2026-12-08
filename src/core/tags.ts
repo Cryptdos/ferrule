@@ -123,6 +123,23 @@ export function elementTexts(el: Element, project: Project): GeometryText {
       const band = voltageBand(sup);
       if (band) t.band = band;
     }
+    // Feeds of one supply side by side group by themselves (v0.8 E143): the first carries the bracket and the supply's
+    // name. Side by side: on one line, each within 4 units of the next.
+    if (el.params.drawsAs === "feed" && sup) {
+      const page = locate(project, el.id)?.page;
+      const same = (page?.elements ?? []).filter((e) => {
+        if (e.symbol !== "rail" || e.params.drawsAs !== "feed" || e.pos[1] !== el.pos[1]) return false;
+        const de = project.distributions.find((x) => x.id === e.params.dist);
+        return de?.supply === sup.id;
+      });
+      const xs = same.map((e) => e.pos[0]).sort((a, b) => a - b);
+      // The run of feeds el is in, each within 4 of the next.
+      let from = xs.indexOf(el.pos[0]);
+      let to = from;
+      while (from > 0 && xs[from]! - xs[from - 1]! <= 4) from--;
+      while (to < xs.length - 1 && xs[to + 1]! - xs[to]! <= 4) to++;
+      if (to > from && xs[from] === el.pos[0]) t.feedGroup = { to: xs[to]! - el.pos[0], name: sup.name.toUpperCase() };
+    }
   } else if (el.symbol === "link") {
     // A linked destination says what its source says, unless told not to (70).
     if (el.params.source === false && el.params.sameLabel !== false && el.links[0]) {

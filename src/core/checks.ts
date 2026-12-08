@@ -333,6 +333,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...labelOverlaps(project));
   out.push(...codeOverlaps(project));
   out.push(...railFedChecks(project));
+  out.push(...feedChecks(project));
   // A socket from an older file: its earth now enters from the top (v0.4.x T17).
   for (const page of project.pages)
     for (const el of page.elements)
@@ -847,6 +848,22 @@ export function codeOverlaps(project: Project): Finding[] {
       }
     }
   }
+  return out;
+}
+
+/**
+ * A feed (v0.8 E143) whose conductor has no rail drawn as a rail anywhere: nothing shows where its supply runs (CK-83).
+ * Nothing feeding the conductor is CK-17's.
+ */
+function feedChecks(project: Project): Finding[] {
+  const railed = new Set(project.pages.flatMap((pg) => pg.elements.filter((e) => isBar(e) && e.params.drawsAs !== "feed" && typeof e.params.dist === "string").map((e) => e.params.dist as string)));
+  const out: Finding[] = [];
+  for (const page of project.pages)
+    for (const el of page.elements) {
+      if (el.symbol !== "rail" || el.params.drawsAs !== "feed" || typeof el.params.dist !== "string" || railed.has(el.params.dist)) continue;
+      const d = project.distributions.find((x) => x.id === el.params.dist);
+      out.push({ level: "warning", message: `Sheet ${page.number}: the feed ${d?.name ?? ""} has no rail drawn as a rail on any sheet: draw one, where its supply comes in`.replace("feed  has", "feed has"), pageId: page.id, ids: [el.id] });
+    }
   return out;
 }
 

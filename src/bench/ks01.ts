@@ -20,7 +20,7 @@
  */
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
-import { allocate } from "../core/design";
+import { allocate, setPlantDesign } from "../core/design";
 import { deviceSize } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
@@ -64,7 +64,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "doorFront" | "doorPlate", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -894,7 +894,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([qDoor, "2"], [doorLamp, "+V"]);
   w([qDoor, "4"], [doorLamp, "-V"]);
   note(76, 50, [
-    "On the GA (sheets 11 and 12): DOOR ISOLATOR's body on",
+    "On the GA (sheets 12 and 13): DOOR ISOLATOR's body on",
     "the backplate behind the door, its handle on the door",
     "straight in front of it. Drag either: the other follows.",
     "Free its handle, then Line up again (E115).",
@@ -936,6 +936,34 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   qDoor.device = q1.device;
   doorLamp.device = lamp24.id;
 
+  // ---------------------------------------------------------------- 11. Feeds (E143)
+  // A panel router's 24 V supply from the Controls supply, its two wires to two feeds side by side: no rail line, each
+  // the conductor's name where its wire ends, under one bracket reading the supply's name. The rails themselves are
+  // drawn on sheet 1 and elsewhere: a feed says no sheet.
+  const feeds = sheet("Feeds");
+  const router = addPlant(p, "", "Panel router", ["1", "2"], {
+    prefix: "U",
+    points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
+  });
+  setPlantDesign(p, router.id, { inPanel: true });
+  plant.router = router;
+  const rv = placePlantView(p, feeds.id, router.id, [40, 40]);
+  const fd24 = add("rail", 40, 26, { params: { dist: V24!.id, length: 2, drawsAs: "feed" } });
+  const fd0 = add("rail", 43, 26, { params: { dist: V0!.id, length: 2, drawsAs: "feed" } });
+  parts.feed24 = fd24;
+  parts.feed0 = fd0;
+  wires.feed24 = w([fd24, "0"], [rv, "1"]);
+  wires.feed0 = w([fd0, "0"], [rv, "2"]);
+  note(76, 20, [
+    "The router's supply from two feeds, 24V and 0V, side by",
+    "side under one bracket reading CONTROLS: no rail line,",
+    "each its conductor's name and number where its wire ends.",
+    "Simulate: the router's Power on (sheet 1's transformer",
+    "feeds 24V). The wire check lists its two wires as drops",
+    "onto 24V and 0V. Set one to Rail in its Properties and",
+    "back; Go to lists where its rails are drawn (E143).",
+  ]);
+
   // The door and the backplate behind it (E115): the isolator's body placed on the plate, its handle placed with it.
   const doorFront = addGaPage(p, "Door", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-front" });
   const [doorPlate] = addPlatesForDoors(p, doorFront.id);
@@ -950,7 +978,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, doorFront, doorPlate: doorPlate! },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate! },
     ga,
     parts,
     wires,
