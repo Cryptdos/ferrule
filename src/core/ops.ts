@@ -305,6 +305,8 @@ export interface ElementPatch {
   tagAt?: Vec | null;
   /** Move a rail's or block's name at one end by this much from its place; null puts it back (v0.7 E13). */
   nameAt?: { end: "left" | "right"; at: Vec | null };
+  /** Slide a rail's colour code at one end along it by this much from its place; null or 0 puts it back (v0.8 E155). */
+  codeAt?: { end: "left" | "right"; at: number | null };
 }
 
 /** A legend written as words ("HAND OFF AUTO", "1  2") as position names, when there's one word per position. */
@@ -351,6 +353,14 @@ export function updateElement(project: Project, pageId: string, id: string, patc
     else delete names[end];
     if (names.left || names.right) el.namesAt = names;
     else delete el.namesAt;
+  }
+  if (patch.codeAt !== undefined && isBar(el)) {
+    const { end, at } = patch.codeAt;
+    const codes = { ...el.codesAt };
+    if (at) codes[end] = hundredth(at);
+    else delete codes[end];
+    if (codes.left !== undefined || codes.right !== undefined) el.codesAt = codes;
+    else delete el.codesAt;
   }
   const wasColour = isBar(el) ? barColour(project, el) : "";
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });

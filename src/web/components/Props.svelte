@@ -546,6 +546,17 @@
         {/if}
       </div>
     {/if}
+    {#if one.codesAt}
+      <!-- A rail's colour code at each end, slid along it by itself (v0.8 E155). -->
+      <div class="buttons">
+        {#if one.codesAt.left !== undefined}
+          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { codeAt: { end: "left", at: null } })); }}>Left colour back to its place</button>
+        {/if}
+        {#if one.codesAt.right !== undefined}
+          <button onclick={() => { const id = one.id; editor.apply((p) => updateElement(p, editor.pageId, id, { codeAt: { end: "right", at: null } })); }}>Right colour back to its place</button>
+        {/if}
+      </div>
+    {/if}
     {#if isMaster(one) && (typeof one.params.xrefDx === "number" || typeof one.params.xrefDy === "number")}
       <div class="buttons">
         <button

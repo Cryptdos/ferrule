@@ -15,6 +15,7 @@
     snapVec,
     clampToArea,
     textUnits,
+    rotate,
   } from "../../core/geometry";
   import {
     addElement,
@@ -43,7 +44,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, codeRects, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -137,6 +138,8 @@
     | { kind: "labelblock"; id: string; start: Vec; from: Vec; delta: Vec }
     | { kind: "ratingblock"; id: string; start: Vec; from: Vec; delta: Vec; /** A coil's tag (v0.8 E136), not a rating. */ tag?: boolean }
     | { kind: "endname"; id: string; end: "left" | "right"; start: Vec; from: Vec; delta: Vec }
+    /** A rail's colour code slid along it (v0.8 E155): `dir` the rail's way across the sheet, `along` how far. */
+    | { kind: "railcode"; id: string; end: "left" | "right"; start: Vec; from: number; dir: Vec; along: number }
     | { kind: "mark"; id: string; t: number }
     | { kind: "wiretext"; seg: string; f: number }
     | { kind: "boundary"; y: number }
@@ -1063,6 +1066,12 @@
       gesture = { kind: "mark", id: mk.el.id, t: mk.t };
       return;
     }
+    // A selected rail's colour code slides along it by itself (v0.8 E155), before its name, which it may sit near.
+    const rc = selectedCodes().find((n) => pointInRect(pt, n.r, 0.15));
+    if (rc) {
+      gesture = { kind: "railcode", id: rc.el.id, end: rc.end, start: pt, from: rc.el.codesAt?.[rc.end] ?? 0, dir: rotate([1, 0], rc.el.rot), along: 0 };
+      return;
+    }
     // A selected rail's or block's name at either end is dragged by itself (v0.7 E13).
     const en = selectedEndNames().find((n) => pointInRect(pt, n.r, 0.2));
     if (en) {
@@ -1209,6 +1218,11 @@
       }
     } else if (g.kind === "labelblock" || g.kind === "ratingblock" || g.kind === "endname") {
       g.delta = labelDrag(e.ctrlKey || e.metaKey, pointer, g.start);
+    } else if (g.kind === "railcode") {
+      // Along the rail and nowhere else, in half units (a quarter with Ctrl), as a wire's colour slides on its wire.
+      const d = (pointer[0] - g.start[0]) * g.dir[0] + (pointer[1] - g.start[1]) * g.dir[1];
+      const step = e.ctrlKey || e.metaKey ? 4 : 2;
+      g.along = Math.round(d * step) / step;
     } else if (g.kind === "wiretext") {
       const seg = page.segments.find((x) => x.id === g.seg);
       if (seg) g.f = fractionAlong(routeOf(page, seg), pointer);
@@ -1340,6 +1354,10 @@
     }
     if (g.kind === "endname") {
       if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { nameAt: { end: g.end, at: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] } }));
+      return;
+    }
+    if (g.kind === "railcode") {
+      if (g.along) editor.apply((p) => updateElement(p, editor.pageId, g.id, { codeAt: { end: g.end, at: g.from + g.along } }));
       return;
     }
     if (g.kind === "wiretext") {
@@ -1707,6 +1725,23 @@
     if (!el || !g) return [];
     return endNameRects(el, g).map((n) => ({ el, ...n }));
   }
+  /** A selected rail's colour codes (v0.8 E155), each slid along it by itself. */
+  function selectedCodes(): { el: Element; end: "left" | "right"; r: { x: number; y: number; w: number; h: number } }[] {
+    if (bench !== "draft" || page.ga || editor.selection.length !== 1) return [];
+    const el = page.elements.find((x) => x.id === editor.selection[0]);
+    const g = el && isBar(el) ? geoms.get(el.id) : undefined;
+    if (!el || !g) return [];
+    return codeRects(el, g).map((n) => ({ el, ...n }));
+  }
+  const railCodes = $derived.by(() => {
+    void editor.selection;
+    const g = gesture as Gesture;
+    return selectedCodes().map((n) => {
+      const moving = g?.kind === "railcode" && g.end === n.end;
+      const d = moving ? [g.dir[0] * g.along, g.dir[1] * g.along] : [0, 0];
+      return { x: n.r.x + d[0], y: n.r.y + d[1], w: n.r.w, h: n.r.h, moving };
+    });
+  });
   const endNames = $derived.by(() => {
     void editor.selection;
     const g = gesture as Gesture;
@@ -2133,6 +2168,10 @@
         <!-- A selected rail's or block's name at an end: drag it by itself (v0.7 E13). -->
         <rect class="labelblock" class:moving={n.moving} x={n.x - 0.25} y={n.y - 0.2} width={n.w + 0.5} height={n.h + 0.4} />
       {/each}
+      {#each railCodes as n, i (i)}
+        <!-- A selected rail's colour code at an end: slide it along the rail (v0.8 E155). -->
+        <rect class="labelblock code" class:moving={n.moving} x={n.x - 0.15} y={n.y - 0.1} width={n.w + 0.3} height={n.h + 0.2} />
+      {/each}
       {#each liveRails as r, i (i)}
         <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
       {/each}
@@ -2510,6 +2549,10 @@
   }
   .labelblock.moving {
     stroke-width: 0.15;
+  }
+  /* A rail's colour code slides along its rail (v0.8 E155). */
+  .labelblock.code {
+    cursor: ew-resize;
   }
   .handle {
     fill: #fff;

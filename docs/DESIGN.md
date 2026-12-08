@@ -534,6 +534,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x8, step 3b (2026-12-08) | E157: `drawView`'s `edges`, a broken side 0.6 out (`NOTCH`), its outline, words and body from them. E159: `otherSection` gives none where the other section has no terminals. | One piece of code for every break; a section exists only where it has terminals. |
 | v0.8.x8, step 3c (2026-12-08) | E204: the plug and socket's terminals at ±`HALF`, its mark closer. | Every in-line part 4 units from terminal to terminal. |
 | v0.8.x8, step 4a (2026-12-08) | E151: `localGeometry` drops `term` text but on plant views, strips and supplies (`MARKS_KEPT`); `partTag` gives a contact's tag and pole, `contactPole` one place for it; `printedTerminal` names every end, a lamp's by `LAMP_TERMINALS`; *Pole* in Properties sets `poleByHand`, kept by Renumber. E154: `contactRows` by pole, *Main* first, *SPARE* rows from the device's poles less its main poles. | The terminals stay in the file and the wire list; only the drawing loses them. A lamp's C, S and T are names over the stored keys, so the format doesn't move. |
+| v0.8.x8, step 4b (2026-12-08) | E155: a rail's colour code a `codeEnd` prim, slid by `codesAt` (along the rail, kept on it), apart from the name's `namesAt`; `codeRects` to slide it by in Canvas (`railcode`); `codeOverlaps` (CK-81). | A label of its own that stays on its rail, as a wire's colour stays on its wire. |
 
 ## 16. Open questions
 
