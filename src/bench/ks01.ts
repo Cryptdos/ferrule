@@ -233,13 +233,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const u24 = rail(V24!.id, 118, 12, 26);
   const u0 = rail(V0!.id, 118, 36, 26);
   // Its fuse 2 A (E167): read against its lamp's load in Simulate. Clear of the transformer's rating text.
-  const xf = add("terminal", 136, 20, { params: { strip: "X0", function: "fuse", rating: "2A" } });
-  const fusedLamp = add("lamp", 136, 29, { label: "FUSED" });
+  const xf = add("terminal", 135, 20, { params: { strip: "X0", function: "fuse", rating: "2A" } });
+  const fusedLamp = add("lamp", 135, 29, { label: "FUSED" });
   parts.fusedTerminal = xf;
   parts.fusedLamp = fusedLamp;
-  wires.fusedFeed = w([u24, "18"], [xf, "1"]);
+  wires.fusedFeed = w([u24, "17"], [xf, "1"]);
   wires.fusedOn = w([xf, "2"], [fusedLamp, "+V"]);
-  w([fusedLamp, "-V"], [u0, "18"]);
+  w([fusedLamp, "-V"], [u0, "17"]);
   // A motor whose V and W are both on one conductor (E99): a tee off a 24V rail feeds V and RUN's A1, and W is wired
   // to that A1 too. Its terminals are apart, so no current is drawn through it as if it were wire.
   const m24 = rail(V24!.id, 46, 18, 18);

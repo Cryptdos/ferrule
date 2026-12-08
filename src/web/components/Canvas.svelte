@@ -91,6 +91,7 @@
   import Sheet from "./Sheet.svelte";
   import ElementView from "./ElementView.svelte";
   import { lampGlow } from "../lamps";
+  import { liveColours } from "../livecolours";
 
   let {
     editor,
@@ -1888,7 +1889,9 @@
     return g?.kind === "band" ? g : null;
   });
 
-  const simLive = $derived(sim ? new Set(sim.state.live) : null);
+  // Live, as drawn (v0.8 E202): a supply's line side and its return side alike, each in its own colour: mains brown and
+  // blue, controls red and black. Dead is what reaches neither.
+  const simLive = $derived(sim ? new Set([...sim.state.live, ...sim.state.returns]) : null);
   /** The live wires on this sheet: each by its node, its conductor or its piece beside an openable terminal (v0.8 E80). */
   const simLiveWires = $derived(sim && simLive ? new Set(page.segments.filter((x) => simLive.has(sim.circuit.wireNode.get(x.id) ?? x.conductor)).map((x) => x.id)) : null);
   /** Wires carrying current now, and which way (v0.6 E17): dashes move along them. */
@@ -1901,10 +1904,10 @@
     for (const el of page.elements) if (el.symbol === "selector") out[el.id] = sim.state.inputs[el.id] ?? 0;
     return out;
   });
-  /** Busbars on a live conductor, drawn red like live wires. */
+  /** Busbars on a live conductor, drawn live in their colour as wires are (v0.8 E202): their own, else their distribution's. */
   const liveRails = $derived.by(() => {
     if (!sim || !simLive) return [];
-    const out: { x1: number; y1: number; x2: number; y2: number; bar: boolean }[] = [];
+    const out: { x1: number; y1: number; x2: number; y2: number; bar: boolean; css: string[]; light: boolean }[] = [];
     for (const el of page.elements) {
       if (!isBar(el)) continue;
       if (!editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)))) continue;
@@ -1912,7 +1915,9 @@
       if (el.params.drawsAs === "feed") continue;
       const len = Number(el.params.length) || 0;
       const v = el.rot === 90 ? [0, 1] : el.rot === 180 ? [-1, 0] : el.rot === 270 ? [0, -1] : [1, 0];
-      out.push({ x1: el.pos[0], y1: el.pos[1], x2: el.pos[0] + v[0]! * len, y2: el.pos[1] + v[1]! * len, bar: el.symbol === "busbar" });
+      const dist = editor.project.distributions.find((d) => d.id === el.params.dist);
+      const lc = liveColours(String(el.params.colour ?? "") || dist?.colour);
+      out.push({ x1: el.pos[0], y1: el.pos[1], x2: el.pos[0] + v[0]! * len, y2: el.pos[1] + v[1]! * len, bar: el.symbol === "busbar", ...lc });
     }
     return out;
   });
@@ -2059,6 +2064,10 @@
   >
     {#snippet under()}
       {#if sim}
+        {#each liveRails as r, i (i)}
+          <!-- A live rail's pale glow (v0.8 E202), under the wires and their dots. -->
+          <line class="sim-rail-glow" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+        {/each}
         {#each page.elements as el (el.id)}
           {@const g = geoms.get(el.id)}
           {#if g}
@@ -2191,7 +2200,10 @@
         <rect class="labelblock code" class:moving={n.moving} x={n.x - 0.15} y={n.y - 0.1} width={n.w + 0.3} height={n.h + 0.2} />
       {/each}
       {#each liveRails as r, i (i)}
-        <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+        <!-- Live in its own colour, edged dark where it's light (v0.8 E202); its glow is under the wires. -->
+        {#if r.light}<line class="sim-rail-edge" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />{/if}
+        <line class="sim-rail" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} style:stroke={r.css[0]} />
+        {#if r.css[1]}<line class="sim-rail second" class:bar={r.bar} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} style:stroke={r.css[1]} />{/if}
       {/each}
       {#if sim && figureLines.size}
         <!-- Simulate's load figures (v0.8 E103, E107, E113), each at 1.8 mm under its part, in the unit picked,
@@ -2504,8 +2516,9 @@
     stroke-width: 0.3;
     stroke-dasharray: 0.8 0.4;
   }
+  /* An energised coil or transformer: filled with the live glow, not red (v0.8 E202). */
   .sim-on {
-    fill: rgba(255, 70, 70, 0.35);
+    fill: rgba(255, 214, 64, 0.5);
     stroke: none;
   }
   .sim-glow {
@@ -2519,12 +2532,32 @@
     stroke-dasharray: 0.4 0.3;
   }
   .sim-rail {
-    stroke: #e33;
     stroke-width: 0.3;
     stroke-linecap: square;
   }
   .sim-rail.bar {
     stroke-width: 0.6;
+  }
+  .sim-rail.second {
+    stroke-dasharray: 1 1;
+    stroke-linecap: butt;
+  }
+  .sim-rail-glow {
+    stroke: #ffe27a;
+    stroke-opacity: 0.75;
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+  .sim-rail-glow.bar {
+    stroke-width: 1.6;
+  }
+  .sim-rail-edge {
+    stroke: #333;
+    stroke-width: 0.42;
+    stroke-linecap: square;
+  }
+  .sim-rail-edge.bar {
+    stroke-width: 0.72;
   }
   .countdown rect {
     fill: #1b2230;

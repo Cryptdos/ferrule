@@ -25,7 +25,7 @@ describe("v0.8 E113: the panel's tabs", () => {
     expect(op.find((r) => r.tag === "S1-43")?.kind).toBe("press");
     expect(op.some((r) => r.kind === "select" && r.sub?.includes(" · "))).toBe(true);
     expect(op.find((r) => r.tag === "K1-30" && r.kind === "flag")?.sub).toBe("Coil: click to flag");
-    expect(op.find((r) => r.tag === "1-69")?.label).toBe("Fused terminal");
+    expect(op.find((r) => r.tag === "1-68")?.label).toBe("Fused terminal");
     expect(op.filter((r) => r.sub === "Plant output").length).toBeGreaterThan(0);
   });
   test("Watch lists what responds: coils, lamps, motors, plant inputs, and points not set up", () => {
@@ -50,8 +50,8 @@ describe("v0.8 E113: Power, a tree of what feeds what", () => {
     expect(parentTag("Q1-5")).toMatch(/230V/);
     expect(parentTag("T1-16")).toBe("Q1-5");
     expect(parentTag("F1-16")).toBe("T1-16");
-    expect(parentTag("1-69")).toBe("F1-16");
-    expect(parentTag("P1-69")).toBe("1-69");
+    expect(parentTag("1-68")).toBe("F1-16");
+    expect(parentTag("P1-68")).toBe("1-68");
     // A second transformer sits under the fuse that feeds it, whatever it draws.
     expect(parentTag("T7-13")).toBe("F7-7");
     // A load with no draw sits where it's fed all the same.

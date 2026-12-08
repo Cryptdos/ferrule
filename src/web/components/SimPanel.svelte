@@ -415,6 +415,14 @@
       {#if place.tab === "expect" && onexpectations}<button class="small" onclick={onexpectations}>Expectations…</button>{/if}
     {/if}
   </div>
+  <!-- How wires draw (v0.8 E202): what thin grey, thick, the glow and the dashes mean. Red is a fault's. -->
+  <div class="key" aria-label="Key">
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#a8a8a8" stroke-width="1" /></svg>Dead</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#ffe27a" stroke-opacity="0.75" stroke-width="7" /><line x1="1" y1="4" x2="25" y2="4" stroke="#6b3d1e" stroke-width="2.4" /></svg>Live, in its own colour</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#ffe27a" stroke-opacity="0.75" stroke-width="7" /><line x1="1" y1="4" x2="25" y2="4" stroke="#8a5cd6" stroke-width="2.4" /></svg>Live, no colour set</span>
+    <span><svg width="26" height="8"><line x1="1" y1="4" x2="25" y2="4" stroke="#1a1a1a" stroke-width="2.4" /><line x1="1" y1="4" x2="25" y2="4" stroke="#fff" stroke-width="0.8" stroke-dasharray="2 4" /></svg>Current flowing</span>
+    <span><svg width="26" height="8"><rect x="1" y="1" width="24" height="6" rx="1" fill="none" stroke="#d42020" stroke-width="1.2" /></svg>Red: a fault</span>
+  </div>
   <p class="hint">
     Click switches, selectors and plant outputs on the drawing (outlined in orange), or their rows under Operate. A push button is held while the mouse is down (Shift+click holds it until clicked again). Click a coil or timer to flag it by hand: its contacts go over, its coil unpowered (Shift+click puts a timer over at once). Click a fuse, or a fused or knife terminal, to open it. Plant inputs turn green when they see what's expected, red when they don't. Double-click a contact or link end to follow it; a coil's contact table goes to each of its contacts.
   </p>
@@ -507,6 +515,19 @@
     background: #fff4e0;
     border: 1px solid #e0a030;
     color: #7a4a00;
+  }
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 8px 0 0;
+    font-size: 11px;
+    color: #555;
+  }
+  .key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .alert.red {
     background: #fdecec;
