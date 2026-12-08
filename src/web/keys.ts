@@ -19,6 +19,7 @@ export type Bench = "draft" | "annotate" | "layout" | "simulate";
 export type KeyContext =
   | "sheet"
   | "part"
+  | "plant"
   | "coil"
   | "coil-tag"
   | "rail"
@@ -59,7 +60,7 @@ export interface KeyRow {
 
 export const KEYS = [
   // --- Selecting, kept as people expect it ----------------------------------------------------------------------
-  { id: "select-add", on: ["part", "wire", "coil", "rail", "terminal", "layout-item"], key: "Shift+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
+  { id: "select-add", on: ["part", "plant", "wire", "coil", "rail", "terminal", "layout-item"], key: "Shift+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
   { id: "box-add", on: ["sheet"], key: "Shift+drag", does: "box, adding to the selection", mods: ["shift", "ctrl"] },
   { id: "layout-box", bench: ["layout"], on: ["layout-item", "sheet"], key: "Shift+drag", does: "a selection box, moving nothing", mods: ["shift"] },
   { id: "layout-pick-add", bench: ["layout"], on: ["layout-item"], key: "Ctrl+click", does: "add to or take from the selection", mods: ["ctrl"] },
@@ -67,7 +68,7 @@ export const KEYS = [
   { id: "label-snap", bench: ["draft", "annotate"], on: ["label", "coil-tag", "rail", "coil"], key: "Ctrl", does: "half-unit steps while dragging a label, name or table", mods: ["ctrl"] },
   { id: "rail-code-snap", bench: ["draft", "annotate"], on: ["rail-code"], key: "Ctrl", does: "half-unit steps along the rail", mods: ["ctrl"] },
   { id: "wire-text-snap", bench: ["draft", "annotate"], on: ["wire-text"], key: "Ctrl", does: "half-unit steps along the wire", mods: ["ctrl"] },
-  { id: "mark-snap", bench: ["draft"], on: ["part"], key: "Ctrl", does: "half-unit steps sliding a plant's mark", mods: ["ctrl"] },
+  { id: "mark-snap", bench: ["draft"], on: ["plant"], key: "Ctrl", does: "half-unit steps sliding a plant's mark", mods: ["ctrl"] },
   { id: "layout-fine", bench: ["layout"], on: ["layout-dragging", "layout-placing"], key: "Ctrl", does: "1 mm steps (5 mm without)", mods: ["ctrl"] },
   { id: "zoom-fast", on: ["sheet"], key: "Ctrl+wheel", does: "zoom in bigger steps", mods: ["ctrl"] },
   // --- Alt, the alternative -------------------------------------------------------------------------------------
@@ -80,13 +81,13 @@ export const KEYS = [
   { id: "sim-push-in", bench: ["simulate"], on: ["sim-contactor"], key: "Alt+click", does: "leave it pushed in", mods: ["alt"] },
   { id: "sim-flag-now", bench: ["simulate"], on: ["sim-timer"], key: "Alt+click", does: "flag it over at once, its time skipped", mods: ["alt"] },
   // --- Shift, the bigger step -----------------------------------------------------------------------------------
-  { id: "nudge-big", on: ["part", "layout-item"], key: "Shift+arrow", does: "a bigger nudge (2 units; 5 mm on a layout)", mods: ["shift"] },
+  { id: "nudge-big", on: ["part", "plant", "coil", "rail", "terminal", "layout-item"], key: "Shift+arrow", does: "a bigger nudge (2 units; 5 mm on a layout)", mods: ["shift"] },
   { id: "number-big", on: ["number-box"], key: "Shift+wheel", does: "ten steps at a time", mods: ["shift"] },
   { id: "picture-stretch", bench: ["annotate"], on: ["dragging"], key: "Shift", does: "stretch a picture out of its shape", mods: ["shift"] },
   // --- Short keys, as they are ----------------------------------------------------------------------------------
   { id: "shortcut", on: ["sheet"], key: "Ctrl+Z · Ctrl+Y · Ctrl+S", does: "undo, redo, save", mods: ["ctrl"] },
   { id: "redo", on: ["sheet"], key: "Ctrl+Shift+Z", does: "redo", mods: ["shift"] },
-  { id: "nudge", on: ["part", "layout-item"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout)" },
+  { id: "nudge", on: ["part", "plant", "coil", "rail", "terminal", "layout-item"], key: "Arrows", does: "nudge (1 unit; 1 mm on a layout)" },
   { id: "part-key", bench: ["draft", "annotate", "layout"], on: ["sheet"], key: "1 to 6", does: "pick a part from the workbench's list" },
   // Alt on its own stays on the sheet: Ferrule stops it reaching the browser's menu (E206, tried on Windows).
   { id: "menu-alt", on: ["sheet"], key: "Alt", does: "kept on the sheet, never the browser's menu", mods: ["alt"] },
