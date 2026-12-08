@@ -2851,7 +2851,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Simulate on, Devices in a tile beside the sheet: change a draw and watch the figures.
 
-- [ ] **E223. Simulate: a switch or button on the door works its part.** *Missing. `GaLayer.svelte`, `Canvas.svelte` (`simInputAt`), SM-1. Raised and ruled 8 Dec 2026, on build 0.8.118. Turns round v0.3's ruling that the door only shows.*
+- [x] **E223. Simulate: a switch or button on the door works its part.** *Built: PR 334.* *Missing. `GaLayer.svelte`, `Canvas.svelte` (`simInputAt`), SM-1. Raised and ruled 8 Dec 2026, on build 0.8.118. Turns round v0.3's ruling that the door only shows.*
 
   **What's wanted.** *Your remark:* can we interact with the switches and buttons on the layout to control Simulate? It gives an engineer a virtual facade of the real thing, good for laying a door out.
 

@@ -1187,7 +1187,8 @@
       // A coil's contact table takes a click and does nothing with it: a double click on a row goes to that
       // contact, as in Draft (v0.8 E156). The table isn't dragged here: nothing is edited in Simulate.
       if (hitTable(pt)) return;
-      const hit = hitElement(pt);
+      // A door device is its schematic part (v0.8 E223), held, latched, stepped or turned as that is.
+      const hit = hitElement(pt) ?? doorPartAt(pt);
       const input = hit ? simInputAt(hit, pt) : null;
       // Alt and a click latches it (v0.8 E206; it was Shift).
       if (input && sim.isPress(input) && !held(e, "sim-latch")) {
@@ -1460,7 +1461,7 @@
     const at = pointer;
     if (sim) {
       if (!at) return [];
-      const hit = hitElement(at);
+      const hit = hitElement(at) ?? doorPartAt(at);
       if (!hit) return [];
       const input = simInputAt(hit, at);
       if (input && sim.isPress(input)) return ["sim-button"];
@@ -1615,6 +1616,25 @@
       g.y = Math.round(Math.max(0, Math.min(AREA_UNITS.h, pointer[1])));
     }
   }
+
+  /**
+   * Simulate on a door (v0.8 E223): each door device whose schematic part is worked in Simulate (a push button, a
+   * selector, an isolator's handle, an emergency stop), where it's drawn on this sheet, or through a frame that shows
+   * it; its outline as a picked item's. A click on one is a click on its part: the door has no logic of its own.
+   */
+  const doorInputs = $derived.by((): { el: Element; r: { x: number; y: number; w: number; h: number } }[] => {
+    if (!sim || !page.ga) return [];
+    const out: { el: Element; r: { x: number; y: number; w: number; h: number } }[] = [];
+    const take = (it: GaItem, r: { x: number; y: number; w: number; h: number } | null) => {
+      const dp = it.kind === "device" ? doorDevicePart(editor.project, it) : null;
+      if (dp && r && dp.kind !== "lamp" && sim!.isInput(dp.el.id)) out.push({ el: dp.el, r });
+    };
+    if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it, gaRect(it));
+    for (const v of frameViews) if (v.page.ga?.view === "door-front") for (const it of throughSeen(v)) take(it, throughOutline(v, it));
+    return out;
+  });
+  /** The schematic part a door device under the pointer works, in Simulate (v0.8 E223). */
+  const doorPartAt = (pt: Vec): Element | null => doorInputs.find((d) => pointInRect(pt, d.r, 0))?.el ?? null;
 
   /** The simulator input under the pointer on an element: the element, or a plant view's clicked output. */
   function simInputAt(el: Element, pt: Vec): string | null {
@@ -2585,6 +2605,13 @@
       {/each}
     {/snippet}
     {#snippet over()}
+      {#if sim}
+        {#each doorInputs as d, i (i)}
+          <!-- A door device that works its part (v0.8 E223), outlined in orange as the part is (SM-1), over the door so a
+               plate doesn't hide it. -->
+          <rect class="sim-input door" class:active={sim.value(d.el.id) === 1} x={d.r.x - 0.3} y={d.r.y - 0.3} width={d.r.w + 0.6} height={d.r.h + 0.6} />
+        {/each}
+      {/if}
       {#each page.gaItems ?? [] as it (it.id)}
         {#if selected.has(it.id)}
           {@const r = gaRect(gaPreview?.get(it.id) ?? it)}
