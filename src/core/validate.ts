@@ -12,7 +12,7 @@ import { parseProjectDevices } from "./devices";
 import { AREA_UNITS } from "./geometry";
 import { tidyDesign } from "./design";
 import { tidyPower } from "./modules";
-import { freeHandlesOutOfLine, syncDoorDevices } from "./ga";
+import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
 import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, earthDistribution } from "./model";
@@ -751,6 +751,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "earthbar" && typeof it.device === "string" && it.device ? { device: it.device } : {}),
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);
+  // An earth bar's length comes from its points (v0.8 E229), whatever the file says.
+  for (const it of gaItems) fitEarthBar(it);
   const boundaryY = typeof pg.boundaryY === "number" && Number.isFinite(pg.boundaryY) ? pg.boundaryY : null;
   return {
     id: pg.id as string,

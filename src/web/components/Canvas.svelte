@@ -1172,9 +1172,10 @@
     }
     if (g.kind === "gasize") {
       const it = items.find((i) => i.id === g.id);
-      // Trunking: its length only (v0.8 E190).
-      const tw = it?.kind === "trunking" && it.upright;
-      const th = it?.kind === "trunking" && !it.upright;
+      // Trunking: its length only (v0.8 E190). An earth bar: its width only, its length from its points (E229).
+      const bar = it?.kind === "earthbar";
+      const tw = (it?.kind === "trunking" && it.upright) || (bar && it!.w >= it!.h);
+      const th = (it?.kind === "trunking" && !it.upright) || (bar && it!.h > it!.w);
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;

@@ -348,7 +348,8 @@ export interface GaItem {
 }
 
 /** An earth bar as it starts (v0.8 E149): one commonly found in a panel, 450 mm long, 15 × 5 mm, 20 points, M5. */
-export const EARTH_BAR = { w: 450, h: 15, thick: 5, points: 20, hole: "M5" } as const;
+/** An earth bar to start (v0.8 E149): 20 points at M5, so (20 + 3) × 15 mm long (E229), 15 × 5 mm. */
+export const EARTH_BAR = { w: 345, h: 15, thick: 5, points: 20, hole: "M5" } as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */
 export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] as const;

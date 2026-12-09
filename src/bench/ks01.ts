@@ -1229,10 +1229,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // Trunking (E190): a run across at 40 mm, a standard width, and one up the right at 30 mm, not one, kept as it is.
   const trunk1 = addGaItem(p, doorPlate!.id, { kind: "trunking", x: 10, y: 160, w: 280, h: 40 });
   const trunk2 = addGaItem(p, doorPlate!.id, { kind: "trunking", x: 305, y: 20, w: 30, h: 180 });
+  // Their lengths from their points (E229): 3 M6, (3 + 3) × 18 = 108 mm; 2 M5, 75 mm.
   const bar1 = addEarthBar(p, doorPlate!.id, [80, 345]);
-  updateGaItem(p, doorPlate!.id, bar1.id, { w: 120, points: 3, hole: "M6", x: 20 });
+  updateGaItem(p, doorPlate!.id, bar1.id, { points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
-  updateGaItem(p, doorPlate!.id, bar2.id, { w: 80, points: 2, x: 160 });
+  updateGaItem(p, doorPlate!.id, bar2.id, { points: 2, x: 160 });
   const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
   // ticked and one row of its own.

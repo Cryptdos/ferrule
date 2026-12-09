@@ -34,7 +34,8 @@
     plateTag,
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
-  import { doorDeviceSize, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { earthPointsLine } from "../../core/checks";
+  import { doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -305,13 +306,17 @@
       <div class="grid">
         <label>X (mm)<input type="number" step="5" value={one.x} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { x: num(e.currentTarget.value) }))} /></label>
         <label>Y (mm)<input type="number" step="5" value={one.y} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { y: num(e.currentTarget.value) }))} /></label>
-        <label>Length (mm)<input type="number" step="5" min="1" value={z.length} onchange={(e) => editor.apply((p) => sizeEarthBar(p, ip.id, one.id, { length: num(e.currentTarget.value) }))} /></label>
+        <!-- Its length from its points, read only (v0.8 E229). -->
+        <label>Length (mm), from its points<input class="fixed" type="number" value={z.length} readonly title="From its points" /></label>
         <label>Width (mm)<input type="number" step="1" min="1" value={z.width} onchange={(e) => editor.apply((p) => sizeEarthBar(p, ip.id, one.id, { width: num(e.currentTarget.value) }))} /></label>
         <label>Thickness (mm)<input type="number" step="1" min="1" value={z.thick} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { thick: num(e.currentTarget.value) }))} /></label>
         <label>Points<input type="number" step="1" min="1" max="200" value={z.points} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { points: num(e.currentTarget.value) }))} /></label>
         <label>Point size<input value={z.hole} placeholder="M5" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { hole: e.currentTarget.value }))} /></label>
       </div>
-      <p class="hint">{z.points} connection point{z.points === 1 ? "" : "s"} at an even pitch, a fixing at each end. Check counts the drawing's earth connections against every earth bar's points.</p>
+      <p class="hint">Length from its points: {z.points} connection point{z.points === 1 ? "" : "s"} {earthBarPitch(z.hole)} mm apart (three times its thread), a fixing a pitch in from each end.</p>
+      <!-- The earth points the job needs (v0.8 E230). -->
+      {@const need = earthPointsLine(editor.project)}
+      {#if need}<p class="hint">{need[0]!.toUpperCase() + need.slice(1)}.</p>{/if}
     {/if}
     {#if one.kind !== "dim" && one.kind !== "earthbar"}
     <div class="grid">
@@ -357,7 +362,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; drag the corner square for its width." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">
@@ -597,6 +602,12 @@
 </div>
 
 <style>
+  /* Shown, not typed (v0.8 E229): an earth bar's length, from its points. */
+  input.fixed {
+    background: transparent;
+    color: #666;
+    border-style: dashed;
+  }
   .scale {
     display: flex;
     align-items: center;

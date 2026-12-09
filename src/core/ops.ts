@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, doorDevicePart, doorDeviceSize } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2511,6 +2511,8 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
   }
   const r = (v: number) => Math.round(v * 2) / 2;
   const it: GaItem = { ...item, id: newId("g"), x: r(item.x), y: r(item.y), w: Math.max(1, r(item.w)), h: Math.max(1, r(item.h)) };
+  // An earth bar's length comes from its points (v0.8 E229).
+  fitEarthBar(it);
   // A controller's module is on one GA only.
   if (it.module && project.pages.some((pg) => (pg.gaItems ?? []).some((o) => o.module === it.module))) throw new OpError("That module's already on a GA");
   // A schematic device (or its door handle) is on one GA only.
@@ -2727,29 +2729,30 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
       if (!patch.hole.trim()) throw new OpError("An earth bar's points need a size, as M5");
       it.hole = patch.hole.trim();
     }
+    // Its length from its points, whatever was patched (v0.8 E229).
+    fitEarthBar(it);
   }
   syncDetailFrames(project);
 }
 
 /**
- * An earth bar on the layout (v0.8 E149), centred where it's put: as one commonly found in a panel to start (450 mm
- * long, 15 × 5 mm, 20 points, M5), lying along. No tag.
+ * An earth bar on the layout (v0.8 E149), centred where it's put: as one commonly found in a panel to start (20 points,
+ * M5, so 345 mm long, E229; 15 × 5 mm), lying along. No tag.
  */
 export function addEarthBar(project: Project, pageId: string, at: Vec): GaItem {
   return addGaItem(project, pageId, { kind: "earthbar", x: at[0] - EARTH_BAR.w / 2, y: at[1] - EARTH_BAR.h / 2, w: EARTH_BAR.w, h: EARTH_BAR.h, thick: EARTH_BAR.thick, points: EARTH_BAR.points, hole: EARTH_BAR.hole });
 }
 
-/** An earth bar's length or width typed (v0.8 E149): along it or across it, whichever way it lies. */
-export function sizeEarthBar(project: Project, pageId: string, id: string, patch: { length?: number; width?: number }): void {
+/** An earth bar's width typed (v0.8 E149): across it, whichever way it lies. Its length comes from its points (E229). */
+export function sizeEarthBar(project: Project, pageId: string, id: string, patch: { width?: number }): void {
   const it = gaPage(project, pageId).gaItems.find((x) => x.id === id && x.kind === "earthbar");
   if (!it) throw new OpError(`No earth bar "${id}"`);
   const upright = it.h > it.w;
   const { length, width } = earthBarSize(it);
-  const L = patch.length ?? length;
   const W = patch.width ?? width;
-  if (!(L > 0) || !(W > 0)) throw new OpError("An earth bar's length and width are more than 0 mm");
-  if (W > L) throw new OpError("An earth bar's width is no more than its length");
-  updateGaItem(project, pageId, id, upright ? { w: W, h: L } : { w: L, h: W });
+  if (!(W > 0)) throw new OpError("An earth bar's width is more than 0 mm");
+  if (W > length) throw new OpError("An earth bar's width is no more than its length");
+  updateGaItem(project, pageId, id, upright ? { w: W, h: length } : { w: length, h: W });
 }
 
 export function moveGaItems(project: Project, pageId: string, ids: string[], d: Vec): void {

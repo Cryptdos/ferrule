@@ -1009,17 +1009,34 @@ function doorLegendChecks(project: Project): Finding[] {
 }
 
 function earthBarChecks(project: Project): Finding[] {
-  const plate = project.pages.find((pg) => pg.ga?.view === "backplate");
-  if (!plate) return [];
   const n = earthConnections(project);
   if (!n) return [];
+  const plate = project.pages.find((pg) => pg.ga?.view === "backplate");
   const bars = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar"));
-  const points = bars.reduce((a, it) => a + earthBarSize(it).points, 0);
   const many = `${n} earth connection${n === 1 ? "" : "s"}`;
-  if (!bars.length) return [{ level: "warning", message: `Sheet ${plate.number}: ${many} and no earth bar on the layout`, pageId: plate.id, ids: [] }];
-  if (points >= n) return [];
+  // Always said once one's drawn (v0.8 E230): the count, against the bars' points; a warning where they're short.
+  if (!plate && !bars.length) {
+    const first = project.pages.find((pg) => !pg.ga);
+    return [{ level: "info", message: `${many} on the drawing; no backplate laid out yet for its earth bars`, ...(first ? { pageId: first.id } : {}), ids: [] }];
+  }
+  if (!bars.length) return [{ level: "warning", message: `Sheet ${plate!.number}: ${many} and no earth bar on the layout`, pageId: plate!.id, ids: [] }];
   const on = project.pages.find((pg) => (pg.gaItems ?? []).some((it) => it.kind === "earthbar"))!;
-  return [{ level: "warning", message: `Sheet ${on.number}: ${many}; the layout's bars have ${points} point${points === 1 ? "" : "s"}: ${n - points} short`, pageId: on.id, ids: bars.filter((b) => on.gaItems?.includes(b)).map((b) => b.id) }];
+  const ids = bars.filter((b) => on.gaItems?.includes(b)).map((b) => b.id);
+  const line = earthPointsLine(project)!;
+  const points = bars.reduce((a, it) => a + earthBarSize(it).points, 0);
+  if (points >= n) return [{ level: "info", message: `Sheet ${on.number}: ${line}`, pageId: on.id, ids }];
+  return [{ level: "warning", message: `Sheet ${on.number}: ${line}: ${n - points} short`, pageId: on.id, ids }];
+}
+
+/**
+ * The earth points a job needs (v0.8 E230), as an earth bar's Properties and Check say it: *9 earth connections on the
+ * drawing; the layout's bars have 14 points*. Null with none drawn.
+ */
+export function earthPointsLine(project: Project): string | null {
+  const n = earthConnections(project);
+  if (!n) return null;
+  const points = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar")).reduce((a, it) => a + earthBarSize(it).points, 0);
+  return `${n} earth connection${n === 1 ? "" : "s"} on the drawing; the layout's bars have ${points} point${points === 1 ? "" : "s"}`;
 }
 
 /**
