@@ -389,11 +389,12 @@
       <DeviceProps {editor} rows={deviceRows(editor.project)} />
     </div>
   {/if}
+  <!-- Its sync rundown stays a pop-up over it (v0.8 E222): inside the window, which makes what it opens float, docked
+       in a tile or not. -->
+  {#if steps.length}
+    <RundownDialog {editor} {steps} onclose={() => (steps = [])} />
+  {/if}
 </Modal>
-
-{#if steps.length}
-  <RundownDialog {editor} {steps} onclose={() => (steps = [])} />
-{/if}
 
 <style>
   .tabs {

@@ -915,6 +915,8 @@
     <ProjectDialog {editor} onclose={() => toggle("project")} />
   {:else if name === "settings"}
     <SettingsDialog onclose={() => toggle("settings")} />
+  {:else if name === "devices"}
+    <DevicesWindow {editor} onclose={() => toggle("devices")} />
   {/if}
 {/snippet}
 {#snippet tileWindow(name: string, tile: string)}
@@ -956,9 +958,6 @@
 <!-- Terminals is a prompt (v0.7 E16): it always floats, in every workbench. -->
 {#if open.terminals}
   <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
-{/if}
-{#if open.devices}
-  <DevicesWindow {editor} onclose={() => (open.devices = false)} />
 {/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>
