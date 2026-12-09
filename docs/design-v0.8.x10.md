@@ -1,0 +1,156 @@
+# Ferrule v0.8.x10: the plan for the tenth fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Nine fix builds followed, the ninth on 8 and 9 December (`design-v0.8.x9.md`, PRs 321 to 337, build 0.8.141). **This plan is the tenth:** E234 to E267, raised by the user on 9 December testing build 0.8.141 and talking through what it showed, ruled the same evening.
+
+**32 entries to build** (E249 and E256 are withdrawn; E246 and E258 are done by others and ticked with them), **in two halves.**
+
+**Fixes and tweaks:**
+
+- **Speed:** an edit holds a full sheet up for half a second and more (E234). **Built first, in a PR of its own.**
+- **Wire text:** a number on its wire's left or along it, never the right, and settable (E238); the colour under its number where there's no room over it (E239); a link end's *Label width* (E235); a wire straight from an incoming supply is a field core (E261).
+- **Drawing:** a plant view's side terminals at its bottom edge (E245), its *Text width* written down and *Delete* (E248), a feed's wire point on the terminals' grid (E250), *Generic* read from the device (E247).
+- **Simulate:** a rail with nothing wired to it lit by its line (E244), a door selector turning to its position (E255), *This sheet* on a door sheet (E259).
+- **Layout:** a DIN rail is 35 mm (E251), rails and trunking under devices (E252), a rail moves what's on it (E253), distances kept through a detail (E257), a legend's box (E243), an earth bar from its hole size and count (E254).
+- **Keys and hints:** mouse actions in the hint box, the right key named, *R* only where a part turns (E236); Ctrl+click on a picked part (E237).
+
+**The interface:**
+
+- **Colours:** one palette, dark a theme of its own, Solarized Light and Dark (E260, taking in E258).
+- **Toasts and Check:** a card over the hint box, gone by itself (E240); only errors toast (E241); *New* is since Check was last open, each finding listed once (E242).
+- **Devices:** a plant device has terminals, and giving it to a plant brings them (E267); a lamp's device can set its colour (E264); the Devices window as a list and a page, devices made, copied and deleted in it (E266).
+- **Design:** *Equipment*, plant and parts in one view, in place of the Plant and Devices views (E265, taking in E246); the views drawn as tabs (E263); *To draw* a window from Draft and Design, Draft's *Plant* window gone (E262).
+
+**The user's QA of 0.8.141 stops here.** It isn't carried on: this build's QA starts from scratch (§4, step 11).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/rules.md`: the standing rules, R1 to R45. Each is cited by its number.
+3. `docs/enhancements-v0.8.md`: the list, 267 entries. Read the head's bullet *Found testing build 0.8.141*, then E234 to E267, every one, before step 1.
+4. `docs/functional-specification.md`: what build 0.8.141 does.
+5. `design-v0.8.x9.md` §6: what the ninth build decided.
+6. In the folder, staged to look at and never brought into the repo: `next-session.md` (what's still to rule) and `e234-trial.patch` (step 1's trial).
+
+**There are mock-ups, on a design canvas, not in the folder:** *Ferrule mock-ups: Design views and toasts*, its last row, *Agreed 9 Dec: to verify against*: Equipment on Plant, Equipment on Parts, the Devices window, and the To draw window, drawn in dark (its pairing window was dropped: E267). The session can't be counted on to open it, so **each entry says in words everything its board shows**, and the entry is what's built. Where the user gives pictures of the boards, they're staged to look at and never brought into the repo. Toast B is on the same canvas, its *Toasts* board.
+
+**Each entry names where its code is, as read at 0.8.141.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **The rules stand** (`docs/rules.md`). This build adds to them and turns round rulings that aren't numbered rules; a step that finds it must turn a numbered rule round stops that PR and says so in §6.
+  - **New rules, written into `docs/rules.md` in the PR that builds each:**
+    - *With a device, the device's data governs a part; with none, what Draft sets stands* (E264's lamp colour, E247's *Generic*, E267's terminals). Under B, beside R14.
+    - *A plant never changes a device. A device is changed in the Devices window; a plant out of step takes its device's, by hand* (E267, E266). Under B, beside R12.
+    - *The interface's colours come from the palette; a component's style writes none in place. The sheet isn't themed* (E260). Under G.
+  - **R40 gains names:** *Equipment*; *New system*, *New plant*, *New point*; *Plant* and *Parts* (Equipment's lists); *Auto*, *Across*, *Along* (a wire's *Number*); *Take the device's*; *To draw*; *Light*, *Dark*, *Solarized Light*, *Solarized Dark*.
+  - **Rulings turned round, none of them a numbered rule:** E139's *Generic* tick (E247); E211's toast for a warning (E241); E210's stay-until-the-next-edit for Check's toast (E240); E212's finding shown under *New* and in its group, and *new* meaning since the last edit (E242); E226's and E192's middle-on-the-plate test (E243); E229's three times the thread (E254); E223's call that a selector's knob isn't drawn at its position (E255); E220's right of the wire as a place for a number (E238); v0.5 A67's Plant window in Draft and A70's Devices view (E262, E265).
+- **This build is E234 to E267, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E12, E18, E19 beyond its feed, E20, E21, E23. Nor E6, E3, E110, E168, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`.
+- **E234 is seen slow before it's fixed,** timed in a browser on CP-02 sheet 12, and timed again after. The times go in §6.
+- **A bug is seen failing before it's fixed:** E244 on CP-02 sheet 3; E237, E245, E250, E252 and E257 on KS-01; E238's `99-99A` on three poles on a KS-01 case made for it. One that can't be made to fail is parked, with what was tried in §6.
+- **One drawing, in black and white** (R22). E260 themes the interface only: paper, ink, Colour check's and Simulate's colours are the drawing's and don't change. Prints must not move for step 7; the pixel-diff proves it.
+- **Red is a fault, amber a warning** (R36), in every theme.
+- **Nothing moves by itself; it's offered** (R31). E253's kit moves because the user moved its rail. E267 overwrites a plant's terminals only when the user gives it a device or presses *Take the device's*; a toast says what was done.
+- **Nothing syncs by itself** (R12). A plant keeps its own terminals once given; its device line says when they differ.
+- **Check gets no finding the list doesn't ask for** (R39). E261 must add none. E267's point short of a terminal is the finding there today.
+- **No Help window** (R21). E236's rows are in E206's one table.
+- **Simulate changes nothing outside Simulate** (R32). E255's knob and E244's rails are Simulate's drawing only.
+- **Plant and modules share one piece of code** (R8) wherever an entry covers both: E245, E248 and E262's lines. A module's model carrying its points is left as it is; a plant device carries none (ruled).
+- **Nothing is dropped by the new views.** Everything Design's Plant table, its Devices view, Draft's Plant window and the Devices window's Project tab do today is still done somewhere after steps 9 and 10. Each of those PRs lists, in §6, every action and column of what it replaces and where it now is.
+- **`docs/rules.md` is the repo's.** It's synced out to the folder and never brought in from it.
+- **Nothing waits for the user.** Where `CLAUDE.md` says to stop and wait, that entry's PR is parked, the reason in §6, and the build carries on with what doesn't depend on it.
+- **The specification moves with the code,** in the same PR, keeping IDs.
+- **No professional references,** and no links to chats or sessions in the repo.
+
+## 2a. What was read before this plan, and what wasn't
+
+Read or run at 0.8.141 while the entries were logged (9 Dec 2026):
+
+- **E234.** Run in a headless browser on CP-02 sheet 12, one lamp nudged. 0.5 to 0.7 s an edit, then two pauses of about 0.08 s. About 0.48 s is `withElementIndex` work in the redraw: `elementTexts` (`tags.ts`) calls `wireLabelOf` for each link end, which calls `legLabels` for the whole sheet and `earthConductors` for the whole project, in three passes (`Canvas.svelte` geoms, `Sheet.svelte`, `wireroom.ts` `obstacles`), all read through the reactive project. About 0.2 s is three snapshots (`apply`, `saveNow`, `runCheck`). The core edit itself (clone, route, `refreshConductors`, the GA syncs) is about 25 ms; `checkProject` is 385 ms but in its worker. `e234-trial.patch` memoises `legLabels` and `earthConductors` beside E84's index: the redraw's text goes to 0.17 s, the pause to 0.26 to 0.42 s. Hovering gave one 86 ms task in sixty moves.
+- **E237.** `Canvas.svelte`, the press on a part: with `select-add` held, a picked part is filtered out of the selection on the press, before any drag.
+- **E238, E239.** `wireroom.ts` (`sheetWireTexts`, `WIRE_CLEAR`), `wires.ts` (`labelAround`, `wireTexts`): left, else right, else along, by `room`.
+- **E240 to E242.** `editor.svelte.ts`: `gotFindings` compares the list after an edit with the one before; `newFindings` is replaced on each edit's check; a toast with an action stays until `edits` moves. `ChecksDialog.svelte` lists `fresh` and then every group in full.
+- **E243.** `ga.ts` `plateUnder`: the item's centre inside a label plate.
+- **E244.** Run on CP-02: FCCT and PCCT rails on sheets 3 to 8 and 13 have no conductor on them (nothing wired), while sheet 2's are on conductors 9 and 10. A rail's glow follows a conductor.
+- **E246.** `editor.svelte.ts` `goToDevice`: `showDevice("")` (Design's Devices view) and `open.devices`.
+- **E247.** `DesignProps.svelte`: the tick writes `plant.generic`. `symbols.ts`: a view prints its description, `maker` and `pinfo`.
+- **E249.** Withdrawn. `ops.ts` fills `pinfo` from the plant's `info`; the box takes its text on `change`, as you click out.
+- **E251, E254.** `GaProps.svelte`: a rail's width is a typed box; an earth bar has width and thickness boxes; `thick` is read only by the bill of materials (`schedules.ts`). `model.ts` `EARTH_BAR` is 345 × 15 × 5, 20 points, M5.
+- **E253.** `ops.ts` `moveGaItems` moves only the ids given.
+- **E254's M10 pitch,** checked by a script: *(ways + 2) × 37 mm* taken up to the kit table's stock lengths gives that table for every even count from 4 to 30. The M6 figures are the threaded bar sheet's: 25 mm centres, 15 to 32 mm wide, 5 thick.
+- **E256.** Withdrawn. `sim.ts`'s backup rule needs one source's + and − across an input, in E174's code and E214's alike.
+- **E258, E260.** `style.css`: dark is `filter: invert(1) hue-rotate(180deg) contrast(0.82)` on a list of panels, with pictures turned back; `.hints` isn't on the list. Counted: 792 colours written in place across 68 component files and `style.css`, 184 different, the top 25 making 546 of the uses; about 120 are in `Canvas.svelte`, `Sheet.svelte`, `GaLayer.svelte` and `ElementView.svelte`.
+- **E259.** `Canvas.svelte` `doorInputs`: a door-front sheet's devices and those seen through a frame, each with its schematic part.
+- **E261.** `wires.ts` `isFieldWire`: `seg.field` if set, else an end in the external zone or on a boundary terminal's field side. An incoming supply above the boundary gives a panel wire.
+- **E262.** `ToDrawView.svelte` (Design's view: plant and modules not on a sheet, then those drawn) and `PlantDialog.svelte` (Draft's window).
+- **E264.** `ga.ts`: a door lamp's code is the lamp's `params.colour`; a push button's is its device's.
+- **E265.** `design.ts`: `addSystem`, `renameSystem`, `moveSystem`, `deleteSystem` (its plant stays, with no system). `DesignProps.svelte`: a system is renamed, moved and deleted from Properties, with its heading picked.
+- **E267.** `devices.ts`: a module's model already holds `terminals`, `pins` and points; a plant's device holds none.
+
+**Not read, to be read by their steps:** E235 (where a link end's label is drawn), E236's full set of double-clicks (four were found in `onDblClick`), E245 and E250 (the geometry), E248, E255, E257, E263, E266 (the window's present layout beyond its screenshot).
+
+## 3. The order of work
+
+One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The version moves on by one a PR; `main` stands at 0.8.141, so step 0 is 0.8.142.
+
+| Step | Entries | Format | What may move on a print |
+|---|---|---|---|
+| 0 | The list, this plan, `CLAUDE.md` | no | nothing |
+| 1 | E234 | no | nothing: the pixel-diff proves it |
+| 2 | (a) E238, E239, E235; (b) E261 | yes (a) | every number that was right of its wire; colours on short wires; a link end's wrapped label; every incomer's wires |
+| 3 | E245, E248, E250, E247 | yes (E247) | plant views with side terminals; names written down with a width set; feeds under terminals; every plant view's maker line |
+| 4 | E244, E255, E259 | no | nothing (Simulate isn't printed) |
+| 5 | (a) E251, E252, E253, E257, E243; (b) E254 | yes (b) | rails of another width; legends part on a plate; every earth bar, and the backplates they're on |
+| 6 | E236, E237 | no | nothing |
+| 7 | (a) E260's palette, dark, the filter gone (E258 ticked); (b) Solarized Light and Dark, the four in Settings | no | nothing: the pixel-diff proves it |
+| 8 | E240, E241, E242 | no | nothing |
+| 9 | (a) E267, E264; (b) E266 | yes (a) | a lamp whose device has a colour; plant given a device in the examples |
+| 10 | (a) E265, E263 (E246 ticked); (b) E262 | no | nothing |
+| 11 | The build | | |
+
+**Why this order.** Step 1 is first because nothing else can be judged on a build that lags. Steps 2 to 5 are the drawing, Simulate and the layout, each in one pass over its code. Step 6's key rows go in before step 10 adds any. Step 7 puts the palette in before anything new is drawn (steps 8 to 10), so toasts, the Devices window, Equipment and its tabs are built on names, not recoloured after. Step 9 gives devices their terminals and the window its page before step 10's Equipment links to them.
+
+## 4. The steps
+
+**Step 0.** Bring the folder's `enhancements.md` in as `docs/enhancements-v0.8.md` and this plan as `docs/design-v0.8.x10.md`. Bring `CLAUDE.md` up to date: *Where the work is* (the tenth fix build, E234 to E267, from PR 338, version 0.8.142; the list 267 entries); this plan's §3 table in place of x9's; the folder's table gains `design-v0.8.x10.md`, and `kickoff-v0.8.x10.md` and `e234-trial.patch` join what never comes in; **the QA document at a build's end is short and from scratch** (ruled 9 Dec 2026: step 11 says how), in place of *what's left unticked of the last QA list as a section of its own*.
+
+**Step 1.** E234. Time it first, as §2a did. Then: a sheet's labels and the project's earth wires worked out once a redraw (the trial is a start, not the answer: read it, then do it properly beside E84's index); one copy of the project an edit, the project held plain and replaced whole, with `togglePin` and `markSeen` replacing it too; a test that times one nudge on CP-02 sheet 12 and fails over a figure set from the result. Times before and after in §6. Then try CP-02 sheets 15 to 19 (link ends on every wire), where the first cause is worst.
+
+**Step 2.** (a) E238: left, else along; the wire's *Number* setting (*Auto*, *Across*, *Along*), with CK-85 still saying where one set by hand sits on something. E239: the colour over its number, else under it, the two kept together. E235. KS-01 gains three poles 3 units apart with six-character numbers, and a short wire between a contact and a terminal. (b) E261: the rule, *Kind* greyed, no new finding; every example's incomer re-read; KS-01 gains a supply wired straight onto a rail.
+
+**Step 3.** Four small changes to plant views and feeds. E247 takes `generic` out of the file and moves the format on.
+
+**Step 4.** Simulate. E244 seen failing on CP-02 sheet 3, then a rail lit by its line. E255: the knob by E192's directions. E259: *This sheet* on a layout sheet, through frames too.
+
+**Step 5.** The layout. (a) the rail's width, the draw order, a rail carrying its kit (dragged, nudged, placed by a typed distance; Alt and a drag moves it alone), distances through a detail, the legend's test. (b) E254: the thread and the ways picked, pitch, width and length worked out, no size box, no handle; CK-84 reads the ways; KS-01's, DB-01's, CP-01's and CP-02's bars and backplates rebuilt to it, and E208's pair looked at with the wider bar.
+
+**Step 6.** E236's rows (read every double-click the canvas handles first, and list them in §6) and E237's release.
+
+**Step 7.** The palette. (a) Name the colours from what's there: gather the 184, fold near-duplicates, and settle on about twenty names; every component reads a name; the test that fails on a colour written in place (the sheet's drawing code exempt, by file); dark as its own set, the filter and its list gone. The two pictures the user gave (the Devices window, a warning toast) are the cases dark must fix: quiet text readable, amber and red chosen for a dark ground. (b) Solarized Light and Dark from the published Solarized values; *Theme* in Settings with the four, in place of the dark tick. One sweep of screenshots of every window in each theme, looked through together, before (b) merges.
+
+**Step 8.** Toasts and Check. E240's card, bottom right over the hint box, with its time bar; E241; E242's *New* since Check was last open, each finding once.
+
+**Step 9.** Devices. (a) E267: a plant device's terminals table; giving a device, which overwrites the plant's terminals in order (no rundown, nothing paired); *Take the device's*; the library's rundown showing terminals. E264: a lamp device's *Colour*. One format move for both. The examples' plant with devices are re-read; KS-01 gains a sensor given a device with terminals T1 and T2, and a lamp whose device sets its colour. (b) E266: the window as a list and a page. §6 lists everything the window does today and where it is after.
+
+**Step 10.** Design. (a) E265: *Equipment*, its two lists and its three columns; systems managed from the list; Design's Plant and Devices views gone, every job of theirs listed in §6 with where it now is. E263's tabs. (b) E262: *To draw* as a tiling window on Draft's and Design's bars; Draft's *Plant* window gone, its job listed in §6.
+
+**Step 11.** The build, as `CLAUDE.md` now says: the five fixtures rebuilt; one sweep of screenshots of every interface entry, in dark and in light; publish; CP-01, DB-01, CP-02 and KS-01 added and opened in the built exe; **`qa-v0.8.<n>.md` written in the folder, short and from scratch:** one line an entry that adds or changes something to try (not one for each fix that simply now works: those are a single line each under *Fixed, to confirm*), no section carried over from `qa-v0.8.141.md` or any earlier list, and a *Calls for you* section holding §5 and only those §6 calls the user must rule on. Two pages at most. One push notification with the release's link; the report.
+
+## 5. Built as drafted, to be judged in testing
+
+- **E234:** how it feels on the user's own machine and projects, not only the timed case.
+- **E238:** how sheets read with nothing on the right.
+- **E254:** pitch 3 × thread + 7 and width 3 × thread against real bars; M5 and M8 are interpolated.
+- **E260:** the dark set, by eye, on the user's screen; the two Solarized sets.
+- **E264:** only a lamp's colour is governed by its device in this build; the rule is written for what follows.
+- **E267:** terminals overwritten in order, by place; a wire or point on one removed from the end is left loose or short, and Check says so.
+
+## 6. Changed during build
+
+*(Filled in by the build.)*
+
+## 7. What follows
+
+The user's QA of this build, from scratch: their own testing first, the short list for what's new. What it finds is E268 on. Round two starts only on the user's word, with a plan of its own. Still to rule: `next-session.md` in the folder.
