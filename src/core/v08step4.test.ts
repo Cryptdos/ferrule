@@ -20,40 +20,42 @@ function incoming(colours = true) {
 }
 
 describe("v0.8 E29: wires take their colours from an Incoming supply", () => {
-  // The legs on its arrows are ordinary panel wires again (v0.8 E82, E68 reverted), as at 0.8.20.
-  test("legs drawn from its arrows take its conductors' colours, and pass them on", () => {
+  // The legs on its arrows are field cores, with no choice (v0.8 E261, turning E82 round): uncoloured, the arrow's
+  // colour carried through them to the panel wires beyond (E43).
+  test("legs drawn from its arrows are field cores; past the fuse its conductor's colour, passed on", () => {
     const { p, pg, sup, lamp } = incoming();
     const fuse = addElement(p, pg, "fuse", [20, 25]);
     connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
     connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
     connect(p, pg, [lamp.id, "-V"], [sup.id, "N"]);
     const colourOf = (a: string, b: string) => p.pages[0]!.segments.find((x) => [x.from[0], x.to[0]].includes(a) && [x.from[0], x.to[0]].includes(b))!.colour;
-    expect(colourOf(sup.id, fuse.id)).toBe("Bn");
+    expect(colourOf(sup.id, fuse.id)).toBeUndefined();
     // On through the fuse, as DR-27 has it.
     expect(colourOf(fuse.id, lamp.id)).toBe("Bn");
-    expect(colourOf(lamp.id, sup.id)).toBe("Bu");
+    expect(colourOf(lamp.id, sup.id)).toBeUndefined();
   });
 
-  test("given its colour afterwards, the supply's conductor colours the legs on its arrow", () => {
+  test("given its colour afterwards, the supply's conductor colours the panel wires beyond its arrow's leg", () => {
     const { p, pg, s, sup, lamp } = incoming(false);
-    connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
-    const leg = p.pages[0]!.segments[0]!;
-    expect(leg.colour).toBeUndefined();
+    const fuse = addElement(p, pg, "fuse", [20, 25]);
+    connect(p, pg, [sup.id, "L"], [fuse.id, "1"]);
+    connect(p, pg, [fuse.id, "2"], [lamp.id, "+V"]);
+    const [onArrow, beyond] = p.pages[0]!.segments;
+    expect(beyond!.colour).toBeUndefined();
     const d = p.distributions.find((x) => x.supply === s.id && x.role === "line")!;
     updateDistribution(p, d.id, { colour: "Bn" });
-    expect(leg.colour).toBe("Bn");
+    expect(onArrow!.colour).toBeUndefined();
+    expect(beyond!.colour).toBe("Bn");
   });
 
-  test("a leg set to Field by hand loses its colour; set back to Panel wiring, it's coloured from its arrow again", () => {
+  test("a leg on its arrow is a field core whatever its Kind is set to (E261)", () => {
     const { p, pg, sup, lamp } = incoming();
     connect(p, pg, [sup.id, "L"], [lamp.id, "+V"]);
     const leg = p.pages[0]!.segments[0]!;
-    setWireKind(p, pg, [leg.id], { field: true });
+    expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
+    setWireKind(p, pg, [leg.id], { field: false });
     expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
     expect(leg.colour).toBeUndefined();
-    setWireKind(p, pg, [leg.id], { field: false });
-    expect(isFieldWire(p.pages[0]!, leg)).toBe(false);
-    expect(leg.colour).toBe("Bn");
   });
 
   test("below the panel boundary too: the leg on the arrow is a field leg, the colour carried through it (E43)", () => {

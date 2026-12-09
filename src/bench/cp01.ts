@@ -19,6 +19,7 @@
  *   diagram (a spare sheet in the original).
  */
 import type { Avoid } from "libavoid-js";
+import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
 import { addController, addModule, addSpareSlot, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addSystem, allocate, setPlantDesign } from "../core/design";
@@ -1298,6 +1299,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   confirmWiring(p, EF.id, "Speed");
   void fireSheet;
   void powerSheet;
+  // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
+  colourTheRest(p);
   return {
     project: p,
     plant: { PSU, UPS, BAT1, BAT2, HMI, SF, EF, TW, DMP1, DMP2, VU1: VU[0]!, VU2: VU[1]!, ...Object.fromEntries(UNITS.map((u, i) => [`U${i + 1}`, u])) },

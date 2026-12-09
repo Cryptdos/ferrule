@@ -765,7 +765,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.screen = scr2;
   // A Wire sizes table with rows of its own (E38).
   // Up 4 units for the backup sheet's supply (E174), so its two rows fit; 4 more for the uninterrupted supply's (E232).
-  const sizes = addElement(p, page.id, "wiresizes", [110, 39], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
+  const sizes = addElement(p, page.id, "wiresizes", [119, 32], { sizeRows: [{ name: "Signals", colour: "Wh", size: "0.5" }, { name: "External voltages", colour: "Vt", size: "" }] });
   parts.sizes = sizes;
   note(6, 52, [
     "Ratings stand apart from their labels, dragged (fuse,",
@@ -1300,6 +1300,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     return { mid, out };
   });
   poles.forEach((q, i) => Object.assign(wires, { [`pole${i + 1}Mid`]: q.mid, [`pole${i + 1}Out`]: q.out }));
+  // Between the breakers, orange by hand: a colour that starts there, so it prints (E268), across on the wire's right
+  // (E272). Out of the lower breaker it's orange still, and its terminal says its number (E270): neither prints.
+  setWireColour(p, page.id, poles.map((q) => q.mid.id), "Og");
   // A short wire between a contact and a terminal: its number on its left, its colour on its right (E272).
   const shortCoil = add("coil", 80, 40, { label: "SHORT" });
   w([wt24, "80"], [shortCoil, "A1"]);
@@ -1310,6 +1313,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const shortTerm = add("terminal", 66, BOUNDARY);
   wires.shortToTerminal = w([shortContact, "14"], [shortTerm, "1"]);
   parts.shortContact = shortContact;
+  // E261: an incoming supply wired straight onto a rail, no isolator. The incoming cable is a field core, dashed, with
+  // no number or colour of its own; the rails carry the supply's number and colour.
+  const direct = addSupply(p, { name: "Direct", voltage: 230, system: "1ph", conductors: [{ name: "DL", colour: "Bn" }, { name: "DN", colour: "Bu" }] });
+  const [DL, DN] = conductorsOf(p, direct.id);
+  const dInc = add("supply", 10, 22, { label: "230V 1PH 50Hz", params: { supply: direct.id } });
+  const dirL = rail(DL!.id, 6, 32, 24);
+  const dirN = rail(DN!.id, 6, 35, 24);
+  wires.directL = w([dInc, "L"], [dirL, "10"]);
+  wires.directN = w([dInc, "N"], [dirN, "12"]);
+  parts.directIncomer = dInc;
   note(96, 20, [
     "Three poles 3 units apart, through two breakers:",
     "the wires out of the lower one take a letter,",
@@ -1319,6 +1332,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "of its wire from the number: right of an upright",
     "wire, under a level one (E272). The short wire from",
     "SHORT's contact to its terminal: both on it.",
+    "Left: an incoming supply straight onto rails:",
+    "its cable dashed, a field core with no choice (E261).",
     "A wire's Number set Across or Along stays so,",
     "and Check says if it then sits on something.",
   ]);

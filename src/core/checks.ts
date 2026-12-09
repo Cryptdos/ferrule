@@ -15,7 +15,7 @@ import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, lab
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
-import { blockWays, isEarthBar, isOnEarth, routeOf } from "./wires";
+import { blockWays, earthConductors, isDataCable, isEarthBar, isFieldWire, isOnEarth, isScreenWire, routeOf } from "./wires";
 import { deviceRows } from "./devicerows";
 import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
@@ -183,7 +183,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Plant and controller.
   [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|Expectation|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
   // Numbering and tags, the text that says them included.
-  [/[Nn]umber|Renumber|[Tt]ag |tag,|released|label overlaps|sits on|colour code sits/, "Numbering and tags"],
+  [/[Nn]umber|Renumber|[Tt]ag |tag,|released|label overlaps|sits on|colour code sits|has no colour/, "Numbering and tags"],
 ];
 
 /** A finding by its level and words (v0.8 E211): how Check tells one it had before from one that's new. */
@@ -370,6 +370,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...labelOverlaps(project));
   out.push(...codeOverlaps(project));
   out.push(...wireTextOverlaps(project));
+  out.push(...uncolouredWires(project));
   out.push(...railFedChecks(project));
   out.push(...feedChecks(project));
   out.push(...earthBarChecks(project));
@@ -866,6 +867,29 @@ export function labelOverlaps(project: Project): Finding[] {
         const name = (el: Element) => (displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol);
         out.push({ level: "info", message: `Sheet ${page.number}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
       }
+    }
+  }
+  return out;
+}
+
+/**
+ * A panel wire with no colour (v0.8 E273, CK-86): with E268 a wire prints no colour where it's its feed's, so a blank on
+ * the print must mean that, never *not set*. Once a conductor, on the first sheet a leg of it has none. Not a field core
+ * (its *Auto* is none, E90), an earth wire, a data cable or a cable screen's wire.
+ */
+export function uncolouredWires(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const earth = earthConductors(project);
+  const said = new Set<string>();
+  for (const page of project.pages) {
+    if (page.ga) continue;
+    for (const s of page.segments) {
+      if (s.colour || said.has(s.conductor) || earth.has(s.conductor)) continue;
+      if (isFieldWire(page, s) || isDataCable(project, page, s) || isScreenWire(page, s)) continue;
+      const c = project.conductors.find((x) => x.id === s.conductor);
+      if (!c) continue;
+      said.add(s.conductor);
+      out.push({ level: "warning", message: `Sheet ${page.number}: ${c.number ? `wire ${c.number}` : "a wire"} has no colour`, pageId: page.id, ids: [s.id] });
     }
   }
   return out;

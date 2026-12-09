@@ -5,9 +5,12 @@
   import EditorView from "./components/EditorView.svelte";
   import Picker from "./components/Picker.svelte";
   import PrintView from "./components/PrintView.svelte";
+  import { settleProject } from "../core/elementindex";
   import type { Project } from "../core/model";
 
   const printData = (window as { __FERRULE_PRINT__?: Project }).__FERRULE_PRINT__;
+  // A printed project is never changed: what's worked out from it is kept for every sheet (v0.8 E234).
+  if (printData) settleProject(printData);
   const autoprint = (window as { __FERRULE_AUTOPRINT__?: boolean }).__FERRULE_AUTOPRINT__ === true;
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
 

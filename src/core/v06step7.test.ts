@@ -392,13 +392,14 @@ describe("after v0.6: a field leg of another colour", () => {
     expect(showsNumberByDefault(p, page, field.id)).toBe(false);
     field.showNumber = true;
     expect(legLabels(p, page).get(field.id)?.number).toBe(c.number);
-    // A panel leg of another colour still prints its own, and its tick says so; unticked, it doesn't.
+    // A panel leg of another colour: the wire lands on its boundary terminal, which says its number, so on this sheet
+    // it prints none by default (v0.8 E270), and its tick says so; ticked, it prints.
     delete field.showNumber;
     field.field = false;
-    expect(legLabels(p, page).get(field.id)?.number).toBe(c.number);
-    expect(showsNumberByDefault(p, page, field.id)).toBe(true);
-    field.showNumber = false;
     expect(legLabels(p, page).get(field.id)?.number).toBeUndefined();
-    expect(legLabels(p, page).get(panel.id)?.number).toBe(c.number);
+    expect(showsNumberByDefault(p, page, field.id)).toBe(false);
+    field.showNumber = true;
+    expect(legLabels(p, page).get(field.id)?.number).toBe(c.number);
+    expect(legLabels(p, page).get(panel.id)?.number).toBeUndefined();
   });
 });

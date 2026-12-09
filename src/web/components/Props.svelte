@@ -3,7 +3,7 @@
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
-  import { blockWays, colourByDefault, earthConductors, isFieldWire, routeOf, showsNumberByDefault } from "../../core/wires";
+  import { blockWays, earthConductors, fromIncomer, isFieldWire, routeOf, showsColourByDefault, showsNumberByDefault } from "../../core/wires";
   import {
     deleteElements,
     deleteSegments,
@@ -899,10 +899,13 @@
         />
       </label>
       {#if isField}<p class="hint">A field wire takes no colour by itself; one set here by hand prints on its label. The panel's colour is carried through it.</p>{/if}
-      <label>
+      <!-- Off an incoming supply it's the incoming cable, a field core with no choice (v0.8 E261). -->
+      {@const incomer = fromIncomer(page, seg)}
+      <label title={incomer ? "Off an incoming supply: the incoming cable, a field core. It goes into an isolator, whose outgoing wires carry the supply's number" : undefined}>
         Kind
         <select
-          value={seg.field === undefined ? "auto" : seg.field ? "field" : "panel"}
+          disabled={incomer}
+          value={incomer ? "field" : seg.field === undefined ? "auto" : seg.field ? "field" : "panel"}
           onchange={(e) => {
             const v = e.currentTarget.value;
             const id = seg.id;
@@ -914,6 +917,7 @@
           <option value="field">Field wire (dashed, out to plant)</option>
         </select>
       </label>
+      {#if incomer}<p class="hint">Off an incoming supply: a field core, always.</p>{/if}
       <!-- Shown by the usual rules; the drafter can hide either to cut clutter. -->
       {@const earth = earthConductors(editor.project)}
       <!-- What prints with Show number left to the rules (DR-25): the tick says what's on the sheet. -->
@@ -956,7 +960,7 @@
       </label>
       {#if seg.colour && (!isField || seg.colourSet)}
         <!-- A field wire prints a colour set by hand (v0.8 E90), as a panel wire prints its own. -->
-        {@const usualColour = colourByDefault(page, seg)}
+        {@const usualColour = showsColourByDefault(editor.project, page, seg)}
         <label class="check">
           <input
             type="checkbox"
