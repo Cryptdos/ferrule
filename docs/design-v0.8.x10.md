@@ -149,7 +149,18 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 
 ## 6. Changed during build
 
-*(Filled in by the build.)*
+### Step 1 (PR 339): E234
+
+- **Times, before and after** (a headless browser on the build machine, CP-02, one part nudged with an arrow key, six nudges each; the machine is slower than the one §2a measured on):
+  - **Sheet 12, a lamp:** before, 0.83 to 1.26 s held up, then two more pauses of 0.13 to 0.26 s (undo copy, save and Check); after, **0.10 to 0.15 s**, one pause, nothing after it.
+  - **Sheet 16, a plant view:** before, 0.30 to 0.53 s, then two pauses of 0.13 to 0.27 s; after, **0.07 to 0.12 s**.
+  - The first nudge after a sheet opens is slower both before and after (0.27 to 0.35 s after), while the router warms.
+- **What's left is routing the sheet** (`routePage` in `apply`, about two thirds of what remains): every edit reroutes the sheet's wires, as it always has. Routing only what moved would change routes on the prints, so it's left. *For you:* if a large sheet still feels slow, that's the next thing to look at.
+- **Done more widely than the trial.** The trial kept work only while one index was in force, so each of the redraw's three passes still worked it out once. Here the editor holds its project plain and replaces it whole with every change (`$state.raw`), so work from it is kept for that project across all three passes and every redraw until the next change (`projectMemo`). Kept: a sheet's labels, the project's earth wires, each part's texts, what wire text keeps clear of, and a sheet's wire text, the last three only while nothing is dragged. An operation runs on a copy that's never marked, so it never meets work kept from before it.
+- **One write-out a change.** The project is written out once (`projectJson`), and that text is the undo step, the save's body and what Check's worker reads. A pin (`togglePin`), a sheet seen (`markSeen`), an undo's pins and a reload from the server all replace the project now, never change it in place.
+- **CP-02 sheets 15 to 19 have one link end between them** (sheets 28 and 30 have the most, 6 and 12), so the link-end cause was worst on sheet 12, not there. Sheet 16 is timed above.
+- **The timing test** (`v08x10step1.test.ts`) nudges CP-02 sheet 12's lamp as the editor does and redraws it as the screen does: 87 to 103 ms here; it fails over 400 ms. It can't see the reactive copy's cost (no browser in the tests), so a second test checks the editor holds its project plain and writes it out once.
+- **Prints:** the pixel-diff moved nothing on any sheet of the five examples.
 
 ## 7. What follows
 

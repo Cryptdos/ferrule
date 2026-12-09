@@ -11,7 +11,7 @@ import { sheetWireTexts } from "./wireroom";
 describe("E213: a sheet's texts drawn with the element index", () => {
   test("the sheet works out each part's texts and contact table, and its wire texts, inside withElementIndex", () => {
     const sheet = readFileSync(join(import.meta.dir, "..", "web", "components", "Sheet.svelte"), "utf8");
-    expect(sheet).toContain("withElementIndex(project, () => sheetWireTexts(");
+    expect(sheet).toMatch(/withElementIndex\(project, \(\) =>\s+routes \|\| sliding \? sheetWireTexts\(/);
     expect(sheet).toContain("withElementIndex(project, () => new Map(page.elements.map((el) => [el.id, { texts: elementTexts(el, project), rows:");
     const view = readFileSync(join(import.meta.dir, "..", "web", "components", "ElementView.svelte"), "utf8");
     expect(view).toContain("texts ?? elementTexts(el, project)");

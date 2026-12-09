@@ -152,11 +152,11 @@ export const api = {
     };
   },
   /** Save; `version` is what we last loaded or saved. Throws ConflictError if someone else saved since. */
-  save: async (project: Project, version: string): Promise<string> => {
+  save: async (project: Project, version: string, json?: string): Promise<string> => {
     const res = await fetch(`/api/projects/${encodeURIComponent(project.id)}`, {
       method: "PUT",
       headers: { "content-type": "application/json", ...(version ? { "if-match": version } : {}) },
-      body: JSON.stringify(project),
+      body: json ?? JSON.stringify(project),
     });
     const body = await res.json().catch(() => ({}));
     if (res.status === 409) throw new ConflictError(body.error ?? "Changed elsewhere");

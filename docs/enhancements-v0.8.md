@@ -2979,7 +2979,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 11: the pair as now (wires down); a pair with wires up, the bracket and names below; a pair one above the other with wires to the right, the bracket down their left.
 
-- [ ] **E234. An edit holds the sheet up for half a second and more on a full sheet.** *Fix. `tags.ts` (`elementTexts`, a link end's label), `wires.ts` (`wireLabelOf`, `legLabels`, `earthConductors`), `wireroom.ts`, `editor.svelte.ts` (`apply`, `saveNow`, `runCheck`), E84, E213, E220. Raised 9 Dec 2026, on build 0.8.141; measured here the same day. **A breaking bug: built first.***
+- [x] **E234. An edit holds the sheet up for half a second and more on a full sheet.** *Built: PR 339.* *Fix. `tags.ts` (`elementTexts`, a link end's label), `wires.ts` (`wireLabelOf`, `legLabels`, `earthConductors`), `wireroom.ts`, `editor.svelte.ts` (`apply`, `saveNow`, `runCheck`), E84, E213, E220. Raised 9 Dec 2026, on build 0.8.141; measured here the same day. **A breaking bug: built first.***
 
   **What was found.** *Your words:* latency between actions; changing a label width from 0 to 1 is sluggish, and it looks like a save after everything.
 

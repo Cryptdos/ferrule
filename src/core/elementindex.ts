@@ -4,17 +4,52 @@
  * project (Check, a sheet's texts), so lookups don't search every sheet for
  * each part. It's never kept on the project: outside that work, parts are
  * searched for as before, so an edit can't leave it stale.
+ *
+ * Work done from a project (a sheet's labels, the project's earth wires) is
+ * kept beside it (v0.8 E234): while an index is in force, or for a project the
+ * editor has settled. The editor holds its project plain and replaces it whole
+ * with every change, so a settled project is never changed in place and what
+ * was worked out from it stays true; an operation runs on a copy, never settled.
  */
 import type { Element, Page, Project } from "./model";
 
-let indexed: { project: Project; byId: Map<string, { el: Element; page: Page }> } | null = null;
+type Memo = Map<unknown, Map<string, unknown>>;
+let indexed: { project: Project; byId: Map<string, { el: Element; page: Page }>; memo: Memo } | null = null;
+
+/** Projects the editor holds and replaces whole (v0.8 E234), each with what's been worked out from it. */
+const settled = new WeakMap<Project, { byId?: Map<string, { el: Element; page: Page }>; memo: Memo }>();
+
+/** The editor's project: never changed in place from here on, so work from it can be kept. */
+export function settleProject(project: Project): void {
+  if (!settled.has(project)) settled.set(project, { memo: new Map() });
+}
+
+/**
+ * Work from a project kept while it can't change (v0.8 E234): once a redraw for a settled project, or once while an
+ * index is in force; otherwise done each time. Keyed by a thing (the project, a sheet, a part) and a name.
+ */
+export function projectMemo<T>(project: Project, key: unknown, name: string, fn: () => T): T {
+  const memo = settled.get(project)?.memo ?? (indexed?.project === project ? indexed.memo : undefined);
+  if (!memo) return fn();
+  let m = memo.get(key);
+  if (!m) memo.set(key, (m = new Map()));
+  if (m.has(name)) return m.get(name) as T;
+  const v = fn();
+  m.set(name, v);
+  return v;
+}
 
 export function withElementIndex<T>(project: Project, fn: () => T): T {
   if (indexed?.project === project) return fn();
   const was = indexed;
-  const byId = new Map<string, { el: Element; page: Page }>();
-  for (const page of project.pages) for (const el of page.elements) byId.set(el.id, { el, page });
-  indexed = { project, byId };
+  const kept = settled.get(project);
+  let byId = kept?.byId;
+  if (!byId) {
+    byId = new Map<string, { el: Element; page: Page }>();
+    for (const page of project.pages) for (const el of page.elements) byId.set(el.id, { el, page });
+    if (kept) kept.byId = byId;
+  }
+  indexed = { project, byId, memo: kept?.memo ?? new Map() };
   try {
     return fn();
   } finally {
