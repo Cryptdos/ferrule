@@ -19,6 +19,7 @@
  * picture. Not shipped in the exe; written to a file by scripts/build-bms01.ts.
  */
 import type { Avoid } from "libavoid-js";
+import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
 import { addController, addModule, placeModulesOnGa } from "../core/controllers";
 import { addInterlock, addInterlockCondition, addSystem, allocate, setPlantDesign, updateInterlock } from "../core/design";
@@ -698,6 +699,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   for (const pg of p.pages) routePage(avoid, pg);
   renumber(p);
   refreshConductors(p);
+  // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
+  colourTheRest(p);
   return {
     project: p,
     plant: { PSU, BAT, FA, FOS, SFD, EFD, SF, EF, DMP1, DMP2, TT1, TT2, TT3, HT1, DPS1, DPS2, FLT, VLV, M1, M2 },

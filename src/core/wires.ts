@@ -4,6 +4,7 @@
  * These helpers are pure so the UI, the router and tests share them.
  */
 import { projectMemo } from "./elementindex";
+import { feedSideColours } from "./feed";
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Rect, type Vec } from "./geometry";
 import { EARTH_DIST, supplyMark, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
@@ -220,6 +221,8 @@ export function wireLabelSpot(points: Vec[], minLength = 3): { at: Vec; vertical
 export function fieldEnd(el: Element | undefined, terminal: string): boolean {
   if (!el) return false;
   if (el.zone === "external") return true;
+  // An incoming supply's arrow (v0.8 E261): the incoming cable, which goes into an isolator, is a field core.
+  if (el.symbol === "supply") return true;
   if (el.symbol === "terminal" && el.params.onBlock === true) {
     const at = terminalPoint(el, terminal);
     return !!at && at[1] > el.pos[1];
@@ -227,8 +230,17 @@ export function fieldEnd(el: Element | undefined, terminal: string): boolean {
   return false;
 }
 
-/** Is this a field wire (out to plant)? Set by hand (*Kind*), or by an end in the field (`fieldEnd`). */
+/**
+ * A wire with an end on an incoming supply (v0.8 E261): the incoming cable, a field core with no choice. Its supply's
+ * number starts where a rail or block assigned to it does; nothing is checked about the isolator it goes into (R39).
+ */
+export function fromIncomer(page: Page, seg: Segment): boolean {
+  return [seg.from, seg.to].some(([id]) => page.elements.find((e) => e.id === id)?.symbol === "supply");
+}
+
+/** Is this a field wire (out to plant)? Set by hand (*Kind*), or by an end in the field (`fieldEnd`); one off an incoming supply always is (v0.8 E261). */
 export function isFieldWire(page: Page, seg: Segment): boolean {
+  if (fromIncomer(page, seg)) return true;
   if (seg.field !== undefined) return seg.field;
   const end = ([id, t]: TerminalRef) => fieldEnd(page.elements.find((e) => e.id === id), t);
   return end(seg.from) || end(seg.to);
@@ -625,12 +637,50 @@ export function legsShowingNumber(project: Project, page: Page, route: (seg: Seg
   const numbered = numberedSegments(page, earth, route);
   const labelColour = new Map<string, string>();
   for (const s of page.segments) if (numbered.has(s.id)) labelColour.set(s.conductor, s.colour ?? "");
-  const out = new Set(numbered);
+  // A wire on a terminal of a strip or the boundary that says its number, on this sheet (v0.8 E270): the terminal says
+  // it, so it prints none of its own unless *Show number* is ticked on a leg.
+  const implied = impliedByTerminal(project, page);
+  const out = new Set([...numbered].filter((id) => {
+    const s = page.segments.find((x) => x.id === id)!;
+    return s.showNumber === true || !implied.has(s.conductor);
+  }));
   for (const s of page.segments) {
-    if (numbered.has(s.id) || s.showNumber === false || !numberByDefault(page, s, earth)) continue;
+    if (numbered.has(s.id) || s.showNumber === false || !numberByDefault(page, s, earth) || implied.has(s.conductor)) continue;
     if (labelColour.has(s.conductor) && (s.colour ?? "") !== labelColour.get(s.conductor)) out.add(s.id);
   }
   return out;
+}
+
+/**
+ * The wires on a sheet whose number a terminal they land on there says (v0.8 E270): a terminal of a strip or the
+ * boundary block (the terminal part) whose tag is the wire's number. A plant's or another part's terminal isn't one.
+ */
+export function impliedByTerminal(project: Project, page: Page): Set<string> {
+  const number = new Map(project.conductors.map((c) => [c.id, c.number]));
+  const terms = new Map(page.elements.filter((e) => e.symbol === "terminal" && e.tag).map((e) => [e.id, e.tag]));
+  const out = new Set<string>();
+  for (const s of page.segments) {
+    const n = number.get(s.conductor);
+    if (!n) continue;
+    if (terms.get(s.from[0]) === n || terms.get(s.to[0]) === n) out.add(s.conductor);
+  }
+  return out;
+}
+
+/**
+ * Does a leg print its colour with *Show colour* left to the rules (v0.8 E268)? A panel wire's colour prints where it
+ * starts: where it differs from what feeds it, the wire or rail on its supply side, or where that can't be told. One
+ * the same as its feed's says nothing new and doesn't print. A field core prints one set by hand (E90).
+ */
+export function showsColourByDefault(project: Project, page: Page, seg: Segment, fedColours?: Map<string, string>): boolean {
+  if (!colourByDefault(page, seg)) return false;
+  const fed = (fedColours ?? feedColoursOf(project)).get(seg.conductor);
+  return !fed || !seg.colour || colourCode(fed) !== colourCode(seg.colour);
+}
+
+/** Each conductor's supply-side colour (E268): kept for a settled project, or while an index is in force. */
+function feedColoursOf(project: Project): Map<string, string> {
+  return projectMemo(project, project, "feedColours", () => feedSideColours(project));
 }
 
 /** Does a leg print its number with *Show number* left to the rules? What its tick shows. */
@@ -662,6 +712,8 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
   }
   const out = new Map<string, WireLabel>();
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
+  // What each wire's supply side is coloured (v0.8 E268), worked out once for the sheet.
+  const fed = feedColoursOf(project);
   // A wire whose number is its supply's (v0.5 A23) prints it at the tag size (v0.8 E220).
   const supplied = new Set<string>();
   for (const c of project.conductors) {
@@ -680,7 +732,8 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
     const colourHidden = drop && !(s.colourSet && colourCode(s.colour ?? "") !== barColour(project, bar));
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
     // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
-    const colour = !colourHidden && (s.showColour ?? colourByDefault(page, s)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
+    // Where its colour starts only, unless *Show colour* says otherwise (v0.8 E268).
+    const colour = !colourHidden && (s.showColour ?? showsColourByDefault(project, page, s, fed)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;

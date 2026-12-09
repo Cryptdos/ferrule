@@ -3160,7 +3160,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** One sweep of screenshots, each theme: Draft with Properties and the Browser, Design's views, the Devices window, Check, Simulate's panel, Settings, a toast of each tone, the hint box.
 
-- [ ] **E261. A wire straight from an incoming supply is a field core, with no choice.** *Tweak. `wires.ts` (`isFieldWire`, `fieldEnd`), `conductors.ts`, `Props.svelte` (a wire's *Kind*), E46, E90, E169, E219. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E261. A wire straight from an incoming supply is a field core, with no choice.** *Built: PR 341.* *Tweak. `wires.ts` (`isFieldWire`, `fieldEnd`), `conductors.ts`, `Props.svelte` (a wire's *Kind*), E46, E90, E169, E219. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your reasoning:* the cable from an incoming supply doesn't take the supply's number as a rail's wires do, and shouldn't: it goes into an isolator and comes out a switched potential (E219). It's the incoming cable, so it's field, and that shows good practice plainly: an incoming feed goes through an isolator first.
   - **Today** it's a panel wire unless its supply is drawn below the boundary or its *Kind* is set to *Field core* by hand.
@@ -3215,7 +3215,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A device carries no points:** they're for Simulate and are the plant's. (A controller module's model does carry its points, v0.4.x; that's left as it is.)
   - A plant's terminals can still be changed on the plant afterwards; its device line then says it differs, with a button, ***Take the device's***, that overwrites them again the same way (ruled 9 Dec 2026). **One way only:** a plant never puts its changes onto a device; a device is changed in the Devices window. Nothing syncs by itself (R12).
 
-- [ ] **E268. A wire prints its colour only where the colour starts.** *Tweak. `wires.ts` (`colourByDefault`, `legLabels`), `feed.ts`, E3, E4, E152, E219. Raised and ruled 9 Dec 2026, from a print of CP-02 sheet 4 on 0.8.141 set beside the reference. **For the tenth fix build: with step 2, or last before the build if step 2 has merged.***
+- [x] **E268. A wire prints its colour only where the colour starts.** *Built: PR 341.* *Tweak. `wires.ts` (`colourByDefault`, `legLabels`), `feed.ts`, E3, E4, E152, E219. Raised and ruled 9 Dec 2026, from a print of CP-02 sheet 4 on 0.8.141 set beside the reference. **For the tenth fix build: with step 2, or last before the build if step 2 has merged.***
 
   - *Your ruling:* after a switch, a contact or a terminal, where the potential's colour hasn't changed, the colour isn't printed by default. It says nothing new, and the sheet is cleaner without it.
   - **A wire prints its colour by default only where it differs from what feeds it:** the wire or rail on the supply's side of the switch, contact, fuse or terminal it comes through (the side E219 and `feed.ts` already read). Same colour: none printed.
@@ -3230,7 +3230,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *Your ruling:* the colour is printed a paragraph's gap from the number; it should close up on it.
   - **The colour's line sits a quarter of its height clear of the number's,** over it or under it (E239), read as one label. *My call: a quarter.*
 
-- [ ] **E270. A wire into a terminal doesn't repeat the terminal's number.** *Tweak. `wires.ts` (`numberByDefault`, `legsShowingNumber`), E219. Raised and ruled 9 Dec 2026, same print. Turns round what was kept as built on 8 Dec 2026 (a wire's number printing where it goes into a terminal). In step 2 or last.*
+- [x] **E270. A wire into a terminal doesn't repeat the terminal's number.** *Built: PR 341.* *Tweak. `wires.ts` (`numberByDefault`, `legsShowingNumber`), E219. Raised and ruled 9 Dec 2026, same print. Turns round what was kept as built on 8 Dec 2026 (a wire's number printing where it goes into a terminal). In step 2 or last.*
 
   - *Your ruling:* a wire from a terminal is tagged by default, and it's implied: the wire is on the terminal, and the terminal says the number.
   - **A wire whose number is the number of a terminal it lands on, on that sheet, prints no number by default.** A wire on a terminal with a different number (a plain terminal carrying a rail's 3, E219) still prints its own.
@@ -3254,7 +3254,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02 sheets 2 and 4 and KS-01 sheet 1, printed: every colour on the right of an upright wire and under a level one; three poles side by side.
 
-- [ ] **E273. Check says where a panel wire has no colour.** *Missing. `checks.ts`, E3, E268, R39 (asked for here). Raised and ruled 9 Dec 2026. For the tenth fix build, with E268 or last.*
+- [x] **E273. Check says where a panel wire has no colour.** *Built: PR 341.* *Missing. `checks.ts`, E3, E268, R39 (asked for here). Raised and ruled 9 Dec 2026. For the tenth fix build, with E268 or last.*
 
   - *Why:* with E268 a wire prints no colour where it's the same as its feed's. A blank on the print must mean that and nothing else, never *not set*.
   - **A warning, once a conductor:** *Sheet n: wire 4-11 has no colour*, where a panel wire has none set and inherits none (E3). Not for a field core (its *Auto* is none, E90), nor an earth wire where its colour is given by rule.

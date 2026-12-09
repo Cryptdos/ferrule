@@ -103,20 +103,24 @@ describe("E238, E272 on KS-01 sheet 16: three poles 3 units apart", () => {
   const texts = sheetWireTexts(p, page);
   const num = (id: string) => texts.get(id)!.find((t) => t.role === "number")!;
   const colour = (id: string) => texts.get(id)!.find((t) => t.role === "colour")!;
-  test("the lower breaker's wires carry six characters; none is right of its wire", () => {
-    const ids = [wires.pole1Mid!, wires.pole2Mid!, wires.pole3Mid!, wires.pole1Out!, wires.pole2Out!, wires.pole3Out!].map((s) => s.id);
+  test("the wires between the breakers carry six characters; none is right of its wire; their colour is", () => {
+    const ids = [wires.pole1Mid!, wires.pole2Mid!, wires.pole3Mid!].map((s) => s.id);
     expect(ids.map((id) => num(id).text).filter((t) => t.length === 6)).toHaveLength(3);
     for (const id of ids) {
       const seg = page.segments.find((s) => s.id === id)!;
       const x = seg.points[seg.points.length - 1]![0];
       const b = wireTextBox(num(id));
       expect(b.x + b.w).toBeLessThanOrEqual(x);
+      expect(colour(id).text).toBe("Og");
       expect(colour(id).at[0]).toBeGreaterThan(x);
     }
   });
   test("the inner poles' six-character numbers run along their wires", () => {
-    expect(num(wires.pole2Mid!.id).vertical || num(wires.pole2Out!.id).vertical).toBe(true);
-    expect(num(wires.pole3Mid!.id).vertical || num(wires.pole3Out!.id).vertical).toBe(true);
+    expect(num(wires.pole2Mid!.id).vertical).toBe(true);
+    expect(num(wires.pole3Mid!.id).vertical).toBe(true);
+  });
+  test("out of the lower breaker, onto terminals that say their numbers, nothing prints (E270, E268)", () => {
+    for (const w of [wires.pole1Out!, wires.pole2Out!, wires.pole3Out!]) expect(texts.get(w.id) ?? []).toEqual([]);
   });
   test("nothing on the sheet's wire text sits on anything", () => {
     expect(wireTextHits(p, page)).toEqual([]);

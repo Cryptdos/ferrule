@@ -45,25 +45,23 @@ describe("v0.8 E65: a wire on a boundary terminal's field side is a field wire",
   });
 });
 
-describe("v0.8 E68, turned round by E82: an Incoming supply's legs are field wires only when set by hand", () => {
-  test("a leg on its arrow is an ordinary panel wire, coloured from the arrow; Kind set to Field, it's a field wire and loses its colour", () => {
+describe("v0.8 E68, E82, turned round by E261: an Incoming supply's legs are field cores, with no choice", () => {
+  test("a leg on its arrow is a field core with no colour by itself; its cores can be coloured by hand", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const s = addSupply(p, { name: "Mains", voltage: 230, system: "1ph", conductors: [{ colour: "Bn" }, { colour: "Bu" }] });
     const sup = addElement(p, pg, "supply", [20, 10], { params: { supply: s.id, system: "1ph" } });
     const q = addElement(p, pg, "isolator", [20, 25], { params: { poles: 2 } });
     const leg = connect(p, pg, [sup.id, "L"], [q.id, "1"]);
-    expect(isFieldWire(p.pages[0]!, leg)).toBe(false);
-    expect(p.pages[0]!.segments[0]!.colour).toBe("Bn");
-    // Its colour is kept as the file is read.
-    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments[0]!.colour).toBe("Bn");
-    setWireKind(p, pg, [leg.id], { field: true });
+    expect(isFieldWire(p.pages[0]!, leg)).toBe(true);
+    expect(p.pages[0]!.segments[0]!.colour).toBeUndefined();
+    setWireKind(p, pg, [leg.id], { field: false });
     const seg = p.pages[0]!.segments[0]!;
     expect(isFieldWire(p.pages[0]!, seg)).toBe(true);
-    expect(seg.colour).toBeUndefined();
-    // Its cores can be coloured by hand (v0.8 E90).
+    // Its cores can be coloured by hand (v0.8 E90), and that's kept as the file is read.
     setWireColour(p, pg, [leg.id], "Bn");
     expect(seg.colour).toBe("Bn");
+    expect(parseProject(JSON.parse(JSON.stringify(p))).pages[0]!.segments[0]!.colour).toBe("Bn");
   });
 });
 

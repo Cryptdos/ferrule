@@ -31,9 +31,11 @@ describe("E152: a drop onto a rail or block prints no number, on every drawing",
     for (const pg of q.pages) for (const e of pg.elements) if (isBar(e) && ups.includes(String(e.params.dist))) delete e.params.dist;
     refreshConductors(q);
     renumber(q);
-    const kept = q.pages.flatMap((pg) =>
-      pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ s, l: legLabels(q, pg).get(s.id) })).filter(({ l }) => l?.number),
-    );
+    // Each sheet's labels once (v0.8.x10: a wire's feed colour, E268, is worked out once a sheet).
+    const kept = q.pages.flatMap((pg) => {
+      const labels = legLabels(q, pg);
+      return pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ s, l: labels.get(s.id) })).filter(({ l }) => l?.number);
+    });
     expect(kept.length).toBeGreaterThan(0);
     for (const { l } of kept) expect(l!.number).toMatch(/^\d+-\d+$/);
   }, 30_000);
