@@ -87,6 +87,7 @@ Settled, and not to creep back.
   - *Panel wire* and *Field core* (E169)
   - *Waiting* (E203)
   - *SPARE* (E144, E154)
+  - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
 
   There's no *Streamlined* (E152).
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~

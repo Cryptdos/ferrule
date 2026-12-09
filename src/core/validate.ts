@@ -642,6 +642,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
         ...(s.colourSet === true ? { colourSet: true } : {}),
         ...(typeof s.showColour === "boolean" ? { showColour: s.showColour } : {}),
         ...(typeof s.labelAt === "number" && s.labelAt >= 0 && s.labelAt <= 1 ? { labelAt: s.labelAt } : {}),
+        ...(s.numberWay === "across" || s.numberWay === "along" ? { numberWay: s.numberWay as "across" | "along" } : {}),
       };
     });
   const sections = arr(pg.sections)

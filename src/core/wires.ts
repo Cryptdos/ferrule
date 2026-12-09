@@ -402,9 +402,9 @@ export function wireTexts(
   info: {
     number?: string;
     colour?: string;
-    /** Its own size where it differs from its supply's (v0.7 E33), after the colour. */
+    /** Its own size where it differs from its supply's (v0.7 E33), after the number. */
     size?: string;
-    /** The cable it's in (v0.6 E48), after the colour and size. */
+    /** The cable it's in (v0.6 E48), after the number and size. */
     cable?: string;
     /** Ends on a busbar: text too long for a short wire runs away from the bar instead of across it. */
     railFrom?: boolean;
@@ -415,21 +415,93 @@ export function wireTexts(
     room?: Room;
     /** The number is its supply's: the tag size, not the wire size (v0.8 E220). */
     supplyNumber?: boolean;
+    /** How its number reads beside an upright run (v0.8 E238): unset, *Auto*. */
+    way?: "across" | "along";
   },
 ): WireText[] {
   if (points.length < 2) return [];
-  const parts = labelParts(info);
-  if (!parts.length) return [];
-  if (info.labelAt !== undefined) {
-    // Slid by hand (E87): where it was put, left of a vertical leg else right of it.
-    const { at, leg } = pointAlong(points, info.labelAt);
-    const a = points[leg]!;
-    const b = points[leg + 1] ?? a;
-    return labelAround(at, a[0] === b[0] && a[1] !== b[1], parts, info.room);
-  }
+  const all = labelParts(info);
+  if (!all.length) return [];
+  // The colour goes on the other side of its wire from the number, read across (v0.8 E272): placed after the number,
+  // beside the same point of the wire. The number, size and cable are placed together, as before.
+  const colourPart = all.find((p) => p.role === "colour");
+  const parts = all.filter((p) => p.role !== "colour");
+  const room = info.room;
   const legLen = (a: Vec, b: Vec) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
   let i = 0;
   for (let k = 0; k < points.length - 1; k++) if (legLen(points[k]!, points[k + 1]!) > legLen(points[i]!, points[i + 1]!)) i = k;
+  const runs = points
+    .slice(1)
+    .map((q, k) => k)
+    .filter((k) => legLen(points[k]!, points[k + 1]!) > 0)
+    .sort((x, y) => (x === i ? -1 : y === i ? 1 : legLen(points[y]!, points[y + 1]!) - legLen(points[x]!, points[x + 1]!)));
+
+  /** The colour beside a point of the wire, on its side: right of an upright run, under a level one (E272). */
+  const colourAt = (c: Vec, upright: boolean): WireText => {
+    const size = colourPart!.size;
+    if (upright) return { text: colourPart!.text, at: [c[0] + BESIDE, c[1] + (WIRE_TEXT[size] * CAP_HEIGHT) / 2], vertical: false, anchor: "start", role: "colour", size };
+    return { text: colourPart!.text, at: [c[0], c[1] + OFF_WIRE + WIRE_TEXT[size] * CAP_HEIGHT], vertical: false, anchor: "middle", role: "colour", size };
+  };
+  /** The colour where it's clear on its side: beside `c`, else moved along the wire as a number is; nowhere, at `c`. */
+  const placeColour = (c: Vec, upright: boolean): WireText => {
+    const at = colourAt(c, upright);
+    if (!room || room(wireTextBox(at))) return at;
+    const w = textLen(colourPart!.text, colourPart!.size);
+    for (const k of runs) {
+      const p = points[k]!;
+      const q = points[k + 1]!;
+      const up = p[0] === q[0];
+      const l = legLen(p, q);
+      const m0 = l / 2;
+      for (let n = 0; n * 0.5 < l; n++)
+        for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
+          if (m < 0 || m > l) continue;
+          if (!up && (m - w / 2 < 0 || m + w / 2 > l)) continue;
+          const moved = colourAt(along(p, q, m), up);
+          if (up) {
+            const b = wireTextBox(moved);
+            if (b.y < Math.min(p[1], q[1]) - 0.01 || b.y + b.h > Math.max(p[1], q[1]) + 0.01) continue;
+          }
+          if (room(wireTextBox(moved))) return moved;
+        }
+    }
+    return at;
+  };
+
+  if (!parts.length) {
+    // A colour and no number printed (v0.8 E270): the colour alone, on its side.
+    if (info.labelAt !== undefined) {
+      const { at, leg } = pointAlong(points, info.labelAt);
+      const a = points[leg]!;
+      const b = points[leg + 1] ?? a;
+      return [colourAt(at, a[0] === b[0] && a[1] !== b[1])];
+    }
+    const a = points[i]!;
+    const b = points[i + 1]!;
+    if (legLen(a, b) === 0) return [];
+    return [placeColour(along(a, b, legLen(a, b) / 2), a[0] === b[0])];
+  }
+  const withColour = (placed: { texts: WireText[]; c: Vec; upright: boolean }): WireText[] => {
+    if (!colourPart) return placed.texts;
+    const texts = [...placed.texts];
+    // Beside the same point as the number (slid by hand, both slide together): first after the number, as it read.
+    const colour = info.labelAt !== undefined ? colourAt(placed.c, placed.upright) : placeColour(placed.c, placed.upright);
+    texts.splice(Math.min(1, texts.length), 0, colour);
+    return texts;
+  };
+
+  if (info.labelAt !== undefined) {
+    // Slid by hand (E87): where it was put, on the left of a vertical leg, never the right (v0.8 E238); along it where
+    // it's set *Along*, or on *Auto* where the left has no room for it.
+    const { at, leg } = pointAlong(points, info.labelAt);
+    const a = points[leg]!;
+    const b = points[leg + 1] ?? a;
+    const upright = a[0] === b[0] && a[1] !== b[1];
+    const across = labelAround(at, upright, parts, upright && info.way === "along");
+    if (!upright || info.way || !room || allClear(across, room)) return withColour({ texts: across, c: at, upright });
+    const up = labelAround(at, true, parts, true);
+    return withColour({ texts: allClear(up, room) ? up : across, c: at, upright });
+  }
   const a = points[i]!;
   const b = points[i + 1]!;
   const len = legLen(a, b);
@@ -444,14 +516,16 @@ export function wireTexts(
     else if (railB && !railA) mid = len - 0.3 - need / 2;
   }
   const vertical = a[0] === b[0];
-  const first = labelAround(along(a, b, mid), vertical, parts, info.room);
-  // Upright (v0.8 E153), placed where it has room: beside a vertical run left of it, else right; on either, else moved
-  // along the wire, half a unit at a time either way from the middle of its longest run, then along its other runs,
-  // longest first, each kept on its run. Where all of it is clear comes first; else where its number is; nowhere
-  // clear, where it was (Check says so).
-  const room = info.room;
-  if (!room || allClear(first, room)) return first;
-  let numberOnly = numberClear(first, room) ? first : null;
+  // Set *Along* (v0.8 E238): up its upright run, as a size or cable reads; it stays so wherever it sits (CK-85 says so).
+  const way = info.way;
+  const firstC = along(a, b, mid);
+  const first = { texts: labelAround(firstC, vertical, parts, vertical && way === "along"), c: firstC, upright: vertical };
+  // Upright (v0.8 E153), placed where it has room: beside a vertical run on its left, never its right (v0.8 E238);
+  // moved along the wire, half a unit at a time either way from the middle of its longest run, then along its other
+  // runs, longest first, each kept on its run. Where all of it is clear comes first. On *Auto*, where the left has no
+  // room anywhere, it's written along its wire where that's clear (E238); then upright where its number is clear, then
+  // along where its number is; nowhere, where it was (Check says so). Set by hand, it keeps its way.
+  if (!room || allClear(first.texts, room)) return withColour(first);
   // On a horizontal run the label needs its length; on a vertical one each upright text needs only its own line, so it
   // fits wherever its texts' lines all lie beside the run.
   const fits = (p: Vec, q: Vec, m: number, texts: WireText[]) => {
@@ -459,47 +533,43 @@ export function wireTexts(
     if (p[1] === q[1]) return m - need / 2 >= 0 && m + need / 2 <= l;
     const [y0, y1] = [Math.min(p[1], q[1]), Math.max(p[1], q[1])];
     return texts.every((t) => {
-      const b = wireTextBox(t);
-      return b.y >= y0 - 0.01 && b.y + b.h <= y1 + 0.01;
+      const bx = wireTextBox(t);
+      return bx.y >= y0 - 0.01 && bx.y + bx.h <= y1 + 0.01;
     });
   };
-  const runs = points
-    .slice(1)
-    .map((q, k) => k)
-    .filter((k) => legLen(points[k]!, points[k + 1]!) > 0)
-    .sort((x, y) => (x === i ? -1 : y === i ? 1 : legLen(points[y]!, points[y + 1]!) - legLen(points[x]!, points[x + 1]!)));
-  for (const k of runs) {
-    const p = points[k]!;
-    const q = points[k + 1]!;
-    const l = legLen(p, q);
-    const m0 = k === i ? mid : l / 2;
-    for (let n = 0; n * 0.5 < l; n++)
-      for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
-        if (m < 0 || m > l) continue;
-        const moved = labelAround(along(p, q, m), p[0] === q[0], parts, room);
-        if (!fits(p, q, m, moved)) continue;
-        if (allClear(moved, room)) return moved;
-        if (!numberOnly && numberClear(moved, room)) numberOnly = moved;
-      }
+  type Placed = { texts: WireText[]; c: Vec; upright: boolean };
+  /** Search every run for a place: upright beside it (or along it, `up`), all clear; else the first with its number clear. */
+  const search = (up: boolean): { clear: Placed | null; number: Placed | null } => {
+    let number: Placed | null = null;
+    for (const k of runs) {
+      const p = points[k]!;
+      const q = points[k + 1]!;
+      const upright = p[0] === q[0];
+      if (up && !upright) continue;
+      const l = legLen(p, q);
+      const m0 = k === i ? mid : l / 2;
+      for (let n = 0; n * 0.5 < l; n++)
+        for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
+          if (m < 0 || m > l) continue;
+          if (up && (m - need / 2 < 0 || m + need / 2 > l)) continue;
+          const c = along(p, q, m);
+          const texts = labelAround(c, upright, parts, up && upright);
+          if (!up && !fits(p, q, m, texts)) continue;
+          if (allClear(texts, room)) return { clear: { texts, c, upright }, number };
+          if (!number && numberClear(texts, room)) number = { texts, c, upright };
+        }
+    }
+    return { clear: null, number };
+  };
+  if (way === "along") {
+    const s = search(true);
+    return withColour(s.clear ?? s.number ?? first);
   }
-  // No room for it upright left or right anywhere on the wire: written along it (v0.8 E220), as before E153, where it's
-  // clear; else upright where its number is clear; else along it where its number is; else where it was (Check says so).
-  let alongNumber: WireText[] | null = null;
-  for (const k of runs) {
-    const p = points[k]!;
-    const q = points[k + 1]!;
-    if (p[0] !== q[0]) continue;
-    const l = legLen(p, q);
-    const m0 = k === i ? mid : l / 2;
-    for (let n = 0; n * 0.5 < l; n++)
-      for (const m of n ? [m0 + n * 0.5, m0 - n * 0.5] : [m0]) {
-        if (m - need / 2 < 0 || m + need / 2 > l) continue;
-        const up = labelAround(along(p, q, m), true, parts, room, true);
-        if (allClear(up, room)) return up;
-        if (!alongNumber && numberClear(up, room)) alongNumber = up;
-      }
-  }
-  return numberOnly ?? alongNumber ?? first;
+  const beside = search(false);
+  if (beside.clear) return withColour(beside.clear);
+  if (way === "across") return withColour(beside.number ?? first);
+  const up = search(true);
+  return withColour(up.clear ?? beside.number ?? up.number ?? first);
 }
 
 /** A label's pieces, in order: number, colour, size, cable. */
@@ -646,7 +716,7 @@ export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: W
  * The label's pieces in reading order, centred on a point of the wire: left to right, or bottom up. `up`: on a vertical
  * leg, every piece read up the wire, left of it, as before E153 (v0.8 E220's third place).
  */
-function labelAround(c: Vec, vertical: boolean, parts: Part[], room?: Room, up = false): WireText[] {
+function labelAround(c: Vec, vertical: boolean, parts: Part[], up = false): WireText[] {
   const need = labelLength(parts);
   let d = -need / 2;
   return parts.map((p) => {
@@ -655,16 +725,11 @@ function labelAround(c: Vec, vertical: boolean, parts: Part[], room?: Room, up =
     d += w + TEXT_GAP;
     const size = p.size;
     if (!vertical) return { text: p.text, at: [c[0] + along, c[1] - OFF_WIRE] as Vec, vertical: false, anchor: "middle" as const, role: p.role, size };
-    // A size or a cable, which can run long, still reads up the wire, left of it: only the number and its colour are
-    // ruled upright (v0.8 E153).
+    // A size or a cable, which can run long, still reads up the wire, left of it: only the number is ruled upright
+    // (v0.8 E153). Written along the wire, it reads up it (v0.8 E238).
     if (up || p.role === "size" || p.role === "cable") return { text: p.text, at: [c[0] - OFF_WIRE, c[1] - along] as Vec, vertical: true, anchor: "middle" as const, role: p.role, size };
-    // Beside a vertical leg (v0.8 E153): upright, each keeping its own place along the wire (the colour where it sat,
-    // apart from the number), centred on it; left of the leg, else right where the left has no room.
-    const y = c[1] - along + (WIRE_TEXT[size] * CAP_HEIGHT) / 2;
-    const left: WireText = { text: p.text, at: [c[0] - BESIDE, y], vertical: false, anchor: "end", role: p.role, size };
-    if (!room || room(wireTextBox(left))) return left;
-    const right: WireText = { ...left, at: [c[0] + BESIDE, y], anchor: "start" };
-    return room(wireTextBox(right)) ? right : left;
+    // Beside a vertical leg (v0.8 E153): upright, on its left, never its right (v0.8 E238), centred where it's put.
+    return { text: p.text, at: [c[0] - BESIDE, c[1] - along + (WIRE_TEXT[size] * CAP_HEIGHT) / 2], vertical: false, anchor: "end", role: p.role, size };
   });
 }
 

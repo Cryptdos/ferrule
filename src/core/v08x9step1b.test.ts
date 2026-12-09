@@ -6,16 +6,16 @@ import { sheetWireTexts } from "./wireroom";
 import { routeOf, wireTextBox, wireTexts } from "./wires";
 import { textWidth } from "./textwidth";
 
-describe("E220: wire number sizes", () => {
-  test("a sheet-column number is 2.0 mm; tags, terminal numbers and rail names stay 2.3 mm; nothing under 1.8", () => {
-    expect(TEXT_MM.wire).toBe(2.0);
+describe("E220, E271: wire number sizes", () => {
+  test("a sheet-column number is 2.3 mm again (v0.8 E271), as tags, terminal numbers and rail names are; nothing under 1.8", () => {
+    expect(TEXT_MM.wire).toBe(2.3);
     expect(TEXT_MM.tag).toBe(2.3);
     expect(MIN_TEXT_MM).toBe(1.8);
   });
-  test("at 2.0 mm every four-character number fits between poles 3 units apart with 0.7 mm or more clear", () => {
+  test("at 2.3 mm a four-character number still fits between poles 3 units apart; five don't (v0.8 E271)", () => {
     const w = textWidth("9-99", TEXT_MM.wire / UNIT_MM) * UNIT_MM;
-    expect(w).toBeLessThan(4.0);
-    expect(3 * UNIT_MM - 0.45 * UNIT_MM - w).toBeGreaterThan(0.7);
+    expect(3 * UNIT_MM - 0.45 * UNIT_MM - 0.08 * UNIT_MM - w).toBeGreaterThan(0);
+    expect(3 * UNIT_MM - 0.45 * UNIT_MM - textWidth("99-99", TEXT_MM.wire / UNIT_MM) * UNIT_MM).toBeLessThan(0);
   });
   test("a sheet-column number is drawn at the wire size, a supply's at the tag size", () => {
     const pts: [number, number][] = [[10, 10], [30, 10]];
@@ -36,10 +36,10 @@ describe("E220: KS-01 sheet 10, a motor's numbers past sheet 9 in columns past 9
     }
     expect(parts.wideMotor).toBeDefined();
   });
-  test("V's has no room either side and is written along its wire; U's and W's sit upright outside", () => {
-    expect(num(wires.wideV!.id).vertical).toBe(true);
+  test("U's sits upright on its left; V's and W's have no room on their left and are written along (v0.8 E238)", () => {
     expect(num(wires.wideU!.id).vertical).toBe(false);
-    expect(num(wires.wideW!.id).vertical).toBe(false);
+    expect(num(wires.wideV!.id).vertical).toBe(true);
+    expect(num(wires.wideW!.id).vertical).toBe(true);
   });
   test("none touches another wire", () => {
     const legs = [wires.wideU!, wires.wideV!, wires.wideW!].map((w) => routeOf(page, w));

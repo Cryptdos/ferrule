@@ -497,7 +497,11 @@ describe("step 6: movable labels (T14, T7, T13)", () => {
     // Number and colour go together.
     const both = wireTexts(pts, { number: "3-12", colour: "Bn", labelAt: 0.75 });
     expect(both.map((x) => x.role)).toEqual(["number", "colour"]);
-    expect(both.every((x) => !x.vertical && x.at[1] === 9.65)).toBe(true);
+    // On a level run the number over the wire, the colour under it, beside the same point (v0.8 E272).
+    expect(both.every((x) => !x.vertical)).toBe(true);
+    expect(both[0]!.at[1]).toBe(9.65);
+    expect(both[1]!.at[1]).toBeGreaterThan(10);
+    expect(both[1]!.at[0]).toBeCloseTo(both[0]!.at[0]);
     const { project: p } = fresh();
     const pg = p.pages[1]!;
     const seg = pg.segments[0]!;

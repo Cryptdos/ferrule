@@ -69,7 +69,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1279,11 +1279,57 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     ].join("\n"),
   });
   Object.assign(ga, { detA, detB, detC, detD, detE, frameA, frameB, frameC, frameD });
+
+  // ---------------------------------------------------------------- 16. Wire text
+  // E238, E272 (v0.8.x10): a wire's number on its wire's left or along it, never its right; its colour across on the
+  // other side. Three poles 3 units apart through two three-pole breakers, so the wires out of the lower one share their
+  // column with the upper ones' and take a letter: six characters, beside a neighbour 3 units off.
+  const wtext = sheet("Wire text");
+  setBoundary(p, page.id, BOUNDARY);
+  const wt24 = rail(V24!.id, 4, 10, 100);
+  const wt0 = rail(V0!.id, 4, 56, 100);
+  // Two three-pole breakers, one over the other, their poles 3 units apart.
+  const brkUp = add("isolator", 40, 18, { label: "UPPER", params: { function: "breaker", poles: 3 } });
+  const brkDown = add("isolator", 40, 30, { label: "LOWER", params: { function: "breaker", poles: 3 } });
+  const poles = [0, 1, 2].map((k) => {
+    const x = 40 + 3 * k;
+    const term = add("terminal", x, BOUNDARY);
+    w([wt24, String(x)], [brkUp, String(2 * k + 1)]);
+    const mid = w([brkUp, String(2 * k + 2)], [brkDown, String(2 * k + 1)]);
+    const out = w([brkDown, String(2 * k + 2)], [term, "1"]);
+    return { mid, out };
+  });
+  poles.forEach((q, i) => Object.assign(wires, { [`pole${i + 1}Mid`]: q.mid, [`pole${i + 1}Out`]: q.out }));
+  // A short wire between a contact and a terminal: its number on its left, its colour on its right (E272).
+  const shortCoil = add("coil", 80, 40, { label: "SHORT" });
+  w([wt24, "80"], [shortCoil, "A1"]);
+  w([shortCoil, "A2"], [wt0, "80"]);
+  const shortContact = add("contact", 66, 54);
+  linkContact(p, shortContact.id, shortCoil.id);
+  w([wt24, "66"], [shortContact, "13"]);
+  const shortTerm = add("terminal", 66, BOUNDARY);
+  wires.shortToTerminal = w([shortContact, "14"], [shortTerm, "1"]);
+  parts.shortContact = shortContact;
+  note(96, 20, [
+    "Three poles 3 units apart, through two breakers:",
+    "the wires out of the lower one take a letter,",
+    "six characters. No number is right of its wire:",
+    "on its left where there's room, else along it (E238).",
+    "Each wire's colour reads across on the other side",
+    "of its wire from the number: right of an upright",
+    "wire, under a level one (E272). The short wire from",
+    "SHORT's contact to its terminal: both on it.",
+    "A wire's Number set Across or Along stays so,",
+    "and Check says if it then sits on something.",
+  ]);
+  routePage(avoid, wtext);
+  renumber(p);
+  refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext },
     ga,
     parts,
     wires,

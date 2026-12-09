@@ -295,19 +295,21 @@ describe("wire text placement", () => {
     const t = wireTexts(down, { number: "17-38", colour: "Bu" });
     expect(t.map((x) => [x.role, x.text])).toEqual([["number", "17-38"], ["colour", "Bu"]]);
     const [num, colour] = t as [any, any];
-    // Upright beside a vertical leg (v0.8 E153), each in its own place along it: the number below the colour, both
-    // just left of the wire, ending against it, the pair centred on it.
-    expect(t.every((x) => !x.vertical && x.anchor === "end")).toBe(true);
-    expect(num.at[1]).toBeGreaterThan(colour.at[1]);
-    expect(new Set(t.map((x) => x.at[0]))).toEqual(new Set([9.55]));
-    expect(Math.abs((num.at[1] + colour.at[1]) / 2 - 25)).toBeLessThan(1.5);
+    // Upright beside a vertical leg (v0.8 E153): the number on its left, ending against it (v0.8 E238); the colour
+    // across on its right, level with it (v0.8 E272), both centred on the wire's middle.
+    expect(t.every((x) => !x.vertical)).toBe(true);
+    expect([num.anchor, colour.anchor]).toEqual(["end", "start"]);
+    expect(num.at[0]).toBe(9.55);
+    expect(colour.at[0]).toBe(10.45);
+    expect(Math.abs(num.at[1] - wireTextBox(num).h / 2 - 25)).toBeLessThan(0.01);
     // Drawn the other way, the same label in the same place.
     const up = wireTexts([[10, 40], [10, 10]], { number: "17-38", colour: "Bu" });
     expect(up).toEqual(t);
-    // Left to right on a horizontal run, above it, either way it was drawn.
+    // On a horizontal run, the number over it and the colour under it, beside the same point, either way it was drawn.
     const across = wireTexts([[40, 10], [10, 10]], { number: "17-38", colour: "Bu" });
-    expect(across[0]!.at[0]).toBeLessThan(across[1]!.at[0]);
-    expect(across.every((x) => x.at[1] === 9.65)).toBe(true);
+    expect(across[0]!.at[0]).toBeCloseTo(across[1]!.at[0]);
+    expect(across[0]!.at[1]).toBe(9.65);
+    expect(across[1]!.at[1]).toBeGreaterThan(10);
     // One or the other alone prints alone, its line centred mid-wire.
     const one = wireTexts(down, { number: "17-38" })[0]!;
     expect(one.at[1] - wireTextBox(one).h / 2).toBeCloseTo(25);

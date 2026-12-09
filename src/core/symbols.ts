@@ -1957,14 +1957,23 @@ const SYMBOLS: SymbolDef[] = [
       if (words) {
         const role: TextRole = oneLine ? "label" : "note";
         const cap = DETAIL * CAP_HEIGHT;
-        if (rot === 0 || rot === 180) {
-          // Beside the arrowhead, its foot level with the tip of a downward end, its head with an upward one's.
-          const y = rot === 0 ? h : -h + cap;
-          texts.push({ ...placed([w + 0.5, y], words, DETAIL, "start", role), block: true });
-        } else {
-          // Pointing right: on past its tip; pointing left: before it. Centred on the wire's line.
-          texts.push({ ...placed([rot === 270 ? h + 0.5 : -h - 0.5, cap / 2], words, DETAIL, rot === 270 ? "start" : "end", role), block: true });
-        }
+        // Its *Label width* (v0.8 E235): the line wraps to it as any part's label does, a line under another.
+        const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
+        const lines = width && textWidth(words, DETAIL) > width ? wrapText(words, DETAIL, width) : [words];
+        const lh = DETAIL * 1.25;
+        const n = lines.length;
+        lines.forEach((line, i) => {
+          if (rot === 0 || rot === 180) {
+            // Beside the arrowhead, its foot level with the tip of a downward end (wrapped lines above it), its head
+            // with an upward one's (wrapped lines under it).
+            const y = rot === 0 ? h - (n - 1 - i) * lh : -h + cap + i * lh;
+            texts.push({ ...placed([w + 0.5, y], line, DETAIL, "start", role), block: true });
+          } else {
+            // Pointing right: on past its tip; pointing left: before it. Centred on the wire's line.
+            const y = cap / 2 + (i - (n - 1) / 2) * lh;
+            texts.push({ ...placed([rot === 270 ? h + 0.5 : -h - 0.5, y], line, DETAIL, rot === 270 ? "start" : "end", role), block: true });
+          }
+        });
       }
       // Its wire's label, number then colour, when the wire is too short to carry it (§6, 3). Above a
       // horizontal end, reading left to right; alongside a vertical one, against its left side reading

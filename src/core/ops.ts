@@ -667,11 +667,14 @@ export function setWireKind(
   project: Project,
   pageId: string,
   ids: string[],
-  opts: { field?: boolean | null; showNumber?: boolean | null; showColour?: boolean | null },
+  opts: { field?: boolean | null; showNumber?: boolean | null; showColour?: boolean | null; numberWay?: "across" | "along" | null },
 ): void {
   const page = getPage(project, pageId);
   for (const id of ids) {
     const seg = getSegment(page, id);
+    // How its number reads beside an upright run (v0.8 E238): *Auto* is unset.
+    if (opts.numberWay === null) delete seg.numberWay;
+    else if (opts.numberWay !== undefined) seg.numberWay = opts.numberWay;
     if (opts.field === null) delete seg.field;
     else if (opts.field !== undefined) seg.field = opts.field;
     if (opts.showNumber === null) delete seg.showNumber;
