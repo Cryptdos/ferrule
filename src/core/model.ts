@@ -56,8 +56,10 @@ export const FORMAT = "ferrule";
  * 46: v0.8.x8 step 6b (E143), a rail's Draws as (drawsAs): Rail or Feed.
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
+ * 52: v0.8.x10 step 2a (E238), a wire's Number (numberWay).
+ * 53: v0.8.x10 step 3 (E247), *Generic* read from the device: a plant's generic tick gone.
  */
-export const FORMAT_VERSION = 52;
+export const FORMAT_VERSION = 53;
 
 export type ParamValue = string | number | boolean;
 
@@ -417,11 +419,6 @@ export interface PlantItem {
   powerPoints?: string[];
   /** *Hide terminal numbers* (v0.7 E4): a terminal with an id shows its id alone. One with none still shows its number. */
   hideNumbers?: boolean;
-  /**
-   * *Generic* (v0.8 E139): a placeholder, not a particular product yet; its view says *Generic* where its device's
-   * maker and model would go. Ticked on a new plant.
-   */
-  generic?: boolean;
   /** The real device it is, from the project's device table (v0.5 A70): a module's model, a drive, a sensor. Picked in Design's Devices view. */
   device?: string;
   /** A small picture inside its view's box (v0.4.x M1): what kind of device it is. *Other* draws `markText` instead (v0.5 A66). */

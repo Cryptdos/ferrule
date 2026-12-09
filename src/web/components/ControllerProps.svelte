@@ -142,8 +142,7 @@
     </span>
   </label>
   <div class="field"><span>Device</span><span>{device ? device.name : "None yet"} <button class="link" onclick={() => editor.showDevice(`plant:${module.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if device && editor.project.devices?.some((d) => d.id === device.id)} <button class="link" onclick={() => editor.goToDevice(device.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</span></div>
-  <!-- Its maker and model at the end of its views' title, or *Generic* (v0.8 E139), as plant's. -->
-  <label class="tick" title="A placeholder, not a particular product yet: its views say Generic where its maker and model would go"><input type="checkbox" checked={module.generic === true} onchange={(e) => { const on = e.currentTarget.checked; editor.apply((p) => updatePlant(p, module.id, { generic: on })); }} /> Generic</label>
+  <!-- Its maker and model at the end of its views' title, or *Generic* with no device or one with neither (v0.8 E247), as plant's. -->
   {#if sharedPins(module).length > 1}
     <label class="tick" title="Its commons (C, RET, 0 V) are joined inside the module, as its datasheet has it: one return carries them all, in Simulate and the wiring check, and its view shows the link">
       <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside

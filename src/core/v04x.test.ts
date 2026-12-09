@@ -92,7 +92,8 @@ describe("step 1: small fixes", () => {
   test("T16: a module view's title gives its number on the rail", () => {
     const { project: p, modules } = fresh();
     const v = viewsOf(p, modules.do.id)[0]!;
-    expect(moduleTitle(p, v.el)).toMatch(/^A\S+ · Module 6 · DO-8 · .* · Generic$/);
+    // Its device's maker and model at the end (v0.8 E247): the fixture's device is made by *Generic*.
+    expect(moduleTitle(p, v.el)).toMatch(/^A\S+ · Module 6 · DO-8 · .* · Generic DO-8X$/);
   });
 
   test("T19: a file says which Ferrule saved it; a newer one names that version", () => {

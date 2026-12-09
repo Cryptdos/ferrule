@@ -633,8 +633,8 @@
       </div>
       {#if !item?.module}
         <!-- The tag, description and information under the box wrap to this, as a coil's label does: wider than the box where there's room. -->
-        <label title="The width its tag, description and information wrap to. 0: the box's width and a little more">
-          Text width (units, 0: as the box)
+        <label title={textDown(one) ? "How far its description and information run down before wrapping into another column beside it. 0: one line each" : "The width its tag, description and information wrap to. 0: the box's width and a little more"}>
+          {textDown(one) ? "Text width (units down, 0: one line each)" : "Text width (units, 0: as the box)"}
           <input
             type="number"
             min="0"
@@ -1120,6 +1120,9 @@
           <input type="checkbox" checked={sel.every((e) => !!e.flip)} onchange={(e) => { const ids = sel.map((x) => x.id); const on = e.currentTarget.checked; editor.apply((p) => setFlip(p, editor.pageId, ids, on)); }} /> Flip
         </label>
       {/if}
+    </div>
+    <!-- Delete on a row of its own, as on every part (v0.8 E248): not beside a plant view's *Text*. -->
+    <div class="buttons">
       <button
         class="danger"
         onclick={() => {

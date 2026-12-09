@@ -563,13 +563,13 @@ export function moduleTitle(project: Project, el: Element): string {
 const deviceOf = (project: Project, item: PlantItem) => (item.device ? project.devices?.find((d) => d.id === item.device) : undefined);
 
 /**
- * A plant's or module's maker and model, from its device (v0.5 A38): "Maker A UIO-16X"; *Generic* where it's ticked
- * (v0.8 E139), and nothing where it isn't and has no device.
+ * A plant's or module's maker and model, from its device (v0.5 A38): "Maker A UIO-16X". *Generic* where it has no
+ * device, or its device has no maker and no model (v0.8 E247, in place of E139's tick): it's the device's to say.
  */
 export function makerModel(project: Project, item: PlantItem): string {
-  if (item.generic) return "Generic";
   const d = deviceOf(project, item);
-  return d ? [d.maker, d.part].filter(Boolean).join(" ") : "";
+  const said = d ? [d.maker, d.part].filter(Boolean).join(" ") : "";
+  return said || "Generic";
 }
 
 /** Controllers with their modules, in the order they're listed. */

@@ -4117,6 +4117,18 @@ export function viewLayout(el: Element) {
   const whole = Math.ceil(R - L - 1e-9);
   L -= (whole - (R - L)) / 2;
   R = L + whole;
+  // With its own side on the left or right, the view's origin is that edge: the edge on a whole unit, so the
+  // terminals along its top and bottom are on the grid a part's are, and a wire straight down to a feed is straight
+  // (v0.8 E250).
+  // So too a view whose own side has no terminals of its own left on it (all moved to other sides): its origin is its
+  // left edge.
+  const ownEmpty = (view === "top" || view === "bottom") && !sideRuns(view).length;
+  if (view === "left" || view === "right" || ownEmpty) {
+    const edge = view === "right" ? R : L;
+    const off = edge - Math.floor(edge);
+    L -= off;
+    R -= off;
+  }
 
   // --- Down: the top band (a module's name band), the inner height (the left and right), the bottom band.
   const bandW = R - L - 1.2 - (headText ? textWidth(headText, TAG) + 1.5 : 0);
@@ -4126,8 +4138,9 @@ export function viewLayout(el: Element) {
   const dB = depth("bottom");
   const lr = sideRuns("left").length || sideRuns("right").length;
   const innerH = (lr ? Math.max(lengthDown("left"), lengthDown("right"), 4) : 0) + heading + Math.max(0, Math.ceil(blockH * 2) / 2 - dB);
-  const H = dT + innerH + dB;
+  let H = dT + innerH + dB;
   // Left and right runs, centred down the height left between the top and bottom bands (E7), on the grid.
+  let deeper = 0;
   for (const s of ["left", "right"] as const) {
     const rs = sideRuns(s);
     if (!rs.length) continue;
@@ -4141,7 +4154,17 @@ export function viewLayout(el: Element) {
       r.at = r.terms.map((_, j) => y0 + j * P);
       cursor += e + 1.5;
     }
+    // The lowest terminal keeps the gap to the bottom that the first keeps to the top (v0.8 E245): rounded onto the
+    // grid it could sit on the bottom edge; the box is made deeper instead.
+    const firstY = rs[0]!.at[0]!;
+    const lastY = rs[rs.length - 1]!.at.at(-1)!;
+    const gap = firstY - B / 2 - from;
+    deeper = Math.max(deeper, lastY + B / 2 + gap - (H - dB));
   }
+  if (deeper > 1e-9) H += Math.ceil(deeper * 2) / 2;
+  // With its own side on the bottom, the view's origin is that edge: a whole number of units down, so the terminals
+  // down its left and right are on the grid (v0.8 E250).
+  if (view === "bottom" && lr) H = Math.ceil(H - 1e-9);
 
   // --- The origin: the view's own side's edge, at its first terminal (else where that edge starts).
   const own = sideRuns(view);
@@ -4476,8 +4499,11 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
     if (textDown(el, lay)) {
       // *Down* (v0.8 E144): each line up the page, side by side below the box, its end against it, so small plant sits
       // side by side at terminal spacing. Its tag, description and information unwrapped.
+      // Its *Text width* (v0.8 E248): how far a line runs down before it wraps into another column beside it.
+      const runDown = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
       const down: TextSeg[] = [{ text: "{tag}", size: TAG, role: "tag" }];
-      for (const l of [str(el, "pdesc", ""), t?.maker ?? "", ...str(el, "pinfo", "").split("\n")].filter(Boolean)) down.push({ text: l, size: DETAIL, role: "note" });
+      for (const l of [str(el, "pdesc", ""), t?.maker ?? "", ...str(el, "pinfo", "").split("\n")].filter(Boolean))
+        for (const w of runDown ? wrapText(l, DETAIL, runDown) : [l]) down.push({ text: w, size: DETAIL, role: "note" });
       if (el.label) down.push({ text: "{label}", size: TAG, role: "label" });
       const gap = (q: TextSeg) => q.size * 1.35;
       const total = down.reduce((a, q) => a + gap(q), 0) - gap(down[down.length - 1]!) ;
