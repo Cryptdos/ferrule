@@ -937,6 +937,23 @@
               ? " (printed once per sheet, on its longest run)"
               : ""}
       </label>
+      <!-- How its number and colour read beside an upright run (v0.8 E238, E239): one setting for both. -->
+      <label>
+        Number
+        <select
+          value={seg.numberWay ?? "auto"}
+          title="Beside an upright run: Auto is on its left where there's room, else along the wire; Across and Along stay as set. The colour always reads across, on the right"
+          onchange={(e) => {
+            const v = e.currentTarget.value;
+            const id = seg.id;
+            editor.apply((p) => setWireKind(p, editor.pageId, [id], { numberWay: v === "auto" ? null : (v as "across" | "along") }));
+          }}
+        >
+          <option value="auto">Auto</option>
+          <option value="across">Across</option>
+          <option value="along">Along</option>
+        </select>
+      </label>
       {#if seg.colour && (!isField || seg.colourSet)}
         <!-- A field wire prints a colour set by hand (v0.8 E90), as a panel wire prints its own. -->
         {@const usualColour = colourByDefault(page, seg)}
@@ -954,8 +971,9 @@
         </label>
       {/if}
       <p class="hint">
-        Number and colour print as one label, number first, above the wire (left of it on a vertical run). The colour is this
-        leg's, between its two ends; the number is the whole wire's. Conductor joins {cond.terminals.length} terminals.
+        The number prints on one side of the wire and the colour on the other: over and under a level run; left and right of an
+        upright one, the number along the wire where its left has no room. The colour is this leg's, between its two ends; the
+        number is the whole wire's. Conductor joins {cond.terminals.length} terminals.
       </p>
     {/if}
     <div class="row">Route: {seg.route === "manual" ? "adjusted by hand" : "automatic"}</div>

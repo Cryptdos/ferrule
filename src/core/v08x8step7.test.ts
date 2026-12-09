@@ -28,17 +28,18 @@ describe("E153: 2.3 mm", () => {
 });
 
 describe("E153: a wire's number is upright", () => {
-  test("beside a vertical leg, left of it, ending against it; its colour upright in its own place above it", () => {
+  test("beside a vertical leg, left of it, ending against it; its colour across on the right, level with it (v0.8 E272)", () => {
     const [n, c] = wireTexts(down, { number: "17-38", colour: "Bu" });
-    expect([n!.vertical, n!.anchor, c!.vertical, c!.anchor]).toEqual([false, "end", false, "end"]);
+    expect([n!.vertical, n!.anchor, c!.vertical, c!.anchor]).toEqual([false, "end", false, "start"]);
     expect(n!.at[0]).toBeLessThan(10);
-    expect(c!.at[1]).toBeLessThan(n!.at[1] - wireTextBox(n!).h);
+    expect(c!.at[0]).toBeGreaterThan(10);
+    expect(wireTextBox(c!).y + wireTextBox(c!).h / 2).toBeCloseTo(wireTextBox(n!).y + wireTextBox(n!).h / 2, 1);
   });
-  test("where the left has no room, right of the leg", () => {
-    const room = blocked({ x: 5, y: 0, w: 4.9, h: 50 });
+  test("where the left has no room, along the leg, never right of it (v0.8 E238)", () => {
+    const room = blocked({ x: 5, y: 0, w: 3.6, h: 50 });
     const [n] = wireTexts(down, { number: "17-38", room });
-    expect(n!.anchor).toBe("start");
-    expect(n!.at[0]).toBeGreaterThan(10);
+    expect(n!.vertical).toBe(true);
+    expect(n!.at[0]).toBeLessThan(10);
   });
   test("where neither side has room, moved along the leg to where it has", () => {
     const mid = wireTexts(down, { number: "17-38" })[0]!;

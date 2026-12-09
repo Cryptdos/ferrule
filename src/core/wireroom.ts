@@ -24,8 +24,11 @@ export interface Hit {
 /** Do two boxes overlap, by more than a hair? */
 const over = (a: Rect, b: Rect, e = 0.08) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > e && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > e;
 
-/** How far a wire's text keeps clear of a vertical wire beside it, in units (v0.8 E220): about 0.4 mm. */
-const WIRE_CLEAR = 0.2;
+/**
+ * How far a wire's text keeps clear of a vertical wire beside it, in units: about 0.15 mm (v0.8 E271; 0.4 mm at E220's
+ * 2.0 mm), so a four-character number at 2.3 mm (4.5 mm) still reads across between poles 3 units apart.
+ */
+const WIRE_CLEAR = 0.08;
 
 /** A run of wire as a thin box. */
 const legBox = (a: Vec, b: Vec): Rect => ({ x: Math.min(a[0], b[0]) - 0.05, y: Math.min(a[1], b[1]) - 0.05, w: Math.abs(a[0] - b[0]) + 0.1, h: Math.abs(a[1] - b[1]) + 0.1 });
@@ -48,6 +51,16 @@ function obstacles(project: Project, page: Page, route?: (s: Segment) => Vec[]):
     } else {
       const b = g.body;
       out.push({ r: { x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h }, hit: { id: el.id, kind: "part" } });
+      // Its lines past its body too (v0.8.x10, with E238): a contact's leads, a switch's blade, so a wire's text isn't
+      // put across them.
+      for (const q of g.prims) {
+        if (q.t !== "line") continue;
+        for (let k = 1; k < q.pts.length; k++) {
+          const a0: Vec = [el.pos[0] + q.pts[k - 1]![0], el.pos[1] + q.pts[k - 1]![1]];
+          const a1: Vec = [el.pos[0] + q.pts[k]![0], el.pos[1] + q.pts[k]![1]];
+          out.push({ r: legBox(a0, a1), hit: { id: el.id, kind: "part" } });
+        }
+      }
     }
     for (const r of [labelBlockRect(el, g), ratingBlockRect(el, g)]) if (r) out.push({ r, hit: { id: el.id, kind: "part" } });
     // Every other text of it too: a module's channel names under its terminals, a contact table, a rail's name.
@@ -78,8 +91,8 @@ export function sheetWireTexts(project: Project, page: Page, route?: (s: Segment
 function sheetWireTextsOf(project: Project, page: Page, routeGiven: ((s: Segment) => Vec[]) | undefined, at: (s: Segment) => number | undefined): Map<string, WireText[]> {
   const route = routeGiven ?? ((s: Segment) => routeOf(page, s));
   const all = obstacles(project, page, routeGiven);
-  // Text keeps a little clear of a vertical wire beside it (v0.8 E220): poles 3 units apart take four characters at
-  // 2.0 mm with room between, and a fifth is written along its wire rather than touching the next.
+  // Text keeps a little clear of a vertical wire beside it (v0.8 E220, E271): poles 3 units apart take four characters
+  // at 2.3 mm with room between, and a fifth is written along its wire rather than touching the next.
   const near = all.map((o) => (o.hit.kind === "wire" && o.r.h > o.r.w ? { ...o, r: { ...o.r, x: o.r.x - WIRE_CLEAR, w: o.r.w + 2 * WIRE_CLEAR } } : o));
   const placed: { r: Rect; seg: string }[] = [];
   const labels = legLabels(project, page, routeGiven);
@@ -91,8 +104,10 @@ function sheetWireTextsOf(project: Project, page: Page, routeGiven: ((s: Segment
     const label = labels.get(seg.id) ?? {};
     const a = at(seg);
     if (a === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
-    const room: Room = (r) => !near.some((o) => o.hit.id !== seg.id && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
-    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), room });
+    // Its own wire's other runs are in the way too (v0.8.x10, with E238): the text is never put across a run of its own
+    // wire. The run it's beside never meets it: it sits clear of that run by more than the run's box.
+    const room: Room = (r) => !near.some((o) => (o.hit.id !== seg.id || o.hit.kind === "wire") && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
+    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), ...(seg.numberWay ? { way: seg.numberWay } : {}), room });
     for (const t of texts) placed.push({ r: wireTextBox(t), seg: seg.id });
     out.set(seg.id, texts);
   }

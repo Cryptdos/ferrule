@@ -99,7 +99,7 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 |---|---|---|---|
 | 0 | The list, this plan, `CLAUDE.md` | no | nothing |
 | 1 | E234 | no | nothing: the pixel-diff proves it |
-| 2 | (a) E238, E239, E235; (b) E261 | yes (a) | every number that was right of its wire; colours on short wires; a link end's wrapped label; every incomer's wires |
+| 2 | (a) E238, E272, E271, E235 (E239, E269 withdrawn); (b) E261, E268, E270, E273 | yes (a) | every upright number and every colour (E272), numbers at 2.3 mm; a link end's wrapped label; every incomer's wires; colours where a wire's feed has the same; numbers on wires into terminals of the same number |
 | 3 | E245, E248, E250, E247 | yes (E247) | plant views with side terminals; names written down with a width set; feeds under terminals; every plant view's maker line |
 | 4 | E244, E255, E259 | no | nothing (Simulate isn't printed) |
 | 5 | (a) E251, E252, E253, E257, E243; (b) E254 | yes (b) | rails of another width; legends part on a plate; every earth bar, and the backplates they're on |
@@ -165,3 +165,18 @@ One step, one PR, but where a step lists parts (a, b, c): each part is a PR. The
 ## 7. What follows
 
 The user's QA of this build, from scratch: their own testing first, the short list for what's new. What it finds is E268 on. Round two starts only on the user's word, with a plan of its own. Still to rule: `next-session.md` in the folder.
+
+### The list after the kickoff (9 Dec 2026, 22:18)
+
+- **E268 to E273 were added for this build** while step 2 was being built, with E239 and E269 withdrawn in favour of E272. Brought in with step 2a's PR. **Step 2a** builds E238, E272, E271 and E235; **step 2b** builds E261 with E268, E270 and E273, which are about what prints and what Check says. No PR is added to §3's table. E239 was half built as drafted (the colour stacked over the number) and E272 replaced it before the PR: nothing of E239 is kept.
+
+### Step 2a (PR 340): E238, E272, E271, E235
+
+- **E238.** Beside an upright run a number goes on the left where it has room anywhere along the wire (as E153 searched, the right side taken out), else **along the wire where that's clear**, then upright where its number is clear, then along where its number is, then the middle (CK-85). Along comes before *number clear* because E238 says the left first, then along. *Across* searches only upright on the left, *Along* only along. A wire's *Number* is kept on its leg as `numberWay` (unset is *Auto*); the format moves to 52.
+- **E272.** The colour is placed after the number, beside the same point: right of an upright run at the number's distance from the wire, under a level run at the number's distance over it. Its own search is along the wire's runs on its own side, longest first; nowhere clear, it stays and CK-85 says so. A size or a cable stays with the number (E272 says nothing of them).
+- **E271.** One size, 2.3 mm. *My call:* E220's 0.4 mm clearance from a neighbouring upright wire is now 0.15 mm (`WIRE_CLEAR` 0.08 units), so a four-character number (4.5 mm) still reads across between poles 3 units apart, as the entry expects. Five characters (5.7 mm) go along.
+- **Found and changed with it (my call):** with the right side gone, two numbers on CP-02 sheet 8 went to the left and across a run of their own wire and a contact's lead. **A wire's text now keeps off its own wire's other runs, and off a part's lines outside its body** (a contact's leads), in the room test only; CK-85's own test is unchanged. *For you:* say if you'd rather the room test stayed as it was.
+- **What CK-85 says now.** On CP-02: 12-29's number and colour no longer sit on anything. 2-61's and 2-66's colours do: they're on the right of a wire 1 unit from another, all along it, and a colour never crosses to its number's side. 8-46A's and 11-38's numbers do too: no room on their wires' left or along them. On KS-01: two colour codes, on sheets 1 and 3. **The 1-52 meander under FAULT on KS-01 sheet 1** fits nowhere on its left; it sits across FAULT's label. *For you:* judge it on the print; *Across* or *Along* on that wire, or sliding it, settles it there.
+- **KS-01 gains sheet 16, *Wire text*,** after the GA sheets so nothing before it moves: two three-pole breakers on 24V, one over the other, poles 3 units apart (`16-21A`, six characters), and SHORT's contact on a short wire to a boundary terminal. Fuses were tried first, but three fuses 3 units apart print their tags on top of each other.
+- **E235.** A link end's one line wraps at its *Label width*: a downward end's last line stays level with the tip and the lines above it; an upward end's first line level with its tip and the rest under it; a sideways end's lines centred on the wire.
+- **Prints:** 81 sheets moved: every upright number, every colour, sizes, and KS-01's new sheet. KS-01 looked through; CP-02 sheets 2, 8 and 11 checked.

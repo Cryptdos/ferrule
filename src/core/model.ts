@@ -57,7 +57,7 @@ export const FORMAT = "ferrule";
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
  *     layout (GaItem kind "earthbar", with thick, points, hole and device).
  */
-export const FORMAT_VERSION = 51;
+export const FORMAT_VERSION = 52;
 
 export type ParamValue = string | number | boolean;
 
@@ -158,6 +158,11 @@ export interface Segment {
   showColour?: boolean;
   /** Where its label (number, then colour) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
   labelAt?: number;
+  /**
+   * How its number reads beside an upright run (v0.8 E238): *Across*, upright on its left, or *Along*, up the wire.
+   * Unset: *Auto*, on its left where it has room, else along. Its colour goes with it (E239).
+   */
+  numberWay?: "across" | "along";
 }
 
 export interface Conductor {
