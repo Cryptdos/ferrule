@@ -2841,7 +2841,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 6: 6-34 out of INHIBIT, and the link end on sheet 5 reading the same.
 
-- [ ] **E222. The Devices window tiles.** *Tweak. `DevicesWindow.svelte`, `Tiles.svelte`, `Modal.svelte`, E114, E125. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E222. The Devices window tiles.** *Built: PR 337.* *Tweak. `DevicesWindow.svelte`, `Tiles.svelte`, `Modal.svelte`, E114, E125. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wanted.** *Your ruling:* the Devices window has changed a lot; it's no longer a pop-up but a full-blown window, and it should be tileable, as that fits its use.
 
