@@ -46,6 +46,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **Found testing build 0.8.71, 5 Dec 2026, for the sixth fix build:** E116 (a three-wire power input crossed out for want of a neutral), E117 (a lamp lit through LT left out of the loads), E118 (one figure on a load that's on or off; *no draw set*; why a figure is `-- A`), E119 (a contactor pushed in at its poles), E120 (a plant's Power and Controls each say where the other is, with a *Go to*: left out of E112), E121 (a break drawn as one zigzag on a straight edge), E122 (current round a load across two lines), E123 (a supply's voltage picked from a list; 230 V to neutral, not 231), E124 (Check on a three-phase load's lines), E125 (the Devices table: columns by kind, rows inset), E126 (a KS-01 case: a 24 V actuator) and E127 (a simplified view of a schematic sheet, on screen and in print; out of `..\v0.9.0 Notes\ideas.md`). They go out as one fix build, by the plan `design-v0.8.x6.md`. **Already there, so not an entry:** a transformer wired across two lines of a 400 V supply with a 230 V primary is flagged by Check today (*takes 230 V AC; it's fed from Three phase, 400 V AC*), and passes with a 400 V one. A three-phase transformer isn't a part, and isn't asked for.
 - **Found testing build 0.8.81, 5 Dec 2026, for the seventh fix build:** E128 (*Streamlined view*: a plant's and module's terminals and *LT* kept, marked by the serial's place, not *Status*), E129 (only coils and their contacts keep tags in it), E130 (no number on a drop onto a rail in it), E131 (print in colour or black and white), E132 (a rail prints its colour), E133 (*Colour check* draws a rail in its colour, not black edged in it), E134 (*Go to device* in Properties), E135 (a transformer's rating from its device), E136 (a coil a 2:1 box with its tag inside), E137 (a break the drafting break line, Power's left and Controls' right), E138 (a changeover's pivot circle). Ruled as raised, with questions answered the same afternoon.
 - **Raised and ruled talking through 0.8.118, 8 Dec 2026, for the ninth fix build:** E206 (Ctrl fine control, Alt the alternative, Shift the bigger step), E207 (a hint box read from one table of keys; rewords R21), E208 (a rail and its earth bar centred as a pair), E209 (a toast when something moves by itself), E210 (a toast with a button stays until the next edit), E211 (a toast for what Check found new), E212 (Check: new at the top, then grouped by kind), E213 (following a link end is slow), E214 (a backup fed from another backup comes on), E215 (a group's line is flat), E216 (type a distance to place an item; in place of snapping to the sheet's margins). E206 and E207 go together. **Out of QA on 0.8.118 the same evening, for the same build:** E217 (a rail's code slides freely, Ctrl snaps; with E206), E218 (a lamp's colour code in one place), E219 (a fused or switched terminal starts a new wire number; plain terminals transparent), E220 (wire numbers at 2.0 mm, along the wire where there's no room), E221 (a volt-free loop numbered from its switch), E222 (the Devices window tiles), E223 (door switches and buttons work Simulate), E224 (a door lamp's code centred, hidden while lit), E225 (guides, drags and outlines through a detail), E226 (a legend on a label plate has no box), E227 (a detail at 1:1.5), E228 (Simulate's glow, edges and dead rails), E229 (an earth bar's length from its points), E230 (the earth points needed are said), E231 (door devices drawn bolder: option A of its mock-up), E232 (a supply's conductor marking its wires with its name, by a tick, its number then hidden), E233 (a feed's name and bracket on the side away from its wire; feeds in a column grouped too). **The ninth fix build is E206 to E233, in one build** (your word, 8 Dec 2026), by the plan `design-v0.8.x9.md`. Kept as built, ruled the same day: *SPARE* rows on a coil's table, lamp tags, and wire numbers into terminals. Built on your word, by a plan of their own. Still to rule: `next-session.md` in the folder. A written guide outside the app and a walk-through example wait until Ferrule is feature complete (ruled 8 Dec 2026).
+- **Found testing build 0.8.141, 9 Dec 2026, for a tenth fix build:** E234 (an edit holds a full sheet up for half a second: **built first**), E235 (*Label width* on a link end), E236 (the hint box: mouse actions, *Shift or Ctrl+click*, *R* only where a part turns), E237 (Ctrl+click on a picked part dropped it as a drag began), E238 (a wire's number on its left or along its wire, never switching sides), E239 (a wire's colour under its number where there's no room over it), E240 (Check's toast goes by itself), E241 (only a new error toasts), E242 (a new finding listed once), E243 (a legend loses its box only wholly on a plate), E244 (Simulate: a rail with nothing wired to it stays dead), E245 (a plant view's side terminals at its bottom edge), E246 (*Edit in Devices* opens the window alone), E247 (*Generic* read from the device, the tick gone; turns E139's tick round), E248 (a plant view's *Text width* written down, and *Delete*), E249 (a plant's *Information* not printed: withdrawn), E250 (a feed's wire point on the terminals' grid), E251 (a DIN rail is 35 mm), E252 (rails and trunking drawn under devices), E253 (moving a rail moves what's on it), E254 (an earth bar is its hole size and count, the rest worked out; turns E229's pitch round), E255 (a door selector turns to its position in Simulate; turns E223's call round), E256 (batteries in series: withdrawn), E257 (distances kept on a device picked through a detail), E258 (the hint box doesn't go dark), E259 (Simulate's *This sheet* on a door sheet), E260 (one palette for the interface; dark a theme of its own; Solarized Light and Dark), E261 (a wire straight from an incoming supply is a field core, no choice), E262 (*To draw* a window from Draft and Design; Draft's *Plant* window goes), E263 (Design's views drawn as tabs), E264 (a lamp's device can set its colour), E265 (Design's *Equipment*: plant and parts in one view, in place of the Plant and Devices views), E266 (the Devices window as a list and a page, devices made, copied and deleted in it), E267 (a plant device has terminals; giving it to a plant brings them). Ruled the same evening: toasts as a card over the hint box (E240); only errors toast (E241); *new* is since Check was last open (E242); a wire's number never on the right, with *Auto*, *Across*, *Along* to set (E238); a rule for earth bars fitted to the M10 table and scaled (E254); E249 withdrawn. **The tenth fix build is E234 to E267, in one build,** by the plan `design-v0.8.x10.md` (kickoff `kickoff-v0.8.x10.md`), E234 first; a continuity check of all of them went into the entries the same evening (E246 done by E265 and E266; calls added to E242, E254, E265 and E267). QA of it starts from scratch, with a short list. Still to rule: `next-session.md`.
 - **Round two, 8 entries:** E2, E4, E12, E18, E19, E20, E21, E23. (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -2977,6 +2978,242 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Every feed with a wire that doesn't leave downwards moves.
 
   **To look at once built.** KS-01 sheet 11: the pair as now (wires down); a pair with wires up, the bracket and names below; a pair one above the other with wires to the right, the bracket down their left.
+
+- [ ] **E234. An edit holds the sheet up for half a second and more on a full sheet.** *Fix. `tags.ts` (`elementTexts`, a link end's label), `wires.ts` (`wireLabelOf`, `legLabels`, `earthConductors`), `wireroom.ts`, `editor.svelte.ts` (`apply`, `saveNow`, `runCheck`), E84, E213, E220. Raised 9 Dec 2026, on build 0.8.141; measured here the same day. **A breaking bug: built first.***
+
+  **What was found.** *Your words:* latency between actions; changing a label width from 0 to 1 is sluggish, and it looks like a save after everything.
+
+  **What it is.** Not the save: that waits 0.6 s after the last edit and costs a few milliseconds. Measured in a browser on CP-02 sheet 12, one lamp nudged one unit: **the sheet stops for 0.5 to 0.7 s an edit,** then twice more for about 0.08 s each.
+
+  - **About 0.48 s is the sheet's text being worked out again.** Every link end asks for its wire's label, and each ask works out every label on the sheet and every earth wire in the project afresh (`wireLabelOf` calls `legLabels`; three passes a redraw: the canvas, the sheet, and E153's room test). It grows with the link ends on a sheet times the wires on it.
+  - **About 0.2 s is three copies of the whole project an edit:** one for undo, one for the save, one for Check.
+  - **Hovering costs nothing that shows:** sixty moves of the pointer gave one pause of 0.09 s. The hint box stays on hover.
+
+  **What's wanted.**
+
+  - **A sheet's labels are worked out once a redraw,** kept beside E84's index while it's in force, as E213 did for parts. Tried here (`e234-trial.patch` in the folder, 16 lines): the text goes from 0.48 s to 0.17 s and the pause from 0.5–0.7 s to 0.26–0.42 s.
+  - **One copy an edit, not three.** The project is replaced whole by every edit already, so it needn't be held as a deep reactive copy: held plain, the save and Check take it as it is. *For whoever builds it:* `togglePin` and `markSeen` change it in place and would need to replace it.
+  - **A number box scrolled or stepped stays one undo step** (as now) and each step lands within a frame or two on CP-02.
+  - **A test times it:** CP-02 sheet 12, one nudge, under a figure set once the fix is in.
+
+  **To look at once built.** CP-02 sheets 12 and 16: nudge a part with the arrows held down; scroll a label's width. No wait.
+
+- [ ] **E235. *Label width* does nothing on a link end.** *Fix. `Props.svelte`, `symbols.ts` (`labelWidth`). Raised 9 Dec 2026, on build 0.8.141.*
+
+  - A link end's label wraps at its *Label width* as every other part's does, or the box isn't shown for it. *My call: it wraps.*
+
+- [ ] **E236. The hint box: mouse actions, the right key named, and *R* only where a part turns.** *Fix. `keys.ts` (E207's table), `Canvas.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - **What the mouse does is a row too:** double-click a link end or a contact to follow it to its partner or coil, a row of a coil's table to go to its contact, a plant view's break words to follow them, and any other double-click Ferrule reads. They're in the one table, so the specification's mouse table is written from it.
+  - **Holding Ctrl lit *Shift+click*.** The row reads **Shift or Ctrl+click**, since both do it (R41, which already says so: no rule changes).
+  - ***R* turn was offered while placing a contact,** which doesn't turn. The row shows only for a part that turns.
+
+- [ ] **E237. Ctrl+click on a picked part dropped it as the drag began.** *Fix. `Canvas.svelte` (the press on a part). Raised 9 Dec 2026, on build 0.8.141.*
+
+  - *Your words:* pick two, Ctrl+click a third to add it, then drag one of them: it's taken out of the selection.
+  - **A picked part is taken out on release, and only if it wasn't dragged.** One not yet picked is added on the press, as now. The same for Shift, and on a layout.
+
+- [ ] **E238. A wire's number keeps to one side, or runs along its wire.** *Tweak. `wireroom.ts`, `wires.ts` (`wireTexts`, `labelAround`), E153, E220. Raised and ruled 9 Dec 2026, on build 0.8.141; pictures 6 and 7 of that day's QA.*
+
+  - *Your ruling:* numbers go to one side of a wire or along it, never switching from one side to the other; it's inconsistent and confusing.
+  - **Beside an upright wire the text is on its left; where it won't fit there, along the wire.** Never on the right (confirmed 9 Dec 2026: the right makes it inconsistent and hard to read).
+  - **A wire's *Number* can be set: *Auto*, *Across* or *Along*** (ruled 9 Dec 2026), in its Properties, so a run of wires reads one way, into a motor say. *Auto* is the rule above. Set by hand, it stays as set even where it then sits on something; Check says so (CK-85). The names, and one setting for the wire's number and colour together, confirmed 9 Dec 2026.
+  - **Found with it:** `99-99A` on three poles 3 units apart sat left on its neighbour's number, and moved a little, right on the next wire. It never went along its wire. With this it does.
+  - Text slid by hand stays where it's put.
+
+- [ ] **E239. A wire's colour goes under its number where there's no room over it.** *Tweak. `wires.ts` (`wireTexts`). Raised 9 Dec 2026, on build 0.8.141; picture 1.*
+
+  - *What was found:* on a short wire the colour left the number, went up beside the contact, and met the next wire's.
+  - **Beside an upright wire the colour is over the number; no room there, under it; then moved along as now.** The two stay together wherever they can.
+  - **The colour reads across wherever the number does,** and along the wire only when the number does (confirmed 9 Dec 2026).
+
+- [ ] **E240. Check's toast goes by itself.** *Tweak. `editor.svelte.ts` (`flash`, `gotFindings`), E210, E211. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - *What was found:* the toast for a new warning stayed until the warning no longer applied.
+  - **Check's toast goes after its time, as a plain toast does,** *Show* on it or not; the Check button's count still says it. *Close up* and the others with a button stay to the next edit (E210).
+  - **How a toast looks: a card at the bottom right, over the hint box** (ruled 9 Dec 2026, option B of the canvas *Ferrule mock-ups: Design views and toasts*; your words: it's what you commonly see, it shows it's on a timer, and it's big enough to read without taking the screen over). A heading by its tone (*New error*; a plain message has none), the message, the sheet where it has one, *Show* or its button, a ✕, and a thin bar running its time down (none on a toast that stays to the next edit, E210). Every toast is drawn so, in its tone's colour (R36). The hint box keeps its place under it.
+
+- [ ] **E241. Unfinished work isn't toasted.** *Tweak. `editor.svelte.ts` (`gotFindings`), E211, R39. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E211 round for warnings.*
+
+  - *Your words:* "terminal LT not connected" and "contact K? isn't driven by a coil" toast while drafting; nothing's wrong yet.
+  - **Only a new error toasts** (your ruling: the toast was more disruptive than expected, so it's kept for what's very important). A new warning moves the Check button's count and sits under *New* in Check, and nothing pops up.
+
+- [ ] **E242. A new finding is listed once.** *Tweak. `ChecksDialog.svelte`, E212. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your ruling:* under *New* and again in its own group is confusing.
+  - **A finding under *New* isn't repeated in its group.** Its group's count still counts it. After the next edit it's in its group.
+  - ***New* is since you last looked** (ruled 9 Dec 2026, in place of *since your last edit*): opening Check is the acknowledgement. Everything found since Check was last open is under *New*; close it and open it again and they're in their groups. Kept while the project is open, not in the file. The toast (E241) is still by the edit.
+  - **A finding leaves *New* only when the Check window closes** (ruled 9 Dec 2026). Left open, docked or in a tile, *New* gathers everything found since it was opened.
+  - Two lists compared; nothing is timed.
+
+- [ ] **E243. A legend loses its box only where a label plate covers the whole device and legend.** *Tweak. `ga.ts` (`plateUnder`), E192, E226. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your ruling:* today the box goes when the device's middle is on a plate. If the plate doesn't cover it all, the legend isn't printed on that plate and needs its own.
+  - **On a plate means wholly on it:** the device's outline and its legend's, both inside the plate. One test still, for a selector's words too.
+
+- [ ] **E244. Simulate: a rail with nothing wired to it stays dead.** *Fix. `Canvas.svelte` (a rail's glow), `sim.ts`. Raised 9 Dec 2026, on build 0.8.141; pictures 4 and 5. Checked here on CP-02.*
+
+  - *What was found:* FCCT and PCCT are live on sheet 2 and dead on sheet 3.
+  - **Why:** a rail is lit from the wires on it. CP-02's sheet 3 has FCCT and PCCT rails with no wire on them, so nothing lights them.
+  - **A rail is lit by its line:** live on any sheet, every rail and feed of that line is live.
+
+- [ ] **E245. A plant view's side terminals touch its bottom edge.** *Fix. `symbols.ts` (the plant view's box). Raised 9 Dec 2026, on build 0.8.141; picture 8.*
+
+  - The lowest terminal on a left or right side keeps the gap to the bottom edge that the top row keeps to the top.
+
+- [ ] **E246. *Edit in Devices* opens the window alone.** *Done by E265 and E266 (Design's Devices view goes, so there's only the window to open); ticked with them.* *Fix. `editor.svelte.ts` (`goToDevice`), R6. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - It opened the Devices window and moved Design to its Devices view as well. It opens the window, and Design stays where it is.
+  - ~~**The Devices view stays.**~~ Turned round the same evening: its job moves to Equipment's Parts list (E265), and the window is the one place a device is edited (E266).
+
+- [ ] **E247. *Generic* is read from the device; the tick goes.** *Tweak. `DesignProps.svelte`, `symbols.ts`, `model.ts` (`generic`), E139, R6. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E139's tick round.*
+
+  - *Your ruling:* maker and model are the device's, so a plant with none set is generic by itself; it's set on the device, not the plant.
+  - **A plant view prints *Generic* where its plant has no device, or its device has no maker and no model.** Otherwise the maker and model. Nothing to tick; `generic` leaves the file and the format moves on.
+
+- [ ] **E248. A plant view's Properties: *Text width* with the name written down, and *Delete*.** *Fix. `Props.svelte`, `symbols.ts` (E144's *Down*). Raised 9 Dec 2026, on build 0.8.141.*
+
+  - ***Text width* does nothing with *Text* set to *Down*.** It sets how far the text runs down before it wraps to a second column, or the box is greyed. *My call: it wraps.*
+  - **The *Delete* button beside *Text* is out of line:** on a row of its own, as on other parts.
+
+- ~~**E249. A plant's *Information* isn't printed under its box.**~~ *Withdrawn 9 Dec 2026: it prints. The text typed hadn't been taken that once; the box takes it as you click out of it. Nothing to build unless it comes back.*
+
+- [ ] **E250. A feed under a plant's terminals leaves a jog in its wire.** *Fix. `symbols.ts` (a feed's wire point, E143, E233). Raised 9 Dec 2026, on build 0.8.141; picture 9.*
+
+  - A feed's wire point sits on the grid a terminal's does, so a wire from a terminal straight down to a feed is straight. For a pair, both.
+
+- [ ] **E251. A DIN rail is 35 mm.** *Tweak. `GaProps.svelte`, `ga.ts`. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your ruling:* basically all DIN rail is 35 mm. Its width is 35 and isn't typed or dragged; only its length.
+
+- [ ] **E252. Rails and trunking are drawn under devices.** *Fix. `GaLayer.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - A rail added after its devices drew over them. A layout draws in a set order whatever was added first: plates, then trunking, rails and earth bars, then devices and strips, then label plates' words, dimensions and outlines.
+
+- [ ] **E253. Moving a DIN rail moves what's on it.** *Missing. `ops.ts` (`moveGaItems`), `ga.ts` (`railFill`). Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Confirmed 9 Dec 2026:* reposition a rail and all its kit comes with it.
+  - Devices and strips on a rail go with it when it's dragged, nudged or placed by a typed distance (E216). On a rail means what the rail's fill already reads as on it.
+  - Alt and a drag moves the rail alone (R41: Alt, the alternative; confirmed 9 Dec 2026, to change through the key table if Alt gives trouble in testing).
+
+- [ ] **E254. An earth bar is its hole size and its count; the rest is worked out.** *Tweak. `ga.ts` (`earthBarSize`), `model.ts` (`EARTH_BAR`), `GaProps.svelte`, `schedules.ts`, E149, E229, E208, E230. Raised and ruled 9 Dec 2026, on build 0.8.141; from the M10 kit table and the M6 threaded bar sheet you gave. Turns E229's three-times-the-thread round.*
+
+  - *Your ruling:* choose the hole size and the count of holes, and Ferrule generates the rest. Four sizes, M5, M6, M8, M10. Nothing is resized by hand.
+  - **Picked: the thread and the ways.** No length, width or thickness box, and no handle to drag.
+
+    | | M5 | M6 | M8 | M10 |
+    |---|---|---|---|---|
+    | Pitch, mm: 3 × thread + 7 | 22 | 25 | 31 | 37 |
+    | Width, mm: 3 × thread, up to the next 5 | 15 | 20 | 25 | 30 |
+
+  - **Length = (ways + 2) × pitch, up to the next 10 mm:** a pitch for each hole and one at each end, which takes the fixing slot. A bar is cut to length; no stock lengths.
+
+    | Ways | M5 | M6 | M8 | M10 |
+    |---|---|---|---|---|
+    | 4 | 140 | 150 | 190 | 230 |
+    | 6 | 180 | 200 | 250 | 300 |
+    | 10 | 270 | 300 | 380 | 450 |
+    | 16 | 400 | 450 | 560 | 670 |
+    | 20 | 490 | 550 | 690 | 820 |
+    | 30 | 710 | 800 | 1000 | 1190 |
+
+  - **Where the figures come from.** M6 at 25 mm centres and 15 or 20 mm wide is the threaded bar sheet (2.5 to 3.3 times the hole, as you read it; 20 taken). M10 at 37 mm reproduces the kit table's lengths where it steps (checked by a script), and that table's 100 mm width is over its supports, not the bar. M5 and M8 lie on the same line between them.
+  - **Holes are drawn** at the pitch, centred along the bar, with a slot at each end.
+  - **The bill of materials line** says the thread, the ways and the length × width. Thickness isn't asked for or shown.
+  - CK-84's count (E230) reads the ways as now. E208's pair is centred with the bar's new width.
+  - *My calls:* ways are any whole number from 2 to 40; the default bar is M5, 10 ways.
+
+  **To look at once built.** KS-01's and DB-01's backplates: each bar at its worked-out size, no boxes for size in its Properties, and the bill of materials line.
+
+- [ ] **E255. A selector on the door turns to its position in Simulate.** *Tweak. `GaLayer.svelte`, E223, E192. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E223's call round.*
+
+  - A hand-off-auto or any selector on the door points at the position it's stepped to, by E192's directions. In Simulate only; on the drawing it points as now.
+
+- ~~**E256. Batteries in series aren't read as one source.**~~ *Withdrawn 9 Dec 2026: it's drawn today by setting the batteries up to suit, one a power output and the other a* Through *point that passes it on (your case, pictured that day). Nothing to build.*
+
+- [ ] **E257. A device picked through a detail loses its distances after the click.** *Fix. `Canvas.svelte`, `GaLayer.svelte`, E225, E216. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - A lamp or other device picked through a frame keeps its distances shown while it's picked, as on its own sheet.
+
+
+- [ ] **E258. The hint box doesn't go dark.** *Done by E260, which removes the list it was missing from; ticked with it.* *Fix. `style.css` (the dark interface's list), `Canvas.svelte` (`.hints`), E207. Raised 9 Dec 2026, on build 0.8.141.*
+
+  - The dark interface turns a list of named panels over, and the hint box isn't on it. It joins the list.
+
+- [ ] **E259. Simulate's *This sheet* lists what a door sheet works.** *Missing. `SimPanel.svelte` (*This sheet*), `Canvas.svelte` (`doorInputs`), E223, E96. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your words:* the door's buttons and switches work, but *This sheet* is what shows at a glance what can be operated, and on a door sheet it's empty.
+  - **On a layout sheet, *This sheet* lists the parts its door devices work,** and those shown through a detail on it: the same rows as on their schematic sheet, lamps included, so the door reads as a panel of its own.
+
+- [ ] **E260. The interface's colours come from one palette; dark is a theme of its own; Solarized Light and Dark with it.** *Tweak. `style.css` (the dark interface's filter), `settings.svelte.ts`, every component's styles (about 790 colours written in place, 184 different, in 68 files), `SettingsDialog.svelte`. Raised and ruled 9 Dec 2026, on build 0.8.141; pictures of the Devices window and a toast in dark, that day. Takes in E258.*
+
+  **What's wanted.** *Your words:* dark is the one you work in, and it isn't great: fringing, and colours that want tweaking. A palette makes it manageable going forward, keeps the interface usable and updatable whatever the theme, and stops misses like the hint box.
+
+  **What it is today.** Dark isn't a set of colours. It's the light interface turned over by a filter, panel by panel from a list in `style.css`, with pictures turned back. A panel not on the list stays light (E258), and nothing can be tuned for dark alone.
+
+  - **One palette file:** about twenty named colours (the desk, a panel, a raised panel, lines, text, quiet text, the accent, picked, a button, a field, error, warning, good, and their text). Each theme is one set of values for those names.
+  - **Every interface colour reads a name.** A test fails where a component's style writes a colour in place, as one fails where a modifier key is read outside the key table.
+  - **The filter goes,** and the list of panels with it. Dark is its own set, tuned by hand: no fringing, amber and red chosen to read on dark, a warning toast that isn't a mustard slab.
+  - **Four themes in Settings:** Light, Dark, Solarized Light, Solarized Dark, in place of the dark tick. The two Solarized sets take the published Solarized colours.
+  - **The sheet is not themed:** paper (as chosen in Settings) and black ink, Colour check's colours and Simulate's are the drawing's, as now (design-v0.2 §10). Print and PDF are untouched.
+  - *For whoever builds it:* about 120 of the colours are in the sheet and layout drawing and stay. Selection, guides and handles drawn over the sheet read the palette's accent.
+
+  **To look at once built.** One sweep of screenshots, each theme: Draft with Properties and the Browser, Design's views, the Devices window, Check, Simulate's panel, Settings, a toast of each tone, the hint box.
+
+- [ ] **E261. A wire straight from an incoming supply is a field core, with no choice.** *Tweak. `wires.ts` (`isFieldWire`, `fieldEnd`), `conductors.ts`, `Props.svelte` (a wire's *Kind*), E46, E90, E169, E219. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your reasoning:* the cable from an incoming supply doesn't take the supply's number as a rail's wires do, and shouldn't: it goes into an isolator and comes out a switched potential (E219). It's the incoming cable, so it's field, and that shows good practice plainly: an incoming feed goes through an isolator first.
+  - **Today** it's a panel wire unless its supply is drawn below the boundary or its *Kind* is set to *Field core* by hand.
+  - **A wire with an end on an incoming supply is a field core.** Its *Kind* is greyed, saying why. As any field core: dashed, marked for the terminal it lands on, no colour unless set by hand (E90), no number printed unless *Show number* is ticked.
+  - The supply's number starts where a rail or block assigned to it does, as now. Nothing is checked or enforced about the isolator (R39).
+  - *For whoever builds it:* Check must gain no finding from it (a field core with no boundary terminal is expected here); E219 still reads a supply's side from the wiring; the wire list and markers treat it as any field core. Every example's incomer changes on its print; KS-01 gains a supply wired straight onto a rail, to see it reads sensibly.
+
+- [ ] **E262. *To draw* is a window, opened from Draft and Design; Draft's *Plant* window goes.** *Tweak. `ToDrawView.svelte`, `PlantDialog.svelte`, `EditorView.svelte`, `DesignView.svelte`, R6. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your words:* To draw is well laid out and simple, but while drafting all that's reachable is *Plant*, which isn't a good window. Draw everything from To draw.
+  - **One window, *To draw*,** a tiling window as Devices is (E222), on Draft's bar where *Plant* was and on Design's. It leaves Design's row of views.
+  - **It does all the Plant window did:** what's not drawn yet first, then what's drawn, each still placeable where it has another view to give (a plant's Power or Controls, a module's next run of channels, E112, E94).
+  - Opened from Design, picking a line goes to Draft on the sheet last open, as now (confirmed 9 Dec 2026).
+
+- [ ] **E263. Design's views are drawn as tabs.** *Tweak. `DesignView.svelte`, `style.css`. Raised and ruled 9 Dec 2026, on build 0.8.141. With E260's palette.*
+
+  - The row of views looks like the buttons beside it (*Check*, *Points schedule*). It's drawn as tabs, joined to the view under them; the buttons stay buttons. The workbench row (Design, Draft…) keeps its own look.
+
+- [ ] **E264. A lamp's device can set its colour.** *Missing. `devices.ts`, `DeviceProps.svelte`, `symbols.ts` (a lamp's colour), `ga.ts`, `Props.svelte`, E141, R11, R14. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+
+  - *Your ruling:* a lamp device has a field for its colour, which overrides the colour set in Draft: the real kit decides what a part is.
+  - **A lamp device has a *Colour*, empty to start.** Set, every lamp given that device is that colour, on the schematic, the door and in Simulate; the lamp's own *Colour* in Draft is greyed, saying it's its device's. Empty, the lamp's own stands as now.
+  - The lamp's own colour is kept under it, and is back if the device's is cleared or the device changed (confirmed 9 Dec 2026). R11 isn't turned: the device's colour is set by hand.
+  - **The principle, for parts from here on** (your words, 9 Dec 2026): the real part defines the part's configuration. With no device, a part falls back to what Draft sets, which is fine; with one, the device's data governs.
+
+- [ ] **E265. Design's *Equipment*: plant and parts managed in one view.** *Tweak. `DesignView.svelte`, `DesignTable.svelte`, `DevicesView.svelte`, `DesignProps.svelte`, `design.ts`, R6, R40. Raised and ruled 9 Dec 2026, on build 0.8.141. In place of Design's Plant and Devices views. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *Equipment: Plant* and *Equipment: Parts*.*
+
+  - *Your rulings:* layout B, three columns; the view manages plant by itself, add, rename, move and delete; *Equipment* names it, taking in plant and parts; devices are a layer under it, in their window (E266).
+  - **Design's views are *Equipment*, *Controller* and *Network*** (tabs, E263), with *To draw…* (E262) and *Devices…* as windows.
+  - **Three columns:** the list; the picked thing's page; Properties for what's picked (the plant, or one of its points).
+  - **The list has *Plant* and *Parts*.** Find, and filters: *No device*, *Not drawn* for plant; *No device*, *Not placed* for parts.
+  - **Plant:** grouped by system, a line each with its tag, description, points, whether it's drawn and has a device. ***New system* and *New plant*** on the list's heading, in those words (in place of *+ System*, *+ Plant*; *New point* likewise). A system's menu: Rename, Move up, Move down, New plant in it, Delete system. **Deleting a system puts its plant under *No system***, as now, without asking.
+  - **A plant's page:** its heading with Duplicate and Delete; its device on a line (E267); its terminals; its points.
+  - **Parts:** everything drawn that needs a device, grouped by kind as the Devices view does. A part's page says what its device says (takes, draw, poles, rating, size, colour). Ticked parts are set together. Parts are made and deleted in Draft only (confirmed 9 Dec 2026).
+  - **Everything the Plant table does today is still done:** a point's channel is allocated in its row of the plant's Points table (with *Suggest*), *By* and *this panel only* are kept, and the *Needs / Have / Spare* line stays at the foot. Several plant can be picked in the list (Shift or Ctrl and a click) for *Duplicate ×n…*, a move to a system or a delete. *From the continuity check: the mock-up doesn't show all of these; none is dropped.*
+  - The Table (v0.6 E34) and the points schedule are untouched. *For whoever builds it:* Import points, Duplicate ×n and Templates keep working on the list's picked plant.
+
+- [ ] **E266. The Devices window: a list and a page, and devices made, copied and deleted in it.** *Tweak. `DevicesWindow.svelte`, `DeviceProps.svelte`, E114, E160 to E164, E222, R12. Raised and ruled 9 Dec 2026, on build 0.8.141. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *The Devices window*.*
+
+  - *Your ruling:* devices in a window, so long as they can be fully managed from it; the table's figures (draw, output and the rest) stay on show.
+  - **The one place a device is edited,** opened by *Devices…* or *Go to device* from any workbench, tiling as now. Design's Devices view goes (E265).
+  - **Left, the list:** *Project* and *Library* as now; find, kind, sort (name, most used); filters *Not used*, *Something not set*; groups by kind, with *Collapse all*. Each line says what its row says today by its kind (takes, draw, poles, rating, gives) and how many use it.
+  - **Right, the picked device's page:** its fields as now; *New device*, *Duplicate*, *To library…*, *Delete*; and *Used by*, each a link to its part or plant. Delete is refused while it's used, naming them (confirmed 9 Dec 2026): its parts are given another device or none by hand, then it's deleted.
+  - Syncing with the library stays by hand, with its rundown (R12).
+
+- [ ] **E267. A plant device has terminals; giving it to a plant brings them.** *Missing. `devices.ts`, `DeviceProps.svelte`, `TerminalsDialog.svelte`, `design.ts`, `ops.ts`, v0.5 A66. Raised and ruled 9 Dec 2026, on build 0.8.141. The canvas's pairing window isn't built: there's no rundown. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *To draw, and giving a device*.*
+
+  - *The workflow, in your words:* the plant is made first, from the description of operations, before the kit is known. The device is set up once it is, from its datasheet, with its real terminals. It's then given to the plant, and the points are set up on the plant, for Simulate.
+  - **A device that suits plant has a Terminals table,** a row a terminal as a plant's Terminals window has (number, id, group, shown as), with *New terminal*. **Never one typed box of ids** (ruled again 9 Dec 2026).
+  - **Giving a plant a device overwrites its terminals with the device's, in order** (ruled 9 Dec 2026, in place of a pairing rundown, which was overkill): the plant's first terminal becomes the device's first, its second the second, and so on, each taking the device's id, group and *shown as*. More on the device: they're added. Fewer: the plant's last ones are removed. Nothing is paired, mapped or reordered, and nothing is asked.
+  - **Wires and points stay on by place:** a wire on the plant's second terminal is on the device's second. A terminal removed from the end loses its wire's end and its place in any point, as when a terminal is deleted from a plant today; Check says what's left loose or short (R10: nothing is filled in for it). A toast says what was done: *B9-12 has its device's 2 terminals; 1 removed*.
+  - **A device carries no points:** they're for Simulate and are the plant's. (A controller module's model does carry its points, v0.4.x; that's left as it is.)
+  - A plant's terminals can still be changed on the plant afterwards; its device line then says it differs, with a button, ***Take the device's***, that overwrites them again the same way (ruled 9 Dec 2026). **One way only:** a plant never puts its changes onto a device; a device is changed in the Devices window. Nothing syncs by itself (R12).
 
 ## Layout
 
