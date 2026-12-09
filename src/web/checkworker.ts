@@ -5,10 +5,11 @@
 import { checkProject } from "../core/checks";
 import type { Project } from "../core/model";
 
-self.onmessage = (e: MessageEvent<{ id: number; project: Project }>) => {
-  const { id, project } = e.data;
+self.onmessage = (e: MessageEvent<{ id: number; json: string }>) => {
+  const { id, json } = e.data;
   try {
-    postMessage({ id, findings: checkProject(project) });
+    // The project comes as its text (v0.8 E234): read here, off the drawing's thread.
+    postMessage({ id, findings: checkProject(JSON.parse(json) as Project) });
   } catch (err) {
     postMessage({ id, error: String(err) });
   }

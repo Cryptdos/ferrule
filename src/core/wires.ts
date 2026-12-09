@@ -3,6 +3,7 @@
  * polylines in grid units whose first and last points sit on terminals.
  * These helpers are pure so the UI, the router and tests share them.
  */
+import { projectMemo } from "./elementindex";
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Rect, type Vec } from "./geometry";
 import { EARTH_DIST, supplyMark, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
@@ -269,6 +270,9 @@ export function isOnEarth(el: Element | undefined): boolean {
 
 /** Earth conductors: those that reach an earth symbol, an earth terminal or an earth rail anywhere in the project (24, v0.8 E149). */
 export function earthConductors(project: Project): Set<string> {
+  return projectMemo(project, project, "earth", () => earthConductorsOf(project));
+}
+function earthConductorsOf(project: Project): Set<string> {
   const els = new Map<string, Element>();
   for (const pg of project.pages) for (const el of pg.elements) els.set(el.id, el);
   const out = new Set<string>();
@@ -565,7 +569,12 @@ export function showsNumberByDefault(project: Project, page: Page, segId: string
   return legsShowingNumber(project, bare, (s) => routeOf(page, s)).has(segId);
 }
 
-export function legLabels(project: Project, page: Page, route: (seg: Segment) => Vec[] = (s) => routeOf(page, s)): Map<string, WireLabel> {
+/** What each wire on a sheet prints, worked out once a redraw where the routes are the sheet's own (v0.8 E234). */
+export function legLabels(project: Project, page: Page, route?: (seg: Segment) => Vec[]): Map<string, WireLabel> {
+  if (route) return legLabelsOf(project, page, route);
+  return projectMemo(project, page, "legLabels", () => legLabelsOf(project, page, (s) => routeOf(page, s)));
+}
+function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[]): Map<string, WireLabel> {
   const earth = earthConductors(project);
   const numbered = numberedSegments(page, earth, route);
   const shows = legsShowingNumber(project, page, route);

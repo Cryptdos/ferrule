@@ -4,6 +4,7 @@
  * the core operations, records an undo step and schedules a save.
  */
 import type { Project } from "../core/model";
+import { settleProject } from "../core/elementindex";
 import { OpError } from "../core/ops";
 import { routePage } from "../core/routing";
 import { routesStale } from "../core/wires";
@@ -26,7 +27,31 @@ const SAVE_DELAY_MS = 600;
 const CHECK_DELAY_MS = 700;
 
 export class Editor {
-  project: Project = $state()!;
+  /**
+   * The open project (v0.8 E234): held plain and replaced whole by every change, never changed in place, so what's
+   * worked out from it (a sheet's labels, its earth wires) is kept for it, and it's written out once an edit.
+   */
+  #project: Project = $state.raw()!;
+  /** The project as written to its file: worked out once, for the undo list, the save and Check alike. */
+  #json: string | null = null;
+  get project(): Project {
+    return this.#project;
+  }
+  set project(p: Project) {
+    settleProject(p);
+    this.#json = null;
+    this.#project = p;
+  }
+  /** The project written out: once for each project held. */
+  projectJson(): string {
+    return (this.#json ??= JSON.stringify(this.#project));
+  }
+  /** Change the project by a copy with something changed, outside the undo list (a pin, a sheet seen). */
+  private replaceProject(change: (p: Project) => void): void {
+    const p: Project = JSON.parse(this.projectJson());
+    change(p);
+    this.project = p;
+  }
   /** The sheet being worked on: the active sheet tile's (design-v0.3 §7). */
   pageId: string = $state("");
   /** The main area's tiles. Not saved: a project opens with one sheet tile. */
@@ -176,17 +201,17 @@ export class Editor {
   filePath = $state("");
 
   constructor(project: Project, version = "") {
+    // Wires added outside the editor may not have routes yet: routed before it's held, as it's never changed after.
+    for (const page of project.pages) {
+      if (routesStale(page)) routePage(getAvoid(), page);
+    }
+    syncGaStrips(project);
+    syncDoorDevices(project);
     this.project = project;
     this.version = version;
     this.pageId = project.pages[0]?.id ?? "";
     this.tiles = sheetLeaf(this.pageId);
     this.activeTile = this.tiles.id;
-    // Wires added outside the editor may not have routes yet.
-    for (const page of this.project.pages) {
-      if (routesStale(page)) routePage(getAvoid(), page);
-    }
-    syncGaStrips(this.project);
-    syncDoorDevices(this.project);
     this.markSeen();
     this.runCheck();
   }
@@ -240,9 +265,8 @@ export class Editor {
   private checkId = 0;
   private checkBusy = false;
   runCheck(): void {
-    const project = $state.snapshot(this.project) as Project;
     if (typeof Worker === "undefined") {
-      this.gotFindings(checkProject(project));
+      this.gotFindings(checkProject(JSON.parse(this.projectJson())));
       return;
     }
     if (this.checkBusy && this.checker) {
@@ -255,11 +279,12 @@ export class Editor {
         if (e.data.id !== this.checkId) return;
         this.checkBusy = false;
         // A worker that fails gives way to running Check here, as before.
-        this.gotFindings(e.data.findings ?? checkProject($state.snapshot(this.project) as Project));
+        this.gotFindings(e.data.findings ?? checkProject(JSON.parse(this.projectJson())));
       };
     }
     this.checkBusy = true;
-    this.checker.postMessage({ id: ++this.checkId, project });
+    // Sent as its text, written once an edit (v0.8 E234): the worker reads it.
+    this.checker.postMessage({ id: ++this.checkId, json: this.projectJson() });
   }
 
   /**
@@ -270,13 +295,22 @@ export class Editor {
   togglePin(key: string): void {
     const now = this.project.simPins ?? [];
     const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
-    if (next.length) this.project.simPins = next;
-    else delete this.project.simPins;
+    this.replaceProject((p) => {
+      if (next.length) p.simPins = next;
+      else delete p.simPins;
+    });
     this.scheduleSave();
   }
 
   private markSeen(): void {
-    if (markGaSeen(this.page)) this.scheduleSave();
+    // Worked out on a copy: the project is replaced only where a strip was seen changed (v0.8 E234).
+    const was = this.page;
+    if (!was) return;
+    const page = JSON.parse(JSON.stringify(was));
+    if (markGaSeen(page)) {
+      this.project = { ...this.project, pages: this.project.pages.map((x) => (x === was ? page : x)) };
+      this.scheduleSave();
+    }
   }
 
   get page() {
@@ -324,7 +358,7 @@ export class Editor {
    * key in a row (a number box being scrolled) make one undo step together.
    */
   apply(fn: (p: Project) => void, opts: { merge?: string } = {}): boolean {
-    const before = JSON.stringify($state.snapshot(this.project));
+    const before = this.projectJson();
     // The operation runs on a plain copy, which then becomes the project. The
     // project held here is a reactive proxy, and an operation run on it can
     // go wrong where the same one on plain data doesn't: a list given a bare
@@ -383,7 +417,7 @@ export class Editor {
     this.lastMerge = null;
     const prev = this.undoStack.pop();
     if (!prev) return;
-    this.redoStack.push(JSON.stringify($state.snapshot(this.project)));
+    this.redoStack.push(this.projectJson());
     this.restore(prev);
     this.edited();
   }
@@ -391,17 +425,18 @@ export class Editor {
   redo(): void {
     const next = this.redoStack.pop();
     if (!next) return;
-    this.undoStack.push(JSON.stringify($state.snapshot(this.project)));
+    this.undoStack.push(this.projectJson());
     this.restore(next);
     this.edited();
   }
 
   private restore(json: string): void {
     // A pin isn't a step on the undo list (v0.8 E113): undo and redo keep the pins as they are.
-    const pins = $state.snapshot(this.project.simPins);
-    this.project = JSON.parse(json);
-    if (pins?.length) this.project.simPins = pins;
-    else delete this.project.simPins;
+    const pins = this.project.simPins;
+    const p: Project = JSON.parse(json);
+    if (pins?.length) p.simPins = [...pins];
+    else delete p.simPins;
+    this.project = p;
     if (!this.project.pages.some((p) => p.id === this.pageId)) this.pageId = this.project.pages[0]!.id;
     const ids = new Set([
       ...this.page.elements.map((e) => e.id),
@@ -615,9 +650,9 @@ export class Editor {
     this.saveTimer = null;
     if (this.saving) await this.saving;
     this.saveState = "saving";
-    const snapshot = $state.snapshot(this.project) as Project;
+    const project = this.project;
     this.saving = api
-      .save(snapshot, this.version)
+      .save(project, this.version, this.projectJson())
       .then((v) => {
         this.version = v;
         if (this.saveState === "saving") this.saveState = "saved";
@@ -671,6 +706,9 @@ export class Editor {
   async reloadFromServer(message: string): Promise<void> {
     try {
       const { project, version } = await api.load(this.project.id);
+      for (const page of project.pages) {
+        if (routesStale(page)) routePage(getAvoid(), page);
+      }
       this.project = project;
       this.version = version;
       this.scheduleCheck();
@@ -681,9 +719,6 @@ export class Editor {
       this.redoStack = [];
       this.syncHistoryFlags();
       this.saveState = "saved";
-      for (const page of this.project.pages) {
-        if (routesStale(page)) routePage(getAvoid(), page);
-      }
       this.flash(message);
     } catch (e) {
       this.flash(`Couldn't reload: ${(e as Error).message}`);

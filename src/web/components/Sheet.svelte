@@ -107,7 +107,13 @@
   // Every wire's text, upright and placed where it has room (v0.8 E153): clear of the wires, the parts and each other.
   // Parts found by an index while they're worked out (v0.8 E84, E213): each part's texts and contact table, and the
   // sheet's wire texts, look parts up by id (a wire's size and supply, a link's partner) and would search every sheet.
-  const wireTextMap = $derived(withElementIndex(project, () => sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt)));
+  // Kept from redraw to redraw while nothing is dragged (v0.8 E234): a drag's routes or a slid text work it out afresh.
+  const sliding = $derived(!!textAt && page.segments.some((s) => textAt(s) != null));
+  const wireTextMap = $derived(
+    withElementIndex(project, () =>
+      routes || sliding ? sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt) : sheetWireTexts(project, page),
+    ),
+  );
   const partTexts = $derived(
     withElementIndex(project, () => new Map(page.elements.map((el) => [el.id, { texts: elementTexts(el, project), rows: isMaster(el) ? contactTable(project, el) : undefined }]))),
   );

@@ -1,3 +1,4 @@
+import { projectMemo } from "./elementindex";
 /**
  * Room for a wire's text (v0.8 E153): what on a sheet its number and colour mustn't sit on, other wires and the
  * parts, so text beside a vertical leg is placed where it's clear: left of the leg, else right, else moved along it.
@@ -30,7 +31,8 @@ const WIRE_CLEAR = 0.2;
 const legBox = (a: Vec, b: Vec): Rect => ({ x: Math.min(a[0], b[0]) - 0.05, y: Math.min(a[1], b[1]) - 0.05, w: Math.abs(a[0] - b[0]) + 0.1, h: Math.abs(a[1] - b[1]) + 0.1 });
 
 /** The things on a sheet a wire's text mustn't sit on, each with what it is. */
-function obstacles(project: Project, page: Page, route: (s: Segment) => Vec[]): { r: Rect; hit: Hit }[] {
+function obstacles(project: Project, page: Page, route?: (s: Segment) => Vec[]): { r: Rect; hit: Hit }[] {
+  if (!route) return projectMemo(project, page, "obstacles", () => obstacles(project, page, (s) => routeOf(page, s)));
   const out: { r: Rect; hit: Hit }[] = [];
   for (const s of page.segments) {
     const pts = route(s);
@@ -68,18 +70,19 @@ function obstacles(project: Project, page: Page, route: (s: Segment) => Vec[]): 
  * in the sheet's order, each kept clear of the wires, the parts and the text already placed. None where a link end
  * carries it (A27). `at` says where a wire's text is slid to by hand, if it is (while it's dragged, too).
  */
-export function sheetWireTexts(
-  project: Project,
-  page: Page,
-  route: (s: Segment) => Vec[] = (s) => routeOf(page, s),
-  at: (s: Segment) => number | undefined = (s) => s.labelAt,
-): Map<string, WireText[]> {
-  const all = obstacles(project, page, route);
+export function sheetWireTexts(project: Project, page: Page, route?: (s: Segment) => Vec[], at?: (s: Segment) => number | undefined): Map<string, WireText[]> {
+  // Worked out once a redraw where the routes and the text are the sheet's own (v0.8 E234); a drag works it out afresh.
+  if (!route && !at) return projectMemo(project, page, "wireTexts", () => sheetWireTextsOf(project, page, undefined, (s) => s.labelAt));
+  return sheetWireTextsOf(project, page, route, at ?? ((s) => s.labelAt));
+}
+function sheetWireTextsOf(project: Project, page: Page, routeGiven: ((s: Segment) => Vec[]) | undefined, at: (s: Segment) => number | undefined): Map<string, WireText[]> {
+  const route = routeGiven ?? ((s: Segment) => routeOf(page, s));
+  const all = obstacles(project, page, routeGiven);
   // Text keeps a little clear of a vertical wire beside it (v0.8 E220): poles 3 units apart take four characters at
   // 2.0 mm with room between, and a fifth is written along its wire rather than touching the next.
   const near = all.map((o) => (o.hit.kind === "wire" && o.r.h > o.r.w ? { ...o, r: { ...o.r, x: o.r.x - WIRE_CLEAR, w: o.r.w + 2 * WIRE_CLEAR } } : o));
   const placed: { r: Rect; seg: string }[] = [];
-  const labels = legLabels(project, page, route);
+  const labels = legLabels(project, page, routeGiven);
   const onBar = (ref: [string, string]) => isBar(page.elements.find((e) => e.id === ref[0]));
   const out = new Map<string, WireText[]>();
   for (const seg of page.segments) {
@@ -101,9 +104,8 @@ export function sheetWireTexts(
  * each text with what it sits on.
  */
 export function wireTextHits(project: Project, page: Page): { seg: Segment; text: WireText; hits: Hit[] }[] {
-  const route = (s: Segment) => routeOf(page, s);
-  const all = obstacles(project, page, route);
-  const texts = sheetWireTexts(project, page, route);
+  const all = obstacles(project, page);
+  const texts = sheetWireTexts(project, page);
   const out: { seg: Segment; text: WireText; hits: Hit[] }[] = [];
   for (const seg of page.segments)
     for (const t of texts.get(seg.id) ?? []) {

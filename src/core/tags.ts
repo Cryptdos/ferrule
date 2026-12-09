@@ -1,3 +1,4 @@
+import { projectMemo } from "./elementindex";
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
 import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
@@ -56,6 +57,10 @@ export function partTag(el: Element, project: Project): string {
 
 /** Everything an element needs to draw its texts. */
 export function elementTexts(el: Element, project: Project): GeometryText {
+  // Once a redraw for each part of a settled project (v0.8 E234): the canvas, the sheet and the text room all ask.
+  return projectMemo(project, el, "texts", () => elementTextsOf(el, project));
+}
+function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
   const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
