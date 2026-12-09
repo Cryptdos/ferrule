@@ -2911,7 +2911,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 1 in Simulate: open SECONDARY and its rails go grey with their wires; the key against the sheet.
 
-- [ ] **E229. An earth bar's length comes from its points.** *Tweak. `ga.ts` (`earthBarSize`, `earthBarHoles`), `GaProps.svelte`, E149. Raised and ruled 8 Dec 2026, on build 0.8.118.*
+- [x] **E229. An earth bar's length comes from its points.** *Built: PR 336.* *Tweak. `ga.ts` (`earthBarSize`, `earthBarHoles`), `GaProps.svelte`, E149. Raised and ruled 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remarks:* earth bars need limits on their points from how many fit the bar; changing the width draws the fixings nearer the middle or further out, which changes how the points are drawn, overlapping or spaced. Length should be generated from the point count and point size. As built, any number of points is spread between the fixings whatever the length, and a fixing's inset is the bar's width.
 
@@ -2923,7 +2923,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 13: change a bar's points and watch its length; change its width and the holes stay put.
 
-- [ ] **E230. The earth points a job needs are said.** *Fix. `checks.ts` (`earthBarChecks`, CK-84), `GaProps.svelte`, E149. Raised 8 Dec 2026, on build 0.8.118.*
+- [x] **E230. The earth points a job needs are said.** *Built: PR 336.* *Fix. `checks.ts` (`earthBarChecks`, CK-84), `GaProps.svelte`, E149. Raised 8 Dec 2026, on build 0.8.118.*
 
   **What's wrong.** *Your remark:* I can't see how to tell the minimum earth points I need on the layout. Check counts them (CK-84) but speaks only when the bars are short, so with enough points, or before a bar is placed on a job with no backplate, the number is nowhere. Your ruling of 7 Dec was that Check gives a count of the earth holes needed.
 

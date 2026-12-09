@@ -131,6 +131,8 @@ describe("CP-02 fixture", () => {
       // (v0.8 E153, E220): Check says so. 8-39, 14-57A and 15-22 fit at 2.0 mm.
       "wire 12-29's number sits on a wire: slide it clear along its wire",
       "wire 12-29's colour code sits on a wire: slide it clear along its wire",
+      // The earth points the job needs, always said (v0.8 E230).
+      "5 earth connections on the drawing; the layout's bars have 20 points",
       "3 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
     ]);

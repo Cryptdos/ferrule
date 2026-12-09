@@ -271,21 +271,42 @@ export function earthBarSize(it: GaItem): { length: number; width: number; thick
   return { length: Math.max(it.w, it.h), width: Math.min(it.w, it.h), thick: it.thick ?? EARTH_BAR.thick, points: it.points ?? EARTH_BAR.points, hole: it.hole ?? EARTH_BAR.hole };
 }
 
+/** An earth bar's thread (v0.8 E149): M5 is 5 mm; 5 where its size doesn't say. */
+export function earthBarThread(hole: string): number {
+  const d = Number(/^M\s*(\d+(?:\.\d+)?)$/i.exec(hole.trim())?.[1] ?? 5);
+  return d > 0 ? d : 5;
+}
+/** An earth bar's pitch (v0.8 E229): three times its thread (M5: 15 mm, M6: 18, M8: 24), room for ring crimps side by side. */
+export const earthBarPitch = (hole: string) => 3 * earthBarThread(hole);
 /**
- * Where an earth bar's holes are (v0.8 E149), in mm from its top-left corner: a fixing at each end, in from it by its
- * width (no more than a sixth of its length), and its connection points along it at an even pitch between them, a
- * width clear of each fixing; one point sits in the middle. `d` is a point's hole, its thread's size (M5: 5 mm).
+ * An earth bar's length, from its points (v0.8 E229): a fixing one pitch in from each end, the first point one pitch on
+ * from it, so (points + 3) pitches: 14 points at M5 is 255 mm. Not typed.
+ */
+export const earthBarLength = (points: number, hole: string) => (points + 3) * earthBarPitch(hole);
+/**
+ * An earth bar's length set from its points (v0.8 E229), whichever way it lies, its start kept; its width as it is.
+ * Every op that makes or changes a bar, and a file read, end with this.
+ */
+export function fitEarthBar(it: GaItem): void {
+  if (it.kind !== "earthbar") return;
+  const z = earthBarSize(it);
+  const L = earthBarLength(z.points, z.hole);
+  if (it.h > it.w) it.h = L;
+  else it.w = L;
+}
+
+/**
+ * Where an earth bar's holes are (v0.8 E149, E229), in mm from its top-left corner: a fixing one pitch in from each end,
+ * its connection points one pitch apart from a pitch past the first fixing. Its width moves nothing along it. `d` is a
+ * point's hole, its thread's size (M5: 5 mm).
  */
 export function earthBarHoles(it: GaItem): { fixings: [number, number][]; points: [number, number][]; d: number } {
   const z = earthBarSize(it);
   const along = it.w >= it.h;
-  const inset = Math.min(z.width, z.length / 6);
+  const p = earthBarPitch(z.hole);
   const at = (s: number): [number, number] => (along ? [s, it.h / 2] : [it.w / 2, s]);
-  const a = Math.min(2 * inset, z.length / 2);
-  const b = z.length - a;
-  const pts = z.points === 1 ? [z.length / 2] : Array.from({ length: z.points }, (_, i) => a + ((b - a) * i) / (z.points - 1));
-  const d = Number(/^M\s*(\d+(?:\.\d+)?)$/i.exec(z.hole)?.[1] ?? 5);
-  return { fixings: [at(inset), at(z.length - inset)], points: pts.map(at), d };
+  const pts = Array.from({ length: z.points }, (_, i) => (2 + i) * p);
+  return { fixings: [at(p), at(z.length - p)], points: pts.map(at), d: earthBarThread(z.hole) };
 }
 
 /** Which kinds of GA item go on a view. */

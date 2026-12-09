@@ -136,6 +136,8 @@ describe("DB-01 fixture", () => {
     const notes = found.map((m) => m.message.replace(/Sheet \d+: /, "")).filter((m, i, a) => a.indexOf(m) === i);
     expect(notes).toEqual([
       "3 items have a fixed tag or a locked number",
+      // The earth points the job needs, always said (v0.8 E230).
+      "3 earth connections on the drawing; the layout's bars have 20 points",
       // Wire 13-10's number, between a breaker's poles 3 apart, fits at 2.0 mm (v0.8 E220): no finding.
       "Sheet 4, rail 1: 207 of 680 mm used (30%), 4 devices",
       "Sheet 4, rail 2: 324 of 680 mm used (48%), 8 devices",
