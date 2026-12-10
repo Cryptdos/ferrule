@@ -11,7 +11,7 @@ describe("E207: the hint box's lines come from the table", () => {
     expect(keys(keysFor("draft", ["coil"]))).toContain("Alt+drag: pull the tag out of its box");
   });
   test("placing a lamp: Alt+click to keep placing, R to turn, Esc to drop it", () => {
-    const k = keys(keysFor("draft", ["placing"]));
+    const k = keys(keysFor("draft", ["placing", "placing-turns"]));
     expect(k).toEqual(expect.arrayContaining(["Alt+click: place and keep placing", "R: turn", "Esc: drop it"]));
   });
   test("dragging on a layout: Ctrl for 1 mm steps, Alt for no helpers", () => {

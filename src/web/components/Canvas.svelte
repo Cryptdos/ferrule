@@ -49,7 +49,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, codeRects, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canRotate, codeRects, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -93,7 +93,7 @@
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
   import type { Simulator } from "../sim.svelte";
-  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, isMaster, linkedTarget } from "../../core/xref";
+  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, isMaster, isSlave, linkedTarget } from "../../core/xref";
   import Sheet from "./Sheet.svelte";
   import ElementView from "./ElementView.svelte";
   import { lampGlow } from "../lamps";
@@ -129,8 +129,8 @@
 
   type Gesture =
     | { kind: "pan"; client: Vec; start: { x: number; y: number } }
-    | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[] }
-    | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[] }
+    | { kind: "drag"; start: Vec; delta: Vec; ids: string[]; guides?: Guide[]; drop?: string }
+    | { kind: "leg"; seg: string; leg: number; start: Vec; original: Vec[]; points: Vec[]; drop?: string }
     | { kind: "band"; start: Vec; cur: Vec; add: boolean; ga?: true; hit?: string }
     | { kind: "secnew"; start: Vec; cur: Vec; cloud?: boolean }
     | { kind: "secmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
@@ -138,7 +138,7 @@
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
-    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean }
+    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
@@ -1128,7 +1128,11 @@
       const pid = throughPage(ht.v, ht.it);
       const same = editor.selection.every((id) => throughItems(ht.v).some((i) => i.id === id && throughPage(ht.v, i) === pid));
       if (held(e, "layout-pick-add") && same) {
-        editor.selection = selected.has(ht.it.id) ? editor.selection.filter((x) => x !== ht.it.id) : [...editor.selection, ht.it.id];
+        if (!selected.has(ht.it.id)) {
+          editor.selection = [...editor.selection, ht.it.id];
+          return;
+        }
+        gesture = { kind: "gadrag", ids: [...editor.selection], start: toSourceMm(ht.v, mm), delta: [0, 0], pageId: pid, through: ht.v, drop: ht.it.id };
         return;
       }
       if (!selected.has(ht.it.id) || !same) editor.selection = [ht.it.id];
@@ -1148,8 +1152,13 @@
       return;
     }
     if (hit) {
+      // A picked one is taken out on release, if it wasn't dragged (v0.8 E237); one not yet picked is added now.
       if (held(e, "layout-pick-add")) {
-        editor.selection = selected.has(hit.id) ? editor.selection.filter((x) => x !== hit.id) : [...editor.selection, hit.id];
+        if (!selected.has(hit.id)) {
+          editor.selection = [...editor.selection, hit.id];
+          return;
+        }
+        gesture = { kind: "gadrag", ids: [...editor.selection], start: mm, delta: [0, 0], drop: hit.id };
         return;
       }
       if (!selected.has(hit.id)) editor.selection = [hit.id];
@@ -1501,18 +1510,24 @@
     }
     const id = hit?.id ?? wireHit?.seg.id;
     if (id) {
+      // Shift or Ctrl and a click (v0.8 E237): one not yet picked is added on the press; a picked one is taken out on
+      // release, and only if it wasn't dragged, so a drag with the key still held moves them all.
+      let drop: string | undefined;
       if (held(e, "select-add")) {
-        editor.selection = selected.has(id) ? editor.selection.filter((s) => s !== id) : [...editor.selection, id];
-        if (!selected.has(id)) return;
+        if (selected.has(id)) drop = id;
+        else editor.selection = [...editor.selection, id];
       } else if (!selected.has(id)) {
         editor.selection = [id];
       }
       if (hit) {
         const ids = editor.selectedElements.map((el) => el.id);
-        gesture = { kind: "drag", start: pt, delta: [0, 0], ids };
+        gesture = { kind: "drag", start: pt, delta: [0, 0], ids, ...(drop ? { drop } : {}) };
       } else if (wireHit && editor.selection.length === 1) {
         const pts = routeOf(page, wireHit.seg);
-        gesture = { kind: "leg", seg: wireHit.seg.id, leg: wireHit.leg, start: pt, original: pts, points: pts };
+        gesture = { kind: "leg", seg: wireHit.seg.id, leg: wireHit.leg, start: pt, original: pts, points: pts, ...(drop ? { drop } : {}) };
+      } else if (drop) {
+        // A picked wire among several: nothing to drag, taken out on release.
+        editor.selection = editor.selection.filter((s) => s !== drop);
       }
     } else {
       gesture = { kind: "band", start: pt, cur: pt, add: held(e, "box-add") };
@@ -1539,25 +1554,50 @@
       if (input && sim.isPress(input)) return ["sim-button"];
       if (sim.pushCoil(hit.id)) return ["sim-contactor"];
       if (sim.isFlaggable(hit.id)) return [isTimerCoil(hit) ? "sim-timer" : "sim-coil"];
-      return [];
+      // Double-clicks are read as in Draft (v0.8 E236).
+      return hit.symbol === "link" ? ["link"] : isSlave(hit) ? ["contact"] : [];
     }
     if (page.ga) {
       if (g?.kind === "gadrag") return ["layout-dragging"];
       if (editor.gaPlace) return ["layout-placing"];
-      return at && hitGa(at) ? ["layout-item"] : [];
+      if (editor.tool === "ga-dim") return ["layout-dimension"];
+      const it = at ? hitGa(at) : null;
+      return it ? (it.kind === "rail" ? ["layout-item", "layout-rail"] : ["layout-item"]) : [];
     }
     if (g?.kind === "drag") return ["dragging"];
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return ["label"];
     if (g?.kind === "railcode") return ["rail-code"];
     if (g?.kind === "wiretext") return ["wire-text"];
-    if (editor.tool === "place") return ["placing"];
+    // R only for a part that turns (v0.8 E236), or an earth block, which it switches.
+    if (editor.tool === "place") return placeTurns() ? ["placing", "placing-turns"] : ["placing"];
     if (editor.tool === "wire") return ["drawing-wire"];
+    if (editor.tool === "polygon") return ["drawing-polygon"];
     if (!at || g) return [];
+    // A plant view's break words, outside its box (v0.8 E236: a double-click follows them).
+    if (bench === "draft" && page.elements.some((el) => breakWordsAt(el, at))) return ["plant", "break-words"];
     // What's under the pointer by its body, not its texts' box, so a coil reads as a coil beside its table.
     const hit = hitBody(at) ?? hitElement(at);
-    if (hit) return hit.symbol === "coil" ? ["coil"] : isBar(hit) ? ["rail"] : hit.symbol === "terminal" ? ["terminal"] : hit.symbol === "plant-view" ? ["plant"] : ["part"];
+    if (hit)
+      return hit.symbol === "coil"
+        ? ["coil"]
+        : isBar(hit)
+          ? ["rail"]
+          : hit.symbol === "terminal"
+            ? ["terminal"]
+            : hit.symbol === "plant-view"
+              ? ["plant"]
+              : hit.symbol === "link"
+                ? ["part", "link"]
+                : isSlave(hit)
+                  ? ["part", "contact"]
+                  : ["part"];
     return hitWire(at) ? ["wire"] : [];
   });
+  /** Does the part being placed take R (v0.8 E236): it turns, or it's an earth block, which R switches. */
+  function placeTurns(): boolean {
+    const s = editor.placeSymbol;
+    return !!s && s !== "plant-view" && (s === "connector-block" || canRotate({ symbol: s }));
+  }
   function hitBody(pt: Vec): Element | null {
     for (let i = page.elements.length - 1; i >= 0; i--) {
       const el = page.elements[i]!;
@@ -1813,6 +1853,15 @@
     const midNow = railMid;
     gesture = null;
     if (!g) return;
+    // A picked part pressed with Shift or Ctrl (v0.8 E237): taken out now, on release, as it wasn't dragged.
+    if ((g.kind === "drag" || g.kind === "gadrag" || g.kind === "leg") && g.drop) {
+      const moved = g.kind === "leg" ? JSON.stringify(g.points) !== JSON.stringify(g.original) : !!(g.delta[0] || g.delta[1]);
+      if (!moved) {
+        const d = g.drop;
+        editor.selection = editor.selection.filter((x) => x !== d);
+        return;
+      }
+    }
     if (g.kind === "labelblock") {
       if (g.delta[0] || g.delta[1]) editor.apply((p) => updateElement(p, editor.pageId, g.id, { labelAt: [g.from[0] + g.delta[0], g.from[1] + g.delta[1]] }));
       return;
@@ -3066,8 +3115,12 @@
     position: absolute;
     right: 10px;
     bottom: 10px;
-    max-width: 340px;
+    max-width: 440px;
     padding: 5px 8px;
+    /* One grid for the box (v0.8 E236): the key column as wide as its longest key, which never wraps. */
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: 10px;
     border: 1px solid var(--border, #ccc);
     border-radius: 4px;
     background: var(--panel, rgba(255, 255, 255, 0.94));
@@ -3077,10 +3130,13 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   }
   .hint-line {
-    display: grid;
-    grid-template-columns: 7.5em 1fr;
-    gap: 6px;
+    display: contents;
+  }
+  .hint-line > span {
     opacity: 0.85;
+  }
+  .hint-line.lit > span {
+    opacity: 1;
   }
   .hint-line.lit {
     opacity: 1;
@@ -3089,6 +3145,7 @@
   }
   .hint-key {
     font-weight: 600;
+    white-space: nowrap;
   }
   .canvas {
     /* On screen the sheet is the paper chosen in Settings (v0.6 E42; warm off-white to start, note 63) on .wrap, for the overview too; print and PDF stay white. */
