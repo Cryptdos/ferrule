@@ -3057,7 +3057,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Why:** a rail is lit from the wires on it. CP-02's sheet 3 has FCCT and PCCT rails with no wire on them, so nothing lights them.
   - **A rail is lit by its line:** live on any sheet, every rail and feed of that line is live.
 
-- [ ] **E245. A plant view's side terminals touch its bottom edge.** *Fix. `symbols.ts` (the plant view's box). Raised 9 Dec 2026, on build 0.8.141; picture 8.*
+- [x] **E245. A plant view's side terminals touch its bottom edge.** *Built: PR 342.* *Fix. `symbols.ts` (the plant view's box). Raised 9 Dec 2026, on build 0.8.141; picture 8.*
 
   - The lowest terminal on a left or right side keeps the gap to the bottom edge that the top row keeps to the top.
 
@@ -3066,19 +3066,19 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - It opened the Devices window and moved Design to its Devices view as well. It opens the window, and Design stays where it is.
   - ~~**The Devices view stays.**~~ Turned round the same evening: its job moves to Equipment's Parts list (E265), and the window is the one place a device is edited (E266).
 
-- [ ] **E247. *Generic* is read from the device; the tick goes.** *Tweak. `DesignProps.svelte`, `symbols.ts`, `model.ts` (`generic`), E139, R6. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E139's tick round.*
+- [x] **E247. *Generic* is read from the device; the tick goes.** *Built: PR 342.* *Tweak. `DesignProps.svelte`, `symbols.ts`, `model.ts` (`generic`), E139, R6. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E139's tick round.*
 
   - *Your ruling:* maker and model are the device's, so a plant with none set is generic by itself; it's set on the device, not the plant.
   - **A plant view prints *Generic* where its plant has no device, or its device has no maker and no model.** Otherwise the maker and model. Nothing to tick; `generic` leaves the file and the format moves on.
 
-- [ ] **E248. A plant view's Properties: *Text width* with the name written down, and *Delete*.** *Fix. `Props.svelte`, `symbols.ts` (E144's *Down*). Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E248. A plant view's Properties: *Text width* with the name written down, and *Delete*.** *Built: PR 342.* *Fix. `Props.svelte`, `symbols.ts` (E144's *Down*). Raised 9 Dec 2026, on build 0.8.141.*
 
   - ***Text width* does nothing with *Text* set to *Down*.** It sets how far the text runs down before it wraps to a second column, or the box is greyed. *My call: it wraps.*
   - **The *Delete* button beside *Text* is out of line:** on a row of its own, as on other parts.
 
 - ~~**E249. A plant's *Information* isn't printed under its box.**~~ *Withdrawn 9 Dec 2026: it prints. The text typed hadn't been taken that once; the box takes it as you click out of it. Nothing to build unless it comes back.*
 
-- [ ] **E250. A feed under a plant's terminals leaves a jog in its wire.** *Fix. `symbols.ts` (a feed's wire point, E143, E233). Raised 9 Dec 2026, on build 0.8.141; picture 9.*
+- [x] **E250. A feed under a plant's terminals leaves a jog in its wire.** *Built: PR 342.* *Fix. `symbols.ts` (a feed's wire point, E143, E233). Raised 9 Dec 2026, on build 0.8.141; picture 9.*
 
   - A feed's wire point sits on the grid a terminal's does, so a wire from a terminal straight down to a feed is straight. For a pair, both.
 

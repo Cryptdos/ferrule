@@ -990,7 +990,6 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   fan.device = dev({ name: "Supply fan drive 230 V", part: "FAN-200", kind: "plant", w: 1, h: 1, takes: { v: 230, kind: "ac" } }).id;
   heater.device = dev({ name: "Duct heater 400 V", part: "DH-400", kind: "plant", w: 1, h: 1, takes: { v: 400, kind: "ac" } }).id;
   act.device = dev({ name: "Damper actuator 24 V", part: "ACT-24", kind: "plant", w: 1, h: 1 }).id;
-  for (const it of [fan, act]) updatePlant(p, it.id, { generic: false });
   // Sheet 8's relay has a pole more than it has contacts drawn: its table's last row SPARE (E154).
   // (It says its poles alone, so Simulate's loads on sheet 1 are as they were.)
   parts.relay!.device = dev({ name: "Relay 4CO", part: "RLY-4C", kind: "relay", w: 27, h: 80, poles: 4 }).id;

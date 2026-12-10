@@ -393,8 +393,7 @@
       {/if}
       {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
       <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
-      <!-- Its maker and model, printed under its description on its view, or *Generic* (v0.8 E139). -->
-      <label class="tick" title="A placeholder, not a particular product yet: its view says Generic where its maker and model would go"><input type="checkbox" checked={plant.generic === true} onchange={(e) => { const on = e.currentTarget.checked; editor.apply((p) => updatePlant(p, plant.id, { generic: on })); }} /> Generic</label>
+      <!-- Its maker and model print under its description on its view; *Generic* with no device, or a device with neither (v0.8 E247). -->
       <!-- Its device's details, read only here (v0.8 E161): greyed, under one line saying where they're edited. -->
       <p class="setline">Set on its device. <button class="link" onclick={() => (dev ? editor.goToDevice(dev.id) : editor.showDevice(`plant:${plant.id}`))} title={dev ? "The Devices window, with its device picked to edit" : "Its row in the Devices view, where a device is picked for it"}>Edit in Devices →</button></p>
       <div class="grid2 maker greyed">

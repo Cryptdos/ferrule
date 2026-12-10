@@ -88,8 +88,7 @@ describe("controllers and modules", () => {
     const c = addController(p, "Outstation");
     const ao = addModule(p, c.id, { type: "ao", channels: 2, pattern: { ids: "VO RET CO" } });
     setDevices(p, [`plant:${ao.id}`], addProjectDevice(p, { name: "AO-2X", maker: "Maker", part: "AO-2X", kind: "module", w: 36, h: 90, d: 0 }).id);
-    // A particular product (v0.8 E139): its maker and model at the end of its title.
-    ao.generic = false;
+    // A particular product: its device's maker and model at the end of its title (v0.8 E247).
     const v = placePlantView(p, pg, ao.id, [20, 30]);
     updatePoint(p, ao.id, "AO1", { label: "SF-01 speed" });
     renumber(p);

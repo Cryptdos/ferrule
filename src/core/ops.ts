@@ -1323,7 +1323,7 @@ export function addPlant(
   const num = numberTerminals(cleanTerminals(terminals), more.pins, more.points);
   const terms = num.terminals;
   // *Generic* to start (v0.8 E139): a placeholder until it's a particular product.
-  const item: PlantItem = { id: newId("p"), tag: t, prefix, description: description.trim(), terminals: terms, generic: true };
+  const item: PlantItem = { id: newId("p"), tag: t, prefix, description: description.trim(), terminals: terms };
   // A tag typed in is kept; otherwise Renumber gives it one from where its first view is.
   if (t && more.prefix === undefined) item.locked = true;
   const points = cleanPoints(num.points ?? [], terms);
@@ -1356,8 +1356,6 @@ export function updatePlant(
     powerPoints?: string[];
     /** *Hide terminal numbers* (v0.7 E4). */
     hideNumbers?: boolean;
-    /** *Generic* (v0.8 E139). */
-    generic?: boolean;
     /** Released from *Lock numbering* (v0.7 E27). */
     released?: boolean;
   },
@@ -1370,10 +1368,6 @@ export function updatePlant(
   if (patch.hideNumbers !== undefined) {
     if (patch.hideNumbers) item.hideNumbers = true;
     else delete item.hideNumbers;
-  }
-  if (patch.generic !== undefined) {
-    if (patch.generic) item.generic = true;
-    else delete item.generic;
   }
   // Names given where numbers go are ids, each on a number of its own (v0.7 E4).
   if (patch.terminals !== undefined) {

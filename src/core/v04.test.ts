@@ -56,8 +56,8 @@ describe("old files open unchanged (design-v0.4 §8)", () => {
     addPlant(p, "SF-01", "Supply fan", ["1", "2"], { points: [{ name: "Run", form: "contact", pins: ["1", "2"] }] });
     const back = roundTrip(p);
     const sf = back.plant.find((x) => x.tag === "SF-01")!;
-    // *Generic*, ticked on new plant (v0.8 E139), is its only addition.
-    expect(Object.keys(sf).sort()).toEqual(["description", "generic", "id", "locked", "points", "prefix", "tag", "terminals"]);
+    // Nothing added (v0.8 E247: *Generic* is read from the device, not ticked on the plant).
+    expect(Object.keys(sf).sort()).toEqual(["description", "id", "locked", "points", "prefix", "tag", "terminals"]);
     expect(Object.keys(sf.points![0]!).sort()).toEqual(["form", "name", "pins"]);
   });
 });
