@@ -38,10 +38,10 @@
     top: 30%;
     transform: translate(-50%, -50%);
     width: 340px;
-    background: #fff;
-    border: 1px solid #ccd;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 4px 18px var(--shadow);
     padding: 12px 14px 10px;
     font-size: 13px;
     z-index: 10000;

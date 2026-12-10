@@ -400,7 +400,7 @@
   .tabs {
     display: flex;
     gap: 2px;
-    border-bottom: 1px solid #dde1e5;
+    border-bottom: 1px solid var(--line);
     margin-bottom: 8px;
   }
   .tabs button {
@@ -410,18 +410,18 @@
     padding: 4px 14px;
     border-radius: 4px 4px 0 0;
     cursor: pointer;
-    color: #556;
+    color: var(--text-2);
   }
   .tabs button.on {
-    border-color: #dde1e5;
-    background: #fff;
-    color: #111;
+    border-color: var(--line);
+    background: var(--button);
+    color: var(--text);
     margin-bottom: -1px;
     font-weight: 600;
   }
   .n {
     font-size: 11px;
-    color: #889;
+    color: var(--text-3);
     font-weight: normal;
   }
   .bar {
@@ -440,29 +440,29 @@
   .sep {
     width: 1px;
     height: 18px;
-    background: #dde1e5;
+    background: var(--line);
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
   .pad {
     padding: 8px;
   }
   .error {
-    color: #b00;
+    color: var(--error);
     font-size: 13px;
     margin: 0 0 6px;
   }
   .danger {
-    color: #a33;
+    color: var(--error);
   }
   .dprops {
     margin-top: 8px;
     padding: 8px 10px;
-    border: 1px solid #dde1e5;
+    border: 1px solid var(--line);
     border-radius: 5px;
-    background: #fafbfc;
+    background: var(--raised);
     columns: 3 300px;
     column-gap: 18px;
     font-size: 12px;
@@ -471,9 +471,9 @@
     break-inside: avoid;
   }
   .table {
-    border: 1px solid #dde1e5;
+    border: 1px solid var(--line);
     border-radius: 5px;
-    background: #fff;
+    background: var(--panel);
     font-size: 12px;
   }
   /* Name, maker and part, four columns by kind, size, used, and the library's (v0.8 E125). */
@@ -483,7 +483,7 @@
     gap: 6px;
     align-items: center;
     padding: 2px 8px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     cursor: default;
   }
   .row.lib {
@@ -491,24 +491,24 @@
   }
   .row .kinds {
     grid-column: span 4;
-    color: #667;
+    color: var(--text-3);
     font-weight: normal;
   }
   .row .inset {
     padding-left: 18px;
   }
   .row .m {
-    color: #667;
+    color: var(--text-3);
   }
   /* A value Simulate reads that isn't set: a warning, amber (v0.8 E125). */
   .row .unset {
-    color: #b36b00;
+    color: var(--warn);
   }
   .th.k {
     font-size: 10px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #5b6472;
+    color: var(--text-3);
   }
   .th.num {
     text-align: right;
@@ -527,8 +527,8 @@
     white-space: nowrap;
   }
   .row.head {
-    background: #f6f7f8;
-    border-bottom: 1px solid #dde1e5;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
   }
   .th {
     border: none;
@@ -537,24 +537,24 @@
     text-align: left;
     font: inherit;
     font-weight: 600;
-    color: #445;
+    color: var(--text-2);
     cursor: pointer;
   }
   .th.sorted {
-    color: #1e6ee6;
+    color: var(--accent);
   }
   .body {
     max-height: 420px;
     overflow-y: auto;
   }
   .row.picked {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .row:not(.head):hover {
-    background: #f4f7fb;
+    background: var(--raised);
   }
   .row.picked:hover {
-    background: #e0eafc;
+    background: var(--picked);
   }
   .name {
     font-weight: 500;
@@ -564,11 +564,11 @@
   }
   .row.ghead {
     padding: 3px 8px;
-    background: #eef1f5;
-    border-bottom: 1px solid #dde1e5;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
   }
   .row.ghead:hover {
-    background: #eef1f5;
+    background: var(--raised);
   }
   .fold,
   .gname {
@@ -577,7 +577,7 @@
     padding: 0 2px;
     cursor: pointer;
     font: inherit;
-    color: #334;
+    color: var(--text);
   }
   .gname {
     font-weight: 600;
@@ -586,13 +586,13 @@
     font-size: 11px;
   }
   .st.same {
-    color: #2b7a3d;
+    color: var(--good);
   }
   .st.differs {
-    color: #b36b00;
+    color: var(--warn);
     font-weight: 600;
   }
   .st.missing {
-    color: #889;
+    color: var(--text-3);
   }
 </style>

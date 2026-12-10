@@ -114,7 +114,7 @@
   .lines {
     max-height: 50vh;
     overflow: auto;
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 4px;
   }
   .line {
@@ -123,18 +123,18 @@
     gap: 6px;
     align-items: center;
     padding: 3px 8px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
   .line.off {
     opacity: 0.55;
   }
   .arrow {
-    color: #889;
+    color: var(--text-3);
     text-align: center;
   }
   .none {
-    color: #b00;
+    color: var(--error);
     font-size: 12px;
   }
   .buttons {
@@ -147,12 +147,12 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0;
   }
   .primary {
-    background: #1e6ee6;
-    border-color: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
 </style>

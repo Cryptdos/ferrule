@@ -94,7 +94,7 @@
     gap: 6px;
     align-items: center;
     padding: 6px 0;
-    border-bottom: 1px solid #e4e6ea;
+    border-bottom: 1px solid var(--line);
   }
   .what {
     flex: 1;
@@ -103,7 +103,7 @@
     flex-direction: column;
   }
   .what span {
-    color: #667;
+    color: var(--text-3);
     font-size: 12px;
   }
   li > button {
@@ -120,10 +120,10 @@
   }
   .hint,
   .muted {
-    color: #667;
+    color: var(--text-3);
     font-size: 12px;
   }
   .error {
-    color: #b42318;
+    color: var(--error);
   }
 </style>

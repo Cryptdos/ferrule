@@ -173,15 +173,15 @@
     list-style: none;
     margin: 0 0 8px;
     padding: 0;
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 4px;
   }
   li {
     display: flex;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
   }
   li.on {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .pick {
     flex: 1;
@@ -192,7 +192,7 @@
   .x {
     border: none;
     background: none;
-    color: #a00;
+    color: var(--error);
   }
   .fields {
     display: flex;
@@ -203,7 +203,7 @@
     display: flex;
     flex-direction: column;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     gap: 2px;
   }
   label input {
@@ -217,25 +217,25 @@
   th {
     text-align: left;
     font-weight: normal;
-    color: #556;
-    border-bottom: 1px solid #ccd;
+    color: var(--text-2);
+    border-bottom: 1px solid var(--line);
     padding: 4px 6px;
   }
   td {
     padding: 3px 6px;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
   }
   .tag {
     font-weight: 600;
   }
   .dim {
-    color: #778;
+    color: var(--text-3);
   }
   .n {
     text-align: center;
   }
   tr.total td {
-    background: #f1f3f6;
+    background: var(--raised);
     font-weight: 600;
   }
   .row {
@@ -251,16 +251,16 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     font-weight: normal;
   }
   .err {
     font-size: 12px;
-    color: #b00;
+    color: var(--error);
   }
   .primary {
-    background: #1e6ee6;
-    border-color: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
 </style>

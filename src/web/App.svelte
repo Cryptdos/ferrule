@@ -69,7 +69,7 @@
 
 <style>
   .error {
-    color: #b00;
+    color: var(--error);
     text-align: center;
   }
 </style>

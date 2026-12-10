@@ -210,11 +210,11 @@
     border: none;
     background: none;
     padding: 3px;
-    color: #445;
+    color: var(--text-2);
     border-radius: 3px;
   }
   button.icon:hover:not(:disabled) {
-    background: rgba(0, 0, 0, 0.07);
+    background: var(--hover);
   }
   button.icon:disabled {
     opacity: 0.35;
@@ -232,10 +232,10 @@
     top: 100%;
     left: 0;
     z-index: 5;
-    background: #fff;
-    border: 1px solid #c8ccd2;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 4px;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 3px 10px var(--shadow);
     display: flex;
     flex-direction: column;
     min-width: 120px;
@@ -248,7 +248,7 @@
     font-size: 12px;
   }
   .menu button:hover {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .rows {
     overflow-y: auto;
@@ -262,8 +262,8 @@
     border-radius: 3px;
   }
   .sheet.current {
-    background: rgba(30, 110, 230, 0.1);
-    border-color: rgba(30, 110, 230, 0.55);
+    background: var(--picked);
+    border-color: var(--accent);
   }
   .twisty {
     border: none;
@@ -271,7 +271,7 @@
     width: 16px;
     padding: 0;
     font-size: 10px;
-    color: #667;
+    color: var(--text-3);
     flex: none;
   }
   .name {
@@ -288,7 +288,7 @@
   }
   .num {
     min-width: 1.5em;
-    color: #667;
+    color: var(--text-3);
     text-align: right;
   }
   .t {
@@ -297,13 +297,13 @@
     white-space: nowrap;
   }
   .t.spare {
-    color: #778;
+    color: var(--text-3);
     font-style: italic;
   }
   .badge {
     font-size: 10px;
-    color: #667;
-    border: 1px solid #c8ccd2;
+    color: var(--text-3);
+    border: 1px solid var(--line);
     border-radius: 3px;
     padding: 0 3px;
     flex: none;
@@ -328,11 +328,11 @@
     border-radius: 3px;
   }
   .item:hover {
-    background: rgba(0, 0, 0, 0.05);
+    background: var(--hover);
   }
   .item.sel {
-    background: rgba(30, 110, 230, 0.12);
-    border-color: rgba(30, 110, 230, 0.6);
+    background: var(--picked);
+    border-color: var(--accent);
   }
   .tag {
     font-weight: 600;
@@ -341,14 +341,14 @@
     white-space: nowrap;
   }
   .txt {
-    color: #445;
+    color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .empty {
     font-size: 11px;
-    color: #889;
+    color: var(--text-3);
     padding: 1px 0 3px 28px;
   }
 </style>

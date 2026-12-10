@@ -248,7 +248,7 @@
   th {
     text-align: left;
     font-weight: normal;
-    color: #445;
+    color: var(--text-2);
   }
   td {
     padding: 2px 4px 2px 0;
@@ -269,11 +269,11 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0;
   }
   .error {
-    color: #b00;
+    color: var(--error);
     font-size: 12px;
   }
 </style>

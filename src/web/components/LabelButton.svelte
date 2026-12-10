@@ -60,15 +60,15 @@
     font-weight: 700;
     line-height: 16px;
     text-align: center;
-    color: #fff;
+    color: var(--on-accent);
     pointer-events: none;
     z-index: 1;
   }
   .badge.error {
-    background: #c62828;
+    background: var(--error);
   }
   .badge.warning {
-    background: #d08000;
+    background: var(--warn);
   }
   .lb.iconly {
     padding-left: 6px;

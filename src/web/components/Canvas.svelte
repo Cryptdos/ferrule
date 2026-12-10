@@ -3060,10 +3060,10 @@
     z-index: 61;
     display: flex;
     flex-direction: column;
-    background: #fff;
-    border: 1px solid #ccd;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 4px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 14px var(--shadow);
     padding: 4px 0;
     min-width: 150px;
   }
@@ -3076,11 +3076,11 @@
     border-radius: 0;
   }
   .ctx-menu button:hover {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .ctx-menu hr {
     border: none;
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--line);
     margin: 3px 0;
   }
   .ctx-veil {
@@ -3100,11 +3100,11 @@
     transform: translate(-50%, -50%);
     width: 64px;
     padding: 2px 4px;
-    border: 1px solid #1e6ee6;
+    border: 1px solid var(--accent);
     border-radius: 3px;
     font: 12px system-ui, sans-serif;
     text-align: center;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 1px 4px var(--shadow);
     z-index: 5;
   }
   .pitch-text.typable {
@@ -3121,13 +3121,13 @@
     display: grid;
     grid-template-columns: max-content 1fr;
     column-gap: 10px;
-    border: 1px solid var(--border, #ccc);
+    border: 1px solid var(--line);
     border-radius: 4px;
-    background: var(--panel, rgba(255, 255, 255, 0.94));
-    color: var(--text, #333);
+    background: var(--panel);
+    color: var(--text);
     font: 12px/1.45 system-ui, sans-serif;
     pointer-events: none;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 1px 4px var(--shadow);
   }
   .hint-line {
     display: contents;
@@ -3141,7 +3141,7 @@
   .hint-line.lit {
     opacity: 1;
     font-weight: 600;
-    color: var(--accent, #0a58ca);
+    color: var(--accent);
   }
   .hint-key {
     font-weight: 600;
@@ -3177,30 +3177,30 @@
     cursor: nesw-resize;
   }
   .dim-ghost line {
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 0.1;
   }
   .dim-ghost text {
-    fill: #1e6ee6;
+    fill: var(--accent);
     font-size: var(--detail);
     font-family: var(--drawing-font);
   }
   .cloud-ghost {
     fill: none;
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 0.25;
     stroke-dasharray: 0.8 0.5;
   }
   .hovered {
-    fill: rgba(30, 110, 230, 0.08);
-    stroke: #1e6ee6;
+    fill: color-mix(in srgb, var(--accent) 8%, transparent);
+    stroke: var(--accent);
     stroke-width: 0.35;
     stroke-dasharray: 0.8 0.5;
     pointer-events: none;
   }
   .jumped {
-    fill: rgba(255, 170, 0, 0.12);
-    stroke: #f08c00;
+    fill: color-mix(in srgb, var(--warn) 12%, transparent);
+    stroke: var(--warn);
     stroke-width: 0.35;
     pointer-events: none;
     animation: jumped 0.9s ease-in-out 4;
@@ -3208,15 +3208,15 @@
   @keyframes jumped {
     50% {
       stroke-width: 0.9;
-      fill: rgba(255, 170, 0, 0.35);
+      fill: color-mix(in srgb, var(--warn) 35%, transparent);
     }
   }
   .desk {
-    fill: var(--desk, #d8dcdf);
+    fill: var(--line);
   }
   .sel {
-    fill: rgba(30, 110, 230, 0.08);
-    stroke: #1e6ee6;
+    fill: color-mix(in srgb, var(--accent) 8%, transparent);
+    stroke: var(--accent);
     stroke-width: 0.12;
     stroke-dasharray: 0.5 0.3;
   }
@@ -3226,27 +3226,27 @@
   }
   .sel-wire {
     fill: none;
-    stroke: rgba(30, 110, 230, 0.35);
+    stroke: color-mix(in srgb, var(--accent) 35%, transparent);
     stroke-width: 0.9;
     stroke-linejoin: round;
   }
   .stamp {
-    fill: rgba(30, 160, 60, 0.08);
-    stroke: #1a8f3a;
+    fill: color-mix(in srgb, var(--good) 8%, transparent);
+    stroke: var(--good);
     stroke-width: 0.15;
     stroke-dasharray: 0.8 0.4;
   }
   .stamp.offered {
-    fill: rgba(30, 110, 230, 0.1);
-    stroke: #1e6ee6;
+    fill: color-mix(in srgb, var(--accent) 10%, transparent);
+    stroke: var(--accent);
   }
   .pitch {
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 0.12;
     stroke-dasharray: 0.5 0.3;
   }
   .pitch-text {
-    fill: #1e6ee6;
+    fill: var(--accent);
     font-size: 1.6px;
   }
   .sim-pin {
@@ -3259,32 +3259,32 @@
     stroke-dasharray: none;
   }
   .sim-pin.on {
-    fill: #cfe0f7;
-    stroke: #1565c0;
+    fill: var(--sim-pin-on);
+    stroke: var(--sim-pin-edge);
     stroke-width: 0.15;
   }
   .sim-ring {
     fill: none;
-    stroke: #e08a00;
+    stroke: var(--sim-ring);
     stroke-width: 0.15;
     stroke-dasharray: none;
   }
   .sim-pin.ok {
-    stroke: #1a8f3a;
+    stroke: var(--sim-ok);
     stroke-width: 0.15;
   }
   .sim-pin.ok.on {
-    fill: #c8e6c9;
+    fill: var(--sim-ok-on);
   }
   .sim-pin.bad {
-    stroke: #c62828;
+    stroke: var(--sim-bad);
     stroke-width: 0.15;
   }
   .sim-pin.bad.on {
-    fill: #f3c7c7;
+    fill: var(--sim-bad-on);
   }
   .sim-dead line {
-    stroke: #d42020;
+    stroke: var(--sim-dead);
     stroke-width: 0.22;
     stroke-linecap: round;
     pointer-events: none;
@@ -3296,13 +3296,13 @@
   }
   .sim-never {
     fill: none;
-    stroke: #c62828;
+    stroke: var(--sim-bad);
     stroke-width: 0.3;
     stroke-dasharray: 0.8 0.4;
   }
   /* An energised coil or transformer: filled with the live glow, not red (v0.8 E202). */
   .sim-on {
-    fill: rgba(255, 214, 64, 0.5);
+    fill: var(--sim-on);
     stroke: none;
   }
   .sim-glow {
@@ -3311,7 +3311,7 @@
   }
   .sim-ring {
     fill: none;
-    stroke: #e0a000;
+    stroke: var(--sim-ring);
     stroke-width: 0.15;
     stroke-dasharray: 0.4 0.3;
   }
@@ -3328,7 +3328,7 @@
   }
   /* E228: as a wire's (Sheet.svelte, SIM_LOOK): a fainter, narrower glow; a light rail's edge thin and mid-grey. */
   .sim-rail-glow {
-    stroke: #ffe27a;
+    stroke: var(--sim-glow);
     stroke-opacity: 0.4;
     stroke-width: 0.8;
     stroke-linecap: round;
@@ -3337,7 +3337,7 @@
     stroke-width: 1.3;
   }
   .sim-rail-edge {
-    stroke: #8c8c8c;
+    stroke: var(--sim-edge);
     stroke-width: 0.36;
     stroke-linecap: square;
   }
@@ -3346,7 +3346,7 @@
   }
   /* A dead rail thin and grey, as a dead wire is (E228): the paper first, so the drafted heavy line doesn't show. */
   .sim-rail-blank {
-    stroke: var(--paper, #fff);
+    stroke: var(--paper);
     stroke-width: 0.75;
     stroke-linecap: square;
   }
@@ -3354,45 +3354,45 @@
     stroke-width: 1.05;
   }
   .sim-rail-dead {
-    stroke: #a8a8a8;
+    stroke: var(--sim-dead-rail);
     stroke-width: 0.135;
     stroke-linecap: square;
   }
   .countdown rect {
-    fill: #1b2230;
+    fill: var(--sim-countdown);
     opacity: 0.85;
   }
   .countdown text {
-    fill: #fff;
+    fill: var(--sim-countdown-text);
     font-size: 1.4px;
     font-family: var(--drawing-font);
   }
   .sim-input {
     fill: none;
-    stroke: #e67e1e;
+    stroke: var(--sim-input);
     stroke-width: 0.15;
     stroke-dasharray: 0.5 0.3;
     cursor: pointer;
   }
   .sim-flag line {
-    stroke: #e67e1e;
+    stroke: var(--sim-input);
     stroke-width: 0.25;
   }
   .sim-flag path {
-    fill: #e67e1e;
-    stroke: #e67e1e;
+    fill: var(--sim-input);
+    stroke: var(--sim-input);
     stroke-width: 0.2;
   }
   .sim-flag.running path {
     fill: none;
   }
   .sim-input.active {
-    fill: rgba(230, 126, 30, 0.12);
+    fill: var(--sim-input-on);
     stroke-dasharray: none;
   }
   .labelblock {
     fill: none;
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 0.1;
     stroke-dasharray: 0.4 0.3;
     cursor: move;
@@ -3405,26 +3405,26 @@
     cursor: ew-resize;
   }
   .handle {
-    fill: #fff;
-    stroke: #1e6ee6;
+    fill: var(--panel);
+    stroke: var(--accent);
     stroke-width: 0.15;
   }
   /* A snap guide while an edge or centre line matches (v0.8 E91). */
   .snap-guide {
-    stroke: #e0368c;
+    stroke: var(--guide);
     stroke-width: 0.12;
     pointer-events: none;
   }
   .snap-target {
     fill: none;
-    stroke: #e0368c;
+    stroke: var(--guide);
     stroke-width: 0.1;
     stroke-dasharray: 0.4 0.3;
     pointer-events: none;
   }
   .band {
-    fill: rgba(30, 110, 230, 0.06);
-    stroke: #1e6ee6;
+    fill: color-mix(in srgb, var(--accent) 6%, transparent);
+    stroke: var(--accent);
     stroke-width: 0.1;
   }
   .ghost {
@@ -3433,38 +3433,38 @@
   }
   .term {
     fill: none;
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 0.08;
   }
   .hover {
-    fill: rgba(230, 110, 30, 0.25);
-    stroke: #e66e1e;
+    fill: color-mix(in srgb, var(--warn) 25%, transparent);
+    stroke: var(--warn);
     stroke-width: 0.12;
   }
   .hover.start {
-    fill: rgba(30, 160, 60, 0.3);
-    stroke: #1a8f3a;
+    fill: color-mix(in srgb, var(--good) 30%, transparent);
+    stroke: var(--good);
   }
   .rubber {
     fill: none;
-    stroke: #e66e1e;
+    stroke: var(--warn);
     stroke-width: 0.15;
     stroke-dasharray: 0.6 0.4;
   }
   .supplyload {
     font-size: 1.8px;
-    fill: #246;
+    fill: var(--accent);
     paint-order: stroke;
-    stroke: #fff;
+    stroke: var(--panel);
     stroke-width: 0.5px;
   }
   /* Over its rating: a warning, amber; red is kept for faults (v0.8 E107's rule). */
   .supplyload.over {
-    fill: #b36b00;
+    fill: var(--warn);
     font-weight: 600;
   }
   /* A load with no draw (v0.8 E118): grey, as it isn't a fault. */
   .supplyload.nodraw {
-    fill: #8a8f96;
+    fill: var(--line-strong);
   }
 </style>

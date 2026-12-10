@@ -3136,7 +3136,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - A lamp or other device picked through a frame keeps its distances shown while it's picked, as on its own sheet.
 
 
-- [ ] **E258. The hint box doesn't go dark.** *Done by E260, which removes the list it was missing from; ticked with it.* *Fix. `style.css` (the dark interface's list), `Canvas.svelte` (`.hints`), E207. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E258. The hint box doesn't go dark.** *Built: PR 347.* *Done by E260, which removes the list it was missing from; ticked with it.* *Fix. `style.css` (the dark interface's list), `Canvas.svelte` (`.hints`), E207. Raised 9 Dec 2026, on build 0.8.141.*
 
   - The dark interface turns a list of named panels over, and the hint box isn't on it. It joins the list.
 
@@ -3145,7 +3145,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *Your words:* the door's buttons and switches work, but *This sheet* is what shows at a glance what can be operated, and on a door sheet it's empty.
   - **On a layout sheet, *This sheet* lists the parts its door devices work,** and those shown through a detail on it: the same rows as on their schematic sheet, lamps included, so the door reads as a panel of its own.
 
-- [ ] **E260. The interface's colours come from one palette; dark is a theme of its own; Solarized Light and Dark with it.** *Tweak. `style.css` (the dark interface's filter), `settings.svelte.ts`, every component's styles (about 790 colours written in place, 184 different, in 68 files), `SettingsDialog.svelte`. Raised and ruled 9 Dec 2026, on build 0.8.141; pictures of the Devices window and a toast in dark, that day. Takes in E258.*
+- [x] **E260. The interface's colours come from one palette; dark is a theme of its own; Solarized Light and Dark with it.** *Built: PR 347 (the palette and dark).* *Tweak. `style.css` (the dark interface's filter), `settings.svelte.ts`, every component's styles (about 790 colours written in place, 184 different, in 68 files), `SettingsDialog.svelte`. Raised and ruled 9 Dec 2026, on build 0.8.141; pictures of the Devices window and a toast in dark, that day. Takes in E258.*
 
   **What's wanted.** *Your words:* dark is the one you work in, and it isn't great: fringing, and colours that want tweaking. A palette makes it manageable going forward, keeps the interface usable and updatable whatever the theme, and stops misses like the hint box.
 

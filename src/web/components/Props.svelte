@@ -1198,17 +1198,17 @@
   }
   .pos {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
   label {
     display: flex;
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   label.off {
-    color: #99a;
+    color: var(--text-3);
   }
   /* Nothing in the panel may be wider than the panel. */
   .props :global(label > input:not([type="checkbox"])),
@@ -1235,7 +1235,7 @@
     gap: 3px;
     align-items: center;
     padding-bottom: 4px;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
   }
   /* The name across the top; the colour pair, size and buttons under it. */
   .sizerow .name {
@@ -1250,7 +1250,7 @@
     gap: 8px;
     align-items: baseline;
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 2px 0;
   }
   .goto-plant {
@@ -1258,12 +1258,12 @@
   }
   .row {
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   .sub {
     font-size: 12px;
     font-weight: 600;
-    color: #334;
+    color: var(--text);
     margin-top: 4px;
   }
   .ticks {
@@ -1285,7 +1285,7 @@
   .filepick .button {
     display: inline-block;
     margin-top: 3px;
-    border: 1px solid #b9c0c6;
+    border: 1px solid var(--line-strong);
     border-radius: 4px;
     padding: 3px 10px;
     cursor: pointer;
@@ -1294,7 +1294,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     line-height: 1.5;
     margin: 0;
   }
@@ -1304,8 +1304,8 @@
     height: 14px;
     margin-left: 4px;
     border-radius: 50%;
-    background: #dde;
-    color: #334;
+    background: var(--picked);
+    color: var(--text);
     font-size: 10px;
     line-height: 14px;
     text-align: center;
@@ -1319,12 +1319,12 @@
   table.groups th {
     text-align: left;
     font-weight: 600;
-    color: #556;
+    color: var(--text-2);
     padding: 0 4px 2px 0;
   }
   table.groups td {
     padding: 1px 4px 1px 0;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
   }
   table.groups td:last-child {
     width: 1%;

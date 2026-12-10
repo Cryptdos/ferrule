@@ -50,10 +50,10 @@
     width: 340px;
     max-height: 40%;
     overflow: auto;
-    background: #fff;
-    border: 1px solid #ccd;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    box-shadow: 0 2px 10px var(--shadow);
     padding: 8px 10px;
     font-size: 13px;
     z-index: 30;
@@ -66,7 +66,7 @@
   .sub {
     margin: 6px 0 2px;
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
   .row {
     display: block;
@@ -75,7 +75,7 @@
     border: none;
     background: none;
     padding: 2px 0;
-    color: #246;
+    color: var(--accent);
     cursor: pointer;
   }
   .row:hover {

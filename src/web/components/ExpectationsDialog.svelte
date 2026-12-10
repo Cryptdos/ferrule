@@ -54,7 +54,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 8px;
   }
 </style>

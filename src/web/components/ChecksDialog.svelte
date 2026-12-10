@@ -166,7 +166,7 @@
     gap: 10px;
     align-items: center;
     padding: 4px 0;
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
   .msg {
@@ -176,14 +176,14 @@
     font-size: 11px;
     text-transform: uppercase;
     width: 64px;
-    color: #667;
+    color: var(--text-3);
   }
   .error .lvl {
-    color: #b00;
+    color: var(--error);
     font-weight: 600;
   }
   .warning .lvl {
-    color: #a60;
+    color: var(--warn);
   }
   .summary {
     margin: 0 0 8px;
@@ -194,7 +194,7 @@
     font-size: 13px;
   }
   .group.new {
-    color: #1550b0;
+    color: var(--accent);
   }
   .fold {
     border: none;
@@ -206,7 +206,7 @@
   }
   .gn {
     font-weight: 400;
-    color: #667;
+    color: var(--text-3);
   }
   .counts {
     display: flex;
@@ -220,18 +220,18 @@
     align-items: center;
   }
   .counts button.active {
-    background: #e2ecfc;
-    border-color: #1e6ee6;
-    color: #1550b0;
+    background: var(--picked);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .counts .n {
     font-weight: 600;
   }
   .counts .error .n {
-    color: #b00;
+    color: var(--error);
   }
   .counts .warning .n {
-    color: #a60;
+    color: var(--warn);
   }
   .counts button:disabled .n {
     color: inherit;
@@ -245,11 +245,11 @@
   }
   .showing {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
   .limits {
     margin: 10px 0 0;
-    color: #b00;
+    color: var(--error);
     font-size: 12px;
   }
 </style>

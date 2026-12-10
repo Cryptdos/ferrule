@@ -253,20 +253,20 @@
 <style>
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .sub {
     font-size: 12px;
     font-weight: 600;
-    color: #445;
+    color: var(--text-2);
     margin: 6px 0 4px;
   }
   .gen {
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 5px;
     padding: 6px 8px;
     margin-bottom: 8px;
-    background: #fafbfc;
+    background: var(--raised);
   }
   .pattern {
     display: grid;
@@ -278,7 +278,7 @@
     gap: 6px;
     align-items: center;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .pattern input,
   .pattern select {
@@ -298,7 +298,7 @@
     align-items: center;
     margin-top: 6px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .roles label {
     display: flex;
@@ -309,7 +309,7 @@
     font-weight: 500;
   }
   .roles select.none {
-    color: #99a;
+    color: var(--text-3);
     font-style: italic;
   }
   td.common {
@@ -321,7 +321,7 @@
   .says {
     flex: 1;
     font-size: 12px;
-    color: #334;
+    color: var(--text);
   }
   table {
     width: 100%;
@@ -331,7 +331,7 @@
   th {
     text-align: left;
     font-weight: 500;
-    color: #667;
+    color: var(--text-3);
     font-size: 12px;
     padding: 2px 4px;
   }
@@ -343,21 +343,21 @@
     box-sizing: border-box;
   }
   tr.over td {
-    box-shadow: inset 0 2px 0 #1e6ee6;
+    box-shadow: inset 0 2px 0 var(--accent);
   }
   tr.end td {
     height: 6px;
   }
   .grip {
     cursor: grab;
-    color: #99a;
+    color: var(--text-3);
     width: 1em;
     user-select: none;
   }
   .x {
     border: none;
     background: none;
-    color: #a00;
+    color: var(--error);
   }
   .port {
     display: flex;
@@ -370,9 +370,9 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     margin-top: 10px;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .mono {

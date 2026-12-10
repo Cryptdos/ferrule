@@ -67,7 +67,7 @@
     text-align: left;
     font-size: 12px;
     font-weight: normal;
-    color: #445;
+    color: var(--text-2);
   }
   td {
     padding: 2px 4px;
@@ -77,11 +77,11 @@
     white-space: nowrap;
   }
   td.ro {
-    color: #445;
+    color: var(--text-2);
   }
   td.sheets {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     white-space: nowrap;
   }
   td.actions {
@@ -89,7 +89,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 10px;
   }
 </style>

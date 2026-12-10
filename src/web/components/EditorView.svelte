@@ -988,8 +988,8 @@
   header {
     display: flex;
     flex-direction: column;
-    border-bottom: 1px solid #cfd4d8;
-    background: #f4f5f6;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
     /* Above the workbench below it, so a menu opened from the bar shows over
        it: in the dark theme the bar is filtered, which keeps its menus in its
        own layer, and the Design workbench, filtered too, would otherwise be
@@ -1018,8 +1018,8 @@
     padding-top: 3px;
     padding-bottom: 3px;
     box-sizing: border-box;
-    background: #fbfbfc;
-    border-top: 1px solid #e3e6e9;
+    background: var(--raised);
+    border-top: 1px solid var(--line);
   }
   header :global(button) {
     white-space: nowrap;
@@ -1033,17 +1033,17 @@
     border: 1px solid transparent;
     background: none;
     border-radius: 4px;
-    color: #334;
+    color: var(--text);
   }
   button.icon:hover:not(:disabled),
   .tool:hover {
-    background: rgba(0, 0, 0, 0.06);
+    background: var(--hover);
   }
   button.icon.active,
   .tool.active {
-    background: #e2ecfc;
-    border-color: #1e6ee6;
-    color: #1550b0;
+    background: var(--picked);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   button.icon:disabled {
     opacity: 0.35;
@@ -1057,7 +1057,7 @@
     background: none;
     border-radius: 4px;
     font-size: 13px;
-    color: #223;
+    color: var(--text);
     cursor: pointer;
   }
   .title {
@@ -1096,29 +1096,29 @@
     flex: 1;
   }
   button.primary {
-    background: #1e6ee6;
-    border-color: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
   .simnote {
     font-size: 12px;
-    color: #a55a00;
+    color: var(--warn);
   }
   .sep {
     width: 1px;
     height: 20px;
-    background: #cfd4d8;
+    background: var(--line);
     margin: 0 4px;
     flex: none;
   }
   .status {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     min-width: 7em;
     text-align: right;
   }
   .status.error {
-    color: #b00;
+    color: var(--error);
     font-weight: bold;
   }
   main {
@@ -1133,8 +1133,8 @@
   .cause {
     font-family: ui-monospace, Consolas, monospace;
     font-size: 12px;
-    background: #f4f5f6;
-    border: 1px solid #dde1e5;
+    background: var(--raised);
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 6px 8px;
     word-break: break-word;
@@ -1154,9 +1154,9 @@
     top: 10px;
     left: 50%;
     transform: translateX(-50%);
-    background: #fff6d6;
-    border: 1px solid #d9b84a;
-    color: #332;
+    background: var(--lit-bg);
+    border: 1px solid var(--lit);
+    color: var(--text);
     padding: 5px 10px;
     border-radius: 4px;
     font-size: 13px;
@@ -1171,14 +1171,14 @@
     pointer-events: none;
     box-sizing: border-box;
     border-radius: 3px;
-    background: #fff;
-    border: 1.5px solid #1e6ee6;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    background: var(--panel);
+    border: 1.5px solid var(--accent);
+    box-shadow: 0 1px 4px var(--shadow);
   }
   /* Each guide shades the side of the tile it docks to. */
   .dockguide span {
     position: absolute;
-    background: #1e6ee6;
+    background: var(--accent);
     opacity: 0.55;
   }
   .dockguide.left span {
@@ -1210,21 +1210,21 @@
     inset: 2px;
   }
   .dockguide.on {
-    background: #e2ecfc;
+    background: var(--picked);
   }
   .dockguide.on span {
     opacity: 1;
   }
   .dockhint {
     position: fixed;
-    background: rgba(30, 110, 230, 0.18);
-    border: 2px solid #1e6ee6;
+    background: var(--picked);
+    border: 2px solid var(--accent);
     z-index: 1000;
     pointer-events: none;
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
   /* Pick by type (v0.8 E108): no wider than it needs, whatever a type's name. */
   .picktype {
@@ -1234,8 +1234,8 @@
     margin-left: 10px;
     font-size: 12px;
     padding: 1px 8px;
-    background: #fff;
-    color: #223;
+    background: var(--panel);
+    color: var(--text);
     border: none;
     border-radius: 3px;
     cursor: pointer;
@@ -1244,25 +1244,27 @@
     margin-left: 8px;
     padding: 0 4px;
     background: none;
-    color: #ccd;
+    color: color-mix(in srgb, var(--on-tip) 75%, transparent);
     border: none;
     cursor: pointer;
     font-size: 12px;
   }
   /* Check's toast (v0.8 E211): red for an error, amber for a warning (R36). */
   .toast.tone-error {
-    background: #8b1d1d;
+    background: var(--error);
+    color: var(--on-accent);
   }
   .toast.tone-warning {
-    background: #8a5a00;
+    background: var(--warn);
+    color: var(--on-accent);
   }
   .toast {
     position: absolute;
     bottom: 14px;
     left: 50%;
     transform: translateX(-50%);
-    background: #223;
-    color: #fff;
+    background: var(--tip);
+    color: var(--on-tip);
     padding: 6px 12px;
     border-radius: 4px;
     font-size: 13px;

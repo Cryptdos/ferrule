@@ -129,11 +129,11 @@
     display: flex;
     flex-direction: column;
     max-height: 320px;
-    background: var(--panel, #fff);
+    background: var(--panel);
     color: inherit;
-    border: 1px solid var(--border, #bbb);
+    border: 1px solid var(--line-strong);
     border-radius: 4px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 14px var(--shadow);
   }
   .tp-pop.up {
     transform: translateY(calc(-100% - 2px));
@@ -165,7 +165,7 @@
     text-overflow: ellipsis;
   }
   .tp-line.on {
-    background: var(--hover, rgba(37, 99, 235, 0.12));
+    background: var(--picked);
   }
   .tp-line.picked b {
     text-decoration: underline;

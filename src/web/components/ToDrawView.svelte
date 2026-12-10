@@ -155,22 +155,22 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .head {
     display: flex;
     justify-content: space-between;
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .scroll {
     overflow: auto;
@@ -178,10 +178,10 @@
   }
   .group {
     padding: 6px 12px;
-    background: #f1f3f6;
+    background: var(--raised);
     font-weight: 600;
     font-size: 13px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .row {
     display: grid;
@@ -189,7 +189,7 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
     min-height: 34px;
   }
@@ -197,26 +197,26 @@
     grid-template-columns: 1.5em 1fr auto;
   }
   .row.sub {
-    background: #fafbfc;
+    background: var(--raised);
   }
   .dot {
-    color: #b00;
+    color: var(--error);
     font-size: 11px;
   }
   .tick {
-    color: #1d6b2c;
+    color: var(--good);
   }
   .amber {
-    color: #b36b00;
+    color: var(--warn);
   }
   .tags {
     font-weight: 600;
   }
   .what {
-    color: #556;
+    color: var(--text-2);
   }
   .dim {
-    color: #889;
+    color: var(--text-3);
   }
   details summary {
     padding: 4px 12px;
@@ -224,8 +224,8 @@
   }
   .pins {
     padding: 8px 12px 10px 3em;
-    background: #f7f9fc;
-    border-bottom: 1px solid #e3e6e9;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -235,7 +235,7 @@
     flex-direction: column;
     gap: 3px;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   .pins input {
     font-family: ui-monospace, Consolas, monospace;
@@ -245,13 +245,13 @@
     gap: 6px;
   }
   .primary {
-    background: #1e6ee6;
-    border-color: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
     font-weight: normal;
     margin: 0;
   }

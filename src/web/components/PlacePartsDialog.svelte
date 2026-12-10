@@ -250,7 +250,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 4px 0;
   }
   .table {
@@ -259,7 +259,7 @@
   }
   .count {
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
     margin: 2px 0 4px;
   }
   .chips {
@@ -274,14 +274,14 @@
     border-radius: 10px;
   }
   .chip.on {
-    border-color: #1e6ee6;
-    background: #e8f0fd;
+    border-color: var(--accent);
+    background: var(--picked);
   }
   table.parts tbody tr {
     cursor: pointer;
   }
   table.parts tbody tr:hover td {
-    background: #f4f7fc;
+    background: var(--raised);
   }
   td.textc {
     max-width: 180px;
@@ -290,7 +290,7 @@
   }
   .foot {
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
     margin: 6px 0 2px;
   }
   table {
@@ -302,7 +302,7 @@
   td {
     text-align: left;
     padding: 2px 4px;
-    border-bottom: 1px solid #eef;
+    border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
   th .head {
@@ -319,18 +319,18 @@
     width: 140px;
   }
   tr.active td {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   td.num.over {
-    color: #b06000;
+    color: var(--warn);
   }
   tr.note td {
-    color: #b06000;
+    color: var(--warn);
     font-size: 11px;
     border-bottom: none;
   }
   .small.on {
-    border-color: #1e6ee6;
+    border-color: var(--accent);
   }
   .acts {
     display: flex;

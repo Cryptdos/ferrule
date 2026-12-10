@@ -177,7 +177,7 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: #fff;
+    background: var(--panel);
   }
   /* Narrow, the bars wrap onto more rows rather than squeeze (after v0.6). */
   .bar,
@@ -187,7 +187,7 @@
     align-items: center;
     gap: 6px 8px;
     padding: 6px 10px;
-    border-bottom: 1px solid #e1e4e8;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
   .bar > *,
@@ -201,7 +201,7 @@
     max-width: 16em;
   }
   .bulk {
-    background: #f8f9fa;
+    background: var(--raised);
   }
   .bulk label {
     display: flex;
@@ -211,10 +211,10 @@
   .sep {
     width: 1px;
     height: 18px;
-    background: #ccd;
+    background: var(--line);
   }
   .count {
-    color: #667;
+    color: var(--text-3);
   }
   .scroll {
     overflow: auto;
@@ -235,15 +235,15 @@
   th {
     position: sticky;
     top: 0;
-    background: #fff;
+    background: var(--panel);
     text-align: left;
     font-weight: normal;
-    color: #445;
-    border-bottom: 1px solid #ccd;
+    color: var(--text-2);
+    border-bottom: 1px solid var(--line);
     padding: 4px;
   }
   td {
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
     padding: 1px 4px;
   }
   td input:not([type="checkbox"]) {
@@ -254,6 +254,6 @@
     width: 9em;
   }
   .ro {
-    color: #556;
+    color: var(--text-2);
   }
 </style>

@@ -108,10 +108,10 @@
     top: 8px;
     right: 8px;
     z-index: 15;
-    background: rgba(250, 251, 252, 0.9);
-    border: 1px solid rgba(40, 50, 60, 0.2);
+    background: color-mix(in srgb, var(--panel) 90%, transparent);
+    border: 1px solid var(--line);
     border-radius: 5px;
-    box-shadow: 0 3px 12px rgba(20, 30, 40, 0.15);
+    box-shadow: 0 3px 12px var(--shadow);
     padding: 4px;
     line-height: 0;
   }
@@ -121,7 +121,7 @@
   .sheetno {
     line-height: 1;
     font-size: 11px;
-    color: #556;
+    color: var(--text-2);
     text-align: center;
     padding: 4px 0 1px;
   }
@@ -131,19 +131,19 @@
   svg {
     display: block;
     cursor: pointer;
-    background: var(--paper, #fff);
+    background: var(--paper);
     overflow: hidden;
   }
   .mini {
     pointer-events: none;
   }
   .shade {
-    fill: rgba(40, 50, 70, 0.18);
+    fill: color-mix(in srgb, var(--tip) 18%, transparent);
     pointer-events: none;
   }
   .port {
     fill: none;
-    stroke: #1e6ee6;
+    stroke: var(--accent);
     stroke-width: 2;
     cursor: move;
   }
@@ -152,12 +152,12 @@
     top: 2px;
     right: 2px;
     border: none;
-    background: rgba(255, 255, 255, 0.8);
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
     font-size: 11px;
     line-height: 1;
     padding: 2px 5px;
     border-radius: 3px;
-    color: #556;
+    color: var(--text-2);
   }
   .folded .fold {
     position: static;

@@ -445,12 +445,12 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: rgba(255, 255, 255, 0.97);
+    background: var(--panel);
     padding: 8px 10px 0;
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-bottom: 1px solid #e3e6ea;
+    border-bottom: 1px solid var(--line);
   }
   .clock {
     display: flex;
@@ -466,7 +466,7 @@
   }
   .figs {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     display: inline-flex;
     gap: 3px;
     align-items: center;
@@ -478,34 +478,34 @@
     border: none;
     background: none;
     padding: 0 2px;
-    color: #b8bcc4;
+    color: var(--text-3);
     font-size: 13px;
     flex: none;
     align-self: flex-start;
     cursor: pointer;
   }
   .star.on {
-    color: #e0a030;
+    color: var(--warn);
   }
   .seg {
     display: inline-flex;
-    border: 1px solid #c8ccd2;
+    border: 1px solid var(--line);
     border-radius: 4px;
     overflow: hidden;
   }
   .seg button {
     border: none;
     border-radius: 0;
-    background: #fff;
+    background: var(--button);
     padding: 1px 7px;
     font-size: 12px;
   }
   .seg button + button {
-    border-left: 1px solid #c8ccd2;
+    border-left: 1px solid var(--line);
   }
   .seg button.on {
-    background: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .alerts {
     display: flex;
@@ -519,9 +519,9 @@
     font-size: 12px;
     border-radius: 4px;
     padding: 3px 6px;
-    background: #fff4e0;
-    border: 1px solid #e0a030;
-    color: #7a4a00;
+    background: var(--warn-bg);
+    border: 1px solid var(--warn);
+    color: var(--warn);
   }
   .key {
     display: flex;
@@ -529,7 +529,7 @@
     gap: 4px 12px;
     margin: 8px 0 0;
     font-size: 11px;
-    color: #555;
+    color: var(--text-2);
   }
   .key span {
     display: inline-flex;
@@ -537,9 +537,9 @@
     gap: 4px;
   }
   .alert.red {
-    background: #fdecec;
-    border-color: #d33;
-    color: #a00;
+    background: var(--error-bg);
+    border-color: var(--error);
+    color: var(--error);
   }
   .alert span {
     flex: 1;
@@ -549,7 +549,7 @@
     border: none;
     background: none;
     padding: 0;
-    color: #1e6ee6;
+    color: var(--accent);
     font-size: 12px;
     white-space: nowrap;
     cursor: pointer;
@@ -569,16 +569,16 @@
     border-radius: 0;
     padding: 4px 6px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .tabs button.on {
-    border-bottom-color: #1e6ee6;
-    color: #111;
+    border-bottom-color: var(--accent);
+    color: var(--text);
     font-weight: 600;
   }
   .n {
     font-size: 10px;
-    color: #889;
+    color: var(--text-3);
     font-weight: normal;
   }
   .find {
@@ -602,11 +602,11 @@
   }
   .sheet {
     border: none;
-    background: #f4f5f7;
+    background: var(--raised);
     text-align: left;
     font-size: 11px;
     font-weight: 600;
-    color: #445;
+    color: var(--text-2);
     padding: 3px 4px;
     margin-top: 4px;
     border-radius: 3px;
@@ -616,13 +616,13 @@
     align-items: center;
     gap: 6px;
     padding: 3px 0;
-    border-bottom: 1px solid #f1f2f4;
+    border-bottom: 1px solid var(--line);
   }
   .row:hover {
-    background: #f6f9fe;
+    background: var(--raised);
   }
   .row.off .go {
-    color: #99a;
+    color: var(--text-3);
   }
   .who {
     flex: 1;
@@ -643,14 +643,14 @@
   }
   .label {
     margin-left: 6px;
-    color: #445;
+    color: var(--text-2);
   }
   .sub {
     font-size: 11px;
-    color: #778;
+    color: var(--text-3);
   }
   .sub.warn {
-    color: #b36b00;
+    color: var(--warn);
   }
   /* A figure that says why it's *-- A* on hovering (v0.8 E118). */
   .sub.why {
@@ -663,7 +663,7 @@
     padding: 0;
     width: 12px;
     font-size: 11px;
-    color: #667;
+    color: var(--text-3);
     flex: none;
     align-self: flex-start;
     margin-top: 1px;
@@ -671,7 +671,7 @@
   .bar {
     display: block;
     height: 3px;
-    background: #eceef1;
+    background: var(--raised);
     border-radius: 2px;
     margin: 2px 0 1px;
     max-width: 180px;
@@ -679,65 +679,65 @@
   .bar span {
     display: block;
     height: 100%;
-    background: #3d8a5c;
+    background: var(--good);
     border-radius: 2px;
   }
   .bar span.warn {
-    background: #e0a030;
+    background: var(--warn);
   }
   .pill {
     font-size: 11px;
     border-radius: 9px;
     padding: 1px 8px;
     white-space: nowrap;
-    border: 1px solid #c9cdd3;
-    background: #f3f4f6;
-    color: #445;
+    border: 1px solid var(--line);
+    background: var(--raised);
+    color: var(--text-2);
     flex: none;
   }
   .pill.op {
-    border: 1.5px solid #e08a2e;
+    border: 1.5px solid var(--warn);
     cursor: pointer;
   }
   .pill.on {
-    background: #e3eefc;
-    color: #1d4f9a;
+    background: var(--picked);
+    color: var(--accent);
   }
   .pill.lit {
-    background: #fff3c4;
-    color: #6b5400;
+    background: var(--lit-bg);
+    color: var(--lit);
   }
   .pill.timing {
-    background: #efe8fb;
-    color: #5a3e9a;
+    background: var(--violet-bg);
+    color: var(--violet);
   }
   .pill.ok {
-    background: #e4f4ea;
-    color: #22693c;
-    border-color: #8fcaa4;
+    background: var(--good-bg);
+    color: var(--good);
+    border-color: var(--good);
   }
   .pill.bad {
-    background: #fdecec;
-    color: #a00;
-    border-color: #e08888;
+    background: var(--error-bg);
+    color: var(--error);
+    border-color: var(--error);
   }
   .pill.wait {
-    background: #fff7e6;
-    color: #8a5a00;
+    background: var(--warn-bg);
+    color: var(--warn);
   }
   .pill.warn {
-    background: #fff4e0;
-    color: #8a5200;
-    border-color: #e0a030;
+    background: var(--warn-bg);
+    color: var(--warn);
+    border-color: var(--warn);
   }
   .pill.none {
     background: transparent;
-    color: #889;
+    color: var(--text-3);
     border-style: dashed;
   }
   .hint {
     font-size: 11px;
-    color: #778;
+    color: var(--text-3);
     padding: 6px 10px;
     margin: 0;
   }

@@ -45,10 +45,10 @@
   }
   select.compact:hover,
   select.compact:focus {
-    border-color: #b9c0c6;
-    background: #fff;
+    border-color: var(--line-strong);
+    background: var(--field);
   }
   select.none {
-    color: #889;
+    color: var(--text-3);
   }
 </style>

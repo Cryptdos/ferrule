@@ -231,3 +231,14 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **Added, from step 5a:** *Alt+drag: move the rail alone* shows over a DIN rail on a layout.
 - **E237, seen failing first** on KS-01 sheet 8 in a browser: pick lamp P8-16, Ctrl+click P8-22, then with Ctrl held drag P8-16: at 0.8.142 one was left picked (P8-16 dropped on the press, nothing dragged); with this build both stay picked and both move, and a Ctrl+click with no drag takes it out. On a layout (Ctrl) and through a detail the same; Shift on a layout was already a box on release.
 - **Prints:** nothing moved.
+
+### Step 7a (PR 347): E260's palette and dark, E258
+
+- **Gathered first:** 741 colours written in place in 62 components (the sheet's own seven left out: Sheet, GaLayer, ElementView, Prims, TitleBlock, Frame, PrintView) and 19 in `style.css`. Each was named by what it does where it is (its property, its selector, its lightness and hue): a ground, a line, text at three strengths, the accent, picked, a tone and its ground.
+- **The palette** (`src/web/palette.css`): 27 names, more than the entry's *about twenty*: the entry's (desk, panel, raised, lines, text, quiet text, accent, picked, button, field, error, warning, good, their text) and, **called**, a secondary text, `hover`, `lit` and `violet` with their grounds (a lamp lit and the fourth signal type, DI/DO/AI/AO, needed a tone each), `guide`, `tip` and `on-tip`, and `shadow`. Each theme is one set; light keeps 0.8.142's look within a shade (each colour folded onto its nearest name; quiet text settles on one grey, where there were eight).
+- **Called:** what's drawn over the sheet (selection, the box, handles, outlines, the stamp, a jump's highlight) is a wash of the palette's colour (`color-mix`), so it stays see-through on paper in either theme. Snap guides read `guide`, pink as before; a selection reads the accent.
+- **Simulate's marks on the canvas** (pins, rings, the countdown, live rails) are the drawing's colours, named in `drawing.css` and read by name, unthemed (design-v0.2 §10). The sheet's own components are left out of the test by file, as the plan has it.
+- **Dark** is its own set, the filter and its list of panels gone (E258 with them: the hint box reads the palette). Quiet text, amber, red and green are held at 4.5:1 or more on their grounds by the test; a warning's ground is dark with amber text, not a mustard slab; toasts read `tip` and `on-tip`. Native controls follow (`color-scheme`).
+- **R47 written** (rules, section G): the interface's colours come from the palette; a component's style writes none in place; the sheet isn't themed.
+- **Seen with it:** in light, a few greys and blues moved a shade as near-duplicates were folded (182 colours onto 27 names); nothing moved on a print. README screenshots are retaken with step 10's views.
+- **Prints:** nothing moved.

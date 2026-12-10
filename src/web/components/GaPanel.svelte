@@ -75,12 +75,12 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #778;
+    color: var(--text-3);
     margin: 6px 0 2px;
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 6px;
   }
   .tool {
@@ -95,12 +95,12 @@
     border-radius: 3px;
   }
   .tool:hover:not(:disabled) {
-    background: #fff;
-    border-color: #cfd4d8;
+    background: var(--panel);
+    border-color: var(--line);
   }
   .tool.active {
-    border-color: #1e6ee6;
-    background: #e8f0fd;
+    border-color: var(--accent);
+    background: var(--picked);
   }
   .tool:disabled {
     opacity: 0.45;
@@ -115,13 +115,13 @@
     padding: 1px 6px;
   }
   .styles button.active {
-    border-color: #1e6ee6;
-    background: #e8f0fd;
+    border-color: var(--accent);
+    background: var(--picked);
   }
   .link-btn {
     border: none;
     background: none;
-    color: #1e6ee6;
+    color: var(--accent);
     padding: 0;
     cursor: pointer;
     font-size: 12px;
@@ -130,11 +130,11 @@
     margin-left: auto;
     min-width: 14px;
     padding: 0 3px;
-    border: 1px solid #c4c9d0;
+    border: 1px solid var(--line);
     border-radius: 3px;
     font-size: 10px;
     line-height: 14px;
     text-align: center;
-    color: #667;
+    color: var(--text-3);
   }
 </style>

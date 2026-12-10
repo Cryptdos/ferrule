@@ -217,7 +217,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   label.tick {
     flex-direction: row;
@@ -238,10 +238,10 @@
     grid-template-columns: 6em 1fr;
     gap: 6px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .field span:last-child {
-    color: #223;
+    color: var(--text);
   }
   .line {
     display: flex;
@@ -252,8 +252,8 @@
   .section {
     margin-top: 6px;
     font-size: 12px;
-    color: #556;
-    border-top: 1px solid #eef0f2;
+    color: var(--text-2);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .actions {
@@ -263,17 +263,17 @@
     margin-top: 6px;
   }
   .actions.end {
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .link {
     border: none;
     background: none;
-    color: #1e6ee6;
+    color: var(--accent);
     padding: 0;
     cursor: pointer;
   }

@@ -217,13 +217,13 @@
   }
   .panel {
     min-height: 0;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
     overflow: auto;
   }
   .draw {
-    background: #faf9f5;
+    background: var(--raised);
     padding: 12px;
   }
   svg {
@@ -233,14 +233,14 @@
   }
   .head {
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .body {
     padding: 8px 12px;
@@ -256,17 +256,17 @@
   th {
     text-align: left;
     font-weight: normal;
-    color: #556;
-    border-bottom: 1px solid #ccd;
+    color: var(--text-2);
+    border-bottom: 1px solid var(--line);
     padding: 3px 4px;
   }
   td {
     padding: 4px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     cursor: default;
   }
   tr.on td {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .n {
     text-align: right;
@@ -275,14 +275,14 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   label {
     display: flex;
     flex-direction: column;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     gap: 2px;
     flex: 1;
   }
@@ -298,7 +298,7 @@
   }
   .sub {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   ol,
   .unreached {
@@ -320,7 +320,7 @@
   }
   .desc {
     flex: 1;
-    color: #667;
+    color: var(--text-3);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -330,26 +330,26 @@
     font-size: 12px;
   }
   .unreached {
-    color: #a60;
+    color: var(--warn);
   }
   .warn {
-    color: #a60;
+    color: var(--warn);
     font-style: normal;
   }
   .x {
     border: none;
     background: none;
-    color: #a00;
+    color: var(--error);
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
     margin: 0;
   }
   .addresses {
     margin-top: 14px;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
     padding: 10px 12px;
     display: flex;
@@ -373,7 +373,7 @@
     white-space: nowrap;
   }
   table.addr .desc {
-    color: #667;
+    color: var(--text-3);
   }
   button.fill {
     margin-left: 4px;
@@ -381,22 +381,22 @@
     font-size: 11px;
   }
   td.master {
-    color: #667;
+    color: var(--text-3);
     font-style: italic;
   }
   input.bad {
-    color: #b00;
-    border-color: #d88;
+    color: var(--error);
+    border-color: var(--error);
   }
   .said {
     margin: 0;
     font-size: 12px;
   }
   .said.error {
-    color: #b00;
+    color: var(--error);
   }
   .said.warning {
-    color: #a60;
+    color: var(--warn);
   }
   label.tick {
     flex-direction: row;

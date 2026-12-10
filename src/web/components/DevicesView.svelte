@@ -102,8 +102,8 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
   }
@@ -112,18 +112,18 @@
     justify-content: space-between;
     gap: 10px;
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .pad {
     padding: 10px 12px;
@@ -146,8 +146,8 @@
     align-items: center;
     gap: 4px;
     padding: 5px 12px;
-    background: #f1f3f6;
-    border-bottom: 1px solid #e6e9ec;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
   }
   .fold,
@@ -164,7 +164,7 @@
   }
   .left {
     justify-self: end;
-    color: #b33;
+    color: var(--error);
     font-size: 12px;
   }
   .row {
@@ -173,15 +173,15 @@
     align-items: center;
     gap: 8px;
     padding: 4px 12px 4px 34px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
     cursor: pointer;
   }
   .row.ticked {
-    background: #f3f7fe;
+    background: var(--raised);
   }
   .row.picked {
-    background: #e2ecfc;
+    background: var(--picked);
   }
   .tag {
     font-weight: 600;
@@ -190,12 +190,12 @@
     white-space: nowrap;
   }
   .what {
-    color: #556;
+    color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   select.none {
-    color: #b33;
+    color: var(--error);
   }
 </style>

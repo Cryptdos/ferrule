@@ -51,10 +51,10 @@
     position: fixed;
     z-index: 50;
     min-width: 200px;
-    background: #fff;
-    border: 1px solid #ccd2d8;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 6px 20px var(--shadow);
     padding: 6px;
     display: flex;
     flex-direction: column;
@@ -68,6 +68,6 @@
     border-radius: 4px;
   }
   .item:hover {
-    background: #eef3fb;
+    background: var(--picked);
   }
 </style>

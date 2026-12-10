@@ -23,7 +23,7 @@
     gap: 6px;
     align-items: center;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   label {
     display: flex;

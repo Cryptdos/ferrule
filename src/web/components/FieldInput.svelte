@@ -70,6 +70,6 @@
   }
   .preview {
     font-size: 11px;
-    color: #667;
+    color: var(--text-3);
   }
 </style>

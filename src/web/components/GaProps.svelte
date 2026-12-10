@@ -611,7 +611,7 @@
   /* Shown, not typed (v0.8 E229): an earth bar's length, from its points. */
   input.fixed {
     background: transparent;
-    color: #666;
+    color: var(--text-3);
     border-style: dashed;
   }
   .scale {
@@ -641,7 +641,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0;
   }
   label {
@@ -657,7 +657,7 @@
     min-width: 0;
   }
   .column {
-    border-left: 2px solid #dde;
+    border-left: 2px solid var(--line);
     padding-left: 6px;
     margin: 4px 0;
   }
@@ -689,16 +689,16 @@
     gap: 6px;
   }
   .danger {
-    color: #a22;
+    color: var(--error);
   }
   .fill {
     font-size: 12px;
     margin: 0;
-    color: #334;
+    color: var(--text);
   }
   .fill.over,
   .warn {
-    color: #a60;
+    color: var(--warn);
   }
   textarea {
     width: 100%;
@@ -714,7 +714,7 @@
     text-align: left;
     border: none;
     background: none;
-    color: #1e6ee6;
+    color: var(--accent);
     padding: 0;
     cursor: pointer;
   }
@@ -736,7 +736,7 @@
   }
   .placelabel {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .places {
     display: grid;
@@ -756,10 +756,10 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #bbc;
+    background: var(--line-strong);
   }
   .places .on .dot {
-    background: #246;
+    background: var(--accent);
   }
   .devline {
     display: flex;
@@ -769,6 +769,6 @@
     font-size: 12px;
   }
   .devline .none {
-    color: #b33;
+    color: var(--error);
   }
 </style>

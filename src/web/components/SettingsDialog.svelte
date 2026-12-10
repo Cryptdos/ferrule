@@ -211,7 +211,7 @@
     font-size: 13px;
   }
   dt {
-    color: #556;
+    color: var(--text-2);
   }
   dd {
     margin: 0;
@@ -222,14 +222,14 @@
     word-break: break-all;
   }
   .ok {
-    color: #1a8f3a;
+    color: var(--good);
   }
   .off {
-    color: #99a;
+    color: var(--text-3);
   }
   .hint {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     margin: 6px 0 4px;
   }
   .code {
@@ -241,8 +241,8 @@
     flex: 1;
     margin: 0;
     padding: 6px 8px;
-    background: #f4f5f6;
-    border: 1px solid #dde1e5;
+    background: var(--raised);
+    border: 1px solid var(--line);
     border-radius: 4px;
     font-size: 12px;
     white-space: pre-wrap;
@@ -258,7 +258,7 @@
   .error,
   .stopped {
     font-size: 13px;
-    color: #a22;
+    color: var(--error);
   }
   .hex {
     width: 90px;
@@ -268,7 +268,7 @@
     display: inline-block;
     width: 22px;
     height: 16px;
-    border: 1px solid #889;
+    border: 1px solid var(--line-strong);
     border-radius: 3px;
     vertical-align: middle;
   }
@@ -294,7 +294,7 @@
   }
   .note {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 4px;
   }
   .reset {

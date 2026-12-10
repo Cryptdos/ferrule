@@ -125,7 +125,7 @@
 
 <style>
   .side {
-    color: #1e4a8a;
+    color: var(--accent);
     font-size: 12px;
   }
   .dtable {
@@ -133,26 +133,26 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .head {
     display: flex;
     justify-content: space-between;
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .hint {
     font-size: 12px;
-    color: #889;
+    color: var(--text-3);
   }
   .scroll {
     overflow: auto;
@@ -168,43 +168,43 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: #fff;
+    background: var(--panel);
     text-align: left;
     font-weight: normal;
-    color: #556;
-    border-bottom: 1px solid #ccd;
+    color: var(--text-2);
+    border-bottom: 1px solid var(--line);
     padding: 5px 8px;
   }
   td {
     padding: 4px 8px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     white-space: nowrap;
   }
   tr.row {
     cursor: default;
   }
   tr.row:hover {
-    background: #f6f8fb;
+    background: var(--raised);
   }
   tr.row td.picked,
   tr.row td.ptpick {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   tr.row td.ptpick:nth-child(4) {
-    box-shadow: inset 3px 0 0 #1e6ee6;
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .new {
-    color: #c00;
+    color: var(--error);
     margin-right: 4px;
     font-size: 10px;
   }
   tr.system td {
-    background: #f1f3f6;
+    background: var(--raised);
     font-weight: 600;
     padding: 3px 6px;
   }
   tr.system.picked td {
-    background: #dde8fb;
+    background: var(--picked);
   }
   .fold,
   .sysname {
@@ -215,27 +215,27 @@
     font-weight: 600;
   }
   .sysname.none {
-    color: #667;
+    color: var(--text-3);
     font-style: italic;
   }
   .sum {
     font-weight: normal;
-    color: #778;
+    color: var(--text-3);
     margin-left: 8px;
   }
   .tag {
     font-weight: 600;
   }
   .dim {
-    color: #667;
+    color: var(--text-3);
   }
   .nopins {
-    color: #99a;
+    color: var(--text-3);
     margin-left: 4px;
     font-size: 11px;
   }
   .empty {
     padding: 16px;
-    color: #667;
+    color: var(--text-3);
   }
 </style>

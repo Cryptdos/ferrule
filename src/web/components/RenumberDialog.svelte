@@ -52,7 +52,7 @@
 
 <style>
   .hint {
-    color: #556;
+    color: var(--text-2);
     font-size: 13px;
   }
   .filter {
@@ -62,7 +62,7 @@
   .scroll {
     max-height: 55vh;
     overflow: auto;
-    border: 1px solid #dde;
+    border: 1px solid var(--line);
   }
   table {
     border-collapse: collapse;
@@ -72,20 +72,20 @@
   th {
     position: sticky;
     top: 0;
-    background: #f3f4f6;
+    background: var(--raised);
     text-align: left;
   }
   th,
   td {
     padding: 3px 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--line);
   }
   .old {
-    color: #a33;
+    color: var(--error);
     font-family: var(--drawing-font);
   }
   .new {
-    color: #262;
+    color: var(--good);
     font-family: var(--drawing-font);
   }
   .buttons {
@@ -95,8 +95,8 @@
     margin-top: 12px;
   }
   .primary {
-    background: #1e6ee6;
-    color: #fff;
-    border-color: #1e6ee6;
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
   }
 </style>

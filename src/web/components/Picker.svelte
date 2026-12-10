@@ -275,7 +275,7 @@
     align-items: center;
     gap: 6px;
     font-size: 13px;
-    color: #445;
+    color: var(--text-2);
     margin: -4px 0 10px;
   }
   .picker {
@@ -330,7 +330,7 @@
   }
   .text span {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -357,8 +357,8 @@
     padding: 0;
   }
   .dots.on {
-    background: #e2ecfc;
-    border-color: #1e6ee6;
+    background: var(--picked);
+    border-color: var(--accent);
   }
   .menu {
     position: absolute;
@@ -370,10 +370,10 @@
     flex-direction: column;
     min-width: 160px;
     padding: 4px;
-    background: #fff;
-    border: 1px solid #c4c9d0;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 5px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+    box-shadow: 0 6px 20px var(--shadow);
   }
   .menu button,
   .menu .button {
@@ -386,28 +386,28 @@
   }
   .menu button:hover,
   .menu .button:hover {
-    background: #eef2f7;
+    background: var(--raised);
   }
   .button {
-    border: 1px solid #c8ccd2;
+    border: 1px solid var(--line);
     border-radius: 4px;
     text-decoration: none;
     color: inherit;
     text-align: center;
-    background: #fff;
+    background: var(--button);
   }
   .danger {
-    color: #a22;
+    color: var(--error);
   }
   .example {
     font-size: 13px;
-    color: #556;
+    color: var(--text-2);
     margin: -8px 0 18px;
   }
   .error {
-    color: #b00;
+    color: var(--error);
   }
   .muted {
-    color: #667;
+    color: var(--text-3);
   }
 </style>

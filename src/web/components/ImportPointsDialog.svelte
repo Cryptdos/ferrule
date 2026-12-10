@@ -90,7 +90,7 @@
 
 <style>
   .hint {
-    color: #556;
+    color: var(--text-2);
     font-size: 13px;
   }
   .row {
@@ -100,7 +100,7 @@
     margin: 6px 0;
   }
   label.button {
-    border: 1px solid #c8ccd2;
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 3px 8px;
     cursor: pointer;
@@ -111,14 +111,14 @@
   }
   .file {
     font-size: 13px;
-    color: #334;
+    color: var(--text);
   }
   .error {
-    color: #b00;
+    color: var(--error);
     font-size: 13px;
   }
   fieldset {
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 4px;
     font-size: 13px;
     display: flex;
@@ -132,7 +132,7 @@
   .scroll {
     max-height: 45vh;
     overflow: auto;
-    border: 1px solid #dde;
+    border: 1px solid var(--line);
   }
   table {
     border-collapse: collapse;
@@ -142,26 +142,26 @@
   th {
     position: sticky;
     top: 0;
-    background: #f3f4f6;
+    background: var(--raised);
     text-align: left;
   }
   th,
   td {
     padding: 3px 8px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
   }
   .what {
     white-space: nowrap;
   }
   tr.can-t td {
-    color: #b00;
+    color: var(--error);
   }
   tr.remove-plant td,
   tr.remove-point td {
-    color: #8a4a00;
+    color: var(--warn);
   }
   tr.skip td {
-    color: #889;
+    color: var(--text-3);
   }
   .warn {
     font-weight: 600;
