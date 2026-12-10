@@ -8,7 +8,7 @@
    * listed in the Devices window (v0.8 E114), the project's and the library's.
    */
   import { DEVICE_GROUPS, deviceRows, deviceSuits, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
-  import { setDevices } from "../../core/ops";
+  import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DeviceProps from "./DeviceProps.svelte";
 
@@ -41,8 +41,11 @@
     editor.designPick = { plant: [], row: r.key };
   }
   function setOne(r: DeviceRow, value: string) {
-    editor.apply((p) => setDevices(p, [r.key], value || null));
+    let took: TookTerminals[] = [];
+    editor.apply((p) => (took = setDevices(p, [r.key], value || null)));
     editor.designPick = { plant: [], row: r.key };
+    // A plant given a device with terminals took them (v0.8 E267): a toast says what was done.
+    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
   }
   /** The devices offered in a row: those that suit it, and the one it has. */
   const offered = (r: DeviceRow) => devices.filter((d) => deviceSuits(d, r) || d.id === r.device?.id);

@@ -84,7 +84,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
+  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -2659,9 +2659,9 @@
           {#if g}
             {#if el.symbol === "lamp" && sim.state.lamps[el.id]}
               <!-- A lit lamp glows in its own colour. -->
-              <circle class="sim-glow" cx={el.pos[0]} cy={el.pos[1]} r="2.6" style:fill={lampColour(el.params.colour)} />
+              <circle class="sim-glow" cx={el.pos[0]} cy={el.pos[1]} r="2.6" style:fill={lampColour(lampColourOf(editor.project, el))} />
               <circle class="sim-ring" cx={el.pos[0]} cy={el.pos[1]} r="1.9" />
-              <circle cx={el.pos[0]} cy={el.pos[1]} r="1.3" style:fill={lampColour(el.params.colour)} />
+              <circle cx={el.pos[0]} cy={el.pos[1]} r="1.3" style:fill={lampColour(lampColourOf(editor.project, el))} />
             {:else if sim.state.energised[el.id]}
               <!-- An energised coil (or transformer) is filled. -->
               <rect class="sim-on" x={el.pos[0] + g.body.x} y={el.pos[1] + g.body.y} width={g.body.w} height={g.body.h} />

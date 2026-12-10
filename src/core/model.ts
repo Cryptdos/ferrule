@@ -59,8 +59,9 @@ export const FORMAT = "ferrule";
  * 52: v0.8.x10 step 2a (E238), a wire's Number (numberWay).
  * 53: v0.8.x10 step 3 (E247), *Generic* read from the device: a plant's generic tick gone.
  * 54: v0.8.x10 step 5b (E254), an earth bar is its thread and its ways: no thickness, its size worked out.
+ * 55: v0.8.x10 step 9a (E267, E264), a plant device has terminals, a row each; a lamp device can set its colour.
  */
-export const FORMAT_VERSION = 54;
+export const FORMAT_VERSION = 55;
 
 export type ParamValue = string | number | boolean;
 

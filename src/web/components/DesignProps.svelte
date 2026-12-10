@@ -26,7 +26,7 @@
     type PointDesign,
   } from "../../core/design";
   import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
-  import { deletePlant, plantLabel, setExpectation, updatePlant } from "../../core/ops";
+  import { deletePlant, plantDiffersFromDevice, plantLabel, setExpectation, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
   import { formLabel, isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { powerPointsOf } from "../../core/modules";
   import { terminalLabel } from "../../core/terminals";
@@ -393,6 +393,13 @@
       {/if}
       {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
       <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
+      {#if dev && plantDiffersFromDevice(plant, dev)}
+        <!-- Its terminals changed on the plant since (v0.8 E267): one way only, the device's taken again, by hand (R48). -->
+        <p class="setline differs">Its terminals differ from its device's. <button class="link" title="Overwrite its terminals with its device's, in order: wires and points stay on by place" onclick={() => {
+          let took: TookTerminals | undefined;
+          if (editor.apply((p) => (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
+        }}>Take the device's</button></p>
+      {/if}
       <!-- Its maker and model print under its description on its view; *Generic* with no device, or a device with neither (v0.8 E247). -->
       <!-- Its device's details, read only here (v0.8 E161): greyed, under one line saying where they're edited. -->
       <p class="setline">Set on its device. <button class="link" onclick={() => (dev ? editor.goToDevice(dev.id) : editor.showDevice(`plant:${plant.id}`))} title={dev ? "The Devices window, with its device picked to edit" : "Its row in the Devices view, where a device is picked for it"}>Edit in Devices →</button></p>
@@ -444,6 +451,10 @@
 </div>
 
 <style>
+  /* A plant whose terminals differ from its device's (v0.8 E267). */
+  .setline.differs {
+    color: var(--warn);
+  }
   .setline {
     margin: 4px 0 2px;
     font-size: 11px;

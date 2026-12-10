@@ -28,6 +28,7 @@ What Ferrule is and does, and what it doesn't: the rules every build is made to.
 - **R10. Nothing is filled in by itself where it's set by hand:** a point's terminal roles (v0.6 E27), Panel data (v0.7 E34).
 - **R11. A colour set by hand is never changed by anything automatic** (E92).
 - **R12. A device is edited where it lives,** in the project or the library, and synced only by hand. A project opens with its own devices and reads nothing from the library until the Devices window is open. Importing never overwrites (E114).
+- **R48. A plant never changes a device. A device is changed in the Devices window; a plant out of step takes its device's, by hand** (E267, E266; ruled 9 Dec 2026). Giving a plant a device with terminals overwrites the plant's terminals with the device's, in order, nothing paired or asked; changed on the plant afterwards, its device line says it differs, and *Take the device's* overwrites them again. Nothing syncs by itself. A device carries no points: they're the plant's.
 - **R13. A door device's text is its part's label and nothing else,** with no tag beside a label (E184).
 - **R14. A push button's colour is its device's,** and it isn't on the schematic (E141).
 - **R46. With a device, the device's data governs a part; with none, what Draft sets stands** (E247, E264, E267; ruled 9 Dec 2026: the real part defines the part's configuration). A plant's *Generic* is read from its device (E247); a lamp's colour from its device where the device sets one (E264); a plant's terminals from its device when it's given one (E267).

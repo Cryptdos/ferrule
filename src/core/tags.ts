@@ -95,6 +95,11 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     const d = project.distributions.find((x) => x.id === el.params.testRail);
     if (d) t.testRail = d.name;
   }
+  // A lamp's colour from its device, where the device sets one (v0.8 E264, R46): its own is kept under it.
+  if (el.symbol === "lamp" && el.device) {
+    const c = project.devices?.find((d) => d.id === el.device)?.colour;
+    if (c) t.lampColour = c;
+  }
   // A plant view showing one of its sections (v0.8 E120): where the other is, said beside its break.
   if (el.symbol === "plant-view" && !el.params.pmod) {
     // Its maker and model, or *Generic* (v0.8 E139).

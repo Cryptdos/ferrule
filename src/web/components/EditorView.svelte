@@ -28,7 +28,7 @@
   import DevicesWindow from "./DevicesWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
+  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
   import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
@@ -354,7 +354,10 @@
     if (!value) return;
     const keys = tickedRows.map((r) => r.key);
     // Setting ticked rows lets them go (v0.8 E109).
-    if (editor.apply((p) => setDevices(p, keys, value === "-" ? null : value))) editor.deviceTicks = [];
+    let took: TookTerminals[] = [];
+    if (editor.apply((p) => (took = setDevices(p, keys, value === "-" ? null : value)))) editor.deviceTicks = [];
+    // Plant given a device with terminals took them (v0.8 E267): a toast says what was done.
+    if (took.length) editor.flash(took.length === 1 ? tookTerminalsText(took[0]!) : `${took.length} plant took their device's terminals: ${took.map((t) => t.plant).join(", ")}`);
   }
   /** The types in the view, with how many of each (v0.8 E108). */
   const devicesTypes = $derived(editor.mode === "design" && editor.designView === "devices" ? rowTypes(deviceRows(editor.project)) : []);

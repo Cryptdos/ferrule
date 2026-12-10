@@ -538,6 +538,14 @@ export const SUITS: { key: string; label: string }[] = [
 
 /** A device in the project's table, by id. */
 export const deviceById = (project: Project, id: string | undefined): ProjectDevice | undefined => (id ? project.devices?.find((d) => d.id === id) : undefined);
+/**
+ * A lamp's colour (v0.8 E264, R46): its device's where the device sets one, else its own as Draft set it, which is
+ * kept under the device's and back if that's cleared or the device changed. White where neither says.
+ */
+export function lampColourOf(project: Project, el: Pick<Element, "symbol" | "params" | "device">): string {
+  const dev = el.symbol === "lamp" ? deviceById(project, el.device)?.colour : undefined;
+  return dev || String(el.params.colour ?? "") || "Wh";
+}
 
 /** A drawn part's device; a terminal's is its strip's. */
 export function elementDevice(project: Project, el: Element): ProjectDevice | undefined {
@@ -679,7 +687,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
         continue;
       }
       const size = deviceSize(project, el);
-      const code = el.symbol === "lamp" ? String(el.params.colour ?? "") || "Wh" : el.symbol === "pushbutton" && el.params.head !== "estop" ? (deviceById(project, el.device)?.colour ?? "Bk") : undefined;
+      const code = el.symbol === "lamp" ? lampColourOf(project, el) : el.symbol === "pushbutton" && el.params.head !== "estop" ? (deviceById(project, el.device)?.colour ?? "Bk") : undefined;
       out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, door: isDoorDevice(project, el), ...size });
     }
     for (const el of pg.elements) {

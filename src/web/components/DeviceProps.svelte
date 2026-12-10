@@ -8,7 +8,9 @@
    */
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { BUTTON_COLOURS, deviceSays, type DeviceEntry, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceSays, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { LAMP_COLOURS } from "../../core/symbols";
+  import { PORT_KINDS, type PortKind } from "../../core/model";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -38,7 +40,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour">>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "terminals">>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -56,6 +58,23 @@
     editor.apply((p) => updateProjectDevice(p, d.id, rest as Partial<ProjectDevice>));
   }
   const num = (v: string) => Number(v);
+  /**
+   * A plant device's terminals (v0.8 E267): a row a terminal, as a plant's Terminals window has, never one typed box.
+   * A plant given the device takes them in order; a plant never changes them.
+   */
+  const terms = $derived<DeviceTerminal[]>(dev?.terminals ?? []);
+  function setTerms(list: DeviceTerminal[]) {
+    save({ terminals: list.length ? list : undefined });
+  }
+  function setTerm(i: number, patch: Partial<DeviceTerminal>) {
+    setTerms(terms.map((t, j) => (j === i ? clean({ ...t, ...patch }) : t)));
+  }
+  const clean = (t: DeviceTerminal): DeviceTerminal => ({ n: t.shownAs ? "" : t.n.trim(), ...(t.id?.trim() ? { id: t.id.trim() } : {}), ...(t.group?.trim() ? { group: t.group.trim() } : {}), ...(t.shownAs ? { shownAs: t.shownAs } : {}) });
+  /** *New terminal*: the next number after the highest. */
+  function newTerm() {
+    const nums = terms.map((t) => Number(t.n)).filter((n) => Number.isInteger(n) && n > 0);
+    setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
+  }
   const says = $derived(deviceSays(dev?.kind ?? ""));
   /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
   function setTakes(v: number, kind: Takes["kind"]) {
@@ -154,6 +173,44 @@
         </div>
       {/if}
     {/if}
+    {#if dev.kind === "lamp"}
+      <!-- A lamp's colour (v0.8 E264, R46): set, every lamp given this device is that colour, on the schematic, the door
+           and in Simulate, its own kept under it; empty, the lamp's own stands. -->
+      <label title="Set, every lamp given this device is this colour, its own colour greyed in Draft and kept under it. Empty, each lamp's own stands">Colour
+        <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
+          <option value="">None: each lamp's own</option>
+          {#each LAMP_COLOURS as c (c.code)}<option value={c.code}>{c.code} {c.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    {#if dev.kind === "plant"}
+      <!-- A plant device's terminals (v0.8 E267): a row each; a plant given it takes them in order. -->
+      <div class="terms">
+        <div class="termhead">Terminals <span class="hint">{terms.length ? `${terms.length}, in order: a plant given this device takes them` : "none yet"}</span></div>
+        {#if terms.length}
+          <table>
+            <thead><tr><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1">Id</th><th>Group</th><th title="A terminal, or a port drawn as its symbol">Shown as</th><th></th></tr></thead>
+            <tbody>
+              {#each terms as t, i (i)}
+                <tr>
+                  <td><input value={t.n} disabled={!!t.shownAs} placeholder="–" onchange={(e) => setTerm(i, { n: /^\d+$/.test(e.currentTarget.value.trim()) ? e.currentTarget.value : t.n })} /></td>
+                  <td><input value={t.id ?? ""} onchange={(e) => setTerm(i, { id: e.currentTarget.value })} /></td>
+                  <td><input value={t.group ?? ""} onchange={(e) => setTerm(i, { group: e.currentTarget.value })} /></td>
+                  <td>
+                    <select value={t.shownAs ?? ""} onchange={(e) => setTerm(i, { shownAs: (e.currentTarget.value || undefined) as PortKind | undefined })}>
+                      <option value="">Terminal</option>
+                      {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+                    </select>
+                  </td>
+                  <td><button class="x" title="Delete this terminal" onclick={() => setTerms(terms.filter((_, j) => j !== i))}>✕</button></td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+        <button onclick={newTerm}>New terminal</button>
+      </div>
+    {/if}
     {#if dev.kind === "pushbutton"}
       <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
       <label title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
@@ -222,6 +279,42 @@
 {/if}
 
 <style>
+  /* A plant device's terminals (v0.8 E267). */
+  .terms {
+    margin: 6px 0;
+  }
+  .termhead {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .terms table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin-bottom: 6px;
+  }
+  .terms th:nth-child(1) {
+    width: 17%;
+  }
+  .terms th:nth-child(4) {
+    width: 36%;
+  }
+  .terms th:nth-child(5) {
+    width: 26px;
+  }
+  .terms th {
+    text-align: left;
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .terms td input,
+  .terms td select {
+    width: 100%;
+  }
+  .terms .x {
+    padding: 2px 6px;
+  }
   /* A voltage with AC or DC still to pick (v0.6 E30): a notice on the form, not a finding. */
   select.amber {
     border-color: var(--warn);

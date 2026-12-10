@@ -6,7 +6,7 @@
  */
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
-import { isSerial, newSerial, nextName, parseComms, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type ProjectDevice } from "./devices";
+import { isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3088,6 +3088,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (patch.gives && patch.gives.v > 0) dev.gives = { v: patch.gives.v, ...(typeof patch.gives.ac === "boolean" ? { ac: patch.gives.ac } : {}) };
     else delete dev.gives;
   }
+  // A plant device's terminals (v0.8 E267), a row each: never one typed box. A plant never changes them (R48).
+  if ("terminals" in patch) {
+    const t = parseDeviceTerminals(patch.terminals);
+    if (t) dev.terminals = t;
+    else delete dev.terminals;
+  }
   // A controller module's model, as a sync brings it (v0.8 E114).
   if ("module" in patch) {
     const m = parseModuleTemplate(patch.module);
@@ -3171,11 +3177,86 @@ function fitGaItem(project: Project, it: GaItem): void {
  * `strip:<name>`, `plant:<id>`). A device that doesn't suit one of them is
  * refused. What's already placed on a GA takes the device's size.
  */
-export function setDevices(project: Project, keys: string[], deviceId: string | null): void {
+/** What giving plant its device did to its terminals (v0.8 E267), for the toast. */
+export interface TookTerminals {
+  plant: string;
+  count: number;
+  added: number;
+  removed: number;
+}
+
+/** The key a device's terminal is kept under on a plant: its number, or a port's name after a `~` (v0.6 E48). */
+const deviceTerminalKey = (t: DeviceTerminal, taken: string[]): string => {
+  if (t.n) return t.n;
+  const base = `~${(t.id ?? "").replace(/\s+/g, "") || "port"}`;
+  if (!taken.includes(base)) return base;
+  for (let i = 2; ; i++) if (!taken.includes(`${base}-${i}`)) return `${base}-${i}`;
+};
+
+/** Does a plant's terminal list differ from its device's (v0.8 E267): numbers, ids, groups or how they're shown, in order? */
+export function plantDiffersFromDevice(item: PlantItem, dev: Pick<ProjectDevice, "terminals"> | undefined): boolean {
+  const want = dev?.terminals ?? [];
+  if (!want.length) return false;
+  if (item.terminals.length !== want.length) return true;
+  return want.some((t, i) => {
+    const k = item.terminals[i]!;
+    const pin = item.pins?.[k] ?? {};
+    return (t.n ? t.n !== k : !k.startsWith("~")) || (t.id ?? "") !== (pin.id ?? "") || (t.group ?? "") !== (pin.group ?? "") || (t.shownAs ?? "") !== (pin.shownAs ?? "");
+  });
+}
+
+/**
+ * A plant takes its device's terminals (v0.8 E267): its first terminal becomes the device's first, its second the
+ * second, and so on, each taking the device's number, id, group and *shown as*. More on the device are added; fewer,
+ * the plant's last ones are removed. Nothing is paired, mapped or reordered, and nothing is asked. Wires and points
+ * stay on by place; a terminal removed from the end loses its wire's end and its place in any point, as a terminal
+ * deleted from a plant does, and Check says what's left loose or short (R10). A plant never changes its device (R48).
+ */
+export function takeDeviceTerminals(project: Project, plantId: string): TookTerminals {
+  const item = getPlant(project, plantId);
+  const dev = item.device ? devicesOf(project).find((d) => d.id === item.device) : undefined;
+  const want = dev?.terminals ?? [];
+  if (!want.length) throw new OpError(`${plantLabel(item)}'s device has no terminals`);
+  const removed = Math.max(0, item.terminals.length - want.length);
+  // The plant's last ones go, as a terminal deleted from it does today.
+  if (removed) updatePlant(project, plantId, { terminals: item.terminals.slice(0, want.length) });
+  // Each kept one renamed by place: first to a key of its own, so two never clash on the way.
+  const kept = [...item.terminals];
+  kept.forEach((k, i) => renamePin(project, item, k, `~@${i + 1}`));
+  const keys: string[] = [];
+  for (const t of want) keys.push(deviceTerminalKey(t, keys));
+  kept.forEach((_, i) => renamePin(project, item, `~@${i + 1}`, keys[i]!));
+  const added = want.length - kept.length;
+  if (added > 0) item.terminals = [...item.terminals, ...keys.slice(kept.length)];
+  // Each takes the device's id, group and how it's shown; a plant common stays the plant's.
+  const pins: Record<string, PinInfo> = {};
+  want.forEach((t, i) => {
+    const k = keys[i]!;
+    const was = item.pins?.[k] ?? {};
+    pins[k] = { ...(t.id ? { id: t.id } : {}), ...(t.group ? { group: t.group } : {}), ...(was.port ? { port: true } : {}), ...(was.common ? { common: true } : {}), ...(t.shownAs ? { shownAs: t.shownAs } : {}) };
+    if (!Object.keys(pins[k]!).length) delete pins[k];
+  });
+  item.pins = pins;
+  updatePlant(project, plantId, {});
+  return { plant: plantLabel(item), count: want.length, added: Math.max(0, added), removed };
+}
+
+/** What a toast says of it (v0.8 E267): *B9-12 has its device's 2 terminals; 1 removed*. */
+export function tookTerminalsText(t: TookTerminals): string {
+  const more = [t.added ? `${t.added} added` : "", t.removed ? `${t.removed} removed` : ""].filter(Boolean).join(", ");
+  return `${t.plant} has its device's ${t.count} terminal${t.count === 1 ? "" : "s"}${more ? `; ${more}` : ""}`;
+}
+
+/**
+ * Give things a device (v0.5 A70). Plant given a device with terminals takes them, in order (v0.8 E267): what was
+ * done is returned for a toast.
+ */
+export function setDevices(project: Project, keys: string[], deviceId: string | null): TookTerminals[] {
   const dev = deviceId ? devicesOf(project).find((d) => d.id === deviceId) : undefined;
   if (deviceId && !dev) throw new OpError(`No device "${deviceId}" in this project`);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const touched = new Set<string>();
+  const took: TookTerminals[] = [];
   // Every one checked first: a device that doesn't suit one changes none.
   for (const key of keys) {
     const suits = deviceKeySuits(project, key);
@@ -3203,13 +3284,17 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       for (const e of els.values()) if (e.symbol === "terminal" && String(e.params.strip ?? "X1") === id) touched.add(e.id);
     } else {
       const it = getPlant(project, id);
+      const before = it.device;
       if (deviceId) it.device = deviceId;
       else delete it.device;
       touched.add(id);
+      // Given a device with terminals, a plant (not a module) takes them in order (v0.8 E267).
+      if (deviceId && deviceId !== before && !it.module && dev?.terminals?.length) took.push(takeDeviceTerminals(project, id));
     }
   }
   for (const page of project.pages)
     for (const it of page.gaItems ?? []) if (it.kind === "device" && !it.part && ((it.module && touched.has(it.module)) || it.refs?.some((r) => touched.has(r)))) fitGaItem(project, it);
+  return took;
 }
 
 /** What a Devices-view key can take: the SUITS keys, or null when it names nothing that needs a device. */

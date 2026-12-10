@@ -47,7 +47,7 @@
   import { displayTag } from "../../core/tags";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
-  import { deviceById } from "../../core/ga";
+  import { deviceById, lampColourOf } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -346,12 +346,12 @@
           {#if estop}<circle class="head" {cx} {cy} r={Math.min(w, h) / 2} pathLength="100" />{/if}
           <circle class="bezel" {cx} {cy} r={estop ? r * 0.85 : r} style:stroke-width={bezelW} />
           {#if dp.kind === "lamp"}
-            {@const code = String(dp.el.params.colour ?? "") || "Wh"}
+            {@const code = lampColourOf(project, dp.el)}
             {@const on = !!lit?.has(dp.el.id)}
             {#if on}
               <!-- Lit in Simulate: it glows in its colour, as the schematic lamp does, and shows no code (E224). -->
-              <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(dp.el.params.colour)} />
-              <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(dp.el.params.colour)} />
+              <circle class="glow" {cx} {cy} r={r * 1.9} style:fill={lampGlow(lampColourOf(project, dp.el))} />
+              <circle class="lens lit" {cx} {cy} r={r * 0.72} style:fill={lampGlow(lampColourOf(project, dp.el))} />
             {:else}
               <!-- Its colour said by its code over a bold hatch (v0.8 E141, E231): nothing on a layout is printed in colour.
                    In Simulate an unlit lamp is drawn dim, its code too. -->
@@ -427,7 +427,7 @@
         {/if}
         {#if bp?.kind === "lamp" && lit?.has(bp.el.id)}
           <!-- Lit in Simulate: the glow shows from inside too. -->
-          <circle class="glow" {cx} {cy} r={Math.min(w, top) * 0.45} style:fill={lampGlow(bp.el.params.colour)} />
+          <circle class="glow" {cx} {cy} r={Math.min(w, top) * 0.45} style:fill={lampGlow(lampColourOf(project, bp.el))} />
         {/if}
         <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {#if c}

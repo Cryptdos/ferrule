@@ -35,6 +35,7 @@ import {
   addPlatesForDoors,
   addPage,
   addProjectDevice,
+  setDevices,
   addPlant,
   addSection,
   addSupply,
@@ -309,7 +310,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.tx2P2 = manual([inc3, "L2"], [tx2, "P2"], (a, b) => [[a[0], 8], [b[0], 8]]);
   wires.tx2S1 = manual([tx2, "S1"], [tx2Lamp, "+V"], (a, b) => [[a[0], a[1] + 1.5], [b[0], a[1] + 1.5]]);
   wires.tx2S2 = manual([tx2Lamp, "-V"], [tx2, "S2"], (a, b) => [[a[0], a[1] + 1], [b[0], a[1] + 1]]);
-  add("text", 127, 3, { label: ["WHAT TO CHECK", "L1-L2, across L1 and L2:", "in on P1's wire, back on P2's;", "ACROSS lit. Check quiet (400V)."].join("\n"), params: { width: 20 } });
+  add("text", 127, 3, { label: ["WHAT TO CHECK", "L1-L2, across L1 and L2:", "in on P1's wire, back on P2's;", "ACROSS lit. Check quiet (400V).", "LAMP 2 Rd: its device's (E264)."].join("\n"), params: { width: 20 } });
   note(116, 64, [
     "Simulate, at rest: the transformer feeds 24V and 0V;",
     "lamps 1 to 3 run down from the rail, however drawn;",
@@ -439,6 +440,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "the page below its box, side by side (E144).",
     "Earth rail E: dash-dot, its sign by E, two screens on it;",
     "sheet 13's two earth bars: delete one, Check: short (E149).",
+    "The sensor's device gives it terminals T1 and T2 (E267).",
   ]);
 
   // ---------------------------------------------------------------- 4. Numbers
@@ -1006,6 +1008,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.secondary = fS;
   qDoor.device = q1.device;
   doorLamp.device = lamp24.id;
+  // A lamp's device sets its colour (E264): LAMP 2 reads Rd on sheet 1 and the door, its own Wh kept under it.
+  lamps[1]!.device = dev({ name: "Lamp 24 V AC, red", part: "LMP-24R", kind: "lamp", w: 22, h: 22, takes: { v: 24, kind: "ac" }, va: 5, colour: "Rd" }).id;
+  // A sensor given a device with terminals (E267): it takes them in order, 1 T1 and 2 T2, its wires and point kept.
+  const sensorDev = dev({ name: "Temperature sensor, two-wire", part: "TS-2W", kind: "plant", w: 1, h: 1, terminals: [{ n: "1", id: "T1" }, { n: "2", id: "T2" }] });
+  setDevices(p, [`plant:${plant.temp!.id}`], sensorDev.id);
 
   // ---------------------------------------------------------------- 11. Feeds (E143)
   // A panel router's 24 V supply from the Controls supply, its two wires to two feeds side by side: no rail line, each
