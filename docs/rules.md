@@ -88,6 +88,9 @@ Settled, and not to creep back.
   - *power in/out* (E174)
   - *Panel wire* and *Field core* (E169)
   - *Waiting* (E203)
+  - *Schedules*, Design's, in place of *Points schedule* (E282)
+  - *Add terminal* (E277)
+  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, *Changeover*, *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
 
@@ -108,6 +111,8 @@ Settled, and not to creep back.
   - **Right-click:** Layout's align and distribute menu, the only right-click menu.
   - **Esc:** cancel, then close the top window, then clear the selection.
 - **R47. The interface's colours come from one palette; a component's style writes none in place. The sheet isn't themed** (E260, 10 Dec 2026). The palette (`src/web/palette.css`) names about thirty colours (29 with E288's filled button and its text), and each theme is one set of values for those names, Dark's read from Dark+ (E288); a test fails where a component's style writes a colour of its own. Paper, ink, Colour check's and Simulate's colours are the drawing's, not the theme's (R22), and print and PDF are white paper and black ink whatever the theme.
+
+- **R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026). A picked plant's settings are the block on its page, a picked point's the strip at the foot of the page (in Equipment and in Controller alike), and a picked module's, slot's or the controller's the strip under the rail; no card changes size. Draft and Layout keep Properties.
 
 ## H. Files
 

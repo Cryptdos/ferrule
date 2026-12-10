@@ -3297,7 +3297,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *From the sweep, 10 Dec 2026:* E292 takes Design's Properties column away. *Delete point* is then in the point's strip, and *Delete system* in the system's menu in the list, where it is already.
   - **The top bar loses** *Duplicate ×n…* (E282).
 
-- [ ] **E279. A plant with no device: its links open the Devices window, and *Set on its device* goes.** *Fix. `DesignProps.svelte` (lines 395 and 405), `editor.svelte.ts` (`showDevice`), E246, E265. Raised 10 Dec 2026, on build 0.8.157; E246 marked broken in `qa-v0.8.157.md`.*
+- [x] **E279. A plant with no device: its links open the Devices window, and *Set on its device* goes.** *Built: PR 364.* *Fix. `DesignProps.svelte` (lines 395 and 405), `editor.svelte.ts` (`showDevice`), E246, E265. Raised 10 Dec 2026, on build 0.8.157; E246 marked broken in `qa-v0.8.157.md`.*
 
   - *What was found:* with no device, *Devices →* and *Edit in Devices →* do nothing. Read at 0.8.157: both call `showDevice`, which goes to the plant's row in Equipment, where you already are. It was written for the Devices view E265 took away.
   - With no device, *Devices →* opens the Devices window. The line *Set on its device. Edit in Devices →* and the greyed Maker and Model show only when it has a device.
@@ -3417,7 +3417,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - A timer's set time stays in Draft (ruled 10 Dec 2026: "good call"). A selector's position names are labels, so the drawing's by the rule above.
   - The file changes (new fields on a device): the format moves on (R42). The examples' devices are filled in to match what their parts set today.
 
-- [ ] **E292. Design is edited in place; its Properties column goes.** *Tweak. `DesignView.svelte`, `DesignProps.svelte`, `ControllerProps.svelte`, `ControllerView.svelte`, `PlantPage.svelte`, `PartPage.svelte`, E265, E277, E278, R6. Raised and ruled 10 Dec 2026, on build 0.8.157. Pictures: the canvas *Ferrule mock-ups: 0.8.157 QA*, its row *Design edited in place*.*
+- [x] **E292. Design is edited in place; its Properties column goes.** *Built: PR 364.* *Tweak. `DesignView.svelte`, `DesignProps.svelte`, `ControllerProps.svelte`, `ControllerView.svelte`, `PlantPage.svelte`, `PartPage.svelte`, E265, E277, E278, R6. Raised and ruled 10 Dec 2026, on build 0.8.157. Pictures: the canvas *Ferrule mock-ups: 0.8.157 QA*, its row *Design edited in place*.*
 
   - *Your words:* removing Properties and editing at the point where the thing is may streamline it and read better; the more that's readily accessible, with less clicking, the better.
   - **Equipment, a plant:** its settings (device, system, connects, mark, power) are a block under its name on its page.
