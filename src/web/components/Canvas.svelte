@@ -84,7 +84,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
+  import { detailAround, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -712,13 +712,26 @@
     return dragGaps(box, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale);
   });
 
+  /** A distance of the one item picked (v0.8 E216); through a frame, its own sheet's points too (E257). */
+  type PickedGap = { id: string; from: Vec; to: Vec; gap: number; src?: { pageId: string; from: Vec; to: Vec } };
   /**
    * The one layout item picked (v0.8 E216): its distances, as a drag shows them (E198), to click and type. Off with
    * the *Guides* switch (E178), as while dragging; none on a detail sheet, where items are seen through frames.
    */
-  const pickedGaps = $derived.by((): { id: string; from: Vec; to: Vec; gap: number }[] => {
-    if (sim || editor.mode !== "ga" || !frame || !page.ga || page.ga.view === "detail" || gesture || settings.guides === false) return [];
+  const pickedGaps = $derived.by((): PickedGap[] => {
+    if (sim || editor.mode !== "ga" || !frame || !page.ga || gesture || settings.guides === false) return [];
     if (editor.selection.length !== 1) return [];
+    // Picked through a detail's frame (v0.8 E257): its distances as a drag through the frame shows them, kept while
+    // it's picked, to what the frame shows or its edge.
+    const seenBy = frameViews.find((v) => (v.page.gaItems ?? []).some((i) => i.id === editor.selection[0] && seenIn(v, i)));
+    if (seenBy) {
+      const it = (seenBy.page.gaItems ?? []).find((i) => i.id === editor.selection[0])!;
+      if (it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return [];
+      const others = throughSeen(seenBy).filter((i) => i.id !== it.id && i.kind !== "frame");
+      const gaps = dragGaps({ x: it.x, y: it.y, w: it.w, h: it.h }, others, { x0: seenBy.det.x, y0: seenBy.det.y, w: seenBy.det.w, h: seenBy.det.h }, (30 * UNIT_MM * frame.scale) / seenBy.k);
+      return gaps.map((q) => ({ ...q, id: it.id, from: frameMmPoint(seenBy, q.from), to: frameMmPoint(seenBy, q.to), src: { pageId: seenBy.page.id, from: q.from, to: q.to } }));
+    }
+    if (page.ga.view === "detail") return [];
     const it = (page.gaItems ?? []).find((i) => i.id === editor.selection[0]);
     if (!it || it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return [];
     const others = (page.gaItems ?? []).filter((i) => i.id !== it.id && !i.dim && i.kind !== "detail" && i.kind !== "frame");
@@ -726,8 +739,8 @@
     return dragGaps({ x: it.x, y: it.y, w: it.w, h: it.h }, others, { x0: z.x0, y0: z.y0, w: z.w, h: z.h }, 30 * UNIT_MM * frame.scale).map((q) => ({ ...q, id: it.id }));
   });
   /** A distance being typed (v0.8 E216): which, and where its box is on screen. */
-  let gapEdit: { q: { id: string; from: Vec; to: Vec; gap: number }; left: number; top: number; text: string } | null = $state(null);
-  function openGapEdit(q: { id: string; from: Vec; to: Vec; gap: number }, e: MouseEvent) {
+  let gapEdit: { q: PickedGap; left: number; top: number; text: string } | null = $state(null);
+  function openGapEdit(q: PickedGap, e: MouseEvent) {
     // On the click, not the press: the press would take the focus from the box as it opens.
     e.stopPropagation();
     const t = (e.currentTarget as SVGElement).getBoundingClientRect();
@@ -735,17 +748,19 @@
     gapEdit = { q, left: t.left + t.width / 2 - (w?.left ?? 0), top: t.top + t.height / 2 - (w?.top ?? 0), text: String(q.gap) };
   }
   /** The item moved along the distance's line so the gap is what's typed: one edit, landing as if dragged there. */
-  function setGap(q: { id: string; from: Vec; to: Vec; gap: number }, want: number) {
-    const d = gapMove(q, want);
+  function setGap(q: PickedGap, want: number) {
+    // Through a frame (v0.8 E257) the item moves on its own sheet, by the distance in that sheet's mm.
+    const d = gapMove(q.src ? { ...q, from: q.src.from, to: q.src.to } : q, want);
     if (!d[0] && !d[1]) return;
-    const pid = editor.pageId;
-    const it = (page.gaItems ?? []).find((i) => i.id === q.id);
+    const pid = q.src?.pageId ?? editor.pageId;
+    const on = editor.project.pages.find((x) => x.id === pid) ?? page;
+    const it = (on.gaItems ?? []).find((i) => i.id === q.id);
     if (!it) return;
     const before = devicesAt(pid);
     const ok = editor.apply((p) => {
       if (it.kind === "device") {
         const n = { ...it, x: it.x + d[0], y: it.y + d[1] };
-        const ry = snapToRail(page, n);
+        const ry = snapToRail(on, n);
         dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld });
       } else moveGaItems(p, pid, [it.id], d);
     });
@@ -1157,7 +1172,9 @@
     const on = (g.kind === "gadrag" || g.kind === "gasize") && g.pageId ? (editor.project.pages.find((x) => x.id === g.pageId) ?? page) : page;
     const items = on.gaItems ?? [];
     if (g.kind === "gadrag" && (g.delta[0] || g.delta[1])) {
-      const moved = items.filter((i) => g.ids.includes(i.id)).map((i) => {
+      // A rail dragged takes what's on it (v0.8 E253); with Alt it goes alone.
+      const ids = altHeld ? g.ids : withRailKit(on, g.ids);
+      const moved = items.filter((i) => ids.includes(i.id)).map((i) => {
         // A dimension's line moves across its axis; its points stay on what they measure.
         if (i.dim) return { ...i, dim: { ...i.dim, at: i.dim.at + (i.dim.axis === "h" ? g.delta[1] : g.delta[0]) } };
         const n = { ...i, x: i.x + g.delta[0], y: i.y + g.delta[1] };
@@ -1174,8 +1191,10 @@
       const it = items.find((i) => i.id === g.id);
       // Trunking: its length only (v0.8 E190). An earth bar: its width only, its length from its points (E229).
       const bar = it?.kind === "earthbar";
-      const tw = (it?.kind === "trunking" && it.upright) || (bar && it!.w >= it!.h);
-      const th = (it?.kind === "trunking" && !it.upright) || (bar && it!.h > it!.w);
+      // A DIN rail's width stays 35 mm (v0.8 E251): only its length is dragged.
+      const rail = it?.kind === "rail";
+      const tw = (it?.kind === "trunking" && it.upright) || (bar && it!.w >= it!.h) || (rail && it!.h > it!.w);
+      const th = (it?.kind === "trunking" && !it.upright) || (bar && it!.h > it!.w) || (rail && it!.w >= it!.h);
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
@@ -1860,7 +1879,7 @@
           dropGaDevice(p, pid, one.id, { x: one.x + g.delta[0], y: to?.y ?? one.y + g.delta[1] }, { free: altHeld });
           return;
         }
-        moveGaItems(p, pid, g.ids, g.delta);
+        moveGaItems(p, pid, g.ids, g.delta, { alone: altHeld });
         // Keep a device's snap onto a rail.
         if (g.ids.length === 1 && moved?.get(g.ids[0]!)) updateGaItem(p, pid, g.ids[0]!, { y: moved.get(g.ids[0]!)!.y });
       });

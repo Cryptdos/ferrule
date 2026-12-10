@@ -204,3 +204,12 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **E255.** `selectorAngle` (`ga.ts`) gives the knob's direction from Simulate's position, by E192's angles. Every selector's position is handed to the layout (through details too). *Seen with it:* a two-position selector at rest, off, points 45° left where the drawing has it straight up: that's its first position's direction, as E192 has it.
 - **E259.** `doorSheetParts` (`ga.ts`): a door front's device parts and those of the door devices a detail on the sheet shows (anywhere in the detail's box). *This sheet* on a layout sheet lists those rows; on KS-01's door, *Operate* lists five and *Watch* six.
 - **Prints:** nothing moved (Simulate isn't printed).
+
+### Step 5a (PR 344): E251, E252, E253, E257, E243
+
+- **E251.** `DIN_RAIL_MM` (35, `ga.ts`). A rail's Properties show *Width 35 mm* fixed and a *Length*; its handles drag only its length, and a width set any other way is put back to 35. The fixtures' rails were 35 mm already; nothing moved.
+- **E252.** `drawnGaItems` draws by rank, not by the order added: label plates, then trunking, rails and earth bars, then devices and strips, then the rest. A plate's words are drawn in a second pass after the devices, so a plate under a device keeps its engraving readable.
+- **E253.** `withRailKit` (`ga.ts`) adds what `railFill` reads as on a rail to a move of it: dragged, nudged with the arrows, or placed by a typed distance. **Called:** `Alt` held while dragging moves the rail alone (the preview shows it alone too); a key row for it comes in step 6 with the hint rows. A nudge moves the kit with the rail rather than holding it to the plate.
+- **E257, seen failing first** in a browser on KS-01's door detail: at 0.8.142 a device picked through the frame showed its distances while dragged and none after the click (0 shown); with this build it shows four. The picked gaps are worked out through the frame (`frameView`), from the frame that shows the device, and a distance typed is in its own sheet's mm.
+- **E243.** `plateUnder` asks that the device and its legend lie wholly inside the plate, where it asked for the device's middle; a selector's words are judged with its legend plate's square. KS-01's cases were wholly covered or wholly clear already.
+- **Prints:** nothing moved.
