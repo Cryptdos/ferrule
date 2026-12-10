@@ -159,6 +159,11 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 
 - **E293 was added for this build, built last** (the user's word): a LAN drawn as it's wired. It's step 7c in §3, after Design's rework and before the build. Brought into the repo with step 2's PR.
 
+### The list later the same evening (10 Dec 2026, 20:14)
+
+- **E294 and E295 were logged for a twelfth fix build, marked not to be built in this one** (the Network view as a block diagram read down, with *Export PDF*; a run of many devices on a network with no plant each). Brought into the repo's list with step 3's PR, unticked. Nothing of them is built here.
+- **The picked boards are in the folder as pictures** (`mockups\x11\`), staged to look at; they never come into the repo.
+
 ### Step 1 (PR 355): E274, E275, E280, E282, E283, E279 (Layout's part)
 
 - **E274 and E275, seen failing first** on Dark: the part picker's icons near-black on the panel, the Network view's drawing black on dark grey. One cause: both draw through `Prims`, the sheet's own component, whose ink was written black. `Prims` now draws in `--prim-ink`, black unless a parent sets it; `SymbolIcon` and the Network view set it to the palette's text (and the paper under a symbol's filled parts to their own ground). Nothing on a sheet sets it: no print moved. *E274's list:* the Draft browser's part picker is the only list that draws part icons; Equipment's *Parts* and *To draw* have none.
@@ -178,6 +183,14 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **Found with it:** `v08x9step4b`'s test that builds and checks KS-01 and CP-01 took 5.6 s here against bun's 5 s limit: given 30 s. Nothing it checks changed.
 - **Looked at:** E260's sweep in Dark (Draft, Check, To draw, Schedules, Supplies, the Devices window, Equipment's two lists, Controller, Network, Simulate, a door): neutral greys, no blue cast, quiet text and the amber warning readable.
 - **Prints:** nothing moved on any sheet of the five examples.
+
+### Step 3 (PR 357): E276, E285
+
+- **E276.** A leg has `colourAt` beside `labelAt` (format 56). `wireTexts` places a colour that's been slid where it was put, on its side of the wire there, with no search (set by hand, as a slid number is); one not slid sits across from the number as E272 puts it, and goes with the number when the number is slid. The canvas reads which text was grabbed (`data-role`) and slides that one alone; Properties' *Number and colour back to their place* clears both. A wire whose label a link end prints (A27) prints its own again once either is slid. CK-85 reads each where it now is, through the same sheet texts.
+- **KS-01 sheet 16 gains SLIDE (a push button) feeding SLID (a lamp),** the wire between orange by hand, its colour slid to 0.85 of its length: its number stays at the middle, on its left, its colour by the lamp on its right. **Called:** a lamp, not a coil: a coil with no contacts is a Check warning the case doesn't need. KS-01's pinned findings move by the counts only (two more parts: 71 of 106 with no device, 37 loads, 75 parts off a layout).
+- **E285, as the board draws it.** `justifyLinkBlock` (`symbols.ts`) runs after the block's drag: a link end's lines over two are re-anchored by where the block sits against its arrow (within ±0.6 of the end's point): over or under it, centred; else start or end. Where it's left as placed, every link end already sat on the side the rule gives, so nothing moved there.
+- **KS-01's three cases:** TO CONTROLLER (sheet 3) wrapped as placed, its lines starting together; FROM DOOR SWITCH (sheet 5) wrapped and dragged under its arrow, centred (it shows its source's label, TO DI1, with its place); TO DI1 (sheet 6) wrapped and dragged left of its arrow, its lines ending together by the arrow. An older E148 test that held every link end to one line now leaves out those given a *Label width*.
+- **Prints:** KS-01 sheets 3, 5, 6 and 16 moved, as the plan has it; nothing else on any example.
 
 ## 7. What follows
 

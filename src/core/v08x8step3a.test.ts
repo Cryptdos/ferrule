@@ -77,7 +77,10 @@ describe("E148: a lighter link end", () => {
   });
   test("one line of text beside it: what it goes to, then its partner's place, in brackets", () => {
     let seen = 0;
-    for (const l of links) {
+    // One line unless it's given a *Label width* (v0.8 E235): KS-01's three wrapped ones (v0.8.x11 E285) read here
+    // with their width and drag taken off.
+    for (const l0 of links) {
+      const l = { ...l0, params: { ...l0.params, labelWidth: 0 }, labelAt: undefined };
       const t = elementTexts(l, p);
       const texts = localGeometry(l, t).prims.filter((x): x is Extract<Prim, { t: "text" }> => x.t === "text" && !!x.block);
       expect(texts.length).toBeLessThanOrEqual(1);

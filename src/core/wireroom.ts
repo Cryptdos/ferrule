@@ -83,12 +83,24 @@ function obstacles(project: Project, page: Page, route?: (s: Segment) => Vec[]):
  * in the sheet's order, each kept clear of the wires, the parts and the text already placed. None where a link end
  * carries it (A27). `at` says where a wire's text is slid to by hand, if it is (while it's dragged, too).
  */
-export function sheetWireTexts(project: Project, page: Page, route?: (s: Segment) => Vec[], at?: (s: Segment) => number | undefined): Map<string, WireText[]> {
+export function sheetWireTexts(
+  project: Project,
+  page: Page,
+  route?: (s: Segment) => Vec[],
+  at?: (s: Segment) => number | undefined,
+  colourAt?: (s: Segment) => number | undefined,
+): Map<string, WireText[]> {
   // Worked out once a redraw where the routes and the text are the sheet's own (v0.8 E234); a drag works it out afresh.
-  if (!route && !at) return projectMemo(project, page, "wireTexts", () => sheetWireTextsOf(project, page, undefined, (s) => s.labelAt));
-  return sheetWireTextsOf(project, page, route, at ?? ((s) => s.labelAt));
+  if (!route && !at && !colourAt) return projectMemo(project, page, "wireTexts", () => sheetWireTextsOf(project, page, undefined, (s) => s.labelAt, (s) => s.colourAt));
+  return sheetWireTextsOf(project, page, route, at ?? ((s) => s.labelAt), colourAt ?? ((s) => s.colourAt));
 }
-function sheetWireTextsOf(project: Project, page: Page, routeGiven: ((s: Segment) => Vec[]) | undefined, at: (s: Segment) => number | undefined): Map<string, WireText[]> {
+function sheetWireTextsOf(
+  project: Project,
+  page: Page,
+  routeGiven: ((s: Segment) => Vec[]) | undefined,
+  at: (s: Segment) => number | undefined,
+  colourAt: (s: Segment) => number | undefined,
+): Map<string, WireText[]> {
   const route = routeGiven ?? ((s: Segment) => routeOf(page, s));
   const all = obstacles(project, page, routeGiven);
   // Text keeps a little clear of a vertical wire beside it (v0.8 E220, E271): poles 3 units apart take four characters
@@ -103,11 +115,12 @@ function sheetWireTextsOf(project: Project, page: Page, routeGiven: ((s: Segment
     const pts = route(seg);
     const label = labels.get(seg.id) ?? {};
     const a = at(seg);
-    if (a === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
+    const ca = colourAt(seg);
+    if (a === undefined && ca === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
     // Its own wire's other runs are in the way too (v0.8.x10, with E238): the text is never put across a run of its own
     // wire. The run it's beside never meets it: it sits clear of that run by more than the run's box.
     const room: Room = (r) => !near.some((o) => (o.hit.id !== seg.id || o.hit.kind === "wire") && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
-    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), ...(seg.numberWay ? { way: seg.numberWay } : {}), room });
+    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), ...(ca !== undefined ? { colourAt: ca } : {}), ...(seg.numberWay ? { way: seg.numberWay } : {}), room });
     for (const t of texts) placed.push({ r: wireTextBox(t), seg: seg.id });
     out.set(seg.id, texts);
   }

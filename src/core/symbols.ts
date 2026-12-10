@@ -3412,6 +3412,31 @@ export interface GeometryText {
  * Element geometry relative to its origin, already rotated, with the tag,
  * cross-reference and label placeholders filled in.
  */
+/**
+ * A link end's label on more than one line (v0.8 E285), justified to the side its arrow is on: the block's lines start
+ * together where the arrow is on its left, end together where it's on its right, and are centred where the block is over
+ * or under the arrow. One line is left as it is. The arrow sits about the end's own point, within ±0.6 of it.
+ */
+function justifyLinkBlock(prims: Prim[]): void {
+  const idx = prims.flatMap((q, i) => (q.t === "text" && q.block && !q.vertical ? [i] : []));
+  if (idx.length < 2) return;
+  const span = (q: Extract<Prim, { t: "text" }>): [number, number] => {
+    const tw = textWidth(q.text, q.size);
+    const x = q.at[0];
+    return q.anchor === "end" ? [x - tw, x] : q.anchor === "middle" ? [x - tw / 2, x + tw / 2] : [x, x + tw];
+  };
+  const texts = idx.map((i) => prims[i] as Extract<Prim, { t: "text" }>);
+  const spans = texts.map(span);
+  const left = Math.min(...spans.map((r) => r[0]));
+  const right = Math.max(...spans.map((r) => r[1]));
+  const ARROW = 0.6;
+  const side: Anchor = left < ARROW && right > -ARROW ? "middle" : left >= ARROW ? "start" : "end";
+  const x = side === "start" ? left : side === "end" ? right : (left + right) / 2;
+  idx.forEach((i, k) => {
+    prims[i] = { ...texts[k]!, at: [x, texts[k]!.at[1]], anchor: side };
+  });
+}
+
 /** How wide laid-out text actually is (its longest line). */
 function wrappedWidth(prims: Prim[]): number {
   let w = 0;
@@ -3482,6 +3507,10 @@ export function localGeometry(el: Element, texts: string | GeometryText): Geomet
       if (q.t === "text" && inLabelBlock(q)) prims[i] = { ...q, at: [q.at[0] + dx, q.at[1] + dy] };
     }
   }
+  // A link end's label on more than one line is justified to its arrow's side (v0.8 E285): read from where its block sits
+  // against the arrow, after a drag too. Over or under the arrow (their widths overlap across): centred on the block.
+  // Else, arrow on its left: lines start together on the left; arrow on its right: they end together on the right.
+  if (el.symbol === "link") justifyLinkBlock(prims);
   // A coil's tag moved by hand, by itself (v0.8 E136).
   if (el.tagAt && (el.tagAt[0] || el.tagAt[1])) {
     const [dx, dy] = el.tagAt;

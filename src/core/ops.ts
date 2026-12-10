@@ -665,6 +665,23 @@ export function setWireLabelAt(project: Project, pageId: string, id: string, at:
   else seg.labelAt = Math.round(Math.max(0, Math.min(1, at)) * 1000) / 1000;
 }
 
+/**
+ * Slide a wire's colour along it on its own (v0.8 E276): a place apart from its number's, at a fraction 0–1 of its drawn
+ * length; null puts it back beside the number.
+ */
+export function setWireColourAt(project: Project, pageId: string, id: string, at: number | null): void {
+  const seg = getSegment(getPage(project, pageId), id);
+  if (at === null) delete seg.colourAt;
+  else seg.colourAt = Math.round(Math.max(0, Math.min(1, at)) * 1000) / 1000;
+}
+
+/** A wire's number and colour both back where they start (v0.8 E276: *Reset* puts both back). */
+export function resetWireTexts(project: Project, pageId: string, id: string): void {
+  const seg = getSegment(getPage(project, pageId), id);
+  delete seg.labelAt;
+  delete seg.colourAt;
+}
+
 export function setWireKind(
   project: Project,
   pageId: string,

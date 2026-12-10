@@ -56,6 +56,7 @@ import {
   updatePlant,
   updateProjectInfo,
   setWireColour,
+  setWireColourAt,
   setWireKind,
   setWireLabelAt,
   setExpectation,
@@ -370,7 +371,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.tempView = ttv;
   const te = add("terminal", 70, BOUNDARY);
   const tf = add("terminal", 73, BOUNDARY);
-  const tlink = add("link", 76, 40, { label: "TO CONTROLLER" });
+  // E285 (v0.8.x11): wrapped by its Label width, its arrow on its left: its lines start together on the left.
+  const tlink = add("link", 76, 40, { label: "TO CONTROLLER", params: { labelWidth: 6 } });
   wires.analogueField = w([ttv, "1"], [te, "2"]);
   wires.analogueBack = w([te, "1"], [tlink, "1"]);
   w([ttv, "2"], [tf, "2"]);
@@ -529,7 +531,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   parts.diFirst = placePlantView(p, page.id, di.id, [10, 54], 8);
   parts.diEmpty = placePlantView(p, page.id, di.id, [70, 64]);
   // DI1 carries on to sheet 6's door switch, through a link end.
-  const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH" });
+  // E285 (v0.8.x11): it shows its source's label, wrapped, and dragged under its arrow: its lines centred on it.
+  const fromDoor = add("link", 10, 62, { label: "FROM DOOR SWITCH", params: { labelWidth: 4 } });
+  updateElement(p, page.id, fromDoor.id, { labelAt: [-2.6, 2.6] });
   w([parts.diFirst, "1"], [fromDoor, "1"]);
   // A plant drawn a section at a time (E112): its power from the panel, its three-phase Power input ticked. Its
   // Controls here; its Power on sheet 1, under the three-phase supply.
@@ -666,7 +670,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const cb = add("terminal", 63, BOUNDARY);
   const hand = add("selector", 67, 36, { label: "INHIBIT" });
   parts.inhibit = hand;
-  const dil = add("link", 67, 20, { label: "TO DI1" });
+  // E285 (v0.8.x11): wrapped, and dragged to the left of its arrow: its lines end together on the right, by the arrow.
+  const dil = add("link", 67, 20, { label: "TO DI1", params: { labelWidth: 4 } });
+  updateElement(p, page.id, dil.id, { labelAt: [-6, -2.5] });
   pairLinkEnds(p, dil.id, fromDoor.id);
   w([c24, "56"], [ca, "1"]);
   w([ca, "2"], [swv, "1"]);
@@ -1320,6 +1326,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const shortTerm = add("terminal", 66, BOUNDARY);
   wires.shortToTerminal = w([shortContact, "14"], [shortTerm, "1"]);
   parts.shortContact = shortContact;
+  // E276 (v0.8.x11): a wire's colour slid on its own, down past its number. The wire from SLIDE to SLID is orange by
+  // hand, so its colour prints (E268); its number stays where it's placed, the colour where it was put.
+  const slidPb = add("pushbutton", 92, 20, { label: "SLIDE" });
+  const slidLamp = add("lamp", 92, 44, { label: "SLID" });
+  w([wt24, "92"], [slidPb, "13"]);
+  wires.slidColour = w([slidPb, "14"], [slidLamp, "+V"]);
+  w([slidLamp, "-V"], [wt0, "92"]);
+  setWireColour(p, page.id, [wires.slidColour.id], "Og");
   // E261: an incoming supply wired straight onto a rail, no isolator. The incoming cable is a field core, dashed, with
   // no number or colour of its own; the rails carry the supply's number and colour.
   const direct = addSupply(p, { name: "Direct", voltage: 230, system: "1ph", conductors: [{ name: "DL", colour: "Bn" }, { name: "DN", colour: "Bu" }] });
@@ -1343,8 +1357,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "its cable dashed, a field core with no choice (E261).",
     "A wire's Number set Across or Along stays so,",
     "and Check says if it then sits on something.",
+    "SLIDE to SLID: its colour slid down on its own,",
+    "past its number, which stays put (E276).",
   ]);
   routePage(avoid, wtext);
+  setWireColourAt(p, page.id, wires.slidColour.id, 0.85);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).

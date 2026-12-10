@@ -423,6 +423,8 @@ export function wireTexts(
     railTo?: boolean;
     /** Slid along the wire by hand: 0–1 of its length. */
     labelAt?: number;
+    /** Its colour slid on its own (v0.8 E276): 0–1 of its length. Unset: beside the number. */
+    colourAt?: number;
     /** What's clear on the sheet (v0.8 E153), for text beside a vertical leg. */
     room?: Room;
     /** The number is its supply's: the tag size, not the wire size (v0.8 E220). */
@@ -480,8 +482,17 @@ export function wireTexts(
     return at;
   };
 
+  /** The colour where it was slid to on its own (v0.8 E276): on its side of the wire there, as set, with no search. */
+  const colourSlid = (f: number): WireText => {
+    const { at, leg } = pointAlong(points, f);
+    const a = points[leg]!;
+    const b = points[leg + 1] ?? a;
+    return colourAt(at, a[0] === b[0] && a[1] !== b[1]);
+  };
+
   if (!parts.length) {
     // A colour and no number printed (v0.8 E270): the colour alone, on its side.
+    if (info.colourAt !== undefined && colourPart) return [colourSlid(info.colourAt)];
     if (info.labelAt !== undefined) {
       const { at, leg } = pointAlong(points, info.labelAt);
       const a = points[leg]!;
@@ -496,8 +507,10 @@ export function wireTexts(
   const withColour = (placed: { texts: WireText[]; c: Vec; upright: boolean }): WireText[] => {
     if (!colourPart) return placed.texts;
     const texts = [...placed.texts];
-    // Beside the same point as the number (slid by hand, both slide together): first after the number, as it read.
-    const colour = info.labelAt !== undefined ? colourAt(placed.c, placed.upright) : placeColour(placed.c, placed.upright);
+    // Slid on its own (v0.8 E276), where it was put; else beside the same point as the number (the number slid by hand,
+    // the colour goes with it until it's slid itself): first after the number, as it read.
+    const colour =
+      info.colourAt !== undefined ? colourSlid(info.colourAt) : info.labelAt !== undefined ? colourAt(placed.c, placed.upright) : placeColour(placed.c, placed.upright);
     texts.splice(Math.min(1, texts.length), 0, colour);
     return texts;
   };
@@ -760,7 +773,7 @@ export function wireLabelOf(project: Project, page: Page, seg: Segment): WireLab
  * Not once the label has been dragged along the wire by hand.
  */
 export function labelOnLinkEnd(page: Page, seg: Segment, points: Vec[], label: WireLabel): boolean {
-  if (seg.labelAt !== undefined) return false;
+  if (seg.labelAt !== undefined || seg.colourAt !== undefined) return false;
   const atLink = [seg.from, seg.to].some((r) => findElement(page, r[0])?.symbol === "link");
   return atLink && !labelFits(points, label);
 }
