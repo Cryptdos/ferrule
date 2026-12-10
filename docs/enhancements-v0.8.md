@@ -3096,7 +3096,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Devices and strips on a rail go with it when it's dragged, nudged or placed by a typed distance (E216). On a rail means what the rail's fill already reads as on it.
   - Alt and a drag moves the rail alone (R41: Alt, the alternative; confirmed 9 Dec 2026, to change through the key table if Alt gives trouble in testing).
 
-- [ ] **E254. An earth bar is its hole size and its count; the rest is worked out.** *Tweak. `ga.ts` (`earthBarSize`), `model.ts` (`EARTH_BAR`), `GaProps.svelte`, `schedules.ts`, E149, E229, E208, E230. Raised and ruled 9 Dec 2026, on build 0.8.141; from the M10 kit table and the M6 threaded bar sheet you gave. Turns E229's three-times-the-thread round.*
+- [x] **E254. An earth bar is its hole size and its count; the rest is worked out.** *Built: PR 345.* *Tweak. `ga.ts` (`earthBarSize`), `model.ts` (`EARTH_BAR`), `GaProps.svelte`, `schedules.ts`, E149, E229, E208, E230. Raised and ruled 9 Dec 2026, on build 0.8.141; from the M10 kit table and the M6 threaded bar sheet you gave. Turns E229's three-times-the-thread round.*
 
   - *Your ruling:* choose the hole size and the count of holes, and Ferrule generates the rest. Four sizes, M5, M6, M8, M10. Nothing is resized by hand.
   - **Picked: the thread and the ways.** No length, width or thickness box, and no handle to drag.

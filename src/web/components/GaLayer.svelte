@@ -267,16 +267,18 @@
         <line class="slots" x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} />
       {/if}
     {:else if it.kind === "earthbar"}
-      <!-- An earth bar (v0.8 E149), to size: its points along it at an even pitch, a fixing at each end. No tag. -->
+      <!-- An earth bar (v0.8 E149, E254), to size: its ways along it at the pitch, centred, a fixing slot at each end. No tag. -->
       {@const holes = earthBarHoles(it)}
       {@const r = Math.max(0.12, u(holes.d) / 2)}
+      {@const along = it.w >= it.h}
       <rect class="ebar" {x} {y} width={w} height={h} />
       {#each holes.points as q, i (i)}<circle class="ebarhole" cx={x + u(q[0])} cy={y + u(q[1])} {r} />{/each}
-      {#each holes.fixings as q, i (i)}
-        {@const fr = Math.max(0.15, Math.min(u(Math.min(it.w, it.h)) * 0.32, r * 1.2))}
-        <circle class="ebarfix" cx={x + u(q[0])} cy={y + u(q[1])} r={fr} />
-        <line class="ebarfix" x1={x + u(q[0]) - fr} y1={y + u(q[1])} x2={x + u(q[0]) + fr} y2={y + u(q[1])} />
-        <line class="ebarfix" x1={x + u(q[0])} y1={y + u(q[1]) - fr} x2={x + u(q[0])} y2={y + u(q[1]) + fr} />
+      {#each holes.slots as q, i (i)}
+        {@const sl = Math.max(0.3, u(holes.slot))}
+        {@const sw = Math.max(0.2, u(holes.d + 1))}
+        {@const sx = along ? sl : sw}
+        {@const sy = along ? sw : sl}
+        <rect class="ebarfix" x={x + u(q[0]) - sx / 2} y={y + u(q[1]) - sy / 2} width={sx} height={sy} rx={sw / 2} ry={sw / 2} />
       {/each}
     {:else if it.kind === "trunking"}
       <rect class="trunking" {x} {y} width={w} height={h} />

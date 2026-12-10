@@ -103,7 +103,7 @@ export function deviceRows(project: Project): DeviceRow[] {
     for (const it of pg.gaItems ?? []) {
       if (it.kind !== "earthbar") continue;
       const z = earthBarSize(it);
-      rows.push({ key: `ebar:${it.id}`, group: "other", tag: "", what: `Earth bar · ${z.length} mm, ${z.points} × ${z.hole}`, type: "Earth bar", suits: ["earthBar"], device: deviceById(project, it.device), sheet: pg.number });
+      rows.push({ key: `ebar:${it.id}`, group: "other", tag: "", what: `Earth bar · ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm`, type: "Earth bar", suits: ["earthBar"], device: deviceById(project, it.device), sheet: pg.number });
     }
   for (const it of project.plant) {
     const sheet = viewsOf(project, it.id)[0]?.page.number ?? 0;

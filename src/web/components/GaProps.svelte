@@ -1,6 +1,6 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
-  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, sizeEarthBar } from "../../core/ops";
+  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem } from "../../core/ops";
   import {
     GA_SCALES,
     VIEW_NAMES,
@@ -37,7 +37,7 @@
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
   import { doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
-  import { DOOR_LEGENDS } from "../../core/model";
+  import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
   import { deviceLabel } from "../../core/devices";
@@ -261,7 +261,7 @@
       <!-- Shown, not set (v0.5 A70): a device is picked in Design. -->
       <div class="devline">
         <span>Device</span>
-        <span class:none={!dev}>{dev ? deviceLabel(dev) : one.kind === "earthbar" ? "none yet: listed by its size" : "none yet: its generic size"}</span>
+        <span class:none={!dev}>{dev ? deviceLabel(dev) : one.kind === "earthbar" ? "none yet: listed by its thread and ways" : "none yet: its generic size"}</span>
         <button class="link-btn" onclick={() => editor.showDevice(rowKey)} title="Its row in Design's Devices view, where its device is picked">In Design →</button>
         {#if dev && editor.project.devices?.some((d) => d.id === dev.id)}
           <!-- v0.8 E134: to the device itself, to edit it. -->
@@ -302,19 +302,19 @@
       </label>
     {/if}
     {#if one.kind === "earthbar"}
-      <!-- An earth bar (v0.8 E149): its size and its points, drawn to size; no tag. -->
+      <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->
       {@const z = earthBarSize(one)}
       <div class="grid">
         <label>X (mm)<input type="number" step="5" value={one.x} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { x: num(e.currentTarget.value) }))} /></label>
         <label>Y (mm)<input type="number" step="5" value={one.y} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { y: num(e.currentTarget.value) }))} /></label>
-        <!-- Its length from its points, read only (v0.8 E229). -->
-        <label>Length (mm), from its points<input class="fixed" type="number" value={z.length} readonly title="From its points" /></label>
-        <label>Width (mm)<input type="number" step="1" min="1" value={z.width} onchange={(e) => editor.apply((p) => sizeEarthBar(p, ip.id, one.id, { width: num(e.currentTarget.value) }))} /></label>
-        <label>Thickness (mm)<input type="number" step="1" min="1" value={z.thick} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { thick: num(e.currentTarget.value) }))} /></label>
-        <label>Points<input type="number" step="1" min="1" max="200" value={z.points} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { points: num(e.currentTarget.value) }))} /></label>
-        <label>Point size<input value={z.hole} placeholder="M5" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { hole: e.currentTarget.value }))} /></label>
+        <label>Thread
+          <select value={z.hole} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { hole: e.currentTarget.value }))}>
+            {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
+          </select>
+        </label>
+        <label>Ways<input type="number" step="1" min={EARTH_BAR_WAYS[0]} max={EARTH_BAR_WAYS[1]} value={z.points} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { points: num(e.currentTarget.value) }))} /></label>
       </div>
-      <p class="hint">Length from its points: {z.points} connection point{z.points === 1 ? "" : "s"} {earthBarPitch(z.hole)} mm apart (three times its thread), a fixing a pitch in from each end.</p>
+      <p class="hint">{z.length} × {z.width} mm, from its thread and ways: {z.points} holes {earthBarPitch(z.hole)} mm apart, a fixing slot at each end.</p>
       <!-- The earth points the job needs (v0.8 E230). -->
       {@const need = earthPointsLine(editor.project)}
       {#if need}<p class="hint">{need[0]!.toUpperCase() + need.slice(1)}.</p>{/if}
@@ -368,7 +368,7 @@
       >
     </div>
     {#if one.kind === "frame"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm). Its size is its detail's at its scale.</p>
-    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; drag the corner square for its width." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
+    {:else if one.kind !== "dim"}<p class="hint">Drag to move (5 mm steps, Ctrl for 1 mm){doorSize ? "." : one.kind === "trunking" ? "; drag the square at its end for its length." : one.kind === "earthbar" ? "; its size comes from its thread and ways." : "; drag the corner square to size it."}{one.kind !== "device" && one.kind !== "detail" ? " Ctrl+D makes a copy." : ""}</p>{/if}
   {:else if items.length > 1}
     <h3>{items.length} items</h3>
     <div class="buttons">

@@ -37,6 +37,8 @@ import {
   type GaDim,
   type GaItem,
   EARTH_BAR,
+  EARTH_BAR_THREADS,
+  EARTH_BAR_WAYS,
   type GaSettings,
   type GaView,
   type Project,
@@ -2722,44 +2724,29 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:1.5, 1:2 or 1:5");
     it.zoom = patch.zoom;
   }
-  // An earth bar (v0.8 E149): its thickness, its points and their size.
+  // An earth bar (v0.8 E149, E254): its ways and its thread; its size is worked out from them.
   if (it.kind === "earthbar") {
-    if (patch.thick !== undefined) {
-      if (!(patch.thick > 0)) throw new OpError("An earth bar's thickness is more than 0 mm");
-      it.thick = r(patch.thick);
-    }
     if (patch.points !== undefined) {
-      if (!Number.isInteger(patch.points) || patch.points < 1 || patch.points > 200) throw new OpError("An earth bar has 1 to 200 connection points");
+      if (!Number.isInteger(patch.points) || patch.points < EARTH_BAR_WAYS[0] || patch.points > EARTH_BAR_WAYS[1]) throw new OpError(`An earth bar has ${EARTH_BAR_WAYS[0]} to ${EARTH_BAR_WAYS[1]} ways`);
       it.points = patch.points;
     }
     if (patch.hole !== undefined) {
-      if (!patch.hole.trim()) throw new OpError("An earth bar's points need a size, as M5");
-      it.hole = patch.hole.trim();
+      const t = patch.hole.trim().toUpperCase();
+      if (!(EARTH_BAR_THREADS as readonly string[]).includes(t)) throw new OpError(`An earth bar's thread is ${EARTH_BAR_THREADS.join(", ")}`);
+      it.hole = t;
     }
-    // Its length from its points, whatever was patched (v0.8 E229).
+    // Its length and width from its thread and ways, whatever was patched (v0.8 E254).
     fitEarthBar(it);
   }
   syncDetailFrames(project);
 }
 
 /**
- * An earth bar on the layout (v0.8 E149), centred where it's put: as one commonly found in a panel to start (20 points,
- * M5, so 345 mm long, E229; 15 × 5 mm), lying along. No tag.
+ * An earth bar on the layout (v0.8 E149, E254), centred where it's put: M5, 10 ways to start, so 270 × 15 mm, lying
+ * along. No tag.
  */
 export function addEarthBar(project: Project, pageId: string, at: Vec): GaItem {
-  return addGaItem(project, pageId, { kind: "earthbar", x: at[0] - EARTH_BAR.w / 2, y: at[1] - EARTH_BAR.h / 2, w: EARTH_BAR.w, h: EARTH_BAR.h, thick: EARTH_BAR.thick, points: EARTH_BAR.points, hole: EARTH_BAR.hole });
-}
-
-/** An earth bar's width typed (v0.8 E149): across it, whichever way it lies. Its length comes from its points (E229). */
-export function sizeEarthBar(project: Project, pageId: string, id: string, patch: { width?: number }): void {
-  const it = gaPage(project, pageId).gaItems.find((x) => x.id === id && x.kind === "earthbar");
-  if (!it) throw new OpError(`No earth bar "${id}"`);
-  const upright = it.h > it.w;
-  const { length, width } = earthBarSize(it);
-  const W = patch.width ?? width;
-  if (!(W > 0)) throw new OpError("An earth bar's width is more than 0 mm");
-  if (W > length) throw new OpError("An earth bar's width is no more than its length");
-  updateGaItem(project, pageId, id, upright ? { w: W, h: length } : { w: length, h: W });
+  return addGaItem(project, pageId, { kind: "earthbar", x: at[0] - EARTH_BAR.w / 2, y: at[1] - EARTH_BAR.h / 2, w: EARTH_BAR.w, h: EARTH_BAR.h, points: EARTH_BAR.points, hole: EARTH_BAR.hole });
 }
 
 export function moveGaItems(project: Project, pageId: string, ids0: string[], d: Vec, opts: { alone?: boolean } = {}): void {
