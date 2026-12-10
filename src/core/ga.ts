@@ -1965,6 +1965,37 @@ export function runsUp(it: { kind?: string; upright?: true; w: number; h: number
   return it.kind === "rail" || it.kind === "trunking" ? !!it.upright : it.h > it.w;
 }
 
+/**
+ * What sits on trunking on a layout sheet (v0.8 E287): each device or earth bar whose outline overlaps a run of trunking's
+ * on the same plate, with the run. Trunking over trunking is allowed (runs meet and cross), and a device on its rail is
+ * where it lives: neither is here. Boxes are a whisker short of touching, so butting up against trunking is fine.
+ */
+export function onTrunking(page: Page, items: GaItem[] = page.gaItems ?? []): { item: GaItem; run: GaItem }[] {
+  const runs = items.filter((i) => i.kind === "trunking");
+  if (!runs.length) return [];
+  const out: { item: GaItem; run: GaItem }[] = [];
+  for (const it of items) {
+    if (it.kind !== "device" && it.kind !== "earthbar") continue;
+    for (const run of runs) if (overlaps(it, run)) out.push({ item: it, run });
+  }
+  return out;
+}
+
+/** A device's or earth bar's name on a layout, for a message: its part's tag, else what it is. */
+export function gaItemName(project: Project, it: GaItem): string {
+  if (it.kind === "earthbar") return "An earth bar";
+  if (it.module) {
+    const m = project.plant.find((x) => x.id === it.module);
+    if (m?.tag) return m.tag;
+  }
+  const ref = it.refs?.[0];
+  if (ref) for (const pg of project.pages) {
+    const el = pg.elements.find((e) => e.id === ref);
+    if (el) return el.tag || getSymbol(el.symbol)?.name || "A device";
+  }
+  return it.tag || "A device";
+}
+
 /** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */
 export const RAIL_SLOT = { length: 18, width: 6.3, pitch: 25, lip: 4 } as const;
 

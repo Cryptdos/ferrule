@@ -4,7 +4,7 @@
  */
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
-import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber } from "./ga";
+import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
@@ -177,7 +177,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Devices before plant: *Design → Devices* and a device's ways or poles.
   [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device/, "Devices"],
   // Layout.
-  [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|is off the|lies across|terminal strip .* has changed/, "Layout"],
+  [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Layout"],
   // Supplies and loads.
   [/suppl|nothing supplies it|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
   // Plant and controller.
@@ -426,6 +426,16 @@ function checkAll(project: Project): Finding[] {
         }
         for (const d of f.overhang) {
           out.push({ level: "warning", message: `Sheet ${page.number}, rail ${n}: a device runs off the end of the rail`, pageId: page.id, ids: [d.id] });
+        }
+      }
+      // A device or an earth bar on trunking (v0.8 E287, CK-89): nothing can be put there now, but a file can have one.
+      // Said once a thing, whatever runs it's on; nothing moves.
+      if (page.ga) {
+        const seen = new Set<string>();
+        for (const c of onTrunking(page)) {
+          if (seen.has(c.item.id)) continue;
+          seen.add(c.item.id);
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${c.item.kind === "earthbar" ? "an earth bar" : gaItemName(project, c.item) || "a device"} sits on trunking`, pageId: page.id, ids: [c.item.id] });
         }
       }
       // A modular door's items each belong to one door (v0.4.x M13): one across a joint is drilled through two.

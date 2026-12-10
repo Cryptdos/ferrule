@@ -201,6 +201,16 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **Tests moved with it:** E201's upright-runs test handed `railMidway` a box with no way of its own: it now says it's upright.
 - **Prints:** every backplate with a DIN rail moved (BMS-01 12, CP-01 5, CP-02 33, DB-01 4, KS-01 13), as the plan has it; nothing else.
 
+### Step 4b (PR 359): E287
+
+- **One test, one guard.** `onTrunking` (`ga.ts`): a device's or earth bar's outline against a run of trunking's, on the same sheet, a whisker short of touching so butting up is fine. `offTrunking` (`ops.ts`) wraps every layout edit that moves or sizes things (adding, changing, moving, turning, copying, trunking widened); placing on a rail, a drop, *Close up*, a nudge, align, distribute and a typed distance all move through those, so each is guarded once. An edit that leaves something **newly** on trunking is refused whole; the editor runs edits on a copy and keeps only what isn't refused, so it goes back, and its message is a plain toast (*K1 can't sit on trunking*; *An earth bar can't sit on trunking*). A pair there before the edit isn't refused for staying.
+- **While dragged,** what would land on trunking (or the run dragged onto a device) is outlined in amber, the palette's warning, over the sheet.
+- **CK-89**, *Sheet 13: K7-46 sits on trunking*, once a thing, in *Layout*.
+- **Read first, as the plan asked: two fixtures had devices on trunking.** CP-01's and BMS-01's controllers: their scripts gave `placeModulesOnGa` a rail's centre line where it takes a top-left corner (as the interface and its own test give it), so the modules missed the snap and hung 50 mm low, across the trunking under the rail. **Moved off in their scripts:** they're given a corner now and sit on the rail's middle. **Seen, not changed:** CP-02's script makes the same slip, but it has no trunking under that rail, so nothing forces it (fixtures change only where an entry forces it); its controller hangs below its rail on sheet 33. *For you:* say if it should be lifted too.
+- **KS-01:** K7-46 set on the trunking across the backplate after it's made, as a file from before could have it; the finding is pinned, and the parts-off-a-layout count drops by one. **Called:** K7-46, not K1-52 (first tried): an E181 test expects K1-52 among the parts still to place.
+- **Tests moved with it:** an E208 test's second earth bar, at the 270 mm its default ways now give it, lay across a run; it's given 2 ways (88 mm).
+- **Prints:** BMS-01 sheet 12 and CP-01 sheet 5 (their controllers up onto their rails) and KS-01 sheet 13 (K7-46); nothing else.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.
