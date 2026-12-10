@@ -1,10 +1,10 @@
 <script lang="ts">
   import { deviceAddresses } from "../../core/addresses";
   /**
-   * Design's Properties (design-v0.4 §2, v0.5 A69): the one thing picked and
-   * nothing else. A plant row's tag or description picks the plant; from its
-   * point's name across picks the point, which is the one place a point is
-   * edited. Every field saves when you leave it.
+   * What's picked in Equipment, edited in place (v0.8 E292; once Design's Properties, design-v0.4 §2, v0.5 A69):
+   * `part` says which. *plant*: the plant's block under its name on its page, its device first. *point*: the point's
+   * strip at the foot of the page (the one place a point is edited), the same strip Controller opens for a channel's
+   * point. *system*: a system's name and order. Every field saves when you leave it.
    */
   import {
     deleteDesignPoint,
@@ -26,7 +26,8 @@
     type PointDesign,
   } from "../../core/design";
   import { CONNECTS, FORM_GROUPS, GOES_TO, MARK_LETTERS, PLANT_CLASSES, PLANT_MARKS, POINT_FORMS, type PointForm } from "../../core/model";
-  import { deletePlant, plantDiffersFromDevice, plantLabel, setExpectation, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
+  import { plantDiffersFromDevice, plantLabel, setDevices, setExpectation, takeDeviceTerminals, tookTerminalsText, updatePlant, type TookTerminals } from "../../core/ops";
+  import { deviceRows, deviceSuits } from "../../core/devicerows";
   import { formLabel, isInputForm, isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { powerPointsOf } from "../../core/modules";
   import { terminalLabel } from "../../core/terminals";
@@ -44,7 +45,7 @@
   import FollowDelay from "./FollowDelay.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, part }: { editor: Editor; part: "plant" | "point" | "system" } = $props();
   /** The plant whose Prefix was just set to Other, before its letters are typed (v0.7 E28). */
   let otherPrefix = $state("");
 
@@ -130,30 +131,24 @@
     const now = plant.powerPoints ?? [];
     editor.apply((p) => updatePlant(p, plant.id, { powerPoints: on ? [...now, name] : now.filter((n) => n !== name) }));
   }
-  function removePlant() {
-    const list = many;
-    const where = list.length === 1 && drawn.length ? ` It's drawn on sheet ${drawn.join(", ")}: its views go too.` : "";
-    if (!confirm(`Delete ${list.map(plantLabel).join(", ")}?${where}`)) return;
-    editor.apply((p) => list.forEach((it) => deletePlant(p, it.id)));
-    editor.designPick = { plant: [] };
-  }
-
-  function moveTo(system: string) {
-    const ids = many.map((p) => p.id);
-    editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { system })));
+  /** Its device, picked here (v0.8 E292, once on the page's line): given one with terminals, it takes them (E267). */
+  const plantDev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
+  const devRow = $derived(plant ? deviceRows(editor.project).find((r) => r.key === `plant:${plant.id}`) : undefined);
+  const offered = $derived(devRow ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, devRow) || d.id === plantDev?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  function giveDevice(id: string) {
+    if (!plant) return;
+    let took: TookTerminals[] = [];
+    const key = `plant:${plant.id}`;
+    editor.apply((p) => (took = setDevices(p, [key], id || null)));
+    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
   }
 </script>
 
 <div class="dprops">
-  <div class="head"><span class="title">Properties</span></div>
   <div class="body">
-    {#if plant && point}
+    {#if part === "point" && plant && point}
       {@const pt = point}
       {@const t = pointType(pt.form)}
-      <div class="who">
-        <strong>{pt.name}</strong>
-        <span class="hint">Point of {plantLabel(plant)}</span>
-      </div>
       <label>Name
         <input value={pt.name} onchange={(e) => setPoint(pt.name, { name: e.currentTarget.value })} />
       </label>
@@ -213,9 +208,9 @@
         <!-- No voltages or loads here (v0.5 A38): they're the plant's device's. -->
         {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
         {@const out = pt.form === "supply-out" || pt.form === "powered-out"}
-        <p class="hint">What it {pt.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}. Set on its device. <button class="link" onclick={() => (pdev ? editor.goToDevice(pdev.id) : editor.showDevice(`plant:${plant.id}`))}>Edit in Devices →</button></p>
+        <p class="hint">What it {pt.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}.{#if pdev} Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): the Devices window itself. --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it for the plant">Devices →</button>{/if}</p>
       {/if}
-      <PointTerminals {editor} item={plant} point={pt} />
+      <div class="pterms"><PointTerminals {editor} item={plant} point={pt} /></div>
       {#if pt.form === "supply-io" && !(plant.points ?? []).some((q) => q.form === "supply-in")}
         <!-- A power in/out (v0.8 E174) gives from its item's power input: with none, it never gives. -->
         <p class="hint">It has no power input yet (its battery), so it never gives.</p>
@@ -285,11 +280,16 @@
       </div>
       {/if}
       <div class="actions end"><button class="danger" onclick={removePoint}>Delete point</button></div>
-    {:else if plant}
-      <div class="who">
-        <strong>{plantLabel(plant)}</strong>
-        <span class="hint">Plant{plant.system ? ` · ${plant.system}` : ""}{drawn.length ? ` · drawn on sheet ${drawn.join(", ")}` : " · not drawn yet"}</span>
-      </div>
+    {:else if part === "plant" && plant}
+      <!-- Its device first (v0.8 E292), with one quiet line under the block's first row: its maker and part, where it's
+           drawn, and *Go to device*. With none, *Devices →* opens the Devices window, and nothing says *Set on its device*
+           (E279). -->
+      <label>Device
+        <select value={plantDev?.id ?? ""} class:unset={!plantDev} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is: given one with terminals, it takes them in order (E267)">
+          <option value="">None yet</option>
+          {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+        </select>
+      </label>
       <label>Tag
         <input value={plant.tag} placeholder={plant.prefix ? `${plant.prefix}? (from where it's drawn, by Renumber)` : "? (pick a Prefix, or type a tag)"} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { tag: e.currentTarget.value }))} />
       </label>
@@ -297,9 +297,6 @@
       {#if editor.project.numberingLock && plant.tag && !plant.locked}
         <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering (Renumber can change it)</label>
       {/if}
-      <label>Description
-        <input value={plant.description} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { description: e.currentTarget.value }))} />
-      </label>
       <!-- Its class (v0.7 E28): the standard's letters, said in plant terms, or Other to type; no default. -->
       {@const classed = PLANT_CLASSES.some((c) => c.letter === plant.prefix)}
       {@const other = otherPrefix === plant.id || (!!plant.prefix && !classed)}
@@ -366,7 +363,7 @@
           <input value={plant.markText ?? ""} maxlength={MARK_LETTERS} placeholder="e.g. T, RH, ΔP, CO2, IAQ" onchange={(e) => setPlant({ markText: e.currentTarget.value })} />
         </label>
       {/if}
-      <label>Information (under its box on the drawing)
+      <label class="wide">Information (under its box on the drawing)
         <textarea rows="2" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value }))}></textarea>
       </label>
       <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => setPlant({ inPanel: e.currentTarget.checked })} /> In the panel (a power supply, UPS or battery: not field plant)</label>
@@ -391,41 +388,20 @@
           {/if}
         </div>
       {/if}
-      {@const dev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
-      <div class="devline"><span>Device</span><span class:none={!dev}>{dev ? dev.name : "None yet"}</span><button class="link" onclick={() => editor.showDevice(`plant:${plant.id}`)} title="Its row in the Devices view, where its device is picked">Devices →</button>{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="Devices… on the Project tab with this device picked, to edit it">Go to device</button>{/if}</div>
-      {#if dev && plantDiffersFromDevice(plant, dev)}
+      <p class="quiet">
+        {#if plantDev}{[plantDev.maker, plantDev.part].filter(Boolean).join(" · ") || plantDev.name} ·{/if}
+        {drawn.length ? `drawn on sheet ${drawn.join(", ")}` : "not drawn yet: To draw places it"} ·
+        {#if plantDev}<button class="link" onclick={() => editor.goToDevice(plantDev.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}
+      </p>
+      {#if plantDev && plantDiffersFromDevice(plant, plantDev)}
         <!-- Its terminals changed on the plant since (v0.8 E267): one way only, the device's taken again, by hand (R48). -->
         <p class="setline differs">Its terminals differ from its device's. <button class="link" title="Overwrite its terminals with its device's, in order: wires and points stay on by place" onclick={() => {
           let took: TookTerminals | undefined;
           if (editor.apply((p) => (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
         }}>Take the device's</button></p>
       {/if}
-      <!-- Its maker and model print under its description on its view; *Generic* with no device, or a device with neither (v0.8 E247). -->
-      <!-- Its device's details, read only here (v0.8 E161): greyed, under one line saying where they're edited. -->
-      <p class="setline">Set on its device. <button class="link" onclick={() => (dev ? editor.goToDevice(dev.id) : editor.showDevice(`plant:${plant.id}`))} title={dev ? "The Devices window, with its device picked to edit" : "Its row in the Devices view, where a device is picked for it"}>Edit in Devices →</button></p>
-      <div class="grid2 maker greyed">
-        <label>Maker <input value={dev?.maker ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's maker: edited in Devices" /></label>
-        <label>Model <input value={dev?.part ?? ""} disabled placeholder={dev ? "" : "From its device"} title="Its device's part number: edited in Devices" /></label>
-      </div>
-      <div class="actions">
-        <button onclick={() => editor.openTerminals(plant.id)} title="Its terminals, and the points they make">Terminals…</button>
-        <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
-        <button onclick={() => (editor.open.designTemplates = true)}>Save as template…</button>
-      </div>
-      <div class="actions end"><button class="danger" onclick={removePlant}>Delete plant</button></div>
-    {:else if many.length > 1}
-      <div class="who"><strong>{many.length} plant picked</strong><span class="hint">{many.map(plantLabel).join(", ")}</span></div>
-      <label>Move to system
-        <select value="" onchange={(e) => moveTo(e.currentTarget.value)}>
-          <option value="" disabled>Choose…</option>
-          <option value="">No system</option>
-          {#each systems as s (s)}<option value={s}>{s}</option>{/each}
-        </select>
-      </label>
-      <div class="actions"><button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button><button onclick={() => (editor.open.designTemplates = true)}>Save as template…</button><button class="danger" onclick={removePlant}>Delete</button></div>
-    {:else if pick.system}
+    {:else if part === "system" && pick.system}
       {@const name = pick.system}
-      <div class="who"><strong>{name}</strong><span class="hint">System · {editor.project.plant.filter((p) => !p.module && p.system === name).length} plant</span></div>
       <label>Name
         <input
           value={name}
@@ -443,14 +419,37 @@
           editor.designPick = { plant: [] };
         }}>Delete system</button>
       </div>
-    {:else}
-      <p class="hint">Pick a row to see it here. A system is a name that groups plant; plant is a row with its points. Nothing is drawn in Design: Draft draws what's listed here.</p>
     {/if}
   </div>
   <datalist id="ferrule-supplies">{#each SUPPLY_CHOICES as s (s)}<option value={s}></option>{/each}</datalist>
 </div>
 
 <style>
+  /* In place (v0.8 E292): the fields laid out across the page, a box a cell; anything longer, a whole row. */
+  .body {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px 14px;
+    align-items: end;
+  }
+  .body > * {
+    grid-column: 1 / -1;
+  }
+  .body > label:not(.tick):not(.wide) {
+    grid-column: auto;
+  }
+  .body > .pair {
+    display: contents;
+  }
+  /* Which terminal each of its roles is on (v0.8 E292): picked in the point's strip, its own layout. */
+  .pterms {
+    max-width: 640px;
+  }
+  .quiet {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-3);
+  }
   /* A plant whose terminals differ from its device's (v0.8 E267). */
   .setline.differs {
     color: var(--warn);
@@ -460,61 +459,12 @@
     font-size: 11px;
     color: var(--text-3);
   }
-  /* Its maker and model, from its device (v0.8 E139): greyed while it's Generic. */
-  .maker {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .maker.greyed {
-    opacity: 0.45;
-  }
-  .maker label,
-  .maker input {
-    min-width: 0;
-    width: 100%;
-    box-sizing: border-box;
-  }
   .addrs {
     font-size: 12px;
     color: var(--text-2);
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  .dprops {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-  }
-  .head {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .title {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text);
-  }
-  .body {
-    overflow: auto;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .who {
-    display: flex;
-    flex-direction: column;
-  }
-  .who strong {
-    font-size: 16px;
   }
   label {
     display: flex;
@@ -559,11 +509,6 @@
     display: flex;
     gap: 4px;
     align-items: center;
-  }
-  .line input,
-  .line select {
-    flex: 1;
-    min-width: 0;
   }
   .pname {
     font-weight: 600;
@@ -650,15 +595,5 @@
     flex-direction: column;
     gap: 2px;
     margin: -2px 0 2px 8px;
-  }
-  .devline {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    font-size: 12px;
-    color: var(--text-2);
-  }
-  .devline .none {
-    color: var(--error);
   }
 </style>

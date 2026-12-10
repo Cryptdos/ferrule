@@ -1,17 +1,18 @@
 <script lang="ts">
   /**
-   * A plant's page in Equipment (v0.8 E265): its heading with *Duplicate ×n…* and *Delete*; its device on a line, picked
-   * here, with *Take the device's* where its terminals differ (E267); its terminals; its points, each a row of the Points
-   * table where its channel is allocated (with *Suggest*). Several picked: what can be done to them all. A system
-   * picked: its plant.
+   * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
+   * *Duplicate ×n…*, *Save as template…*, *Delete*, E278); a block of its settings, its device first; its points, each
+   * a row of the Points table where its channel is allocated; its terminals, edited in their table (E277). A point
+   * picked opens its strip at the foot of the page (✕ or Esc closes it); the table doesn't move. Several picked: what
+   * can be done to them all. A system picked: its name and its plant.
    */
   import { addDesignPoint, setPlantDesign } from "../../core/design";
-  import { deviceRows, deviceSuits } from "../../core/devicerows";
   import { viewsOf } from "../../core/modules";
-  import { deletePlant, plantDiffersFromDevice, plantLabel, setDevices, takeDeviceTerminals, tookTerminalsText, type TookTerminals } from "../../core/ops";
-  import { terminalLabel } from "../../core/terminals";
+  import { deletePlant, plantDiffersFromDevice, plantLabel, updatePlant } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
+  import DesignProps from "./DesignProps.svelte";
   import DesignTable from "./DesignTable.svelte";
+  import TerminalsBody from "./TerminalsBody.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -19,24 +20,10 @@
   const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p) => !!p));
   const plant = $derived(many.length === 1 ? many[0] : undefined);
   const dev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
-  const row = $derived(plant ? deviceRows(editor.project).find((r) => r.key === `plant:${plant.id}`) : undefined);
-  const offered = $derived(row ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, row) || d.id === dev?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);
   const sheets = $derived(plant ? [...new Set(viewsOf(editor.project, plant.id).map((v) => v.page.number))] : []);
   const systems = $derived(editor.project.systems ?? []);
 
-  function giveDevice(id: string) {
-    if (!plant) return;
-    let took: TookTerminals[] = [];
-    const key = `plant:${plant.id}`;
-    editor.apply((p) => (took = setDevices(p, [key], id || null)));
-    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
-  }
-  function takeAgain() {
-    if (!plant) return;
-    const id = plant.id;
-    let took: TookTerminals | undefined;
-    if (editor.apply((p) => (took = takeDeviceTerminals(p, id))) && took) editor.flash(tookTerminalsText(took));
-  }
   function remove() {
     const list = many;
     const where = list.length === 1 && sheets.length ? ` It's drawn on sheet ${sheets.join(", ")}: its views go too.` : "";
@@ -54,128 +41,183 @@
     const ids = many.map((p) => p.id);
     editor.apply((p) => ids.forEach((id) => setPlantDesign(p, id, { system })));
   }
+  /** ✕ (or Esc, in EditorView): the point's strip closes, its plant still picked. */
+  function closePoint() {
+    if (plant) editor.designPick = { plant: [plant.id] };
+  }
 </script>
 
-<div class="ppage">
-  {#if plant}
-    <div class="phead">
-      <div class="who"><strong>{plantLabel(plant)}</strong> <span>{plant.description}</span></div>
-      <span class="grow"></span>
-      <button onclick={() => (editor.open.designDuplicate = true)} title="Copy it n times, tags stepping on">Duplicate ×n…</button>
-      <button class="danger" onclick={remove}>Delete</button>
-    </div>
-    <div class="line">
-      <span class="k">Device</span>
-      <select value={dev?.id ?? ""} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is: given one with terminals, it takes them in order (E267)">
-        <option value="">● none yet</option>
-        {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-      </select>
-      {#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{/if}
-    </div>
-    {#if dev && plantDiffersFromDevice(plant, dev)}
-      <!-- One way only (R48): its device's terminals taken again, by hand. -->
-      <p class="differs">Its terminals differ from its device's. <button class="link" onclick={takeAgain} title="Overwrite its terminals with its device's, in order: wires and points stay on by place">Take the device's</button></p>
+<div class="ppage" class:withstrip={!!point}>
+  <div class="scroll">
+    {#if plant}
+      <div class="phead">
+        <strong class="tag">{plantLabel(plant)}</strong>
+        <input class="desc" value={plant.description} placeholder="Description" aria-label="Description" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { description: e.currentTarget.value }))} />
+        <span class="grow"></span>
+        <!-- Once, here, in this order (v0.8 E278). -->
+        <button onclick={() => (editor.open.designDuplicate = true)} title="Copy it n times, tags stepping on">Duplicate ×n…</button>
+        <button onclick={() => (editor.open.designTemplates = true)} title="Keep it as a template to add again">Save as template…</button>
+        <button class="danger" onclick={remove}>Delete</button>
+      </div>
+      <!-- Its settings, a block under its name (v0.8 E292): its device first. -->
+      <div class="block"><DesignProps {editor} part="plant" /></div>
+      <!-- Its points: the table has its own heading; *New point* over it. -->
+      <div class="shead"><span class="grow"></span><button onclick={newPoint} title="An empty point, picked to fill in in its strip">New point</button></div>
+      <div class="points"><DesignTable {editor} only={[plant.id]} /></div>
+      <!-- Its terminals, edited in their table (v0.8 E277): under Points, never a pop-up. -->
+      <div class="shead">
+        <span>Terminals</span>
+        <span class="n">{plant.terminals.length}{dev?.terminals?.length ? (plantDiffersFromDevice(plant, dev) ? " · not as its device's" : " · the same as its device's") : ""}</span>
+      </div>
+      <div class="terms"><TerminalsBody {editor} id={plant.id} /></div>
+    {:else if many.length > 1}
+      <div class="phead">
+        <strong class="tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
+        <span class="grow"></span>
+        <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
+        <button onclick={() => (editor.open.designTemplates = true)}>Save as template…</button>
+        <button class="danger" onclick={remove}>Delete</button>
+      </div>
+      <div class="block line">
+        <span class="k">System</span>
+        <select value="" onchange={(e) => moveTo(e.currentTarget.value)}>
+          <option value="" disabled>Move them to…</option>
+          <option value="">No system</option>
+          {#each systems as s (s)}<option value={s}>{s}</option>{/each}
+        </select>
+      </div>
+      <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
+    {:else if pick.system}
+      {@const name = pick.system}
+      {@const its = editor.project.plant.filter((p) => !p.module && p.system === name)}
+      <div class="phead"><strong class="tag">{name}</strong> <span class="who">System · {its.length} plant</span></div>
+      <div class="block"><DesignProps {editor} part="system" /></div>
+      <p class="hint">Deleting it puts its plant under <em>No system</em>.</p>
+      {#if its.length}<div class="points"><DesignTable {editor} only={its.map((p) => p.id)} /></div>{/if}
+    {:else}
+      <p class="hint pad">Pick a plant in the list to see its page: its settings, its points, each allocated to its channel here, and its terminals. <em>New plant</em> adds one.</p>
     {/if}
-    <div class="line">
-      <span class="k">Terminals</span>
-      <span class="terms">{plant.terminals.length ? plant.terminals.map((t) => terminalLabel(plant, t)).join(" · ") : "none yet"}</span>
-      <button onclick={() => editor.openTerminals(plant.id)} title="Its terminals, and the points they make">Terminals…</button>
+  </div>
+  {#if plant && point}
+    <!-- The picked point's details, at the foot of the page (v0.8 E292, option B): the table above doesn't move. -->
+    <div class="strip" role="region" aria-label="Point">
+      <div class="stitle"><strong>Point: {point.name}</strong> <span class="hint">of {plantLabel(plant)} · click another point to change which is open · Esc closes it</span><span class="grow"></span><button class="x" title="Close (Esc)" onclick={closePoint}>✕</button></div>
+      <div class="sbody"><DesignProps {editor} part="point" /></div>
     </div>
-    <div class="line">
-      <span class="k">Drawn</span>
-      <span class:off={!sheets.length}>{sheets.length ? `on sheet ${sheets.join(", ")}` : "not yet: To draw places it"}</span>
-    </div>
-    <div class="points">
-      <div class="pbar"><button onclick={newPoint} title="An empty point, picked to fill in in Properties">New point</button></div>
-      <DesignTable {editor} only={[plant.id]} />
-    </div>
-  {:else if many.length > 1}
-    <div class="phead"><div class="who"><strong>{many.length} plant picked</strong> <span>{many.map(plantLabel).join(", ")}</span></div></div>
-    <div class="line">
-      <span class="k">Move to</span>
-      <select value="" onchange={(e) => moveTo(e.currentTarget.value)}>
-        <option value="" disabled>Choose a system…</option>
-        <option value="">No system</option>
-        {#each systems as s (s)}<option value={s}>{s}</option>{/each}
-      </select>
-    </div>
-    <div class="line">
-      <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
-      <button onclick={() => (editor.open.designTemplates = true)}>Save as template…</button>
-      <button class="danger" onclick={remove}>Delete</button>
-    </div>
-    <div class="points"><DesignTable {editor} only={many.map((p) => p.id)} /></div>
-  {:else if pick.system}
-    {@const name = pick.system}
-    {@const its = editor.project.plant.filter((p) => !p.module && p.system === name)}
-    <div class="phead"><div class="who"><strong>{name}</strong> <span>System · {its.length} plant</span></div></div>
-    <p class="hint">Rename, move or delete it from its menu in the list, or in Properties. Deleting it puts its plant under <em>No system</em>.</p>
-    {#if its.length}<div class="points"><DesignTable {editor} only={its.map((p) => p.id)} /></div>{/if}
-  {:else}
-    <p class="hint pad">Pick a plant in the list to see its page: its device, its terminals and its points, each allocated to its channel here. <em>New plant</em> adds one.</p>
   {/if}
 </div>
 
 <style>
   .ppage {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+  }
+  .ppage.withstrip {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .scroll {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     padding: 10px 12px;
     min-height: 0;
-    height: 100%;
     overflow: auto;
   }
   .phead {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--line);
+    gap: 8px;
+    flex-wrap: wrap;
   }
-  .who strong {
-    font-size: 15px;
+  .tag {
+    font-size: 16px;
   }
-  .who span {
+  .desc {
+    flex: 0 1 320px;
+    min-width: 120px;
+  }
+  .who {
     color: var(--text-2);
-    margin-left: 4px;
   }
   .grow {
     flex: 1;
   }
-  .line {
+  .block {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: var(--panel);
+  }
+  .block.line {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
   }
   .k {
-    width: 70px;
     color: var(--text-2);
     font-size: 12px;
   }
-  .terms {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
+  /* A section's heading (v0.8 E292): Points, Terminals. */
+  .shead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    margin-top: 4px;
   }
-  .off {
-    color: var(--warn);
-  }
-  .differs {
-    color: var(--warn);
-    margin: 0;
+  .shead .n {
+    font-weight: normal;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-3);
     font-size: 12px;
   }
+  .shead button {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: normal;
+  }
   .points {
-    flex: 1;
-    min-height: 220px;
+    min-height: 160px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
   }
-  .pbar {
+  .terms {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: var(--panel);
+  }
+  /* The point's strip (v0.8 E292): the accent along its top, its height its own, scrolled where it's tall. */
+  .strip {
+    border-top: 2px solid var(--accent);
+    background: var(--panel);
     display: flex;
+    flex-direction: column;
+    max-height: 48vh;
+    min-height: 0;
+  }
+  .stitle {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 8px 12px 4px;
+  }
+  .sbody {
+    overflow: auto;
+    padding: 4px 12px 10px;
+  }
+  .x {
+    border: none;
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
   }
   .hint {
     font-size: 12px;

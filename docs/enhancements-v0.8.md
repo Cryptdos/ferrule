@@ -3281,7 +3281,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *Reset* on the wire puts both back. A colour set to hide still hides (E268).
   - The file changes (a second place on a wire): the format moves on (R42).
 
-- [ ] **E277. A plant's terminals are on its page, under its points.** *Tweak. `PlantPage.svelte`, `TerminalsDialog.svelte`, v0.5 A67, R6. Raised and ruled 10 Dec 2026, on build 0.8.157.*
+- [x] **E277. A plant's terminals are on its page, under its points.** *Built: PR 363.* *Tweak. `PlantPage.svelte`, `TerminalsDialog.svelte`, v0.5 A67, R6. Raised and ruled 10 Dec 2026, on build 0.8.157.*
 
   - *Your ruling:* terminals are always showing, below Points, not a pop-up.
   - The Terminals window's table moves onto the plant's page as a section under *Points*, with its add line at its foot. The *Terminals…* buttons on the page and in Properties go.
@@ -3289,7 +3289,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *My call, to confirm:* a module's *Terminals…* in Controller stays a window in this entry, as Controller has no page to put it on. Say if it should move too (R8).
   - **Ruled 10 Dec 2026, 18:43: it goes in.** *Your words:* the more that's readily discoverable and accessible the better, the less clicking and the fewer duplicate buttons the better; scrolling is fine, it doesn't detract from readability.
 
-- [ ] **E278. Duplicate, Save as template and Delete are on the page's heading, once.** *Tweak. `PlantPage.svelte`, `DesignProps.svelte`, `EditorView.svelte` (Design's bar), R6. Raised and ruled 10 Dec 2026, on build 0.8.157.*
+- [x] **E278. Duplicate, Save as template and Delete are on the page's heading, once.** *Built: PR 363.* *Tweak. `PlantPage.svelte`, `DesignProps.svelte`, `EditorView.svelte` (Design's bar), R6. Raised and ruled 10 Dec 2026, on build 0.8.157.*
 
   - *What was found:* *Duplicate ×n…* shows three times (the page's heading, Properties and the top bar), *Delete* twice, and *Save as template…* is only in Properties.
   - **The page's heading has the three, in this order:** *Duplicate ×n…*, *Save as template…*, *Delete*; the same with several plant picked.

@@ -270,6 +270,32 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **Called:** the window opens 1240 wide (was 1120), so the page has its two columns beside the list.
 - **Prints:** nothing moves (the window isn't on a sheet).
 
+### Step 7a (PR 363): E292 (Equipment), E277, E278, E279 (Design's part)
+
+- **The Properties column goes from Equipment** (`DesignView`): two columns, the list and the page. `DesignProps` is no longer a panel: it's three parts placed on the page, `part="plant"` (the block), `part="point"` (the strip) and `part="system"`, laid out across the page a box a cell.
+- **Where every field and action of `DesignProps.svelte` went:**
+
+| In Properties (0.8.157) | Now |
+|---|---|
+| Plant: *Tag*, *Released from Lock numbering*, *Prefix* (and *Its letters*), *System*, *Connects by*, *Protocol*, *Network*, addresses with *Network →*, *Mark* (and its letters), *Information*, *In the panel*, *Power* and its ticks | the plant's block on its page |
+| Plant: *Description* | the page's heading, typed beside the tag |
+| Plant: device line (*Devices →*, *Go to device*), *Set on its device*, greyed Maker and Model | the block's *Device* (picked there, was on the page's line), and one quiet line under the block: maker · part · where drawn · *Go to device*; with no device *Devices →* opens the Devices window and nothing says *Set on its device* (E279) |
+| Plant: *Its terminals differ… Take the device's* | the block, under its quiet line (once; the page's own copy went) |
+| Plant: *Terminals…* | gone: the terminals table is on the page under the points (E277) |
+| Plant: *Duplicate ×n…*, *Save as template…*, *Delete plant* | the page's heading, once, in that order (E278) |
+| Point: *Name*, *Form* and its hint, *Signal*, *Goes to*, *Channel*, how it's wired, the supply note, its terminals' roles, *In Simulate*, interlocks and expectations, *+ Interlock*, *+ Expectation*, *Expectations…*, *Delete point* | the point's strip at the foot of the page |
+| Point: *Terminals…* (in its terminals' roles) | gone for a plant (its table is on the page); kept for a module's point |
+| Several plant: *Move to system*, *Duplicate ×n…*, *Save as template…*, *Delete* | their page: the three in the heading, *System* in a block |
+| System: *Name*, *Move up*, *Move down*, *Delete system* | the system's page, under its heading (and its menu in the list, as before) |
+| Parts: a part's device (`DeviceProps`) | the part's page already had its device and *Go to device*; the column's copy went. With no device, the page's hint has *Devices →* (E279) |
+
+- **The strip** (option B): a line of the accent along its top, *Point: Value of B3-36* with a hint, ✕ at the right; its fields across it, scrolled where they're taller than half the window. **Called:** `Esc` in Design closes the strip first (its plant stays picked), then lets go of the plant, in `EditorView`'s one key handler rather than a second listener. Clicking another point changes which is open.
+- **E277:** the Terminals window's table is now `TerminalsBody.svelte`, used on the plant's page (under the points, its section headed *Terminals n · the same as its device's* or *not as its device's*) and inside the Terminals window, which a module's *Terminals…* still opens (step 7b). **Called:** the whole table moves, its one-line entry, *Hide terminal numbers*, *Clear all numbers*, *Auto number* and serial ports with it, as the entry says the table moves; nothing of it is cut down to the board's four columns.
+- **E278:** *Duplicate ×n…*, *Save as template…*, *Delete*, in that order, on one plant's heading and on several's. **Called:** *New point* sits over the Points table at its right, the table's own *Points* heading kept.
+- **E279 (Design's part):** the block and a supply point's note open the Devices window with no device; *Set on its device* shows only with one. A part's page with no device has *Devices →* too.
+- **The page's *Points*** keeps the Points table as it was (DesignTable), its *By*, *this panel only*, *Suggest…* and channels.
+- **Prints:** nothing moves.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

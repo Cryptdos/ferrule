@@ -17,8 +17,8 @@ describe("E265: Equipment, three columns", () => {
     expect(bar).not.toContain('onclick={() => (editor.designView = "plant")}');
     expect(bar).not.toContain('onclick={() => (editor.designView = "devices")}');
   });
-  test("the list (Plant or Parts), the page, Properties", () => {
-    expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) 340px;");
+  test("the list (Plant or Parts), the page (its Properties column gone since v0.8 E292)", () => {
+    expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);");
     expect(view).toContain('{#if editor.equipList === "plant"}<PlantList {editor} />{:else}<DevicesView {editor} />{/if}');
     expect(view).toContain('{#if editor.equipList === "plant"}<PlantPage {editor} />{:else}<PartPage {editor} />{/if}');
   });
@@ -28,7 +28,8 @@ describe("E265: Equipment, three columns", () => {
   });
   test("a plant's page: Duplicate and Delete, its device, its terminals, New point and its Points table", () => {
     const page = web("components/PlantPage.svelte");
-    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", ">Take the device's</button>", ">Terminals…</button>", ">New point</button>", "<DesignTable {editor} only={[plant.id]} />"]) expect(page).toContain(t);
+    // Its device in its block, and its terminals in their table on the page, since v0.8 E292 and E277.
+    for (const t of [">Duplicate ×n…</button>", ">Delete</button>", '<DesignProps {editor} part="plant" />', "<TerminalsBody {editor} id={plant.id} />", ">New point</button>", "<DesignTable {editor} only={[plant.id]} />"]) expect(page).toContain(t);
   });
   test("Parts: plant out, filters No device and Not placed; a part's page says what its device says", () => {
     const parts = web("components/DevicesView.svelte");

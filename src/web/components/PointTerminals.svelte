@@ -88,10 +88,13 @@
   <p class="hint">{point.pins.map((x) => terminalName(x, point.name)).join("  ")}</p>
 {/if}
 {#each roleProblems(item, point) as m (m)}<p class="amber">{m}.</p>{/each}
-<div class="line terms">
-  <span></span>
-  <button onclick={() => editor.openTerminals(item.id)} title="Where a terminal is given to a point">Terminals…</button>
-</div>
+{#if item.module}
+  <!-- A module's terminals are its window's (v0.5 A67); a plant's are on its page, under its points (v0.8 E277). -->
+  <div class="line terms">
+    <span></span>
+    <button onclick={() => editor.openTerminals(item.id)} title="Where a terminal is given to a point">Terminals…</button>
+  </div>
+{/if}
 
 <style>
   .section {
