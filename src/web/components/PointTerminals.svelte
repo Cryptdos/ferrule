@@ -129,8 +129,8 @@
     cursor: pointer;
   }
   .section .q.on {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--fill);
+    color: var(--on-fill);
   }
   .roleref {
     border: 1px solid var(--line);

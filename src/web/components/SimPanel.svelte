@@ -504,8 +504,8 @@
     border-left: 1px solid var(--line);
   }
   .seg button.on {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--fill);
+    color: var(--on-fill);
   }
   .alerts {
     display: flex;

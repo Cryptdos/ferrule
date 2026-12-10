@@ -16,7 +16,8 @@
  *   text-3       quiet text: hints, placeholders, counts
  *   accent       links, what's active, selection, handles and outlines over the sheet
  *   picked       a picked row's or button's ground
- *   on-accent    text on the accent
+ *   on-accent    text on the accent, or on a tone (a badge)
+ *   fill, on-fill    a filled button's ground (a primary action, a segment on) and its text (v0.8 E288)
  *   button       a button's ground
  *   field        a box to type in
  *   error, error-bg   an error and its ground
@@ -43,6 +44,8 @@ html[data-theme="light"] {
   --accent: #1e6ee6;
   --picked: #e8f0fd;
   --on-accent: #ffffff;
+  --fill: var(--accent);
+  --on-fill: var(--on-accent);
   --button: #ffffff;
   --field: #ffffff;
   --error: #b00020;
@@ -64,36 +67,41 @@ html[data-theme="light"] {
 /* Dark, a set of its own (v0.8 E260, in place of the light interface turned over by a filter): quiet text kept
    readable, amber and red chosen to read on a dark ground, a warning's ground dark with amber text. */
 html[data-theme="dark"] {
+  /* Dark follows Dark+ (v0.8 E288): each value read from the editor theme's own files, or from its defaults for a dark
+     theme where the theme sets none, named in the line's comment. */
   color-scheme: dark;
-  --desk: #16181b;
-  --panel: #23262b;
-  --raised: #2b2f35;
-  --hover: rgba(255, 255, 255, 0.07);
-  --line: #3a3f47;
-  --line-strong: #59606b;
-  --text: #e4e7eb;
-  --text-2: #bcc2ca;
-  --text-3: #959ca7;
-  --accent: #6aa4ff;
-  --picked: #22385a;
-  --on-accent: #0d1420;
-  --button: #2e3238;
-  --field: #1b1e22;
-  --error: #ff8278;
-  --error-bg: #3d2124;
-  --warn: #f2ae55;
-  --warn-bg: #3a2b16;
-  --good: #6bd38a;
-  --good-bg: #1b3325;
-  --lit: #ecd06a;
-  --lit-bg: #3a3317;
-  --violet: #c7a3f5;
-  --violet-bg: #30264a;
+  --desk: #1e1e1e; /* editor.background */
+  --panel: #252526; /* sideBar, menu */
+  --raised: #303031; /* editorGroupHeader tabs */
+  --hover: rgba(255, 255, 255, 0.06);
+  --line: #3c3c3c; /* input.background, the title bar's edge */
+  --line-strong: #6b6b6b; /* checkbox.border */
+  --text: #cccccc; /* foreground */
+  --text-2: #bbbbbb; /* sideBarTitle.foreground */
+  --text-3: #a6a6a6; /* input.placeholderForeground, tab.inactiveForeground */
+  --accent: #3794ff; /* textLink.foreground */
+  --picked: #04395e; /* list.activeSelectionBackground */
+  --on-accent: #1e1e1e;
+  --fill: #0e639c; /* button.background */
+  --on-fill: #ffffff; /* button.foreground */
+  --button: #3a3d41; /* editor.inactiveSelectionBackground */
+  --field: #3c3c3c; /* input.background */
+  --error: #f48771; /* errorForeground: its red for words (editorError's #f14c4c is 3.6:1 on its ground) */
+  --error-bg: #5a1d1d; /* inputValidation.errorBackground */
+  --warn: #cca700; /* editorWarning.foreground */
+  --warn-bg: #352a05; /* inputValidation.warningBackground */
+  --good: #73c991; /* testing.iconPassed */
+  --good-bg: color-mix(in srgb, #73c991 16%, #252526);
+  --lit: #dcdcaa; /* a function's yellow */
+  --lit-bg: color-mix(in srgb, #dcdcaa 16%, #252526);
+  --violet: #c586c0; /* a keyword's violet */
+  --violet-bg: color-mix(in srgb, #c586c0 12%, #252526);
   --guide: #ff74ba;
-  --tip: #0e1013;
-  --on-tip: #e4e7eb;
-  --shadow: rgba(0, 0, 0, 0.55);
+  --tip: #252526; /* notifications, editorWidget.background */
+  --on-tip: #cccccc;
+  --shadow: rgba(0, 0, 0, 0.6);
 }
+
 
 /* Solarized Light and Solarized Dark (v0.8 E260): the published Solarized colours (base03 to base3 and the eight
    accents), and grounds mixed from them where a theme needs a tint (a picked row, an error's ground). */
@@ -111,6 +119,8 @@ html[data-theme="solarized-light"] {
   --accent: #268bd2;
   --picked: color-mix(in srgb, #268bd2 16%, #fdf6e3);
   --on-accent: #fdf6e3;
+  --fill: var(--accent);
+  --on-fill: var(--on-accent);
   --button: #fdf6e3;
   --field: #fdf6e3;
   --error: #dc322f;
@@ -142,6 +152,8 @@ html[data-theme="solarized-dark"] {
   --accent: #268bd2;
   --picked: color-mix(in srgb, #268bd2 30%, #073642);
   --on-accent: #fdf6e3;
+  --fill: var(--accent);
+  --on-fill: var(--on-accent);
   --button: color-mix(in srgb, #586e75 25%, #073642);
   --field: #002b36;
   --error: #dc322f;

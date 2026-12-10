@@ -95,8 +95,8 @@
     margin-top: 12px;
   }
   .primary {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--accent);
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: var(--fill);
   }
 </style>

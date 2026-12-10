@@ -16,7 +16,7 @@ describe("E212: which group each finding is in, set once", () => {
       expect(fs.length).toBeGreaterThan(5);
       for (const f of fs) expect(CHECK_GROUP_NAMES).toContain(f.group!);
     }
-  });
+  }, 30_000); // builds and checks two fixtures: past 5 s on a slower machine (v0.8.x11 step 2)
   test("examples of each group", () => {
     expect(groupOf({ message: "Sheet 1: P1-23 terminal +V not connected" })).toBe("Wiring");
     expect(groupOf({ message: "Tag K1-5 is used 2 times (sheets 1, 2)" })).toBe("Numbering and tags");
