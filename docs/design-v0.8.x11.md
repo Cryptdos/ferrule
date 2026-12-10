@@ -104,9 +104,10 @@ Read against the source at 0.8.157 (commit b0917d3):
 | 6b | 1 | E290 | none move | |
 | 7a | 1 | E277, E278, E292 for Equipment, E279 (Design's part) | none move | |
 | 7b | 1 | E292 for Controller | none move | |
+| 7c | 1 | E293 (added after the kickoff, ruled 10 Dec 2026, 19:51: built last) | none move but a LAN on a network sheet: KS-01's | format moves on |
 | 8 | | Fixtures, the sweep, publish, the QA list | | |
 
-Ten PRs. No more than the table has.
+Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 
 ## 4. The steps
 
@@ -132,6 +133,8 @@ Ten PRs. No more than the table has.
 
 **Step 7b: Controller in place.** The strip under the rail for a picked module; the same point strip at the foot for a picked channel. The layout of tiles and cards isn't touched. `ControllerProps.svelte`'s fields listed in §6 the same way. The new rule goes into `docs/rules.md`.
 
+**Step 7c: E293.** A network's *Kind* is *LAN* or *Bus*; the Switch box drawn by itself goes; a LAN drawn straight off the controller, off its own ports, or through a plant marked *Network switch* (a tick in its block, governed by its device's); a switch's row in the address table asks for no address; the LAN's heading clear of its lines. KS-01's network is the case.
+
 **Step 8: the build.** As the kickoff says. The QA list ends with *After the QA: tidy the three examples*, carried over from `qa-v0.8.157.md` as written.
 
 ## 5. Built as drafted, to be judged in testing
@@ -152,6 +155,10 @@ Ten PRs. No more than the table has.
 
 ## 6. Changed during build
 
+### The list after the kickoff (10 Dec 2026, 19:51)
+
+- **E293 was added for this build, built last** (the user's word): a LAN drawn as it's wired. It's step 7c in §3, after Design's rework and before the build. Brought into the repo with step 2's PR.
+
 ### Step 1 (PR 355): E274, E275, E280, E282, E283, E279 (Layout's part)
 
 - **E274 and E275, seen failing first** on Dark: the part picker's icons near-black on the panel, the Network view's drawing black on dark grey. One cause: both draw through `Prims`, the sheet's own component, whose ink was written black. `Prims` now draws in `--prim-ink`, black unless a parent sets it; `SymbolIcon` and the Network view set it to the palette's text (and the paper under a symbol's filled parts to their own ground). Nothing on a sheet sets it: no print moved. *E274's list:* the Draft browser's part picker is the only list that draws part icons; Equipment's *Parts* and *To draw* have none.
@@ -161,6 +168,16 @@ Ten PRs. No more than the table has.
 - **E279, in Layout.** A door device's *Devices →* with no device opens the Devices window (it went to the part's line in Equipment). *In Design →* is kept, and still goes to that line, where a part is given a device. **This corrects §5 point 12**, which had read it the other way: the list wins. The plant's and module's links are rebuilt with E292 in step 7.
 - **Prints:** nothing moved on any sheet of the five examples.
 - **README screenshots** are retaken at step 7b, when Design's layout settles, as x10 did at its last interface step.
+
+### Step 2 (PR 356): E288, and E293 brought in
+
+- **Read against the source first,** as the entry asked: the theme's two files (`dark_vs.json`, `dark_plus.json`) and the editor's defaults for a dark theme. Every value the entry gives is the editor's, under the name the entry gives it, but one: *button* `#3a3d41` is the editor's inactive-selection grey, not a button colour of its own (its secondary button is its list hover, `#2a2d2e`, which barely shows on the panel); kept as the entry has it. Each value is named in `palette.css` with where it's from.
+- **The red, as §5 point 11 reads it.** `#f14c4c` on `#5a1d1d` is 3.6:1. The editor's own red for words is `errorForeground` **`#f48771`** (5.3:1 on its ground, 6.2:1 on the panel): **Dark's `--error` is that, everywhere**, the badge and a fault's edge included. **Called:** no second red for edges and marks: one name stays one name, and the editor uses `#f48771` for an error's words the same way.
+- **The filled button took two names, not one** (`--fill`, `--on-fill`): Dark's text on its bright tones (a red or amber badge, the ✕) is dark, so `--on-accent` can't also be white on the button blue. In the other three themes `fill` is their accent and `on-fill` their text on it, so nothing there changed. Eight filled buttons read them (a primary action; a segment that's on, in Simulate's panel and the Terminals window). R47 reworded for the count.
+- **Grounds tinted, as Solarized's are:** *good* and *lit* at 16% of their colour on the panel, *violet* at 12% (at 18% its text fell to 4.1:1). The contrast test now reads a mixed ground and also holds: quiet text in a field (4.5:1, only just), white on the filled button (6.4:1), a badge's text on red and amber, *lit*, *violet*, a toast's text.
+- **Found with it:** `v08x9step4b`'s test that builds and checks KS-01 and CP-01 took 5.6 s here against bun's 5 s limit: given 30 s. Nothing it checks changed.
+- **Looked at:** E260's sweep in Dark (Draft, Check, To draw, Schedules, Supplies, the Devices window, Equipment's two lists, Controller, Network, Simulate, a door): neutral greys, no blue cast, quiet text and the amber warning readable.
+- **Prints:** nothing moved on any sheet of the five examples.
 
 ## 7. What follows
 

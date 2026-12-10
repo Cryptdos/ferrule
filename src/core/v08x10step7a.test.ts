@@ -73,7 +73,15 @@ describe("E260, E258: dark is a set of its own; the filter goes", () => {
   });
   test("dark's quiet text reads on its panel (contrast 4.5:1 or more), and its warning and error too", () => {
     const dark = THEMES.find((t) => t.name === "dark")!.body;
-    const val = (n: string) => new RegExp(`${n}:\\s*(#[0-9a-f]{6})`).exec(dark)![1]!;
+    // A hex, or a mix of two hexes as the grounds are mixed (v0.8 E288: color-mix(in srgb, #a N%, #b)).
+    const val = (n: string): string => {
+      const hex = new RegExp(`${n}:\\s*(#[0-9a-f]{6})`).exec(dark);
+      if (hex) return hex[1]!;
+      const m = new RegExp(`${n}:\\s*color-mix\\(in srgb, (#[0-9a-f]{6}) (\\d+)%, (#[0-9a-f]{6})\\)`).exec(dark)!;
+      const w = Number(m[2]) / 100;
+      const ch = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+      return "#" + [1, 3, 5].map((i) => Math.round(ch(m[1]!, i) * w + ch(m[3]!, i) * (1 - w)).toString(16).padStart(2, "0")).join("");
+    };
     const lum = (h: string) => {
       const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
       return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
@@ -82,6 +90,6 @@ describe("E260, E258: dark is a set of its own; the filter goes", () => {
       const [x, y] = [lum(val(a)), lum(val(b))].sort((p, q) => q - p);
       return (x! + 0.05) / (y! + 0.05);
     };
-    for (const [fg, bg] of [["--text-3", "--panel"], ["--text-3", "--raised"], ["--warn", "--warn-bg"], ["--error", "--error-bg"], ["--good", "--good-bg"], ["--accent", "--panel"], ["--text", "--field"]]) expect(ratio(fg!, bg!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    for (const [fg, bg] of [["--text-3", "--panel"], ["--text-3", "--raised"], ["--warn", "--warn-bg"], ["--error", "--error-bg"], ["--good", "--good-bg"], ["--accent", "--panel"], ["--text", "--field"], ["--text-3", "--field"], ["--on-fill", "--fill"], ["--on-accent", "--error"], ["--on-accent", "--warn"], ["--lit", "--lit-bg"], ["--violet", "--violet-bg"], ["--on-tip", "--tip"]]) expect(ratio(fg!, bg!), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -120,8 +120,8 @@
     gap: 6px;
   }
   .primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--on-accent);
+    background: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-fill);
   }
 </style>
