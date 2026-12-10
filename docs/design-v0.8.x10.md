@@ -250,3 +250,10 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **Seen with it:** Solarized keeps its low contrast by design: quiet text and red on Solarized Dark's base02 come to about 3:1, under the 4.5:1 the test holds dark to. For you to judge on your screen (§5).
 - **Screenshots** of every view in each theme are taken at step 11's sweep, with step 8's toasts.
 - **Prints:** nothing moved.
+
+### Step 8 (PR 349): E240, E241, E242
+
+- **E240.** Every toast is the card: bottom right, 12 px in, over the hint box (z-index above it), 340 px wide; a heading by its tone (*New error*, red; a plain message has none), the message, its sheet where it has one (*Sheet 8*), *Show* or its button, a ✕ on every toast (it was only on those with a button), and a 3 px bar running its time down. **Called:** the tone is a 4 px edge on the card's left and the heading's and bar's colour, on the panel's ground, so a long message stays readable in every theme. A toast that goes by itself shows 6 s (`TOAST_MS`; it was 5 s); Check's goes by itself, *Show* on it or not; *Close up* stays to the next edit and has no bar.
+- **E241.** Only a new error toasts; a warning, new or not, moves the Check button's count and sits under *New*. Seen in a browser on KS-01: a lamp deleted (a warning) toasts nothing; two supplies given the same tag (an error) toasts *New error*.
+- **E242.** *New* is everything not among the findings there when Check last closed, or when the project's first check came back: opening it acknowledges nothing, closing it does (`checksClosed`, from the window's `onDestroy`). Left open, docked or in a tile, it gathers. A finding under *New* isn't repeated in its group; the group's heading counts it, and a group all of whose findings are new shows its heading alone. **Called:** the entry's first bullet (*after the next edit it's in its group*) is read as superseded by its later ruling (it leaves *New* only when the window closes). Seen in a browser: *New 1 error, 2 warnings*, and none after closing and opening again.
+- **Prints:** nothing moved.

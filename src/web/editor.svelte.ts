@@ -25,6 +25,8 @@ const HISTORY_LIMIT = 200;
 const SAVE_DELAY_MS = 600;
 /** How long editing has to pause before Check is worked out again (v0.6 E31). */
 const CHECK_DELAY_MS = 700;
+/** How long a toast that goes by itself shows (v0.8 E240): its time bar runs down over it. */
+export const TOAST_MS = 6000;
 
 export class Editor {
   /**
@@ -237,29 +239,42 @@ export class Editor {
    * there's no Worker (tests), it runs here.
    */
   /**
-   * What Check found new since the last edit (v0.8 E211, E212): each by its level and words, errors and warnings only.
-   * Shown at the top of the Check window under *New*, and said on a toast.
+   * What Check has found since the Check window was last open (v0.8 E242, in place of E212's since the last edit):
+   * every error and warning not among those there when it last closed (or when the project opened). Shown at the top
+   * of the Check window under *New*, and not again in its group; they go to their groups when the window closes.
+   * Kept while the project is open, not in the file. Two lists compared; nothing is timed.
    */
   newFindings: Set<string> = $state(new Set());
+  /** The findings there when the Check window last closed, or when the project's first check came back. */
+  private seenFindings: Set<string> | null = null;
   private checkAfterEdit = false;
   private gotFindings(list: Finding[]): void {
     const before = new Set(this.findings.map(findingKey));
     this.findings = list;
+    if (!this.seenFindings) this.seenFindings = new Set(list.map(findingKey));
+    const seen = this.seenFindings;
+    this.newFindings = new Set(list.filter((f) => f.level !== "info" && !seen.has(findingKey(f))).map(findingKey));
     if (!this.checkAfterEdit) return;
     this.checkAfterEdit = false;
-    // Findings already there never toast again; an info line never does (E211).
-    const fresh = list.filter((f) => f.level !== "info" && !before.has(findingKey(f)));
-    this.newFindings = new Set(fresh.map(findingKey));
+    // Only a new error toasts (v0.8 E241, turning E211 round for warnings): a new warning moves the Check button's
+    // count and sits under *New*, and nothing pops up. Findings already there never toast again.
+    const fresh = list.filter((f) => f.level === "error" && !before.has(findingKey(f)));
     if (!fresh.length) return;
     // One toast an edit; a toast with a button from this same edit (*Close up*) stays as it is.
-    if (this.messageAction && this.messageAt === this.edits) return;
-    const errors = fresh.filter((f) => f.level === "error").length;
-    const warnings = fresh.length - errors;
-    const said =
-      fresh.length === 1
-        ? `New ${fresh[0]!.level}: ${fresh[0]!.message}`
-        : [errors ? `${errors} new error${errors === 1 ? "" : "s"}` : "", warnings ? `${warnings} new warning${warnings === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
-    this.flash(said, { label: "Show", run: () => (this.open.checks = true) }, { tone: errors ? "error" : "warning" });
+    if (this.messageAction && this.messageAt === this.edits && !this.messageTimed) return;
+    const first = fresh[0]!;
+    const sheet = first.pageId ? this.project.pages.find((p) => p.id === first.pageId)?.number : Number(/^Sheet (\d+)/.exec(first.message)?.[1] ?? 0) || undefined;
+    const words = first.message.replace(/^Sheet \d+: /, "");
+    this.flash(
+      fresh.length === 1 ? words : `${words}, and ${fresh.length - 1} more`,
+      { label: "Show", run: () => (this.open.checks = true) },
+      { tone: "error", heading: fresh.length === 1 ? "New error" : `${fresh.length} new errors`, ...(sheet ? { sheet: `Sheet ${sheet}` } : {}), timed: true },
+    );
+  }
+  /** The Check window closed (v0.8 E242): what it showed under *New* goes to its groups. */
+  checksClosed(): void {
+    this.seenFindings = new Set(this.findings.map(findingKey));
+    this.newFindings = new Set();
   }
   private checker: Worker | null = null;
   private checkId = 0;
@@ -406,11 +421,8 @@ export class Editor {
   private edited(): void {
     this.edits++;
     this.checkAfterEdit = true;
-    if (this.messageAction && this.edits > this.messageAt) {
-      this.message = "";
-      this.messageAction = null;
-      this.messageTone = null;
-    }
+    // A toast that stays to the next edit goes with it (E210); a timed one runs its time out.
+    if (this.messageAction && !this.messageTimed && this.edits > this.messageAt) this.closeMessage();
   }
 
   undo(): void {
@@ -611,31 +623,49 @@ export class Editor {
 
   /** A line to act on beside the toast's message (v0.8 E195's *Close up*), while it shows. */
   messageAction: { label: string; run: () => void } | null = $state(null);
-  /** A toast for Check's findings (v0.8 E211): red where any is an error, amber where they're warnings (R36). */
+  /** A toast's tone (v0.8 E211, R36): red for an error, amber for a warning; none for a plain message. */
   messageTone: "error" | "warning" | null = $state(null);
+  /** Its heading by its tone (v0.8 E240: *New error*); a plain message has none. */
+  messageHeading: string | null = $state(null);
+  /** The sheet it's about, where it has one (v0.8 E240). */
+  messageSheet: string | null = $state(null);
+  /** It goes by itself after `TOAST_MS`, its time bar running down (v0.8 E240); else it stays to the next edit (E210). */
+  messageTimed = $state(true);
+  /** Counts toasts, so each one's time bar starts afresh. */
+  messageNo = $state(0);
+  private messageTimer: ReturnType<typeof setTimeout> | null = null;
   /**
-   * A toast (v0.8 E209, E210). One that only tells something fades after a few seconds; one with a button on it
-   * (*Close up*, *Show*) stays until the next edit, or until it's closed with its ✕.
+   * A toast (v0.8 E209, E210, E240): a card at the bottom right, over the hint box. One that only tells something, and
+   * Check's (*Show* on it or not), go after `TOAST_MS`, a thin bar running their time down; one with another button
+   * on it (*Close up*) stays until the next edit, or until it's closed with its ✕, and has no bar.
    */
-  flash(msg: string, action?: { label: string; run: () => void }, opts: { tone?: "error" | "warning" } = {}): void {
+  flash(msg: string, action?: { label: string; run: () => void }, opts: { tone?: "error" | "warning"; heading?: string; sheet?: string; timed?: boolean } = {}): void {
     this.message = msg;
     this.messageAction = action ?? null;
     this.messageTone = opts.tone ?? null;
+    this.messageHeading = opts.heading ?? null;
+    this.messageSheet = opts.sheet ?? null;
+    this.messageTimed = opts.timed ?? !action;
     this.messageAt = this.edits;
-    if (action) return;
-    setTimeout(() => {
-      if (this.message === msg && !this.messageAction) {
-        this.message = "";
-        this.messageTone = null;
-      }
-    }, 5000);
+    this.messageNo++;
+    if (this.messageTimer) clearTimeout(this.messageTimer);
+    this.messageTimer = null;
+    if (!this.messageTimed) return;
+    const no = this.messageNo;
+    this.messageTimer = setTimeout(() => {
+      if (this.messageNo === no) this.closeMessage();
+    }, TOAST_MS);
   }
 
-  /** The toast closed with its ✕ (v0.8 E210). */
+  /** The toast closed with its ✕ (v0.8 E210), or gone by itself. */
   closeMessage(): void {
     this.message = "";
     this.messageAction = null;
     this.messageTone = null;
+    this.messageHeading = null;
+    this.messageSheet = null;
+    if (this.messageTimer) clearTimeout(this.messageTimer);
+    this.messageTimer = null;
   }
 
   scheduleSave(): void {

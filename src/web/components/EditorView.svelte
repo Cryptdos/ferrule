@@ -34,6 +34,7 @@
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
+  import { TOAST_MS } from "../editor.svelte";
   import Props from "./Props.svelte";
   import ProjectDialog from "./ProjectDialog.svelte";
   import PlantDialog from "./PlantDialog.svelte";
@@ -879,7 +880,20 @@
         <button onclick={() => (editor.linking = null)}>Cancel</button>
       </div>
     {/if}
-    {#if editor.message}<div class="toast" class:tone-error={editor.messageTone === "error"} class:tone-warning={editor.messageTone === "warning"}>{editor.message}{#if editor.messageAction}{@const act = editor.messageAction}<button class="toast-act" onclick={() => { act.run(); editor.closeMessage(); }}>{act.label}</button><button class="toast-x" title="Close" aria-label="Close" onclick={() => editor.closeMessage()}>✕</button>{/if}</div>{/if}
+    {#if editor.message}
+      <!-- A toast (v0.8 E240): a card at the bottom right, over the hint box, in its tone's colour (R36): a heading by its
+           tone (none on a plain message), the message, its sheet, its button and a ✕, and a bar running its time down
+           where it goes by itself. -->
+      {#key editor.messageNo}
+        <div class="toast" class:tone-error={editor.messageTone === "error"} class:tone-warning={editor.messageTone === "warning"} role="status">
+          {#if editor.messageHeading || editor.messageSheet}<div class="toast-top">{#if editor.messageHeading}<strong class="toast-head">{editor.messageHeading}</strong>{/if}{#if editor.messageSheet}<span class="toast-sheet">{editor.messageSheet}</span>{/if}</div>{/if}
+          <div class="toast-msg">{editor.message}</div>
+          {#if editor.messageAction}{@const act = editor.messageAction}<div class="toast-acts"><button class="toast-act" onclick={() => { act.run(); editor.closeMessage(); }}>{act.label}</button></div>{/if}
+          <button class="toast-x" title="Close" aria-label="Close" onclick={() => editor.closeMessage()}>✕</button>
+          {#if editor.messageTimed}<div class="toast-bar" style:animation-duration="{TOAST_MS}ms"></div>{/if}
+        </div>
+      {/key}
+    {/if}
     {#if editor.stampLinks}<StampLinks {editor} />{/if}
   </main>
   {#if editor.ask}<Ask {editor} />{/if}
@@ -1230,44 +1244,94 @@
   .picktype {
     max-width: 12em;
   }
-  .toast-act {
-    margin-left: 10px;
-    font-size: 12px;
-    padding: 1px 8px;
-    background: var(--panel);
-    color: var(--text);
-    border: none;
-    border-radius: 3px;
-    cursor: pointer;
-  }
-  .toast-x {
-    margin-left: 8px;
-    padding: 0 4px;
-    background: none;
-    color: color-mix(in srgb, var(--on-tip) 75%, transparent);
-    border: none;
-    cursor: pointer;
-    font-size: 12px;
-  }
-  /* Check's toast (v0.8 E211): red for an error, amber for a warning (R36). */
-  .toast.tone-error {
-    background: var(--error);
-    color: var(--on-accent);
-  }
-  .toast.tone-warning {
-    background: var(--warn);
-    color: var(--on-accent);
-  }
+  /* A toast (v0.8 E240): a card at the bottom right, over the hint box, which keeps its place under it. */
   .toast {
     position: absolute;
-    bottom: 14px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--tip);
-    color: var(--on-tip);
-    padding: 6px 12px;
-    border-radius: 4px;
+    right: 12px;
+    bottom: 12px;
+    width: 340px;
+    max-width: calc(100% - 24px);
+    padding: 8px 30px 10px 12px;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: 5px;
+    box-shadow: 0 4px 16px var(--shadow);
     font-size: 13px;
-    z-index: 30;
+    line-height: 1.4;
+    overflow: hidden;
+    z-index: 40;
+  }
+  /* Its tone (R36): red for an error, amber for a warning. */
+  .toast.tone-error {
+    border-left-color: var(--error);
+  }
+  .toast.tone-warning {
+    border-left-color: var(--warn);
+  }
+  .toast-top {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .toast-head {
+    font-size: 12px;
+  }
+  .tone-error .toast-head {
+    color: var(--error);
+  }
+  .tone-warning .toast-head {
+    color: var(--warn);
+  }
+  .toast-sheet {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .toast-acts {
+    margin-top: 6px;
+  }
+  .toast-act {
+    font-size: 12px;
+    padding: 2px 10px;
+  }
+  .toast-x {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 0 5px;
+    background: none;
+    color: var(--text-3);
+    border: none;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  /* The time it has left, running down (v0.8 E240). */
+  .toast-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--accent);
+    transform-origin: left;
+    animation-name: toast-time;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
+  .tone-error .toast-bar {
+    background: var(--error);
+  }
+  .tone-warning .toast-bar {
+    background: var(--warn);
+  }
+  @keyframes toast-time {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
   }
 </style>

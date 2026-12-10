@@ -3027,18 +3027,18 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Beside an upright wire the colour is over the number; no room there, under it; then moved along as now.** The two stay together wherever they can.
   - **The colour reads across wherever the number does,** and along the wire only when the number does (confirmed 9 Dec 2026).
 
-- [ ] **E240. Check's toast goes by itself.** *Tweak. `editor.svelte.ts` (`flash`, `gotFindings`), E210, E211. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E240. Check's toast goes by itself.** *Built: PR 349.* *Tweak. `editor.svelte.ts` (`flash`, `gotFindings`), E210, E211. Raised 9 Dec 2026, on build 0.8.141.*
 
   - *What was found:* the toast for a new warning stayed until the warning no longer applied.
   - **Check's toast goes after its time, as a plain toast does,** *Show* on it or not; the Check button's count still says it. *Close up* and the others with a button stay to the next edit (E210).
   - **How a toast looks: a card at the bottom right, over the hint box** (ruled 9 Dec 2026, option B of the canvas *Ferrule mock-ups: Design views and toasts*; your words: it's what you commonly see, it shows it's on a timer, and it's big enough to read without taking the screen over). A heading by its tone (*New error*; a plain message has none), the message, the sheet where it has one, *Show* or its button, a ✕, and a thin bar running its time down (none on a toast that stays to the next edit, E210). Every toast is drawn so, in its tone's colour (R36). The hint box keeps its place under it.
 
-- [ ] **E241. Unfinished work isn't toasted.** *Tweak. `editor.svelte.ts` (`gotFindings`), E211, R39. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E211 round for warnings.*
+- [x] **E241. Unfinished work isn't toasted.** *Built: PR 349.* *Tweak. `editor.svelte.ts` (`gotFindings`), E211, R39. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E211 round for warnings.*
 
   - *Your words:* "terminal LT not connected" and "contact K? isn't driven by a coil" toast while drafting; nothing's wrong yet.
   - **Only a new error toasts** (your ruling: the toast was more disruptive than expected, so it's kept for what's very important). A new warning moves the Check button's count and sits under *New* in Check, and nothing pops up.
 
-- [ ] **E242. A new finding is listed once.** *Tweak. `ChecksDialog.svelte`, E212. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E242. A new finding is listed once.** *Built: PR 349.* *Tweak. `ChecksDialog.svelte`, E212. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your ruling:* under *New* and again in its own group is confusing.
   - **A finding under *New* isn't repeated in its group.** Its group's count still counts it. After the next edit it's in its group.
