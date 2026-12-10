@@ -46,13 +46,15 @@
 </g>
 
 <style>
+  /* Ink is black on the sheet, as drawn and printed (R47: the sheet isn't themed). A part's icon in a list and the
+     Network view are interface, not sheet: they set --prim-ink to the palette's text (v0.8 E274, E275). */
   polyline,
   polygon,
   circle,
   ellipse,
   path {
     fill: none;
-    stroke: #000;
+    stroke: var(--prim-ink, #000);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -63,7 +65,7 @@
     stroke-width: var(--thin, 0.135);
   }
   .filled {
-    fill: #000;
+    fill: var(--prim-ink, #000);
   }
   /* Paper-white and no outline (v0.7 E6): what's under it doesn't show. */
   polygon.bg {
@@ -75,13 +77,13 @@
     mix-blend-mode: multiply;
   }
   text {
-    fill: #000;
+    fill: var(--prim-ink, #000);
     stroke: none;
     font-family: var(--drawing-font);
   }
   /* osifont has one weight: a thin outline in the text colour makes it read bold. */
   text.bold {
-    stroke: #000;
+    stroke: var(--prim-ink, #000);
     stroke-width: 0.07;
     paint-order: stroke;
   }

@@ -1,0 +1,79 @@
+/** v0.8.x11 step 1: part icons and the Network view on a dark theme (E274, E275), the top bars (E282, E283), To draw
+ * folding away while you place (E280), and a door device's Devices link with no device (E279, Layout's part). */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const web = (p: string) => readFileSync(new URL(`../web/${p}`, import.meta.url), "utf8");
+const bar = web("components/EditorView.svelte");
+/** The labels of a bar's buttons in order, from `start` to `end` in the source, with each rule as "|". */
+function order(src: string, start: string, end: string): string[] {
+  const a = src.indexOf(start);
+  const b = src.indexOf(end, a);
+  const part = src.slice(a, b);
+  const out: string[] = [];
+  for (const m of part.matchAll(/<span class="sep"><\/span>|label="([^"]+)"|>([A-Z][A-Za-z ×n]+…?)<\/button>/g)) out.push(m[0].startsWith("<span") ? "|" : (m[1] ?? m[2])!);
+  return out;
+}
+
+describe("E274, E275: the sheet's drawing in the theme's text where it's interface", () => {
+  const prims = web("components/Prims.svelte");
+  test("Prims draws in one ink, black unless its parent sets it", () => {
+    expect(prims.match(/var\(--prim-ink, #000\)/g)?.length).toBe(4);
+    expect(prims).not.toMatch(/(stroke|fill): #000;/);
+  });
+  test("a part's icon and the Network view set it to the palette's text; nothing on a sheet does", () => {
+    expect(web("components/SymbolIcon.svelte")).toContain("--prim-ink: var(--text)");
+    expect(web("components/NetworkView.svelte")).toContain("--prim-ink: var(--text)");
+    for (const f of ["Sheet", "ElementView", "PrintView", "GaLayer", "Canvas"]) expect(web(`components/${f}.svelte`)).not.toContain("--prim-ink");
+  });
+});
+
+describe("E282: Design's bar", () => {
+  test("Check, To draw | Schedules | Devices, Templates | Import points, then the view's own after a rule", () => {
+    const o = order(bar, "<!-- Design's bar (v0.8 E282)", "{#if editor.designView === \"network\"}");
+    expect(o).toEqual(["Check", "To draw…", "|", "Schedules", "|", "Devices…", "Templates…", "|", "Import points…"]);
+  });
+  test("Points schedule is Schedules, still opening on its Points tab; Duplicate ×n… is off the bar", () => {
+    expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab}');
+    expect(bar).not.toContain('label="Points schedule"');
+    expect(bar).not.toContain(">Duplicate ×n…</button>");
+  });
+  test("Devices… is on the bar once, not again in Parts' own buttons", () => {
+    expect(bar.match(/>Devices…<\/button>/g)?.length).toBe(1);
+  });
+});
+
+describe("E283: Draft's bar", () => {
+  test("Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber", () => {
+    const o = order(bar, "<!-- Draft's bar (v0.8 E283)", '{:else if editor.mode === "ga"}');
+    expect(o).toEqual(["Check", "To draw…", "|", "Schedules", "Expectations…", "Table", "|", "Supplies", "Templates", "Renumber"]);
+  });
+});
+
+describe("E280: To draw folds away while you place", () => {
+  const td = web("components/ToDrawView.svelte");
+  test("every place from it hides the window, kept where and as it was", () => {
+    expect(td.match(/startPlacing\(editor, [a-z.]+\)\) editor\.todrawAway = true|startPlacing\(editor, t\.item\) && \(editor\.todrawAway = true\)/g)?.length).toBe(4);
+    expect(bar).toContain("away={editor.todrawAway}");
+    expect(web("components/Modal.svelte")).toMatch(/\.window\.away \{\s*visibility: hidden;/);
+  });
+  test("it comes back once the view is placed or the placing ends", () => {
+    expect(bar).toContain('if (editor.todrawAway && !(editor.tool === "place" && editor.placeSymbol === "plant-view")) editor.todrawAway = false;');
+  });
+});
+
+describe("E279, in Layout", () => {
+  test("a door device with no device: Devices → opens the Devices window; In Design → still goes where a device is given", () => {
+    const ga = web("components/GaProps.svelte");
+    expect(ga).toContain("(dd ? editor.goToDevice(dd.id) : editor.openDevices([]))");
+    expect(ga).toContain("onclick={() => editor.showDevice(rowKey)}");
+  });
+});
+
+describe("E280: Esc while it's away", () => {
+  test("a window folded away isn't the top one: Esc cancels the placing, not the window", () => {
+    const m = web("components/Modal.svelte");
+    expect(m).toContain("for (const w of stack) if (!w.away?.() && (!top || w.z() > top.z())) top = w;");
+    expect(m).toContain('if (e.key === "Escape" && !away) {');
+  });
+});

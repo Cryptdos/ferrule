@@ -58,7 +58,7 @@ describe("E260: one palette", () => {
   });
   test("every name a component reads is in the palette, the drawing's colours or set on the sheet", () => {
     const drawing = read("drawing.css");
-    const known = new Set([...NAMES, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper"]);
+    const known = new Set([...NAMES, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

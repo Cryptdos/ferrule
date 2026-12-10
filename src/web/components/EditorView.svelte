@@ -70,6 +70,10 @@
   let { editor, onclose, onopen }: { editor: Editor; onclose: () => void; onopen?: (id: string) => void } = $props();
   // A field whose edit is refused goes back to what the project holds (v0.8 E32), wherever it is.
   $effect(() => putBackRefused(editor));
+  // To draw comes back (v0.8 E280) once the view picked from it is placed, or the placing is cancelled (Esc, another tool).
+  $effect(() => {
+    if (editor.todrawAway && !(editor.tool === "place" && editor.placeSymbol === "plant-view")) editor.todrawAway = false;
+  });
   let savingAs = $state(false);
 
   async function saveAs(path: string, replace = false) {
@@ -714,18 +718,26 @@
           <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
           <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
         </div>
+        <!-- Design's bar (v0.8 E282), the same on each of its views: Check, To draw | Schedules | Devices, Templates |
+             Import points, then the view's own buttons after a last rule. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <!-- To draw (v0.8 E262): a window, from Design as from Draft; picking a line goes to Draft on the sheet last open. -->
         <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here" />
-        <LabelButton icon="schedules" label="Points schedule" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
         <span class="sep"></span>
+        <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <span class="sep"></span>
+        <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
+        <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
+        <span class="sep"></span>
+        <!-- A points schedule in Ferrule's layout (v0.7 E21): shown first, applied as one undo step. -->
+        <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
         {#if editor.designView === "network"}
+          <span class="sep"></span>
           <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
           <AddNetworkMenu {editor} />
         {:else if editor.designView === "equipment" && editor.equipList === "parts"}
-          <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project: edit it in Properties" : "A device made in this project: edit it in the Devices window"}>New device</button>
-          <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
           <span class="sep"></span>
+          <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project: edit it in Properties" : "A device made in this project: edit it in the Devices window"}>New device</button>
           <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
             setTicked(e.currentTarget.value);
             e.currentTarget.value = "";
@@ -743,19 +755,13 @@
           </select>
           {#if tickedRows.length}<button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Untick all</button>{/if}
         {:else if editor.designView === "controller"}
+          <span class="sep"></span>
           <AddModuleMenu {editor} />
           <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
           <span class="sep"></span>
           <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
-        {:else}
-        <!-- New system, New plant and New point are on the list and the page (v0.8 E265). -->
-        <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
-        <span class="sep"></span>
-        <button class:active={!!editor.open.designDuplicate} disabled={!editor.designPick.plant.length} onclick={() => (editor.open.designDuplicate = !editor.open.designDuplicate)} title={editor.designPick.plant.length ? "Copy the picked rows n times, tags stepping on" : "Pick plant rows first (Ctrl+click for a group)"}>Duplicate ×n…</button>
-        <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
-        <!-- A points schedule in Ferrule's layout (v0.7 E21): shown first, applied as one undo step. -->
-        <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
         {/if}
+        <!-- New system, New plant and New point are on the list and the page (v0.8 E265); Duplicate ×n… is on the plant's page (E278). -->
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
       <button class="icon" onclick={split} title="Split: the active tile in two, side by side, both showing its sheet. Each tile has its own bar to split right or down and to close"><Icon name="split" /></button>
@@ -792,16 +798,18 @@
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
       {:else if editor.mode === "draft"}
         <span class="sep"></span>
-        <!-- The menus the workbenches share come first in their own group (D8): Check, Expectations…, Schedules. -->
+        <!-- Draft's bar (v0.8 E283): Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
-        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
-        <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
-        <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <!-- To draw (v0.8 E262), in place of the Plant window: what Design has that isn't drawn yet, and what is, placed from here. -->
         <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has, plant and modules, not drawn yet first, then what's drawn: place a view from here" />
-        <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
+        <span class="sep"></span>
+        <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
+        <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live in Simulate as you operate it" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
+        <span class="sep"></span>
+        <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
+        <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
+        <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
       {:else if editor.mode === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
@@ -888,7 +896,7 @@
   {#if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "todraw"}
-    <Modal title="To draw" store="todraw" width={760} onclose={() => toggle("todraw")}>
+    <Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>
       <ToDrawView {editor} />
     </Modal>
   {:else if name === "expectations"}

@@ -88,6 +88,8 @@ export class Editor {
   networkPick: string = $state("");
   /** Rows ticked in the Devices view (their keys), for *Set picked to…*. Not saved. */
   deviceTicks: string[] = $state([]);
+  /** To draw folded away while a view picked from it is placed (v0.8 E280): back once it's placed or the placing ends. */
+  todrawAway = $state(false);
   /**
    * Go to a thing in Design's Equipment (v0.5 A70, v0.8 E265): a part's line in *Parts*, where its device is picked; a
    * plant item's in *Plant*. From Layout, or a plant's or module's Properties.

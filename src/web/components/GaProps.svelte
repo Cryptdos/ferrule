@@ -353,7 +353,7 @@
     {#if doorSize}
       {@const dd = gaItemDevice(editor.project, one)}
       <p class="hint">{doorSize.from === "device" ? "From its device: its size is its device's, not sized here." : one.part === "handle" ? "Default: a door handle's size, not sized here." : "Default: a door device's generic size until it has a device, not sized here."}
-        {#if one.part !== "handle"}<button class="link-btn" onclick={() => (dd ? editor.goToDevice(dd.id) : first && editor.showDevice(first.id))}>Devices →</button>{/if}</p>
+        {#if one.part !== "handle"}<!-- With no device, the Devices window itself (v0.8 E279); a device is given its part from *In Design →*. --><button class="link-btn" onclick={() => (dd ? editor.goToDevice(dd.id) : editor.openDevices([]))} title={dd ? "The Devices window with its device picked, to edit it" : "The Devices window: make a device there, then give it this part in Design"}>Devices →</button>{/if}</p>
     {/if}
     {/if}
     <div class="buttons">
