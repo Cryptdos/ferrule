@@ -447,7 +447,7 @@
   .setline {
     margin: 4px 0 2px;
     font-size: 11px;
-    color: #667;
+    color: var(--text-3);
   }
   /* Its maker and model, from its device (v0.8 E139): greyed while it's Generic. */
   .maker {
@@ -466,7 +466,7 @@
   }
   .addrs {
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -476,20 +476,20 @@
     flex-direction: column;
     min-height: 0;
     height: 100%;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
   }
   .head {
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .body {
     overflow: auto;
@@ -510,7 +510,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   label.tick {
     flex-direction: row;
@@ -528,12 +528,12 @@
   .section {
     margin-top: 6px;
     font-size: 12px;
-    color: #556;
-    border-top: 1px solid #eef0f2;
+    color: var(--text-2);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .point {
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 5px;
     padding: 6px;
     display: flex;
@@ -541,8 +541,8 @@
     gap: 4px;
   }
   .point.picked {
-    border-color: #1e6ee6;
-    background: #f5f8fe;
+    border-color: var(--accent);
+    background: var(--raised);
   }
   .line {
     display: flex;
@@ -560,15 +560,15 @@
   .x {
     border: none;
     background: none;
-    color: #a00;
+    color: var(--error);
     padding: 0 4px;
   }
   .pins {
     font-size: 11px;
-    color: #889;
+    color: var(--text-3);
   }
   .interlock {
-    border: 1px solid #e3e6e9;
+    border: 1px solid var(--line);
     border-radius: 5px;
     padding: 6px;
     display: flex;
@@ -577,7 +577,7 @@
   }
   .never {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     white-space: nowrap;
   }
   .state {
@@ -586,7 +586,7 @@
   }
   .wired {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     display: flex;
     gap: 6px;
     align-items: center;
@@ -595,10 +595,10 @@
   .wired.direct,
   .wired.via,
   .wired.confirmed {
-    color: #1d6b2c;
+    color: var(--good);
   }
   .wired.review {
-    color: #a60;
+    color: var(--warn);
   }
   .wired button {
     font-size: 12px;
@@ -612,7 +612,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .pair {
     display: grid;
@@ -628,10 +628,10 @@
 
   .unsetnote,
   select.unset {
-    color: #b00;
+    color: var(--error);
   }
   .actions.end {
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .powerpts {
@@ -645,9 +645,9 @@
     gap: 8px;
     align-items: baseline;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .devline .none {
-    color: #b33;
+    color: var(--error);
   }
 </style>

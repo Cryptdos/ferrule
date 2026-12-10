@@ -97,14 +97,14 @@
   .section {
     margin-top: 6px;
     font-size: 12px;
-    color: #556;
-    border-top: 1px solid #eef0f2;
+    color: var(--text-2);
+    border-top: 1px solid var(--line);
     padding-top: 8px;
   }
   .hint {
     margin: 0;
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .line {
     display: flex;
@@ -120,25 +120,25 @@
     height: 18px;
     padding: 0;
     border-radius: 50%;
-    border: 1px solid #1e4a8a;
-    background: #fff;
-    color: #1e4a8a;
+    border: 1px solid var(--accent);
+    background: var(--panel);
+    color: var(--accent);
     font-size: 11px;
     font-weight: 600;
     line-height: 16px;
     cursor: pointer;
   }
   .section .q.on {
-    background: #1e4a8a;
-    color: #fff;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .roleref {
-    border: 1px solid #d7e2f2;
-    background: #f4f7fc;
+    border: 1px solid var(--line);
+    background: var(--raised);
     border-radius: 5px;
     padding: 6px 8px;
     font-size: 12px;
-    color: #334;
+    color: var(--text);
   }
   .roleref .refhead {
     display: flex;
@@ -149,7 +149,7 @@
   .roleref .refhead .x {
     border: none;
     background: none;
-    color: #667;
+    color: var(--text-3);
     cursor: pointer;
   }
   .roleref .refform {
@@ -178,15 +178,15 @@
   }
   .pinrole.ret {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .pinrole select.none {
-    color: #99a;
+    color: var(--text-3);
     font-style: italic;
   }
   .amber {
     margin: 0;
     font-size: 12px;
-    color: #b36b00;
+    color: var(--warn);
   }
 </style>

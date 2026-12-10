@@ -145,7 +145,7 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #778;
+    color: var(--text-3);
   }
   .lead {
     margin: 0 0 6px;
@@ -154,21 +154,21 @@
   .note {
     margin: 0 0 8px;
     font-size: 12px;
-    color: #b36b00;
+    color: var(--warn);
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 4px 0;
   }
   .error {
-    color: #b00;
+    color: var(--error);
     font-size: 12px;
   }
   .changes {
-    border: 1px solid #dde1e5;
+    border: 1px solid var(--line);
     border-radius: 5px;
-    background: #fff;
+    background: var(--panel);
     max-height: 320px;
     overflow-y: auto;
   }
@@ -178,11 +178,11 @@
     gap: 6px;
     align-items: center;
     padding: 3px 8px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     font-size: 12px;
   }
   .change.left {
-    color: #99a;
+    color: var(--text-3);
   }
   .change.left .to {
     text-decoration: line-through;
@@ -191,10 +191,10 @@
     font-weight: 600;
   }
   .from {
-    color: #778;
+    color: var(--text-3);
   }
   .arrow {
-    color: #99a;
+    color: var(--text-3);
   }
   .to {
     font-weight: 500;

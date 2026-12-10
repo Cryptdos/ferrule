@@ -47,14 +47,14 @@
     align-items: center;
     gap: 8px;
     padding: 6px 14px;
-    border-top: 1px solid #dde1e5;
-    background: #f8f9fa;
+    border-top: 1px solid var(--line);
+    background: var(--raised);
     font-size: 13px;
     white-space: nowrap;
     overflow-x: auto;
   }
   .k {
-    color: #667;
+    color: var(--text-3);
     margin-left: 10px;
   }
   .k:first-child {
@@ -63,16 +63,16 @@
   .pill {
     padding: 1px 8px;
     border-radius: 10px;
-    background: #e4f3e6;
-    color: #1d6b2c;
+    background: var(--good-bg);
+    color: var(--good);
   }
   .pill.short {
-    background: #fbe3e3;
-    color: #b00;
+    background: var(--error-bg);
+    color: var(--error);
     font-weight: 600;
   }
   .hint {
-    color: #667;
+    color: var(--text-3);
   }
   .grow {
     flex: 1;

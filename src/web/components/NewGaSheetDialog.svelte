@@ -114,11 +114,11 @@
 <style>
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 6px;
   }
   .warn {
-    color: #a60;
+    color: var(--warn);
   }
   form {
     display: flex;

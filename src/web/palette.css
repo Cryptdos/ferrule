@@ -1,0 +1,96 @@
+/*
+ * The interface's palette (v0.8 E260): the one place a colour of the interface is written. Every component's style
+ * reads these names, and a test fails where one writes a colour in place. Each theme is one set of values for the
+ * same names, picked in Settings (`html[data-theme]`). The sheet isn't themed: its paper, ink, Colour check's and
+ * Simulate's colours are the drawing's (drawing.css), and print and PDF are white paper and black ink whatever the
+ * theme (design-v0.2 §10).
+ *
+ *   desk         behind the sheets and panels
+ *   panel        a window, a panel, a menu
+ *   raised       a title bar, a table's head, a row picked out, a quiet block
+ *   hover        laid over what the pointer's on
+ *   line         a border, a rule between rows
+ *   line-strong  a border that stands out, a button's edge
+ *   text         text
+ *   text-2       secondary text
+ *   text-3       quiet text: hints, placeholders, counts
+ *   accent       links, what's active, selection, handles and outlines over the sheet
+ *   picked       a picked row's or button's ground
+ *   on-accent    text on the accent
+ *   button       a button's ground
+ *   field        a box to type in
+ *   error, error-bg   an error and its ground
+ *   warn, warn-bg     a warning and its ground
+ *   good, good-bg     all right, and its ground
+ *   lit, lit-bg       a lamp lit, a mark, and its ground (yellow)
+ *   violet, violet-bg a fourth tone: an analogue output, a timing
+ *   guide        snap guides over the sheet
+ *   tip, on-tip  a dark ground for a tip or a toast, and its text
+ *   shadow       a window's shadow
+ */
+:root,
+html[data-theme="light"] {
+  color-scheme: light;
+  --desk: #d8dcdf;
+  --panel: #ffffff;
+  --raised: #f2f3f5;
+  --hover: rgba(0, 0, 0, 0.06);
+  --line: #dde1e5;
+  --line-strong: #b9c0c6;
+  --text: #1c1f24;
+  --text-2: #4f5562;
+  --text-3: #6f7581;
+  --accent: #1e6ee6;
+  --picked: #e8f0fd;
+  --on-accent: #ffffff;
+  --button: #ffffff;
+  --field: #ffffff;
+  --error: #b00020;
+  --error-bg: #fdecec;
+  --warn: #9a5800;
+  --warn-bg: #fff4e0;
+  --good: #1d7a35;
+  --good-bg: #e4f3e6;
+  --lit: #6b5400;
+  --lit-bg: #fff3c4;
+  --violet: #6a2b8f;
+  --violet-bg: #f3e8fa;
+  --guide: #e0368c;
+  --tip: #222633;
+  --on-tip: #ffffff;
+  --shadow: rgba(0, 0, 0, 0.16);
+}
+
+/* Dark, a set of its own (v0.8 E260, in place of the light interface turned over by a filter): quiet text kept
+   readable, amber and red chosen to read on a dark ground, a warning's ground dark with amber text. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --desk: #16181b;
+  --panel: #23262b;
+  --raised: #2b2f35;
+  --hover: rgba(255, 255, 255, 0.07);
+  --line: #3a3f47;
+  --line-strong: #59606b;
+  --text: #e4e7eb;
+  --text-2: #bcc2ca;
+  --text-3: #959ca7;
+  --accent: #6aa4ff;
+  --picked: #22385a;
+  --on-accent: #0d1420;
+  --button: #2e3238;
+  --field: #1b1e22;
+  --error: #ff8278;
+  --error-bg: #3d2124;
+  --warn: #f2ae55;
+  --warn-bg: #3a2b16;
+  --good: #6bd38a;
+  --good-bg: #1b3325;
+  --lit: #ecd06a;
+  --lit-bg: #3a3317;
+  --violet: #c7a3f5;
+  --violet-bg: #30264a;
+  --guide: #ff74ba;
+  --tip: #0e1013;
+  --on-tip: #e4e7eb;
+  --shadow: rgba(0, 0, 0, 0.55);
+}

@@ -49,7 +49,7 @@
 <style>
   .exp {
     position: relative;
-    border: 1px solid #d5d9e0;
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 6px 8px;
     margin-bottom: 6px;
@@ -60,15 +60,15 @@
   }
   .exp.compact {
     margin-bottom: 0;
-    border-color: #e3e6e9;
+    border-color: var(--line);
     border-radius: 5px;
     padding: 6px;
   }
   .exp.gen {
-    background: #f7f8fa;
+    background: var(--raised);
   }
   .exp.missing {
-    border-color: #e3a5a5;
+    border-color: var(--error);
   }
   .text {
     font-weight: 600;
@@ -88,17 +88,17 @@
     right: 4px;
     border: none;
     background: none;
-    color: #a00;
+    color: var(--error);
     font-size: 15px;
     line-height: 1;
     padding: 0 2px;
     cursor: pointer;
   }
   .warn {
-    color: #b02a2a;
+    color: var(--error);
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
   }
 </style>

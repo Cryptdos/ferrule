@@ -98,12 +98,12 @@
   }
   .hint {
     font-size: 11px;
-    color: #667;
+    color: var(--text-3);
     line-height: 1.5;
   }
   code {
     font-size: 11px;
-    background: #eef0f2;
+    background: var(--raised);
     padding: 0 2px;
     border-radius: 2px;
   }

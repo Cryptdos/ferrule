@@ -16,23 +16,23 @@
     border: 1px solid;
   }
   .di {
-    color: #1d4f9a;
-    background: #e8f0fb;
-    border-color: #b8cdee;
+    color: var(--accent);
+    background: var(--picked);
+    border-color: var(--accent);
   }
   .do {
-    color: #8a4b00;
-    background: #fdf0e0;
-    border-color: #f0c98f;
+    color: var(--warn);
+    background: var(--warn-bg);
+    border-color: var(--warn);
   }
   .ai {
-    color: #1d6b2c;
-    background: #e4f3e6;
-    border-color: #a9d8b2;
+    color: var(--good);
+    background: var(--good-bg);
+    border-color: var(--good);
   }
   .ao {
-    color: #6a2b8f;
-    background: #f3e8fa;
-    border-color: #d5b6ea;
+    color: var(--violet);
+    background: var(--violet-bg);
+    border-color: var(--violet);
   }
 </style>

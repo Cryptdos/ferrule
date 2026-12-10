@@ -39,6 +39,7 @@ describe("E214: the backup pass repeats until nothing more comes on", () => {
 describe("E228: a softer glow, a lighter edge on light wires, dead rails grey", () => {
   const sheet = readFileSync(join(import.meta.dir, "..", "web", "components", "Sheet.svelte"), "utf8");
   const canvas = readFileSync(join(import.meta.dir, "..", "web", "components", "Canvas.svelte"), "utf8");
+const drawingCss = readFileSync(new URL("../web/drawing.css", import.meta.url), "utf8");
   const panel = readFileSync(join(import.meta.dir, "..", "web", "components", "SimPanel.svelte"), "utf8");
   test("the glow is about half as strong (0.75 to 0.4), on wires and rails alike", () => {
     expect(SIM_LOOK.glowOpacity).toBe(0.4);
@@ -48,11 +49,14 @@ describe("E228: a softer glow, a lighter edge on light wires, dead rails grey", 
   });
   test("a light wire's and rail's edge is mid-grey, not near black", () => {
     expect(sheet).toContain(`stroke: ${SIM_LOOK.edge};`);
-    expect(canvas).toContain(`stroke: ${SIM_LOOK.edge};`);
+    // The canvas reads Simulate's colours by name since v0.8 E260 (drawing.css): the same value.
+    expect(canvas).toContain("stroke: var(--sim-edge);");
+    expect(drawingCss).toContain(`--sim-edge: ${SIM_LOOK.edge};`);
   });
   test("a dead rail is drawn thin and grey, as a dead wire is", () => {
     expect(canvas).toContain("deadRails");
-    expect(canvas).toContain(`stroke: ${SIM_LOOK.dead};`);
+    expect(canvas).toContain("stroke: var(--sim-dead-rail);");
+    expect(drawingCss).toContain(`--sim-dead-rail: ${SIM_LOOK.dead};`);
   });
   test("the key draws each swatch from the same values as the sheet", () => {
     expect(panel).toContain("stroke={SIM_LOOK.glow} stroke-opacity={SIM_LOOK.glowOpacity}");

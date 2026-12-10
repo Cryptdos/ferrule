@@ -261,7 +261,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    border: 1px dashed #c8ccd2;
+    border: 1px dashed var(--line);
     padding: 8px;
     border-radius: 4px;
   }
@@ -276,7 +276,7 @@
     gap: 6px;
   }
   label.button {
-    border: 1px solid #c8ccd2;
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 3px 8px;
     cursor: pointer;
@@ -296,7 +296,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   table {
     width: 100%;
@@ -306,7 +306,7 @@
     text-align: left;
     font-size: 12px;
     font-weight: normal;
-    color: #445;
+    color: var(--text-2);
   }
   td input {
     width: 100%;
@@ -319,11 +319,11 @@
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0;
   }
   .serial input {
-    color: var(--muted, #6b7280);
-    background: var(--panel-2, #f3f4f6);
+    color: var(--text-3);
+    background: var(--raised);
   }
 </style>

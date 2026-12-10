@@ -100,7 +100,7 @@
     gap: 6px;
     align-items: center;
     padding: 6px 0;
-    border-bottom: 1px solid #e4e6ea;
+    border-bottom: 1px solid var(--line);
   }
   .what {
     flex: 1;
@@ -109,13 +109,13 @@
     flex-direction: column;
   }
   .what span {
-    color: #667;
+    color: var(--text-3);
     font-size: 12px;
   }
   .ttl {
     margin-left: 0.6em;
     font-weight: normal;
-    color: #667;
+    color: var(--text-3);
   }
   .acts {
     display: flex;
@@ -134,12 +134,12 @@
     flex: 1;
   }
   .danger {
-    color: #b42318;
+    color: var(--error);
   }
   .muted {
-    color: #667;
+    color: var(--text-3);
   }
   .error {
-    color: #b42318;
+    color: var(--error);
   }
 </style>

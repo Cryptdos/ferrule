@@ -242,10 +242,10 @@
   .earth {
     margin: 4px 0 10px;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   .supply {
-    border: 1px solid #dde;
+    border: 1px solid var(--line);
     border-radius: 5px;
     padding: 8px 10px;
     margin-bottom: 10px;
@@ -261,7 +261,7 @@
     display: flex;
     flex-direction: column;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   /* Room for the list's arrow beside four figures (v0.8 E123). */
   .volts input {
@@ -269,7 +269,7 @@
   }
   .band {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     flex: 1;
     min-width: 12em;
   }
@@ -283,7 +283,7 @@
     text-align: left;
     font-size: 12px;
     font-weight: normal;
-    color: #445;
+    color: var(--text-2);
   }
   td input {
     width: 100%;
@@ -311,11 +311,11 @@
   }
   tr.by td {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     padding-bottom: 4px;
   }
   tr.by td.warn {
-    color: #a25b00;
+    color: var(--warn);
   }
   button.x {
     padding: 0 6px;
@@ -324,10 +324,10 @@
     margin-top: 6px;
   }
   td.role {
-    color: #445;
+    color: var(--text-2);
   }
   td.tag input.unused {
-    color: var(--muted, #888);
+    color: var(--text-3);
   }
   td.mark {
     text-align: center;
@@ -338,7 +338,7 @@
   }
   td.sheets {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     white-space: nowrap;
   }
   form {

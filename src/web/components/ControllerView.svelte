@@ -278,8 +278,8 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: #fff;
-    border: 1px solid #dde1e5;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
   }
@@ -308,15 +308,15 @@
     text-align: left;
   }
   button.ctrl.picked {
-    color: #1e6ee6;
+    color: var(--accent);
   }
   .rail {
     display: flex;
     flex-wrap: wrap;
     gap: 0;
     padding: 10px 12px 12px;
-    border-bottom: 1px solid #e3e6e9;
-    background: repeating-linear-gradient(90deg, #cfd4da 0 8px, transparent 8px 14px) left calc(100% - 6px) / 100% 4px no-repeat;
+    border-bottom: 1px solid var(--line);
+    background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px) left calc(100% - 6px) / 100% 4px no-repeat;
   }
   .slot {
     display: flex;
@@ -324,43 +324,43 @@
     align-items: center;
     min-width: 64px;
     padding: 6px 8px;
-    border: 1px solid #556;
+    border: 1px solid var(--line-strong);
     margin-right: -1px;
-    background: #fff;
+    background: var(--panel);
     font-size: 12px;
     cursor: grab;
   }
   .slot span {
-    color: #778;
+    color: var(--text-3);
   }
   .slot.spare {
     border-style: dashed;
-    color: #889;
+    color: var(--text-3);
   }
   .slot.picked {
-    border: 2px solid #1e6ee6;
-    background: #eef4fd;
+    border: 2px solid var(--accent);
+    background: var(--picked);
     z-index: 1;
   }
   .slot.over {
-    box-shadow: inset 3px 0 0 #1e6ee6;
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .mhead.picked {
-    background: #dde8fb;
+    background: var(--picked);
   }
   .head {
     display: flex;
     justify-content: space-between;
     gap: 10px;
     padding: 8px 12px;
-    border-bottom: 1px solid #e3e6e9;
+    border-bottom: 1px solid var(--line);
   }
   .title {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #334;
+    color: var(--text);
   }
   .scroll {
     overflow: auto;
@@ -372,15 +372,15 @@
     gap: 6px;
     align-items: center;
     padding: 5px 12px;
-    border-bottom: 1px solid #f0f1f3;
+    border-bottom: 1px solid var(--line);
     font-size: 13px;
     cursor: grab;
   }
   .pt.picked {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .pt.stuck {
-    background: #fdf0f0;
+    background: var(--error-bg);
     cursor: default;
   }
   .mods {
@@ -389,14 +389,14 @@
     align-content: start;
   }
   .mod {
-    border-right: 1px solid #eef0f2;
-    border-bottom: 1px solid #eef0f2;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
   }
   .mhead {
     display: flex;
     justify-content: space-between;
     padding: 6px 12px;
-    background: #f1f3f6;
+    background: var(--raised);
     font-size: 13px;
   }
   .ch {
@@ -405,52 +405,52 @@
     gap: 6px;
     align-items: center;
     padding: 4px 12px;
-    border-top: 1px solid #f0f1f3;
+    border-top: 1px solid var(--line);
     font-size: 13px;
   }
   .ch.ok {
-    background: #f1f8f2;
+    background: var(--raised);
   }
   .ch.no {
     opacity: 0.45;
   }
   .ch.over {
-    background: #d8efdc;
-    outline: 2px solid #3a9a4c;
+    background: var(--good-bg);
+    outline: 2px solid var(--good);
     outline-offset: -2px;
   }
   .ch.picked {
-    background: #e8f0fd;
+    background: var(--picked);
   }
   .cname {
-    color: #556;
+    color: var(--text-2);
   }
   .on {
     cursor: grab;
   }
   .spare {
-    color: #99a;
+    color: var(--text-3);
   }
   .uio {
     font-size: 11px;
-    border: 1px solid #ccd;
+    border: 1px solid var(--line);
     border-radius: 3px;
     padding: 0 4px;
-    color: #445;
+    color: var(--text-2);
   }
   .dim {
-    color: #778;
+    color: var(--text-3);
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
     padding: 0 12px;
   }
   .hint.pad {
     padding: 12px;
   }
   .err {
-    color: #b00;
+    color: var(--error);
     font-weight: 600;
     font-size: 13px;
     padding: 0 12px;

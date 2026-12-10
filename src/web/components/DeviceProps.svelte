@@ -224,13 +224,13 @@
 <style>
   /* A voltage with AC or DC still to pick (v0.6 E30): a notice on the form, not a finding. */
   select.amber {
-    border-color: #d08a00;
-    background: #fff7e6;
+    border-color: var(--warn);
+    background: var(--warn-bg);
   }
   .amber-note {
     margin: -2px 0 0;
     font-size: 12px;
-    color: #b36b00;
+    color: var(--warn);
   }
   .who {
     display: flex;
@@ -238,20 +238,20 @@
   }
   .serial {
     font-size: 10px;
-    color: #99a;
+    color: var(--text-3);
     letter-spacing: 0.04em;
   }
   .hint {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
     margin: 0;
   }
   .none {
     margin: 0;
-    color: #b33;
+    color: var(--error);
   }
   .error {
-    color: #b33;
+    color: var(--error);
     font-size: 12px;
     margin: 0;
   }
@@ -260,7 +260,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .two {
     display: grid;
@@ -277,7 +277,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
   }
   .wh {
     display: flex;
@@ -291,8 +291,8 @@
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #778;
-    border-top: 1px solid #eef0f2;
+    color: var(--text-3);
+    border-top: 1px solid var(--line);
     padding-top: 6px;
   }
   .files {
@@ -310,13 +310,13 @@
   .x {
     border: none;
     background: none;
-    color: #b33;
+    color: var(--error);
     cursor: pointer;
     padding: 0 2px;
   }
   label.button {
     display: inline-block;
-    border: 1px solid #ccd2d8;
+    border: 1px solid var(--line);
     border-radius: 4px;
     padding: 2px 8px;
     cursor: pointer;

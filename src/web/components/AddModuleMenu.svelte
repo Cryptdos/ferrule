@@ -93,10 +93,10 @@
     position: fixed;
     z-index: 50;
     min-width: 230px;
-    background: #fff;
-    border: 1px solid #ccd2d8;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 6px 20px var(--shadow);
     padding: 6px;
     display: flex;
     flex-direction: column;
@@ -104,11 +104,11 @@
   }
   .sub {
     font-size: 11px;
-    color: #778;
+    color: var(--text-3);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     margin: 6px 4px 2px;
-    border-top: 1px solid #eef0f2;
+    border-top: 1px solid var(--line);
     padding-top: 4px;
   }
   .sub:first-child {
@@ -123,14 +123,14 @@
     border-radius: 4px;
   }
   .item:hover {
-    background: #eef3fb;
+    background: var(--picked);
   }
   .count {
     display: flex;
     gap: 6px;
     align-items: center;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     padding: 0 8px 4px;
   }
   .count input {

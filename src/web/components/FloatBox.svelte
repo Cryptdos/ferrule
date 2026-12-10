@@ -121,11 +121,11 @@
     z-index: 20;
     display: flex;
     flex-direction: column;
-    background: rgba(250, 251, 252, 0.93);
+    background: var(--panel);
     backdrop-filter: blur(6px);
-    border: 1px solid rgba(40, 50, 60, 0.18);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(20, 30, 40, 0.16);
+    box-shadow: 0 4px 16px var(--shadow);
     min-height: 0;
   }
   .bar {
@@ -133,7 +133,7 @@
     align-items: center;
     gap: 2px;
     padding: 4px 4px 4px 10px;
-    border-bottom: 1px solid rgba(40, 50, 60, 0.1);
+    border-bottom: 1px solid var(--line);
     cursor: grab;
     user-select: none;
     flex: none;
@@ -147,7 +147,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #556;
+    color: var(--text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -156,22 +156,22 @@
     border: none;
     background: none;
     padding: 3px;
-    color: #556;
+    color: var(--text-2);
     border-radius: 3px;
   }
   button.icon:hover {
-    background: rgba(0, 0, 0, 0.07);
+    background: var(--hover);
   }
   /* Close: a white cross in a red circle, easy to find in either theme (after v0.6). */
   button.icon.close {
     margin-left: 4px;
     padding: 3px;
     border-radius: 50%;
-    background: #d64545;
-    color: #fff;
+    background: var(--error);
+    color: var(--on-accent);
   }
   button.icon.close:hover {
-    background: #b83232;
+    background: var(--error);
   }
   .body {
     overflow-y: auto;

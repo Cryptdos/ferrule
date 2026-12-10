@@ -53,8 +53,8 @@
 <style>
   .thumb {
     flex: none;
-    background: #fff;
-    border: 1px solid #cfd4d8;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 2px;
     overflow: hidden;
     display: flex;
@@ -63,7 +63,7 @@
     line-height: 0;
   }
   .none {
-    color: #99a;
+    color: var(--text-3);
     line-height: 1;
   }
 </style>

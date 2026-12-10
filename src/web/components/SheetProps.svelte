@@ -80,7 +80,7 @@
     flex-direction: column;
     gap: 2px;
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   label.check {
     flex-direction: row;
@@ -90,11 +90,11 @@
   .sub {
     font-size: 12px;
     font-weight: 600;
-    color: #334;
+    color: var(--text);
   }
   .row {
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
   }
   button.small {
     font-size: 11px;
@@ -103,7 +103,7 @@
   }
   .hint {
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     line-height: 1.5;
     margin: 0;
   }

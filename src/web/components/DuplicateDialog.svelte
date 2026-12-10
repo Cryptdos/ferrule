@@ -80,7 +80,7 @@
     display: flex;
     flex-direction: column;
     font-size: 12px;
-    color: #556;
+    color: var(--text-2);
     gap: 2px;
   }
   label input {
@@ -99,19 +99,19 @@
     gap: 10px;
   }
   .n {
-    color: #889;
+    color: var(--text-3);
     width: 2em;
   }
   .taken {
-    color: #b00;
+    color: var(--error);
     text-decoration: line-through;
   }
   .none {
-    color: #99a;
+    color: var(--text-3);
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0;
   }
   .buttons {
@@ -120,8 +120,8 @@
     gap: 6px;
   }
   .primary {
-    background: #1e6ee6;
-    border-color: #1e6ee6;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
 </style>

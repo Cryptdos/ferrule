@@ -78,7 +78,7 @@
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #778;
+    color: var(--text-3);
     margin: 6px 2px 1px;
   }
   .sym {
@@ -95,12 +95,12 @@
     text-align: left;
   }
   .sym:hover {
-    background: #fff;
-    border-color: #cfd4d8;
+    background: var(--panel);
+    border-color: var(--line);
   }
   .sym.active {
-    border-color: #1e6ee6;
-    background: #e8f0fd;
+    border-color: var(--accent);
+    background: var(--picked);
   }
   .icon {
     flex: none;
@@ -112,24 +112,24 @@
   .name {
     font-size: 12px;
     line-height: 1.2;
-    color: #223;
+    color: var(--text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .none {
     font-size: 12px;
-    color: #778;
+    color: var(--text-3);
   }
   .key {
     margin-left: auto;
     min-width: 14px;
     padding: 0 3px;
-    border: 1px solid #c4c9d0;
+    border: 1px solid var(--line);
     border-radius: 3px;
     font-size: 10px;
     line-height: 14px;
     text-align: center;
-    color: #667;
+    color: var(--text-3);
   }
 </style>

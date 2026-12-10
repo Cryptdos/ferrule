@@ -114,8 +114,8 @@
     align-items: center;
     margin-top: 8px;
     padding: 6px 8px;
-    background: #fff6d6;
-    border: 1px solid #d9b84a;
+    background: var(--lit-bg);
+    border: 1px solid var(--lit);
     border-radius: 4px;
     font-size: 13px;
   }
@@ -129,7 +129,7 @@
     margin-bottom: 6px;
   }
   .places .here {
-    border-color: #1e6ee6;
+    border-color: var(--accent);
   }
   .pathbar,
   .name {
@@ -145,7 +145,7 @@
   }
   .list {
     margin: 8px 0;
-    border: 1px solid #dde;
+    border: 1px solid var(--line);
     height: 46vh;
     overflow: auto;
     display: flex;
@@ -154,7 +154,7 @@
   .row {
     text-align: left;
     border: none;
-    border-bottom: 1px solid #f0f0f3;
+    border-bottom: 1px solid var(--line);
     background: none;
     padding: 5px 8px;
     border-radius: 0;
@@ -162,23 +162,23 @@
     justify-content: space-between;
   }
   .row:hover {
-    background: #eef3fd;
+    background: var(--picked);
   }
   .row span {
-    color: #889;
+    color: var(--text-3);
     font-size: 12px;
   }
   .file {
     font-weight: 600;
   }
   .ext {
-    color: #667;
+    color: var(--text-3);
   }
   .muted {
-    color: #667;
+    color: var(--text-3);
     font-size: 13px;
   }
   .error {
-    color: #b00;
+    color: var(--error);
   }
 </style>

@@ -292,16 +292,16 @@
   th {
     text-align: left;
     font-weight: normal;
-    color: #445;
-    border-bottom: 1px solid #ccd;
+    color: var(--text-2);
+    border-bottom: 1px solid var(--line);
   }
   td {
-    border-bottom: 1px solid #eef0f2;
+    border-bottom: 1px solid var(--line);
     padding: 2px 4px 2px 0;
   }
   .hint {
     font-size: 12px;
-    color: #667;
+    color: var(--text-3);
     margin: 0 0 8px;
   }
 </style>

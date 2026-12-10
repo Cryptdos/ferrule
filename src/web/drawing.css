@@ -1,0 +1,24 @@
+/*
+ * The drawing's colours on screen (v0.8 E260): the sheet isn't themed. Paper and ink, Colour check's and Simulate's
+ * colours stay as they are whatever the interface's theme (design-v0.2 §10); the components that draw the sheet
+ * (Sheet, GaLayer, Prims and the rest) write theirs in place, and the canvas's Simulate marks read these.
+ */
+:root {
+  --paper: #ffffff;
+  --sim-pin-on: #cfe0f7;
+  --sim-pin-edge: #1565c0;
+  --sim-ring: #e0a000;
+  --sim-ok: #1a8f3a;
+  --sim-ok-on: #c8e6c9;
+  --sim-bad: #c62828;
+  --sim-bad-on: #f3c7c7;
+  --sim-dead: #d42020;
+  --sim-on: rgba(255, 214, 64, 0.5);
+  --sim-glow: #ffe27a;
+  --sim-edge: #8c8c8c;
+  --sim-dead-rail: #a8a8a8;
+  --sim-countdown: #1b2230;
+  --sim-countdown-text: #ffffff;
+  --sim-input: #e67e1e;
+  --sim-input-on: rgba(230, 126, 30, 0.12);
+}

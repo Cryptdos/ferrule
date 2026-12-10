@@ -179,9 +179,9 @@
     flex: none;
     width: 6px;
     cursor: col-resize;
-    background: var(--chrome, #e4e7ea);
-    border-left: 1px solid #b9c0c6;
-    border-right: 1px solid #b9c0c6;
+    background: var(--line);
+    border-left: 1px solid var(--line-strong);
+    border-right: 1px solid var(--line-strong);
     touch-action: none;
   }
   .split.col > .divider {
@@ -189,11 +189,11 @@
     height: 6px;
     cursor: row-resize;
     border: none;
-    border-top: 1px solid #b9c0c6;
-    border-bottom: 1px solid #b9c0c6;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
   }
   .divider:hover {
-    background: #c9d3e0;
+    background: var(--line);
   }
   .tile {
     display: grid;
@@ -208,7 +208,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    border: 2px solid #1e6ee6;
+    border: 2px solid var(--accent);
     pointer-events: none;
     z-index: 5;
   }
@@ -218,10 +218,10 @@
     gap: 2px;
     height: 24px;
     padding: 0 4px 0 8px;
-    background: #eef0f2;
-    border-bottom: 1px solid #d5d9dd;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
     font-size: 12px;
-    color: #445;
+    color: var(--text-2);
     user-select: none;
   }
   .bar.grab {
@@ -231,8 +231,8 @@
     cursor: grabbing;
   }
   .tile.active .bar {
-    background: #e2ecfc;
-    color: #1550b0;
+    background: var(--picked);
+    color: var(--accent);
   }
   .name {
     flex: 1;
@@ -253,7 +253,7 @@
     color: inherit;
   }
   .icon:hover:not(:disabled) {
-    background: rgba(0, 0, 0, 0.08);
+    background: var(--hover);
   }
   .icon:disabled {
     opacity: 0.3;

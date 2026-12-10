@@ -39,7 +39,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
     height: 100%;
     min-height: 0;
-    background: #eef0f3;
+    background: var(--raised);
   }
   .views {
     display: grid;

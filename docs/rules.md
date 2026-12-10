@@ -106,6 +106,7 @@ Settled, and not to creep back.
   - **Ctrl and Alt together** where both apply: a layout drag in 1 mm steps with the helpers off.
   - **Right-click:** Layout's align and distribute menu, the only right-click menu.
   - **Esc:** cancel, then close the top window, then clear the selection.
+- **R47. The interface's colours come from one palette; a component's style writes none in place. The sheet isn't themed** (E260, 10 Dec 2026). The palette (`src/web/palette.css`) names about twenty colours, and each theme is one set of values for those names; a test fails where a component's style writes a colour of its own. Paper, ink, Colour check's and Simulate's colours are the drawing's, not the theme's (R22), and print and PDF are white paper and black ink whatever the theme.
 
 ## H. Files
 
