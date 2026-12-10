@@ -1,0 +1,159 @@
+# Ferrule v0.8.x11: the plan for the eleventh fix build of round one
+
+Round one of v0.8 was built on 1 December 2026 (`design-v0.8.md`, build 0.8.9). Ten fix builds followed, the tenth on 9 and 10 December (`design-v0.8.x10.md`, PRs 338 to 353, build 0.8.157). **This plan is the eleventh:** E274 to E292, raised by the user on 10 December from a full QA pass of 0.8.157 and ruled the same evening.
+
+**18 entries to build** (E284 is withdrawn), in four groups.
+
+- **Fixes:** part icons black on a dark theme (E274); the Network view black on dark (E275); a plant's device links doing nothing with no device, E246 reopened (E279); a short DIN rail drawn turned (E286).
+- **The sheet and the layout:** a wire's colour slides by itself (E276); load figures at 1.8 mm with a thin edge (E281); a wrapped link label justified to its arrow (E285); a DIN rail drawn with its slots (E286); no device on trunking (E287).
+- **The interface:** Dark follows Dark+ (E288); Design's and Draft's top bars (E282, E283); *To draw* folds away while placing (E280); a bottom bar for hints and where you are, the hint box gone (E289); the Devices window's rows and page (E290).
+- **Design and devices:** a device drives its part, for every kind (E291); a plant's terminals on its page (E277); Duplicate, Save as template and Delete once (E278); Design edited in place, its Properties column gone (E292).
+
+What each entry wants is in the list, not here.
+
+## 1. What to read
+
+1. `CLAUDE.md` in the repo: the working agreement. Step 0 brings it up to date.
+2. `docs/rules.md`: the standing rules, R1 to R48. Each is cited by its number.
+3. `docs/enhancements-v0.8.md`: the list, 292 entries. Read the head's bullet *Found testing build 0.8.157*, then E274 to E292, every one, before step 1.
+4. `docs/functional-specification.md`: what build 0.8.157 does.
+5. `design-v0.8.x10.md` §6: what the tenth build decided.
+6. In the folder, staged to look at and never brought into the repo: `next-session.md` and `qa-v0.8.157.md`.
+
+**There are mock-ups, on a design canvas, not in the folder:** *Ferrule mock-ups: 0.8.157 QA*. Its boards: *Devices window* (E290), *Draft* (E283's bar, E289's bar, the toast's place), *On the sheet* (E281, E285, E286), *Dark, following Dark+* (E288), and under *Design edited in place*: *Controller B* and *Equipment B* (E292, with E277's terminals table). *Controller A* and *Equipment A* were not picked. The session can't be counted on to open the canvas, so **each entry says in words what its board shows**, and the entry is what's built. Pictures the user gives of the boards are looked at and never brought into the repo.
+
+**Each entry names where its code is, as read at 0.8.157.** They're pointers: check them again. Where an entry leaves a detail of the interface open, decide it in keeping with what's there and note it in §6.
+
+## 2. Ground rules
+
+- **The list wins.** Where this plan and an entry disagree, build the entry and correct the plan.
+- **The rules stand** (`docs/rules.md`). A step that finds it must turn a numbered rule round in a way not listed here stops that PR and says so in §6.
+  - **Rules reworded, each in the PR that builds its entry:**
+    - **R21** (E289): its examples of a hint name the bottom bar in place of E207's box and the line at the foot of the sheet. Its rule doesn't change: no Help window.
+    - **R41** (E289): where it says E207 shows the table's rows as hints, it's the bottom bar that shows them.
+    - **R46** (E291): widened from its three cases to every kind in *Suits*, with the test the user gave: what depends on the part is its device's; anything of the layout, or the same whatever the part (labels, rotation), isn't.
+    - **R47** (E288): the palette gains one name, a filled button's ground.
+  - **New rule, written in with E292:** *Design is edited in place and has no Properties column: a picked module in the strip under the rail, a plant in the block on its page, a point in the strip at the foot. Draft and Layout keep Properties.* Under G.
+  - **R40 gains names:** *Schedules* (Design's, in place of *Points schedule*); *Add terminal*; the names E291's new fields are given.
+  - **Rulings turned round, none of them a numbered rule:** E240's hint box under the toast (the box goes, E289; the toast keeps its place); E265's third column (E292); v0.5 A67's Terminals window for plant (E277; a module's stays); E272's colour tied to its number's place (E276).
+- **This build is E274 to E292, and nothing else.** Round two isn't built, in whole or in part: E2, E4, E12, E18, E19 beyond its feed, E20, E21, E23. Nor E6, E3, E110, E168, E284, anything under *Looked at and left as they are*, or anything in `..\v0.9.0 Notes\`.
+- **A bug is seen failing before it's fixed:** E274 and E275 on Dark; E279 on a KS-01 plant with no device; E286 on a rail 28 mm long. One that can't be made to fail is parked, with what was tried in §6.
+- **An edit doesn't hold the sheet up** (E234). The timing test stays green to the end.
+- **One drawing, in black and white** (R22); the sheet isn't themed (R47). Steps 1, 2, 5, 6b and 7 must move nothing on any print.
+- **Red is a fault, amber a warning** (R36), in every theme and on E281's figures and E287's outline.
+- **Nothing moves by itself; it's offered** (R31). E287 refuses a drop and puts the thing back; it pushes nothing aside. E291 redraws nothing where a device and the drawing disagree: Check says so.
+- **Check gets no finding the list doesn't ask for** (R39). Asked for here: E287's *sits on trunking*, and E291's device and drawing disagreeing.
+- **A plant never changes a device** (R48). E291's fields are set in the Devices window only; on the part they're greyed.
+- **A device's terminals are a row each,** and so are a plant's on its page (E277): one box and *Add terminal* adds one. Never one typed box of ids.
+- **Plant and modules share one piece of code** (R8): E292's point strip is one component for Equipment and Controller.
+- **Nothing is dropped by E292.** Every field and action of Design's Properties (a plant's, a point's, a module's, a system's, a part's) is still there after step 7, and §6 says where each went. A point's channel is still allocated by hand (R19).
+- **Loads and ratings are Simulate's alone** (R33). E281 changes how figures are drawn, not where they're worked out.
+- **No Help window** (R21). E289's hints are read from the one table of keys (R41), never kept up by hand.
+
+## 2a. What was read before this plan, and what wasn't
+
+Read against the source at 0.8.157 (commit b0917d3):
+
+- **E279:** `DesignProps.svelte` lines 395 and 405 and `editor.svelte.ts` `showDevice`: with no device both links pick the plant's row in Equipment, where the user already is. `ControllerProps.svelte` line 144 and `GaProps.svelte` lines 265 and 356 call the same way.
+- **E278:** *Duplicate ×n…* is at `PlantPage.svelte` 64 and 103, `DesignProps.svelte` 412 and 425, and `EditorView.svelte`'s Design bar; *Delete* at `PlantPage.svelte` 65 and 105 and `DesignProps.svelte` 415.
+- **E282, E283:** `EditorView.svelte` lines 714 to 760 (Design) and 795 to 804 (Draft).
+- **E284, E289:** the toast's style at `EditorView.svelte` 1256, written as over the hint box.
+- **E286:** `GaLayer.svelte` 261 draws a rail as a box with a centre line; `ga.ts` `railMidway` reads `upright = rail.h > rail.w`. A rail has no direction of its own: the entry now gives it one.
+- **E287:** `ga.ts` has `overlaps` (867) and E194's butting of trunking runs; `checks.ts` 424 already warns of two devices overlapping on a rail.
+- **E288:** `palette.css`, its names and Dark's values.
+- **E291:** `devices.ts` `DeviceEntry` (takes, draw, poles, rated current, *Prints*, ways, colour, terminals, gives, rating, efficiency) and each part's `params` in `symbols.ts`. The entry's table is a first pass from those lists.
+- **E290's note:** `DeviceProps.svelte` 253 to 278: a library device has *Notes* and *Add pictures…*; the line on a project device stays.
+- `FORMAT_VERSION` is 55 (`model.ts`).
+
+**Read against the source afterwards, 10 December 2026, 19:25** (a second pass, at the same commit; `main` has no PR open and the tenth build's PRs are 338 to 353, step 0 being 338):
+
+- **E274 and E275 are one cause.** `SymbolIcon.svelte` and `NetworkView.svelte` both draw through `Prims.svelte`, the sheet's own component, whose stroke is written black (it's one of the files the palette test leaves out, as the sheet's). Fix them together: `Prims` takes its ink from one property that's black unless its parent sets it, and the icon and the Network view set it to the palette's text. Nothing on a sheet sets it, so no print moves. The Network view's own panels read the palette already.
+- **E288's red fails the palette test as it stands.** `v08x10step7a.test.ts` holds Dark to 4.5:1 for `--error` on `--error-bg`, among others. Worked out from the entry's values: `#f14c4c` on `#5a1d1d` is **3.6:1** (4.3:1 on `panel #252526`). The rest pass: `text-3` on `panel` 6.3, on `raised` 5.4, on `field` 4.5 (only just); `accent` on `panel` 5.0; `warn` on its ground 6.1; `good` on `panel` 7.7; white on the filled button's `#0e639c` 6.4. See §5, point 11.
+- **E279 isn't the same from Layout.** `GaProps.svelte` 265 and 356 call `showDevice` from Layout, and there it does go somewhere: the part's line in Equipment's *Parts*, which is where a part is given a device. 265's link is worded *In Design →*. See §5, point 12.
+- **E289:** `keys.ts`'s `Bench` is draft, annotate, layout and simulate. Design has no rows, so its bar shows the right-hand side and whatever hints step 5 gives it; none is made up for the sake of it.
+- **E291:** `DeviceEntry` has no field today for a coil's function code, a timer's kind of timing, auxiliaries, *Safety isolating*, a fused terminal's rating, a lamp's test terminal, a selector's changeover and positions, a motor's rating or an earth block's terminals; `poles` and `ways` are there and are read for fewer kinds than the entry's table has.
+
+**Not read, so each step starts by reading its entries' code:** E274 (`SymbolIcon.svelte` only skimmed), E275, E276, E277 (`TerminalsDialog.svelte`), E280, E281 (the figures' styles weren't found by name in `drawing.css`), E285, E289's pointer place and key rows, E292's components beyond `PlantPage.svelte`. **E291's dropdowns** (a coil's kind, a timer's timing, a breaker's poles and curve, a contact's type) weren't read: step 6a reads every kind in full and sorts each property by the user's rule before building.
+
+**Dark+'s values (E288)** were taken from the theme's two files where they set them (the editor's ground, tabs, menus, placeholder, the syntax colours) and otherwise written from memory of the editor's defaults. Step 2 reads each against the editor's source before it goes in, and notes any that differ in §6.
+
+**Read against each other, 10 December 2026** (each entry's *From the sweep* note says what changed in it):
+
+- **E278, E279 and E292:** E292 takes away the column the other two tidy. They're built with it, in step 7, to where things end up: no button is moved twice.
+- **E277 and E292:** the terminals table is on the page in both; the point's terminal roles are in the point's strip.
+- **E290 and E291:** E291's fields are built first (6a), and E290's layout holds them (6b).
+- **E284 and E289:** the toast stays at the bottom right, above the bar; only the hint box goes.
+- **E286:** a rail keeps its direction as its own. A file change the entry didn't have as first written.
+- **E287 and E194:** trunking against trunking is left to E194.
+- **E287 and E253:** a rail moved with its kit onto trunking is refused whole.
+- **E292 in Controller:** a module in the strip under the rail; a picked channel's point in the strip at the foot.
+- **The format moves three times:** E276 (a colour's place), E286 (a rail's direction), E291 (a device's fields). The fixtures are rebuilt each time (R43).
+
+## 3. The order of work
+
+| Step | PR | Entries | Prints | File |
+|---|---|---|---|---|
+| 0 | 1 | The list and this plan into the repo; `CLAUDE.md`; version | none move | |
+| 1 | 1 | E274, E275, E280, E282, E283, E279 (Layout's part) | none move | |
+| 2 | 1 | E288 | none move | |
+| 3 | 1 | E276, E285 | wire colours don't move until dragged; wrapped link labels move | format 56 |
+| 4a | 1 | E286 | layout sheets: rails | format 57 |
+| 4b | 1 | E287 | none move | |
+| 5 | 1 | E281, E289 | none move (Simulate's figures aren't printed) | |
+| 6a | 1 | E291 | none move: the fixtures' devices are filled to match | format 58 |
+| 6b | 1 | E290 | none move | |
+| 7a | 1 | E277, E278, E292 for Equipment, E279 (Design's part) | none move | |
+| 7b | 1 | E292 for Controller | none move | |
+| 8 | | Fixtures, the sweep, publish, the QA list | | |
+
+Ten PRs. No more than the table has.
+
+## 4. The steps
+
+**Step 0.** Bring `enhancements.md` in as `docs/enhancements-v0.8.md` and this plan as `docs/design-v0.8.x11.md`. `CLAUDE.md`: this build's entries and plan; R1 to R48. Version 0.8.158.
+
+**Step 1: small interface fixes.** E274 and E275 seen failing on Dark first. E282: *Check*, *To draw…* | *Schedules* | *Devices…*, *Templates…* | *Import points…*, then a view's own buttons. E283 as listed. E280: the window hides for the placing and comes back as it was. E279 here is `GaProps.svelte` only.
+
+**Step 2: Dark+.** Read each value against the editor's source. The new name goes into all four themes (the others give it their accent). The palette test still passes. Screenshots: E260's sweep, Dark only.
+
+**Step 3: wire colour and link labels.** E276: a second place on a wire; *Reset* puts both back; CK-85 reads each label's own place. E285: the side is read from where the block sits against its arrow. A KS-01 case each.
+
+**Step 4a: the rail.** A rail's direction stored and read everywhere (`railMidway`, the drawing, E253's carrying). Then the slots. The 28 mm rail on KS-01.
+
+**Step 4b: trunking.** One test, called from every way in: a drag, placing, a typed distance (E216), align and distribute, a nudge, a rail moved with its kit (E253), trunking dragged longer. Amber outline, put back, a plain toast. Alt doesn't pass it. Check's finding for one already there. KS-01 gets a device left on trunking as that case.
+
+**Step 5: figures and the bottom bar.** E281 on CP-02 sheet 3 and KS-01. E289: the bar in every workbench; the hint box's component and the foot line removed; the toast's style no longer leans on the box. R21 and R41 reworded.
+
+**Step 6a: devices drive parts.** Read every kind's properties in full; sort each by the rule; put the sorted table in §6 before building. Fields on the device, greyed on the part with the device's value, empty falls back to Draft, Check on a disagreement. The fixtures' devices are filled in so no print moves. R46 reworded.
+
+**Step 6b: the Devices window.** Rows and page as the board, holding 6a's fields.
+
+**Step 7a: Equipment in place.** The plant's block, the point's strip at the foot, the terminals table (E277), the heading's three buttons (E278), no *Set on its device* with no device (E279). Then the column goes. §6 lists where every field and action of `DesignProps.svelte` went.
+
+**Step 7b: Controller in place.** The strip under the rail for a picked module; the same point strip at the foot for a picked channel. The layout of tiles and cards isn't touched. `ControllerProps.svelte`'s fields listed in §6 the same way. The new rule goes into `docs/rules.md`.
+
+**Step 8: the build.** As the kickoff says. The QA list ends with *After the QA: tidy the three examples*, carried over from `qa-v0.8.157.md` as written.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E276:** how a colour and a number read once each can be slid, and whether *Reset* putting both back is right.
+2. **E281:** ink blue, no *Live*, dark amber *no draw set*.
+3. **E285:** link ends only.
+4. **E286:** slots 18 × 6.3 mm every 25 mm, lips 4 mm in; one shortened slot on a rail too short for a whole one.
+5. **E287:** Alt doesn't override; a rail against trunking isn't tested; device on device off a rail isn't tested.
+6. **E288:** the values as read against the source; the filled button's blue.
+7. **E289:** what's on the right of the bar, and nothing on it a button.
+8. **E291:** the sorted table of step 6a, and a selector's position names staying the drawing's.
+9. **E292:** Points above Terminals on a plant's page, though terminals are filled in first; a point's strip at the foot of Controller as well as the module's strip under the rail; what several plant picked can set together.
+10. **E277:** a module's *Terminals…* still a pop-up.
+11. **E288's red** (found after the plan, not ruled): the 4.5:1 test isn't loosened. Words in red on Dark are lightened until they pass (`#f48771` gives 5.3:1 on `#5a1d1d`, 6.2:1 on `panel`); Dark+'s `#f14c4c` is kept where red is an edge or a mark with no words.
+12. **E279 in Layout** (found after the plan, not ruled): a layout item with no device keeps its link to its line in Equipment's *Parts*. The entry's fix is built where the link lands where you already are: a plant and a module.
+13. **E291, a property that changes a part's terminals** (poles, ways, auxiliaries, changeover, positions, a lamp's test terminal, an earth block's terminals): the box greyed at the device's value, nothing redrawn by itself, Check saying where they differ. **Ruled 10 Dec 2026, 19:25: the part gets *Take the device's***, as a plant has (R48); it's in the entry and is built in step 6a. To judge in testing: what happens to wires on a terminal that goes.
+
+## 6. Changed during build
+
+*Filled in as the build goes.*
+
+## 7. What follows
+
+The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.
