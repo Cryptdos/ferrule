@@ -63,8 +63,9 @@ export const FORMAT = "ferrule";
  * 56: v0.8.x11 step 3 (E276), a wire's colour has a place of its own along it (colourAt).
  * 57: v0.8.x11 step 4a (E286), a DIN rail keeps the way it runs (upright), as trunking does.
  * 58: v0.8.x11 step 6a (E291), a device sets what its part is: timing, code, auxiliaries, positions, a lamp's T, ….
+ * 59: v0.8.x11 step 7c (E293), a plant and a plant device can be a network switch (netSwitch).
  */
-export const FORMAT_VERSION = 58;
+export const FORMAT_VERSION = 59;
 
 export type ParamValue = string | number | boolean;
 
@@ -447,6 +448,11 @@ export interface PlantItem {
    * the boundary, sized on the GA, and not field plant.
    */
   inPanel?: boolean;
+  /**
+   * *Network switch* (v0.8 E293): a LAN's wires that reach it pass through it, and it's drawn as a box of its own
+   * on the network, not one of its devices. Its device, where that says, governs it (R46).
+   */
+  netSwitch?: boolean;
   /** A pin's other labels, by its number: its id (C, Y1, VO) and its group (IO1, AO1). */
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
@@ -511,7 +517,7 @@ export interface DesignTemplate {
   devices?: ProjectDevice[];
 }
 
-/** A network comms plant is on (design-v0.4 §7): a LAN off a switch, or a bus off the controller. */
+/** A network comms plant is on (design-v0.4 §7): a LAN or a bus off the controller (v0.8 E293: a LAN can pass through switches). */
 export interface Network {
   id: string;
   name: string;

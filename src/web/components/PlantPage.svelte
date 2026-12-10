@@ -200,7 +200,7 @@
     background: var(--panel);
     display: flex;
     flex-direction: column;
-    max-height: 48vh;
+    max-height: 40vh;
     min-height: 0;
   }
   .stitle {

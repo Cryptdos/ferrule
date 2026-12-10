@@ -78,6 +78,8 @@ export interface NetworkMember {
   /** The port it's on by: a group of its terminals marked as a port, or nothing for comms plant with none. */
   port: string;
   host: boolean;
+  /** A network switch its wires pass through (v0.8 E293): an IP can be typed, none is asked for, and it has no instance. */
+  switch?: boolean;
 }
 
 /** A network's devices with the port each is on by: its port's owner first (the controller's host, a switch), then its devices in order. */
@@ -85,7 +87,10 @@ export function networkMembers(project: Project, net: Network): NetworkMember[] 
   const out: NetworkMember[] = [];
   const owner = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
   if (owner) out.push({ item: owner, port: net.port!.group, host: true });
-  for (const d of networkOrder(project, net).devices) {
+  const order = networkOrder(project, net);
+  // Its switches next, each headed as the switch (v0.8 E293).
+  for (const s of order.switches) out.push({ item: s.item, port: ethernetGroups(s.item)[0] ?? "", host: false, switch: true });
+  for (const d of order.devices) {
     if (d === owner) continue;
     const ports = net.kind === "lan" ? [...ethernetGroups(d), ...portGroups(d)] : portGroups(d);
     out.push({ item: d, port: ports[0] ?? "", host: false });
@@ -386,10 +391,11 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
     if (host && comms && net.protocol) {
       const speaks = net.kind === "lan" ? comms.ethernet : comms.serial;
       if (speaks?.length && !speaks.includes(net.protocol)) out.push({ level: "warning", message: `${net.name} is ${net.protocol}, which ${tag(host.item)}'s ${net.kind === "lan" ? "Ethernet" : "serial"} port doesn't speak (${speaks.join(", ")})`, plant: [host.item.id] });
-      const devices = members.filter((m) => !m.host).length;
+      const devices = members.filter((m) => !m.host && !m.switch).length;
       if (net.kind === "bus" && comms.busMax && devices > comms.busMax) out.push({ level: "warning", message: `${net.name} has ${devices} devices; ${tag(host.item)}'s port takes ${comms.busMax}`, plant: [host.item.id] });
     }
-    const asked = members.filter((m) => !(m.host && pf.masterHasNone));
+    // Nothing is asked of a switch (v0.8 E293): an unmanaged one has no address.
+    const asked = members.filter((m) => !(m.host && pf.masterHasNone) && !m.switch);
     if (!net.byOthers) missing = [...missing, ...asked.filter((m) => !Object.keys(addressOf(m.item, net.id)).some((k) => k !== "name")).map((m) => `${tag(m.item)} (${net.name})`)];
   }
   for (const [v, items] of instances)

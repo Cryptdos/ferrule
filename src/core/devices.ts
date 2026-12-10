@@ -172,6 +172,8 @@ export interface DeviceEntry {
   rating?: string;
   /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
+  /** A plant device that's a network switch (v0.8 E293): set, it governs the plant's tick. */
+  netSwitch?: boolean;
   /** What a host can do on a network (v0.7 E22). */
   comms?: DeviceComms;
 }
@@ -256,6 +258,8 @@ export interface ProjectDevice {
   rating?: string;
   /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
   thread?: string;
+  /** A plant device that's a network switch (v0.8 E293): set, it governs the plant's tick. */
+  netSwitch?: boolean;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
 }
@@ -308,7 +312,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
 }
 
 /** The fields a device sets on its part (v0.8 E291), by name. */
-export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread";
+export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread" | "netSwitch";
 /** Each as read from a file or the library (v0.8 E291): a value it can be, or nothing. */
 export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, DrivenField> {
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -324,6 +328,7 @@ export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, Dr
     safety: typeof o.safety === "boolean" ? o.safety : undefined,
     rating: text(o.rating),
     thread: typeof o.thread === "string" && EARTH_THREADS.includes(o.thread) ? o.thread : undefined,
+    netSwitch: typeof o.netSwitch === "boolean" ? o.netSwitch : undefined,
   };
   for (const k of Object.keys(out) as DrivenField[]) if (out[k] === undefined) delete out[k];
   return out;
@@ -493,6 +498,7 @@ const FIELD_LABEL: Record<string, string> = {
   safety: "Safety isolating",
   rating: "Rating",
   thread: "Thread",
+  netSwitch: "Network switch",
   comms: "Network",
   module: "Module's terminals",
   terminals: "Terminals",

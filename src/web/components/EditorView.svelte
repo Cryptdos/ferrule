@@ -726,7 +726,7 @@
         <div class="viewtabs" role="tablist" aria-label="Design view">
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Plant and parts: systems, plant and their points, and every drawn part with the real device it is">Equipment</button>
           <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
-          <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
+          <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN or a bus off the controller">Network</button>
         </div>
         <!-- Design's bar (v0.8 E282), the same on each of its views: Check, To draw | Schedules | Devices, Templates |
              Import points, then the view's own buttons after a last rule. -->

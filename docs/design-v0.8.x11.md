@@ -319,6 +319,19 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **README screenshots:** retaken at the end of the build with the sweep (step 8), once Network has its last change (7c).
 - **Prints:** nothing moves.
 
+### Step 7c (PR 365): E293
+
+- **A network's *Kind* is *LAN* or *Bus*** (the view's drop-down and *+ Network ▾*); *LAN, off a switch* goes.
+- **The box named *Switch* goes** (`networkdraw.ts`). Each LAN is a trunk off the controller's right side, the LANs side by side to its right, each leaving at its own height (the farthest highest) so no line crosses another; its heading sits right of its trunk. What's wired straight on hangs from the trunk; a switch is a box (its tag bold, its description under it) off the trunk, with what's wired on from it under it on a trunk of its own; a switch beyond a switch, a box under the first.
+- **Traced, not ticked** (`networkChain`): a plant marked *Network switch* that a LAN's wires reach isn't one of its devices; the trace goes on through it, and each device and switch remembers the switch it was reached through. Not wired, a LAN is Design's list with any switch left out.
+- **The tick** (`netSwitch`, format 59): on a plant in its block, and on a plant device (*–*, *Yes*, *No*), which governs it, greyed on the plant (R46). **Called:** it's a plant device's own setting, not one of E291's part settings (a plant isn't a drawn part's symbol).
+- **The address table:** the switch's row under the port's owner, *(a network switch)*; its IP typed, *none* in the box to start, every other field a dash; Check's *no address yet* leaves it out, and a bus's device count never had it.
+- **Called:** the LANs no longer wrap into rows under one another (a wrapped row's trunks would cross the row above); they run on to the right, and the diagram widens.
+- **Read first, as the plan asked:** KS-01 had no network. **KS-01 gains sheet 18, *Network*,** a gateway whose two Ethernet ports stand for the controller's (KS-01's controller has no Ethernet, and a host added to it would rename the controller on every sheet that names it): ETH A to a switch marked by its device and on to a door display, ETH B straight to an energy meter; **and sheet 19, the network diagram,** placed as a sheet. Their findings move the no-device and off-layout counts only.
+- **CP-02's switch is marked,** by its device. Its LAN isn't wired, so it reads as Design's: the display straight off the controller.
+- **Prints:** KS-01's sheets 18 and 19 new, and its sheet count on every KS-01 title block (*n of 19*); nothing else. CP-01's and BMS-01's network sheets have buses only and don't move.
+- **README's pictures of Equipment, Controller and the Devices window retaken** (light, as before), the rest left as they are. **Called:** the point's strip is at most 40% of the window high (it was 48%), so the plant's block stays in view above it.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

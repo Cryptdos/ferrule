@@ -18,7 +18,7 @@
   const nets = $derived(editor.project.networks ?? []);
   const net = $derived(nets.find((n) => n.id === editor.networkPick) ?? nets[0]);
   /** In order: from the drawing when its serial port is wired (v0.4.x M7), else Design's row order. */
-  const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [] });
+  const order = $derived(net ? networkOrder(editor.project, net) : { drawn: false, devices: [], switches: [], via: new Map<string, string>() });
   const devices = $derived(order.devices);
   /** On it in Design but not reached by the wiring from its port. */
   const unreached = $derived(net && order.drawn ? devicesOn(editor.project, net.id).filter((d) => !order.devices.includes(d)) : []);
@@ -81,12 +81,17 @@
                 <tr>
                   <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
                   <td class="tag">{plantLabel(m.item)}</td>
-                  <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : ""}</td>
+                  <td class="desc">{m.item.description}{m.host ? " (its port's owner)" : m.switch ? " (a network switch)" : ""}</td>
                   <td>{m.port || "–"}</td>
                   {#each fields.device as f (f.key)}
                     {@const v = a[f.key] ?? ""}
                     {#if m.host && fields.masterHasNone}
                       <td class="master" title="The bus's master: it has no address of its own">master</td>
+                    {:else if m.switch && f.kind !== "ip"}
+                      <!-- A switch (v0.8 E293): its IP can be typed, nothing else is its. -->
+                      <td class="master" title="A network switch: it has no {f.label.toLowerCase()}">–</td>
+                    {:else if m.switch}
+                      <td><input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? "A network switch: its IP can be typed, and isn't asked for (an unmanaged switch has none)"} value={v} placeholder="none" onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                     {:else}
                     <td><input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? ""} value={v} placeholder={f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                     {/if}
@@ -112,7 +117,7 @@
           <tbody>
             {#each nets as n (n.id)}
               <tr class:on={n.id === net?.id} onclick={() => (editor.networkPick = n.id)}>
-                <td><strong>{n.name}</strong></td><td>{n.protocol}</td><td>{n.kind === "lan" ? "LAN" : "bus"}</td><td class="n">{devicesOn(editor.project, n.id).length}</td>
+                <td><strong>{n.name}</strong></td><td>{n.protocol}</td><td>{n.kind === "lan" ? "LAN" : "Bus"}</td><td class="n">{devicesOn(editor.project, n.id).length}</td>
               </tr>
             {/each}
           </tbody>
@@ -127,8 +132,9 @@
             <label>Protocol <ProtocolSelect value={net.protocol} onchange={(v) => editor.apply((p) => updateNetwork(p, net.id, { protocol: v }))} /></label>
             <label>Kind
               <select value={net.kind} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { kind: e.currentTarget.value as "lan" | "bus" }))}>
-                <option value="lan">LAN, off a switch</option>
-                <option value="bus">Bus, off the controller</option>
+                <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
+                <option value="lan">LAN</option>
+                <option value="bus">Bus</option>
               </select>
             </label>
           </div>

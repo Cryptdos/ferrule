@@ -1,0 +1,109 @@
+/** v0.8.x11 step 7c: a LAN is drawn as it's wired, through a plant marked as a switch (E293). */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { buildCp02 } from "../bench/cp02";
+import { buildKs01 } from "../bench/ks01";
+import { networkMembers } from "./addresses";
+import { checkProject } from "./checks";
+import { setPlantDesign } from "./design";
+import { FORMAT_VERSION } from "./model";
+import { isNetSwitch, networkChain, networkData, networkDiagram } from "./network";
+import { updateProjectDevice } from "./ops";
+
+const ks = () => buildKs01(null);
+const lan = (p: ReturnType<typeof ks>["project"], name: string) => p.networks!.find((n) => n.name === name)!;
+const texts = (prims: { t: string }[]) => prims.flatMap((x) => (x.t === "text" ? [(x as unknown as { text: string }).text] : []));
+
+describe("E293: traced as it's wired", () => {
+  test("through the switch: the display one device, the switch not one of them, the display under it", () => {
+    const { project, plant } = ks();
+    const ch = networkChain(project, lan(project, "LAN through a switch"));
+    expect(ch.drawn).toBe(true);
+    expect(ch.devices.map((d) => d.id)).toEqual([plant.display!.id]);
+    expect(ch.switches.map((s) => [s.item.id, s.via])).toEqual([[plant.netSwitch!.id, ""]]);
+    expect(ch.via.get(plant.display!.id)).toBe(plant.netSwitch!.id);
+  });
+  test("straight: the meter off the controller, no switch", () => {
+    const { project, plant } = ks();
+    const ch = networkChain(project, lan(project, "LAN straight"));
+    expect(ch.devices.map((d) => d.id)).toEqual([plant.meter!.id]);
+    expect(ch.switches).toEqual([]);
+    expect(ch.via.get(plant.meter!.id)).toBe("");
+  });
+  test("not marked, the switch is a device again", () => {
+    const { project, plant } = ks();
+    updateProjectDevice(project, plant.netSwitch!.device!, { netSwitch: undefined });
+    expect(isNetSwitch(project, plant.netSwitch!)).toBe(false);
+    expect(networkChain(project, lan(project, "LAN through a switch")).devices.map((d) => d.id)).toEqual([plant.netSwitch!.id, plant.display!.id]);
+  });
+});
+
+describe("E293: the tick, governed by its device (R46)", () => {
+  test("the device's governs; empty, the plant's own", () => {
+    const { project, plant } = ks();
+    const nsw = plant.netSwitch!;
+    setPlantDesign(project, nsw.id, { netSwitch: false });
+    expect(isNetSwitch(project, nsw)).toBe(true);
+    updateProjectDevice(project, nsw.device!, { netSwitch: undefined });
+    expect(isNetSwitch(project, nsw)).toBe(false);
+    setPlantDesign(project, nsw.id, { netSwitch: true });
+    expect(isNetSwitch(project, nsw)).toBe(true);
+  });
+  test("the file keeps it, at format 59 or on", () => {
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(59);
+  });
+});
+
+describe("E293: the drawing", () => {
+  test("no box named Switch; the switch a box with its tag and description; one device on that LAN", () => {
+    const { project, plant } = ks();
+    const t = texts(networkDiagram(networkData(project)).prims);
+    expect(t).not.toContain("Switch");
+    expect(t).toContain(plant.netSwitch!.tag);
+    expect(t).toContain("Network switch, three ports");
+    expect(t.some((x) => /LAN through a switch · BACnet\/IP · 192\.168\.30\.0\/24 · 1 device$/.test(x))).toBe(true);
+    expect(t.some((x) => /LAN straight · .* · 1 device$/.test(x))).toBe(true);
+  });
+  test("each heading clear of every line", () => {
+    const { project } = ks();
+    const { prims } = networkDiagram(networkData(project));
+    const heads = prims.filter((x) => x.t === "text" && / · \d+ devices?$/.test((x as { text: string }).text)) as { at: [number, number]; text: string; size: number }[];
+    const lines = prims.filter((x) => x.t === "line") as { pts: [number, number][] }[];
+    for (const h of heads) {
+      const box = { x0: h.at[0], x1: h.at[0] + h.text.length * h.size * 0.5, y0: h.at[1] - h.size, y1: h.at[1] };
+      for (const l of lines)
+        for (let i = 1; i < l.pts.length; i++) {
+          const [a, b] = [l.pts[i - 1]!, l.pts[i]!];
+          const crosses = a[0] === b[0] ? a[0] > box.x0 && a[0] < box.x1 && Math.max(a[1], b[1]) > box.y0 && Math.min(a[1], b[1]) < box.y1 : a[1] > box.y0 && a[1] < box.y1 && Math.max(a[0], b[0]) > box.x0 && Math.min(a[0], b[0]) < box.x1;
+          expect(crosses).toBe(false);
+        }
+    }
+  });
+  test("CP-02: its switch marked; its LAN not wired, the display straight off", () => {
+    const { project, plant } = buildCp02(null);
+    expect(isNetSwitch(project, plant.NSW!)).toBe(true);
+    const d = networkData(project);
+    expect(d.lans[0]!.devices).toEqual([plant.DSP!.tag]);
+    expect(d.lans[0]!.switches).toBeUndefined();
+  }, 30_000);
+});
+
+describe("E293: addresses", () => {
+  test("the switch's row headed as the switch; nothing asked of it", () => {
+    const { project, plant } = ks();
+    const m = networkMembers(project, lan(project, "LAN through a switch"));
+    expect(m.map((x) => [x.item.id, x.host, !!x.switch])).toEqual([
+      [plant.gateway!.id, true, false],
+      [plant.netSwitch!.id, false, true],
+      [plant.display!.id, false, false],
+    ]);
+    expect(checkProject(project).some((f) => /no address yet/.test(f.message))).toBe(false);
+  });
+  test("LAN and Bus, and no *LAN, off a switch*", () => {
+    const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
+    expect(view).toContain('<option value="lan">LAN</option>');
+    expect(view).toContain('<option value="bus">Bus</option>');
+    expect(view).not.toContain("LAN, off a switch");
+    expect(readFileSync(new URL("../web/components/AddNetworkMenu.svelte", import.meta.url), "utf8")).not.toContain("off a switch");
+  });
+});

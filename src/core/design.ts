@@ -321,6 +321,8 @@ export interface PlantDesign {
   network?: string;
   /** In the panel (v0.4.x T3). */
   inPanel?: boolean;
+  /** A network switch (v0.8 E293). */
+  netSwitch?: boolean;
   /** The picture inside its view (v0.4.x M1); empty clears it. */
   mark?: PlantMark | "";
   /** With *Other*: up to four letters (v0.5 A66). */
@@ -357,6 +359,10 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
       if (below) throw new OpError(`${it.tag || "It"} is drawn below the panel boundary on sheet ${below.number}: move it above, then mark it in the panel`);
       it.inPanel = true;
     } else delete it.inPanel;
+  }
+  if (patch.netSwitch !== undefined) {
+    if (patch.netSwitch) it.netSwitch = true;
+    else delete it.netSwitch;
   }
   if (it.network && !(project.networks ?? []).some((n) => n.id === it.network)) throw new OpError("No such network");
   tidyDesign(project);

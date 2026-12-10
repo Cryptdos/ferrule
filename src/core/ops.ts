@@ -3165,7 +3165,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.prints;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
-  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread"] as const) {
+  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread", "netSwitch"] as const) {
     if (!(k in patch)) continue;
     const v = drivenFields({ [k]: patch[k] })[k];
     if (v === undefined) delete dev[k];
