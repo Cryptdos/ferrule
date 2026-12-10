@@ -22,7 +22,7 @@
     deleteWireSizeRow,
     moveWireSizeRow,
     updateWireSizeRow,
-    setWireLabelAt,
+    resetWireTexts,
     setFlip,
     setLampTestFeed,
     rotateElements,
@@ -990,10 +990,11 @@
       </p>
     {/if}
     <div class="row">Route: {seg.route === "manual" ? "adjusted by hand" : "automatic"}</div>
-    <p class="hint">Drag a leg of the wire to move it. The ends stay on their terminals. Drag its label to slide it along the wire.</p>
-    {#if seg.labelAt !== undefined}
+    <p class="hint">Drag a leg of the wire to move it. The ends stay on their terminals. Drag its number or its colour to slide that one along the wire.</p>
+    {#if seg.labelAt !== undefined || seg.colourAt !== undefined}
+      <!-- Reset puts both back (v0.8 E276): the number where it's placed, the colour beside it. -->
       <div class="buttons">
-        <button onclick={() => { const id = seg.id; editor.apply((p) => setWireLabelAt(p, editor.pageId, id, null)); }}>Label back to its place</button>
+        <button onclick={() => { const id = seg.id; editor.apply((p) => resetWireTexts(p, editor.pageId, id)); }}>Number and colour back to their place</button>
       </div>
     {/if}
     <div class="buttons">

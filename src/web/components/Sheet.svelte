@@ -40,6 +40,7 @@
     focus = null,
     litLamps = null,
     textAt,
+    colourTextAt,
   }: {
     project: Project;
     page: Page;
@@ -75,8 +76,10 @@
     focus?: "draft" | "annotate" | null;
     /** Simulate: lamps lit, by schematic id, drawn lit on a door GA (design-v0.3 §4). */
     litLamps?: Set<string> | null;
-    /** A wire's number or colour being slid along it (v0.4.x T13): where it shows while dragged. */
+    /** A wire's number being slid along it (v0.4.x T13): where it shows while dragged. */
     textAt?: (seg: Segment) => number | null;
+    /** A wire's colour being slid on its own (v0.8 E276): where it shows while dragged. */
+    colourTextAt?: (seg: Segment) => number | null;
   } = $props();
   const dimDraft = $derived(focus === "annotate");
   const dimAnnotate = $derived(focus === "draft");
@@ -108,10 +111,10 @@
   // Parts found by an index while they're worked out (v0.8 E84, E213): each part's texts and contact table, and the
   // sheet's wire texts, look parts up by id (a wire's size and supply, a link's partner) and would search every sheet.
   // Kept from redraw to redraw while nothing is dragged (v0.8 E234): a drag's routes or a slid text work it out afresh.
-  const sliding = $derived(!!textAt && page.segments.some((s) => textAt(s) != null));
+  const sliding = $derived(page.segments.some((s) => (textAt?.(s) ?? colourTextAt?.(s)) != null));
   const wireTextMap = $derived(
     withElementIndex(project, () =>
-      routes || sliding ? sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt) : sheetWireTexts(project, page),
+      routes || sliding ? sheetWireTexts(project, page, (s) => routes?.get(s.id) ?? routeOf(page, s), (s) => textAt?.(s) ?? s.labelAt, (s) => colourTextAt?.(s) ?? s.colourAt) : sheetWireTexts(project, page),
     ),
   );
   const partTexts = $derived(

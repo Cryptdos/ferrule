@@ -38,6 +38,7 @@
     updateGaItem,
     updateElement,
     setWireLabelAt,
+    setWireColourAt,
     setViewMarkAt,
     updateSection,
     setPartPoints,
@@ -149,7 +150,7 @@
     /** A rail's colour code slid along it (v0.8 E155): `dir` the rail's way across the sheet, `along` how far. */
     | { kind: "railcode"; id: string; end: "left" | "right"; start: Vec; from: number; dir: Vec; along: number }
     | { kind: "mark"; id: string; t: number }
-    | { kind: "wiretext"; seg: string; f: number }
+    | { kind: "wiretext"; seg: string; f: number; part: "number" | "colour" }
     | { kind: "boundary"; y: number }
     | null;
   type Rect4 = [number, number, number, number];
@@ -1415,13 +1416,14 @@
       return;
     }
 
-    // A wire's label slides along its own wire, number and colour as one (A26).
+    // A wire's number slides along its own wire (A26), and its colour on its own (v0.8 E276): the one grabbed moves.
     const wt = (e.target as globalThis.Element | null)?.closest?.("[data-wiretext]") as HTMLElement | SVGElement | null;
     if (wt && bench === "draft" && !page.ga) {
       const segId = wt.getAttribute("data-wiretext")!;
       const seg = page.segments.find((x) => x.id === segId);
       if (seg) {
-        gesture = { kind: "wiretext", seg: seg.id, f: fractionAlong(routeOf(page, seg), pt) };
+        const part = wt.getAttribute("data-role") === "colour" ? "colour" : "number";
+        gesture = { kind: "wiretext", seg: seg.id, f: fractionAlong(routeOf(page, seg), pt), part };
         editor.selection = [seg.id];
         return;
       }
@@ -1885,7 +1887,7 @@
       return;
     }
     if (g.kind === "wiretext") {
-      editor.apply((p) => setWireLabelAt(p, editor.pageId, g.seg, g.f));
+      editor.apply((p) => (g.part === "colour" ? setWireColourAt : setWireLabelAt)(p, editor.pageId, g.seg, g.f));
       return;
     }
     if (g.kind === "drag" && (g.delta[0] || g.delta[1])) {
@@ -2332,7 +2334,12 @@
   /** A wire text being slid: where it shows while dragged. */
   const wireTextAt = (seg: { id: string }) => {
     const g = gesture as Gesture;
-    return g?.kind === "wiretext" && g.seg === seg.id ? g.f : null;
+    return g?.kind === "wiretext" && g.part === "number" && g.seg === seg.id ? g.f : null;
+  };
+  /** A wire's colour being slid on its own (v0.8 E276): where it shows while dragged. */
+  const wireColourAt = (seg: { id: string }) => {
+    const g = gesture as Gesture;
+    return g?.kind === "wiretext" && g.part === "colour" && g.seg === seg.id ? g.f : null;
   };
 
   /** The selected coil's contact table, boxed as a label block is (v0.8 E64), and moving with it as it's dragged. */
@@ -2647,6 +2654,7 @@
     focus={sim || page.ga ? null : bench}
     {litLamps}
     textAt={wireTextAt}
+    colourTextAt={wireColourAt}
   >
     {#snippet under()}
       {#if sim}

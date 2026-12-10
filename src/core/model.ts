@@ -60,8 +60,9 @@ export const FORMAT = "ferrule";
  * 53: v0.8.x10 step 3 (E247), *Generic* read from the device: a plant's generic tick gone.
  * 54: v0.8.x10 step 5b (E254), an earth bar is its thread and its ways: no thickness, its size worked out.
  * 55: v0.8.x10 step 9a (E267, E264), a plant device has terminals, a row each; a lamp device can set its colour.
+ * 56: v0.8.x11 step 3 (E276), a wire's colour has a place of its own along it (colourAt).
  */
-export const FORMAT_VERSION = 55;
+export const FORMAT_VERSION = 56;
 
 export type ParamValue = string | number | boolean;
 
@@ -160,8 +161,13 @@ export interface Segment {
   colourSet?: boolean;
   /** Print the core colour here. Unset: printed on a panel wire that has one, not on a field wire (v0.7 E11). */
   showColour?: boolean;
-  /** Where its label (number, then colour) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
+  /** Where its number (with its size and cable) sits along it, 0–1 of its drawn length (v0.5 A26). Unset: its usual place. */
   labelAt?: number;
+  /**
+   * Where its colour sits along it, 0–1 of its drawn length, slid on its own (v0.8 E276): on its side of the wire, across
+   * from where the number reads. Unset: beside the number, as E272 places it.
+   */
+  colourAt?: number;
   /**
    * How its number reads beside an upright run (v0.8 E238): *Across*, upright on its left, or *Along*, up the wire.
    * Unset: *Auto*, on its left where it has room, else along. Its colour goes with it (E239).
