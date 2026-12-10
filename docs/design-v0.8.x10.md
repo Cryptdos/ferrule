@@ -265,3 +265,18 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **Format 55.** R46 (written in step 3) covers both; nothing else turned round.
 - **KS-01:** LAMP 2 on sheet 1 is given a device that sets Rd (its own Wh kept), said in the sheet's top note; sheet 3's temperature sensor is given a device with 1 T1 and 2 T2, said in its note.
 - **Prints:** KS-01 sheets 1, 3 and the door (LAMP 2's code), as the plan has it.
+
+### Step 9b (PR 351): E266
+
+- **The window as a list and a page** (`DevicesWindow.svelte`). Everything it did at 0.8.153, and where it is now:
+  - *Project* and *Library* tabs: the list's head, as before.
+  - Search, kind drop-down, filter (*Used*, *Not used*, *Differs…*; in the library *In this project*, *Not in this project*, *Differs*): the list's head; *Something not set* added to both (a value its kind says left unset).
+  - The table's columns (name, maker · part, size, the kind's columns under each group's heading, *Used*, the library's status): each **line** now has them, as name, then maker · part · size, then its kind's values (*Takes 24 V AC · Draw 5 VA*), with how many use it and its status on its right. **Called:** the per-column sort (a click on any heading, a kind's column within its group) is gone with the table's headings; the list sorts *By name* or *Most used*, as the entry asks.
+  - Groups by kind, folding, ticking a whole group: as before; *Collapse all* (*Open all*) added.
+  - *+ Device*, *Duplicate*, *Delete*: on the page's bar, as *New device*, *Duplicate*, *Delete*.
+  - *To library*, *Sync to the library…*, *Use in this project*, *Sync to this project…*: on the page's bar, by tab; *To library…* now with its dots, as the entry names it. The rundown stays a pop-up (E222).
+  - The picked device's fields (E160, under the table): the page, beside the list.
+  - *Show where it's used* (ticked the rows in Design's Devices view): gone, **replaced by *Used by*** on the page, each thing that has it a link to it on the drawing (a plant's first view, a strip's first terminal, an earth bar on its layout). Design's Devices view itself goes with step 10a (E265).
+  - *Delete* from the project with things using it asked to confirm and left them with none: now **refused, naming them**, in an amber toast headed *Not deleted* (*Lamp 24 V AC, red is used by P1-28: give it another device or none first, then delete it*). An unused one is deleted without asking (Ctrl+Z undoes it). The library's delete is as before.
+  - Opened on a device from outside (*Devices →*, *Go to device*), scrolled into view, group unfolded; devices listed first on opening (E164): as before.
+- **Prints:** nothing moved.

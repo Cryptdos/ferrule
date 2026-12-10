@@ -3198,7 +3198,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Everything the Plant table does today is still done:** a point's channel is allocated in its row of the plant's Points table (with *Suggest*), *By* and *this panel only* are kept, and the *Needs / Have / Spare* line stays at the foot. Several plant can be picked in the list (Shift or Ctrl and a click) for *Duplicate ×n…*, a move to a system or a delete. *From the continuity check: the mock-up doesn't show all of these; none is dropped.*
   - The Table (v0.6 E34) and the points schedule are untouched. *For whoever builds it:* Import points, Duplicate ×n and Templates keep working on the list's picked plant.
 
-- [ ] **E266. The Devices window: a list and a page, and devices made, copied and deleted in it.** *Tweak. `DevicesWindow.svelte`, `DeviceProps.svelte`, E114, E160 to E164, E222, R12. Raised and ruled 9 Dec 2026, on build 0.8.141. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *The Devices window*.*
+- [x] **E266. The Devices window: a list and a page, and devices made, copied and deleted in it.** *Built: PR 351.* *Tweak. `DevicesWindow.svelte`, `DeviceProps.svelte`, E114, E160 to E164, E222, R12. Raised and ruled 9 Dec 2026, on build 0.8.141. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *The Devices window*.*
 
   - *Your ruling:* devices in a window, so long as they can be fully managed from it; the table's figures (draw, output and the rest) stay on show.
   - **The one place a device is edited,** opened by *Devices…* or *Go to device* from any workbench, tiling as now. Design's Devices view goes (E265).
