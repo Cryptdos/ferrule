@@ -5,6 +5,7 @@
   import type { Editor } from "../editor.svelte";
   import { saveSettings, settings } from "../settings.svelte";
   import Modal from "./Modal.svelte";
+  import { onDestroy } from "svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -29,8 +30,9 @@
   /** Where each stepping finding's Show has got to (v0.7 E27). */
   let steps: Record<string, number> = $state({});
   /**
-   * Sorted (v0.8 E212): what's new since the last edit at the top, under *New* (what E211's toast said); below it, by
-   * kind in seven groups, each headed with its counts and folding away; within a group, in sheet order.
+   * Sorted (v0.8 E212, E242): what's been found since the window was last open at the top, under *New*; below it, by
+   * kind in seven groups, each headed with its counts and folding away; within a group, in sheet order. A finding
+   * under *New* isn't listed again in its group, though its group's count counts it; closing the window puts it there.
    */
   const sheetOf = (f: Finding) => {
     const n = f.pageId ? editor.project.pages.find((p) => p.id === f.pageId)?.number : undefined;
@@ -38,15 +40,17 @@
   };
   const fresh = $derived(findings.filter((f) => editor.newFindings.has(findingKey(f))));
   const groups = $derived(
-    CHECK_GROUP_NAMES.map((name) => ({
-      name,
-      list: findings
+    CHECK_GROUP_NAMES.map((name) => {
+      const every = findings
         .map((f, i) => ({ f, i }))
         .filter(({ f }) => (f.group ?? groupOf(f)) === name)
         .sort((a, b) => sheetOf(a.f) - sheetOf(b.f) || a.i - b.i)
-        .map(({ f }) => f),
-    })).filter((g) => g.list.length),
+        .map(({ f }) => f);
+      return { name, every, list: every.filter((f) => !editor.newFindings.has(findingKey(f))) };
+    }).filter((g) => g.every.length),
   );
+  // Closing the window is the acknowledgement (v0.8 E242): what was under *New* goes to its groups.
+  onDestroy(() => editor.checksClosed());
   const countsText = (list: Finding[]) => {
     const n = (l: Finding["level"]) => list.filter((f) => f.level === l).length;
     const say = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : "");
@@ -143,9 +147,9 @@
   {/if}
   {#each groups as g (g.name)}
     <h4 class="group">
-      <button class="fold" aria-expanded={!folded[g.name]} onclick={() => (folded[g.name] = !folded[g.name])}>{folded[g.name] ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.list)}</span></button>
+      <button class="fold" aria-expanded={!folded[g.name]} onclick={() => (folded[g.name] = !folded[g.name])}>{folded[g.name] ? "▸" : "▾"} {g.name} <span class="gn">· {countsText(g.every)}</span></button>
     </h4>
-    {#if !folded[g.name]}
+    {#if !folded[g.name] && g.list.length}
       <ul>
         {#each g.list as f, i (i)}{@render row(f)}{/each}
       </ul>

@@ -47,10 +47,11 @@ describe("E211: a finding is new by its level and words", () => {
     expect(fresh.map((f) => f.level)).toContain("warning");
     expect(fresh.every((f) => f.level !== "info")).toBe(true);
   });
-  test("the editor reads them after an edit, toasts errors and warnings only, red or amber, with Show", () => {
+  // v0.8 E241 turns E211 round for warnings: only a new error toasts (v08x10step8.test.ts).
+  test("the editor reads them after an edit; a new error toasts, red, with Show", () => {
     const editor = readFileSync(join(import.meta.dir, "..", "web", "editor.svelte.ts"), "utf8");
-    expect(editor).toContain('f.level !== "info" && !before.has(findingKey(f))');
-    expect(editor).toContain('{ tone: errors ? "error" : "warning" }');
+    expect(editor).toContain('f.level === "error" && !before.has(findingKey(f))');
+    expect(editor).toContain('tone: "error"');
     expect(editor).toContain('label: "Show"');
   });
 });
