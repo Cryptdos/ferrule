@@ -3370,7 +3370,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *My calls:* Check's count stays on its button only (R6); nothing on the bar is a button in this entry.
   - **To look at once built.** Each workbench in each theme; a long hint on a narrow window.
 
-- [ ] **E290. The Devices window: a row is a name and chips; a page is a heading and four blocks.** *Tweak. `DevicesWindow.svelte`, `DeviceProps.svelte`, E266, E125. Raised and ruled 10 Dec 2026, on build 0.8.157 ("a great layout, but a wall of text"; the mock-up "looked cleaner"). Picture: the canvas, *Devices window*.*
+- [x] **E290. The Devices window: a row is a name and chips; a page is a heading and four blocks.** *Built: PR 362.* *Tweak. `DevicesWindow.svelte`, `DeviceProps.svelte`, E266, E125. Raised and ruled 10 Dec 2026, on build 0.8.157 ("a great layout, but a wall of text"; the mock-up "looked cleaner"). Picture: the canvas, *Devices window*.*
 
   - **A row in the list:** its name, then maker and part number quiet on the same line, and how many use it at the right. Under it, what matters for its kind as small labelled chips (*Takes 24 V AC*, *Draw 8 VA*, *Poles 4*), amber where one isn't set.
   - **Off the row, onto the page:** its size, and *Not in the library*.

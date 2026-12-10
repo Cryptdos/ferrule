@@ -13,6 +13,7 @@
   import { deviceRows, newDeviceFor, rowsUsing } from "../../core/devicerows";
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
+  import { deviceChips } from "../../core/drives";
   import { addProjectDevice, duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -303,23 +304,34 @@
   function syncToProject() {
     steps = differing.map((l) => ({ dir: "toProject", lib: l.id, project: twinInProject(libDevice(l.id)!)!.id }));
   }
+  /** Where the picked device is kept, as its page's quiet line says it (v0.8 E290). */
+  const whereText = $derived.by(() => {
+    const l = lines.find((x) => x.id === picked);
+    if (!l) return "";
+    if (tab === "project") return !useLib ? "in this project" : l.status === "missing" ? "in this project, not in the library" : l.status === "differs" ? "in this project, differs from the library" : l.status === "same" ? "in this project and the library" : "in this project";
+    return l.status === "missing" ? "in the library, not in this project" : l.status === "differs" ? "in the library, differs from this project's" : "in the library and this project";
+  });
   let steps: SyncStep[] = $state([]);
   const count = (n: number) => (n > 1 ? ` (${n})` : "");
 </script>
 
-<Modal title="Devices" store="devices" width={1120} onclose={() => ((editor.devicesFirst = []), onclose())}>
+<Modal title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>
   <!-- A list and a page (v0.8 E266): the list on the left, the picked device's page on the right, where it's made,
        copied, sent to the library, synced and deleted. -->
   <div class="split">
     <div class="list">
-      {#if useLib}
-        <div class="tabs" role="tablist">
-          <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
-          <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
-        </div>
-      {:else}
-        <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
-      {/if}
+      <div class="tabrow">
+        {#if useLib}
+          <div class="tabs" role="tablist">
+            <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
+            <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
+          </div>
+        {:else}
+          <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
+        {/if}
+        <span class="grow"></span>
+        <button class="primary" disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
+      </div>
       <div class="bar">
         <input type="search" placeholder="Find a device…" bind:value={q} aria-label="Find a device" />
       </div>
@@ -357,18 +369,19 @@
           </div>
           {#if !folded.includes(g.key)}
             {#each g.lines as l (l.id)}
-              {@const says = kindColumns(l.kind, [l.dev]).map((c) => ({ c, v: deviceCell(l.dev, c, l.kind) }))}
+              {@const chips = deviceChips(l.dev, l.kind)}
+              <!-- A row (v0.8 E290): its name, maker and part quiet beside it, how many use it at the right; under it, what
+                   matters for its kind as small labelled chips, amber where one isn't set. Size and where it's kept are
+                   on its page. -->
               <div class="item" class:picked={picked === l.id} data-device-row={l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
                 <input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} />
                 <div class="what">
-                  <div class="name">{l.name}</div>
-                  <div class="m">{[l.maker, l.part].filter(Boolean).join(" · ") || "–"} · {l.size}</div>
-                  <!-- What its row says today by its kind (v0.8 E266): takes, draw, poles, rating, gives. -->
-                  {#if says.length}<div class="says">{#each says as x, i (x.c)}{i ? " · " : ""}<span class:unset={x.v.unset} title={DEVICE_COL_LABELS[x.c]}>{DEVICE_COL_LABELS[x.c]} {x.v.text || "–"}</span>{/each}</div>{/if}
+                  <div class="line1"><span class="name">{l.name}</span> <span class="m">{[l.maker, l.part].filter(Boolean).join(" · ")}</span></div>
+                  {#if chips.length}<div class="chips">{#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}</div>{/if}
                 </div>
                 <div class="side">
                   <span class="num" title={l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used"}>{l.used === null ? "–" : `${l.used} used`}</span>
-                  {#if useLib && l.status}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
+                  {#if useLib && (l.status === "same" || l.status === "differs")}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
                 </div>
               </div>
             {/each}
@@ -377,35 +390,36 @@
       </div>
     </div>
     <div class="page">
-      <div class="bar">
-        <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
-        <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
-        {#if tab === "project"}
-          {#if useLib}
-            <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
-            <button disabled={busy || !differing.length} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>
-          {/if}
-        {:else}
-          <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
-          <button disabled={busy || !differing.length} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>
-        {/if}
-        <span class="grow"></span>
-        <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
-      </div>
       {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
       {#if picked}
-        <!-- The picked device's page (v0.8 E266): its fields, edited where it lives, and what uses it. Over Simulate, a
-             figure changed here moves its figures at once (E158). -->
-        <div class="dprops">
-          <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} />
-        </div>
-        <div class="usedby">
-          <div class="uhead">Used by <span class="hint">{usedRows.length ? usedRows.length : tab === "project" ? "nothing yet" : "nothing in this project"}</span></div>
-          {#each usedRows as r (r.key)}
-            {@const at = targetOf(r.key)}
-            <button class="link" disabled={!at} onclick={() => at && editor.goTo(at, { workbench: true })} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
-          {/each}
-        </div>
+        <!-- The picked device's page (v0.8 E266, E290): its heading with what's done to it, then its blocks, edited where
+             it lives, *Used by* among them. Over Simulate, a figure changed here moves its figures at once (E158). -->
+        <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText}>
+          {#snippet actions()}
+            <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
+            {#if tab === "project"}
+              {#if useLib}
+                <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
+                {#if differing.length}<button disabled={busy} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>{/if}
+              {/if}
+            {:else}
+              <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
+              {#if differing.length}<button disabled={busy} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>{/if}
+            {/if}
+            <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
+          {/snippet}
+          {#snippet usedBlock()}
+            <h4 class="uhead">Used by · {usedRows.length}</h4>
+            <div class="usedby">
+              {#each usedRows as r (r.key)}
+                {@const at = targetOf(r.key)}
+                <button class="link" disabled={!at} onclick={() => at && editor.goTo(at, { workbench: true })} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
+              {/each}
+              {#if !usedRows.length}<span class="hint">{tab === "project" ? "Nothing yet." : "Nothing in this project."}</span>{/if}
+            </div>
+            {#if tab === "project" && usedRows.length}<p class="hint">Delete is refused while it's used.</p>{/if}
+          {/snippet}
+        </DeviceProps>
       {:else}
         <p class="hint pad">Pick a device in the list to see its page: its fields, edited here, and what uses it.</p>
       {/if}
@@ -539,14 +553,58 @@
   .what .name {
     font-weight: 600;
   }
-  .what .m,
-  .what .says {
-    font-size: 12px;
-    color: var(--text-2);
-    overflow-wrap: anywhere;
+  .what .line1 {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
   }
-  .what .says .unset {
+  .what .m {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  /* What matters for its kind (v0.8 E290): small labelled chips, amber where one isn't set. */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .chip {
+    font-size: 11px;
+    color: var(--text-3);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 7px;
+    line-height: 17px;
+    white-space: nowrap;
+  }
+  .chip b {
+    font-weight: 500;
+    color: var(--text);
+  }
+  .chip.unset {
+    border-color: var(--warn);
+  }
+  .chip.unset b {
     color: var(--warn);
+  }
+  .tabrow {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabrow .tabs {
+    border-bottom: none;
+    margin-bottom: -1px;
+  }
+  .tabrow .primary {
+    margin-bottom: 4px;
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: var(--fill);
   }
   .side {
     display: flex;
@@ -565,17 +623,21 @@
     margin-top: 4px;
   }
   .usedby {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid var(--line);
     display: flex;
     flex-wrap: wrap;
     gap: 4px 10px;
     align-items: baseline;
   }
+  /* *Used by* as the page's other blocks are headed (v0.8 E290). */
   .uhead {
+    margin: 0 0 2px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11px;
     font-weight: 600;
-    width: 100%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-2);
   }
   .usedby .link {
     padding: 0;

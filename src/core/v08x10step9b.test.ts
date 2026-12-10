@@ -13,13 +13,15 @@ describe("E266: a list and a page", () => {
     expect(win).toContain('"Open all" : "Collapse all"');
   });
   test("each line says what its kind says and how many use it", () => {
-    expect(win).toContain("{@const says = kindColumns(l.kind, [l.dev]).map((c) => ({ c, v: deviceCell(l.dev, c, l.kind) }))}");
+    // Its chips since v0.8 E290.
+    expect(win).toContain("{@const chips = deviceChips(l.dev, l.kind)}");
     expect(win).toContain("`${l.used} used`");
   });
   test("the page: New device, Duplicate, To library…, Delete; its fields; Used by, each a link", () => {
     expect(win).toContain('<div class="page">');
     for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
-    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} />");
+    // Its buttons in the page's heading since v0.8 E290.
+    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} where={whereText}>");
     expect(win).toContain('onclick={() => at && editor.goTo(at, { workbench: true })}');
   });
   test("delete is refused while it's used, naming what has it", () => {
