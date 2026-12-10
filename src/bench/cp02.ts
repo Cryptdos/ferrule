@@ -1089,7 +1089,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
   plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
   plantDevice([PSU], "Power supply 24 V DC 1 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
-  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
+  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" }, netSwitch: true });
   plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });

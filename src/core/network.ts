@@ -1,9 +1,10 @@
 /**
- * Networks (design-v0.4 §7): comms plant names its network, a LAN off a
- * switch or a bus off the controller; order on a bus is the row order. The
- * Network view and the network sheet both draw `networkDiagram`, from the
- * data: controller, switch, each network with its devices in order, long
- * runs shortened with a count. Addresses aren't held in v0.4.
+ * Networks (design-v0.4 §7): comms plant names its network, a LAN or a bus off
+ * the controller; order on a bus is the row order. A LAN is drawn as it's wired
+ * (v0.8 E293): straight off the controller or its own ports, or through a plant
+ * marked *Network switch*, drawn as a box of its own with what's wired on from
+ * it. The Network view and the network sheet both draw `networkDiagram`, from
+ * the data, long runs shortened with a count.
  */
 import { newId, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
@@ -14,9 +15,25 @@ import { requireSymbol } from "./symbols";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
 
-/** A network's devices, in row order. */
+/** A plant that's a network switch (v0.8 E293): its device's tick where the device says, else its own (R46). */
+export function isNetSwitch(project: Project, item: PlantItem): boolean {
+  const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
+  return typeof dev?.netSwitch === "boolean" ? dev.netSwitch : item.netSwitch === true;
+}
+
+/** A network's devices, in row order. A switch isn't one of them (v0.8 E293). */
 export function devicesOn(project: Project, net: string): PlantItem[] {
-  return project.plant.filter((p) => !p.module && p.network === net);
+  return project.plant.filter((p) => !p.module && p.network === net && !isNetSwitch(project, p));
+}
+
+/** A network as the drawing has it (v0.8 E293): its devices in order, the switches its wires pass through, and which each hangs from. */
+export interface NetworkChain {
+  drawn: boolean;
+  devices: PlantItem[];
+  /** The switches reached, nearest first, each with the switch it hangs from ("": the controller). */
+  switches: { item: PlantItem; via: string }[];
+  /** Each device's switch, by id ("": straight off the controller or its port). */
+  via: Map<string, string>;
 }
 
 /**
@@ -32,8 +49,8 @@ export function devicesOn(project: Project, net: string): PlantItem[] {
  *
  * `drawn` is false when the port has no wires on it: the order is Design's.
  */
-export function networkChain(project: Project, net: Network): { drawn: boolean; devices: PlantItem[] } {
-  const none = { drawn: false, devices: [] };
+export function networkChain(project: Project, net: Network): NetworkChain {
+  const none: NetworkChain = { drawn: false, devices: [], switches: [], via: new Map() };
   const owner = net.port && project.plant.find((p) => p.id === net.port!.plant);
   if (!owner || !net.port) return none;
   const group = net.port.group;
@@ -100,8 +117,15 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
   const PASS = 1e6;
   const cost = new Map<string, number>();
   const found = new Map<string, number>();
+  // The switch each node was reached through (v0.8 E293), "" for none; and the switches found, with theirs.
+  const through = new Map<string, string>();
+  const switchFound = new Map<string, { cost: number; via: string }>();
+  const isSwitch = (id: string) => lan && id !== owner.id && !!plantById.get(id) && isNetSwitch(project, plantById.get(id)!);
   let frontier = startPins.map((t) => pinKey(owner.id, t));
-  for (const k of frontier) cost.set(k, 0);
+  for (const k of frontier) {
+    cost.set(k, 0);
+    through.set(k, "");
+  }
   // Small graphs: a plain Dijkstra over a sorted list.
   const done = new Set<string>();
   while (frontier.length) {
@@ -117,7 +141,9 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
         if (owner.pins?.[du.pin]?.group !== group || !isPort(du)) continue;
       } else {
         if (!item || item.module || !isPort(du)) continue;
-        if (!found.has(du.plant)) found.set(du.plant, c);
+        if (isSwitch(du.plant)) {
+          if (!switchFound.has(du.plant)) switchFound.set(du.plant, { cost: c, via: through.get(u) ?? "" });
+        } else if (!found.has(du.plant)) found.set(du.plant, c);
       }
     }
     for (const v of adj.get(u) ?? []) {
@@ -126,19 +152,28 @@ export function networkChain(project: Project, net: Network): { drawn: boolean; 
       const w = du && dv && du.plant === dv.plant ? 0 : du && du.plant !== owner.id ? PASS + 1 : 1;
       if (c + w < (cost.get(v) ?? Infinity)) {
         cost.set(v, c + w);
+        // Out of a switch onto its wires, what's reached hangs from it; within it, or through anything else, as before.
+        through.set(v, du && isSwitch(du.plant) && dv?.plant !== du.plant ? du.plant : (through.get(u) ?? ""));
         frontier.push(v);
       }
     }
   }
   const row = new Map(project.plant.map((p, i) => [p.id, i]));
   const devices = [...found.keys()].sort((a, b) => found.get(a)! - found.get(b)! || row.get(a)! - row.get(b)!).map((id) => plantById.get(id)!);
-  return { drawn: true, devices };
+  // Each device's switch: the one its first-found pin was reached through.
+  const via = new Map<string, string>();
+  for (const [k, c] of cost) {
+    const d = devOf.get(k);
+    if (d && found.get(d.plant) === c && !via.has(d.plant) && done.has(k)) via.set(d.plant, through.get(k) ?? "");
+  }
+  const switches = [...switchFound.entries()].sort((a, b) => a[1].cost - b[1].cost || row.get(a[0])! - row.get(b[0])!).map(([id, s]) => ({ item: plantById.get(id)!, via: s.via }));
+  return { drawn: true, devices, switches, via };
 }
 
 /** A network's devices in the order the sheet draws them: from the drawing when its port is wired, else Design's. */
-export function networkOrder(project: Project, net: Network): { drawn: boolean; devices: PlantItem[] } {
+export function networkOrder(project: Project, net: Network): NetworkChain {
   const ch = networkChain(project, net);
-  return ch.drawn ? ch : { drawn: false, devices: devicesOn(project, net.id) };
+  return ch.drawn ? ch : { drawn: false, devices: devicesOn(project, net.id), switches: [], via: new Map() };
 }
 
 /** Add a network: "LAN 1", "Bus 1"… with its kind and protocol. */
@@ -243,13 +278,25 @@ export function networkData(project: Project): NetworkData {
   const c = project.controllers?.[0];
   const nets = project.networks ?? [];
   const order = new Map(nets.map((n) => [n.id, networkOrder(project, n)]));
-  const chained = new Set([...order.values()].filter((o) => o.drawn).flatMap((o) => o.devices.map((d) => d.id)));
+  const chained = new Set([...order.values()].filter((o) => o.drawn).flatMap((o) => [...o.devices, ...o.switches.map((s) => s.item)].map((d) => d.id)));
   // Each device's address under its tag, and the network's settings in its heading (v0.7 E22).
   const run = (net: Network): NetworkRun => {
-    const devices = order.get(net.id)!.devices;
+    const o = order.get(net.id)!;
+    const devices = o.devices;
     const addresses = devices.map((d) => addressText(net, d));
     const settings = settingsText(net);
-    return { net, devices: devices.map(tagOf), ...(addresses.some(Boolean) ? { addresses } : {}), ...(settings ? { settings } : {}), ...portOf(net) };
+    // Its switches (v0.8 E293), each joined to the controller or the switch it hangs from.
+    const sw = o.switches.map((s) => s.item.id);
+    const switches = o.switches.map((s) => ({ tag: tagOf(s.item), description: s.item.description, via: sw.indexOf(s.via) }));
+    const via = devices.map((d) => sw.indexOf(o.via.get(d.id) ?? ""));
+    return {
+      net,
+      devices: devices.map(tagOf),
+      ...(addresses.some(Boolean) ? { addresses } : {}),
+      ...(settings ? { settings } : {}),
+      ...portOf(net),
+      ...(switches.length ? { switches, via } : {}),
+    };
   };
   return {
     ...(c ? { controller: { tag: controllerTag(project, c), description: c.description } } : {}),

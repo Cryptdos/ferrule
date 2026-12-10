@@ -10,8 +10,8 @@
   let { editor }: { editor: Editor } = $props();
 
   const KINDS: { kind: "lan" | "bus"; label: string; hint: string }[] = [
-    { kind: "lan", label: "LAN, off a switch", hint: "BACnet/IP and the like: plant on an Ethernet switch" },
-    { kind: "bus", label: "Bus, off the controller", hint: "Modbus RTU and the like: a serial bus from one of the controller's ports" },
+    { kind: "lan", label: "LAN", hint: "BACnet/IP and the like: Ethernet off the controller, through any network switch" },
+    { kind: "bus", label: "Bus", hint: "Modbus RTU and the like: a serial bus from one of the controller's ports" },
   ];
   let open = $state(false);
   let at = $state({ x: 0, y: 0 });

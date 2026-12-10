@@ -26,6 +26,13 @@ export interface NetworkRun {
   /** Its settings as one line ("19200 8E1"). */
   settings?: string;
   port?: string;
+  /**
+   * The network switches its wires pass through (v0.8 E293): each a box with its tag and description, joined to the
+   * controller (`via` -1) or to the switch it hangs from (an index into this list). Not among its devices.
+   */
+  switches?: { tag: string; description: string; via: number }[];
+  /** Each device's switch, by place in `devices`: an index into `switches`, or -1 straight off the controller. */
+  via?: number[];
 }
 
 const TAG = textUnits("tag");
@@ -67,9 +74,10 @@ const txt = (x: number, y: number, s: string, size = TAG, anchor: "start" | "mid
 const rest = (tags: string[]) => (tags.length === 1 ? `… and ${tags[0]}` : `… ${tags[0]} to ${tags[tags.length - 1]} (${tags.length} more)`);
 
 /**
- * The network drawing, in sheet units from (0, 0): controller and switch
- * along the top, each LAN a trunk down from the switch with its devices
- * along it, each bus a daisy chain from the controller along the bottom.
+ * The network drawing, in sheet units from (0, 0): the controller at the top
+ * left, each LAN a trunk off it to its right with its devices along it and any
+ * network switch a box of its own (v0.8 E293), each bus a daisy chain from the
+ * controller along the bottom.
  */
 export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w: number; h: number } {
   const prims: Prim[] = [];
@@ -99,51 +107,82 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
   prims.push(txt(cx + headW / 2, 5.6, d.controller ? (d.controller.description || "Controller") : "No controller yet", NOTE));
   let y = headH;
   let maxX = cx + headW;
-  // The switch, and its LANs.
+  // Its LANs (v0.8 E293), each a trunk off the controller, side by side to its right: what's wired straight on hangs
+  // from the trunk; a network switch its wires pass through is a box of its own off the trunk, what's wired on from it
+  // under it. No box stands for a switch that isn't there. Each LAN leaves the controller at its own height, the
+  // farthest highest, so no line crosses another; its heading sits right of its trunk, clear of every line.
   if (d.lans.length) {
-    const sx = cx + headW + 14;
-    prims.push(line([cx + headW, headH / 2], [sx, headH / 2]));
-    prims.push(box(sx, 0, headW, headH));
-    prims.push(txt(sx + headW / 2, 3, "Switch", TAG, "middle", true));
-    prims.push(txt(sx + headW / 2, 5.6, `${d.lans.length} LAN${d.lans.length === 1 ? "" : "s"}`, NOTE));
-    maxX = sx + headW;
-    const colW = 3 + PER_ROW * (devW + GAP);
-    const cols = Math.max(1, Math.floor((width - 6) / colW));
-    let top = headH + 6;
-    let rowH = 0;
-    d.lans.forEach((lan, i) => {
-      const col = i % cols;
-      if (col === 0 && i > 0) {
-        top += rowH + 4;
-        rowH = 0;
-      }
-      // Trunks start right of the bus line, which runs down the left from the controller.
-      const x = 6 + col * colW;
-      const tapX = sx + 3 + ((i % 6) * (headW - 6)) / 5;
-      // From the switch down, along to the trunk.
-      prims.push(line([tapX, headH], [tapX, top - 2], [x, top - 2], [x, top]));
-      prims.push(txt(x + 1, top - 2.6, heading(lan), NOTE, "start"));
-      const shown = lan.devices.slice(0, PER_ROW * ROWS);
-      const rows = Math.ceil(shown.length / PER_ROW) + (lan.devices.length > shown.length ? 1 : 0);
-      const h = Math.max(1, rows) * (BOX_H + GAP) + 1;
-      prims.push(line([x, top], [x, top + h - GAP]));
-      shown.forEach((_t, k) => {
-        const r = Math.floor(k / PER_ROW);
-        const c = k % PER_ROW;
+    const SW_H = BOX_H_ADDRESSED;
+    const swW = (s: { tag: string; description: string }) => Math.max(devW, textWidth(s.tag, NOTE) + 2, textWidth(s.description, DETAIL) + 2);
+    /** One LAN's entries under a trunk (or a switch): its devices, then its switches, each with theirs under it. */
+    const drawUnder = (lan: NetworkRun, x: number, top: number, from: number): { h: number; w: number } => {
+      const idx = lan.devices.map((_t, k) => k).filter((k) => (lan.via?.[k] ?? -1) === from);
+      const subs = (lan.switches ?? []).map((s, k) => ({ s, k })).filter((e) => e.s.via === from);
+      let yy = top + 1;
+      let w = 3;
+      let last = top;
+      const shown = idx.slice(0, PER_ROW * ROWS);
+      shown.forEach((k, n) => {
+        const r = Math.floor(n / PER_ROW);
+        const c = n % PER_ROW;
         const bx = x + 2 + c * (devW + GAP);
-        const by = top + 1 + r * (BOX_H + GAP);
+        const by = yy + r * (BOX_H + GAP);
         if (c === 0) prims.push(line([x, by + BOX_H / 2], [bx, by + BOX_H / 2]));
         else prims.push(line([bx - GAP, by + BOX_H / 2], [bx, by + BOX_H / 2]));
         device(bx, by, lan, k);
+        last = by + BOX_H / 2;
+        w = Math.max(w, bx + devW - x);
       });
-      if (lan.devices.length > shown.length) {
-        const by = top + 1 + Math.ceil(shown.length / PER_ROW) * (BOX_H + GAP);
+      if (shown.length) yy += Math.ceil(shown.length / PER_ROW) * (BOX_H + GAP);
+      if (idx.length > shown.length) {
+        const by = yy;
+        const more = rest(idx.slice(shown.length).map((k) => lan.devices[k]!));
         prims.push(line([x, by + BOX_H / 2], [x + 2, by + BOX_H / 2]));
-        prims.push(txt(x + 3, by + BOX_H / 2 + NOTE * 0.35, rest(lan.devices.slice(shown.length)), NOTE, "start"));
+        prims.push(txt(x + 3, by + BOX_H / 2 + NOTE * 0.35, more, NOTE, "start"));
+        last = by + BOX_H / 2;
+        w = Math.max(w, 3 + textWidth(more, NOTE));
+        yy += BOX_H + GAP;
       }
-      if (!lan.devices.length) prims.push(txt(x + 2, top + 2.5, "no devices yet", NOTE, "start"));
-      rowH = Math.max(rowH, h);
-      maxX = Math.max(maxX, x + colW);
+      for (const { s, k } of subs) {
+        const bw = swW(s);
+        const by = yy;
+        prims.push(line([x, by + SW_H / 2], [x + 2, by + SW_H / 2]));
+        prims.push(box(x + 2, by, bw, SW_H));
+        prims.push(txt(x + 2 + bw / 2, by + 0.6 + NOTE * 0.75, s.tag, NOTE, "middle", true));
+        if (s.description) prims.push(txt(x + 2 + bw / 2, by + SW_H - 0.6, s.description, DETAIL));
+        last = by + SW_H / 2;
+        w = Math.max(w, 2 + bw);
+        // What's wired on from it hangs under it, from a trunk of its own down its left.
+        const sx = x + 5;
+        const under = drawUnder(lan, sx, by + SW_H, k);
+        w = Math.max(w, sx - x + under.w);
+        yy = by + SW_H + GAP + under.h;
+      }
+      if (last > top) prims.push(line([x, top], [x, last]));
+      return { h: idx.length || subs.length ? yy - top : 0, w };
+    };
+    const colW = (lan: NetworkRun) => {
+      const n = (lan.switches?.length ?? 0) + 1;
+      return Math.max(textWidth(heading(lan), NOTE) + 3, 3 + PER_ROW * (devW + GAP) + n * 3);
+    };
+    const top = headH + 7;
+    let x = cx + headW + 6;
+    const xs = d.lans.map((lan) => {
+      const at = x;
+      x += colW(lan) + 4;
+      return at;
+    });
+    let rowH = 0;
+    d.lans.forEach((lan, i) => {
+      const lx = xs[i]!;
+      // Out of the controller's right side, the farthest LAN highest, then down its trunk.
+      const ly = headH / 2 - ((d.lans.length - 1) / 2 - (d.lans.length - 1 - i)) * Math.min(1.4, (headH - 2) / Math.max(1, d.lans.length - 1));
+      prims.push(line([cx + headW, ly], [lx, ly], [lx, top]));
+      prims.push(txt(lx + 1.2, top - 1.2, heading(lan), NOTE, "start"));
+      const under = drawUnder(lan, lx, top, -1);
+      if (!lan.devices.length && !(lan.switches?.length)) prims.push(txt(lx + 2, top + 2.5, "no devices yet", NOTE, "start"));
+      rowH = Math.max(rowH, under.h, 4);
+      maxX = Math.max(maxX, lx + colW(lan));
     });
     y = top + rowH;
   }

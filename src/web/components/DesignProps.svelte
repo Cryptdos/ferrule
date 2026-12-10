@@ -367,6 +367,9 @@
         <textarea rows="2" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value }))}></textarea>
       </label>
       <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => setPlant({ inPanel: e.currentTarget.checked })} /> In the panel (a power supply, UPS or battery: not field plant)</label>
+      <!-- A network switch (v0.8 E293): a LAN's wires pass through it, drawn as a box of its own. Its device's tick governs it (R46). -->
+      {@const swDev = typeof plantDev?.netSwitch === "boolean" ? plantDev.netSwitch : undefined}
+      <label class="tick" class:off={swDev !== undefined} title={swDev !== undefined ? "Its device's, set in Devices" : "A LAN's wires that reach it pass through it: it's drawn as a box of its own on the network, not one of its devices, and isn't asked for an address"}><input type="checkbox" checked={swDev ?? plant.netSwitch === true} disabled={swDev !== undefined} onchange={(e) => setPlant({ netSwitch: e.currentTarget.checked })} /> Network switch{swDev !== undefined ? " (its device's)" : ""}</label>
       <!-- Its power (v0.8 E112): none, by others, or from the panel, its Power section the power points ticked. -->
       <label title="Where its power comes from: by others prints POWER BY OTHERS on its view; from the panel makes the points ticked below its Power section, drawn with its Controls or on a view of its own">Power
         <select value={plant.power ?? "none"} onchange={(e) => setPower(e.currentTarget.value as "none" | "others" | "panel")}>
@@ -472,6 +475,9 @@
     gap: 2px;
     font-size: 12px;
     color: var(--text-2);
+  }
+  label.tick.off {
+    color: var(--text-3);
   }
   label.tick {
     flex-direction: row;

@@ -18,6 +18,8 @@
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
  */
+import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
+import { setAddress, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
@@ -72,7 +74,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1415,6 +1417,56 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "so; Properties greys Poles at 2, Take the device's (E291).",
   ]);
   routePage(avoid, devices);
+
+  // ---------------------------------------------------------------- 18. Network, and 19 its diagram
+  // E293 (v0.8.x11): a LAN drawn as it's wired. A gateway's two Ethernet ports stand for the controller's own (KS-01's
+  // controller has no Ethernet; a host would rename it on every sheet). ETH A runs to a network switch, marked so by its
+  // device (R46), and on from the switch to a display: the switch is a box of its own, the display hangs from it, the
+  // LAN has one device, and nothing asks the switch for an address. ETH B runs straight to a meter: no switch drawn.
+  const netSheet = sheet("Network");
+  const eth = (id: string, group: string) => ({ id, group, shownAs: "ethernet" as const });
+  const gw = addPlant(p, "", "Gateway, two Ethernet ports", ["1", "2", "~A", "~B"], {
+    prefix: "U",
+    pins: { "~A": eth("ETH A", "ETH A"), "~B": eth("ETH B", "ETH B") },
+    points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
+  });
+  const nsw = addPlant(p, "", "Network switch, three ports", ["~P1", "~P2", "~P3"], { prefix: "U", pins: { "~P1": eth("PORT 1", "Ethernet"), "~P2": eth("PORT 2", "Ethernet"), "~P3": eth("PORT 3", "Ethernet") } });
+  const dsp = addPlant(p, "", "Display, on the door", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
+  const mtr = addPlant(p, "", "Energy meter", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
+  for (const it of [gw, nsw, dsp, mtr]) setPlantDesign(p, it.id, { inPanel: true });
+  for (const it of [dsp, mtr]) setPlantDesign(p, it.id, { connects: "comms", protocol: "BACnet/IP" });
+  setDevices(p, [`plant:${nsw.id}`], dev({ name: "Network switch, unmanaged", part: "NSW-3", kind: "plant", w: 1, h: 1, netSwitch: true }).id);
+  Object.assign(plant, { gateway: gw, netSwitch: nsw, display: dsp, meter: mtr });
+  const gwv = placePlantView(p, netSheet.id, gw.id, [20, 30]);
+  const nswv = placePlantView(p, netSheet.id, nsw.id, [64, 30]);
+  const dspv = placePlantView(p, netSheet.id, dsp.id, [108, 30]);
+  const mtrv = placePlantView(p, netSheet.id, mtr.id, [64, 62]);
+  wires.ethA = w([gwv, "~A"], [nswv, "~P1"]);
+  wires.ethSwitched = w([nswv, "~P2"], [dspv, "~ETH"]);
+  wires.ethB = w([gwv, "~B"], [mtrv, "~ETH"]);
+  const lanA = addNetwork(p, "lan", "BACnet/IP");
+  lanA.name = "LAN through a switch";
+  lanA.port = { plant: gw.id, group: "ETH A" };
+  const lanB = addNetwork(p, "lan", "BACnet/IP");
+  lanB.name = "LAN straight";
+  lanB.port = { plant: gw.id, group: "ETH B" };
+  putOnNetwork(p, [dsp.id], lanA.id);
+  putOnNetwork(p, [mtr.id], lanB.id);
+  setNetworkSetting(p, lanA.id, "subnet", "192.168.30.0/24");
+  setNetworkSetting(p, lanB.id, "subnet", "192.168.31.0/24");
+  setAddress(p, gw.id, lanA.id, "ip", "192.168.30.1");
+  setAddress(p, gw.id, lanB.id, "ip", "192.168.31.1");
+  setAddress(p, dsp.id, lanA.id, "ip", "192.168.30.11");
+  setAddress(p, mtr.id, lanB.id, "ip", "192.168.31.11");
+  note(6, 74, [
+    "ETH A to the switch (marked by its device), on to the",
+    "display; ETH B straight to the meter (E293). The",
+    "diagram, next sheet: the switch a box of its own with",
+    "the display under it, one device on that LAN; the",
+    "meter straight off; no Switch box Ferrule made.",
+  ]);
+  routePage(avoid, netSheet);
+  const netDiagram = placeNetworkSheet(p);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1425,7 +1477,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram },
     ga,
     parts,
     wires,

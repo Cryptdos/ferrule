@@ -184,6 +184,7 @@ export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip
   }
   if (typeof rec.ways === "number" && !out.some((c) => c.key === "ways")) out.push({ key: "ways", label: kind === "connBlock" ? "Terminals" : "Ways", text: String(rec.ways), unset: false });
   if (typeof rec.thread === "string") out.push({ key: "thread", label: "Thread", text: rec.thread, unset: false });
+  if (typeof rec.netSwitch === "boolean") out.push({ key: "netSwitch", label: "Network switch", text: rec.netSwitch ? "Yes" : "No", unset: false });
   if (typeof rec.colour === "string" && (kind === "lamp" || kind === "pushbutton")) out.push({ key: "colour", label: "Colour", text: rec.colour, unset: false });
   return out;
 }

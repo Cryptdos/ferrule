@@ -228,7 +228,7 @@
       {#if usedBlock}
         <section>{@render usedBlock()}</section>
       {/if}
-      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "earthBar" || !dev.kind}
+      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "earthBar" || dev.kind === "plant" || !dev.kind}
         <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind. -->
         <section>
           <h4>{dev.kind ? (SUITS.find((k) => k.key === dev.kind)?.label.split(/[ (/]/)[0] ?? "Its part") : "Its part"}</h4>
@@ -247,6 +247,14 @@
             <label class="row" title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
               <select value={dev.colour ?? "Bk"} onchange={(e) => save({ colour: e.currentTarget.value })}>
                 {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          {#if dev.kind === "plant" || !dev.kind}
+            <!-- A plant device that's a network switch (v0.8 E293): set, it governs the plant's tick (R46). -->
+            <label class="row" title="Set, a plant given this device is a network switch or isn't, its own tick greyed. Empty, the plant's own stands">Network switch
+              <select value={dev.netSwitch === true ? "yes" : dev.netSwitch === false ? "no" : ""} onchange={(e) => save({ netSwitch: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
+                <option value="">–</option><option value="yes">Yes</option><option value="no">No</option>
               </select>
             </label>
           {/if}

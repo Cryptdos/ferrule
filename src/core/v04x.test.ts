@@ -927,7 +927,7 @@ describe("step 10b: serial ports (M7, T5)", () => {
     const drives = p.networks!.find((n) => n.name === "Drives bus")!;
     const meters = p.networks!.find((n) => n.name === "Meters bus")!;
     // Drives: daisy-chained from COM A through the boundary terminals, SFD then EFD.
-    expect(networkChain(p, drives)).toEqual({ drawn: true, devices: [SFD, EFD] });
+    expect(networkChain(p, drives)).toMatchObject({ drawn: true, devices: [SFD, EFD], switches: [] });
     // Meters: COM B has no wires, so the order is Design's.
     expect(networkChain(p, meters).drawn).toBe(false);
     const msgs = () => designChecks(p).map((f) => f.message).filter((m) => /bus/.test(m));
@@ -959,7 +959,7 @@ describe("step 10b: serial ports (M7, T5)", () => {
     expect(msgs()).toContain(`${EFD.tag} is wired on Drives bus from COM A, but isn't on it in Design`);
     // A device whose comms pins aren't a serial port ends the trail: not reached.
     for (const t of EFD.terminals.filter((x) => ["A+", "B-"].includes(EFD.pins?.[x]?.id ?? ""))) delete EFD.pins![t]!.port;
-    expect(networkChain(p, drives)).toEqual({ drawn: true, devices: [] });
+    expect(networkChain(p, drives)).toMatchObject({ drawn: true, devices: [] });
   });
 });
 

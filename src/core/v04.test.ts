@@ -739,12 +739,12 @@ describe("networks (§7)", () => {
     expect(mtrs.every((x) => !x.network)).toBe(true);
     expect(p.networks!.map((n) => n.name)).toEqual(["LAN 1"]);
   });
-  test("the drawing: controller, switch, each network with its devices, long runs shortened with a count", () => {
+  test("the drawing: controller, each network with its devices, long runs shortened with a count (no Switch box since v0.8 E293)", () => {
     const { p } = riser();
     const d = networkData(p);
     expect(d.lans[0]!.devices).toHaveLength(19);
     const texts = networkDiagram(d).prims.flatMap((x) => (x.t === "text" ? [x.text] : []));
-    expect(texts).toContain("Switch");
+    expect(texts).not.toContain("Switch");
     expect(texts).toContain("LAN 1 · BACnet/IP · 19 devices");
     expect(texts).toContain("FCU-16");
     expect(texts).not.toContain("FCU-17");
