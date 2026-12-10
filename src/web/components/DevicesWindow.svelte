@@ -10,7 +10,8 @@
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
   import { SUITS } from "../../core/ga";
-  import { deviceRows, newDeviceFor } from "../../core/devicerows";
+  import { deviceRows, newDeviceFor, rowsUsing } from "../../core/devicerows";
+  import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { addProjectDevice, duplicateProjectDevice, removeProjectDevice, useLibraryDevice } from "../../core/ops";
   import { api } from "../api";
@@ -101,11 +102,13 @@
       ? [
           { v: "used", label: "Used" },
           { v: "unused", label: "Not used" },
+          { v: "unset", label: "Something not set" },
           ...(libReady ? [{ v: "differs", label: "Differs from the library" }] : []),
         ]
       : [
           { v: "in", label: "In this project" },
           { v: "out", label: "Not in this project" },
+          { v: "unset", label: "Something not set" },
           { v: "differs", label: "Differs" },
         ],
   );
@@ -115,7 +118,9 @@
     (filter === "unused" && !l.used) ||
     (filter === "differs" && l.status === "differs") ||
     (filter === "in" && (l.status === "same" || l.status === "differs")) ||
-    (filter === "out" && l.status === "missing");
+    (filter === "out" && l.status === "missing") ||
+    // Something its kind says left unset (v0.8 E266): a draw, a rating, AC or DC.
+    (filter === "unset" && kindColumns(l.kind, [l.dev]).some((c) => deviceCell(l.dev, c, l.kind).unset));
   const shown = $derived.by(() => {
     const t = q.trim().toLowerCase();
     const cmp = (a: Line, b: Line) => {
@@ -233,9 +238,14 @@
     const list = targets;
     if (!list.length) return;
     if (tab === "project") {
-      const used = list.reduce((n, l) => n + (l.used ?? 0), 0);
-      const what = list.length === 1 ? list[0]!.name : `${list.length} devices`;
-      if (used && !confirm(`Delete ${what} from this project? ${used === 1 ? "One thing has" : `${used} things have`} ${list.length === 1 ? "it" : "them"}, and will have no device.`)) return;
+      // Refused while it's used, naming what has it (v0.8 E266): its parts are given another device or none by hand first.
+      const used = list.filter((l) => l.used);
+      if (used.length) {
+        const tags = used.flatMap((l) => l.tags);
+        const say = tags.length <= 4 ? tags.join(", ") : `${tags.slice(0, 3).join(", ")} and ${tags.length - 3} more`;
+        editor.flash(`${used.length === 1 ? used[0]!.name : `${used.length} of them`} ${used.length === 1 ? "is" : "are"} used by ${say}: give ${tags.length === 1 ? "it" : "them"} another device or none first, then delete it`, undefined, { tone: "warning", heading: "Not deleted" });
+        return;
+      }
       if (editor.apply((p) => list.forEach((l) => removeProjectDevice(p, l.id)))) editor.designPick = { plant: [] };
       return;
     }
@@ -249,13 +259,21 @@
       editor.designPick = { plant: [] };
     });
   }
-  /** *Show where it's used*: ticks the rows that have it in the Devices view. */
-  function showUsed() {
-    const ids = new Set(targets.map((l) => l.id));
-    editor.deviceTicks = deviceRows(editor.project)
-      .filter((r) => r.device && ids.has(r.device.id))
-      .map((r) => r.key);
-    editor.designView = "devices";
+  /**
+   * *Used by* (v0.8 E266): what has the picked device, each a link to its part or plant on the drawing (a plant's first
+   * view, a strip's first terminal, an earth bar on its layout).
+   */
+  const usedRows = $derived.by(() => {
+    const id = tab === "project" ? picked : picked ? twinInProject(libDevice(picked) ?? ({} as DeviceEntry))?.id : undefined;
+    return id ? rowsUsing(deviceRows(editor.project), id) : [];
+  });
+  function targetOf(key: string): string | undefined {
+    const [kind, ...rest] = key.split(":");
+    const id = rest.join(":");
+    if (kind === "el" || kind === "ebar") return id;
+    if (kind === "plant") return viewsOf(editor.project, id)[0]?.el.id;
+    if (kind === "strip") return editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
+    return undefined;
   }
   /** *To library*: a project device the library hasn't, sent with its serial. */
   function toLibrary() {
@@ -290,105 +308,109 @@
 </script>
 
 <Modal title="Devices" store="devices" width={1120} onclose={() => ((editor.devicesFirst = []), onclose())}>
-  {#if useLib}
-    <div class="tabs" role="tablist">
-      <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
-      <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
-    </div>
-  {:else}
-    <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
-  {/if}
-  <div class="bar">
-    <input type="search" placeholder="Find a device…" bind:value={q} aria-label="Find a device" />
-    <select bind:value={kindPick} aria-label="Kind">
-      <option value="*">Every kind</option>
-      {#each kindsHere as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
-    </select>
-    <select bind:value={filter} aria-label="Show">
-      <option value="">All</option>
-      {#each FILTERS as f (f.v)}<option value={f.v}>{f.label}</option>{/each}
-    </select>
-    <span class="grow"></span>
-    <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit in Properties" : "A device made in the library, picked to edit in Properties"}>+ Device</button>
-    <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like each ticked one (or the picked one), with a serial of its own">Duplicate{count(targets.length)}</button>
-    <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: what had it has none (the library keeps its own)" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
-  </div>
-  <div class="bar">
-    {#if tab === "project"}
-      <button disabled={!targets.length} onclick={showUsed} title="Tick the things that have it in the Devices view">Show where it's used</button>
+  <!-- A list and a page (v0.8 E266): the list on the left, the picked device's page on the right, where it's made,
+       copied, sent to the library, synced and deleted. -->
+  <div class="split">
+    <div class="list">
       {#if useLib}
-        <span class="sep"></span>
-        <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library{count(alone.length)}</button>
-        <button disabled={busy || !differing.length} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>
+        <div class="tabs" role="tablist">
+          <button role="tab" class:on={tab === "project"} aria-selected={tab === "project"} onclick={() => (tab = "project")}>Project <span class="n">{projectDevices.length}</span></button>
+          <button role="tab" class:on={tab === "library"} aria-selected={tab === "library"} onclick={() => (tab = "library")}>Library <span class="n">{deviceLibrary.loaded ? deviceLibrary.list.length : "…"}</span></button>
+        </div>
+      {:else}
+        <p class="hint">This project doesn't use the shared library (Project settings): its devices are its own.</p>
       {/if}
-    {:else}
-      <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
-      <button disabled={busy || !differing.length} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>
-    {/if}
-    {#if ticks.length}<span class="hint">{ticks.length} ticked</span><button onclick={() => (ticks = [])}>Untick all</button>{/if}
-  </div>
-  {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
-  <div class="table">
-    <div class="row head" class:lib={useLib}>
-      <span></span>
-      {#each [["name", "Name"], ["maker", "Maker · Part"]] as [col, label] (col)}
-        <button class="th" class:sorted={sort.col === col} onclick={() => sortBy(col as Col)} title="Sort by it; again to turn it round">{label}{sort.col === col ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>
-      {/each}
-      <span class="kinds">What it says, by its kind: each group names its own columns</span>
-      {#each [["size", "Size mm"], ["used", "Used"], ...(useLib ? [["status", tab === "project" ? "Library" : "Project"]] : [])] as [col, label] (col)}
-        <button class="th" class:num={col === "used"} class:sorted={sort.col === col} onclick={() => sortBy(col as Col)} title="Sort by it; again to turn it round">{label}{sort.col === col ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>
-      {/each}
-    </div>
-    <div class="body">
-      {#if tab === "library" && !deviceLibrary.loaded}
-        <p class="hint pad">Opening the library…</p>
-      {:else if !lines.length}
-        <p class="hint pad">{tab === "project" ? "No devices yet: make one with + Device, or bring one in from the Library tab." : "The library is empty: make a device here with + Device, or send one with To library."}</p>
-      {:else if !shown.length}
-        <p class="hint pad">Nothing matches.</p>
-      {/if}
-      {#each groups as g (g.key)}
-        {@const all = g.lines.every((l) => ticks.includes(l.id))}
-        {@const some = g.lines.some((l) => ticks.includes(l.id))}
-        <!-- A group's heading names its kind's columns (v0.8 E125), each sorting within the group. -->
-        <div class="row ghead" class:lib={useLib}>
-          <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its devices" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
-          <span class="gcell">
+      <div class="bar">
+        <input type="search" placeholder="Find a device…" bind:value={q} aria-label="Find a device" />
+      </div>
+      <div class="bar">
+        <select bind:value={kindPick} aria-label="Kind">
+          <option value="*">Every kind</option>
+          {#each kindsHere as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
+        </select>
+        <select bind:value={filter} aria-label="Show">
+          <option value="">All</option>
+          {#each FILTERS as f (f.v)}<option value={f.v}>{f.label}</option>{/each}
+        </select>
+        <select value={sort.col === "used" ? "used" : "name"} aria-label="Sort" onchange={(e) => (sort = e.currentTarget.value === "used" ? { col: "used", dir: -1 } : { col: "name", dir: 1 })}>
+          <option value="name">By name</option>
+          <option value="used">Most used</option>
+        </select>
+        <button class="small" onclick={() => (folded = folded.length >= groups.length ? [] : groups.map((g) => g.key))} title="Fold every group away, or open them all again">{folded.length >= groups.length && groups.length ? "Open all" : "Collapse all"}</button>
+      </div>
+      {#if ticks.length}<div class="bar"><span class="hint">{ticks.length} ticked</span><button class="small" onclick={() => (ticks = [])}>Untick all</button></div>{/if}
+      <div class="body">
+        {#if tab === "library" && !deviceLibrary.loaded}
+          <p class="hint pad">Opening the library…</p>
+        {:else if !lines.length}
+          <p class="hint pad">{tab === "project" ? "No devices yet: make one with New device, or bring one in from the Library tab." : "The library is empty: make a device here with New device, or send one with To library."}</p>
+        {:else if !shown.length}
+          <p class="hint pad">Nothing matches.</p>
+        {/if}
+        {#each groups as g (g.key)}
+          {@const all = g.lines.every((l) => ticks.includes(l.id))}
+          {@const some = g.lines.some((l) => ticks.includes(l.id))}
+          <div class="ghead">
+            <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its devices" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
             <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks, ...g.lines.map((l) => l.id)])] : ticks.filter((t) => !g.lines.some((l) => l.id === t)))} title="Tick every device in the group" />
             <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.lines.length})</button>
-          </span>
-          {#each Array.from({ length: KIND_COL_MAX }, (_, i) => g.cols[i]) as c, i (i)}
-            {#if c}<button class="th k" class:sorted={sort.col === c} onclick={() => sortBy(c)} title="Sort this group by it; again to turn it round">{DEVICE_COL_LABELS[c]}{sort.col === c ? (sort.dir === 1 ? " ▴" : " ▾") : ""}</button>{:else}<span></span>{/if}
-          {/each}
-          <span></span><span></span>{#if useLib}<span></span>{/if}
-        </div>
-        {#if !folded.includes(g.key)}
-          {#each g.lines as l (l.id)}
-            <div class="row" class:lib={useLib} class:picked={picked === l.id} data-device-row={l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
-              <span></span>
-              <!-- Set in under its group's heading, so its tick reads as under the group's (v0.8 E125). -->
-              <span class="name inset"><input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} /> {l.name}</span>
-              <span class="m">{[l.maker, l.part].filter(Boolean).join(" · ") || "–"}</span>
-              {#each Array.from({ length: KIND_COL_MAX }, (_, i) => g.cols[i]) as c, i (i)}
-                {@const v = c ? deviceCell(l.dev, c, l.kind) : null}
-                <span class:unset={!!v?.unset}>{v?.text ?? ""}</span>
-              {/each}
-              <span>{l.size}</span>
-              <span class="num" title={l.tags.length ? l.tags.join(", ") : undefined}>{l.used ?? "–"}</span>
-              {#if useLib}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
-            </div>
-          {/each}
+          </div>
+          {#if !folded.includes(g.key)}
+            {#each g.lines as l (l.id)}
+              {@const says = kindColumns(l.kind, [l.dev]).map((c) => ({ c, v: deviceCell(l.dev, c, l.kind) }))}
+              <div class="item" class:picked={picked === l.id} data-device-row={l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
+                <input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} />
+                <div class="what">
+                  <div class="name">{l.name}</div>
+                  <div class="m">{[l.maker, l.part].filter(Boolean).join(" · ") || "–"} · {l.size}</div>
+                  <!-- What its row says today by its kind (v0.8 E266): takes, draw, poles, rating, gives. -->
+                  {#if says.length}<div class="says">{#each says as x, i (x.c)}{i ? " · " : ""}<span class:unset={x.v.unset} title={DEVICE_COL_LABELS[x.c]}>{DEVICE_COL_LABELS[x.c]} {x.v.text || "–"}</span>{/each}</div>{/if}
+                </div>
+                <div class="side">
+                  <span class="num" title={l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used"}>{l.used === null ? "–" : `${l.used} used`}</span>
+                  {#if useLib && l.status}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
+                </div>
+              </div>
+            {/each}
+          {/if}
+        {/each}
+      </div>
+    </div>
+    <div class="page">
+      <div class="bar">
+        <button disabled={busy} onclick={addDevice} title={tab === "project" ? "A device made in this project, picked to edit here" : "A device made in the library, picked to edit here"}>New device</button>
+        <button disabled={busy || !targets.length} onclick={duplicate} title="A new device like the picked one (or each ticked one), with a serial of its own">Duplicate{count(targets.length)}</button>
+        {#if tab === "project"}
+          {#if useLib}
+            <button disabled={busy || !alone.length} onclick={toLibrary} title="Put it in the library, with its serial: the library hasn't it">To library…{count(alone.length)}</button>
+            <button disabled={busy || !differing.length} onclick={syncToLibrary} title="The library's device with its serial takes this one's changes: each field shown first, to untick any to leave">Sync to the library…{count(differing.length)}</button>
+          {/if}
+        {:else}
+          <button disabled={busy || !(alone.length || differing.length)} onclick={useHere} title="Bring it into this project, with its serial. One the project has already is never overwritten: its rundown is shown, or bring it in as new">Use in this project{count(alone.length + differing.length)}</button>
+          <button disabled={busy || !differing.length} onclick={syncToProject} title="This project's device with its serial takes the library's changes: each field shown first, to untick any to leave">Sync to this project…{count(differing.length)}</button>
         {/if}
-      {/each}
+        <span class="grow"></span>
+        <button class="danger" disabled={busy || !targets.length} onclick={remove} title={tab === "project" ? "Take it out of this project: refused while anything has it, naming what" : "Take it out of the library, with its pictures: projects keep their own"}>Delete{count(targets.length)}</button>
+      </div>
+      {#if error || (tab === "library" && deviceLibrary.error)}<p class="error">{error || deviceLibrary.error}</p>{/if}
+      {#if picked}
+        <!-- The picked device's page (v0.8 E266): its fields, edited where it lives, and what uses it. Over Simulate, a
+             figure changed here moves its figures at once (E158). -->
+        <div class="dprops">
+          <DeviceProps {editor} rows={deviceRows(editor.project)} />
+        </div>
+        <div class="usedby">
+          <div class="uhead">Used by <span class="hint">{usedRows.length ? usedRows.length : tab === "project" ? "nothing yet" : "nothing in this project"}</span></div>
+          {#each usedRows as r (r.key)}
+            {@const at = targetOf(r.key)}
+            <button class="link" disabled={!at} onclick={() => at && editor.goTo(at, { workbench: true })} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
+          {/each}
+        </div>
+      {:else}
+        <p class="hint pad">Pick a device in the list to see its page: its fields, edited here, and what uses it.</p>
+      {/if}
     </div>
   </div>
-  {#if picked}
-    <!-- The picked device's properties, edited here (v0.8 E160): the same piece of code as the Properties panel's,
-         flowed in columns under the table. Over Simulate, a figure changed here moves its figures at once (E158). -->
-    <div class="dprops">
-      <DeviceProps {editor} rows={deviceRows(editor.project)} />
-    </div>
-  {/if}
   <!-- Its sync rundown stays a pop-up over it (v0.8 E222): inside the window, which makes what it opens float, docked
        in a tile or not. -->
   {#if steps.length}
@@ -457,118 +479,109 @@
   .danger {
     color: var(--error);
   }
-  .dprops {
-    margin-top: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--raised);
-    columns: 3 300px;
-    column-gap: 18px;
-    font-size: 12px;
-  }
-  .dprops :global(> *) {
-    break-inside: avoid;
-  }
-  .table {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    background: var(--panel);
-    font-size: 12px;
-  }
-  /* Name, maker and part, four columns by kind, size, used, and the library's (v0.8 E125). */
-  .row {
+  /* A list and a page (v0.8 E266). */
+  .split {
     display: grid;
-    grid-template-columns: 22px minmax(0, 2.1fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.9fr)) 104px 40px;
-    gap: 6px;
-    align-items: center;
-    padding: 2px 8px;
-    border-bottom: 1px solid var(--line);
-    cursor: default;
+    grid-template-columns: minmax(340px, 420px) 1fr;
+    gap: 14px;
+    min-height: 420px;
   }
-  .row.lib {
-    grid-template-columns: 22px minmax(0, 2.1fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.9fr)) 104px 40px 104px;
-  }
-  .row .kinds {
-    grid-column: span 4;
-    color: var(--text-3);
-    font-weight: normal;
-  }
-  .row .inset {
-    padding-left: 18px;
-  }
-  .row .m {
-    color: var(--text-3);
-  }
-  /* A value Simulate reads that isn't set: a warning, amber (v0.8 E125). */
-  .row .unset {
-    color: var(--warn);
-  }
-  .th.k {
-    font-size: 10px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .th.num {
-    text-align: right;
-  }
-  /* A group's name across the name and maker columns, which its heading leaves empty. */
-  .gcell {
-    grid-column: span 2;
-    min-width: 0;
+  .list {
     display: flex;
-    gap: 4px;
-    align-items: center;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid var(--line);
+    padding-right: 12px;
   }
-  .row > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .list .bar select {
+    flex: 1;
+    min-width: 0;
   }
-  .row.head {
-    background: var(--raised);
-    border-bottom: 1px solid var(--line);
+  .list .bar input[type="search"] {
+    flex: 1;
   }
-  .th {
-    border: none;
-    background: none;
-    padding: 3px 0;
-    text-align: left;
-    font: inherit;
-    font-weight: 600;
-    color: var(--text-2);
-    cursor: pointer;
-  }
-  .th.sorted {
-    color: var(--accent);
+  .small {
+    font-size: 12px;
+    padding: 3px 8px;
   }
   .body {
-    max-height: 420px;
-    overflow-y: auto;
+    overflow: auto;
+    max-height: 62vh;
   }
-  .row.picked {
-    background: var(--picked);
-  }
-  .row:not(.head):hover {
+  .ghead {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 2px 3px;
+    border-bottom: 1px solid var(--line);
     background: var(--raised);
+    position: sticky;
+    top: 0;
   }
-  .row.picked:hover {
+  .item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 6px;
+    align-items: start;
+    padding: 5px 4px 5px 22px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .item:hover {
+    background: var(--hover);
+  }
+  .item.picked {
     background: var(--picked);
   }
-  .name {
-    font-weight: 500;
+  .what {
+    min-width: 0;
+  }
+  .what .name {
+    font-weight: 600;
+  }
+  .what .m,
+  .what .says {
+    font-size: 12px;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  .what .says .unset {
+    color: var(--warn);
+  }
+  .side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .page {
+    min-width: 0;
+    overflow: auto;
+    max-height: 72vh;
+  }
+  .dprops {
+    margin-top: 4px;
+  }
+  .usedby {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+  }
+  .uhead {
+    font-weight: 600;
+    width: 100%;
+  }
+  .usedby .link {
+    padding: 0;
   }
   .num {
-    text-align: right;
-  }
-  .row.ghead {
-    padding: 3px 8px;
-    background: var(--raised);
-    border-bottom: 1px solid var(--line);
-  }
-  .row.ghead:hover {
-    background: var(--raised);
+    color: var(--text-3);
   }
   .fold,
   .gname {
@@ -576,7 +589,6 @@
     background: none;
     padding: 0 2px;
     cursor: pointer;
-    font: inherit;
     color: var(--text);
   }
   .gname {
