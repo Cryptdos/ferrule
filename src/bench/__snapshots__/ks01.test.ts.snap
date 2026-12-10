@@ -47,7 +47,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Spare: 13 controller channels",
   "info: Door switch Open (B#) to A#A:DI1: confirmed by hand",
   "info: Sheet 3: wire #'s colour code sits on a wire: slide it clear along its wire",
-  "info: Sheet 13: 4 earth connections on the drawing; the layout's bars have 5 points",
+  "info: Sheet 13: 4 earth connections on the drawing; the layout's bars have 5 ways",
   "info: 36 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
   "info: 73 schematic parts aren't on a layout sheet, so aren't on the bill of materials (see the Layout workbench)",
   "info: Sheet 13, rail 1: 292.5 of 330 mm used (89%), 5 devices",

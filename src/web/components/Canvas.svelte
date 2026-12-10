@@ -599,7 +599,8 @@
     if (editor.selection.length !== 1) return null;
     const it = (page.gaItems ?? []).find((x) => x.id === editor.selection[0]);
     // A frame's size comes from its detail and its scale; a door device's from its device (v0.8 E189).
-    if (it && (it.kind === "dim" || it.kind === "frame" || doorDevicePart(editor.project, it))) return null;
+    // An earth bar's from its thread and ways (v0.8 E254): no handle.
+    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
     return it && r ? { it, at: handleAt(it, r) } : null;
@@ -609,7 +610,7 @@
     if (editor.selection.length !== 1) return null;
     const v = throughOf(editor.selection[0]!);
     const it = v ? throughItems(v).find((x) => x.id === editor.selection[0]) : undefined;
-    if (!v || !it || it.kind === "dim" || doorDevicePart(editor.project, it)) return null;
+    if (!v || !it || it.kind === "dim" || it.kind === "earthbar" || doorDevicePart(editor.project, it)) return null;
     const r = throughRect(v, it);
     return r ? { it, v, at: handleAt(it, r) } : null;
   }
@@ -1189,12 +1190,11 @@
     }
     if (g.kind === "gasize") {
       const it = items.find((i) => i.id === g.id);
-      // Trunking: its length only (v0.8 E190). An earth bar: its width only, its length from its points (E229).
-      const bar = it?.kind === "earthbar";
-      // A DIN rail's width stays 35 mm (v0.8 E251): only its length is dragged.
+      // Trunking: its length only (v0.8 E190). A DIN rail's width stays 35 mm (v0.8 E251): only its length is dragged.
+      // An earth bar has no handle (E254).
       const rail = it?.kind === "rail";
-      const tw = (it?.kind === "trunking" && it.upright) || (bar && it!.w >= it!.h) || (rail && it!.h > it!.w);
-      const th = (it?.kind === "trunking" && !it.upright) || (bar && it!.h > it!.w) || (rail && it!.w >= it!.h);
+      const tw = (it?.kind === "trunking" && it.upright) || (rail && it!.h > it!.w);
+      const th = (it?.kind === "trunking" && !it.upright) || (rail && it!.w >= it!.h);
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
@@ -2701,8 +2701,8 @@
           {#if r}
             <!-- Over the layout (v0.8 E225), so a label plate doesn't hide the outlines of the devices on it. -->
             <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-            <!-- No corner square on a door device: it's its device's size (v0.8 E189). -->
-            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
+            <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254). -->
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it)}
               {@const at = handleAt(it, r)}
               <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
             {/if}
@@ -2717,7 +2717,7 @@
             {@const o = throughOutline(v, gaPreview?.get(it.id) ?? it)}
             {#if o}
               <rect class="sel through" x={o.x} y={o.y} width={o.w} height={o.h} />
-              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && !doorDevicePart(editor.project, it)}
+              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it)}
                 {@const at = handleAt(it, { x: o.x + 0.3, y: o.y + 0.3, w: o.w - 0.6, h: o.h - 0.6 })}
                 <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
               {/if}

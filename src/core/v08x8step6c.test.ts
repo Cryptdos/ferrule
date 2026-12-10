@@ -6,7 +6,7 @@ import { netJoins } from "./conductors";
 import { deviceRows } from "./devicerows";
 import { earthBarHoles, viewTakes } from "./ga";
 import { EARTH_DIST, FORMAT_VERSION, newProject, type Project } from "./model";
-import { addEarthBar, addElement, addGaItem, addGaPage, addProjectDevice, addSupply, conductorsOf, connect, deleteGaItems, earthBarSize, setDevices, sizeEarthBar, updateElement, updateGaItem } from "./ops";
+import { addEarthBar, addElement, addGaItem, addGaPage, addProjectDevice, addSupply, conductorsOf, connect, deleteGaItems, earthBarSize, setDevices, updateElement, updateGaItem } from "./ops";
 import { billOfMaterials, endName } from "./schedules";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
@@ -106,36 +106,33 @@ describe("E149: an earth rail", () => {
 });
 
 describe("E149: an earth bar on the layout", () => {
-  test("starts as one commonly found in a panel: 20 points, M5, so 345 mm (E229); 15 × 5; no tag", () => {
+  test("starts as M5, 10 ways, so 270 × 15 mm (E254); no tag", () => {
     const q = newProject("x");
     const b = plate(q);
     const it = addEarthBar(q, b.id, [300, 400]);
-    expect([it.kind, it.x, it.y, it.w, it.h]).toEqual(["earthbar", 127.5, 392.5, 345, 15]);
-    expect(earthBarSize(it)).toEqual({ length: 345, width: 15, thick: 5, points: 20, hole: "M5" });
+    expect([it.kind, it.x, it.y, it.w, it.h]).toEqual(["earthbar", 165, 392.5, 270, 15]);
+    expect(earthBarSize(it)).toEqual({ length: 270, width: 15, points: 10, hole: "M5" });
     expect(it.tag).toBeUndefined();
   });
-  test("its width, thickness and points are set in its Properties; its length follows its points (E229), whichever way it lies", () => {
+  test("its thread and ways are picked in its Properties; its size follows (E254), whichever way it lies", () => {
     const q = newProject("x");
     const b = plate(q);
     const it = addEarthBar(q, b.id, [300, 400]);
-    sizeEarthBar(q, b.id, it.id, { width: 20 });
-    expect([it.w, it.h]).toEqual([345, 20]);
     [it.w, it.h] = [it.h, it.w];
-    updateGaItem(q, b.id, it.id, { thick: 6, points: 12, hole: "M6" });
-    expect([it.w, it.h]).toEqual([20, 15 * 18]);
-    expect(earthBarSize(it)).toEqual({ length: 270, width: 20, thick: 6, points: 12, hole: "M6" });
-    expect(() => updateGaItem(q, b.id, it.id, { points: 0 })).toThrow();
-    expect(() => sizeEarthBar(q, b.id, it.id, { width: 300 })).toThrow();
+    updateGaItem(q, b.id, it.id, { points: 12, hole: "M6" });
+    expect([it.w, it.h]).toEqual([20, 350]);
+    expect(earthBarSize(it)).toEqual({ length: 350, width: 20, points: 12, hole: "M6" });
+    expect(() => updateGaItem(q, b.id, it.id, { points: 1 })).toThrow();
   });
-  test("drawn to size: a fixing a pitch in from each end, its points a pitch apart (E229)", () => {
-    const h = earthBarHoles({ id: "g", kind: "earthbar", x: 0, y: 0, w: 345, h: 15, points: 20, hole: "M5" });
+  test("drawn to size: its ways at the pitch, centred, a slot at each end (E254)", () => {
+    const h = earthBarHoles({ id: "g", kind: "earthbar", x: 0, y: 0, w: 270, h: 15, points: 10, hole: "M5" });
     expect(h.d).toBe(5);
-    expect(h.fixings).toEqual([[15, 7.5], [330, 7.5]]);
-    expect(h.points).toHaveLength(20);
+    expect(h.slots).toEqual([[18, 7.5], [252, 7.5]]);
+    expect(h.points).toHaveLength(10);
     const gaps = h.points.slice(1).map((p, i) => Math.round((p[0] - h.points[i]![0]) * 1000) / 1000);
-    expect(new Set(gaps)).toEqual(new Set([15]));
-    expect(h.points[0]![0]).toBe(30);
-    expect(h.points[19]![0]).toBe(315);
+    expect(new Set(gaps)).toEqual(new Set([22]));
+    expect(h.points[0]![0]).toBe(36);
+    expect(h.points[9]![0]).toBe(234);
   });
   test("goes on a backplate only", () => {
     expect(viewTakes("backplate", "earthbar")).toBe(true);
@@ -151,7 +148,7 @@ describe("E149: an earth bar on the layout", () => {
     const it = addEarthBar(q, b.id, [300, 400]);
     const row = deviceRows(q).find((r) => r.key === `ebar:${it.id}`)!;
     expect([row.type, row.tag, row.suits]).toEqual(["Earth bar", "", ["earthBar"]]);
-    expect(billOfMaterials(q).map((r) => r.item)).toContain("Earth bar 345 × 15 × 5 mm, 20 × M5 (no device picked)");
+    expect(billOfMaterials(q).map((r) => r.item)).toContain("Earth bar M5, 10 ways, 270 × 15 mm (no device picked)");
     const dev = addProjectDevice(q, { name: "Earth bar, 20 way", maker: "Maker", part: "EB-20", kind: "earthBar", w: 450, h: 15, d: 5 });
     setDevices(q, [`ebar:${it.id}`], dev.id);
     expect(it.device).toBe(dev.id);
@@ -161,11 +158,11 @@ describe("E149: an earth bar on the layout", () => {
     delete r.pages.find((x) => x.ga)!.gaItems![0]!.device;
     expect(checkProject(r).some((m) => /has no device yet/.test(m.message))).toBe(false);
   });
-  test("saved and opened again with its size, points and device", () => {
+  test("saved and opened again with its thread, ways and device", () => {
     const q = newProject("x");
     const b = plate(q);
     const it = addEarthBar(q, b.id, [300, 400]);
-    updateGaItem(q, b.id, it.id, { points: 8, hole: "M6", thick: 6 });
+    updateGaItem(q, b.id, it.id, { points: 8, hole: "M6" });
     const back = copy(q).pages.find((x) => x.id === b.id)!.gaItems![0]!;
     expect(back).toEqual(it);
   });
@@ -176,13 +173,13 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
   test("KS-01: 4 earth connections, two bars of 3 and 2 points: said, as info (E230)", () => {
     expect(earthConnections(ks)).toBe(4);
     const pg = ks.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
-    expect(msgs(ks)).toEqual([`info: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 5 points`]);
+    expect(msgs(ks)).toEqual([`info: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 5 ways`]);
   });
   test("either bar alone is short; neither: no earth bar", () => {
     const q = copy(ks);
     const pg = q.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
     deleteGaItems(q, pg.id, [ga.earthBar2!.id]);
-    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 3 points: 1 short`]);
+    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 3 ways: 1 short`]);
     deleteGaItems(q, pg.id, [ga.earthBar1!.id]);
     expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 4 earth connections and no earth bar on the layout`]);
   });

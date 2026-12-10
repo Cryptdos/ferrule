@@ -438,11 +438,11 @@ export function billOfMaterials(project: Project): BomRow[] {
         const across = Math.min(it.w, it.h);
         add(`trunking:${across}`, { item: `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
       } else if (it.kind === "earthbar") {
-        // An earth bar (v0.8 E149): its device when one's picked, else by its size and points. No tag.
+        // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);
         const z = earthBarSize(it);
         if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each" }, []);
-        else add(`ebar:${z.length}x${z.width}x${z.thick}:${z.points}${z.hole}`, { item: `Earth bar ${z.length} × ${z.width} × ${z.thick} mm, ${z.points} × ${z.hole} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, []);
+        else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, []);
       } else if (it.kind === "label") {
         add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [(it.text ?? "").replace(/\n/g, " / ")]);
       } else if (it.kind === "device") {

@@ -15,7 +15,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, earthDistribution } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -745,9 +745,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "dim" && typeof it.frame === "string" && it.frame ? { frame: it.frame } : {}),
       ...(it.kind === "dim" ? { dim: parseDim(it.dim) } : {}),
       // An earth bar (v0.8 E149): its thickness, points and their size; and its device.
-      ...(it.kind === "earthbar" && typeof it.thick === "number" && it.thick > 0 ? { thick: it.thick } : {}),
-      ...(it.kind === "earthbar" && typeof it.points === "number" && Number.isInteger(it.points) && it.points >= 1 ? { points: it.points } : {}),
-      ...(it.kind === "earthbar" && typeof it.hole === "string" && it.hole.trim() ? { hole: it.hole.trim() } : {}),
+      ...(it.kind === "earthbar" && typeof it.points === "number" && Number.isInteger(it.points) && it.points >= EARTH_BAR_WAYS[0] && it.points <= EARTH_BAR_WAYS[1] ? { points: it.points } : {}),
+      ...(it.kind === "earthbar" && typeof it.hole === "string" && (EARTH_BAR_THREADS as readonly string[]).includes(it.hole) ? { hole: it.hole } : {}),
       ...(it.kind === "earthbar" && typeof it.device === "string" && it.device ? { device: it.device } : {}),
     }))
     .filter((it) => it.kind !== "dim" || it.dim!.points.length >= 2);

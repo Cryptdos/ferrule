@@ -1054,13 +1054,13 @@ function earthBarChecks(project: Project): Finding[] {
 
 /**
  * The earth points a job needs (v0.8 E230), as an earth bar's Properties and Check say it: *9 earth connections on the
- * drawing; the layout's bars have 14 points*. Null with none drawn.
+ * drawing; the layout's bars have 14 ways* (v0.8 E254: a bar's ways). Null with none drawn.
  */
 export function earthPointsLine(project: Project): string | null {
   const n = earthConnections(project);
   if (!n) return null;
   const points = project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.kind === "earthbar")).reduce((a, it) => a + earthBarSize(it).points, 0);
-  return `${n} earth connection${n === 1 ? "" : "s"} on the drawing; the layout's bars have ${points} point${points === 1 ? "" : "s"}`;
+  return `${n} earth connection${n === 1 ? "" : "s"} on the drawing; the layout's bars have ${points} way${points === 1 ? "" : "s"}`;
 }
 
 /**

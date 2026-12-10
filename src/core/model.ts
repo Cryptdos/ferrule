@@ -55,11 +55,12 @@ export const FORMAT = "ferrule";
  *     Text (ptext), a controller's module views' name (nameAt).
  * 46: v0.8.x8 step 6b (E143), a rail's Draws as (drawsAs): Rail or Feed.
  * 47: v0.8.x8 step 6c (E149), the built-in Earth conductor every file holds (EARTH_DIST) and the earth bar on the
- *     layout (GaItem kind "earthbar", with thick, points, hole and device).
+ *     layout (GaItem kind "earthbar", with points (its ways), hole (its thread) and device).
  * 52: v0.8.x10 step 2a (E238), a wire's Number (numberWay).
  * 53: v0.8.x10 step 3 (E247), *Generic* read from the device: a plant's generic tick gone.
+ * 54: v0.8.x10 step 5b (E254), an earth bar is its thread and its ways: no thickness, its size worked out.
  */
-export const FORMAT_VERSION = 53;
+export const FORMAT_VERSION = 54;
 
 export type ParamValue = string | number | boolean;
 
@@ -344,8 +345,6 @@ export interface GaItem {
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */
   dim?: GaDim;
-  /** An earth bar (v0.8 E149): its thickness in mm; its length and width are its w and h, the longer its length. */
-  thick?: number;
   /** An earth bar: its connection points along it, at an even pitch between a fixing at each end. */
   points?: number;
   /** An earth bar: its points' size, as written ("M5"). */
@@ -356,7 +355,11 @@ export interface GaItem {
 
 /** An earth bar as it starts (v0.8 E149): one commonly found in a panel, 450 mm long, 15 × 5 mm, 20 points, M5. */
 /** An earth bar to start (v0.8 E149): 20 points at M5, so (20 + 3) × 15 mm long (E229), 15 × 5 mm. */
-export const EARTH_BAR = { w: 345, h: 15, thick: 5, points: 20, hole: "M5" } as const;
+/** An earth bar as it starts (v0.8 E254): M5, 10 ways, so 270 × 15 mm. Its size is worked out from these. */
+export const EARTH_BAR = { w: 270, h: 15, points: 10, hole: "M5" } as const;
+/** An earth bar's threads (v0.8 E254), and its ways, 2 to 40. */
+export const EARTH_BAR_THREADS = ["M5", "M6", "M8", "M10"] as const;
+export const EARTH_BAR_WAYS = [2, 40] as const;
 
 /** One of nine places in a box, the middle being unset (v0.4.x T12). */
 export const TEXT_PLACES = ["top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"] as const;

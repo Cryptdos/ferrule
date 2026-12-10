@@ -56,7 +56,7 @@ export const GA_TOOLS: { tool: GaToolKey; kind: GaItem["kind"]; name: string; ic
   { tool: "ga-device", kind: "device", name: "Device (no schematic part)", icon: "plate", how: "Click where it goes: an operator screen and the like, on no schematic. Set its name, tag, size and cut-out in its properties." },
   { tool: "ga-detail", kind: "detail", name: "Detail", icon: "detail", how: "Drag a box round an area to show it larger on a detail sheet; give it a title in its properties." },
   // An earth bar (v0.8 E149): a part of its own, with no tag. Last, so the number keys pick what they did.
-  { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; set its size and points in its properties." },
+  { tool: "ga-earthbar", kind: "earthbar", name: "Earth bar", icon: "earthbar", how: "Click where it goes on the backplate; pick its thread and ways in its properties." },
 ];
 
 export type KeyBench = "draft" | "annotate" | "layout";

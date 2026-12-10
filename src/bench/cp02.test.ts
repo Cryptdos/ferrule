@@ -133,7 +133,7 @@ describe("CP-02 fixture", () => {
       "wire 8-46A's number sits on a wire: slide it clear along its wire",
       "wire 11-38's number sits on a wire: slide it clear along its wire",
       // The earth points the job needs, always said (v0.8 E230).
-      "5 earth connections on the drawing; the layout's bars have 20 points",
+      "5 earth connections on the drawing; the layout's bars have 10 ways",
       "3 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
     ]);
