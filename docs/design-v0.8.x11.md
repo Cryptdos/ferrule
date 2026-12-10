@@ -296,6 +296,29 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **The page's *Points*** keeps the Points table as it was (DesignTable), its *By*, *this panel only*, *Suggest…* and channels.
 - **Prints:** nothing moves.
 
+### Step 7b (PR 364): E292 (Controller), E279 (a module's part)
+
+- **The Properties column goes from Controller**; the Unallocated list, the rail and the cards keep their layout. `ControllerProps` is two parts: `part="strip"`, the one line under the rail, and `part="point"`, in the strip at the foot of the view, the same strip (and styles) as Equipment's.
+- **Where every field and action of `ControllerProps.svelte` went:**
+
+| In Properties (0.8.157) | Now |
+|---|---|
+| Module: tag, *Module n of N*, *Type*, *Channels*, *Address* (and its *rail order* note, now its tooltip) | the strip under the rail |
+| Module: device line (*Devices →* to its row, *Go to device*) | the strip: *Device* picked there, *Go to device*, or with no device *Devices →* opening the Devices window (E279) |
+| Module: *Drawn at* links, *Commons linked inside* | the strip |
+| Module: *Terminals…*, *Save as device*, *← Move*, *Move →*, *Delete module* | the strip's buttons at its right (*Delete*) |
+| Spare slot: *← Move*, *Move →*, *Remove slot* | the strip |
+| Controller: *Description*, *Prefix*, *Module views*, *Delete controller* | the strip |
+| Channel: *Takes*, the point on it with *Unallocate*, *Label*, *Signal*, its terminals' roles and *Terminals…* | the strip at the foot, headed *Channel: IO1* |
+| A module's other point: *Name*, *Form*, terminals, *In Simulate* | the strip at the foot, headed *Point: …* |
+| A field plant's point picked from Unallocated (`DesignProps` in the column) | the strip at the foot, `DesignProps part="point"` |
+
+- **Called:** the strip under the rail shows while a module is picked and while one of its channels is (its module stays picked), so the module's line stays put as channels are clicked; it wraps to a second line where the window is narrow rather than make a card taller. It has the accent's outline, as the picked tile has. Its *Device* is a drop-down, as a plant's is in its block.
+- **Called:** with several drawn places the strip lists each as a link (*sheet 5, column 6*).
+- **R49 written in** (under G), and R40 gains this build's names (*Schedules*, *Add terminal*, *Take the device's* and E291's settings).
+- **README screenshots:** retaken at the end of the build with the sweep (step 8), once Network has its last change (7c).
+- **Prints:** nothing moves.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

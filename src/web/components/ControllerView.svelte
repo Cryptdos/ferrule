@@ -68,7 +68,7 @@
     editor.apply((p) => void addController(p, "Panel controller"));
   }
 
-  /** A field plant's point picked (from Unallocated): its own Properties, as in the Plant view. */
+  /** A field plant's point picked (from Unallocated): its own strip, as on its page in Equipment (v0.8 E292). */
   const plantPointPicked = $derived(!!picked && !picked.plant.module);
 
   // Dragging a module along the rail (A67).
@@ -138,6 +138,7 @@
   </div>
 
   <div class="panel main">
+    <div class="mscroll">
     {#if !controllers.length}
       <div class="head"><span class="title">Controller</span></div>
       <div class="empty">
@@ -189,6 +190,10 @@
           </div>
         {/each}
       </div>
+      <!-- What's picked on the rail, its settings on one line under it (v0.8 E292, option B): no card changes size. -->
+      {#if (pick.plant.length === 1 && mods.some((x) => x.id === pick.plant[0])) || (pick.controller === c.id && !pick.plant.length)}
+        <div class="mstrip"><ControllerProps {editor} part="strip" /></div>
+      {/if}
       <div class="mods">
         {#each mods as m (m.id)}
           {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
@@ -245,25 +250,28 @@
               </div>
             {/each}
             {#if !chans.length && !others.length}
-              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Properties groups them.` : "No terminals yet: Terminals… in its Properties."}</p>
+              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its line under the rail groups them.` : "No terminals yet: Terminals… in its line under the rail."}</p>
             {/if}
           </div>
         {/each}
         {#if !mods.length}<p class="hint pad">No modules yet: add them in rail order with <strong>+ Module</strong>.</p>{/if}
       </div>
     {/each}
-  </div>
 
-  <div class="side">
-    {#if plantPointPicked}
-      <div class="panel props">
-        <div class="head"><span class="title">Point</span></div>
-        <div class="pbody"><DesignProps {editor} part="point" /></div>
-      </div>
-    {:else}
-      <div class="panel props">
-        <div class="head"><span class="title">Properties</span></div>
-        <div class="pbody"><ControllerProps {editor} /></div>
+    </div>
+    {#if picked}
+      <!-- A channel's or a point's details, in the strip at the foot (v0.8 E292), as Equipment's: a field plant's point
+           (picked from Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
+      <div class="strip" role="region" aria-label="Point">
+        <div class="stitle">
+          <strong>{plantPointPicked ? "Point" : channelTypes(picked.plant, picked.point).length ? "Channel" : "Point"}: {picked.point.name}</strong>
+          <span class="hint">of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ""} · Esc closes it</span>
+          <span class="grow"></span>
+          <button class="x" title="Close (Esc)" onclick={() => (editor.designPick = { plant: [picked.plant.id] })}>✕</button>
+        </div>
+        <div class="sbody">
+          {#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}
+        </div>
       </div>
     {/if}
   </div>
@@ -272,7 +280,7 @@
 <style>
   .cview {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr) 340px;
+    grid-template-columns: 300px minmax(0, 1fr);
     gap: 10px;
     height: 100%;
     min-height: 0;
@@ -286,22 +294,46 @@
     border-radius: 6px;
     overflow: hidden;
   }
-  .main {
-    overflow: auto;
-  }
-  .side {
+  .mscroll {
+    flex: 1;
     min-height: 0;
-    min-width: 0;
-  }
-  .props {
-    height: 100%;
-  }
-  .pbody {
     overflow: auto;
-    padding: 10px 12px;
+  }
+  /* A module's, a slot's or the controller's line under the rail (v0.8 E292). */
+  .mstrip {
+    margin: 0 10px 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--raised);
+  }
+  /* The point's strip at the foot (v0.8 E292), as Equipment's. */
+  .strip {
+    border-top: 2px solid var(--accent);
+    background: var(--panel);
     display: flex;
     flex-direction: column;
+    max-height: 48vh;
+    min-height: 0;
+  }
+  .stitle {
+    display: flex;
+    align-items: baseline;
     gap: 8px;
+    padding: 8px 12px 4px;
+  }
+  .sbody {
+    overflow: auto;
+    padding: 4px 12px 10px;
+  }
+  .grow {
+    flex: 1;
+  }
+  .x {
+    border: none;
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
   }
   button.ctrl {
     border: none;
