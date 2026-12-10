@@ -94,7 +94,7 @@ describe("v0.8 E107: the load through a protective or switching device", () => {
     b1.device = device(p, { kind: "mcb", ratedA: 6 }).id;
     const c = compile(p);
     const d = supplyLoads(p, c, initialState(c)).devices.find((x) => x.id === b1.id)!;
-    expect(deviceFigureLines(d, "A")).toEqual(["Live 2.00 A · max 2.00 A of 6 A"]);
-    expect(deviceFigureLines(d, "VA")).toEqual(["Live 460 VA · max 460 VA of 1.4 kVA"]);
+    expect(deviceFigureLines(d, "A")).toEqual(["2.00 A · max 2.00 A of 6 A"]);
+    expect(deviceFigureLines(d, "VA")).toEqual(["460 VA · max 460 VA of 1.4 kVA"]);
   });
 });

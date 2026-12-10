@@ -33,11 +33,11 @@ describe("E118: one figure on a load", () => {
   });
   test("what carries other loads keeps live and max: a supply, a protective device, a load that feeds a supply", () => {
     const tx = L.supplies.find((x) => x.id === parts.tx!.id)!;
-    expect(supplyFigureLines(tx, "A")[0]).toMatch(/^Live .* · max .* of /);
+    expect(supplyFigureLines(tx, "A")[0]).toMatch(/^[0-9.]+ [kA-Z]+ · max .* of /);
     const sec = L.devices.find((d) => d.id === parts.secondary!.id)!;
-    expect(deviceFigureLines(sec, "A")[0]).toMatch(/^Live .* · max /);
+    expect(deviceFigureLines(sec, "A")[0]).toMatch(/^[0-9.]+ [kA-Z]+ · max /);
     const feeding: LoadFigure = { id: "x", name: "PSU", three: false, liveVa: 10, worstVa: 20, amps: { live: 0.04, worst: 0.09 }, drawn: true, feeds: true, volts: 230 };
-    expect(loadFigureLines(feeding, "VA")).toEqual(["Live 10 VA · max 20 VA"]);
+    expect(loadFigureLines(feeding, "VA")).toEqual(["10 VA · max 20 VA"]);
   });
 });
 

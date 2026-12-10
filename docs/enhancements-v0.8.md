@@ -3309,7 +3309,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Picking *Place on sheet* hides the window; it comes back when the view is placed or the placing is cancelled (Esc). With Alt held to keep placing, it comes back after the last.
   - It comes back where and as it was (floating or tiled), on the same line.
 
-- [ ] **E281. Load figures: 1.8 mm, a thin edge, and *no draw set* readable.** *Tweak. `Canvas.svelte` (the figures), `drawing.css`, E113, E118, R30. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *On the sheet*.*
+- [x] **E281. Load figures: 1.8 mm, a thin edge, and *no draw set* readable.** *Built: PR 360.* *Tweak. `Canvas.svelte` (the figures), `drawing.css`, E113, E118, R30. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *On the sheet*.*
 
   - *Your ruling:* the outline is too thick and heavy and covers components: 1.8 mm with a thinner outline; *no draw set* has low contrast.
   - Figures are 1.8 mm, regular weight, with a hairline of paper round them and no slab behind.
@@ -3359,7 +3359,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Grounds mixed for *good*, *lit* and *violet* are tinted from their colours, as Solarized's are.
   - **To look at once built.** E260's sweep of screenshots, for Dark.
 
-- [ ] **E289. A bottom bar: hints on the left, where you are on the right; the hint box goes.** *Missing. `EditorView.svelte`, `keys.ts` (the hints' rows, E207), `Canvas.svelte` (the pointer's place), E240, R6, R21. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *Draft*.*
+- [x] **E289. A bottom bar: hints on the left, where you are on the right; the hint box goes.** *Built: PR 360.* *Missing. `EditorView.svelte`, `keys.ts` (the hints' rows, E207), `Canvas.svelte` (the pointer's place), E240, R6, R21. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *Draft*.*
 
   - *Your ruling:* the bottom bar as drawn; with it, the toast goes back where it was.
   - **One line at the foot of the window,** in every workbench, in the panel's colour.

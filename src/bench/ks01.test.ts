@@ -189,7 +189,7 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     expect(x.worstVa).toBeCloseTo(1520, 6);
     const line = 5 / 230 + 1500 / (Math.sqrt(3) * 400);
     x.phases!.worst.forEach((a, i) => expect(a).toBeCloseTo(line + (i < 2 ? 5 / 400 : 0), 6));
-    expect(supplyFigureLines(x, "VA")).toEqual(["Live 1.5 kVA · max 1.5 kVA", "A phase: live 505.8 VA · max 505.8 VA"]);
+    expect(supplyFigureLines(x, "VA")).toEqual(["1.5 kVA · max 1.5 kVA", "A phase: 505.8 VA · max 505.8 VA"]);
   });
   test("the transformer's load passes up to Mains, and the service socket's 230 VA counts there too", () => {
     const t = by(parts.tx!);
@@ -199,7 +199,7 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     expect(t.worstVa).toBeCloseTo(47, 6);
     // Lit at rest: lamps 1 to 3, ON 1, ON 2 and FUSED; RUN on.
     expect(t.liveVa).toBeCloseTo(38, 6);
-    expect(supplyFigureLines(t, "A")).toEqual(["Live 1.58 A · max 1.96 A of 4.17 A"]);
+    expect(supplyFigureLines(t, "A")).toEqual(["1.58 A · max 1.96 A of 4.17 A"]);
     // And sheet 14's power supply (E174): the lamp's 6 VA and the UPS's 4 VA at 90%.
     expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230 + 10 / 0.9, 6);
   });
@@ -212,12 +212,12 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
   const by = (el: Element) => devices.find((x) => x.id === el.id)!;
   test("the secondary breaker is over its 1.5 A rating at rest: a warning, its figure amber; its rating printed from its device", () => {
     const f = by(parts.secondary!);
-    expect(deviceFigureLines(f, "A")).toEqual(["Live 1.58 A · max 1.96 A of 1.5 A"]);
+    expect(deviceFigureLines(f, "A")).toEqual(["1.58 A · max 1.96 A of 1.5 A"]);
     expect(deviceOver(f)).toEqual({ live: true, max: true });
     expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
   });
   test("the incomer carries the transformer, the service socket and sheet 14's power supply; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
-    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("Live 1.21 A · max 1.25 A of 20 A");
+    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("1.21 A · max 1.25 A of 20 A");
     const xf = by(parts.fusedTerminal!);
     expect(xf.fusedTerminal).toBe(true);
     expect(xf.ratedA).toBe(2);
@@ -227,7 +227,7 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
     expect(deviceOver({ ...xf, ratedA: 0.1 })).toEqual({ live: true, max: true });
   });
   test("sheet 9's RCD carries the service socket's 230 VA; the pump's contactor its three lines, read against its coil's device", () => {
-    expect(deviceFigureLines(by(parts.rcd!), "A")).toEqual(["Live 1.00 A · max 1.00 A of 6 A"]);
+    expect(deviceFigureLines(by(parts.rcd!), "A")).toEqual(["1.00 A · max 1.00 A of 6 A"]);
     const km = by(parts.pumpContactor!);
     expect(km.three).toBe(true);
     expect(km.ratedA).toBe(9);

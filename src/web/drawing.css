@@ -21,4 +21,7 @@
   --sim-countdown-text: #ffffff;
   --sim-input: #e67e1e;
   --sim-input-on: rgba(230, 126, 30, 0.12);
+  /* Simulate's load figures (v0.8 E281): ink blue, a dark amber where it's a warning (over its rating, no draw set). */
+  --sim-figure: #1d4f9c;
+  --sim-figure-warn: #9a5800;
 }

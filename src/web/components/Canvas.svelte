@@ -8,6 +8,7 @@
     AREA_MM,
     AREA_UNITS,
     SHEET_MM,
+    columnOf,
     UNIT_MM,
     type Vec,
     pointInRect,
@@ -50,7 +51,7 @@
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
-  import { benchOf, canRotate, codeRects, endNameRects, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
+  import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
   import { otherSection } from "../../core/modules";
   import { carryingPins, deadPins, isInputForm, parsePointRef, pointRef } from "../../core/points";
   import { flowOnPage } from "../../core/flow";
@@ -1618,6 +1619,7 @@
     const s = editor.placeSymbol;
     return !!s && s !== "plant-view" && (s === "connector-block" || canRotate({ symbol: s }));
   }
+  let wrapEl: HTMLDivElement | undefined = $state();
   function hitBody(pt: Vec): Element | null {
     for (let i = page.elements.length - 1; i >= 0; i--) {
       const el = page.elements[i]!;
@@ -1627,21 +1629,49 @@
     }
     return null;
   }
-  // Clear of a floating window over the sheet's bottom right (the Simulate panel): the box moves left of it.
-  let wrapEl: HTMLDivElement | undefined = $state();
-  let hintsRight = $state(10);
-  $effect(() => {
-    void hintRows.length;
-    if (!wrapEl || !hintRows.length) return;
-    const w = wrapEl.getBoundingClientRect();
-    let right = 10;
-    for (const f of document.querySelectorAll<HTMLElement>(".float")) {
-      const r = f.getBoundingClientRect();
-      if (r.width && r.bottom > w.bottom - 200 && r.right > w.right - 360 && r.left < w.right) right = Math.max(right, w.right - r.left + 10);
-    }
-    hintsRight = right;
-  });
   const hintRows = $derived(hintContext.length ? keysFor(hintBench, hintContext) : []);
+  /** What the hints are about (v0.8 E289): the tool in use, or what the pointer is over, named as the bar starts. */
+  const hintTitle = $derived.by((): string => {
+    if (!isActive || !hintRows.length) return "";
+    const g = gesture;
+    const named = (el: Element) => [getSymbol(el.symbol)?.name ?? el.symbol, el.tag].filter(Boolean).join(" ");
+    if (page.ga) {
+      if (g?.kind === "gadrag") return "Moving";
+      if (editor.gaPlace) return "Placing";
+      if (editor.tool === "ga-dim") return "A dimension";
+      const it = pointer ? hitGa(pointer) : null;
+      return it ? ({ rail: "DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar" } as const)[it.kind] : "";
+    }
+    if (g?.kind === "drag") return "Moving";
+    if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return "A label";
+    if (g?.kind === "railcode") return "A rail's colour code";
+    if (g?.kind === "wiretext") return "A wire's text";
+    if (editor.tool === "place" && editor.placeSymbol) return `Placing ${getSymbol(editor.placeSymbol)?.name ?? editor.placeSymbol}`;
+    if (editor.tool === "wire") return "Drawing a wire";
+    if (editor.tool === "polygon") return "Drawing a polygon";
+    if (!pointer) return "";
+    const hit = (sim ? (hitElement(pointer) ?? doorPartAt(pointer)) : (hitBody(pointer) ?? hitElement(pointer))) ?? null;
+    return hit ? named(hit) : hitWire(pointer) ? "A wire" : "";
+  });
+  /** Where the pointer is (v0.8 E289): sheet-column on a schematic (*2-30*), millimetres on a layout. */
+  const pointerPlace = $derived.by((): string => {
+    if (!pointer) return "";
+    if (page.ga && frame) {
+      const mm = sheetToGa(frame, pointer);
+      return `${Math.round(mm[0])}, ${Math.round(mm[1])} mm`;
+    }
+    return `${editor.pageIndex + 1}-${columnOf(pointer[0])}`;
+  });
+  // The bottom bar reads the active tile's canvas (v0.8 E289).
+  $effect(() => {
+    if (!isActive) return;
+    editor.bar = {
+      title: hintTitle,
+      rows: hintRows.map((r) => ({ id: r.id, key: r.key, does: r.does, lit: lit(mods, r) })),
+      place: pointerPlace,
+      zoom: `${Math.round(((SHEET_MM.w + 10) / view.w) * 100)}%`,
+    };
+  });
 
   /** Alt as the pointer last moved: a device dropped with it goes where it's dropped (v0.8 E195). */
   let altHeld = false;
@@ -3066,15 +3096,7 @@
     <!-- svelte-ignore a11y_autofocus -->
     <input class="gap-edit" style:left="{gapEdit.left}px" style:top="{gapEdit.top}px" bind:value={gapEdit.text} onkeydown={gapKey} onblur={() => (gapEdit = null)} autofocus aria-label="Distance in mm" />
   {/if}
-{#if hintRows.length}
-  <!-- The hint box (v0.8 E207): a key and what it does, a line each, read from the one table of keys; the key held now
-       lights its line. Nothing to open, no switch: it shows only when there's something to say. -->
-  <div class="hints" role="note" aria-label="Keys" style:right="{hintsRight}px">
-    {#each hintRows as r (r.id)}
-      <div class="hint-line" class:lit={lit(mods, r)}><span class="hint-key">{r.key}</span> <span class="hint-does">{r.does}</span></div>
-    {/each}
-  </div>
-{/if}
+<!-- The hint box (v0.8 E207) is gone (E289): hints are the bottom bar's left side, one place (R6). -->
 {#if atlas && isActive}
   <Atlas
     project={editor.project}
@@ -3143,42 +3165,6 @@
   .pitch-text.typable {
     pointer-events: auto;
     cursor: text;
-  }
-  .hints {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    max-width: 440px;
-    padding: 5px 8px;
-    /* One grid for the box (v0.8 E236): the key column as wide as its longest key, which never wraps. */
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    column-gap: 10px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--panel);
-    color: var(--text);
-    font: 12px/1.45 system-ui, sans-serif;
-    pointer-events: none;
-    box-shadow: 0 1px 4px var(--shadow);
-  }
-  .hint-line {
-    display: contents;
-  }
-  .hint-line > span {
-    opacity: 0.85;
-  }
-  .hint-line.lit > span {
-    opacity: 1;
-  }
-  .hint-line.lit {
-    opacity: 1;
-    font-weight: 600;
-    color: var(--accent);
-  }
-  .hint-key {
-    font-weight: 600;
-    white-space: nowrap;
   }
   .canvas {
     /* On screen the sheet is the paper chosen in Settings (v0.6 E42; warm off-white to start, note 63) on .wrap, for the overview too; print and PDF stay white. */
@@ -3489,20 +3475,22 @@
     stroke-width: 0.15;
     stroke-dasharray: 0.6 0.4;
   }
+  /* Simulate's load figures (v0.8 E281): 1.8 mm, regular, ink blue, with a hairline of the paper round each so a line
+     under it reads past it, and no slab. The drawing's colours, not the theme's. */
   .supplyload {
     font-size: 1.8px;
-    fill: var(--accent);
+    font-weight: 400;
+    fill: var(--sim-figure);
     paint-order: stroke;
-    stroke: var(--panel);
-    stroke-width: 0.5px;
+    stroke: var(--paper);
+    stroke-width: 0.18px;
   }
-  /* Over its rating: a warning, amber; red is kept for faults (v0.8 E107's rule). */
+  /* Over its rating: a warning, dark amber; red is kept for faults (v0.8 E107's rule). */
   .supplyload.over {
-    fill: var(--warn);
-    font-weight: 600;
+    fill: var(--sim-figure-warn);
   }
-  /* A load with no draw (v0.8 E118): grey, as it isn't a fault. */
+  /* A load with no draw (v0.8 E118, E281): dark amber at the same weight, readable, as it's a warning. */
   .supplyload.nodraw {
-    fill: var(--line-strong);
+    fill: var(--sim-figure-warn);
   }
 </style>

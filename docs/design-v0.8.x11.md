@@ -211,6 +211,15 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **Tests moved with it:** an E208 test's second earth bar, at the 270 mm its default ways now give it, lay across a run; it's given 2 ways (88 mm).
 - **Prints:** BMS-01 sheet 12 and CP-01 sheet 5 (their controllers up onto their rails) and KS-01 sheet 13 (K7-46); nothing else.
 
+### Step 5 (PR 360): E281, E289
+
+- **E281.** *Live* goes from every figure (a device's, a load that feeds a supply's, the phase line's *A phase: live* now *A phase:*): the first figure is what's drawn now, *max* names the other. The figures are set in the drawing's own blue at normal weight, with a thin paper-coloured edge that keeps them clear of a line they cross, in place of the slab; one over its rating or with no draw set is in a darker amber. **Called:** the two colours are drawing colours (`drawing.css`, `--sim-figure`, `--sim-figure-warn`), not the palette's, as the sheet isn't themed (R47); both hold 4.5:1 on paper.
+- **E289.** One bar at the foot of the window in every workbench, on the panel's ground: on the left what's hovered (its name) or the tool in use, with its keys, read from E207's one table, cut at the right; on the right *n picked*, *Pointer at* (the column on a drawing sheet, mm on a layout), *Sheet n / m*, the zoom, and *Saved hh:mm* (green) or how saving stands (red on a failure). Nothing on it is a button. The floating hint box, its effect and its styles are gone from `Canvas.svelte`; `Canvas` publishes what the bar shows (`editor.bar`). **Found reading:** there was no separate line at the foot of the sheet to remove; the hint box was the only one. **Called:** Design's bar shows *n picked* and the save only (it has no sheet, pointer or zoom); the zoom reads 100% where the sheet's width fills the view, as the view's own zoom does.
+- **The toast** sits just above the bar, its own style, nothing borrowed from the hint box (WN-33).
+- **R21 and R41 reworded:** the keys a tool takes are on the bottom bar, not in a box over the sheet.
+- **Tests moved with it:** the hint-box tests (E207, E219, E264) read the bar; the figures' expectations lose *Live*.
+- **Prints:** nothing moved for this step (the figures are drawn only while simulating). The print diff showed KS-01 sheet 13 against a baseline taken before step 4b's K7-46 was settled; it's that step's change, already merged.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

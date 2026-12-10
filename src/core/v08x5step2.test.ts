@@ -116,12 +116,12 @@ describe("v0.8 E103: what a supply's figures are, in amps or VA", () => {
     const c = compile(p);
     const x = supplyLoads(p, c, initialState(c)).supplies.find((s) => s.id === tx.id)!;
     expect(x.volts).toBe(24);
-    expect(supplyFigureLines(x, "A")).toEqual(["Live 2.92 A · max 2.92 A"]);
-    expect(supplyFigureLines(x, "VA")).toEqual(["Live 70 VA · max 70 VA"]);
+    expect(supplyFigureLines(x, "A")).toEqual(["2.92 A · max 2.92 A"]);
+    expect(supplyFigureLines(x, "VA")).toEqual(["70 VA · max 70 VA"]);
     tx.device = device(p, { gives: { v: 24, ac: true }, ratingVa: 100 }).id;
     const y = supplyLoads(p, compile(p), initialState(compile(p))).supplies.find((s) => s.id === tx.id)!;
-    expect(supplyFigureLines(y, "VA")).toEqual(["Live 70 VA · max 70 VA of 100 VA"]);
-    expect(supplyFigureLines(y, "A")).toEqual(["Live 2.92 A · max 2.92 A of 4.17 A"]);
+    expect(supplyFigureLines(y, "VA")).toEqual(["70 VA · max 70 VA of 100 VA"]);
+    expect(supplyFigureLines(y, "A")).toEqual(["2.92 A · max 2.92 A of 4.17 A"]);
   });
 
   test("no voltage: -- A, and VA still shows it; from 1000 VA, kVA", () => {
@@ -153,7 +153,7 @@ describe("v0.8 E101: a three-phase supply's total, and what each line carries", 
     expect(x.phases!.worst.map((a) => +a.toFixed(4))).toEqual(Array(3).fill(+(5 / (400 / Math.sqrt(3))).toFixed(4)));
     expect(phaseText(x.phases!.worst[0]!, "VA", x.volts)).toBe("5 VA");
     expect(phaseText(x.phases!.worst[0]!, "A", x.volts)).toBe("0.02 A");
-    expect(supplyFigureLines(x, "VA")).toEqual(["Live 15 VA · max 15 VA", "A phase: live 5 VA · max 5 VA"]);
+    expect(supplyFigureLines(x, "VA")).toEqual(["15 VA · max 15 VA", "A phase: 5 VA · max 5 VA"]);
   });
 
   test("a load between two lines counts on both at the line voltage", () => {
