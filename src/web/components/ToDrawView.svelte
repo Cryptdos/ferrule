@@ -120,7 +120,7 @@
           {#if t.net}<span class="tick">✓</span>{:else}<span class="amber" title="Not on a network">●</span>{/if}
           <strong>{plantLabel(t.item)}</strong>
           <span class="what">{t.item.description || "—"}<span class={t.net ? "dim" : "amber"}>{` · ${t.net ?? "not on a network"}`}</span></span>
-          <button onclick={() => ((editor.designView = "network"), (editor.designPick = { plant: [t.item.id] }))} title="Design's Network view">Show</button>
+          <button onclick={() => ((editor.mode = "design"), (editor.designView = "network"), (editor.designPick = { plant: [t.item.id] }))} title="Design's Network view">Show</button>
         </div>
       {/each}
     {/if}

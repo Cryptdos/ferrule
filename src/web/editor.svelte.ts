@@ -73,7 +73,7 @@ export class Editor {
   /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, the panel layout (GA), or simulating. */
   mode: "design" | "draft" | "annotate" | "ga" | "simulate" = $state("draft");
   /** Which of Design's views is showing (v0.8 E265, E263: *Equipment*, *Controller* and *Network*, drawn as tabs). */
-  designView: "equipment" | "controller" | "network" | "todraw" = $state("equipment");
+  designView: "equipment" | "controller" | "network" = $state("equipment");
   /** Equipment's list (v0.8 E265): its *Plant* or its *Parts*. */
   equipList: "plant" | "parts" = $state("plant");
   /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */

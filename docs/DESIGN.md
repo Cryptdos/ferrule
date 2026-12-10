@@ -590,6 +590,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x10, step 9a (2026-12-10) | E267: a plant device's `terminals`, a row each; `takeDeviceTerminals` overwrites a plant's by place (renamed through keys of their own), called by `setDevices` and *Take the device's*; `plantDiffersFromDevice`. E264: a lamp device's `colour`, read through `lampColourOf` everywhere a lamp's colour shows. Format 55; R48. | The real part defines the part; a plant never writes back to its device. |
 | v0.8.x10, step 9b (2026-12-10) | E266: `DevicesWindow.svelte` a list (tabs, find, kind, filter with *Something not set*, *By name* / *Most used*, *Collapse all*, a line a device with its kind's values) and a page (actions, `DeviceProps`, *Used by* links); delete from the project refused while used, naming what. | One place to manage a device, every figure on show. |
 | v0.8.x10, step 10a (2026-12-10) | E265: Equipment in three columns, `PlantList` (systems with a menu, find, filters) or *Parts* (`DevicesView` as a list, find, *No device*, *Not placed*), `PlantPage` (device, terminals, its Points as `DesignTable only`) or `PartPage`, and Properties; `rowTarget`, `rowPlaced`. E263: views as tabs. E246: the Devices window's own `devicePick`. | Plant and parts managed in one view; the window never moves Design. |
+| v0.8.x10, step 10b (2026-12-10) | E262: *To draw…* a tiling window (`todraw` in `DOCKABLE`) from Draft's row and Design's; `PlantDialog.svelte` removed. | One window to draw from, wherever you are. |
 
 ## 16. Open questions
 
