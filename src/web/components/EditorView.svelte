@@ -54,7 +54,7 @@
   import DesignTemplatesDialog from "./DesignTemplatesDialog.svelte";
   import ImportPointsDialog from "./ImportPointsDialog.svelte";
   import SuggestDialog from "./SuggestDialog.svelte";
-  import { addDesignPlant, addDesignPoint, addSystem, allocate } from "../../core/design";
+  import { allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
   import Tiles from "./Tiles.svelte";
   import { canvases } from "../canvases";
@@ -303,30 +303,6 @@
   const heldLine = (n: number) => `${n === 1 ? "A device on a rail" : `${n} devices on rails`} moved along ${n === 1 ? "its rail" : "their rails"} only`;
 
   /** + System: a new system, picked so it can be named at once. */
-  function newSystem() {
-    let name = "";
-    if (editor.apply((p) => (name = addSystem(p)))) editor.designPick = { plant: [], system: name };
-  }
-  /** + Plant: an empty row in the picked system, after the picked plant if there is one. */
-  function newPlant() {
-    const pick = editor.designPick;
-    const after = pick.plant[pick.plant.length - 1];
-    const sys = pick.system ?? editor.project.plant.find((p) => p.id === after)?.system ?? "";
-    let id = "";
-    if (editor.apply((p) => (id = addDesignPlant(p, sys, after).id))) {
-      editor.designPick = { plant: [id] };
-      editor.designFolded = editor.designFolded.filter((n) => n !== sys);
-    }
-  }
-
-  /** + Point (A69): an empty point under the picked plant, picked and ready to fill in from Properties. No prompt. */
-  function newPoint() {
-    const id = editor.designPick.plant[0];
-    if (!id) return;
-    let name = "";
-    if (editor.apply((p) => (name = addDesignPoint(p, id).name))) editor.designPick = { plant: [id], point: name };
-  }
-
   /**
    * + Device (A70): a device made in this project, suiting the picked row and
    * sized as it is now; a picked row with no device is given it.
@@ -348,7 +324,7 @@
     editor.designPick = given && key ? { plant: [], row: key } : { plant: [], device: id };
   }
   /** The devices that suit every ticked row, for Set picked to…. */
-  const tickedRows = $derived(editor.mode === "design" && editor.designView === "devices" ? deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)) : []);
+  const tickedRows = $derived(editor.mode === "design" && editor.designView === "equipment" && editor.equipList === "parts" ? deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)) : []);
   const forTicked = $derived((editor.project.devices ?? []).filter((d) => tickedRows.length && tickedRows.every((r) => deviceSuits(d, r))).sort((a, b) => a.name.localeCompare(b.name)));
   function setTicked(value: string) {
     if (!value) return;
@@ -360,7 +336,7 @@
     if (took.length) editor.flash(took.length === 1 ? tookTerminalsText(took[0]!) : `${took.length} plant took their device's terminals: ${took.map((t) => t.plant).join(", ")}`);
   }
   /** The types in the view, with how many of each (v0.8 E108). */
-  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "devices" ? rowTypes(deviceRows(editor.project)) : []);
+  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "equipment" && editor.equipList === "parts" ? rowTypes(deviceRows(editor.project).filter((r) => r.group !== "plant")) : []);
   /** Tick every row of a type, added to what's ticked (v0.8 E108). */
   function pickType(type: string) {
     if (!type) return;
@@ -732,12 +708,12 @@
         <span class="sep"></span>
       {/if}
       {#if editor.mode === "design"}
-        <div class="workbench" role="group" aria-label="Design view">
-          <button class:active={editor.designView === "plant"} onclick={() => (editor.designView = "plant")} title="Systems, plant and points">Plant</button>
-          <button class:active={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
-          <button class:active={editor.designView === "devices"} onclick={() => (editor.designView = "devices")} title="Every drawn part, terminal strip, module and plant item, each with the real device it is">Devices</button>
-          <button class:active={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
-          <button class:active={editor.designView === "todraw"} onclick={() => (editor.designView = "todraw")} title="What Design has that isn't on a sheet yet: place it from here">To draw</button>
+        <!-- Design's views, drawn as tabs (v0.8 E263, E265): Equipment, Controller and Network. -->
+        <div class="viewtabs" role="tablist" aria-label="Design view">
+          <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Plant and parts: systems, plant and their points, and every drawn part with the real device it is">Equipment</button>
+          <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
+          <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
+          <button role="tab" aria-selected={editor.designView === "todraw"} class:on={editor.designView === "todraw"} onclick={() => (editor.designView = "todraw")} title="What Design has that isn't on a sheet yet: place it from here">To draw</button>
         </div>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Points schedule" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
@@ -747,8 +723,8 @@
           <AddNetworkMenu {editor} />
         {:else if editor.designView === "todraw"}
           <span class="hint">Pick a line and place it: Draft opens with it ready to drop on the sheet.</span>
-        {:else if editor.designView === "devices"}
-          <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked row, made in this project: edit it in Properties" : "A device made in this project: edit it in Properties"}>+ Device</button>
+        {:else if editor.designView === "equipment" && editor.equipList === "parts"}
+          <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project: edit it in Properties" : "A device made in this project: edit it in the Devices window"}>New device</button>
           <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
           <span class="sep"></span>
           <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
@@ -773,9 +749,8 @@
           <span class="sep"></span>
           <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
         {:else}
-        <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">+ System</button>
-        <button onclick={newPlant} title="An empty plant row, in the picked system (or the picked plant's)">+ Plant</button>
-        <button onclick={newPoint} disabled={editor.designPick.plant.length !== 1} title={editor.designPick.plant.length === 1 ? "An empty point on the picked plant, picked to fill in here" : "Pick one plant row first"}>+ Point</button>
+        <!-- New system, New plant and New point are on the list and the page (v0.8 E265). -->
+        <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
         <span class="sep"></span>
         <button class:active={!!editor.open.designDuplicate} disabled={!editor.designPick.plant.length} onclick={() => (editor.open.designDuplicate = !editor.open.designDuplicate)} title={editor.designPick.plant.length ? "Copy the picked rows n times, tags stepping on" : "Pick plant rows first (Ctrl+click for a group)"}>Duplicate ×n…</button>
         <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
@@ -1103,6 +1078,35 @@
   }
   .workbench :global(button + button) {
     margin-left: -1px;
+  }
+  /* Design's views as tabs (v0.8 E263): joined to the view under them, the picked one open into it; the buttons
+     beside them stay buttons. */
+  .viewtabs {
+    display: flex;
+    align-self: stretch;
+    align-items: flex-end;
+    gap: 2px;
+    margin-bottom: -4px;
+  }
+  .viewtabs :global(button) {
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 5px 5px 0 0;
+    background: none;
+    color: var(--text-2);
+    padding: 5px 14px 7px;
+  }
+  .viewtabs :global(button:hover:not(.on)) {
+    background: var(--hover);
+    border-color: transparent;
+  }
+  .viewtabs :global(button.on) {
+    background: var(--raised);
+    border-color: var(--line);
+    color: var(--text);
+    font-weight: 600;
+    position: relative;
+    z-index: 1;
   }
   .group {
     display: flex;

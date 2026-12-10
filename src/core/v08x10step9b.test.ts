@@ -19,7 +19,7 @@ describe("E266: a list and a page", () => {
   test("the page: New device, Duplicate, To library…, Delete; its fields; Used by, each a link", () => {
     expect(win).toContain('<div class="page">');
     for (const b of [">New device</button>", ">Duplicate{count(targets.length)}</button>", ">To library…{count(alone.length)}</button>", ">Delete{count(targets.length)}</button>"]) expect(win).toContain(b);
-    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} />");
+    expect(win).toContain("<DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} />");
     expect(win).toContain('onclick={() => at && editor.goTo(at, { workbench: true })}');
   });
   test("delete is refused while it's used, naming what has it", () => {

@@ -72,8 +72,12 @@ export class Editor {
   tool: Tool = $state("select");
   /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, the panel layout (GA), or simulating. */
   mode: "design" | "draft" | "annotate" | "ga" | "simulate" = $state("draft");
-  /** Which of Design's views is showing. */
-  designView: "plant" | "controller" | "devices" | "network" | "todraw" = $state("plant");
+  /** Which of Design's views is showing (v0.8 E265, E263: *Equipment*, *Controller* and *Network*, drawn as tabs). */
+  designView: "equipment" | "controller" | "network" | "todraw" = $state("equipment");
+  /** Equipment's list (v0.8 E265): its *Plant* or its *Parts*. */
+  equipList: "plant" | "parts" = $state("plant");
+  /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */
+  devicePick: { device?: string; libDevice?: string } = $state({});
   /**
    * What's picked in Design: plant (ids, in the order picked), a point of the
    * first, a system by name; in the Controller view, the controller itself or
@@ -84,23 +88,39 @@ export class Editor {
   networkPick: string = $state("");
   /** Rows ticked in the Devices view (their keys), for *Set picked to…*. Not saved. */
   deviceTicks: string[] = $state([]);
-  /** Go to a thing's row in Design's Devices view (v0.5 A70): from Layout, or a plant's or module's Properties. */
+  /**
+   * Go to a thing in Design's Equipment (v0.5 A70, v0.8 E265): a part's line in *Parts*, where its device is picked; a
+   * plant item's in *Plant*. From Layout, or a plant's or module's Properties.
+   */
   showDevice(key: string): void {
     this.tool = "select";
     this.placeSymbol = null;
     this.gaPlace = null;
     this.selection = [];
     this.mode = "design";
-    this.designView = "devices";
-    this.designPick = { plant: [], row: key };
+    const [kind, ...rest] = key.split(":");
+    const id = rest.join(":");
+    if (kind === "plant" && !this.project.plant.find((p) => p.id === id)?.module) {
+      this.designView = "equipment";
+      this.equipList = "plant";
+      this.designPick = { plant: [id] };
+      return;
+    }
+    if (kind === "plant") {
+      this.designView = "controller";
+      this.designPick = { plant: [id] };
+      return;
+    }
+    this.designView = "equipment";
+    this.equipList = "parts";
+    this.designPick = { plant: [], ...(key ? { row: key } : {}) };
   }
   /**
-   * Go to a part's device (v0.8 E134): *Devices…* on the Project tab with it picked, so Properties edits it. Design's
-   * *Devices →* goes to the row where a device is picked; this goes to the device.
+   * Go to a part's device (v0.8 E134): *Devices…* on the Project tab with it picked, to edit it there. It opens the
+   * window alone (v0.8 E246): Design, and whatever's open, stays where it is.
    */
   goToDevice(id: string): void {
-    this.showDevice("");
-    this.designPick = { plant: [], device: id };
+    this.devicePick = { device: id };
     this.open.devices = true;
   }
   /**
@@ -109,7 +129,7 @@ export class Editor {
    */
   openDevices(ids: string[]): void {
     this.devicesFirst = ids;
-    this.designPick = ids.length ? { plant: [], device: ids[0]! } : { plant: [] };
+    this.devicePick = ids.length ? { device: ids[0]! } : {};
     this.open.devices = true;
   }
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */

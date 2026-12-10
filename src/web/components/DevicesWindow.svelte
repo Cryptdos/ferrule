@@ -162,12 +162,12 @@
     const ids = new Set(lines.map((l) => l.id));
     if (ticks.some((t) => !ids.has(t))) ticks = ticks.filter((t) => ids.has(t));
   });
-  const picked = $derived(tab === "project" ? editor.designPick.device : editor.designPick.libDevice);
+  const picked = $derived(tab === "project" ? editor.devicePick.device : editor.devicePick.libDevice);
   // The picked row is scrolled into view (v0.8 E162), whether it was picked here or from outside (*Devices →*,
   // *Go to device*): its group unfolded if it was folded away, then the row brought into the table's view.
   // A project device picked from outside opens the Project tab on it.
   $effect(() => {
-    if (editor.designPick.device && untrack(() => tab) === "library") tab = "project";
+    if (editor.devicePick.device && untrack(() => tab) === "library") tab = "project";
   });
   $effect(() => {
     const id = picked;
@@ -177,7 +177,7 @@
     void settle().then(() => document.querySelector(`[data-device-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
   });
   function pick(id: string) {
-    editor.designPick = tab === "project" ? { plant: [], device: id } : { plant: [], libDevice: id };
+    editor.devicePick = tab === "project" ? { device: id } : { libDevice: id };
   }
   const tick = (id: string, on: boolean) => (ticks = on ? [...new Set([...ticks, id])] : ticks.filter((t) => t !== id));
   /** What a button acts on: the ticked rows, or the picked one. */
@@ -246,7 +246,7 @@
         editor.flash(`${used.length === 1 ? used[0]!.name : `${used.length} of them`} ${used.length === 1 ? "is" : "are"} used by ${say}: give ${tags.length === 1 ? "it" : "them"} another device or none first, then delete it`, undefined, { tone: "warning", heading: "Not deleted" });
         return;
       }
-      if (editor.apply((p) => list.forEach((l) => removeProjectDevice(p, l.id)))) editor.designPick = { plant: [] };
+      if (editor.apply((p) => list.forEach((l) => removeProjectDevice(p, l.id)))) editor.devicePick = {};
       return;
     }
     const what = list.length === 1 ? `“${list[0]!.name}”` : `${list.length} devices`;
@@ -256,7 +256,7 @@
         await api.devices.remove(l.id);
         deviceLibrary.drop(l.id);
       }
-      editor.designPick = { plant: [] };
+      editor.devicePick = {};
     });
   }
   /**
@@ -397,7 +397,7 @@
         <!-- The picked device's page (v0.8 E266): its fields, edited where it lives, and what uses it. Over Simulate, a
              figure changed here moves its figures at once (E158). -->
         <div class="dprops">
-          <DeviceProps {editor} rows={deviceRows(editor.project)} />
+          <DeviceProps {editor} rows={deviceRows(editor.project)} pick={editor.devicePick} />
         </div>
         <div class="usedby">
           <div class="uhead">Used by <span class="hint">{usedRows.length ? usedRows.length : tab === "project" ? "nothing yet" : "nothing in this project"}</span></div>

@@ -92,7 +92,8 @@
       <button
         onclick={() => {
           editor.mode = "design";
-          editor.designView = "plant";
+          editor.designView = "equipment";
+          editor.equipList = "plant";
           editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
           onclose();
         }}>Show</button
