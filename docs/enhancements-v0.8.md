@@ -3002,13 +3002,13 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   - A link end's label wraps at its *Label width* as every other part's does, or the box isn't shown for it. *My call: it wraps.*
 
-- [ ] **E236. The hint box: mouse actions, the right key named, and *R* only where a part turns.** *Fix. `keys.ts` (E207's table), `Canvas.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E236. The hint box: mouse actions, the right key named, and *R* only where a part turns.** *Built: PR 346.* *Fix. `keys.ts` (E207's table), `Canvas.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
 
   - **What the mouse does is a row too:** double-click a link end or a contact to follow it to its partner or coil, a row of a coil's table to go to its contact, a plant view's break words to follow them, and any other double-click Ferrule reads. They're in the one table, so the specification's mouse table is written from it.
   - **Holding Ctrl lit *Shift+click*.** The row reads **Shift or Ctrl+click**, since both do it (R41, which already says so: no rule changes).
   - ***R* turn was offered while placing a contact,** which doesn't turn. The row shows only for a part that turns.
 
-- [ ] **E237. Ctrl+click on a picked part dropped it as the drag began.** *Fix. `Canvas.svelte` (the press on a part). Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E237. Ctrl+click on a picked part dropped it as the drag began.** *Built: PR 346.* *Fix. `Canvas.svelte` (the press on a part). Raised 9 Dec 2026, on build 0.8.141.*
 
   - *Your words:* pick two, Ctrl+click a third to add it, then drag one of them: it's taken out of the selection.
   - **A picked part is taken out on release, and only if it wasn't dragged.** One not yet picked is added on the press, as now. The same for Shift, and on a layout.

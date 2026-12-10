@@ -67,7 +67,7 @@ describe("E206: Ctrl is fine control, Alt the alternative, Shift the bigger step
     expect(held(ev({ ctrl: true, alt: true }), "layout-free")).toBe(true);
   });
   test("the rows for a workbench and what's in hand: placing a lamp in Draft", () => {
-    const rows = keysFor("draft", ["placing"]);
+    const rows = keysFor("draft", ["placing", "placing-turns"]);
     expect(rows.map((r) => r.key)).toEqual(expect.arrayContaining(["Alt+click", "R", "Esc"]));
     expect(keysFor("simulate", ["placing"]).some((r) => r.key === "R")).toBe(false);
   });

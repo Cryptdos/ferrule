@@ -14,7 +14,8 @@ export type Bench = "draft" | "annotate" | "layout" | "simulate";
 
 /**
  * What a row is about (E207): what the pointer is over, or the tool in use. `sheet` is anywhere on the sheet with
- * nothing in hand; the hint box shows nothing for it on its own.
+ * nothing in hand; the hint box shows nothing for it on its own. `sheet-list` and `window-title` are off the sheet (the
+ * Sheets list, a window's title bar): their rows are in the table, and the specification's, but never in the hint box.
  */
 export type KeyContext =
   | "sheet"
@@ -38,7 +39,16 @@ export type KeyContext =
   | "sim-button"
   | "sim-contactor"
   | "sim-timer"
-  | "sim-coil";
+  | "sim-coil"
+  | "placing-turns"
+  | "contact"
+  | "link"
+  | "break-words"
+  | "drawing-polygon"
+  | "layout-dimension"
+  | "layout-rail"
+  | "sheet-list"
+  | "window-title";
 
 type Mod = "shift" | "ctrl" | "alt";
 
@@ -60,10 +70,12 @@ export interface KeyRow {
 
 export const KEYS = [
   // --- Selecting, kept as people expect it ----------------------------------------------------------------------
-  { id: "select-add", on: ["part", "plant", "wire", "coil", "rail", "terminal", "layout-item"], key: "Shift+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
-  { id: "box-add", on: ["sheet"], key: "Shift+drag", does: "box, adding to the selection", mods: ["shift", "ctrl"] },
+  // Both Shift and Ctrl do it, so the row names both (v0.8 E236, R41). A picked part is taken out on release, and only
+  // if it wasn't dragged (E237).
+  { id: "select-add", on: ["part", "plant", "wire", "coil", "rail", "terminal"], key: "Shift or Ctrl+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
+  { id: "box-add", on: ["sheet"], key: "Shift or Ctrl+drag", does: "box, adding to the selection", mods: ["shift", "ctrl"] },
   { id: "layout-box", bench: ["layout"], on: ["layout-item", "sheet"], key: "Shift+drag", does: "a selection box, moving nothing", mods: ["shift"] },
-  { id: "layout-pick-add", bench: ["layout"], on: ["layout-item"], key: "Ctrl+click", does: "add to or take from the selection", mods: ["ctrl"] },
+  { id: "layout-pick-add", bench: ["layout"], on: ["layout-item"], key: "Shift or Ctrl+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
   // --- Ctrl, fine control ---------------------------------------------------------------------------------------
   { id: "label-snap", bench: ["draft", "annotate"], on: ["label", "coil-tag", "rail", "coil"], key: "Ctrl", does: "half-unit steps while dragging a label, name or table", mods: ["ctrl"] },
   { id: "rail-code-snap", bench: ["draft", "annotate"], on: ["rail-code"], key: "Ctrl", does: "half-unit steps along the rail", mods: ["ctrl"] },
@@ -76,6 +88,7 @@ export const KEYS = [
   { id: "layout-place-next", bench: ["layout"], on: ["layout-placing"], key: "Alt+click", does: "place and pick up the next", mods: ["alt"] },
   { id: "coil-tag-out", bench: ["draft"], on: ["coil", "coil-tag"], key: "Alt+drag", does: "pull the tag out of its box", mods: ["alt"] },
   { id: "layout-free", bench: ["layout"], on: ["layout-dragging"], key: "Alt", does: "no helpers: no guides or distances, no butting, no midway", mods: ["alt"] },
+  { id: "rail-alone", bench: ["layout"], on: ["layout-rail"], key: "Alt+drag", does: "move the rail alone, leaving what's on it (v0.8 E253)", mods: ["alt"] },
   { id: "layout-fine-free", bench: ["layout"], on: ["layout-dragging"], key: "Ctrl+Alt", does: "1 mm steps with the helpers off", both: ["ctrl", "alt"] },
   { id: "sim-latch", bench: ["simulate"], on: ["sim-button"], key: "Alt+click", does: "latch it in; again to let it out", mods: ["alt"] },
   { id: "sim-push-in", bench: ["simulate"], on: ["sim-contactor"], key: "Alt+click", does: "leave it pushed in", mods: ["alt"] },
@@ -91,13 +104,23 @@ export const KEYS = [
   { id: "part-key", bench: ["draft", "annotate", "layout"], on: ["sheet"], key: "1 to 6", does: "pick a part from the workbench's list" },
   // Alt on its own stays on the sheet: Ferrule stops it reaching the browser's menu (E206, tried on Windows).
   { id: "menu-alt", on: ["sheet"], key: "Alt", does: "kept on the sheet, never the browser's menu", mods: ["alt"] },
-  { id: "turn", bench: ["draft", "annotate"], on: ["placing"], key: "R", does: "turn" },
+  // Only for a part that turns (v0.8 E236): a contact being placed doesn't.
+  { id: "turn", bench: ["draft", "annotate"], on: ["placing-turns"], key: "R", does: "turn" },
   { id: "cancel", on: ["placing", "drawing-wire", "layout-placing", "dragging", "layout-dragging"], key: "Esc", does: "drop it" },
   { id: "wire-finish", bench: ["draft"], on: ["drawing-wire"], key: "Click a terminal", does: "finish the wire there" },
   { id: "wire-bare", bench: ["draft"], on: ["drawing-wire"], key: "Double-click", does: "end on bare paper: a link end" },
   { id: "sim-hold", bench: ["simulate"], on: ["sim-button"], key: "Click", does: "held while the mouse is down" },
   { id: "sim-push", bench: ["simulate"], on: ["sim-contactor"], key: "Click", does: "pushed in while the mouse is down" },
   { id: "sim-flag", bench: ["simulate"], on: ["sim-timer", "sim-coil"], key: "Click", does: "flag it by hand" },
+  // --- What the mouse does: every double-click Ferrule reads (v0.8 E236) -------------------------------------------
+  { id: "dbl-contact", bench: ["draft", "simulate"], on: ["contact"], key: "Double-click", does: "go to its coil" },
+  { id: "dbl-link", bench: ["draft", "simulate"], on: ["link"], key: "Double-click", does: "go to its partner" },
+  { id: "dbl-table", bench: ["draft", "simulate"], on: ["coil"], key: "Double-click a row of its table", does: "go to that contact" },
+  { id: "dbl-break", bench: ["draft", "simulate"], on: ["break-words"], key: "Double-click", does: "go to the plant's other section" },
+  { id: "dbl-polygon", bench: ["annotate"], on: ["drawing-polygon"], key: "Double-click", does: "close the polygon" },
+  { id: "dbl-dimension", bench: ["layout"], on: ["layout-dimension"], key: "Double-click", does: "put the dimension's line here" },
+  { id: "dbl-sheet", on: ["sheet-list"], key: "Double-click a sheet's name", does: "open its settings" },
+  { id: "dbl-window", on: ["window-title"], key: "Double-click the title bar", does: "fold the window to its title, or open it again" },
 ] as const satisfies readonly KeyRow[];
 
 export type KeyId = (typeof KEYS)[number]["id"];
