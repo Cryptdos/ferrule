@@ -260,6 +260,16 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **R46 and R48 reworded** for every kind: R48 now says *a part*, not *a plant*.
 - **Prints:** KS-01's new sheet 17, and on every KS-01 sheet its count in the title block (*12 of 17*); nothing else. The plan's table had none moving for this step: it didn't count the KS-01 case a sheet of its own.
 
+### Step 6b (PR 362): E290
+
+- **A row:** its name, maker and part number quiet on the same line, *n used* at the right (with *Same* or *Differs* under it where the library has it); under it, chips (`deviceChips`, `drives.ts`): its kind's figures as E125 has them, *not set* in amber, then each E291 setting that's set (*Timing TOF*, *Code B*, *Aux NO 0*), an earth bar's thread and a lamp's or push button's colour. Size and *Not in the library* are off the row.
+- **The page's heading:** its kind in the accent, its name, one quiet line (maker · part · where it's kept · serial), the chips with *Size 45 × 85 × 60 mm*, and the buttons at the right. **Called:** *Sync to the library…* and *Sync to this project…* sit there too, shown only where it differs (the board drew three buttons; the syncs still need a place); *New device* is beside the tabs, as on the board.
+- **The blocks,** two across where there's room (one across in a narrow panel): *What it is*, *Electrical*, *Size and print*, *Used by*; then, where it has them, a block named for its kind (*Timer*: timing and code; *Selector*: positions and changeover; *Indicator*/*Push*: colour; *Earth*: thread), *Network*, a plant's *Terminals* and a library device's *Notes and pictures*, the last two across the page. **Called:** E291's electrical settings (auxiliaries, a lamp's T, *Safety isolating*, a motor's rating) go in *Electrical*; timing, code, positions and changeover in the kind's block. *Prints* is under *Size and print*, as on the board; *Rated current* under *Electrical*.
+- **Labels left of their boxes;** number boxes short with the unit beside (*VA*, *A*, *%*, *mm*).
+- `DeviceProps` takes the heading's buttons and its *Used by* block from the window (snippets); in Design's narrow Properties the same page stacks to one column, until step 7a takes that column away.
+- **Called:** the window opens 1240 wide (was 1120), so the page has its two columns beside the list.
+- **Prints:** nothing moves (the window isn't on a sheet).
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

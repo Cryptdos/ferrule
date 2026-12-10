@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { kindDrives } from "../../core/drives";
+  import type { Snippet } from "svelte";
+  import { deviceChips, kindDrives, type Drive } from "../../core/drives";
   import type { DrivenField } from "../../core/devices";
   import { EARTH_BAR_THREADS } from "../../core/model";
   import type { DeviceComms } from "../../core/addresses";
@@ -21,7 +22,11 @@
   import { smallPicture } from "../pictures";
 
   /** `pick`: the Devices window's own pick (v0.8 E246: it never moves Design's); else Design's picked row or device. */
-  let { editor, rows, pick }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string } } = $props();
+  /**
+   * `where`: where it's kept, as its page's quiet line says it (v0.8 E290); `actions`: the page's buttons, at the
+   * heading's right; `usedBlock`: its *Used by* block. The Devices window gives all three.
+   */
+  let { editor, rows, pick, where, actions, usedBlock }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string }; where?: string; actions?: Snippet; usedBlock?: Snippet } = $props();
   const at = $derived(pick ?? editor.designPick);
 
   const row = $derived(!pick && editor.designPick.row ? rows.find((r) => r.key === editor.designPick.row) : undefined);
@@ -82,6 +87,10 @@
     setTerms([...terms, { n: String(nums.length ? Math.max(...nums) + 1 : 1) }]);
   }
   const says = $derived(deviceSays(dev?.kind ?? ""));
+  /** What it sets on its part (v0.8 E291): poles and ways have their own rows; the rest by block. */
+  const drives = $derived(kindDrives(dev?.kind ?? "").filter((d) => d.field !== "poles" && d.field !== "ways"));
+  /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
+  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating"]);
   /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
   function setTakes(v: number, kind: Takes["kind"]) {
     save({ takes: v > 0 ? { v, ...(kind ? { kind } : {}) } : undefined });
@@ -116,247 +125,402 @@
   <p class="none">No device yet.</p>
   <p class="hint">Pick one in its row, or make one with <strong>+ Device</strong>: it suits {row.tag} and is given to it. Until it has one, it's drawn and laid out at its generic size, and draws nothing in Simulate.</p>
 {:else if dev}
-  <div class="who">
-    <strong>{dev.name}</strong>
-    <span class="hint">{lib ? "In the library: editing it changes the library alone" : `Device in this project · ${usedBy(users)}`}</span>
-    <span class="serial" title="Its serial: how this device and its twin in the library (or in a project) are matched, never by name">Serial {dev.serial}</span>
+  {@const chips = deviceChips(dev, dev.kind)}
+  {@const electrical = drives.filter((d) => ELECTRICAL.has(d.field))}
+  {@const kindBlock = drives.filter((d) => !ELECTRICAL.has(d.field))}
+  <!-- Its page (v0.8 E290): a heading (its kind, its name, one quiet line, its chips, and what's done to it), then
+       headed blocks, two across where there's room. -->
+  <div class="dhead">
+    <div class="dtitle">
+      <div class="dkind">{SUITS.find((k) => k.key === dev.kind)?.label ?? "Anything"}</div>
+      <div class="dname">{dev.name}</div>
+      <div class="quiet">
+        {[dev.maker, dev.part].filter(Boolean).join(" · ") || "No maker or part number"} · {where ?? (lib ? "in the library" : `in this project, ${usedBy(users)}`)} ·
+        <span title="Its serial: how this device and its twin in the library (or in a project) are matched, never by name">serial {dev.serial}</span>
+      </div>
+      <div class="chips">
+        {#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}
+        <span class="chip">Size <b>{dev.w} × {dev.h} × {dev.d} mm</b></span>
+      </div>
+    </div>
+    {#if actions}<div class="acts">{@render actions()}</div>{/if}
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   {#key (lib ? "lib:" : "") + dev.id}
-    <label>Name <input value={dev.name} onchange={(e) => save({ name: e.currentTarget.value })} /></label>
-    <div class="two">
-      <label>Maker <input value={dev.maker} placeholder="Maker" onchange={(e) => save({ maker: e.currentTarget.value })} /></label>
-      <label>Part number <input value={dev.part} placeholder="Part number" onchange={(e) => save({ part: e.currentTarget.value })} /></label>
-    </div>
-    <label>
-      Suits
-      <select value={dev.kind} onchange={(e) => save({ kind: e.currentTarget.value })}>
-        <option value="">Anything</option>
-        {#each SUITS as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
-      </select>
-    </label>
-    <div class="size" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
-      <span class="lbl">Size, W × H × D mm</span>
-      <span class="wh">
-        <input type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
-        <input type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×
-        <input type="number" min="0" step="0.1" value={dev.d} onchange={(e) => save({ d: num(e.currentTarget.value) || 0 })} />
-      </span>
-    </div>
-    {#if says.takes}
-      <div class="size" title="What supply it takes. Check warns when it's fed from a supply that gives something else">
-        <span class="lbl">Takes</span>
-        <span class="wh">
-          <input type="number" min="0" step="any" value={dev.takes?.v ?? ""} placeholder="–" onchange={(e) => setTakes(num(e.currentTarget.value), dev.takes?.kind)} />
-          <select value={dev.takes?.kind ?? ""} class:amber={!!dev.takes && !dev.takes.kind} aria-label="AC, DC or Either" onchange={(e) => dev.takes && setTakes(dev.takes.v, (e.currentTarget.value || undefined) as Takes["kind"])}>
-            <option value="">V –</option>
-            <option value="ac">V AC</option>
-            <option value="dc">V DC</option>
-            <option value="both">V Either</option>
+    <div class="blocks">
+      <section>
+        <h4>What it is</h4>
+        <label class="row">Name <input value={dev.name} onchange={(e) => save({ name: e.currentTarget.value })} /></label>
+        <label class="row">Maker <input value={dev.maker} placeholder="Maker" onchange={(e) => save({ maker: e.currentTarget.value })} /></label>
+        <label class="row">Part number <input value={dev.part} placeholder="Part number" onchange={(e) => save({ part: e.currentTarget.value })} /></label>
+        <label class="row">Suits
+          <select value={dev.kind} onchange={(e) => save({ kind: e.currentTarget.value })}>
+            <option value="">Anything</option>
+            {#each SUITS as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
           </select>
-        </span>
-      </div>
-      {#if dev.takes && !dev.takes.kind}<p class="amber-note">Pick AC, DC or Either: until then it isn't checked.</p>{/if}
-      <label title="Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it">Draw (VA) <input type="number" min="0" step="0.1" value={dev.va ?? ""} placeholder="–" onchange={(e) => save({ va: num(e.currentTarget.value) || 0 })} /></label>
-    {/if}
-    {#if says.gives}
-      <div class="size" title="What it supplies, for a transformer or a power supply: Check compares it with what its loads take">
-        <span class="lbl">Gives (a supply)</span>
-        <span class="wh">
-          <input type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => setGives(num(e.currentTarget.value), dev.gives?.ac)} />
-          <select value={dev.gives?.ac === undefined ? "" : dev.gives.ac ? "ac" : "dc"} class:amber={!!dev.gives && dev.gives.ac === undefined} aria-label="AC or DC" onchange={(e) => dev.gives && setGives(dev.gives.v, e.currentTarget.value ? e.currentTarget.value === "ac" : undefined)}>
-            <option value="">V –</option>
-            <option value="ac">V AC</option>
-            <option value="dc">V DC</option>
-          </select>
-        </span>
-      </div>
-      {#if dev.gives && dev.gives.ac === undefined}<p class="amber-note">Pick AC or DC: until then it isn't checked.</p>{/if}
-      {#if dev.gives}
-        <div class="two">
-          <label title="What it can supply; its load in Simulate turns red over this">Rating (VA) <input type="number" min="0" step="any" value={dev.ratingVa ?? ""} placeholder="–" onchange={(e) => save({ ratingVa: num(e.currentTarget.value) || 0 })} /></label>
-          <label title="What it gives out of what it takes in: its load passes up to what feeds it divided by this">Efficiency % <input type="number" min="1" max="100" value={dev.efficiency ? Math.round(dev.efficiency * 100) : ""} placeholder="85" onchange={(e) => save({ efficiency: num(e.currentTarget.value) / 100 || 0 })} /></label>
-        </div>
+        </label>
+      </section>
+      {#if says.takes || says.gives || says.poles || says.rated || says.ways || electrical.length}
+        <section>
+          <h4>Electrical</h4>
+          {#if says.takes}
+            <div class="row" title="What supply it takes. Check warns when it's fed from a supply that gives something else">
+              <span>Takes</span>
+              <span class="wh">
+                <input class="short" type="number" min="0" step="any" value={dev.takes?.v ?? ""} placeholder="–" onchange={(e) => setTakes(num(e.currentTarget.value), dev.takes?.kind)} />
+                <select value={dev.takes?.kind ?? ""} class:amber={!!dev.takes && !dev.takes.kind} aria-label="AC, DC or Either" onchange={(e) => dev.takes && setTakes(dev.takes.v, (e.currentTarget.value || undefined) as Takes["kind"])}>
+                  <option value="">V –</option>
+                  <option value="ac">V AC</option>
+                  <option value="dc">V DC</option>
+                  <option value="both">V Either</option>
+                </select>
+              </span>
+            </div>
+            {#if dev.takes && !dev.takes.kind}<p class="amber-note">Pick AC, DC or Either: until then it isn't checked.</p>{/if}
+            <label class="row" title="Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it">Draw <span class="wh"><input class="short" type="number" min="0" step="0.1" value={dev.va ?? ""} placeholder="–" onchange={(e) => save({ va: num(e.currentTarget.value) || 0 })} /> VA</span></label>
+          {/if}
+          {#if says.gives}
+            <div class="row" title="What it supplies, for a transformer or a power supply: Check compares it with what its loads take">
+              <span>Gives</span>
+              <span class="wh">
+                <input class="short" type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => setGives(num(e.currentTarget.value), dev.gives?.ac)} />
+                <select value={dev.gives?.ac === undefined ? "" : dev.gives.ac ? "ac" : "dc"} class:amber={!!dev.gives && dev.gives.ac === undefined} aria-label="AC or DC" onchange={(e) => dev.gives && setGives(dev.gives.v, e.currentTarget.value ? e.currentTarget.value === "ac" : undefined)}>
+                  <option value="">V –</option>
+                  <option value="ac">V AC</option>
+                  <option value="dc">V DC</option>
+                </select>
+              </span>
+            </div>
+            {#if dev.gives && dev.gives.ac === undefined}<p class="amber-note">Pick AC or DC: until then it isn't checked.</p>{/if}
+            {#if dev.gives}
+              <label class="row" title="What it can supply; its load in Simulate turns red over this">Rating <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.ratingVa ?? ""} placeholder="–" onchange={(e) => save({ ratingVa: num(e.currentTarget.value) || 0 })} /> VA</span></label>
+              <label class="row" title="What it gives out of what it takes in: its load passes up to what feeds it divided by this">Efficiency <span class="wh"><input class="short" type="number" min="1" max="100" value={dev.efficiency ? Math.round(dev.efficiency * 100) : ""} placeholder="85" onchange={(e) => save({ efficiency: num(e.currentTarget.value) / 100 || 0 })} /> %</span></label>
+            {/if}
+          {/if}
+          {#if says.poles}
+            {@const drawn = ["mcb", "isolator", "fuse", "pushbutton", "selector"].includes(dev.kind)}
+            <label class="row" title={drawn ? "How many poles it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's, in its Properties)" : "How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more"}>Poles <span class="wh"><input class="short" type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></span></label>
+          {/if}
+          {#if says.rated}
+            <!-- A protective or switching device's rated current (v0.8 E107); what prints with it is under Size and print. -->
+            <label class="row" title="Its rated current, which Simulate reads the load through it against: over it is a warning, in amber. The part prints it in place of what's typed on it">Rated current <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.ratedA ?? ""} placeholder="–" onchange={(e) => save({ ratedA: num(e.currentTarget.value) || 0 })} /> A</span></label>
+          {/if}
+          {#if says.ways}
+            <label class="row" title={dev.kind === "block" ? "How many wires it takes. Each wire drawn onto a distribution block needs a way, and Check warns when the block's device has fewer" : "How many ways or terminals it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's)"}>{dev.kind === "connBlock" ? "Terminals" : "Ways"} <span class="wh"><input class="short" type="number" min="0" step="1" value={dev.ways ?? ""} placeholder="–" onchange={(e) => save({ ways: Math.floor(num(e.currentTarget.value) || 0) })} /></span></label>
+          {/if}
+          {#each electrical as d (d.field)}{@render drive(d)}{/each}
+        </section>
       {/if}
-    {/if}
-    {#if dev.kind === "lamp"}
-      <!-- A lamp's colour (v0.8 E264, R46): set, every lamp given this device is that colour, on the schematic, the door
-           and in Simulate, its own kept under it; empty, the lamp's own stands. -->
-      <label title="Set, every lamp given this device is this colour, its own colour greyed in Draft and kept under it. Empty, each lamp's own stands">Colour
-        <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
-          <option value="">None: each lamp's own</option>
-          {#each LAMP_COLOURS as c (c.code)}<option value={c.code}>{c.code} {c.name}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    {#if dev.kind === "plant"}
-      <!-- A plant device's terminals (v0.8 E267): a row each; a plant given it takes them in order. -->
-      <div class="terms">
-        <div class="termhead">Terminals <span class="hint">{terms.length ? `${terms.length}, in order: a plant given this device takes them` : "none yet"}</span></div>
-        {#if terms.length}
-          <table>
-            <thead><tr><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1">Id</th><th>Group</th><th title="A terminal, or a port drawn as its symbol">Shown as</th><th></th></tr></thead>
-            <tbody>
-              {#each terms as t, i (i)}
-                <tr>
-                  <td><input value={t.n} disabled={!!t.shownAs} placeholder="–" onchange={(e) => setTerm(i, { n: /^\d+$/.test(e.currentTarget.value.trim()) ? e.currentTarget.value : t.n })} /></td>
-                  <td><input value={t.id ?? ""} onchange={(e) => setTerm(i, { id: e.currentTarget.value })} /></td>
-                  <td><input value={t.group ?? ""} onchange={(e) => setTerm(i, { group: e.currentTarget.value })} /></td>
-                  <td>
-                    <select value={t.shownAs ?? ""} onchange={(e) => setTerm(i, { shownAs: (e.currentTarget.value || undefined) as PortKind | undefined })}>
-                      <option value="">Terminal</option>
-                      {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-                    </select>
-                  </td>
-                  <td><button class="x" title="Delete this terminal" onclick={() => setTerms(terms.filter((_, j) => j !== i))}>✕</button></td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        {/if}
-        <button onclick={newTerm}>New terminal</button>
-      </div>
-    {/if}
-    {#if dev.kind === "pushbutton"}
-      <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
-      <label title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
-        <select value={dev.colour ?? "Bk"} onchange={(e) => save({ colour: e.currentTarget.value })}>
-          {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    {#if says.poles}
-      {@const drawn = ["mcb", "isolator", "fuse", "pushbutton", "selector"].includes(dev.kind)}
-      <label title={drawn ? "How many poles it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's, in its Properties)" : "How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more"}>Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
-    {/if}
-    <!-- What else it sets on its part (v0.8 E291): empty, what Draft sets stands. Poles and ways have their own rows. -->
-    {#each kindDrives(dev.kind).filter((d) => d.field !== "poles" && d.field !== "ways") as d (d.field)}
-      {@const v = (dev as unknown as Record<string, unknown>)[d.field]}
-      {@const tip = d.terminals ? "Set on the part it's given: greyed there at this, and Check says where it's drawn otherwise (Take the device's). Empty, what Draft sets stands" : "Drawn on the part it's given, and simulated: greyed there at this. Empty, what Draft sets stands"}
-      {#if d.type === "bool"}
-        <label title={tip}>{d.label}
-          <select value={v === true ? "yes" : v === false ? "no" : ""} onchange={(e) => save({ [d.field]: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
-            <option value="">–</option><option value="yes">Yes</option><option value="no">No</option>
-          </select>
-        </label>
-      {:else if d.type === "select"}
-        <label title={tip}>{d.label}
-          <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : d.field === "positions" ? Number(x) : x }); }}>
-            <option value="">–</option>
-            {#each d.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-          </select>
-        </label>
-      {:else if d.type === "number"}
-        <label title={tip}>{d.label}
-          <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : Number(x) }); }}>
-            <option value="">–</option>
-            {#each Array.from({ length: (d.max ?? 0) - (d.min ?? 0) + 1 }, (_, i) => (d.min ?? 0) + i) as n (n)}<option value={String(n)}>{n}</option>{/each}
-          </select>
-        </label>
-      {:else}
-        <label title={tip}>{d.label} <input value={String(v ?? "")} placeholder="–" onchange={(e) => save({ [d.field]: e.currentTarget.value.trim() || undefined })} /></label>
-      {/if}
-    {/each}
-    {#if dev.kind === "earthBar" || !dev.kind}
-      <!-- An earth bar's thread (v0.8 E291); its ways are Ways. Taken onto the bar by hand. -->
-      <label title="Its thread: the bar on the layout is greyed at this, and Check says where it's otherwise (Take the device's). Empty, the layout's stands">Thread
-        <select value={dev.thread ?? ""} onchange={(e) => save({ thread: e.currentTarget.value || undefined })}>
-          <option value="">–</option>
-          {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
-        </select>
-      </label>
-    {/if}
-    {#if says.rated}
-      <!-- A protective or switching device's rated current, and what prints with it on the part (v0.8 E107). -->
-      <div class="two">
-        <label title="Its rated current, which Simulate reads the load through it against: over it is a warning, in amber. The part prints it in place of what's typed on it">Rated current (A) <input type="number" min="0" step="any" value={dev.ratedA ?? ""} placeholder="–" onchange={(e) => save({ ratedA: num(e.currentTarget.value) || 0 })} /></label>
-        <label title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
-      </div>
-    {/if}
-    {#if says.comms}
-      <!-- What it can do on a network (v0.7 E22): Check reads it for the networks on its ports. -->
-      {@const c = dev.comms ?? {}}
-      {@const setComms = (patch: Partial<DeviceComms>) => save({ comms: { ...c, ...patch } })}
-      {@const listOf = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean)}
-      <div class="section">Network</div>
-      <label title="The protocols its Ethernet port speaks, one or more, comma between: Check warns of a LAN on it with another">Ethernet speaks <input value={(c.ethernet ?? []).join(", ")} placeholder="e.g. BACnet/IP, Modbus TCP" onchange={(e) => setComms({ ethernet: listOf(e.currentTarget.value) })} /></label>
-      <label title="The protocols its RS-485 port speaks: Check warns of a bus on it with another">RS-485 speaks <input value={(c.serial ?? []).join(", ")} placeholder="e.g. BACnet MS/TP, Modbus RTU" onchange={(e) => setComms({ serial: listOf(e.currentTarget.value) })} /></label>
-      <div class="two">
-        <label title="The most devices a bus port takes: Check warns of a bus with more">Bus port takes <input type="number" min="0" step="1" value={c.busMax ?? ""} placeholder="–" onchange={(e) => setComms({ busMax: Math.floor(num(e.currentTarget.value) || 0) || undefined })} /></label>
-        <label>BACnet profile <input value={c.bacnetProfile ?? ""} placeholder="e.g. B-BC" onchange={(e) => setComms({ bacnetProfile: e.currentTarget.value })} /></label>
-      </div>
-      <label class="tick"><input type="checkbox" checked={c.bbmd === true} onchange={(e) => setComms({ bbmd: e.currentTarget.checked })} /> Can be a BBMD</label>
-      <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
-    {/if}
-    {#if says.ways}
-      <label title={dev.kind === "block" ? "How many wires it takes. Each wire drawn onto a distribution block needs a way, and Check warns when the block's device has fewer" : "How many ways or terminals it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's)"}>{dev.kind === "connBlock" ? "Terminals" : "Ways"} <input type="number" min="0" step="1" value={dev.ways ?? ""} placeholder="–" onchange={(e) => save({ ways: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
-    {/if}
-    {#if lib}
-      <label>Notes <input value={lib.notes} placeholder="e.g. coil 24 V DC, 4 changeover" onchange={(e) => save({ notes: e.currentTarget.value })} /></label>
-      <div class="section">Pictures</div>
-      <div class="files">
-        {#each lib.files as f (f.name)}
-          <span class="file">
-            <a href={api.devices.fileUrl(lib.id, f.name)} target="_blank" rel="noreferrer">🖼 {f.name}</a>
-            <button class="x" title="Remove this picture" onclick={() => run("rmf", async () => deviceLibrary.put(await api.devices.removeFile(lib.id, f.name)))}>×</button>
+      <section>
+        <h4>Size and print</h4>
+        <div class="row" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
+          <span>W × H × D</span>
+          <span class="wh">
+            <input class="mm" type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
+            <input class="mm" type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×
+            <input class="mm" type="number" min="0" step="0.1" value={dev.d} onchange={(e) => save({ d: num(e.currentTarget.value) || 0 })} /> mm
           </span>
-        {/each}
-        <label class="button" title="Add pictures of the device: each is made small (1024 px at most) as it's added">
-          {busy === "files" ? "Adding…" : "Add pictures…"}
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            hidden
-            onchange={(e) => {
-              const files = [...(e.currentTarget.files ?? [])];
-              e.currentTarget.value = "";
-              if (files.length) void addFiles(lib, files);
-            }}
-          />
-        </label>
-      </div>
-    {:else if editor.project.useDeviceLibrary !== false}
-      <p class="hint">Notes and pictures are kept with its library device: <strong>Devices…</strong>, Library.</p>
+        </div>
+        {#if says.rated}
+          <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
+        {/if}
+      </section>
+      {#if usedBlock}
+        <section>{@render usedBlock()}</section>
+      {/if}
+      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "earthBar" || !dev.kind}
+        <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind. -->
+        <section>
+          <h4>{dev.kind ? (SUITS.find((k) => k.key === dev.kind)?.label.split(/[ (/]/)[0] ?? "Its part") : "Its part"}</h4>
+          {#each kindBlock as d (d.field)}{@render drive(d)}{/each}
+          {#if dev.kind === "lamp"}
+            <!-- A lamp's colour (v0.8 E264, R46). -->
+            <label class="row" title="Set, every lamp given this device is this colour, its own colour greyed in Draft and kept under it. Empty, each lamp's own stands">Colour
+              <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
+                <option value="">None: each lamp's own</option>
+                {#each LAMP_COLOURS as c (c.code)}<option value={c.code}>{c.code} {c.name}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          {#if dev.kind === "pushbutton"}
+            <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
+            <label class="row" title="Its colour, shown on the door layout as PB over its code. The schematic doesn't show it">Colour
+              <select value={dev.colour ?? "Bk"} onchange={(e) => save({ colour: e.currentTarget.value })}>
+                {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          {#if dev.kind === "earthBar" || !dev.kind}
+            <!-- An earth bar's thread (v0.8 E291); its ways are under Electrical. Taken onto the bar by hand. -->
+            <label class="row" title="Its thread: the bar on the layout is greyed at this, and Check says where it's otherwise (Take the device's). Empty, the layout's stands">Thread
+              <select value={dev.thread ?? ""} onchange={(e) => save({ thread: e.currentTarget.value || undefined })}>
+                <option value="">–</option>
+                {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
+              </select>
+            </label>
+          {/if}
+        </section>
+      {/if}
+      {#if says.comms}
+        <!-- What it can do on a network (v0.7 E22): Check reads it for the networks on its ports. -->
+        {@const c = dev.comms ?? {}}
+        {@const setComms = (patch: Partial<DeviceComms>) => save({ comms: { ...c, ...patch } })}
+        {@const listOf = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean)}
+        <section>
+          <h4>Network</h4>
+          <label class="row" title="The protocols its Ethernet port speaks, one or more, comma between: Check warns of a LAN on it with another">Ethernet speaks <input value={(c.ethernet ?? []).join(", ")} placeholder="e.g. BACnet/IP, Modbus TCP" onchange={(e) => setComms({ ethernet: listOf(e.currentTarget.value) })} /></label>
+          <label class="row" title="The protocols its RS-485 port speaks: Check warns of a bus on it with another">RS-485 speaks <input value={(c.serial ?? []).join(", ")} placeholder="e.g. BACnet MS/TP, Modbus RTU" onchange={(e) => setComms({ serial: listOf(e.currentTarget.value) })} /></label>
+          <label class="row" title="The most devices a bus port takes: Check warns of a bus with more">Bus port takes <span class="wh"><input class="short" type="number" min="0" step="1" value={c.busMax ?? ""} placeholder="–" onchange={(e) => setComms({ busMax: Math.floor(num(e.currentTarget.value) || 0) || undefined })} /></span></label>
+          <label class="row">BACnet profile <input value={c.bacnetProfile ?? ""} placeholder="e.g. B-BC" onchange={(e) => setComms({ bacnetProfile: e.currentTarget.value })} /></label>
+          <label class="tick"><input type="checkbox" checked={c.bbmd === true} onchange={(e) => setComms({ bbmd: e.currentTarget.checked })} /> Can be a BBMD</label>
+          <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
+        </section>
+      {/if}
+      {#if dev.kind === "plant"}
+        <!-- A plant device's terminals (v0.8 E267): a row each; a plant given it takes them in order. -->
+        <section class="wide">
+          <h4>Terminals <span class="hint">{terms.length ? `${terms.length}, in order: a plant given this device takes them` : "none yet"}</span></h4>
+          {#if terms.length}
+            <table>
+              <thead><tr><th title="A whole number, the maker's reference">Number</th><th title="What's read at the terminal: L, N, COM, Y1">Id</th><th>Group</th><th title="A terminal, or a port drawn as its symbol">Shown as</th><th></th></tr></thead>
+              <tbody>
+                {#each terms as t, i (i)}
+                  <tr>
+                    <td><input value={t.n} disabled={!!t.shownAs} placeholder="–" onchange={(e) => setTerm(i, { n: /^\d+$/.test(e.currentTarget.value.trim()) ? e.currentTarget.value : t.n })} /></td>
+                    <td><input value={t.id ?? ""} onchange={(e) => setTerm(i, { id: e.currentTarget.value })} /></td>
+                    <td><input value={t.group ?? ""} onchange={(e) => setTerm(i, { group: e.currentTarget.value })} /></td>
+                    <td>
+                      <select value={t.shownAs ?? ""} onchange={(e) => setTerm(i, { shownAs: (e.currentTarget.value || undefined) as PortKind | undefined })}>
+                        <option value="">Terminal</option>
+                        {#each PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+                      </select>
+                    </td>
+                    <td><button class="x" title="Delete this terminal" onclick={() => setTerms(terms.filter((_, j) => j !== i))}>✕</button></td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {/if}
+          <button onclick={newTerm}>New terminal</button>
+        </section>
+      {/if}
+      {#if lib}
+        <section class="wide">
+          <h4>Notes and pictures</h4>
+          <label class="row">Notes <input value={lib.notes} placeholder="e.g. coil 24 V DC, 4 changeover" onchange={(e) => save({ notes: e.currentTarget.value })} /></label>
+          <div class="files">
+            {#each lib.files as f (f.name)}
+              <span class="file">
+                <a href={api.devices.fileUrl(lib.id, f.name)} target="_blank" rel="noreferrer">🖼 {f.name}</a>
+                <button class="x" title="Remove this picture" onclick={() => run("rmf", async () => deviceLibrary.put(await api.devices.removeFile(lib.id, f.name)))}>×</button>
+              </span>
+            {/each}
+            <label class="button" title="Add pictures of the device: each is made small (1024 px at most) as it's added">
+              {busy === "files" ? "Adding…" : "Add pictures…"}
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                hidden
+                onchange={(e) => {
+                  const files = [...(e.currentTarget.files ?? [])];
+                  e.currentTarget.value = "";
+                  if (files.length) void addFiles(lib, files);
+                }}
+              />
+            </label>
+          </div>
+        </section>
+      {/if}
+    </div>
+    {#if !lib && editor.project.useDeviceLibrary !== false}
+      <p class="hint foot">Notes and pictures are kept with its library device: the Library tab.</p>
     {/if}
   {/key}
 {/if}
 
+<!-- One setting a device gives its part (v0.8 E291): empty (–), what Draft sets stands. -->
+{#snippet drive(d: Drive)}
+  {@const v = dev ? (dev as unknown as Record<string, unknown>)[d.field] : undefined}
+  {@const tip = d.terminals ? "Set on the part it's given: greyed there at this, and Check says where it's drawn otherwise (Take the device's). Empty, what Draft sets stands" : "Drawn on the part it's given, and simulated: greyed there at this. Empty, what Draft sets stands"}
+  {#if d.type === "bool"}
+    <label class="row" title={tip}>{d.label}
+      <select value={v === true ? "yes" : v === false ? "no" : ""} onchange={(e) => save({ [d.field]: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
+        <option value="">–</option><option value="yes">Yes</option><option value="no">No</option>
+      </select>
+    </label>
+  {:else if d.type === "select"}
+    <label class="row" title={tip}>{d.label}
+      <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : d.field === "positions" ? Number(x) : x }); }}>
+        <option value="">–</option>
+        {#each d.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+      </select>
+    </label>
+  {:else if d.type === "number"}
+    <label class="row" title={tip}>{d.label}
+      <span class="wh">
+        <select class="short" value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : Number(x) }); }}>
+          <option value="">–</option>
+          {#each Array.from({ length: (d.max ?? 0) - (d.min ?? 0) + 1 }, (_, i) => (d.min ?? 0) + i) as n (n)}<option value={String(n)}>{n}</option>{/each}
+        </select>
+      </span>
+    </label>
+  {:else}
+    <label class="row" title={tip}>{d.label} <input value={String(v ?? "")} placeholder="–" onchange={(e) => save({ [d.field]: e.currentTarget.value.trim() || undefined })} /></label>
+  {/if}
+{/snippet}
+
 <style>
-  /* A plant device's terminals (v0.8 E267). */
-  .terms {
-    margin: 6px 0;
+  /* Its page (v0.8 E290): a heading, then headed blocks, two across where there's room. */
+  .dhead {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 10px;
   }
-  .termhead {
+  .dtitle {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .dkind {
+    font-size: 11px;
     font-weight: 600;
-    margin-bottom: 4px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
   }
-  .terms table {
+  .dname {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .quiet {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .acts {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+  }
+  .chip {
+    font-size: 11px;
+    color: var(--text-3);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 7px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .chip b {
+    font-weight: 500;
+    color: var(--text);
+  }
+  .chip.unset {
+    border-color: var(--warn);
+  }
+  .chip.unset b {
+    color: var(--warn);
+  }
+  .blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 12px 22px;
+  }
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  section.wide {
+    grid-column: 1 / -1;
+  }
+  h4 {
+    margin: 0 0 2px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-2);
+  }
+  h4 .hint {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: normal;
+  }
+  /* A label to the left of its box (v0.8 E290); number boxes short, the unit beside. */
+  .row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .wh {
+    flex-wrap: wrap;
+  }
+  .row > input,
+  .row > select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  input.short,
+  select.short {
+    width: 4.6em;
+  }
+  label.tick {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+  .foot {
+    margin-top: 12px;
+  }
+  .wh input.mm {
+    width: 3.9em;
+  }
+  section.wide table {
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
     margin-bottom: 6px;
   }
-  .terms th:nth-child(1) {
+  section.wide th:nth-child(1) {
     width: 17%;
   }
-  .terms th:nth-child(4) {
+  section.wide th:nth-child(4) {
     width: 36%;
   }
-  .terms th:nth-child(5) {
+  section.wide th:nth-child(5) {
     width: 26px;
   }
-  .terms th {
+  section.wide th {
     text-align: left;
     font-weight: 500;
     font-size: 12px;
     color: var(--text-3);
   }
-  .terms td input,
-  .terms td select {
+  section.wide td input,
+  section.wide td select {
     width: 100%;
   }
-  .terms .x {
+  section.wide .x {
     padding: 2px 6px;
   }
   /* A voltage with AC or DC still to pick (v0.6 E30): a notice on the form, not a finding. */
@@ -372,11 +536,6 @@
   .who {
     display: flex;
     flex-direction: column;
-  }
-  .serial {
-    font-size: 10px;
-    color: var(--text-3);
-    letter-spacing: 0.04em;
   }
   .hint {
     font-size: 12px;
@@ -399,38 +558,13 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  .two {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-  }
-  .two input {
-    width: 100%;
-    box-sizing: border-box;
-    min-width: 0;
-  }
-  .size {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-    color: var(--text-2);
-  }
   .wh {
     display: flex;
     align-items: center;
     gap: 4px;
   }
   .wh input {
-    width: 5.5em;
-  }
-  .section {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-3);
-    border-top: 1px solid var(--line);
-    padding-top: 6px;
+    width: 4.6em;
   }
   .files {
     display: flex;

@@ -12,7 +12,7 @@
 import { deviceById, elementDevice } from "./ga";
 import type { Element, GaItem, ParamValue, Project } from "./model";
 import { EARTH_BAR_THREADS } from "./model";
-import type { ProjectDevice } from "./devices";
+import { DEVICE_COL_LABELS, deviceCell, kindColumns, type ProjectDevice } from "./devices";
 import { getSymbol, TIMER_FUNCTIONS } from "./symbols";
 
 /** One property a device can set on its part. */
@@ -151,4 +151,39 @@ export function earthBarDriven(project: Project, it: GaItem): { field: "thread" 
 /** Where an earth bar and its device differ (v0.8 E291). */
 export function earthBarDiffers(project: Project, it: GaItem): ReturnType<typeof earthBarDriven> {
   return earthBarDriven(project, it).filter((x) => String(x.value) !== String(x.own));
+}
+
+// ---------------------------------------------------------------------------
+// A device's chips (v0.8 E290): what matters for its kind, short and labelled, on its row and its page's heading.
+
+/** One chip: *Takes 24 V AC*, *Draw not set* (amber). */
+export interface DeviceChip {
+  key: string;
+  label: string;
+  text: string;
+  unset: boolean;
+}
+
+const CHIP_LABEL: Partial<Record<Drive["field"], string>> = { aux: "Aux NO", auxNc: "Aux NC", testPin: "Lamp test", safety: "Safety isolating", code: "Code" };
+
+/**
+ * What a device's row and page heading show (v0.8 E290): its kind's figures (E125), amber where one Simulate reads
+ * isn't set, then each setting it gives its part (E291) that's set, and an earth bar's thread. Never a figure twice.
+ */
+export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip[] {
+  const out: DeviceChip[] = kindColumns(kind, [d]).map((c) => {
+    const v = deviceCell(d, c, kind);
+    return { key: c, label: DEVICE_COL_LABELS[c], text: v.unset ? "not set" : v.text || "–", unset: v.unset };
+  });
+  const rec = d as Record<string, unknown>;
+  for (const x of kindDrives(kind)) {
+    const v = rec[x.field];
+    if (v === undefined || out.some((c) => c.key === x.field)) continue;
+    const text = x.field === "timing" ? (x.options?.find((o) => o.value === v)?.label.split(":")[0] ?? String(v)) : drivenText(v as ParamValue);
+    out.push({ key: x.field, label: kind === "connBlock" && x.field === "ways" ? "Terminals" : (CHIP_LABEL[x.field] ?? x.label), text, unset: false });
+  }
+  if (typeof rec.ways === "number" && !out.some((c) => c.key === "ways")) out.push({ key: "ways", label: kind === "connBlock" ? "Terminals" : "Ways", text: String(rec.ways), unset: false });
+  if (typeof rec.thread === "string") out.push({ key: "thread", label: "Thread", text: rec.thread, unset: false });
+  if (typeof rec.colour === "string" && (kind === "lamp" || kind === "pushbutton")) out.push({ key: "colour", label: "Colour", text: rec.colour, unset: false });
+  return out;
 }
