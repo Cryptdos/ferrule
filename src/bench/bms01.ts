@@ -18,6 +18,7 @@
  * Laid out from coordinates and left untidied on purpose: it's the "before"
  * picture. Not shipped in the exe; written to a file by scripts/build-bms01.ts.
  */
+import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
@@ -703,6 +704,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   refreshConductors(p);
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
   colourTheRest(p);
+  // Its devices say what their parts are drawn with (v0.8 E291).
+  fillDevicesFromParts(p);
   return {
     project: p,
     plant: { PSU, BAT, FA, FOS, SFD, EFD, SF, EF, DMP1, DMP2, TT1, TT2, TT3, HT1, DPS1, DPS2, FLT, VLV, M1, M2 },

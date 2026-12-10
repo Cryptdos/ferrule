@@ -2,6 +2,7 @@
  * Drawn annotations built from text or from the project: formatted notes
  * (a small Markdown), the revision list and the symbol legend.
  */
+import { withDevice } from "./drives";
 import { lineUnits, type Vec } from "./geometry";
 import { cleanSize, sizeText, type Element, type Project } from "./model";
 import { colourText } from "./wirecolours";
@@ -663,9 +664,9 @@ export function legendEntries(project: Project): LegendEntry[] {
       const def = getSymbol(el.symbol);
       if (!def || def.bench === "annotate" || el.symbol === "junction" || el.symbol === "plant-view") continue;
       // A link end in each of its two shapes, drawn linked (A27).
-      const name = el.symbol === "link" ? `Link end: ${el.params.source !== false ? "source" : "destination"}` : variantName(el);
+      const name = el.symbol === "link" ? `Link end: ${el.params.source !== false ? "source" : "destination"}` : variantName(withDevice(project, el));
       if (seen.has(name)) continue;
-      const params = { ...el.params };
+      const params = { ...withDevice(project, el).params };
       delete params.xrefDx;
       delete params.xrefDy;
       delete params.onBlock;

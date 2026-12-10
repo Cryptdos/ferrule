@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { kindDrives } from "../../core/drives";
+  import type { DrivenField } from "../../core/devices";
+  import { EARTH_BAR_THREADS } from "../../core/model";
   import type { DeviceComms } from "../../core/addresses";
   /**
    * A device's Properties in Design's Devices view (v0.5 A70): the device the picked row has, a device picked
@@ -42,14 +45,15 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "terminals">>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "terminals" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
       const id = lib.id;
       void run("save", async () => {
         // null clears a value in the library (undefined wouldn't be sent).
-        const sent = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined || v === 0 ? null : v]));
+        // An auxiliary count of 0 is a value (v0.8 E291): a device with none.
+        const sent = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined || (v === 0 && k !== "aux" && k !== "auxNc") ? null : v]));
         deviceLibrary.put(await api.devices.update(id, sent as never));
       });
       return;
@@ -222,7 +226,45 @@
       </label>
     {/if}
     {#if says.poles}
-      <label title="How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more">Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
+      {@const drawn = ["mcb", "isolator", "fuse", "pushbutton", "selector"].includes(dev.kind)}
+      <label title={drawn ? "How many poles it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's, in its Properties)" : "How many poles (changeover contacts) it has. Draft numbers a relay's terminals; only Check reads this, warning when its contacts use more"}>Poles <input type="number" min="0" step="1" value={dev.poles ?? ""} placeholder="–" onchange={(e) => save({ poles: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
+    {/if}
+    <!-- What else it sets on its part (v0.8 E291): empty, what Draft sets stands. Poles and ways have their own rows. -->
+    {#each kindDrives(dev.kind).filter((d) => d.field !== "poles" && d.field !== "ways") as d (d.field)}
+      {@const v = (dev as unknown as Record<string, unknown>)[d.field]}
+      {@const tip = d.terminals ? "Set on the part it's given: greyed there at this, and Check says where it's drawn otherwise (Take the device's). Empty, what Draft sets stands" : "Drawn on the part it's given, and simulated: greyed there at this. Empty, what Draft sets stands"}
+      {#if d.type === "bool"}
+        <label title={tip}>{d.label}
+          <select value={v === true ? "yes" : v === false ? "no" : ""} onchange={(e) => save({ [d.field]: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
+            <option value="">–</option><option value="yes">Yes</option><option value="no">No</option>
+          </select>
+        </label>
+      {:else if d.type === "select"}
+        <label title={tip}>{d.label}
+          <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : d.field === "positions" ? Number(x) : x }); }}>
+            <option value="">–</option>
+            {#each d.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+          </select>
+        </label>
+      {:else if d.type === "number"}
+        <label title={tip}>{d.label}
+          <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : Number(x) }); }}>
+            <option value="">–</option>
+            {#each Array.from({ length: (d.max ?? 0) - (d.min ?? 0) + 1 }, (_, i) => (d.min ?? 0) + i) as n (n)}<option value={String(n)}>{n}</option>{/each}
+          </select>
+        </label>
+      {:else}
+        <label title={tip}>{d.label} <input value={String(v ?? "")} placeholder="–" onchange={(e) => save({ [d.field]: e.currentTarget.value.trim() || undefined })} /></label>
+      {/if}
+    {/each}
+    {#if dev.kind === "earthBar" || !dev.kind}
+      <!-- An earth bar's thread (v0.8 E291); its ways are Ways. Taken onto the bar by hand. -->
+      <label title="Its thread: the bar on the layout is greyed at this, and Check says where it's otherwise (Take the device's). Empty, the layout's stands">Thread
+        <select value={dev.thread ?? ""} onchange={(e) => save({ thread: e.currentTarget.value || undefined })}>
+          <option value="">–</option>
+          {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
+        </select>
+      </label>
     {/if}
     {#if says.rated}
       <!-- A protective or switching device's rated current, and what prints with it on the part (v0.8 E107). -->
@@ -247,7 +289,7 @@
       <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
     {/if}
     {#if says.ways}
-      <label title="How many wires it takes. Each wire drawn onto a distribution block needs a way, and Check warns when the block's device has fewer">Ways <input type="number" min="0" step="1" value={dev.ways ?? ""} placeholder="–" onchange={(e) => save({ ways: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
+      <label title={dev.kind === "block" ? "How many wires it takes. Each wire drawn onto a distribution block needs a way, and Check warns when the block's device has fewer" : "How many ways or terminals it has: its part is greyed at this, and Check says where it's drawn with another (Take the device's)"}>{dev.kind === "connBlock" ? "Terminals" : "Ways"} <input type="number" min="0" step="1" value={dev.ways ?? ""} placeholder="–" onchange={(e) => save({ ways: Math.floor(num(e.currentTarget.value) || 0) })} /></label>
     {/if}
     {#if lib}
       <label>Notes <input value={lib.notes} placeholder="e.g. coil 24 V DC, 4 changeover" onchange={(e) => save({ notes: e.currentTarget.value })} /></label>

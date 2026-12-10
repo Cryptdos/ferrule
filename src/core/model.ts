@@ -62,8 +62,9 @@ export const FORMAT = "ferrule";
  * 55: v0.8.x10 step 9a (E267, E264), a plant device has terminals, a row each; a lamp device can set its colour.
  * 56: v0.8.x11 step 3 (E276), a wire's colour has a place of its own along it (colourAt).
  * 57: v0.8.x11 step 4a (E286), a DIN rail keeps the way it runs (upright), as trunking does.
+ * 58: v0.8.x11 step 6a (E291), a device sets what its part is: timing, code, auxiliaries, positions, a lamp's T, ….
  */
-export const FORMAT_VERSION = 57;
+export const FORMAT_VERSION = 58;
 
 export type ParamValue = string | number | boolean;
 

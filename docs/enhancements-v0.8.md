@@ -3379,7 +3379,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Nothing is added to a device or taken from it by this entry: the same fields, laid out.
   - *From the sweep, 10 Dec 2026:* E291 adds fields by kind. It's built first, and its fields go in the page's *Electrical* block, or a block named for the kind where they aren't electrical (a selector's positions), with a chip on the row for each that's set.
 
-- [ ] **E291. A device drives its part, for every kind.** *Tweak. `devices.ts` (`DeviceEntry`), `DeviceProps.svelte`, `Props.svelte`, `symbols.ts` (each part's `params`), `checks.ts`, R46, R48, R31. Raised and ruled 10 Dec 2026, on build 0.8.157. Widens E264 (a lamp's colour) to every kind in *Suits*.*
+- [x] **E291. A device drives its part, for every kind.** *Built: PR 361.* *Tweak. `devices.ts` (`DeviceEntry`), `DeviceProps.svelte`, `Props.svelte`, `symbols.ts` (each part's `params`), `checks.ts`, R46, R48, R31. Raised and ruled 10 Dec 2026, on build 0.8.157. Widens E264 (a lamp's colour) to every kind in *Suits*.*
 
   **What's wanted.** *Your words:* every configurable property of a part is configured on the device that suits it, so parts are co-ordinated with their devices and real equipment drives what they do.
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
-  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem } from "../../core/ops";
+  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, takeEarthBarDevice } from "../../core/ops";
+  import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
     VIEW_NAMES,
@@ -304,16 +305,31 @@
     {#if one.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->
       {@const z = earthBarSize(one)}
+      {@const byDev = new Map(earthBarDriven(editor.project, one).map((x) => [x.field, x]))}
       <div class="grid">
         <label>X (mm)<input type="number" step="5" value={one.x} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { x: num(e.currentTarget.value) }))} /></label>
         <label>Y (mm)<input type="number" step="5" value={one.y} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { y: num(e.currentTarget.value) }))} /></label>
-        <label>Thread
-          <select value={z.hole} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { hole: e.currentTarget.value }))}>
-            {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
-          </select>
-        </label>
-        <label>Ways<input type="number" step="1" min={EARTH_BAR_WAYS[0]} max={EARTH_BAR_WAYS[1]} value={z.points} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { points: num(e.currentTarget.value) }))} /></label>
+        <!-- Its device's thread and ways, where the device sets them (v0.8 E291): greyed, taken by hand. -->
+        {#if byDev.get("thread")}
+          <label class="off" title="Its device's, set in Devices: Take the device's sizes the bar to it">Thread<select disabled><option>{byDev.get("thread")!.value} (its device's)</option></select></label>
+        {:else}
+          <label>Thread
+            <select value={z.hole} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { hole: e.currentTarget.value }))}>
+              {#each EARTH_BAR_THREADS as t (t)}<option value={t}>{t}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if byDev.get("ways")}
+          <label class="off" title="Its device's, set in Devices: Take the device's sizes the bar to it">Ways<input type="number" disabled value={byDev.get("ways")!.value} /></label>
+        {:else}
+          <label>Ways<input type="number" step="1" min={EARTH_BAR_WAYS[0]} max={EARTH_BAR_WAYS[1]} value={z.points} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { points: num(e.currentTarget.value) }))} /></label>
+        {/if}
       </div>
+      {@const barDiffers = earthBarDiffers(editor.project, one)}
+      {#if barDiffers.length}
+        <p class="hint differs">Drawn with {barDiffers.map((x) => `${x.label.toLowerCase()} ${x.own}`).join(" and ")}: not as its device has it.</p>
+        <div class="buttons"><button onclick={() => editor.apply((p) => takeEarthBarDevice(p, ip.id, one.id))} title="Size the bar to its device's thread and ways">Take the device's</button></div>
+      {/if}
       <p class="hint">{z.length} × {z.width} mm, from its thread and ways: {z.points} holes {earthBarPitch(z.hole)} mm apart, a fixing slot at each end.</p>
       <!-- The earth points the job needs (v0.8 E230). -->
       {@const need = earthPointsLine(editor.project)}
@@ -638,6 +654,13 @@
   h3 {
     margin: 0;
     font-size: 14px;
+  }
+  label.off {
+    color: var(--text-3);
+  }
+  /* An earth bar drawn otherwise than its device (v0.8 E291): a warning, amber. */
+  .hint.differs {
+    color: var(--warn);
   }
   .hint {
     font-size: 12px;

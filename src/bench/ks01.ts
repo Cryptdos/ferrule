@@ -18,6 +18,7 @@
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
  */
+import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign } from "../core/design";
@@ -71,7 +72,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1372,13 +1373,59 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   ]);
   routePage(avoid, wtext);
   setWireColourAt(p, page.id, wires.slidColour.id, 0.85);
+
+  // ---------------------------------------------------------------- 17. Devices drive parts
+  // E291 (v0.8.x11): a device sets what its part is. What changes no terminal is drawn from it (a timer's timing and
+  // its maker's code); what changes terminals (a breaker's poles) is greyed at the device's, said by Check where it
+  // differs, and taken by hand. Where the device leaves one empty, the part's own stands. The timers' devices say
+  // nothing of what they take or draw, and the lamps have none, so nothing here loads the supplies the other sheets read.
+  const devices = sheet("Devices");
+  const d24 = rail(V24!.id, 4, 10, 136);
+  const d0 = rail(V0!.id, 4, 70, 136);
+  const timedDev = dev({ name: "Timer relay 24 V AC, off delay", part: "TMR-OFF", kind: "timer", w: 18, h: 80, poles: 1, timing: "off", code: "B" });
+  const intervalDev = dev({ name: "Timer relay 24 V AC, interval", part: "TMR-INT", kind: "timer", w: 18, h: 80, poles: 1, timing: "interval" });
+  const timedA = add("coil", 20, 40, { label: "TIMED A", params: { type: "timer", mode: "on", time: "5s" } });
+  const timedB = add("coil", 66, 40, { label: "TIMED B", params: { type: "timer", mode: "on", time: "2s", code: "A" } });
+  timedA.device = timedDev.id;
+  timedB.device = intervalDev.id;
+  for (const [coil, x] of [[timedA, 20], [timedB, 66]] as const) {
+    w([d24, String(x - 4)], [coil, "A1"]);
+    w([coil, "A2"], [d0, String(x - 4)]);
+    const c = add("contact", x + 16, 30, { params: { contact: "no" } });
+    linkContact(p, c.id, coil.id);
+    const lampT = add("lamp", x + 16, 52, { label: "TIMED" });
+    w([d24, String(x + 12)], [c, "13"]);
+    w([c, "14"], [lampT, "+V"]);
+    w([lampT, "-V"], [d0, String(x + 12)]);
+    parts[coil === timedA ? "timedA" : "timedB"] = coil;
+    parts[coil === timedA ? "timedAContact" : "timedBContact"] = c;
+  }
+  const threeDrawn = add("isolator", 110, 20, { label: "3P DRAWN", params: { function: "breaker", poles: 3, operator: "none" } });
+  threeDrawn.device = dev({ name: "MCB 2P 6 A type B", part: "MCB-6B2", kind: "mcb", w: 36, h: 85, ratedA: 6, prints: "type B", poles: 2 }).id;
+  const brkLamp = add("lamp", 110, 50, { label: "AFTER" });
+  w([d24, "110"], [threeDrawn, "1"]);
+  w([threeDrawn, "2"], [brkLamp, "+V"]);
+  w([brkLamp, "-V"], [d0, "110"]);
+  parts.threeDrawn = threeDrawn;
+  note(6, 74, [
+    "TIMED A: its device sets Off delay and code B,",
+    "drawn so, its own On kept under; its contact follows.",
+    "TIMED B: its device sets Interval, no code: its own (A).",
+    "3P DRAWN: 3 poles drawn, its device has 2: Check says",
+    "so; Properties greys Poles at 2, Take the device's (E291).",
+  ]);
+  routePage(avoid, devices);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
+  // Its devices say what their parts are drawn with (v0.8 E291).
+  fillDevicesFromParts(p);
+  // TIMED B's device leaves its maker's code empty (E291): the part's own stands. Filled from its part, it's cleared.
+  delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices },
     ga,
     parts,
     wires,

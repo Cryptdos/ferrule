@@ -6,7 +6,8 @@
  */
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
-import { isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice } from "./devices";
+import { earthBarDiffers, partDiffers } from "./drives";
+import { drivenFields, isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -2094,6 +2095,28 @@ export function setTagLocks(project: Project, ids: string[], locked: boolean): v
   for (const page of project.pages) for (const el of page.elements) if (want.has(el.id)) el.params.locked = locked;
 }
 
+/**
+ * *Take the device's* (v0.8 E291, R48): a part redrawn to what its device says for what changes its terminals
+ * (poles, auxiliaries, changeover, positions, a lamp's T, ways), by hand, one undo step. Wires on terminals that
+ * stay keep their place; a wire on one that goes is left loose, and Check says so.
+ */
+export function takeDevice(project: Project, pageId: string, id: string): void {
+  const el = getPage(project, pageId).elements.find((e) => e.id === id);
+  if (!el) throw new OpError(`No element "${id}" on this sheet`);
+  const differs = partDiffers(project, el);
+  if (!differs.length) return;
+  updateElement(project, pageId, id, { params: Object.fromEntries(differs.map((x) => [x.drive.param, x.value])) });
+}
+
+/** *Take the device's* for an earth bar on a layout (v0.8 E291): its thread and ways as its device has them. */
+export function takeEarthBarDevice(project: Project, pageId: string, id: string): void {
+  const it = getPage(project, pageId).gaItems?.find((x) => x.id === id);
+  if (!it) throw new OpError(`No layout item "${id}" on this sheet`);
+  const differs = earthBarDiffers(project, it);
+  if (!differs.length) return;
+  updateGaItem(project, pageId, id, Object.fromEntries(differs.map((x) => [x.field === "thread" ? "hole" : "points", x.value])));
+}
+
 /** Edit an element anywhere in the project (the table view isn't tied to one sheet). */
 export function updateElementAnywhere(project: Project, id: string, patch: ElementPatch): void {
   const page = project.pages.find((p) => p.elements.some((e) => e.id === id));
@@ -3140,6 +3163,13 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const t = patch.prints?.trim();
     if (t) dev.prints = t;
     else delete dev.prints;
+  }
+  // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
+  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread"] as const) {
+    if (!(k in patch)) continue;
+    const v = drivenFields({ [k]: patch[k] })[k];
+    if (v === undefined) delete dev[k];
+    else (dev as unknown as Record<string, unknown>)[k] = v;
   }
   // A push button's colour (v0.8 E141): black is the start, so it isn't kept.
   if ("colour" in patch) {

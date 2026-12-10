@@ -31,6 +31,7 @@
     setConductorSize,
     setConductorReleased,
     updateElement,
+    takeDevice,
     setViewSpan,
     setViewMarkAt,
     followWire,
@@ -57,6 +58,7 @@
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import FieldInput from "./FieldInput.svelte";
+  import { drivenText, partDiffers, partDriven } from "../../core/drives";
   import SheetProps from "./SheetProps.svelte";
   import MarkdownEditor from "./MarkdownEditor.svelte";
 
@@ -486,8 +488,12 @@
         <p class="hint">Pick its supply: its arrows are counted and named from the supply's conductors, and what Check and Simulate read as its voltage comes from it.</p>
       {/if}
     {/if}
+    <!-- What its device sets (v0.8 E291, R46): greyed at the device's value; where it changes terminals and differs, said. -->
+    {@const driven = new Map(partDriven(editor.project, one).map((x) => [x.drive.param, x]))}
+    {@const differs = partDiffers(editor.project, one)}
     {#each def.params.filter((x) => !x.hidden && (typeof x.hideOff === "function" ? !x.hideOff(one) : !x.hideOff || paramApplies(x, one, editor.project))) as p (p.key)}
       {@const v = one.params[p.key] ?? p.default}
+      {@const dv = driven.get(p.key)}
       {#if !paramApplies(p, one, editor.project)}
         <label class="off" title="Doesn't apply to this {def.name.toLowerCase()} as it's set">
           {p.labelFor?.(one) ?? p.label}
@@ -503,6 +509,17 @@
             <option>{p.options?.find((o) => o.value === dev.colour)?.label ?? dev.colour} (its device's)</option>
           </select>
         </label>
+      {:else if dv}
+        {@const shown = (x: ParamValue) => p.options?.find((o) => o.value === String(x))?.label ?? drivenText(x)}
+        <label class="off" title={dv.drive.terminals ? "Its device's, set in Devices: Take the device's draws the part to it" : `Its device's, set in Devices; its own (${shown(dv.own)}) is kept, and back if the device's is cleared or the device changed`}>
+          {p.labelFor?.(one) ?? p.label}
+          <select disabled>
+            <option>{shown(dv.value)} (its device's)</option>
+          </select>
+        </label>
+        {#if dv.drive.terminals && String(dv.value) !== String(dv.own)}
+          <p class="hint differs">Drawn with {shown(dv.own)}: not as its device has it.</p>
+        {/if}
       {:else if p.type === "bool"}
         <label class="check">
           <input type="checkbox" checked={v === true} onchange={(e) => setParam(p.key, e.currentTarget.checked)} />
@@ -546,6 +563,12 @@
         </label>
       {/if}
     {/each}
+    {#if differs.length}
+      <!-- Drawn otherwise than its device for what changes its terminals (v0.8 E291, R48): taken by hand, one undo step. -->
+      <div class="buttons">
+        <button onclick={() => { const id = one.id; editor.apply((p) => takeDevice(p, editor.pageId, id)); }} title="Redraw the part as its device has it: wires on terminals that stay keep their place; one on a terminal that goes is left loose">Take the device's</button>
+      </div>
+    {/if}
     {#if one.symbol === "isolator"}
       <p class="hint">
         {#if one.params.function === "contactor"}
@@ -1219,6 +1242,10 @@
   }
   label.off {
     color: var(--text-3);
+  }
+  /* A part drawn otherwise than its device (v0.8 E291): a warning, amber. */
+  .hint.differs {
+    color: var(--warn);
   }
   /* Nothing in the panel may be wider than the panel. */
   .props :global(label > input:not([type="checkbox"])),
