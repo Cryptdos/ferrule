@@ -4,9 +4,9 @@
  * uses one, so a project file always has the sizes it needs.
  */
 
-import type { IoPoint, ModuleType, PinInfo, PinRole, SupplyType } from "./model";
+import type { IoPoint, ModuleType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { POINT_FORMS, POINT_ROLES, clone } from "./model";
+import { POINT_FORMS, POINT_ROLES, PORT_KINDS, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS } from "./ga";
 
@@ -65,6 +65,39 @@ export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
   return out;
 }
 
+/**
+ * A plant device's terminal (v0.8 E267), a row as a plant's Terminals window has: its number (a whole number; none on
+ * a port), what's read at it (its id: L, N, COM), its group, and how it's shown (a port's symbol). A plant given the
+ * device takes them, in order. A device carries no points: they're the plant's, for Simulate.
+ */
+export interface DeviceTerminal {
+  n: string;
+  id?: string;
+  group?: string;
+  shownAs?: PortKind;
+}
+
+/** A device's terminals as read from a file or the library (v0.8 E267): a row each, in order. */
+export function parseDeviceTerminals(v: unknown): DeviceTerminal[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const kinds = new Set<string>(PORT_KINDS.map((k) => k.value));
+  const out = v
+    .filter((t): t is Record<string, unknown> => typeof t === "object" && t !== null)
+    .map((t) => {
+      const n = typeof t.n === "string" && /^\d+$/.test(t.n.trim()) ? t.n.trim() : "";
+      const id = typeof t.id === "string" ? t.id.trim() : "";
+      const group = typeof t.group === "string" ? t.group.trim() : "";
+      const shownAs = typeof t.shownAs === "string" && kinds.has(t.shownAs) ? (t.shownAs as PortKind) : undefined;
+      return { n: shownAs ? "" : n, ...(id ? { id } : {}), ...(group ? { group } : {}), ...(shownAs ? { shownAs } : {}) };
+    })
+    .filter((t) => t.n || t.shownAs);
+  return out.length ? out : undefined;
+}
+const withTerminals = (v: unknown): { terminals?: DeviceTerminal[] } => {
+  const t = parseDeviceTerminals(v);
+  return t ? { terminals: t } : {};
+};
+
 /** "door" (all door devices) from before "suits" listed schematic parts: now any part. */
 const suitsFrom = (k: unknown) => {
   const v = typeof k === "string" ? k : "";
@@ -103,6 +136,8 @@ export interface DeviceEntry {
   files: DeviceFile[];
   /** A controller module's model: its pins as entered from the datasheet. */
   module?: ModuleTemplate;
+  /** A plant device's terminals (v0.8 E267), a row each, in order. */
+  terminals?: DeviceTerminal[];
   /** Its expected draw, VA (v0.4.x M12). */
   va?: number;
   /** What it takes (v0.5 A38): a voltage, and AC, DC or either. */
@@ -163,6 +198,8 @@ export interface ProjectDevice {
   d: number;
   /** A controller module's model: its pins as entered from the datasheet. */
   module?: ModuleTemplate;
+  /** A plant device's terminals (v0.8 E267), a row each, in order: a plant given it takes them. */
+  terminals?: DeviceTerminal[];
   /** Its expected draw, VA (v0.4.x M12). */
   va?: number;
   /** What it takes, gives, its rating and efficiency, its poles (v0.5 A38, A70). */
@@ -180,7 +217,10 @@ export interface ProjectDevice {
   prints?: string;
   /** A distribution block's ways (v0.5 A23). */
   ways?: number;
-  /** A push button's colour (v0.8 E141), a code from `BUTTON_COLOURS`; with none, black. Shown on the door layout only. */
+  /**
+   * A push button's colour (v0.8 E141), a code from `BUTTON_COLOURS`; with none, black. Shown on the door layout only.
+   * A lamp's (v0.8 E264): set, every lamp given the device is that colour, its own kept under it; empty, its own stands.
+   */
   colour?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
@@ -261,6 +301,7 @@ export function parseDeviceEntry(v: unknown, id?: string): DeviceEntry {
     notes: typeof o.notes === "string" ? o.notes : "",
     files: Array.isArray(o.files) ? o.files.map(parseDeviceFile).filter((f): f is DeviceFile => !!f) : [],
     ...withModule(o.module),
+    ...withTerminals(o.terminals),
     ...electrics(o),
   };
 }
@@ -290,6 +331,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
       h: mm(o.h, 90),
       d: typeof o.d === "number" && o.d > 0 ? mm(o.d, 0) : 0,
       ...withModule(o.module),
+      ...withTerminals(o.terminals),
       ...electrics(o),
     });
   }
@@ -298,7 +340,7 @@ export function parseProjectDevices(v: unknown): ProjectDevice[] {
 
 /** The project's copy of a library entry. */
 export function projectCopy(e: DeviceEntry): ProjectDevice {
-  return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...electrics(e as unknown as Record<string, unknown>) };
+  return { id: e.id, serial: e.serial || newSerial(), name: e.name, maker: e.maker, part: e.part, kind: e.kind, w: e.w, h: e.h, d: e.d, ...(e.module ? { module: clone(e.module) } : {}), ...withTerminals(e.terminals), ...electrics(e as unknown as Record<string, unknown>) };
 }
 
 /** "Relay 4CO (Maker 1234…) 30.6 × 101.8" for lists. */
@@ -381,6 +423,7 @@ const FIELD_LABEL: Record<string, string> = {
   ways: "Ways",
   comms: "Network",
   module: "Module's terminals",
+  terminals: "Terminals",
 };
 const ORDER = Object.keys(FIELD_LABEL);
 type Fields = Record<string, unknown>;
@@ -397,6 +440,11 @@ export function fieldText(k: string, d: object): string {
   if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
   if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
   if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
+  // A plant device's terminals (v0.8 E267): how many, and each as it's read (*3 terminals: 1 L, 2 N, 3 PE*).
+  if (k === "terminals") {
+    const t = v as DeviceTerminal[];
+    return `${t.length} terminal${t.length === 1 ? "" : "s"}: ${t.map((x) => [x.n, x.id].filter(Boolean).join(" ") || x.shownAs).join(", ")}`;
+  }
   if (k === "comms") {
     const c = v as DeviceComms;
     return [...(c.ethernet ?? []), ...(c.serial ?? [])].join(", ") || "set";

@@ -1369,7 +1369,8 @@ const SYMBOLS: SymbolDef[] = [
     draw(el, t) {
       const r = LAMP_R;
       const d = r * Math.SQRT1_2;
-      const colour = str(el, "colour", "Wh");
+      // Its device's colour, where the device sets one, else its own (v0.8 E264, R46).
+      const colour = t?.lampColour || str(el, "colour", "Wh");
       const test = bool(el, "testPin", false);
       const prims: Prim[] = [
         line([0, -HALF], [0, -r]),
@@ -3363,6 +3364,8 @@ export interface GeometryText {
   maker?: string;
   /** A lamp's test terminal fed *From a rail* (v0.8 E142): the rail's name, printed above its stub. */
   testRail?: string;
+  /** A lamp's colour from its device (v0.8 E264): over its own, which is kept under it. */
+  lampColour?: string;
   /** The first of feeds of one supply side by side (v0.8 E143): how far the last is along, and the supply's name. */
   /**
    * Feeds grouped (v0.8 E143, E233): `to` is the last one's offset along the row (or down the column); a column's

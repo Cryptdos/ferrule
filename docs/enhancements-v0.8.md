@@ -3179,7 +3179,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   - The row of views looks like the buttons beside it (*Check*, *Points schedule*). It's drawn as tabs, joined to the view under them; the buttons stay buttons. The workbench row (Design, Draft…) keeps its own look.
 
-- [ ] **E264. A lamp's device can set its colour.** *Missing. `devices.ts`, `DeviceProps.svelte`, `symbols.ts` (a lamp's colour), `ga.ts`, `Props.svelte`, E141, R11, R14. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E264. A lamp's device can set its colour.** *Built: PR 350.* *Missing. `devices.ts`, `DeviceProps.svelte`, `symbols.ts` (a lamp's colour), `ga.ts`, `Props.svelte`, E141, R11, R14. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your ruling:* a lamp device has a field for its colour, which overrides the colour set in Draft: the real kit decides what a part is.
   - **A lamp device has a *Colour*, empty to start.** Set, every lamp given that device is that colour, on the schematic, the door and in Simulate; the lamp's own *Colour* in Draft is greyed, saying it's its device's. Empty, the lamp's own stands as now.
@@ -3206,7 +3206,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Right, the picked device's page:** its fields as now; *New device*, *Duplicate*, *To library…*, *Delete*; and *Used by*, each a link to its part or plant. Delete is refused while it's used, naming them (confirmed 9 Dec 2026): its parts are given another device or none by hand, then it's deleted.
   - Syncing with the library stays by hand, with its rundown (R12).
 
-- [ ] **E267. A plant device has terminals; giving it to a plant brings them.** *Missing. `devices.ts`, `DeviceProps.svelte`, `TerminalsDialog.svelte`, `design.ts`, `ops.ts`, v0.5 A66. Raised and ruled 9 Dec 2026, on build 0.8.141. The canvas's pairing window isn't built: there's no rundown. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *To draw, and giving a device*.*
+- [x] **E267. A plant device has terminals; giving it to a plant brings them.** *Built: PR 350.* *Missing. `devices.ts`, `DeviceProps.svelte`, `TerminalsDialog.svelte`, `design.ts`, `ops.ts`, v0.5 A66. Raised and ruled 9 Dec 2026, on build 0.8.141. The canvas's pairing window isn't built: there's no rundown. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *To draw, and giving a device*.*
 
   - *The workflow, in your words:* the plant is made first, from the description of operations, before the kit is known. The device is set up once it is, from its datasheet, with its real terminals. It's then given to the plant, and the points are set up on the plant, for Simulate.
   - **A device that suits plant has a Terminals table,** a row a terminal as a plant's Terminals window has (number, id, group, shown as), with *New terminal*. **Never one typed box of ids** (ruled again 9 Dec 2026).

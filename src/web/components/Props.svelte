@@ -495,6 +495,14 @@
             <option>{p.options?.find((o) => o.value === p.fixed)?.label ?? p.fixed ?? "–"}</option>
           </select>
         </label>
+      {:else if one.symbol === "lamp" && p.key === "colour" && dev?.colour}
+        <!-- A lamp's device sets its colour (v0.8 E264, R46): its own is greyed, kept under it. -->
+        <label class="off" title="Its device's colour, set in Devices; its own ({v}) is kept, and back if the device's is cleared or the device changed">
+          {p.label}
+          <select disabled>
+            <option>{p.options?.find((o) => o.value === dev.colour)?.label ?? dev.colour} (its device's)</option>
+          </select>
+        </label>
       {:else if p.type === "bool"}
         <label class="check">
           <input type="checkbox" checked={v === true} onchange={(e) => setParam(p.key, e.currentTarget.checked)} />
