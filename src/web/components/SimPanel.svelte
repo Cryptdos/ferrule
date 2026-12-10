@@ -15,6 +15,7 @@
   import { ampsRating } from "../../core/devices";
   import { unsupplied } from "../../core/sim";
   import { panelRows, pointView, powerRows, type PanelRow, type PowerRow } from "../../core/simpanel";
+  import { doorSheetParts } from "../../core/ga";
 
   let { editor, sim, onexpectations }: { editor: Editor; sim: Simulator; onexpectations?: () => void } = $props();
 
@@ -122,17 +123,20 @@
     const q = place.q.trim().toLowerCase();
     return !q || `${r.tag} ${r.label}`.toLowerCase().includes(q);
   };
-  const here = (sheet: number | undefined) => place.scope === "all" || sheet === sheetNow;
-  const inTab = (r: PanelRow, tab: string) => r.tab === tab && here(r.sheet) && match(r);
+  /** On a layout sheet, what its door works (v0.8 E259): *This sheet* lists those, through its details too. */
+  const doorParts = $derived(doorSheetParts(editor.project, editor.page));
+  const here = (sheet: number | undefined, r?: { ref: string; at?: string }) =>
+    place.scope === "all" || (doorParts ? !!r && doorParts.has(r.at ?? r.ref) : sheet === sheetNow);
+  const inTab = (r: PanelRow, tab: string) => r.tab === tab && here(r.sheet, r) && match(r);
   /** The Power tab's rows: on *This sheet*, those on it and what feeds them; each says how many under it are elsewhere. */
   const powerShown = $derived.by(() => {
     const keep = new Set<string>();
     const by = new Map(power.map((r) => [r.ref, r] as const));
     for (const r of power) {
-      if (!here(r.sheet) || !match(r)) continue;
+      if (!here(r.sheet, r) || !match(r)) continue;
       for (let x: PowerRow | undefined = r; x && !keep.has(x.ref); x = x.parent ? by.get(x.parent) : undefined) keep.add(x.ref);
     }
-    return power.filter((r) => keep.has(r.ref)).map((r) => ({ ...r, off: !here(r.sheet), elsewhere: power.filter((k) => !keep.has(k.ref) && nearestShown(k, keep, by) === r.ref).length }));
+    return power.filter((r) => keep.has(r.ref)).map((r) => ({ ...r, off: !here(r.sheet, r), elsewhere: power.filter((k) => !keep.has(k.ref) && nearestShown(k, keep, by) === r.ref).length }));
   });
   function nearestShown(r: PowerRow, keep: Set<string>, by: Map<string, PowerRow>): string | undefined {
     for (let x = r.parent ? by.get(r.parent) : undefined; x; x = x.parent ? by.get(x.parent) : undefined) if (keep.has(x.ref)) return x.ref;

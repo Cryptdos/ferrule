@@ -2386,16 +2386,27 @@
   const simPositions = $derived.by(() => {
     if (!sim) return null;
     const out: Record<string, number> = {};
-    for (const el of page.elements) if (el.symbol === "selector") out[el.id] = sim.state.inputs[el.id] ?? 0;
+    // Every selector's, so a door sheet's knobs turn too (v0.8 E255).
+    for (const pg of editor.project.pages) for (const el of pg.elements) if (el.symbol === "selector") out[el.id] = sim.state.inputs[el.id] ?? 0;
     return out;
   });
   /** Busbars on a live conductor, drawn live in their colour as wires are (v0.8 E202): their own, else their distribution's. */
+  /** The lines (distributions) live in Simulate (v0.8 E244): live on any sheet, every rail and feed of that line is. */
+  const liveLines = $derived.by(() => {
+    const out = new Set<string>();
+    if (!sim || !simLive) return out;
+    const live = (el: { id: string }) => editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)));
+    for (const pg of editor.project.pages) for (const el of pg.elements) if (isBar(el) && typeof el.params.dist === "string" && el.params.dist && !out.has(el.params.dist) && live(el)) out.add(el.params.dist);
+    return out;
+  });
   const liveRails = $derived.by(() => {
     if (!sim || !simLive) return [];
     const out: { x1: number; y1: number; x2: number; y2: number; bar: boolean; css: string[]; light: boolean }[] = [];
     for (const el of page.elements) {
       if (!isBar(el)) continue;
-      if (!editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)))) continue;
+      // Lit by its line (v0.8 E244): a rail with nothing wired to it on this sheet is still its line's.
+      const byLine = typeof el.params.dist === "string" && liveLines.has(el.params.dist);
+      if (!byLine && !editor.project.conductors.some((x) => x.terminals.some(([id, t]) => id === el.id && simLive.has(sim.circuit.nodes.get(`${id}:${t}`) ?? x.id)))) continue;
       // A feed is a point: nothing to draw along (v0.8 E143).
       if (el.params.drawsAs === "feed") continue;
       const len = Number(el.params.length) || 0;

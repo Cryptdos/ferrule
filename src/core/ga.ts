@@ -1760,6 +1760,16 @@ export function selectorWords(el: Element): string[] {
 /** Each position's direction, degrees from straight up, spread over the top (v0.8 E192). */
 const SELECTOR_ANGLES: Record<number, number[]> = { 2: [-45, 45], 3: [-45, 0, 45], 4: [-67.5, -22.5, 22.5, 67.5] };
 
+/**
+ * The direction a selector's knob points in Simulate (v0.8 E255): its position's, by E192's directions, degrees from
+ * straight up. `pos` is Simulate's: 0 off (or the first of two), 1 to 4 the numbered positions.
+ */
+export function selectorAngle(el: Element, pos: number): number {
+  const n = el.params.positions === "3" ? 3 : el.params.positions === "4" ? 4 : 2;
+  const i = n === 2 ? (pos ? 1 : 0) : n === 3 ? (pos === 1 ? 0 : pos === 2 ? 2 : 1) : Math.max(0, Math.min(3, pos - 1));
+  return (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!)[i]!;
+}
+
 /** The label plate a door device sits on, if any: the one its middle is on. */
 export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | undefined {
   const cx = it.x + it.w / 2;
@@ -1896,4 +1906,26 @@ export function freeHandlesOutOfLine(project: Project): void {
       const t = handleTie(project, it.refs[0]);
       if (t && !handleInLine(t)) it.free = true;
     }
+}
+
+/**
+ * What a layout sheet works in Simulate (v0.8 E259): the schematic parts its door devices are, and those of the door
+ * devices a detail on it shows, lamps included, so *This sheet* lists the door as a panel of its own. None where the
+ * sheet isn't a layout sheet.
+ */
+export function doorSheetParts(project: Project, page: Page): Set<string> | null {
+  if (!page.ga) return null;
+  const out = new Set<string>();
+  const take = (it: GaItem) => {
+    const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
+    if (dp) out.add(dp.el.id);
+  };
+  if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it);
+  for (const f of page.gaItems ?? []) {
+    if (f.kind !== "frame") continue;
+    const v = frameView(project, f);
+    if (v?.page.ga?.view !== "door-front") continue;
+    for (const it of v.page.gaItems ?? []) if (it.x < v.det.x + v.det.w && it.x + it.w > v.det.x && it.y < v.det.y + v.det.h && it.y + it.h > v.det.y) take(it);
+  }
+  return out;
 }

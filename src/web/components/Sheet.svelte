@@ -219,7 +219,7 @@
       <circle cx={d[0]} cy={d[1]} r="0.35" />
     {/each}
   </g>
-  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} />{/if}
+  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} />{/if}
   {#each drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->
