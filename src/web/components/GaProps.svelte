@@ -341,7 +341,7 @@
         <label>Length (mm)<input type="number" step="5" min="5" value={ts.length} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.upright ? { h: num(e.currentTarget.value) } : { w: num(e.currentTarget.value) }))} /></label>
       {:else if one.kind === "rail"}
         <!-- A DIN rail is 35 mm (v0.8 E251): only its length is typed or dragged. -->
-        {@const along = one.w >= one.h}
+        {@const along = !one.upright}
         <label>Width (mm)<input class="fixed" type="number" value={DIN_RAIL_MM} readonly title="All DIN rail is 35 mm" /></label>
         <label>Length (mm)<input type="number" step="5" min="5" value={along ? one.w : one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, along ? { w: num(e.currentTarget.value) } : { h: num(e.currentTarget.value) }))} /></label>
       {:else}

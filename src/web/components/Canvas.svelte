@@ -828,7 +828,7 @@
     if (g?.kind === "gadrag" && g.ids.length === 1 && !g.through) {
       const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
       if (!it) return null;
-      const r = { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h };
+      const r = { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h, ...(it.upright ? { upright: true as const } : {}) };
       const m = railMidway(page, r, layoutArea(), mmReach(), [it.id]);
       return m ? { m, r } : null;
     }
@@ -841,7 +841,8 @@
     const len = Math.max(20, dx >= dy ? dx : dy);
     const x = Math.min(g.start[0], g.cur[0]);
     const y = Math.min(g.start[1], g.cur[1]);
-    return dx >= dy ? { x, y: g.start[1] - 17.5, w: len, h: 35 } : { x: g.start[0] - 17.5, y, w: 35, h: len };
+    // The way it's drawn is its own (v0.8 E286), however short.
+    return dx >= dy ? { x, y: g.start[1] - 17.5, w: len, h: 35 } : { x: g.start[0] - 17.5, y, w: 35, h: len, upright: true as const };
   }
 
   /** *Close up* (v0.8 E195): offered on the line, never done by itself. */
@@ -1203,8 +1204,9 @@
       // Trunking: its length only (v0.8 E190). A DIN rail's width stays 35 mm (v0.8 E251): only its length is dragged.
       // An earth bar has no handle (E254).
       const rail = it?.kind === "rail";
-      const tw = (it?.kind === "trunking" && it.upright) || (rail && it!.h > it!.w);
-      const th = (it?.kind === "trunking" && !it.upright) || (rail && it!.w >= it!.h);
+      // Each by its own way (v0.8 E190, E286), not its longer side.
+      const tw = (it?.kind === "trunking" || rail) && !!it!.upright;
+      const th = (it?.kind === "trunking" || rail) && !it!.upright;
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
@@ -1671,7 +1673,7 @@
       // A rail dragged alone is held midway between two runs (v0.8 E201), over any guide.
       if (g.kind === "gadrag" && !g.through && g.ids.length === 1 && !held(e, "layout-free")) {
         const it = (page.gaItems ?? []).find((i) => i.id === g.ids[0] && i.kind === "rail");
-        const m = it ? railMidway(page, { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h }, layoutArea(), mmReach(), [it.id]) : null;
+        const m = it ? railMidway(page, { x: it.x + g.delta[0], y: it.y + g.delta[1], w: it.w, h: it.h, ...(it.upright ? { upright: true as const } : {}) }, layoutArea(), mmReach(), [it.id]) : null;
         if (m) {
           g.delta = m.axis === "x" ? [g.delta[0] + m.d, g.delta[1]] : [g.delta[0], g.delta[1] + m.d];
           g.guides = [];
@@ -1987,6 +1989,8 @@
           y: (horizontal ? (what === "rail" ? y : g.start[1]) - across / 2 : y) + (mid?.axis === "y" ? mid.d : 0),
           w: horizontal ? len : across,
           h: horizontal ? across : len,
+          // Its way as it was drawn (v0.8 E286), said either way, so a short level rail isn't taken for an upright one.
+          upright: horizontal ? undefined : true,
         }).id;
       });
       if (id) editor.selection = [id];

@@ -192,6 +192,15 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **KS-01's three cases:** TO CONTROLLER (sheet 3) wrapped as placed, its lines starting together; FROM DOOR SWITCH (sheet 5) wrapped and dragged under its arrow, centred (it shows its source's label, TO DI1, with its place); TO DI1 (sheet 6) wrapped and dragged left of its arrow, its lines ending together by the arrow. An older E148 test that held every link end to one line now leaves out those given a *Label width*.
 - **Prints:** KS-01 sheets 3, 5, 6 and 16 moved, as the plan has it; nothing else on any example.
 
+### Step 4a (PR 358): E286
+
+- **Seen in the code first** (no fixture had a rail shorter than 35 mm): the dashed line was drawn along a rail's longer side (`w >= h` in `GaLayer`), and the same test sat in `updateGaItem` (which side is held at 35), `railFill`, `railMidway`, `snapToRail`, `railUnder`, the size handle and Properties, so a 28 mm rail drawn level would have been read as upright everywhere, not only drawn turned.
+- **A rail keeps `upright` as trunking does** (format 57): set when it's added (from how it was drawn; a rail drawn by dragging says its way, so a short level one stays level), turned by R, kept in the file. `runsUp` (`ga.ts`) is the one reader, for a rail and for trunking; every place above reads it. A rail added is held to 35 mm across its way at once, centred where it was put.
+- **Drawn as perforated rail** (`railSlots`, `RAIL_SLOT`): lips 4 mm in, slots 18 × 6.3 mm round ended every 25 mm, centred on the length; under 18 mm, one slot 3 mm short of each end. **Called:** the slots are drawn paper-white on the rail's grey, with the lip lines thinner than the outline, as the board has them.
+- **KS-01's backplate gains a level rail 28 mm long** under the earth bars: one whole slot, run level. Its fill adds the info line every rail has (*rail 2: 0 of 28 mm used*), so KS-01's pinned findings gain that line.
+- **Tests moved with it:** E201's upright-runs test handed `railMidway` a box with no way of its own: it now says it's upright.
+- **Prints:** every backplate with a DIN rail moved (BMS-01 12, CP-01 5, CP-02 33, DB-01 4, KS-01 13), as the plan has it; nothing else.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

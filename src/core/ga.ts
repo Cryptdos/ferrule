@@ -755,7 +755,7 @@ export function stripSize(project: Project, refs: string[]): { w: number; h: num
 export function snapToRail(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">): number | null {
   let best: { y: number; d: number } | null = null;
   for (const r of page.gaItems ?? []) {
-    if (r.kind !== "rail" || r.h > r.w) continue; // horizontal rails only
+    if (r.kind !== "rail" || runsUp(r)) continue; // level rails only, by their own way (v0.8 E286)
     const centre = r.y + r.h / 2;
     const d = Math.abs(item.y + item.h / 2 - centre);
     const along = item.x + item.w > r.x && item.x < r.x + r.w;
@@ -771,7 +771,7 @@ export function snapToRail(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">
 export function railUnder(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | null {
   let best: { r: GaItem; d: number } | null = null;
   for (const r of page.gaItems ?? []) {
-    if (r.kind !== "rail" || r.h > r.w) continue;
+    if (r.kind !== "rail" || runsUp(r)) continue;
     const d = Math.abs(item.y + item.h / 2 - (r.y + r.h / 2));
     const along = item.x + item.w > r.x && item.x < r.x + r.w;
     if (along && d < 30 && (!best || d < best.d)) best = { r, d };
@@ -914,8 +914,9 @@ export function trunkingRun(page: Page, a: Vec, b: Vec, width: number, area: { w
  * With an earth bar alongside it in the channel (v0.8 E208), it's the pair's outline that's held midway (`pair`): `lo`
  * and `hi` are the outline's edges across, the rail's own where there's no bar.
  */
-export function railMidway(page: Page, rail: Box, area: { w: number; h: number }, reach: number, ignore: string[] = []): { d: number; gap: number; axis: "x" | "y"; a: number; b: number; at: number; lo: number; hi: number; pair?: true } | null {
-  const upright = rail.h > rail.w;
+export function railMidway(page: Page, rail: Box & { upright?: true }, area: { w: number; h: number }, reach: number, ignore: string[] = []): { d: number; gap: number; axis: "x" | "y"; a: number; b: number; at: number; lo: number; hi: number; pair?: true } | null {
+  // The rail's own way (v0.8 E286), not its shape.
+  const upright = !!rail.upright;
   const runs = (page.gaItems ?? []).filter((i) => i.kind === "trunking" && !ignore.includes(i.id));
   // Across the rail (c) and along it (span).
   const c = upright ? rail.x + rail.w / 2 : rail.y + rail.h / 2;
@@ -1299,7 +1300,7 @@ export function railFill(page: Page): RailFill[] {
   const out: RailFill[] = [];
   for (const rail of items) {
     if (rail.kind !== "rail") continue;
-    const horiz = rail.w >= rail.h;
+    const horiz = !runsUp(rail);
     const line = horiz ? rail.y + rail.h / 2 : rail.x + rail.w / 2;
     const r0 = horiz ? rail.x : rail.y;
     const r1 = r0 + (horiz ? rail.w : rail.h);
@@ -1955,6 +1956,31 @@ export function doorSheetParts(project: Project, page: Page): Set<string> | null
 
 /** A DIN rail's width across, mm (v0.8 E251): all DIN rail is 35 mm. */
 export const DIN_RAIL_MM = 35;
+
+/**
+ * Whether a run of trunking or a DIN rail runs up and down (v0.8 E190, E286): its own `upright`, never worked out from
+ * its longer side, so a rail shorter than its 35 mm still runs the way it was drawn. Anything else: by its shape.
+ */
+export function runsUp(it: { kind?: string; upright?: true; w: number; h: number }): boolean {
+  return it.kind === "rail" || it.kind === "trunking" ? !!it.upright : it.h > it.w;
+}
+
+/** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */
+export const RAIL_SLOT = { length: 18, width: 6.3, pitch: 25, lip: 4 } as const;
+
+/**
+ * How a DIN rail is drawn (v0.8 E286): along its own way, a thin line `lip` in from each long edge for the hat's lips,
+ * and its slots along its centre line, centred on its length, every `pitch`. A rail too short for one whole slot draws
+ * one shortened, 3 mm short of each end. `along` is mm from the rail's start along its way.
+ */
+export function railSlots(it: { w: number; h: number; upright?: true; kind?: string }): { length: number; slots: { along: number; length: number }[] } {
+  const L = runsUp({ ...it, kind: "rail" }) ? it.h : it.w;
+  const { length, pitch } = RAIL_SLOT;
+  const n = Math.floor((L - length) / pitch) + 1;
+  if (n < 1) return { length: L, slots: L > 6.5 ? [{ along: L / 2, length: L - 6 }] : [] };
+  const first = L / 2 - ((n - 1) * pitch) / 2;
+  return { length: L, slots: Array.from({ length: n }, (_, i) => ({ along: first + i * pitch, length })) };
+}
 
 /**
  * The items to move with a rail (v0.8 E253): the ones given, and every device and strip on any rail among them, as

@@ -3334,7 +3334,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Which side is read from where the label block sits against the arrow after a drag: over or under it when they overlap across, else left or right.
   - *My call:* link ends only. A part's wrapped label keeps E41's rule (labels sit left of a part, ending on the right).
 
-- [ ] **E286. A DIN rail is drawn with its slots, along its own direction.** *Fix and tweak. `GaLayer.svelte` (line 261), `ga.ts`, E251. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas, *On the sheet*.*
+- [x] **E286. A DIN rail is drawn with its slots, along its own direction.** *Built: PR 358.* *Fix and tweak. `GaLayer.svelte` (line 261), `ga.ts`, E251. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas, *On the sheet*.*
 
   - *What was found:* a rail shorter than its 35 mm width draws its dashed line across it: the line follows the longer side, not the rail.
   - The dashed line goes. A rail is drawn as perforated rail: slots along its centre, and a thin line 4 mm in from each edge for the hat's lips. Slots follow the rail's direction whatever its length.

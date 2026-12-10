@@ -67,7 +67,7 @@ describe("E201: a rail snaps midway between two runs", () => {
     const { back, add } = setup();
     add({ x: 0, y: 0, w: 40, h: 700 });
     add({ x: 200, y: 0, w: 40, h: 700 });
-    expect(railMidway(back, { x: 105, y: 50, w: 35, h: 500 }, area, 10)!.at).toBe(120);
+    expect(railMidway(back, { x: 105, y: 50, w: 35, h: 500, upright: true }, area, 10)!.at).toBe(120); // its own way (v0.8 E286)
   });
   test("none far from the middle, or with no run about", () => {
     const { back, add } = setup();
