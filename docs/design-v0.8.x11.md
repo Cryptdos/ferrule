@@ -147,12 +147,20 @@ Ten PRs. No more than the table has.
 9. **E292:** Points above Terminals on a plant's page, though terminals are filled in first; a point's strip at the foot of Controller as well as the module's strip under the rail; what several plant picked can set together.
 10. **E277:** a module's *Terminals…* still a pop-up.
 11. **E288's red** (found after the plan, not ruled): the 4.5:1 test isn't loosened. Words in red on Dark are lightened until they pass (`#f48771` gives 5.3:1 on `#5a1d1d`, 6.2:1 on `panel`); Dark+'s `#f14c4c` is kept where red is an edge or a mark with no words.
-12. **E279 in Layout** (found after the plan, not ruled): a layout item with no device keeps its link to its line in Equipment's *Parts*. The entry's fix is built where the link lands where you already are: a plant and a module.
+12. **E279 in Layout:** built as the entry says (§6, step 1): with no device, a door device's *Devices →* opens the Devices window; *In Design →* still goes to where a part is given its device.
 13. **E291, a property that changes a part's terminals** (poles, ways, auxiliaries, changeover, positions, a lamp's test terminal, an earth block's terminals): the box greyed at the device's value, nothing redrawn by itself, Check saying where they differ. **Ruled 10 Dec 2026, 19:25: the part gets *Take the device's***, as a plant has (R48); it's in the entry and is built in step 6a. To judge in testing: what happens to wires on a terminal that goes.
 
 ## 6. Changed during build
 
-*Filled in as the build goes.*
+### Step 1 (PR 355): E274, E275, E280, E282, E283, E279 (Layout's part)
+
+- **E274 and E275, seen failing first** on Dark: the part picker's icons near-black on the panel, the Network view's drawing black on dark grey. One cause: both draw through `Prims`, the sheet's own component, whose ink was written black. `Prims` now draws in `--prim-ink`, black unless a parent sets it; `SymbolIcon` and the Network view set it to the palette's text (and the paper under a symbol's filled parts to their own ground). Nothing on a sheet sets it: no print moved. *E274's list:* the Draft browser's part picker is the only list that draws part icons; Equipment's *Parts* and *To draw* have none.
+- **E282.** Design's bar is the same on each of its views: *Check*, *To draw…* | *Schedules* | *Devices…*, *Templates…* | *Import points…*, then the view's own after a rule. **Called:** *Templates…* and *Import points…* show on Controller and Network too (they were Plant's only), since the bar is one bar; *Devices…* left Parts' own buttons, where it was twice (R6). *Schedules* still opens on its Points tab.
+- **E283.** Draft's bar in the ruled order; nothing added or taken away.
+- **E280.** The floating window is hidden (kept, not closed) from *Place on sheet* or *Place another view* until the view is placed or the placing ends; it comes back where it was, on the same line. **Found and fixed with it:** `Esc` closed the hidden window rather than cancelling the placing, as the window still had the focus; a window that's away is now out of `Esc`'s reach. **Called:** To draw in a tile stays in its tile: it sits beside the sheet and covers nothing. A plant view is always placed once, so *with Alt held* needs nothing more.
+- **E279, in Layout.** A door device's *Devices →* with no device opens the Devices window (it went to the part's line in Equipment). *In Design →* is kept, and still goes to that line, where a part is given a device. **This corrects §5 point 12**, which had read it the other way: the list wins. The plant's and module's links are rebuilt with E292 in step 7.
+- **Prints:** nothing moved on any sheet of the five examples.
+- **README screenshots** are retaken at step 7b, when Design's layout settles, as x10 did at its last interface step.
 
 ## 7. What follows
 

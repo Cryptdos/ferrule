@@ -4,7 +4,7 @@
   /** How many are open: a new one opens a little down and right of the last, so none hides another. */
   let openCount = 0;
   /** Open windows, to close the topmost with Esc wherever the focus is. */
-  const stack = new Set<{ z: () => number; close: () => void }>();
+  const stack = new Set<{ z: () => number; close: () => void; away?: () => boolean }>();
   /** Where the next window to float should appear (a tile's window dragged out of its tile). */
   let nextAt: { x: number; y: number } | null = null;
   export function floatNextAt(x: number, y: number): void {
@@ -22,7 +22,8 @@
   /** Close the window on top (the one clicked last). False if none is open. */
   export function closeTopmost(): boolean {
     let top: { z: () => number; close: () => void } | null = null;
-    for (const w of stack) if (!top || w.z() > top.z()) top = w;
+    // A window folded away for a while (v0.8 E280) isn't on top: Esc cancels what it's away for, not the window.
+    for (const w of stack) if (!w.away?.() && (!top || w.z() > top.z())) top = w;
     top?.close();
     return !!top;
   }
@@ -49,8 +50,9 @@
     width,
     vw,
     store,
+    away = false,
     children,
-  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; store?: string; children: Snippet } = $props();
+  }: { title: string; onclose: () => void; wide?: boolean; width?: number; vw?: number; store?: string; away?: boolean; children: Snippet } = $props();
 
   /** Which window this is, and the tile it's in when it's docked (design-v0.3 §7). */
   const ctx = getContext<{ name: string; tile?: string } | undefined>("ferrule.window");
@@ -70,7 +72,7 @@
   $effect(() => {
     // A window in a tile isn't closed by Esc: tiles close from their bar.
     if (docked) return;
-    const me = { z: () => z, close: () => onclose() };
+    const me = { z: () => z, close: () => onclose(), away: () => away };
     stack.add(me);
     return () => {
       stack.delete(me);
@@ -189,8 +191,10 @@
 {#if docked}
   <div class="docked" role="region" aria-label={title} bind:this={win}>{@render children()}</div>
 {:else}
+<!-- `away`: hidden for a while and kept as it was, where it was (v0.8 E280: To draw while you place). -->
 <div
   class="window"
+  class:away
   bind:this={win}
   role="dialog"
   aria-label={title}
@@ -201,7 +205,7 @@
   style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
   onpointerdowncapture={raise}
   onkeydown={(e) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !away) {
       e.stopPropagation();
       onclose();
     }
@@ -230,6 +234,10 @@
 {/if}
 
 <style>
+  .window.away {
+    visibility: hidden;
+    pointer-events: none;
+  }
   .window {
     position: fixed;
     display: flex;

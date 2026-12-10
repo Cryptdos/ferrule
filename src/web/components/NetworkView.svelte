@@ -46,7 +46,8 @@
 
 <div class="nview">
   <div class="panel draw">
-    <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}">
+    <!-- Interface, not sheet (v0.8 E275): its lines and text in the theme's text on its panel. *Place as sheet* still makes ink on paper. -->
+    <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
       <Prims prims={diagram.prims} />
     </svg>
     <!-- The picked network's devices and their addresses (v0.7 E22): a column for each of its protocol's fields. -->

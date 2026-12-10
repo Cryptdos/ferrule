@@ -8,7 +8,7 @@ const bar = web("components/EditorView.svelte");
 describe("E262: To draw, a window", () => {
   test("on Draft's row where Plant was, and on Design's; it tiles", () => {
     expect(bar.match(/label="To draw…" active=\{!!open\.todraw\} onclick=\{\(\) => toggle\("todraw"\)\}/g)?.length).toBe(2);
-    expect(bar).toContain('<Modal title="To draw" store="todraw" width={760} onclose={() => toggle("todraw")}>');
+    expect(bar).toContain('<Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>');
     expect(web("docking.svelte.ts")).toContain('export const DOCKABLE = ["todraw",');
   });
   test("it leaves Design's tabs; Draft's Plant window is gone", () => {

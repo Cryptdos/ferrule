@@ -75,6 +75,7 @@
   const cy = $derived(geom.bbox.y + geom.bbox.h / 2);
 </script>
 
-<svg viewBox="{cx - size / 2} {cy - size / 2} {size} {size}" width={px} height={px} aria-hidden="true">
+<!-- Interface, not sheet (v0.8 E274): drawn in the theme's text, with no paper of its own. -->
+<svg viewBox="{cx - size / 2} {cy - size / 2} {size} {size}" width={px} height={px} aria-hidden="true" style="--prim-ink: var(--text); --paper: transparent">
   <Prims prims={geom.prims} />
 </svg>

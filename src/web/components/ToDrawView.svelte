@@ -41,7 +41,8 @@
       pinning = { id: t.item.id, spec: suggestPins(t.item) };
       return;
     }
-    startPlacing(editor, t.item);
+    // The window folds away while you place (v0.8 E280), and comes back as it was once placed or cancelled.
+    if (startPlacing(editor, t.item)) editor.todrawAway = true;
   }
 
   function pinAndPlace(e: SubmitEvent) {
@@ -57,7 +58,7 @@
       pinning = { id, spec: suggestPins(item) };
       return;
     }
-    startPlacing(editor, item);
+    if (startPlacing(editor, item)) editor.todrawAway = true;
   }
 </script>
 
@@ -131,7 +132,7 @@
         <span class="dot" title="Not drawn yet">●</span>
         <strong>{plantLabel(t.item)}</strong>
         <span class="what">{moduleLine(t.item)}{makerModel(editor.project, t.item) ? ` · ${makerModel(editor.project, t.item)}` : ""}{!t.item.terminals.length ? " · no terminals yet: Terminals… in its Properties" : ""}</span>
-        <button disabled={!t.item.terminals.length} onclick={() => startPlacing(editor, t.item)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
+        <button disabled={!t.item.terminals.length} onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Place it at the top of a sheet in Draft, terminals underneath">Place on sheet</button>
       </div>
     {/each}
     {#each modsDone as t (t.item.id)}
@@ -141,7 +142,7 @@
         {#if undrawn.length}<span class="dot" title="Not all drawn yet">●</span>{:else}<span class="tick">✓</span>{/if}
         <strong>{plantLabel(t.item)}</strong>
         <span class="what dim">{moduleLine(t.item)} · {sheets(t.sheets)}{#if undrawn.length}<span class="amber"> · {channelRuns(t.item, undrawn)} not drawn</span>{/if}</span>
-        {#if undrawn.length}<button onclick={() => startPlacing(editor, t.item)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
+        {#if undrawn.length}<button onclick={() => startPlacing(editor, t.item) && (editor.todrawAway = true)} title="Another view of it, for the channels not drawn yet: set its Channels once placed">Place another view</button>{/if}
       </div>
     {/each}
     {#if !lists.modules.length}<p class="hint pad">No controller modules yet.</p>{/if}

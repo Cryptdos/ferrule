@@ -3262,13 +3262,13 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Read at 0.8.141: Check has no such finding today.
   - *My call:* a warning, not an error; it's in the *Numbering and tags* group.
 
-- [ ] **E274. Part icons in lists are drawn in the theme's text colour.** *Fix. `SymbolIcon.svelte`, E260, R47. Raised 10 Dec 2026, on build 0.8.157.*
+- [x] **E274. Part icons in lists are drawn in the theme's text colour.** *Built: PR 355.* *Fix. `SymbolIcon.svelte`, E260, R47. Raised 10 Dec 2026, on build 0.8.157.*
 
   - *What was found:* on a dark theme the Parts list's text is light and its part icons are still black, so they barely show.
   - An icon in the interface reads the palette's text. A symbol on the sheet is untouched (R47: the sheet isn't themed).
   - **To look at once built.** The Parts list, the part picker and To draw, in each theme.
 
-- [ ] **E275. The Network view reads on a dark theme.** *Fix. `NetworkView.svelte`, E260, R47. Raised 10 Dec 2026, on build 0.8.157.*
+- [x] **E275. The Network view reads on a dark theme.** *Built: PR 355.* *Fix. `NetworkView.svelte`, E260, R47. Raised 10 Dec 2026, on build 0.8.157.*
 
   - *What was found:* on a dark theme the Network view's drawing is black on a dark ground.
   - *My call:* the view is interface, not a sheet, so its lines and text read the palette (text, lines, accent). *Place as sheet* still makes a sheet in ink on paper.
@@ -3303,7 +3303,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - The same on a module (`ControllerProps.svelte`) and a layout item (`GaProps.svelte`), which call it the same way.
   - *From the sweep, 10 Dec 2026:* with E292 the plant's and module's lines are in the plant's block and the module's strip. The rule is the same there: no device, no *Set on its device* line. Layout's Properties stays and is fixed as written.
 
-- [ ] **E280. *To draw* folds away while you place.** *Tweak. `ToDrawView.svelte`, `EditorView.svelte`, E262. Raised and ruled 10 Dec 2026, on build 0.8.157.*
+- [x] **E280. *To draw* folds away while you place.** *Built: PR 355.* *Tweak. `ToDrawView.svelte`, `EditorView.svelte`, E262. Raised and ruled 10 Dec 2026, on build 0.8.157.*
 
   - Picking *Place on sheet* hides the window; it comes back when the view is placed or the placing is cancelled (Esc). With Alt held to keep placing, it comes back after the last.
   - It comes back where and as it was (floating or tiled), on the same line.
@@ -3314,14 +3314,14 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Figures are 1.8 mm, regular weight, with a hairline of paper round them and no slab behind.
   - *Drawn in the picture, and ruled 10 Dec 2026 ("the mock-up is better"):* the figure in ink blue; the word *Live* dropped (the first figure is what's drawn now, *max* names the other); *no draw set* in dark amber at the same weight (R36: it's a warning, not a fault).
 
-- [ ] **E282. Design's top bar: Check, To draw | Schedules | Devices, Templates | Import points.** *Tweak. `EditorView.svelte`, E262, E263, R40. Raised and ruled 10 Dec 2026, on build 0.8.157.*
+- [x] **E282. Design's top bar: Check, To draw | Schedules | Devices, Templates | Import points.** *Built: PR 355.* *Tweak. `EditorView.svelte`, E262, E263, R40. Raised and ruled 10 Dec 2026, on build 0.8.157.*
 
   - Left to right: *Check*, *To draw…*, a rule, *Schedules*, a rule, *Devices…*, *Templates…*, a rule, *Import points…*.
   - *Points schedule* is renamed *Schedules*; it still opens on its Points tab from Design.
   - *Duplicate ×n…* goes (E278). ***Templates…* stays** (ruled 10 Dec 2026: it was missed from the order as written; templates are inserted from it). It sits beside *Devices…* (ruled 10 Dec 2026).
   - *My call:* a view's own buttons (Controller's *Add module*, *Unallocate*, *Suggest*; Network's *Place as sheet* and *Add network*; Parts' *New device*, *Set picked to…*, *Pick by type*) follow after a last rule, as now.
 
-- [ ] **E283. Draft's top bar: Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber.** *Tweak. `EditorView.svelte`. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas, *Draft*.*
+- [x] **E283. Draft's top bar: Check, To draw | Schedules, Expectations, Table | Supplies, Templates, Renumber.** *Built: PR 355.* *Tweak. `EditorView.svelte`. Raised and ruled 10 Dec 2026, on build 0.8.157. Picture: the canvas, *Draft*.*
 
   - Left to right: *Check*, *To draw…*, a rule, *Schedules*, *Expectations…*, *Table*, a rule, *Supplies*, *Templates*, *Renumber*. Nothing is added or removed.
 
