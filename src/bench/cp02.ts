@@ -23,6 +23,7 @@
  * - The door with its lamps, selectors and legend plates, a detail of the
  *   plates at 1:5, and the backplate.
  */
+import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { setAddress, setNetworkSetting } from "../core/addresses";
@@ -1218,6 +1219,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   void smallSheet;
   // Every panel wire has a colour (v0.8 E273): those left without take their supply's, else a signal's pink.
   colourTheRest(p);
+  // Its devices say what their parts are drawn with (v0.8 E291).
+  fillDevicesFromParts(p);
   return {
     project: p,
     plant: { UPS, PSU, NSW, DSP, FAI, SEF, PU1: PU[0]!, PU2: PU[1]!, HP1, HP2, AHU1: AHU[0]!, AHU2: AHU[1]!, EF1, EF2: EF[1]!, EF3: EF[2]!, DC, ATS, ...Object.fromEntries(LIFT.map((l, i) => [`LIFT${i + 1}`, l])) },

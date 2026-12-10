@@ -20,6 +20,7 @@
  *
  * No analogue values or power flow: a motor and a socket outlet are loads (v0.8 E106, E111).
  */
+import { withDevice } from "./drives";
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
@@ -432,7 +433,8 @@ export function compile(project: Project): Circuit {
           loads.push({ el: el.id, kind: "timer", a: n(el, "A1"), b: n(el, "A2") });
           timers.set(el.id, {
             delay: parseDelay(el.params.time),
-            mode: TIMER_MODES.includes(el.params.mode as TimerMode) ? (el.params.mode as TimerMode) : "on",
+            // Its timing from its device where that sets one (v0.8 E291); its time stays the drawing's.
+            mode: ((m) => (TIMER_MODES.includes(m as TimerMode) ? (m as TimerMode) : "on"))(withDevice(project, el).params.mode),
           });
           break;
         case "lamp":

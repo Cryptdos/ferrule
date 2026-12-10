@@ -36,11 +36,11 @@ describe("E286: a rail's way is its own", () => {
     const fat = addGaItem(project, plate.id, { kind: "rail", x: 300, y: 300, w: 80, h: 50 });
     expect([fat.w, fat.h, fat.upright]).toEqual([80, 35, undefined]);
   });
-  test("the file keeps it, at format 57", () => {
+  test("the file keeps it, from format 57", () => {
     const back = parseProject(JSON.parse(JSON.stringify(project)));
     const rails = back.pages.flatMap((p) => p.gaItems ?? []).filter((i) => i.kind === "rail");
     expect(rails.some((r) => r.upright === true)).toBe(true);
-    expect(FORMAT_VERSION).toBe(57);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(57);
   });
   test("a rail's fill reads its way, not its shape", () => {
     expect(railFill(sheets.doorPlate ?? plate).every((f) => typeof f.length === "number")).toBe(true);

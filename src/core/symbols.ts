@@ -3352,6 +3352,8 @@ export interface GeometryText {
   tag: string;
   /** Cross-reference under the tag (e.g. where the coil is). */
   xref?: string;
+  /** What the part's device sets on it that changes no terminal (v0.8 E291): drawn in place of its own. */
+  params?: Record<string, ParamValue>;
   /** A link end's own place (`2-7`, v0.8 E35), printed where it has no label. */
   own?: string;
   /** A plant or module view: the places of the plant's other views (v0.6 E28). */
@@ -3446,6 +3448,8 @@ function wrappedWidth(prims: Prim[]): number {
 
 export function localGeometry(el: Element, texts: string | GeometryText): Geometry {
   const t: GeometryText = typeof texts === "string" ? { tag: texts } : texts;
+  // Drawn with what its device sets (v0.8 E291), its own kept underneath.
+  if (t.params) el = { ...el, params: { ...el.params, ...t.params } };
   const def = requireSymbol(el.symbol);
   const d = def.draw(el, t);
   // With no cross-reference, close up the gap it would have left.

@@ -18,6 +18,7 @@
  * - The cover's wire sizes table, a revision list with its status, the door
  *   with its rain hood, danger label plate and panel data, the backplate.
  */
+import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { refreshConductors } from "../core/conductors";
 import { addSystem, setPlantDesign } from "../core/design";
@@ -425,6 +426,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // The incomer's cables are larger than the bars' wiring.
   for (const c of p.conductors) if (c.terminals.some(([el]) => el === qInc.id || el === inc.id)) setConductorSize(p, c.id, "120");
   void incSheet;
+  // Its devices say what their parts are drawn with (v0.8 E291).
+  fillDevicesFromParts(p);
   return {
     project: p,
     plant: { EM, HTR, AHU, EF },

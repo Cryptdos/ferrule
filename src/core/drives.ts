@@ -1,0 +1,154 @@
+/**
+ * A device drives its part, for every kind (v0.8 E291, R46, R48).
+ *
+ * Each property a device can set on the part it suits is one row here: the device's field, the part's param, the
+ * kinds of device that offer it and the parts it reaches. A property that changes nothing of the part's terminals
+ * (a timer's kind of timing, its maker's code, a transformer's *Safety isolating*, a motor's rating) is read from
+ * the device as the part is drawn and simulated, as a lamp's colour is (E264). One that changes its terminals
+ * (poles, auxiliaries, changeover, positions, a lamp's T, ways) is never redrawn by itself (R31): the part keeps what
+ * Draft set, Properties shows the device's greyed and says where they differ, Check says so, and *Take the
+ * device's* redraws the part to it by hand. A field the device leaves empty leaves the part's own standing.
+ */
+import { deviceById, elementDevice } from "./ga";
+import type { Element, GaItem, ParamValue, Project } from "./model";
+import { EARTH_BAR_THREADS } from "./model";
+import type { ProjectDevice } from "./devices";
+import { getSymbol, TIMER_FUNCTIONS } from "./symbols";
+
+/** One property a device can set on its part. */
+export interface Drive {
+  /** The device's field. */
+  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "safety" | "testPin" | "ways" | "positions" | "changeover" | "rating";
+  /** The part's param it sets. */
+  param: string;
+  /** As the device's page and the part's Properties name it. */
+  label: string;
+  /** The kinds of device that offer it (a device for anything offers all). */
+  kinds: string[];
+  /** The parts it reaches. */
+  symbols: string[];
+  /** Changes the part's terminals: shown, flagged and taken by hand, never drawn from the device by itself. */
+  terminals: boolean;
+  /** How it's entered on the device. */
+  type: "number" | "bool" | "text" | "select";
+  min?: number;
+  max?: number;
+  options?: { value: string; label: string }[];
+}
+
+// A timer's choices are read when asked for: symbols.ts, which they come from, is still loading when this is.
+export const DRIVES: Drive[] = [
+  { field: "timing", param: "mode", label: "Timing", kinds: ["timer"], symbols: ["coil"], terminals: false, type: "select", get options() { return TIMER_FUNCTIONS.map((f) => ({ value: f.value, label: f.label })); } },
+  { field: "code", param: "code", label: "Maker's function code", kinds: ["timer"], symbols: ["coil"], terminals: false, type: "text" },
+  { field: "poles", param: "poles", label: "Poles", kinds: ["mcb", "isolator", "fuse", "pushbutton", "selector"], symbols: ["isolator", "fuse", "pushbutton", "selector"], terminals: true, type: "number", min: 1, max: 4 },
+  { field: "aux", param: "aux", label: "Auxiliary poles NO", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
+  { field: "auxNc", param: "auxNc", label: "Auxiliary poles NC", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
+  { field: "positions", param: "positions", label: "Positions", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "select", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }, { value: "4", label: "4" }] },
+  { field: "changeover", param: "changeover", label: "Changeover", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "bool" },
+  { field: "testPin", param: "testPin", label: "Lamp test terminal (T)", kinds: ["lamp"], symbols: ["lamp"], terminals: true, type: "bool" },
+  { field: "ways", param: "terminals", label: "Terminals", kinds: ["connBlock"], symbols: ["connector-block"], terminals: true, type: "number", min: 2, max: 24 },
+  { field: "ways", param: "ways", label: "Ways", kinds: ["plugSocket"], symbols: ["plug-socket"], terminals: true, type: "number", min: 1, max: 12 },
+  { field: "safety", param: "safety", label: "Safety isolating", kinds: ["transformer"], symbols: ["transformer"], terminals: false, type: "bool" },
+  { field: "rating", param: "rating", label: "Rating", kinds: ["motor"], symbols: ["motor"], terminals: false, type: "text" },
+];
+
+/**
+ * The fields a device of a kind offers its part (v0.8 E291), each once, in the table's order; a device for anything
+ * offers every one. *Ways* for a distribution block is the device's own (Check reads it), not a part's.
+ */
+export function kindDrives(kind: string): Drive[] {
+  const out: Drive[] = [];
+  for (const d of DRIVES) if ((!kind || d.kinds.includes(kind)) && !out.some((x) => x.field === d.field)) out.push(d);
+  return out;
+}
+
+/** A device's value for a drive as the part's param holds it: a selector's positions as text. */
+function asParam(d: Drive, v: unknown): ParamValue | undefined {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (d.field === "positions") return String(v);
+  if (d.type === "number") return typeof v === "number" ? Math.min(d.max ?? v, Math.max(d.min ?? v, v)) : undefined;
+  if (d.type === "bool") return typeof v === "boolean" ? v : undefined;
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
+}
+
+/** A part's own value for a param: as Draft set it, or the symbol's default. */
+export function ownParam(el: Pick<Element, "symbol" | "params">, key: string): ParamValue {
+  const v = el.params[key];
+  if (v !== undefined) return v;
+  return getSymbol(el.symbol)?.params.find((p) => p.key === key)?.default ?? "";
+}
+
+/** One property a part's device sets (v0.8 E291): the row, the device's value, and the part's own. */
+export interface DrivenParam {
+  drive: Drive;
+  value: ParamValue;
+  own: ParamValue;
+}
+
+/** The drives that reach a part from a device, whatever it sets. */
+function drivesOf(dev: ProjectDevice | undefined, el: Pick<Element, "symbol">): Drive[] {
+  if (!dev) return [];
+  return DRIVES.filter((d) => d.symbols.includes(el.symbol) && (!dev.kind || d.kinds.includes(dev.kind)));
+}
+
+/**
+ * Every property a part's device sets (v0.8 E291): each with the device's value and the part's own. A field the
+ * device leaves empty isn't here; what Draft set stands for it. A terminal's device is its strip's, which sets none.
+ */
+export function partDriven(project: Project, el: Element): DrivenParam[] {
+  if (el.symbol === "terminal") return [];
+  const dev = elementDevice(project, el);
+  const out: DrivenParam[] = [];
+  for (const d of drivesOf(dev, el)) {
+    const value = asParam(d, (dev as unknown as Record<string, unknown>)[d.field]);
+    if (value !== undefined) out.push({ drive: d, value, own: ownParam(el, d.param) });
+  }
+  return out;
+}
+
+/** A device's value for one of a part's params, where it sets it (v0.8 E291). */
+export function drivenValue(project: Project, el: Element, key: string): DrivenParam | undefined {
+  return partDriven(project, el).find((x) => x.drive.param === key);
+}
+
+/** What the part is drawn and simulated with from its device (v0.8 E291): the settings that change no terminal. */
+export function drawnFromDevice(project: Project, el: Element): Record<string, ParamValue> | undefined {
+  const set = partDriven(project, el).filter((x) => !x.drive.terminals);
+  return set.length ? Object.fromEntries(set.map((x) => [x.drive.param, x.value])) : undefined;
+}
+
+/** A part with what its device sets that changes no terminal (v0.8 E291): what's drawn and simulated. */
+export function withDevice(project: Project, el: Element): Element {
+  const p = drawnFromDevice(project, el);
+  return p ? { ...el, params: { ...el.params, ...p } } : el;
+}
+
+/** The settings that change a part's terminals where it and its device differ (v0.8 E291): taken by hand. */
+export function partDiffers(project: Project, el: Element): DrivenParam[] {
+  return partDriven(project, el).filter((x) => x.drive.terminals && String(x.value) !== String(x.own));
+}
+
+/** A value as Properties and Check write it: *Yes*, *No*, a number, a word. */
+export function drivenText(v: ParamValue): string {
+  return v === true ? "Yes" : v === false ? "No" : String(v);
+}
+
+// ---------------------------------------------------------------------------
+// An earth bar on the layout (v0.8 E291): its thread and its ways from its device, taken by hand, as its size goes
+// with them (E254) and nothing moves by itself.
+
+/** An earth bar's thread and ways as its device sets them, where it does, against its own. */
+export function earthBarDriven(project: Project, it: GaItem): { field: "thread" | "ways"; label: string; value: string | number; own: string | number }[] {
+  if (it.kind !== "earthbar") return [];
+  const dev = deviceById(project, it.device);
+  if (!dev || (dev.kind && dev.kind !== "earthBar")) return [];
+  const out: { field: "thread" | "ways"; label: string; value: string | number; own: string | number }[] = [];
+  if (dev.thread && (EARTH_BAR_THREADS as readonly string[]).includes(dev.thread)) out.push({ field: "thread", label: "Thread", value: dev.thread, own: it.hole ?? "M5" });
+  if (typeof dev.ways === "number") out.push({ field: "ways", label: "Ways", value: Math.min(40, Math.max(2, dev.ways)), own: it.points ?? 10 });
+  return out;
+}
+
+/** Where an earth bar and its device differ (v0.8 E291). */
+export function earthBarDiffers(project: Project, it: GaItem): ReturnType<typeof earthBarDriven> {
+  return earthBarDriven(project, it).filter((x) => String(x.value) !== String(x.own));
+}

@@ -4,7 +4,8 @@
  */
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
-import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking } from "./ga";
+import { drivenText, earthBarDiffers, partDiffers } from "./drives";
+import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice } from "./ga";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
@@ -401,6 +402,7 @@ function checkAll(project: Project): Finding[] {
       });
   }
   out.push(...polesChecks(project));
+  out.push(...deviceDiffersChecks(project));
 
   // With a GA drawn, say what isn't on it yet; and GA devices whose schematic part has gone.
   if (project.pages.some((p) => p.ga)) {
@@ -751,6 +753,30 @@ export function polesChecks(project: Project): Finding[] {
           pageId: page.id,
           ids: [el.id],
         });
+    }
+  }
+  return out;
+}
+
+/**
+ * A part drawn otherwise than its device says, for what changes its terminals (v0.8 E291, CK-90): poles, auxiliaries,
+ * positions, changeover, a lamp's T, ways; and an earth bar's thread or ways against its device's. Once a setting;
+ * nothing is redrawn (R31): *Take the device's* in Properties does it by hand.
+ */
+export function deviceDiffersChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const page of project.pages) {
+    for (const el of page.ga ? [] : page.elements) {
+      for (const x of partDiffers(project, el)) {
+        const dev = elementDevice(project, el)!;
+        out.push({ level: "warning", message: `Sheet ${page.number}: ${elementName(project, el)}: ${x.drive.label} drawn ${drivenText(x.own)}, its device, ${dev.name}, has ${drivenText(x.value)}`, pageId: page.id, ids: [el.id] });
+      }
+    }
+    for (const it of page.ga ? (page.gaItems ?? []) : []) {
+      for (const x of earthBarDiffers(project, it)) {
+        const dev = project.devices?.find((d) => d.id === it.device)!;
+        out.push({ level: "warning", message: `Sheet ${page.number}: an earth bar: ${x.label} ${x.own}, its device, ${dev.name}, has ${x.value}`, pageId: page.id, ids: [it.id] });
+      }
     }
   }
   return out;

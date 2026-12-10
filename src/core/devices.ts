@@ -155,6 +155,23 @@ export interface DeviceEntry {
   ways?: number;
   /** A push button's colour (v0.8 E141). */
   colour?: string;
+  /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
+  timing?: string;
+  code?: string;
+  /** An isolator's or breaker's auxiliary poles, NO and NC (v0.8 E291). */
+  aux?: number;
+  auxNc?: number;
+  /** A selector's positions and whether its poles change over (v0.8 E291). */
+  positions?: number;
+  changeover?: boolean;
+  /** A lamp's test terminal (v0.8 E291). */
+  testPin?: boolean;
+  /** A transformer's safety isolating mark (v0.8 E291). */
+  safety?: boolean;
+  /** A motor's rating as it prints (v0.8 E291): *1.5kW 3.4A FLC*. */
+  rating?: string;
+  /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
+  thread?: string;
   /** What a host can do on a network (v0.7 E22). */
   comms?: DeviceComms;
 }
@@ -222,6 +239,23 @@ export interface ProjectDevice {
    * A lamp's (v0.8 E264): set, every lamp given the device is that colour, its own kept under it; empty, its own stands.
    */
   colour?: string;
+  /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
+  timing?: string;
+  code?: string;
+  /** An isolator's or breaker's auxiliary poles, NO and NC (v0.8 E291). */
+  aux?: number;
+  auxNc?: number;
+  /** A selector's positions and whether its poles change over (v0.8 E291). */
+  positions?: number;
+  changeover?: boolean;
+  /** A lamp's test terminal (v0.8 E291). */
+  testPin?: boolean;
+  /** A transformer's safety isolating mark (v0.8 E291). */
+  safety?: boolean;
+  /** A motor's rating as it prints (v0.8 E291): *1.5kW 3.4A FLC*. */
+  rating?: string;
+  /** An earth bar's thread (v0.8 E291): M5, M6, M8 or M10; its ways are `ways`. */
+  thread?: string;
   /** What a host can do on a network (v0.7 E22): the protocols each kind of port speaks, the most devices a bus port takes, its BACnet profile, BBMD and routing. */
   comms?: DeviceComms;
 }
@@ -253,7 +287,7 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
   { code: "Wh", label: "White" },
 ];
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour"> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -269,8 +303,34 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
+    ...drivenFields(o),
   };
 }
+
+/** The fields a device sets on its part (v0.8 E291), by name. */
+export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread";
+/** Each as read from a file or the library (v0.8 E291): a value it can be, or nothing. */
+export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, DrivenField> {
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  const count = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
+  const out: Pick<ProjectDevice, DrivenField> = {
+    timing: typeof o.timing === "string" && TIMINGS.includes(o.timing) ? o.timing : undefined,
+    code: text(o.code),
+    aux: count(o.aux, 0, 3),
+    auxNc: count(o.auxNc, 0, 3),
+    positions: count(o.positions, 2, 4),
+    changeover: typeof o.changeover === "boolean" ? o.changeover : undefined,
+    testPin: typeof o.testPin === "boolean" ? o.testPin : undefined,
+    safety: typeof o.safety === "boolean" ? o.safety : undefined,
+    rating: text(o.rating),
+    thread: typeof o.thread === "string" && EARTH_THREADS.includes(o.thread) ? o.thread : undefined,
+  };
+  for (const k of Object.keys(out) as DrivenField[]) if (out[k] === undefined) delete out[k];
+  return out;
+}
+/** A timer's kinds of timing as stored (`TIMER_FUNCTIONS` in symbols.ts). */
+const TIMINGS = ["on", "off", "on-off", "interval", "flash-on", "flash-off"];
+const EARTH_THREADS = ["M5", "M6", "M8", "M10"];
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const mm = (v: unknown, dflt: number) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : dflt);
@@ -362,8 +422,10 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
     // A motor and a socket outlet are loads too (v0.8 E106, E111): what they take and draw.
     takes: any || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "motor", "socket"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
-    poles: any || ["relay", "contactor", "timer"].includes(kind),
-    ways: any || kind === "block",
+    // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
+    poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
+    // An earth block's terminals, a connector's ways and an earth bar's ways are its part's (v0.8 E291).
+    ways: any || ["block", "connBlock", "plugSocket", "earthBar"].includes(kind),
     // A protective or switching device's rated current and what prints with it (v0.8 E107), and a fused terminal's
     // (E167); not a plain terminal strip's.
     rated: any || ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind),
@@ -421,6 +483,16 @@ const FIELD_LABEL: Record<string, string> = {
   prints: "Prints",
   poles: "Poles",
   ways: "Ways",
+  timing: "Timing",
+  code: "Maker's function code",
+  aux: "Auxiliary poles NO",
+  auxNc: "Auxiliary poles NC",
+  positions: "Positions",
+  changeover: "Changeover",
+  testPin: "Lamp test terminal (T)",
+  safety: "Safety isolating",
+  rating: "Rating",
+  thread: "Thread",
   comms: "Network",
   module: "Module's terminals",
   terminals: "Terminals",
@@ -438,6 +510,7 @@ export function fieldText(k: string, d: object): string {
     return `${g.v} V${g.ac === undefined ? "" : g.ac ? " AC" : " DC"}`;
   }
   if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
+  if (typeof v === "boolean") return v ? "Yes" : "No";
   if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
   if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
   // A plant device's terminals (v0.8 E267): how many, and each as it's read (*3 terminals: 1 L, 2 N, 3 PE*).

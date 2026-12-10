@@ -220,6 +220,46 @@ Twelve PRs, step 0 and E293's (7c) among them. No more than the table has.
 - **Tests moved with it:** the hint-box tests (E207, E219, E264) read the bar; the figures' expectations lose *Live*.
 - **Prints:** nothing moved for this step (the figures are drawn only while simulating). The print diff showed KS-01 sheet 13 against a baseline taken before step 4b's K7-46 was settled; it's that step's change, already merged.
 
+### Step 6a (PR 361): E291
+
+**Every kind's properties, read in full from `symbols.ts` and sorted by the rule** (what depends on the part can be driven by its device; anything of the layout, or the same whatever the part, can't), before building. *By hand* is a property that changes the part's terminals: greyed at the device's, said where it differs, taken with *Take the device's* (R48). *Drawn* is one that changes no terminal: drawn and simulated from the device (as a lamp's colour, E264).
+
+| Kind (part) | Already the device's | Now the device's | How | Stays the drawing's |
+|---|---|---|---|---|
+| Timer coil | takes, draw, poles (Check's) | *Timing* (the coil's *Function*), *Maker's function code* | drawn | *Time*; tag, label, the contact table |
+| Relay, contactor coil | takes, draw, poles (Check's) | none | | everything else |
+| Circuit breaker, RCD (isolator part) | rated current, *Prints* | *Poles*, *Auxiliary poles NO*, *NC* | by hand | *Operator*, *Function* |
+| Isolator, motor protection breaker | rated current, *Prints* | *Poles*, *Auxiliary poles NO*, *NC* | by hand | *Operator*, *Function* |
+| Contactor main contacts | (the coil's device) | none | | its poles: Check reads them against the coil's device (A70) |
+| Overload relay | | none | | *Setting* |
+| Fuse | rated current | *Poles* | by hand | |
+| Fused terminal | rating (its strip's device, E167) | | | its strip, its place |
+| Push button | colour (door) | *Poles* | by hand | each pole's NO or NC, *Head* |
+| Selector | | *Poles*, *Positions*, *Changeover* | by hand | each pole's positions, *Head* |
+| Indicator lamp | colour (E264), takes, draw | *Lamp test terminal (T)* | by hand | *Test feed* |
+| Earth block | | *Terminals* (the device's *Terminals*, held as `ways`) | by hand | *Strip*, *Horizontal* |
+| Connector (plug and socket) | | *Ways* | by hand | |
+| Distribution block | ways (Check's) | | | |
+| Transformer | takes, gives, rating, efficiency | *Safety isolating* | drawn | |
+| Motor | takes, draw | *Rating* | drawn | *Phases*, *Type* |
+| Socket outlet | takes, draw | | | *Earth from the top* |
+| Plant | terminals, *Generic* | | | points |
+| Controller module | its channels | | | |
+| Earth bar (layout) | | *Thread*, *Ways* | by hand (its size goes with them, E254) | where it sits |
+| Earth terminal | | nothing of its own | | its strip |
+
+- **One table, one reader.** `drives.ts` holds every row: the device's field, the part's param, the kinds that offer it, the parts it reaches, and whether it changes terminals. `partDriven` reads what a part's device sets; `drawnFromDevice` gives what's drawn (through `GeometryText.params`, which `localGeometry` lays over the part's own, so the canvas, the print, the text room and the legend all draw it); Simulate and a contact's timed marks read the coil through `withDevice`. `partDiffers` is what Properties and Check say. Nothing else reads a device for a part's setting.
+- **New device fields** (format 58): `timing`, `code`, `aux`, `auxNc`, `positions`, `changeover`, `testPin`, `safety`, `rating`, `thread`; `poles` and `ways` now offered for the kinds whose parts take them. Each reads only as a value it can be (an auxiliary count of 0 is a value: a device with none). They sync and show in a rundown as any field does.
+- **The device's page** lists them by kind; each starts *–* (empty: Draft's stands). Yes-or-no ones are a three-way drop-down (*–*, *Yes*, *No*), so *No* on the device is said, not left as empty. **Called:** numbers with a short range (auxiliaries, ways up to 24) are drop-downs, as the part's own boxes hold.
+- **Properties:** a driven box is greyed, *2 (its device's)*; where a by-hand one differs, under it in amber *Drawn with 3: not as its device has it*, and one *Take the device's* under the settings. **Called:** the button is shown only where something differs. Layout's earth bar Properties do the same for *Thread* and *Ways*.
+- **Check, CK-90:** *Sheet 17: 3P DRAWN (F17-56): Poles drawn 3, its device, MCB 2P 6 A type B, has 2*, a setting a line, in *Devices*; an earth bar's the same.
+- **Take the device's** writes the differing settings to the part through `updateElement`, one undo step; what happens to a wire on a terminal that goes is `updateElement`'s rule as it was (left loose: Check says so). An earth bar's through `updateGaItem`, so trunking's guard (E287) still holds.
+- **Called:** a relay's and a contactor's *Maker's function code* isn't offered: the part has the box on a timer only (it's hidden on the rest), so only a timer's device carries it.
+- **The fixtures' devices filled in** from what their parts are drawn with (`src/bench/devicefill.ts`, run at the end of each build): a setting is filled where every part using the device has it alike; where they differ, left empty, so each part's own stands. One did: KS-01's *Lamp 24 V AC* is given to lamps with and without T, so its *Lamp test terminal* is empty. No part on CP-01, DB-01, CP-02 or BMS-01 differs from its device.
+- **KS-01 gains sheet 17, *Devices*:** TIMED A (its device sets *Off delay* and code B, drawn so, its contact's marks too); TIMED B (its device sets *Interval* and leaves the code empty: its own (A) stands); 3P DRAWN (three poles, a two-pole device: CK-90, greyed at 2, *Take the device's*). The timers' devices say nothing they take or draw and the lamps have none, so no supply another sheet reads is loaded by it. Its findings add the CK-90 line and move the no-device and no-supply counts.
+- **R46 and R48 reworded** for every kind: R48 now says *a part*, not *a plant*.
+- **Prints:** KS-01's new sheet 17, and on every KS-01 sheet its count in the title block (*12 of 17*); nothing else. The plan's table had none moving for this step: it didn't count the KS-01 case a sheet of its own.
+
 ## 7. What follows
 
 The user's QA of the build, from scratch, with a short list. Then, on their word: the three examples tidied by hand (DB-01, CP-01, CP-02) on that build and scripted one for one, as `qa-v0.8.157.md` set out. **They're tidied on this build, not on 0.8.157** (ruled 10 Dec 2026: not started, and moved onto this build's QA): its files won't open after three format moves, and E276 changes how a wire's text is placed. Step 8 carries the section into the new QA list. Round two needs the user's word and a plan of its own.

@@ -4,6 +4,7 @@ import { networkData } from "./network";
 import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Project } from "./model";
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
+import { drawnFromDevice, withDevice } from "./drives";
 import { coilType, contactPole, isBar, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
@@ -65,9 +66,13 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   const masterTag = m ? displayTag(m.el, project) : "";
   const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
   if (isTimed(project, el)) {
-    const coil = masterOf(project, el)!.el;
+    // Its coil's timing, from the coil's device where that sets one (v0.8 E291).
+    const coil = withDevice(project, masterOf(project, el)!.el);
     t.timed = typeof coil.params.mode === "string" ? coil.params.mode : "on";
   }
+  // What the part's device sets that changes no terminal (v0.8 E291): drawn as the device has it.
+  const fromDevice = drawnFromDevice(project, el);
+  if (fromDevice) t.params = fromDevice;
   // A protective or switching part prints its device's rating where it has a rated current (v0.8 E107).
   if (ratedByDevice(project, el)) t.rating = el.symbol === "transformer" ? transformerRatingText(ratingDevice(project, el)) : deviceRatingText(ratingDevice(project, el));
   // A contact's marks go by its coil's type (v0.8 E75).
