@@ -37,7 +37,7 @@
   import { TOAST_MS } from "../editor.svelte";
   import Props from "./Props.svelte";
   import ProjectDialog from "./ProjectDialog.svelte";
-  import PlantDialog from "./PlantDialog.svelte";
+  import ToDrawView from "./ToDrawView.svelte";
   import TerminalsDialog from "./TerminalsDialog.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
@@ -115,7 +115,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
-  type DialogName = "expectations" | "plant" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project";
+  type DialogName = "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -713,16 +713,15 @@
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Plant and parts: systems, plant and their points, and every drawn part with the real device it is">Equipment</button>
           <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
           <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN off a switch, or a bus off the controller">Network</button>
-          <button role="tab" aria-selected={editor.designView === "todraw"} class:on={editor.designView === "todraw"} onclick={() => (editor.designView = "todraw")} title="What Design has that isn't on a sheet yet: place it from here">To draw</button>
         </div>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
+        <!-- To draw (v0.8 E262): a window, from Design as from Draft; picking a line goes to Draft on the sheet last open. -->
+        <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here" />
         <LabelButton icon="schedules" label="Points schedule" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
         <span class="sep"></span>
         {#if editor.designView === "network"}
           <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
           <AddNetworkMenu {editor} />
-        {:else if editor.designView === "todraw"}
-          <span class="hint">Pick a line and place it: Draft opens with it ready to drop on the sheet.</span>
         {:else if editor.designView === "equipment" && editor.equipList === "parts"}
           <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project: edit it in Properties" : "A device made in this project: edit it in the Devices window"}>New device</button>
           <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
@@ -799,7 +798,8 @@
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="renumber" label="Renumber" active={!!open.renumber} onclick={() => toggle("renumber")} title="See what Renumber would change to tags, terminal and wire numbers, then apply" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
-        <LabelButton icon="plant" label="Plant" active={!!open.plant} onclick={() => toggle("plant")} title="Field equipment: define plant and place views" />
+        <!-- To draw (v0.8 E262), in place of the Plant window: what Design has that isn't drawn yet, and what is, placed from here. -->
+        <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has, plant and modules, not drawn yet first, then what's drawn: place a view from here" />
         <LabelButton icon="distribution" label="Supplies" active={!!open.distribution} onclick={() => toggle("distribution")} title="Supplies: each voltage system and its conductors, which blocks and rails pick" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
       {:else if editor.mode === "ga"}
@@ -887,8 +887,10 @@
 {#snippet windowBody(name: string)}
   {#if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
-  {:else if name === "plant"}
-    <PlantDialog {editor} onclose={() => toggle("plant")} />
+  {:else if name === "todraw"}
+    <Modal title="To draw" store="todraw" width={760} onclose={() => toggle("todraw")}>
+      <ToDrawView {editor} />
+    </Modal>
   {:else if name === "expectations"}
     <ExpectationsDialog {editor} onclose={() => toggle("expectations")} />
   {:else if name === "table"}

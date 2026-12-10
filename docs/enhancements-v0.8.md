@@ -3168,7 +3168,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - The supply's number starts where a rail or block assigned to it does, as now. Nothing is checked or enforced about the isolator (R39).
   - *For whoever builds it:* Check must gain no finding from it (a field core with no boundary terminal is expected here); E219 still reads a supply's side from the wiring; the wire list and markers treat it as any field core. Every example's incomer changes on its print; KS-01 gains a supply wired straight onto a rail, to see it reads sensibly.
 
-- [ ] **E262. *To draw* is a window, opened from Draft and Design; Draft's *Plant* window goes.** *Tweak. `ToDrawView.svelte`, `PlantDialog.svelte`, `EditorView.svelte`, `DesignView.svelte`, R6. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E262. *To draw* is a window, opened from Draft and Design; Draft's *Plant* window goes.** *Built: PR 353.* *Tweak. `ToDrawView.svelte`, `PlantDialog.svelte`, `EditorView.svelte`, `DesignView.svelte`, R6. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your words:* To draw is well laid out and simple, but while drafting all that's reachable is *Plant*, which isn't a good window. Draw everything from To draw.
   - **One window, *To draw*,** a tiling window as Devices is (E222), on Draft's bar where *Plant* was and on Design's. It leaves Design's row of views.

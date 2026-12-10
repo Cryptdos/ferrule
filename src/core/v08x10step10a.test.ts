@@ -12,7 +12,7 @@ const editor = web("editor.svelte.ts");
 
 describe("E265: Equipment, three columns", () => {
   test("Design's views are Equipment, Controller and Network; Plant and Devices views are gone", () => {
-    expect(editor).toContain('designView: "equipment" | "controller" | "network" | "todraw" = $state("equipment");');
+    expect(editor).toContain('designView: "equipment" | "controller" | "network" = $state("equipment");');
     expect(bar).toContain(">Equipment</button>");
     expect(bar).not.toContain('onclick={() => (editor.designView = "plant")}');
     expect(bar).not.toContain('onclick={() => (editor.designView = "devices")}');

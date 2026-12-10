@@ -289,3 +289,10 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **E263.** The views are tabs at the foot of Design's row, the picked one open into the view under it; *Check*, *Points schedule* and the rest stay buttons. *To draw* stays a tab until step 10b makes it a window.
 - **E246.** *Go to device* and *Edit in Devices* open the Devices window alone: it has a pick of its own (`devicePick`), so Design, and what's picked there, stays where it is.
 - **Prints:** nothing moved.
+
+### Step 10b (PR 353): E262
+
+- ***To draw…*** is a window (`ToDrawView` in a `Modal`, store `todraw`), tiling as Devices does (`DOCKABLE`), on Draft's row where *Plant* was and on Design's beside *Check*; it leaves Design's tabs, which are now *Equipment*, *Controller* and *Network*. Picked from Design, placing goes to Draft on the sheet last open, as before; its *Show* for a comms plant opens Design's Network view.
+- **Draft's Plant window is gone** (`PlantDialog.svelte` removed): everything it did (each plant, the sheets it's on, *Place view*) *To draw* does, what's not drawn first, then what's drawn, each placeable where it has another view to give. **Called:** the window stays open after a placing (a run of plant can be placed from it); its ✕ or Esc closes it.
+- **README screenshots retaken** (Design's Equipment on BMS-01, the Devices window on KS-01, the Controller and Network views with their tabs); the others show no part of the interface this build changed beyond a shade of the palette and a button's name.
+- **Prints:** nothing moved.
