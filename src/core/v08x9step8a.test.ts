@@ -46,7 +46,7 @@ describe("E208: a rail with an earth bar beside it, the pair held midway", () =>
     run({ x: 0, y: 100, w: 500, h: 40 });
     run({ x: 0, y: 300, w: 500, h: 40 });
     addGaItem(p, back.id, { kind: "earthbar", x: 60, y: 350, w: 200, h: 15 });
-    addGaItem(p, back.id, { kind: "earthbar", x: 470, y: 200, w: 20, h: 90 });
+    addGaItem(p, back.id, { kind: "earthbar", x: 470, y: 200, w: 20, h: 90, points: 2 }); // 88 mm long, clear of the runs (v0.8 E287)
     const m = railMidway(back, { x: 50, y: 200, w: 400, h: 35 }, area, 10)!;
     expect(m.pair).toBeUndefined();
     expect(m.at).toBe(220);

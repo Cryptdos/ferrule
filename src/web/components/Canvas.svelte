@@ -85,7 +85,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun } from "../../core/ga";
+  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -1210,6 +1210,22 @@
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
+  });
+  /**
+   * What's carried that would land on trunking (v0.8 E287), or trunking dragged onto a device: outlined in amber while
+   * dragged; on release the edit is refused and it goes back. One there before the drag isn't marked.
+   */
+  const gaOnTrunk = $derived.by((): GaItem[] => {
+    const g = gesture as Gesture;
+    if (!gaPreview || !g || (g.kind !== "gadrag" && g.kind !== "gasize")) return [];
+    const on = g.pageId ? (editor.project.pages.find((x) => x.id === g.pageId) ?? page) : page;
+    const items = on.gaItems ?? [];
+    const key = (c: { item: GaItem; run: GaItem }) => `${c.item.id}|${c.run.id}`;
+    const before = new Set(onTrunking(on).map(key));
+    const after = onTrunking(on, items.map((i) => gaPreview.get(i.id) ?? i)).filter((c) => !before.has(key(c)));
+    const out = new Map<string, GaItem>();
+    for (const c of after) for (const it of [c.item, c.run]) if (gaPreview.has(it.id)) out.set(it.id, it);
+    return [...out.values()];
   });
 
   const gaNew = $derived.by(() => {
@@ -2957,6 +2973,11 @@
         {@const r = gaRect({ id: "", kind: "device", x: mm[0] - pl.w / 2, y: mm[1] - pl.h / 2, w: pl.w, h: pl.h })}
         {#if r}<rect class="stamp" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
       {/if}
+      {#each gaOnTrunk as t (t.id)}
+        <!-- It would land on trunking (v0.8 E287): amber, a warning, as it's carried. -->
+        {@const r = gaRect(t)}
+        {#if r}<rect class="ontrunk" x={r.x} y={r.y} width={r.w} height={r.h} />{/if}
+      {/each}
       {#each pickedGaps as q, i (i)}
         <!-- The picked item's distances (v0.8 E216): click one, type a figure in mm, Enter to move it there. -->
         {@const a = gaRect({ id: "", kind: "rail", x: q.from[0], y: q.from[1], w: 0, h: 0 })}
@@ -3241,6 +3262,11 @@
     stroke: color-mix(in srgb, var(--accent) 35%, transparent);
     stroke-width: 0.9;
     stroke-linejoin: round;
+  }
+  .ontrunk {
+    fill: color-mix(in srgb, var(--warn) 12%, transparent);
+    stroke: var(--warn);
+    stroke-width: 0.25;
   }
   .stamp {
     fill: color-mix(in srgb, var(--good) 8%, transparent);

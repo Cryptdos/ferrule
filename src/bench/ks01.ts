@@ -1250,6 +1250,13 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateGaItem(p, doorPlate!.id, bar1.id, { points: 3, hole: "M6", x: 20 });
   const bar2 = addEarthBar(p, doorPlate!.id, [200, 345]);
   updateGaItem(p, doorPlate!.id, bar2.id, { points: 2, x: 160 });
+  // E287 (v0.8.x11): a device on trunking, as a file made before it could have one. Nothing can put one there now, so it's
+  // set there by hand here, as a file is read: Check says so once (CK-89), and nothing moves it.
+  {
+    const c = gaCandidates(p, (el) => el.tag).find((x) => x.label === "K7-46" && !x.part)!;
+    const onRun = addGaItem(p, doorPlate!.id, { kind: "device", x: 100, y: 300, w: c.w, h: c.h, refs: c.refs });
+    onRun.y = 180 - c.h / 2;
+  }
   const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
   // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
   // ticked and one row of its own.

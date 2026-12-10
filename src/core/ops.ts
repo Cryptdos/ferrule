@@ -61,7 +61,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2515,6 +2515,9 @@ function gaPage(project: Project, pageId: string): Page & { ga: GaSettings; gaIt
 
 /** Put something on a GA sheet. Positions and sizes are real mm, rounded to 0.5 mm. */
 export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "id">): GaItem {
+  return offTrunking(project, pageId, () => addGaItemAs(project, pageId, item));
+}
+function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">): GaItem {
   const page = gaPage(project, pageId);
   if (!sheetTakes(project, page, item.kind)) {
     const what = { rail: "A DIN rail", trunking: "Trunking", device: "A device", label: "A label plate", dim: "A dimension", detail: "A detail", frame: "A detail frame", earthbar: "An earth bar" }[item.kind];
@@ -2696,6 +2699,9 @@ export function addGaDim(project: Project, pageId: string, dim: GaDim, frame?: s
 }
 
 export function updateGaItem(project: Project, pageId: string, id: string, patch: Partial<Omit<GaItem, "id" | "kind">>): void {
+  return offTrunking(project, pageId, () => updateGaItemAs(project, pageId, id, patch));
+}
+function updateGaItemAs(project: Project, pageId: string, id: string, patch: Partial<Omit<GaItem, "id" | "kind">>): void {
   const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
   if (!it) throw new OpError(`No GA item "${id}"`);
   const r = (v: number) => Math.round(v * 2) / 2;
@@ -2778,7 +2784,29 @@ export function addEarthBar(project: Project, pageId: string, at: Vec): GaItem {
   return addGaItem(project, pageId, { kind: "earthbar", x: at[0] - EARTH_BAR.w / 2, y: at[1] - EARTH_BAR.h / 2, w: EARTH_BAR.w, h: EARTH_BAR.h, points: EARTH_BAR.points, hole: EARTH_BAR.hole });
 }
 
+/**
+ * Nothing is put down on trunking, nor trunking on it (v0.8 E287): `fn` (a layout edit) is refused whole where it leaves
+ * a device or an earth bar newly on a run of trunking on that sheet, so it goes back where it was, with a plain message.
+ * One there already (from a file) isn't moved by this, and isn't refused for staying. Nothing is pushed aside (R31).
+ */
+function offTrunking<T>(project: Project, pageId: string, fn: () => T): T {
+  const page = project.pages.find((p) => p.id === pageId);
+  const key = (c: { item: GaItem; run: GaItem }) => `${c.item.id}|${c.run.id}`;
+  const before = new Set(page?.ga ? onTrunking(page).map(key) : []);
+  const out = fn();
+  const after = project.pages.find((p) => p.id === pageId);
+  const fresh = after?.ga ? onTrunking(after).filter((c) => !before.has(key(c))) : [];
+  if (fresh.length) {
+    const c = fresh[0]!;
+    throw new OpError(c.item.kind === "earthbar" ? "An earth bar can't sit on trunking" : `${gaItemName(project, c.item)} can't sit on trunking`);
+  }
+  return out;
+}
+
 export function moveGaItems(project: Project, pageId: string, ids0: string[], d: Vec, opts: { alone?: boolean } = {}): void {
+  offTrunking(project, pageId, () => moveGaItemsAs(project, pageId, ids0, d, opts));
+}
+function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec, opts: { alone?: boolean } = {}): void {
   const page = gaPage(project, pageId);
   // A rail carries its kit with it (v0.8 E253), unless moved alone (Alt and a drag).
   const ids = opts.alone ? ids0 : withRailKit(page, ids0);
@@ -2798,6 +2826,9 @@ export function moveGaItems(project: Project, pageId: string, ids0: string[], d:
 
 /** Turn items a quarter turn (swap width and height) about their centres. A door device isn't turned (v0.8 E189). */
 export function rotateGaItems(project: Project, pageId: string, ids: string[]): void {
+  return offTrunking(project, pageId, () => rotateGaItemsAs(project, pageId, ids));
+}
+function rotateGaItemsAs(project: Project, pageId: string, ids: string[]): void {
   for (const it of gaPage(project, pageId).gaItems) {
     // A detail's box isn't turned (v0.8 E187: only a frame's showing of it turns).
     if (!ids.includes(it.id) || it.dim || it.kind === "detail" || doorDevicePart(project, it)) continue;
@@ -2824,6 +2855,9 @@ export function rotateGaItems(project: Project, pageId: string, ids: string[]): 
  * kept.
  */
 export function setTrunkingWidth(project: Project, pageId: string, id: string, width: number): void {
+  return offTrunking(project, pageId, () => setTrunkingWidthAs(project, pageId, id, width));
+}
+function setTrunkingWidthAs(project: Project, pageId: string, id: string, width: number): void {
   const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
   if (!it || it.kind !== "trunking") throw new OpError("Pick a run of trunking");
   if (!TRUNKING_WIDTHS.includes(width)) throw new OpError(`Trunking comes ${TRUNKING_WIDTHS.slice(0, -1).join(", ")} or ${TRUNKING_WIDTHS.at(-1)} mm wide`);
@@ -2915,6 +2949,9 @@ export function nudgeGaItems(project: Project, pageId: string, ids: string[], d:
  * things, its line `d` further out. Returns the copies' ids.
  */
 export function duplicateGaItems(project: Project, pageId: string, ids: string[], d: Vec): string[] {
+  return offTrunking(project, pageId, () => duplicateGaItemsAs(project, pageId, ids, d));
+}
+function duplicateGaItemsAs(project: Project, pageId: string, ids: string[], d: Vec): string[] {
   const page = gaPage(project, pageId);
   const picked = page.gaItems.filter((it) => ids.includes(it.id) && duplicable(it));
   const map = new Map<string, string>();

@@ -3341,7 +3341,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *From the sweep, 10 Dec 2026:* read at 0.8.157, a rail's direction is worked out from its longer side wherever it's asked (`railMidway`'s `upright = rail.h > rail.w`, and the drawing). **A rail keeps its direction as its own,** set when it's drawn and turned only by R; everything that asks reads that. The file changes: the format moves on (R42).
   - *Ruled 10 Dec 2026, from the common perforated 35 × 7.5 rail:* slots 18 × 6.3 mm, round ended, every 25 mm, centred on the length. A rail too short for one whole slot draws one shortened.
 
-- [ ] **E287. A device can't be put down on trunking, or trunking on a device.** *Missing. `ga.ts` (`overlaps`, boxes), `ops.ts` (`moveGaItems`), `GaLayer.svelte`, `checks.ts`, R31, R39. Raised 10 Dec 2026, on build 0.8.157. Drafted from your question and ruled the same evening: as you were thinking.*
+- [x] **E287. A device can't be put down on trunking, or trunking on a device.** *Built: PR 359.* *Missing. `ga.ts` (`overlaps`, boxes), `ops.ts` (`moveGaItems`), `GaLayer.svelte`, `checks.ts`, R31, R39. Raised 10 Dec 2026, on build 0.8.157. Drafted from your question and ruled the same evening: as you were thinking.*
 
   - **The test is boxes on one plate:** a device's or earth bar's outline against a trunking run's. Trunking against trunking is left as E194 has it (a run butts up to another, at a corner or a tee). A device on a rail is allowed (that's where it lives); a rail against trunking isn't tested here.
   - **While dragging,** the outline of what's carried turns amber where it would land on the other. **On release it goes back** where it was, with a plain toast: *K1 can't sit on trunking*. Nothing is pushed aside (R31).

@@ -1228,7 +1228,9 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     addGaItem(p, back.id, { kind: "rail", x: 55, y: y - 17.5, w: 840, h: 35 });
     addGaItem(p, back.id, { kind: "trunking", x: 55, y: y + 70, w: 840, h: 60 });
   }
-  placeModulesOnGa(p, back.id, modules.map((m) => m.id), [65, railsY[0]!]);
+  // Its corner, so the modules snap onto the rail's middle (v0.8.x11, E287: given the rail's line, they hung onto the
+  // trunking under it).
+  placeModulesOnGa(p, back.id, modules.map((m) => m.id), [65, railsY[0]! - 50]);
   // The earth bar under the last trunking (v0.8 E149), as one commonly found in a panel.
   addEarthBar(p, back.id, [280, 1115]);
   {

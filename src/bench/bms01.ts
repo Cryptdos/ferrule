@@ -674,7 +674,9 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
       x += c.w + 5;
     }
     // The controller's modules on the last rail, in rail order.
-    placeModulesOnGa(p, back.id, Object.values(modules).map((m) => m.id), [65, rails[3]!]);
+    // Its corner, so the modules snap onto the rail's middle (v0.8.x11, E287: given the rail's line, they hung onto the
+    // trunking under it).
+    placeModulesOnGa(p, back.id, Object.values(modules).map((m) => m.id), [65, rails[3]! - 50]);
     const front = addGaPage(
       p,
       "General arrangement: door front",
