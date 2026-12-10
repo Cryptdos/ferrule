@@ -13,10 +13,11 @@
   import TypeBadge from "./TypeBadge.svelte";
   import ChannelSelect from "./ChannelSelect.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  /** `only` (v0.8 E265): a plant's page in Equipment shows its own points, as its rows of this table. */
+  let { editor, only }: { editor: Editor; only?: string[] } = $props();
 
-  const groups = $derived(systemGroups(editor.project));
-  const onlyUnnamed = $derived(groups.length === 1 && !groups[0]!.name);
+  const groups = $derived(only ? [{ name: "", panel: undefined as true | undefined, plant: editor.project.plant.filter((p) => only.includes(p.id)) }] : systemGroups(editor.project));
+  const onlyUnnamed = $derived(!!only || (groups.length === 1 && !groups[0]!.name));
   const formLabel = (f: string) => POINT_FORMS.find((x) => x.value === f)?.label.toLowerCase() ?? f;
   const by = (p: PlantItem) => (p.connects === "comms" ? "comms" : p.connects === "both" ? "both" : "wired");
   const folded = (name: string) => editor.designFolded.includes(name);
@@ -61,7 +62,7 @@
 
 <div class="dtable">
   <div class="head">
-    <span class="title">Plant and points</span>
+    <span class="title">{only ? "Points" : "Plant and points"}</span>
     <span class="hint">this panel only</span>
   </div>
   <div class="scroll" bind:this={scroller}>
@@ -117,7 +118,9 @@
         {/each}
       </tbody>
     </table>
-    {#if !editor.project.plant.some((p) => !p.module)}
+    {#if only && !editor.project.plant.filter((p) => only.includes(p.id)).some((p) => p.points?.length)}
+      <p class="empty">No points yet: <strong>New point</strong> gives it one, to fill in in Properties.</p>
+    {:else if !only && !editor.project.plant.some((p) => !p.module)}
       <p class="empty">No plant yet. <strong>+ System</strong> groups plant ("Chilled water"); <strong>+ Plant</strong> adds a row; <strong>+ Point</strong> gives the picked plant a point.</p>
     {/if}
   </div>

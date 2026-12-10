@@ -621,10 +621,11 @@
         <!-- Straight to its row in Design (v0.8 E50): plant on the Plant view, a module on the Controller view. -->
         <button
           class="goto-plant"
-          title={item.module ? "Open Design's Controller view with this module picked" : "Open Design's Plant view with this plant picked"}
+          title={item.module ? "Open Design's Controller view with this module picked" : "Open Design's Equipment, its Plant list, with this plant picked"}
           onclick={() => {
             editor.mode = "design";
-            editor.designView = item.module ? "controller" : "plant";
+            editor.designView = item.module ? "controller" : "equipment";
+            if (!item.module) editor.equipList = "plant";
             editor.designPick = { plant: [item.id] };
           }}>{item.module ? "Go to module" : "Go to plant"}</button
         >

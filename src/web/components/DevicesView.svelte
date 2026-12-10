@@ -1,22 +1,31 @@
 <script lang="ts">
   /**
-   * Design's Devices view (v0.5 A70, design-design-workbench.md §8): every
-   * drawn part, terminal strip, module and plant item, each with the real
-   * device it is. A device is picked in a row's drop-down, or for the ticked
-   * rows at once with *Set picked to…*; a row picked shows its device in
-   * Properties, which is where a device is edited. The devices themselves are
-   * listed in the Devices window (v0.8 E114), the project's and the library's.
+   * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
+   * grouped by kind (plant has its own list, *Plant*). A device is picked in a line's drop-down, or for the ticked lines
+   * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
+   * themselves are in the Devices window (v0.8 E266).
    */
-  import { DEVICE_GROUPS, deviceRows, deviceSuits, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
+  import { DEVICE_GROUPS, deviceRows, deviceSuits, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
-  import DeviceProps from "./DeviceProps.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
-  const rows = $derived(deviceRows(editor.project));
+  /** Every row but plant, which is Equipment's *Plant* list (v0.8 E265). */
+  const every = $derived(deviceRows(editor.project).filter((r) => r.group !== "plant"));
+  /** Find, and *No device* or *Not placed* (v0.8 E265). */
+  let q = $state("");
+  let filter: "" | "nodevice" | "notplaced" = $state("");
+  const rows = $derived(
+    every.filter((r) => {
+      if (filter === "nodevice" && r.device) return false;
+      if (filter === "notplaced" && rowPlaced(editor.project, r.key)) return false;
+      const t = q.trim().toLowerCase();
+      return !t || [r.tag, r.what, r.type, r.device?.name ?? ""].join(" ").toLowerCase().includes(t);
+    }),
+  );
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
-  const left = $derived(rows.filter((r) => !r.device).length);
+  const left = $derived(every.filter((r) => !r.device).length);
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length));
 
   /** Folded groups, by key. Not saved. */
@@ -33,7 +42,7 @@
   }
   // Ticks for rows that have gone (a part deleted) drop off.
   $effect(() => {
-    const keys = new Set(rows.map((r) => r.key));
+    const keys = new Set(every.map((r) => r.key));
     if (editor.deviceTicks.some((k) => !keys.has(k))) editor.deviceTicks = editor.deviceTicks.filter((k) => keys.has(k));
   });
 
@@ -51,78 +60,66 @@
   const offered = (r: DeviceRow) => devices.filter((d) => deviceSuits(d, r) || d.id === r.device?.id);
 </script>
 
-<div class="dview">
-  <div class="panel main">
-    <div class="head">
-      <span class="title">Needs a device</span>
-      <span class="hint">{left} left of {rows.length}</span>
-    </div>
-    <div class="scroll">
-      {#if !rows.length}
-        <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft; modules and plant once they're made in Design.</p>
-      {/if}
-      {#each groups as g (g.key)}
-        {@const all = g.rows.every((r) => ticked(r.key))}
-        {@const some = g.rows.some((r) => ticked(r.key))}
-        {@const gleft = g.rows.filter((r) => !r.device).length}
-        <div class="ghead">
-          <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
-          <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every row in the group" />
-          <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
-          {#if gleft}<span class="left">{gleft} left</span>{/if}
-        </div>
-        {#if !folded.includes(g.key)}
-          {#each g.rows as r (r.key)}
-            <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={() => pickRow(r)} onkeydown={() => {}}>
-              <input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />
-              <span class="tag">{r.tag}</span>
-              <span class="what">{r.what}</span>
-              <select class:none={!r.device} value={r.device?.id ?? ""} onclick={(e) => e.stopPropagation()} onchange={(e) => setOne(r, e.currentTarget.value)}>
-                <option value="">● none yet</option>
-                {#each offered(r) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-              </select>
-            </div>
-          {/each}
-        {/if}
-      {/each}
-    </div>
+<div class="plist">
+  <div class="bar">
+    <input type="search" placeholder="Find a part…" bind:value={q} aria-label="Find a part" />
+    <select bind:value={filter} aria-label="Show">
+      <option value="">All</option>
+      <option value="nodevice">No device</option>
+      <option value="notplaced">Not placed</option>
+    </select>
+    <span class="hint">{left} left of {every.length}</span>
   </div>
-  <div class="panel side">
-    <div class="head"><span class="title">Properties</span></div>
-    <div class="pbody"><DeviceProps {editor} {rows} /></div>
+  <div class="scroll">
+    {#if !every.length}
+      <p class="hint pad">Nothing yet. Parts show here once they're drawn in Draft, modules once they're made.</p>
+    {:else if !rows.length}
+      <p class="hint pad">Nothing matches.</p>
+    {/if}
+    {#each groups as g (g.key)}
+      {@const all = g.rows.every((r) => ticked(r.key))}
+      {@const some = g.rows.some((r) => ticked(r.key))}
+      {@const gleft = g.rows.filter((r) => !r.device).length}
+      <div class="ghead">
+        <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
+        <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />
+        <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.rows.length})</button>
+        {#if gleft}<span class="left">{gleft} left</span>{/if}
+      </div>
+      {#if !folded.includes(g.key)}
+        {#each g.rows as r (r.key)}
+          <div class="row" class:picked={editor.designPick.row === r.key} class:ticked={ticked(r.key)} role="button" tabindex="-1" onclick={() => pickRow(r)} onkeydown={() => {}}>
+            <input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />
+            <span class="tag">{r.tag}</span>
+            <span class="what">{r.what}</span>
+            <select class:none={!r.device} value={r.device?.id ?? ""} onclick={(e) => e.stopPropagation()} onchange={(e) => setOne(r, e.currentTarget.value)}>
+              <option value="">● none yet</option>
+              {#each offered(r) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+            </select>
+          </div>
+        {/each}
+      {/if}
+    {/each}
   </div>
 </div>
 
 <style>
-  .dview {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 10px;
-    height: 100%;
-    min-height: 0;
-  }
-  .panel {
+  .plist {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    overflow: hidden;
+    height: 100%;
   }
-  .head {
+  .bar {
     display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
+    gap: 6px;
+    align-items: center;
+    padding: 8px 10px;
     border-bottom: 1px solid var(--line);
   }
-  .title {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text);
+  .bar input[type="search"] {
+    flex: 1;
+    min-width: 0;
   }
   .hint {
     font-size: 12px;
@@ -135,13 +132,6 @@
   .scroll {
     overflow: auto;
     flex: 1;
-  }
-  .pbody {
-    overflow: auto;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
   }
   .ghead {
     display: grid;

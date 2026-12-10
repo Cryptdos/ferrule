@@ -162,3 +162,39 @@ export function rowTypes(rows: DeviceRow[]): { type: string; n: number }[] {
   for (const r of rows) out.set(r.type, (out.get(r.type) ?? 0) + 1);
   return [...out].map(([type, n]) => ({ type, n }));
 }
+
+/**
+ * Where a row's thing is on the drawing (v0.8 E265, E266): a part itself, a plant's first view, a strip's first
+ * terminal, an earth bar on its layout; for *Go to it* and *Used by*.
+ */
+export function rowTarget(project: Project, key: string): string | undefined {
+  const [kind, ...rest] = key.split(":");
+  const id = rest.join(":");
+  if (kind === "el" || kind === "ebar") return id;
+  if (kind === "plant") return viewsOf(project, id)[0]?.el.id;
+  if (kind === "strip") return project.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id)?.id;
+  return undefined;
+}
+
+/**
+ * Is a row's thing on a layout (v0.8 E265's *Not placed*): a part on a GA sheet, a strip with a terminal placed, a
+ * module, a plant in the panel; an earth bar always is. Field plant isn't placed.
+ */
+export function rowPlaced(project: Project, key: string): boolean {
+  const [kind, ...rest] = key.split(":");
+  const id = rest.join(":");
+  if (kind === "ebar") return true;
+  const onGa = (pred: (refs: string[], module?: string) => boolean) => project.pages.some((pg) => (pg.gaItems ?? []).some((it) => it.kind === "device" && pred(it.refs ?? [], it.module)));
+  if (kind === "el") return onGa((refs) => refs.includes(id));
+  if (kind === "strip") {
+    const terms = new Set(project.pages.flatMap((pg) => pg.elements).filter((e) => e.symbol === "terminal" && String(e.params.strip ?? "X1") === id).map((e) => e.id));
+    return onGa((refs) => refs.some((r) => terms.has(r)));
+  }
+  if (kind === "plant") {
+    const it = project.plant.find((p) => p.id === id);
+    if (it?.module) return onGa((_, m) => m === id);
+    const views = new Set(viewsOf(project, id).map((v) => v.el.id));
+    return onGa((refs) => refs.some((r) => views.has(r)));
+  }
+  return false;
+}

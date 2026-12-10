@@ -17,12 +17,14 @@
   import type { Editor } from "../editor.svelte";
   import { smallPicture } from "../pictures";
 
-  let { editor, rows }: { editor: Editor; rows: DeviceRow[] } = $props();
+  /** `pick`: the Devices window's own pick (v0.8 E246: it never moves Design's); else Design's picked row or device. */
+  let { editor, rows, pick }: { editor: Editor; rows: DeviceRow[]; pick?: { device?: string; libDevice?: string } } = $props();
+  const at = $derived(pick ?? editor.designPick);
 
-  const row = $derived(editor.designPick.row ? rows.find((r) => r.key === editor.designPick.row) : undefined);
+  const row = $derived(!pick && editor.designPick.row ? rows.find((r) => r.key === editor.designPick.row) : undefined);
   /** A library device picked in the Devices window: edited in the library. */
-  const lib = $derived(editor.designPick.libDevice ? deviceLibrary.get(editor.designPick.libDevice) : undefined);
-  const own = $derived(row ? row.device : editor.designPick.device ? editor.project.devices?.find((d) => d.id === editor.designPick.device) : undefined);
+  const lib = $derived(at.libDevice ? deviceLibrary.get(at.libDevice) : undefined);
+  const own = $derived(row ? row.device : at.device ? editor.project.devices?.find((d) => d.id === at.device) : undefined);
   const dev: ProjectDevice | DeviceEntry | undefined = $derived(lib ?? own);
   const users = $derived(own ? rowsUsing(rows, own.id) : []);
 

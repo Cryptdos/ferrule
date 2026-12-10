@@ -3061,7 +3061,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   - The lowest terminal on a left or right side keeps the gap to the bottom edge that the top row keeps to the top.
 
-- [ ] **E246. *Edit in Devices* opens the window alone.** *Done by E265 and E266 (Design's Devices view goes, so there's only the window to open); ticked with them.* *Fix. `editor.svelte.ts` (`goToDevice`), R6. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E246. *Edit in Devices* opens the window alone.** *Built: PR 352.* *Done by E265 and E266 (Design's Devices view goes, so there's only the window to open); ticked with them.* *Fix. `editor.svelte.ts` (`goToDevice`), R6. Raised 9 Dec 2026, on build 0.8.141.*
 
   - It opened the Devices window and moved Design to its Devices view as well. It opens the window, and Design stays where it is.
   - ~~**The Devices view stays.**~~ Turned round the same evening: its job moves to Equipment's Parts list (E265), and the window is the one place a device is edited (E266).
@@ -3175,7 +3175,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **It does all the Plant window did:** what's not drawn yet first, then what's drawn, each still placeable where it has another view to give (a plant's Power or Controls, a module's next run of channels, E112, E94).
   - Opened from Design, picking a line goes to Draft on the sheet last open, as now (confirmed 9 Dec 2026).
 
-- [ ] **E263. Design's views are drawn as tabs.** *Tweak. `DesignView.svelte`, `style.css`. Raised and ruled 9 Dec 2026, on build 0.8.141. With E260's palette.*
+- [x] **E263. Design's views are drawn as tabs.** *Built: PR 352.* *Tweak. `DesignView.svelte`, `style.css`. Raised and ruled 9 Dec 2026, on build 0.8.141. With E260's palette.*
 
   - The row of views looks like the buttons beside it (*Check*, *Points schedule*). It's drawn as tabs, joined to the view under them; the buttons stay buttons. The workbench row (Design, Draft…) keeps its own look.
 
@@ -3186,7 +3186,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - The lamp's own colour is kept under it, and is back if the device's is cleared or the device changed (confirmed 9 Dec 2026). R11 isn't turned: the device's colour is set by hand.
   - **The principle, for parts from here on** (your words, 9 Dec 2026): the real part defines the part's configuration. With no device, a part falls back to what Draft sets, which is fine; with one, the device's data governs.
 
-- [ ] **E265. Design's *Equipment*: plant and parts managed in one view.** *Tweak. `DesignView.svelte`, `DesignTable.svelte`, `DevicesView.svelte`, `DesignProps.svelte`, `design.ts`, R6, R40. Raised and ruled 9 Dec 2026, on build 0.8.141. In place of Design's Plant and Devices views. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *Equipment: Plant* and *Equipment: Parts*.*
+- [x] **E265. Design's *Equipment*: plant and parts managed in one view.** *Built: PR 352.* *Tweak. `DesignView.svelte`, `DesignTable.svelte`, `DevicesView.svelte`, `DesignProps.svelte`, `design.ts`, R6, R40. Raised and ruled 9 Dec 2026, on build 0.8.141. In place of Design's Plant and Devices views. Picture: the canvas *Ferrule mock-ups: Design views and toasts*, row *Agreed 9 Dec: to verify against*, *Equipment: Plant* and *Equipment: Parts*.*
 
   - *Your rulings:* layout B, three columns; the view manages plant by itself, add, rename, move and delete; *Equipment* names it, taking in plant and parts; devices are a layer under it, in their window (E266).
   - **Design's views are *Equipment*, *Controller* and *Network*** (tabs, E263), with *To draw…* (E262) and *Devices…* as windows.
