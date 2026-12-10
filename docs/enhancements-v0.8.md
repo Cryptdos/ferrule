@@ -3046,7 +3046,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A finding leaves *New* only when the Check window closes** (ruled 9 Dec 2026). Left open, docked or in a tile, *New* gathers everything found since it was opened.
   - Two lists compared; nothing is timed.
 
-- [ ] **E243. A legend loses its box only where a label plate covers the whole device and legend.** *Tweak. `ga.ts` (`plateUnder`), E192, E226. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E243. A legend loses its box only where a label plate covers the whole device and legend.** *Built: PR 344.* *Tweak. `ga.ts` (`plateUnder`), E192, E226. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your ruling:* today the box goes when the device's middle is on a plate. If the plate doesn't cover it all, the legend isn't printed on that plate and needs its own.
   - **On a plate means wholly on it:** the device's outline and its legend's, both inside the plate. One test still, for a selector's words too.
@@ -3082,15 +3082,15 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   - A feed's wire point sits on the grid a terminal's does, so a wire from a terminal straight down to a feed is straight. For a pair, both.
 
-- [ ] **E251. A DIN rail is 35 mm.** *Tweak. `GaProps.svelte`, `ga.ts`. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E251. A DIN rail is 35 mm.** *Built: PR 344.* *Tweak. `GaProps.svelte`, `ga.ts`. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your ruling:* basically all DIN rail is 35 mm. Its width is 35 and isn't typed or dragged; only its length.
 
-- [ ] **E252. Rails and trunking are drawn under devices.** *Fix. `GaLayer.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E252. Rails and trunking are drawn under devices.** *Built: PR 344.* *Fix. `GaLayer.svelte`. Raised 9 Dec 2026, on build 0.8.141.*
 
   - A rail added after its devices drew over them. A layout draws in a set order whatever was added first: plates, then trunking, rails and earth bars, then devices and strips, then label plates' words, dimensions and outlines.
 
-- [ ] **E253. Moving a DIN rail moves what's on it.** *Missing. `ops.ts` (`moveGaItems`), `ga.ts` (`railFill`). Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E253. Moving a DIN rail moves what's on it.** *Built: PR 344.* *Missing. `ops.ts` (`moveGaItems`), `ga.ts` (`railFill`). Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Confirmed 9 Dec 2026:* reposition a rail and all its kit comes with it.
   - Devices and strips on a rail go with it when it's dragged, nudged or placed by a typed distance (E216). On a rail means what the rail's fill already reads as on it.
@@ -3131,7 +3131,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - ~~**E256. Batteries in series aren't read as one source.**~~ *Withdrawn 9 Dec 2026: it's drawn today by setting the batteries up to suit, one a power output and the other a* Through *point that passes it on (your case, pictured that day). Nothing to build.*
 
-- [ ] **E257. A device picked through a detail loses its distances after the click.** *Fix. `Canvas.svelte`, `GaLayer.svelte`, E225, E216. Raised 9 Dec 2026, on build 0.8.141.*
+- [x] **E257. A device picked through a detail loses its distances after the click.** *Built: PR 344.* *Fix. `Canvas.svelte`, `GaLayer.svelte`, E225, E216. Raised 9 Dec 2026, on build 0.8.141.*
 
   - A lamp or other device picked through a frame keeps its distances shown while it's picked, as on its own sheet.
 

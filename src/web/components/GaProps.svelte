@@ -21,6 +21,7 @@
     isDoorDevice,
     moduleGaSize,
     railFill,
+    DIN_RAIL_MM,
     railNumber,
     sheetLeaves,
     stripSize,
@@ -338,6 +339,11 @@
           {#each TRUNKING_WIDTHS as w (w)}<option value={String(w)}>{w}</option>{/each}
         </select></label>
         <label>Length (mm)<input type="number" step="5" min="5" value={ts.length} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.upright ? { h: num(e.currentTarget.value) } : { w: num(e.currentTarget.value) }))} /></label>
+      {:else if one.kind === "rail"}
+        <!-- A DIN rail is 35 mm (v0.8 E251): only its length is typed or dragged. -->
+        {@const along = one.w >= one.h}
+        <label>Width (mm)<input class="fixed" type="number" value={DIN_RAIL_MM} readonly title="All DIN rail is 35 mm" /></label>
+        <label>Length (mm)<input type="number" step="5" min="5" value={along ? one.w : one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, along ? { w: num(e.currentTarget.value) } : { h: num(e.currentTarget.value) }))} /></label>
       {:else}
       <label>Width (mm)<input type="number" step="5" value={one.w} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { w: num(e.currentTarget.value) }))} /></label>
       <label>Height (mm)<input type="number" step="5" value={one.h} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { h: num(e.currentTarget.value) }))} /></label>

@@ -366,8 +366,11 @@ export function drawnGaItems(project: Project, page: Page): DrawnGaItem[] {
   // A sheet's own items are drawn wherever they are, on its plate, half off it or right off it (v0.8 E186): nothing
   // is hidden by being dragged off; Check says what's off.
   for (const it of page.gaItems ?? []) out.push({ it, own: true, back: false });
-  // Label plates under everything else (v0.8 E183): door devices are mounted through them, whichever was placed first.
-  return [...out.filter((d) => d.it.kind === "label"), ...out.filter((d) => d.it.kind !== "label")];
+  // A set order whatever was added first (v0.8 E252): label plates under everything (E183), door devices mounted
+  // through them; then trunking, rails and earth bars; then devices and strips; then details, frames and dimensions.
+  // A plate's words are drawn again last, over what's on it (GaLayer).
+  const rank = (it: GaItem) => (it.kind === "label" ? 0 : it.kind === "trunking" || it.kind === "rail" || it.kind === "earthbar" ? 1 : it.kind === "device" ? 2 : 3);
+  return out.map((d, i) => ({ d, i })).sort((a, b) => rank(a.d.it) - rank(b.d.it) || a.i - b.i).map((x) => x.d);
 }
 
 /**
@@ -1771,10 +1774,11 @@ export function selectorAngle(el: Element, pos: number): number {
 }
 
 /** The label plate a door device sits on, if any: the one its middle is on. */
-export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | undefined {
-  const cx = it.x + it.w / 2;
-  const cy = it.y + it.h / 2;
-  return (page.gaItems ?? []).find((p) => p.kind === "label" && cx > p.x && cx < p.x + p.w && cy > p.y && cy < p.y + p.h);
+export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">, legend?: { x: number; y: number; w: number; h: number } | null): GaItem | undefined {
+  // Wholly on it (v0.8 E243): the device's outline, and its legend's where it has one, both inside the plate. A plate
+  // that covers only part of them isn't where its legend is printed, so the legend keeps its own box.
+  const inside = (r: { x: number; y: number; w: number; h: number }, p: GaItem) => r.x >= p.x - 0.01 && r.y >= p.y - 0.01 && r.x + r.w <= p.x + p.w + 0.01 && r.y + r.h <= p.y + p.h + 0.01;
+  return (page.gaItems ?? []).find((p) => p.kind === "label" && inside(it, p) && (!legend || inside(legend, p)));
 }
 
 /**
@@ -1817,7 +1821,8 @@ export function selectorPlate(project: Project, page: Page, it: GaItem): { x: nu
   const bottom = it.h / 2 + LEGEND_GAP + tm * (labels.length * 1.3 - 0.1) + pad;
   const side = Math.max(half * 2, top + bottom);
   const y = cy - top - (side - top - bottom) / 2;
-  return { x: cx - side / 2, y, w: side, h: side, words, labels, labelAt: [cx, cy + it.h / 2 + LEGEND_GAP + tm * 0.6], textMm: tm, shown, onPlate: !!plateUnder(page, it), ticks: angles.map((angle) => ({ angle })) };
+  const box = { x: cx - side / 2, y, w: side, h: side };
+  return { ...box, words, labels, labelAt: [cx, cy + it.h / 2 + LEGEND_GAP + tm * 0.6], textMm: tm, shown, onPlate: !!plateUnder(page, it, box), ticks: angles.map((angle) => ({ angle })) };
 }
 
 /** A door device's legend box on the door, mm, as drawn on its sheet at `scale` (v0.8 E184); a selector's its plate (E192); none for a handle. */
@@ -1928,4 +1933,19 @@ export function doorSheetParts(project: Project, page: Page): Set<string> | null
     for (const it of v.page.gaItems ?? []) if (it.x < v.det.x + v.det.w && it.x + it.w > v.det.x && it.y < v.det.y + v.det.h && it.y + it.h > v.det.y) take(it);
   }
   return out;
+}
+
+/** A DIN rail's width across, mm (v0.8 E251): all DIN rail is 35 mm. */
+export const DIN_RAIL_MM = 35;
+
+/**
+ * The items to move with a rail (v0.8 E253): the ones given, and every device and strip on any rail among them, as
+ * its fill reads them on it. Alt and a drag moves a rail alone.
+ */
+export function withRailKit(page: Page, ids: string[]): string[] {
+  const rails = new Set((page.gaItems ?? []).filter((i) => i.kind === "rail" && ids.includes(i.id)).map((i) => i.id));
+  if (!rails.size) return ids;
+  const out = new Set(ids);
+  for (const f of railFill(page)) if (rails.has(f.rail.id)) for (const d of f.devices) out.add(d.id);
+  return [...out];
 }

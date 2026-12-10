@@ -59,7 +59,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2682,6 +2682,16 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
     if (it.upright) delete patch.w;
     else delete patch.h;
   }
+  // A DIN rail is 35 mm across (v0.8 E251): only its length is typed or dragged.
+  if (it.kind === "rail") {
+    if (it.w >= it.h) {
+      delete patch.h;
+      it.h = DIN_RAIL_MM;
+    } else {
+      delete patch.w;
+      it.w = DIN_RAIL_MM;
+    }
+  }
   if (patch.w !== undefined) it.w = Math.max(1, r(patch.w));
   if (patch.h !== undefined) it.h = Math.max(1, r(patch.h));
   if (patch.text !== undefined && !door) it.text = patch.text;
@@ -2752,8 +2762,10 @@ export function sizeEarthBar(project: Project, pageId: string, id: string, patch
   updateGaItem(project, pageId, id, upright ? { w: W, h: length } : { w: length, h: W });
 }
 
-export function moveGaItems(project: Project, pageId: string, ids: string[], d: Vec): void {
+export function moveGaItems(project: Project, pageId: string, ids0: string[], d: Vec, opts: { alone?: boolean } = {}): void {
   const page = gaPage(project, pageId);
+  // A rail carries its kit with it (v0.8 E253), unless moved alone (Alt and a drag).
+  const ids = opts.alone ? ids0 : withRailKit(page, ids0);
   // A tied body or handle moved: the other follows, through the door (v0.8 E115).
   partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 2) / 2, Math.round(d[1] * 2) / 2]);
   for (const it of page.gaItems) {
@@ -2857,10 +2869,12 @@ export function closeUpGap(project: Project, pageId: string, gap: { rail: string
  */
 export function nudgeGaItems(project: Project, pageId: string, ids: string[], d: Vec): number {
   const page = gaPage(project, pageId);
-  const moving = page.gaItems.filter((i) => ids.includes(i.id) && !i.dim);
+  // A rail nudged takes its kit (v0.8 E253): what's on a rail that moves with it isn't held to it.
+  const all = withRailKit(page, ids);
+  const moving = page.gaItems.filter((i) => all.includes(i.id) && !i.dim);
   const railed = moving.filter((i) => {
     const r = i.kind === "device" ? railUnder(page, i) : null;
-    return !!r && Math.abs(i.y + i.h / 2 - (r.y + r.h / 2)) < 1;
+    return !!r && !all.includes(r.id) && Math.abs(i.y + i.h / 2 - (r.y + r.h / 2)) < 1;
   });
   let [dx, dy] = d;
   if (dy && railed.length) dy = 0;

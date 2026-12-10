@@ -285,18 +285,9 @@
       {#if !d.back}
         <!-- A label plate at true size and in its true place: its engraving, as large as it really is where that reads;
              where its words won't fit at their engraved height (never under 1.8 mm on paper), its tag in their place (v0.8 E1). -->
-        {@const words = (it.text || "LABEL").split("\n")}
-        {@const engraved = Math.max(SMALLEST, u(it.textMm ?? 5))}
-        {@const showWords = plateShowsText(words, engraved, w, h, textWidth)}
-        {@const lines = showWords ? words : [plateTag(it)]}
-        {@const fit = showWords ? { size: engraved, halo: false } : fitLabel(lines[0]!, w * 0.92, h, SMALLEST)}
         <rect class="plate" {x} {y} width={w} height={h} />
         <rect class="plate-in" x={x + Math.min(0.3, w * 0.05)} y={y + Math.min(0.3, h * 0.08)} width={Math.max(0, w - 2 * Math.min(0.3, w * 0.05))} height={Math.max(0, h - 2 * Math.min(0.3, h * 0.08))} />
-        <!-- Its text in one of nine places (v0.4.x T12), clear of the edge by half its height; a tag in the middle. -->
-        {@const at = plateTextLayout(showWords ? it.textAt : undefined, { x, y, w, h }, fit.size, lines.length, Math.max(0.6, Math.min(fit.size * 0.5, w * 0.1, h * 0.1)))}
-        {#each lines as line, i (i)}
-          <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={fit.size} text-anchor={at.anchor} dominant-baseline="central">{line}</text>
-        {/each}
+        <!-- Its words are drawn after the devices (v0.8 E252), below. -->
       {/if}
     {:else if it.kind === "device"}
       {@const text = label(it)}
@@ -319,7 +310,7 @@
         <!-- The bezel's weight (E231), kept to a third of its radius on a small door so its lens still shows. -->
         {@const bezelW = Math.min(0.25, r * 0.33)}
         <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
-        {@const onPlate = !!plateUnder(page, it)}
+        {@const onPlate = !!plateUnder(page, it, lgm ? { x: lgm.x, y: lgm.y, w: lgm.w, h: lgm.h } : null)}
         {#if dp.kind === "handle"}
           <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
                tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
@@ -476,6 +467,24 @@
         >
       {/if}
     {/if}
+  {/each}
+  <!-- Label plates' words, over what's on them (v0.8 E252): in one of nine places (v0.4.x T12), clear of the edge by
+       half their height; a tag in the middle where they won't fit. -->
+  {#each drawn.filter((d) => d.it.kind === "label" && !d.back) as d (d.it.id + (d.own ? "" : "~") + "words")}
+    {@const it = d.it}
+    {@const x = X(it.x)}
+    {@const y = Y(it.y)}
+    {@const w = u(it.w)}
+    {@const h = u(it.h)}
+    {@const words = (it.text || "LABEL").split("\n")}
+    {@const engraved = Math.max(SMALLEST, u(it.textMm ?? 5))}
+    {@const showWords = plateShowsText(words, engraved, w, h, textWidth)}
+    {@const lines = showWords ? words : [plateTag(it)]}
+    {@const fit = showWords ? { size: engraved, halo: false } : fitLabel(lines[0]!, w * 0.92, h, SMALLEST)}
+    {@const at = plateTextLayout(showWords ? it.textAt : undefined, { x, y, w, h }, fit.size, lines.length, Math.max(0.6, Math.min(fit.size * 0.5, w * 0.1, h * 0.1)))}
+    {#each lines as line, i (i)}
+      <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={fit.size} text-anchor={at.anchor} dominant-baseline="central">{line}</text>
+    {/each}
   {/each}
   {#each frameDims as it (it.id)}
     {@const lay = dimLayout(project, page, it, drawn)}
