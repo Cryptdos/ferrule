@@ -256,7 +256,10 @@
 
   <div class="side">
     {#if plantPointPicked}
-      <DesignProps {editor} />
+      <div class="panel props">
+        <div class="head"><span class="title">Point</span></div>
+        <div class="pbody"><DesignProps {editor} part="point" /></div>
+      </div>
     {:else}
       <div class="panel props">
         <div class="head"><span class="title">Properties</span></div>

@@ -48,7 +48,7 @@
         {#if dev.maker || dev.part}<div class="kv"><span class="k">Maker · Part</span><span>{[dev.maker, dev.part].filter(Boolean).join(" · ")}</span></div>{/if}
       </div>
     {:else}
-      <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set picked to…</em>. A device is made in the Devices window.</p>
+      <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set picked to…</em>. A device is made in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
     {/if}
   {:else}
     <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set picked to…</em> gives them all one.{/if} Parts are made and deleted in Draft.</p>

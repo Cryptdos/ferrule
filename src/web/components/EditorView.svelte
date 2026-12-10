@@ -488,7 +488,9 @@
         void editor.saveNow();
       } else if (e.key === "Escape") {
         if (closeTopmost()) return;
-        editor.designPick = { plant: [] };
+        // A point's strip closes first, its plant still picked (v0.8 E292); then what's picked.
+        if (editor.designPick.point && editor.designPick.plant.length) editor.designPick = { plant: editor.designPick.plant };
+        else editor.designPick = { plant: [] };
       }
       return;
     }

@@ -3,12 +3,11 @@
    * The Design workbench (design-v0.4): what the panel has, before and beside what's drawn. Its views are *Equipment*,
    * *Controller* and *Network* (v0.8 E265, E263), drawn as tabs; they share the Needs line along the bottom.
    *
-   * *Equipment* (v0.8 E265) is three columns: a list, its *Plant* or its *Parts*; the picked thing's page; and
-   * Properties for what's picked (a plant, one of its points, a system, or a part's device).
+   * *Equipment* (v0.8 E265) is two columns: a list, its *Plant* or its *Parts*, and the picked thing's page, where it's
+   * edited in place (v0.8 E292: Design has no Properties column; a plant's settings are a block on its page, a point's a
+   * strip at the page's foot).
    */
   import type { Editor } from "../editor.svelte";
-  import DesignProps from "./DesignProps.svelte";
-  import DeviceProps from "./DeviceProps.svelte";
   import DevicesView from "./DevicesView.svelte";
   import NeedsLine from "./NeedsLine.svelte";
   import ControllerView from "./ControllerView.svelte";
@@ -16,7 +15,6 @@
   import PlantList from "./PlantList.svelte";
   import PlantPage from "./PlantPage.svelte";
   import PartPage from "./PartPage.svelte";
-  import { deviceRows } from "../../core/devicerows";
 
   let { editor }: { editor: Editor } = $props();
 </script>
@@ -38,16 +36,6 @@
       </div>
       <div class="panel page">
         {#if editor.equipList === "plant"}<PlantPage {editor} />{:else}<PartPage {editor} />{/if}
-      </div>
-      <div class="side">
-        {#if editor.equipList === "plant"}
-          <DesignProps {editor} />
-        {:else}
-          <div class="panel props">
-            <div class="head"><span class="title">Properties</span></div>
-            <div class="pbody"><DeviceProps {editor} rows={deviceRows(editor.project)} /></div>
-          </div>
-        {/if}
       </div>
     </div>
   {/if}
@@ -72,9 +60,9 @@
   .views.one {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Three columns (v0.8 E265): the list, the page, Properties. */
+  /* Two columns (v0.8 E265, E292): the list and the page. */
   .views.equip {
-    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
   }
   .panel {
     display: flex;
@@ -85,10 +73,6 @@
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
-  }
-  .side {
-    min-height: 0;
-    min-width: 0;
   }
   .ltabs {
     display: flex;
@@ -110,25 +94,5 @@
     color: var(--text);
     font-weight: 600;
     margin-bottom: -1px;
-  }
-  .props {
-    height: 100%;
-  }
-  .head {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  .title {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .pbody {
-    overflow: auto;
-    padding: 10px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
   }
 </style>
