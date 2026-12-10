@@ -242,3 +242,11 @@ The user's QA of this build, from scratch: their own testing first, the short li
 - **R47 written** (rules, section G): the interface's colours come from the palette; a component's style writes none in place; the sheet isn't themed.
 - **Seen with it:** in light, a few greys and blues moved a shade as near-duplicates were folded (182 colours onto 27 names); nothing moved on a print. README screenshots are retaken with step 10's views.
 - **Prints:** nothing moved.
+
+### Step 7b (PR 348): E260's Solarized Light and Dark
+
+- **Settings:** *Theme*, a list of four (Light, Dark, Solarized Light, Solarized Dark), in place of the dark tick; a dark tick kept from before opens as *Dark*.
+- **The Solarized sets** take only the sixteen published Solarized colours (a test holds every hex in them to that list); **called:** a ground the palette needs that Solarized doesn't publish (a picked row, an error's or warning's ground, a raised panel in the dark set) is mixed from them (`color-mix`). Solarized Light's text is base02 with base01 and base00 for the quieter two; Solarized Dark's base2, base1 and base0. Warnings are orange in the light set and yellow in the dark, where Solarized's orange reads too dim.
+- **Seen with it:** Solarized keeps its low contrast by design: quiet text and red on Solarized Dark's base02 come to about 3:1, under the 4.5:1 the test holds dark to. For you to judge on your screen (§5).
+- **Screenshots** of every view in each theme are taken at step 11's sweep, with step 8's toasts.
+- **Prints:** nothing moved.

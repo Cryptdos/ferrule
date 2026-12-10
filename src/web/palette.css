@@ -94,3 +94,68 @@ html[data-theme="dark"] {
   --on-tip: #e4e7eb;
   --shadow: rgba(0, 0, 0, 0.55);
 }
+
+/* Solarized Light and Solarized Dark (v0.8 E260): the published Solarized colours (base03 to base3 and the eight
+   accents), and grounds mixed from them where a theme needs a tint (a picked row, an error's ground). */
+html[data-theme="solarized-light"] {
+  color-scheme: light;
+  --desk: #eee8d5;
+  --panel: #fdf6e3;
+  --raised: #eee8d5;
+  --hover: color-mix(in srgb, #586e75 9%, transparent);
+  --line: color-mix(in srgb, #93a1a1 45%, #fdf6e3);
+  --line-strong: #93a1a1;
+  --text: #073642;
+  --text-2: #586e75;
+  --text-3: #657b83;
+  --accent: #268bd2;
+  --picked: color-mix(in srgb, #268bd2 16%, #fdf6e3);
+  --on-accent: #fdf6e3;
+  --button: #fdf6e3;
+  --field: #fdf6e3;
+  --error: #dc322f;
+  --error-bg: color-mix(in srgb, #dc322f 12%, #fdf6e3);
+  --warn: #cb4b16;
+  --warn-bg: color-mix(in srgb, #cb4b16 12%, #fdf6e3);
+  --good: #859900;
+  --good-bg: color-mix(in srgb, #859900 14%, #fdf6e3);
+  --lit: #b58900;
+  --lit-bg: color-mix(in srgb, #b58900 16%, #fdf6e3);
+  --violet: #6c71c4;
+  --violet-bg: color-mix(in srgb, #6c71c4 14%, #fdf6e3);
+  --guide: #d33682;
+  --tip: #073642;
+  --on-tip: #eee8d5;
+  --shadow: rgba(0, 43, 54, 0.18);
+}
+html[data-theme="solarized-dark"] {
+  color-scheme: dark;
+  --desk: #002b36;
+  --panel: #073642;
+  --raised: color-mix(in srgb, #586e75 22%, #073642);
+  --hover: color-mix(in srgb, #93a1a1 10%, transparent);
+  --line: color-mix(in srgb, #586e75 55%, #073642);
+  --line-strong: #586e75;
+  --text: #eee8d5;
+  --text-2: #93a1a1;
+  --text-3: #839496;
+  --accent: #268bd2;
+  --picked: color-mix(in srgb, #268bd2 30%, #073642);
+  --on-accent: #fdf6e3;
+  --button: color-mix(in srgb, #586e75 25%, #073642);
+  --field: #002b36;
+  --error: #dc322f;
+  --error-bg: color-mix(in srgb, #dc322f 22%, #073642);
+  --warn: #b58900;
+  --warn-bg: color-mix(in srgb, #b58900 20%, #073642);
+  --good: #859900;
+  --good-bg: color-mix(in srgb, #859900 20%, #073642);
+  --lit: #b58900;
+  --lit-bg: color-mix(in srgb, #b58900 22%, #073642);
+  --violet: #6c71c4;
+  --violet-bg: color-mix(in srgb, #6c71c4 22%, #073642);
+  --guide: #d33682;
+  --tip: #002b36;
+  --on-tip: #eee8d5;
+  --shadow: rgba(0, 0, 0, 0.5);
+}

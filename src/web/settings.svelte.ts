@@ -5,8 +5,8 @@
 export interface Settings {
   /** Keep placing the same part until Esc, rather than one and back to Select (note 72). */
   keepPlacing: boolean;
-  /** Dark interface chrome. The sheet stays a paper colour with black drawing. */
-  dark: boolean;
+  /** The interface's theme (v0.8 E260): one set of the palette's colours. The sheet stays a paper colour with black drawing. */
+  theme: ThemeName;
   /** Workbench and menu buttons: their names (the default), names with icons, or icons only (design-v0.3 §8). */
   buttons: "labels" | "both" | "icons";
   /** The paper's colour on screen (v0.6 E42), one for both interfaces; print and PDF stay white. */
@@ -20,6 +20,15 @@ export interface Settings {
   /** Snap guides in Annotate and Layout (v0.8 E178): on to start with. */
   guides: boolean;
 }
+
+/** The interface's themes (v0.8 E260), each a set of values for the palette's names (`palette.css`). */
+export const THEMES = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "solarized-light", label: "Solarized Light" },
+  { value: "solarized-dark", label: "Solarized Dark" },
+] as const;
+export type ThemeName = (typeof THEMES)[number]["value"];
 
 /**
  * The paper's presets (v0.6 E42), lightest first: chosen so black lines and
@@ -43,9 +52,13 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, dark: false, buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false, guides: true };
+  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false, guides: true };
   try {
-    return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { dark?: boolean };
+    // The dark tick before v0.8 E260 is the Dark theme.
+    const theme = THEMES.some((t) => t.value === kept.theme) ? kept.theme! : kept.dark ? "dark" : "light";
+    delete kept.dark;
+    return { ...base, ...kept, theme };
   } catch {
     return base;
   }
@@ -64,5 +77,5 @@ export function saveSettings(): void {
 }
 
 export function applyTheme(): void {
-  if (typeof document !== "undefined") document.documentElement.dataset.theme = settings.dark ? "dark" : "light";
+  if (typeof document !== "undefined") document.documentElement.dataset.theme = settings.theme;
 }
