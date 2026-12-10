@@ -162,6 +162,13 @@ export class Editor {
   /** What load figures print on the sheet in Simulate (v0.8 E113): the viewer's, kept while the project is open. */
   simFigures: import("../core/supplyload").FigureShow = $state("all");
   saveState: SaveState = $state("saved");
+  /** When the project was last saved (v0.8 E289: the bottom bar says it), or none yet this session. */
+  savedAt: number | null = $state(null);
+  /**
+   * The bottom bar's left side and where the pointer is (v0.8 E289), from the active tile's canvas: what's hovered or the
+   * tool in use and its keys, read from the one table of keys (E207); the pointer's place; the zoom.
+   */
+  bar: { title: string; rows: { id: string; key: string; does: string; lit: boolean }[]; place: string; zoom: string } | null = $state(null);
   message: string = $state("");
   /** A question with named answers, each its own change (v0.6 E4's colour pop-up). */
   ask: { text: string; answers: { label: string; run: () => void }[] } | null = $state(null);
@@ -707,6 +714,7 @@ export class Editor {
       .save(project, this.version, this.projectJson())
       .then((v) => {
         this.version = v;
+        this.savedAt = Date.now();
         if (this.saveState === "saving") this.saveState = "saved";
       })
       .catch(async (e: Error) => {

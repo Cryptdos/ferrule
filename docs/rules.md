@@ -43,7 +43,7 @@ Settled, and not to creep back.
 - **R18. No Door view and no fascia note in Design.**
 - **R19. Allocation is manual.** Suggest only proposes.
 - **R20. One controller per panel; one project is one panel** (v0.7 E29).
-- **R21. No Help window, ever** (E11). Help is documentation, outside the application. A hint shown as you work, with nothing to open (E207's box, the line at the foot of the sheet, a toast), isn't a Help window; a Help window is one you have to open and read (ruled 8 Dec 2026, with E207).
+- **R21. No Help window, ever** (E11). Help is documentation, outside the application. A hint shown as you work, with nothing to open (the bottom bar's hints, E289, which took E207's box's place; a toast), isn't a Help window; a Help window is one you have to open and read (ruled 8 Dec 2026, with E207).
 - **R22. One drawing, drawn one way** (E140, E152). No Streamlined view, no colour print; print and PDF ask nothing.
 - **R23. No terminal markings on parts, and no switch for them** (E151). A contact's pole is in its tag, `K2-12/2`.
 - **R24. No guides in Draft** (E178).
@@ -99,7 +99,7 @@ Settled, and not to creep back.
   - ~~**Right-click:** Layout's align and distribute menu, the only right-click menu.~~
   - ~~**Esc:** cancel, then close the top window, then clear the selection.~~
   *Turned round by E206, 8 Dec 2026 (v0.8.x9): Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.*
-- **R41. One scheme for the modifier keys,** wherever they're used (E206, 8 Dec 2026): **Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** Keys people already know keep their meaning. Every modifier and short key is a row of one table in the program (`src/web/keys.ts`), and code reads them only through it (E207 shows its rows as hints). A new use fits one of these, or an entry says why not.
+- **R41. One scheme for the modifier keys,** wherever they're used (E206, 8 Dec 2026): **Ctrl is fine control, Alt the alternative, Shift the bigger step and selecting.** Keys people already know keep their meaning. Every modifier and short key is a row of one table in the program (`src/web/keys.ts`), and code reads them only through it (the bottom bar shows its rows as hints, E289; it was E207's box). A new use fits one of these, or an entry says why not.
   - **Kept, as people expect them:** Shift+click and Ctrl+click add to or take from a selection; Shift and a drag on a layout boxes; Ctrl+Z, Ctrl+Y, Ctrl+S, Ctrl+A, Ctrl+D and Ctrl+V.
   - **Ctrl, fine control:** everything dragged on a schematic sheet (a label, rating, tag, rail's name or colour code, coil's table, wire's text, plant's mark) moves freely and snaps to half a unit with Ctrl (E217). A layout drag goes in 5 mm steps, 1 mm with Ctrl.
   - **Alt, the alternative:** placing in Draft, Alt and a click places and keeps placing; placing on a layout, Alt and a click places and picks up the next; Alt and a drag pulls a coil's tag out of its box; in Simulate, Alt and a click latches a push button, leaves a contactor in and flags a timer at once; dragging on a layout, Alt turns the helpers off (no guides or distances, no butting on a rail, no snap midway). Alt on its own stays on the sheet.

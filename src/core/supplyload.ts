@@ -547,14 +547,14 @@ export function deviceOver(d: DeviceLoad): { live: boolean; max: boolean } {
   return { live: !Number.isNaN(live) && live > d.ratedA + 1e-9, max: !Number.isNaN(max) && max > d.ratedA + 1e-9 };
 }
 
-/** A device's figures as the sheet prints them (v0.8 E107): *Live 0.30 A · max 0.43 A of 2 A*; three phase, the highest line under it. */
+/** A device's figures as the sheet prints them (v0.8 E107): *0.30 A · max 0.43 A of 2 A* (v0.8 E281: *Live* goes, the first figure is what's drawn now, *max* names the other); three phase, the highest line under it. */
 export function deviceFigureLines(d: DeviceLoad, unit: LoadUnit): string[] {
   const amps = (a: number) => (Number.isNaN(a) ? "-- A" : ampsText(a));
   const vaOf = (va: number, a: number) => (unit === "VA" ? vaText(va) : amps(a));
   const rated = d.ratedA ? ` of ${unit === "VA" ? (d.volts ? vaText(d.ratedA * (d.three ? toNeutral(d.volts) : d.volts)) : "-- VA") : ampsRating(d.ratedA)}` : "";
-  if (!d.three) return [`Live ${vaOf(d.liveVa ?? 0, highestPole(d.poles.live))} · max ${vaOf(d.worstVa, highestPole(d.poles.worst))}${rated}`];
+  if (!d.three) return [`${vaOf(d.liveVa ?? 0, highestPole(d.poles.live))} · max ${vaOf(d.worstVa, highestPole(d.poles.worst))}${rated}`];
   const total = (va: number) => loadText(va, unit, d.volts, true);
-  return [`Live ${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: live ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
+  return [`${total(d.liveVa ?? 0)} · max ${total(d.worstVa)}`, `A phase: ${phaseText(highestPole(d.poles.live), unit, d.volts)} · max ${phaseText(highestPole(d.poles.worst), unit, d.volts)}${rated}`];
 }
 
 /** What a load with no draw shows, where its figure would be (v0.8 E118): grey on the sheet. */
@@ -582,7 +582,7 @@ export function noDrawText(n: number): string {
 /**
  * A load's own figures as the sheet and the panel write them (v0.8 E113, E118). A load that's on or off draws
  * the same whenever it's on, so it shows its draw once: *5 VA*, *0.21 A*, three phase a line's. One that feeds a
- * supply (a power supply's input) carries what that feeds, so it keeps *Live 0.21 A · max 0.30 A*. One with no
+ * supply (a power supply's input) carries what that feeds, so it keeps *0.21 A · max 0.30 A*. One with no
  * draw reads *no draw set*.
  */
 export function loadFigureLines(l: LoadFigure, unit: LoadUnit, stacked = false): string[] {
@@ -591,8 +591,8 @@ export function loadFigureLines(l: LoadFigure, unit: LoadUnit, stacked = false):
   if (!l.drawn) return [NO_DRAW];
   if (!l.feeds) return [`${fig(l.worstVa, l.amps.worst)}${tail}`];
   // On the sheet a load's figure stands under it on two short lines, as loads sit close together.
-  if (stacked) return [`Live ${fig(l.liveVa ?? 0, l.amps.live)}`, `max ${fig(l.worstVa, l.amps.worst)}${tail}`];
-  return [`Live ${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${tail}`];
+  if (stacked) return [`${fig(l.liveVa ?? 0, l.amps.live)}`, `max ${fig(l.worstVa, l.amps.worst)}${tail}`];
+  return [`${fig(l.liveVa ?? 0, l.amps.live)} · max ${fig(l.worstVa, l.amps.worst)}${tail}`];
 }
 
 /** A rectangle, in sheet units. */
@@ -704,14 +704,14 @@ export function phaseText(amps: number, unit: LoadUnit, volts?: number): string 
   return volts ? vaText(amps * toNeutral(volts)) : "-- VA";
 }
 
-/** A supply's figures as the sheet prints them (v0.8 E103, E101): *Live 0.30 A · max 0.43 A of 4.17 A*, and on three phase the highest line. */
+/** A supply's figures as the sheet prints them (v0.8 E103, E101): *0.30 A · max 0.43 A of 4.17 A*, and on three phase the highest line. */
 export function supplyFigureLines(x: SupplyLoad, unit: LoadUnit): string[] {
   const three = !!x.phases;
   const t = (va: number) => loadText(va, unit, x.volts, three);
-  const lines = [`Live ${t(x.liveVa ?? 0)} · max ${t(x.worstVa)}${x.ratingVa ? ` of ${t(x.ratingVa)}` : ""}`];
+  const lines = [`${t(x.liveVa ?? 0)} · max ${t(x.worstVa)}${x.ratingVa ? ` of ${t(x.ratingVa)}` : ""}`];
   if (x.phases) {
     const hi = (v?: number[]) => Math.max(0, ...(v ?? [0]));
-    lines.push(`A phase: live ${phaseText(hi(x.phases.live), unit, x.volts)} · max ${phaseText(hi(x.phases.worst), unit, x.volts)}`);
+    lines.push(`A phase: ${phaseText(hi(x.phases.live), unit, x.volts)} · max ${phaseText(hi(x.phases.worst), unit, x.volts)}`);
   }
   return lines;
 }

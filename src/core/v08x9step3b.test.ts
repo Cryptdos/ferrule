@@ -34,9 +34,9 @@ describe("E207: the hint box's lines come from the table", () => {
     const alt = { shiftKey: false, ctrlKey: false, altKey: true };
     expect(rows.filter((r) => lit(alt, r)).map((r) => r.key)).toEqual(["Alt+drag"]);
   });
-  test("the canvas draws the box from these rows: nothing kept beside it by hand", () => {
+  test("the hints are drawn from these rows, nothing kept beside them by hand (on the bottom bar since v0.8 E289)", () => {
     const canvas = readFileSync(join(import.meta.dir, "..", "web", "components", "Canvas.svelte"), "utf8");
     expect(canvas).toContain("keysFor(hintBench, hintContext)");
-    expect(canvas).toContain('class="hints"');
+    expect(canvas).toContain("rows: hintRows.map((r) => ({ id: r.id, key: r.key, does: r.does, lit: lit(mods, r) }))");
   });
 });

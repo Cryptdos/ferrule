@@ -16,7 +16,7 @@ describe("E240: Check's toast goes by itself; a toast is a card", () => {
     expect(flash).toContain("this.messageTimed = opts.timed ?? !action;");
     expect(flash).toContain("}, TOAST_MS);");
   });
-  test("a card at the bottom right, over the hint box: a heading by its tone, the message, its sheet, its button, a ✕, a time bar", () => {
+  test("a card at the bottom right, just above the bottom bar (v0.8 E289): a heading by its tone, the message, its sheet, its button, a ✕, a time bar", () => {
     const style = view.slice(view.indexOf("  .toast {"));
     expect(style).toMatch(/\.toast \{[^}]*right: 12px;[^}]*bottom: 12px;/);
     expect(style).toMatch(/\.toast \{[^}]*z-index: 40;/);

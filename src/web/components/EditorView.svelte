@@ -445,6 +445,14 @@
   const saveText = $derived(
     { saved: "Saved", pending: "Unsaved changes", saving: "Saving…", error: "Save failed" }[editor.saveState],
   );
+  /** The bottom bar (v0.8 E289): when it was last saved, as a time; else how saving stands. */
+  const savedText = $derived(
+    editor.saveState === "saved" && editor.savedAt
+      ? `Saved ${new Date(editor.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+      : saveText,
+  );
+  /** How many are picked, in the workbench open (v0.8 E289). */
+  const pickedCount = $derived(editor.mode === "design" ? editor.designPick.plant.length + (editor.designPick.row ? 1 : 0) : editor.selection.length);
 
 
   const inWindow = (t: EventTarget | null) => t instanceof Element && !!t.closest('[role="dialog"]');
@@ -882,6 +890,22 @@
     {/if}
     {#if editor.stampLinks}<StampLinks {editor} />{/if}
   </main>
+  <!-- The bottom bar (v0.8 E289), one line in every workbench: on the left what's hovered or the tool in use and its keys,
+       read from the one table of keys (E207), cut at the right; on the right how many are picked, where the pointer is,
+       the sheet, the zoom and when it was last saved. Nothing on it is a button. -->
+  <footer class="bottombar" aria-label="Status">
+    <div class="bb-hints" role="note" aria-label="Keys">
+      {#if editor.mode !== "design" && editor.bar?.rows.length}
+        {#if editor.bar.title}<span class="bb-title">{editor.bar.title}</span>{/if}
+        {#each editor.bar.rows as r (r.id)}<span class="bb-row" class:lit={r.lit}><span class="bb-key">{r.key}</span> {r.does}</span>{/each}
+      {/if}
+    </div>
+    <span class="bb-st">{pickedCount} picked</span>
+    {#if editor.mode !== "design" && editor.bar?.place}<span class="bb-st">Pointer at {editor.bar.place}</span>{/if}
+    {#if editor.mode !== "design"}<span class="bb-st">Sheet {editor.pageIndex + 1} / {editor.project.pages.length}</span>{/if}
+    {#if editor.mode !== "design" && editor.bar?.zoom}<span class="bb-st">{editor.bar.zoom}</span>{/if}
+    <span class="bb-st" class:bb-good={editor.saveState === "saved" && editor.savedAt} class:bb-bad={editor.saveState === "error"}>{savedText}</span>
+  </footer>
   {#if editor.ask}<Ask {editor} />{/if}
 </div>
 {#if savingAs}
@@ -984,7 +1008,7 @@
     overflow: hidden;
     /* The bars are as wide as the window, never their contents (v0.6 E36). */
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto 1fr auto;
     height: 100vh;
   }
   header {
@@ -1262,6 +1286,58 @@
     max-width: 12em;
   }
   /* A toast (v0.8 E240): a card at the bottom right, over the hint box, which keeps its place under it. */
+  /* The bottom bar (v0.8 E289): the panel's ground, one line, the hints cut at the right. */
+  .bottombar {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    user-select: none;
+  }
+  .bb-hints {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 12px;
+    overflow: hidden;
+  }
+  .bb-title {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .bb-row.lit {
+    color: var(--accent);
+  }
+  .bb-key {
+    display: inline-block;
+    padding: 0 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--raised);
+    color: var(--text);
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .bb-row.lit .bb-key {
+    border-color: var(--accent);
+  }
+  .bb-st {
+    padding: 0 10px;
+    border-left: 1px solid var(--line);
+  }
+  .bb-good {
+    color: var(--good);
+  }
+  .bb-bad {
+    color: var(--error);
+  }
   .toast {
     position: absolute;
     right: 12px;
