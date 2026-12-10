@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type Status } from "../api";
-  import { PAPERS, paperColour, saveSettings, settings } from "../settings.svelte";
+  import { PAPERS, THEMES, paperColour, saveSettings, settings } from "../settings.svelte";
   import { benchList, KEY_BENCHES, PART_KEYS, partKeys, type KeyBench } from "../partkeys";
 
   /** Set what a number key picks on a workbench (v0.6 E20); kept for this browser. */
@@ -82,9 +82,11 @@
     <input type="checkbox" bind:checked={settings.keepPlacing} onchange={saveSettings} />
     Keep placing until Esc (otherwise place one part, then back to Select)
   </label>
-  <label class="check">
-    <input type="checkbox" bind:checked={settings.dark} onchange={saveSettings} />
-    Dark interface (the sheet stays paper-coloured, the drawing black)
+  <label class="row">
+    Theme
+    <select bind:value={settings.theme} onchange={saveSettings} title="The interface's colours; the sheet stays paper-coloured, the drawing black, and print and PDF are untouched">
+      {#each THEMES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+    </select>
   </label>
   <label class="row">
     Buttons
