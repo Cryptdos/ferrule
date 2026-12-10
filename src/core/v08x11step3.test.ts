@@ -56,7 +56,7 @@ describe("E276: a wire's number and colour are two labels", () => {
     resetWireTexts(project, sheets.wtext.id, id);
     const r = project.pages.find((p) => p.id === sheets.wtext.id)!.segments.find((x) => x.id === id)!;
     expect([r.labelAt, r.colourAt]).toEqual([undefined, undefined]);
-    expect(FORMAT_VERSION).toBe(56);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(56);
   });
 });
 

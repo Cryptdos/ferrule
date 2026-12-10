@@ -61,7 +61,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2549,11 +2549,22 @@ export function addGaItem(project: Project, pageId: string, item: Omit<GaItem, "
     it.plateNo = project.plateTags;
   } else delete it.plateNo;
   if (it.kind !== "device") delete it.legend;
-  // Trunking lies across or up and down (v0.8 E190): drawn taller than wide, it's upright.
-  if (it.kind === "trunking") {
-    if (it.upright || (it.upright === undefined && it.h > it.w)) it.upright = true;
+  // Trunking and a DIN rail lie across or up and down (v0.8 E190, E286): drawn taller than wide, it's upright, and keeps
+  // it as its own. A rail is 35 mm across its way (E251).
+  // Given as `upright: undefined`, it was drawn level and stays so however short; not given at all, its shape says.
+  if (it.kind === "trunking" || it.kind === "rail") {
+    if (it.upright || (!("upright" in item) && it.h > it.w)) it.upright = true;
     else delete it.upright;
   } else delete it.upright;
+  if (it.kind === "rail") {
+    if (it.upright) {
+      it.x = r(it.x + it.w / 2 - DIN_RAIL_MM / 2);
+      it.w = DIN_RAIL_MM;
+    } else {
+      it.y = r(it.y + it.h / 2 - DIN_RAIL_MM / 2);
+      it.h = DIN_RAIL_MM;
+    }
+  }
   // A detail gets the next free letter; a frame shows one detail, once, at the largest scale that fits (design-v0.3 §6).
   if (it.kind === "detail") it.letter = nextDetailLetter(project);
   if (it.kind === "frame") {
@@ -2703,7 +2714,8 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
   }
   // A DIN rail is 35 mm across (v0.8 E251): only its length is typed or dragged.
   if (it.kind === "rail") {
-    if (it.w >= it.h) {
+    // By its own way (v0.8 E286), not its longer side.
+    if (!it.upright) {
       delete patch.h;
       it.h = DIN_RAIL_MM;
     } else {
@@ -2794,8 +2806,8 @@ export function rotateGaItems(project: Project, pageId: string, ids: string[]): 
       if (it.turned) delete it.turned;
       else it.turned = true;
     }
-    // A run of trunking turned keeps its width and length (v0.8 E190).
-    if (it.kind === "trunking") {
+    // A run of trunking or a DIN rail turned keeps its width and length (v0.8 E190, E286): R is what turns its way.
+    if (it.kind === "trunking" || it.kind === "rail") {
       if (it.upright) delete it.upright;
       else it.upright = true;
     }
@@ -2956,7 +2968,7 @@ export function splitGaStrip(project: Project, pageId: string, id: string, at: s
   if (upright) part.x = it.x + it.w + 10;
   else {
     // The next horizontal rail below, from its left end; else just below.
-    const rails = page.gaItems.filter((r) => r.kind === "rail" && r.w >= r.h && r.y + r.h / 2 > it.y + it.h / 2 + 1).sort((a, b) => a.y - b.y);
+    const rails = page.gaItems.filter((r) => r.kind === "rail" && !runsUp(r) && r.y + r.h / 2 > it.y + it.h / 2 + 1).sort((a, b) => a.y - b.y);
     const rail = rails[0];
     if (rail) {
       part.x = rail.x;

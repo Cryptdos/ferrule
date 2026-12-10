@@ -16,6 +16,8 @@
     frameView,
     isDoorView,
     earthBarHoles,
+    railSlots,
+    RAIL_SLOT,
     mmToUnits,
     parseCutout,
     scaleText,
@@ -259,13 +261,25 @@
         {/each}
       </g>
     {:else if it.kind === "rail"}
-      <!-- DIN rail: the rail with its slots' centre line. -->
+      <!-- DIN rail (v0.8 E286): perforated rail along its own way, however short: a line for each lip, 4 mm in from each
+           long edge, and its round-ended slots along its centre line, every 25 mm, centred on its length. -->
+      {@const up = !!it.upright}
+      {@const rs = railSlots(it)}
+      {@const lip = u(RAIL_SLOT.lip)}
+      {@const sw = u(RAIL_SLOT.width)}
       <rect class="rail" {x} {y} width={w} height={h} />
-      {#if w >= h}
-        <line class="slots" x1={x} y1={y + h / 2} x2={x + w} y2={y + h / 2} />
+      {#if up}
+        <line class="lip" x1={x + lip} y1={y} x2={x + lip} y2={y + h} />
+        <line class="lip" x1={x + w - lip} y1={y} x2={x + w - lip} y2={y + h} />
       {:else}
-        <line class="slots" x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} />
+        <line class="lip" x1={x} y1={y + lip} x2={x + w} y2={y + lip} />
+        <line class="lip" x1={x} y1={y + h - lip} x2={x + w} y2={y + h - lip} />
       {/if}
+      {#each rs.slots as q, i (i)}
+        {@const sl = u(q.length)}
+        {@const c = u(q.along)}
+        <rect class="slot" x={up ? x + w / 2 - sw / 2 : x + c - sl / 2} y={up ? y + c - sl / 2 : y + h / 2 - sw / 2} width={up ? sw : sl} height={up ? sl : sw} rx={sw / 2} ry={sw / 2} />
+      {/each}
     {:else if it.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254), to size: its ways along it at the pitch, centred, a fixing slot at each end. No tag. -->
       {@const holes = earthBarHoles(it)}
@@ -551,10 +565,14 @@
     stroke: #000;
     stroke-width: 0.12;
   }
-  .slots {
+  .lip {
     stroke: #000;
-    stroke-width: 0.08;
-    stroke-dasharray: 0.5 0.35;
+    stroke-width: 0.06;
+  }
+  .slot {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.06;
   }
   .ebar {
     fill: #fff;

@@ -61,8 +61,9 @@ export const FORMAT = "ferrule";
  * 54: v0.8.x10 step 5b (E254), an earth bar is its thread and its ways: no thickness, its size worked out.
  * 55: v0.8.x10 step 9a (E267, E264), a plant device has terminals, a row each; a lamp device can set its colour.
  * 56: v0.8.x11 step 3 (E276), a wire's colour has a place of its own along it (colourAt).
+ * 57: v0.8.x11 step 4a (E286), a DIN rail keeps the way it runs (upright), as trunking does.
  */
-export const FORMAT_VERSION = 56;
+export const FORMAT_VERSION = 57;
 
 export type ParamValue = string | number | boolean;
 
@@ -340,7 +341,11 @@ export interface GaItem {
   zoom?: number;
   /** A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, reading from the right; w and h swapped. */
   turned?: true;
-  /** Trunking run up and down (v0.8 E190): its width across, `w`, and its length `h`; else across the sheet, `h` and `w`. */
+  /**
+   * Trunking or a DIN rail run up and down (v0.8 E190, E286): its width across, `w`, and its length `h`; else across the
+   * sheet, `h` and `w`. A rail's is its own, set when it's drawn and turned only by R: a rail shorter than its 35 mm still
+   * runs the way it was drawn.
+   */
   upright?: true;
   /** A label plate's engraved text height, mm. */
   textMm?: number;
