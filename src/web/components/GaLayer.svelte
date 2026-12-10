@@ -37,6 +37,7 @@
     legendText,
     legendPad,
     selectorPlate,
+    selectorAngle,
     plateShowsText,
     plateTag,
     type DrawnGaItem,
@@ -56,6 +57,7 @@
     preview = null,
     lit = null,
     ops = null,
+    positions = null,
     zoomScale,
     frameDims = [],
   }: {
@@ -77,6 +79,8 @@
     lit?: Set<string> | null;
     /** Simulate: parts operated (an isolator switched on): its handle on the door turned to I (v0.8 E173). */
     ops?: Record<string, boolean> | null;
+    /** Simulate: the position each selector is in (v0.8 E255), its knob turned to it on the door. */
+    positions?: Record<string, number> | null;
   } = $props();
 
   const inFrame = $derived(zoomScale !== undefined);
@@ -234,7 +238,7 @@
           <!-- A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, about the frame's middle. -->
           <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
             <!-- Edits made through the frame show while they're dragged; its own dimensions are drawn with it. -->
-            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {positions} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           </g>
         </g>
       {/if}
@@ -403,10 +407,13 @@
               {/if}
             {/if}
             <circle class="button" {cx} {cy} r={r * 0.72} />
+            <!-- In Simulate the knob points at the position it's stepped to, by E192's directions (v0.8 E255); on the
+                 drawing it points as it always has. -->
+            {@const turn = positions && positions[dp.el.id] !== undefined ? selectorAngle(dp.el, positions[dp.el.id]!) : 0}
             {#if dp.el.params.head === "key"}
-              <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} />
+              <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {:else}
-              <rect class="knob" x={cx - r * 0.14} y={cy - r * 0.68} width={r * 0.28} height={r * 1.36} rx={r * 0.1} />
+              <rect class="knob" x={cx - r * 0.14} y={cy - r * 0.68} width={r * 0.28} height={r * 1.36} rx={r * 0.1} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {/if}
           {/if}
         {/if}

@@ -3051,7 +3051,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - *Your ruling:* today the box goes when the device's middle is on a plate. If the plate doesn't cover it all, the legend isn't printed on that plate and needs its own.
   - **On a plate means wholly on it:** the device's outline and its legend's, both inside the plate. One test still, for a selector's words too.
 
-- [ ] **E244. Simulate: a rail with nothing wired to it stays dead.** *Fix. `Canvas.svelte` (a rail's glow), `sim.ts`. Raised 9 Dec 2026, on build 0.8.141; pictures 4 and 5. Checked here on CP-02.*
+- [x] **E244. Simulate: a rail with nothing wired to it stays dead.** *Built: PR 343.* *Fix. `Canvas.svelte` (a rail's glow), `sim.ts`. Raised 9 Dec 2026, on build 0.8.141; pictures 4 and 5. Checked here on CP-02.*
 
   - *What was found:* FCCT and PCCT are live on sheet 2 and dead on sheet 3.
   - **Why:** a rail is lit from the wires on it. CP-02's sheet 3 has FCCT and PCCT rails with no wire on them, so nothing lights them.
@@ -3125,7 +3125,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's and DB-01's backplates: each bar at its worked-out size, no boxes for size in its Properties, and the bill of materials line.
 
-- [ ] **E255. A selector on the door turns to its position in Simulate.** *Tweak. `GaLayer.svelte`, E223, E192. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E223's call round.*
+- [x] **E255. A selector on the door turns to its position in Simulate.** *Built: PR 343.* *Tweak. `GaLayer.svelte`, E223, E192. Raised and ruled 9 Dec 2026, on build 0.8.141. Turns E223's call round.*
 
   - A hand-off-auto or any selector on the door points at the position it's stepped to, by E192's directions. In Simulate only; on the drawing it points as now.
 
@@ -3140,7 +3140,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   - The dark interface turns a list of named panels over, and the hint box isn't on it. It joins the list.
 
-- [ ] **E259. Simulate's *This sheet* lists what a door sheet works.** *Missing. `SimPanel.svelte` (*This sheet*), `Canvas.svelte` (`doorInputs`), E223, E96. Raised and ruled 9 Dec 2026, on build 0.8.141.*
+- [x] **E259. Simulate's *This sheet* lists what a door sheet works.** *Built: PR 343.* *Missing. `SimPanel.svelte` (*This sheet*), `Canvas.svelte` (`doorInputs`), E223, E96. Raised and ruled 9 Dec 2026, on build 0.8.141.*
 
   - *Your words:* the door's buttons and switches work, but *This sheet* is what shows at a glance what can be operated, and on a door sheet it's empty.
   - **On a layout sheet, *This sheet* lists the parts its door devices work,** and those shown through a detail on it: the same rows as on their schematic sheet, lamps included, so the door reads as a panel of its own.
