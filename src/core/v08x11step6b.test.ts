@@ -26,10 +26,12 @@ describe("E290: a row is a name and chips", () => {
     expect(keys).toContain("aux");
   });
   test("the row: name, maker and part beside it, how many use it; no size and no *Not in the library*", () => {
-    const m = markup(win);
-    const row = m.slice(m.indexOf('<div class="item"'), m.indexOf("{/each}\n          {/if}", m.indexOf('<div class="item"')));
-    expect(row).toContain('<span class="name">{l.name}</span> <span class="m">');
-    expect(row).toContain('<span class="chip" class:unset={c.unset}>');
+    // The row is drawn by the list Place parts shares (v0.8 E315); the window says what goes in it.
+    const list = markup(require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/GroupedList.svelte"), "utf8"));
+    expect(list).toContain('<span class="name">{r.title}</span> {#if r.sub}<span class="m">');
+    expect(list).toContain('<span class="chip" class:unset={c.unset}>');
+    const row = win.slice(win.indexOf("const listGroups"), win.indexOf("const kindsHere"));
+    expect(row).toContain("title: l.name");
     expect(row).toContain("`${l.used} used`");
     expect(row).not.toContain("l.size");
     expect(row).toContain('(l.status === "same" || l.status === "differs")');

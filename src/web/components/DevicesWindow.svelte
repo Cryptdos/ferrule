@@ -21,6 +21,7 @@
   import Modal from "./Modal.svelte";
   import RundownDialog, { type SyncStep } from "./RundownDialog.svelte";
   import DeviceProps from "./DeviceProps.svelte";
+  import GroupedList, { type ListGroup } from "./GroupedList.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -149,9 +150,24 @@
       return { key: k, label: kindLabel(k), lines: ls, cols: kindColumns(k, ls.map((l) => l.dev)) };
     });
   });
+  /** The groups as the shared list shows them (v0.8 E315). */
+  const listGroups = $derived<ListGroup[]>(
+    groups.map((g) => ({
+      key: g.key,
+      label: g.label,
+      rows: g.lines.map((l) => ({
+        id: l.id,
+        title: l.name,
+        sub: [l.maker, l.part].filter(Boolean).join(" · "),
+        chips: deviceChips(l.dev, l.kind).map((c) => ({ key: c.key, label: c.label, text: c.text, unset: c.unset })),
+        side: l.used === null ? "–" : `${l.used} used`,
+        sideTitle: l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used",
+        ...(useLib && (l.status === "same" || l.status === "differs") ? { status: { text: statusText(l.status), tone: l.status } } : {}),
+      })),
+    })),
+  );
   const kindsHere = $derived([...new Set(lines.map((l) => l.kind))].sort((a, b) => kindLabel(a).localeCompare(kindLabel(b))));
   let folded: string[] = $state([]);
-  const fold = (k: string) => (folded = folded.includes(k) ? folded.filter((x) => x !== k) : [...folded, k]);
 
   // --- Picking and ticking ----------------------------------------------------------------------------
   let ticks: string[] = $state([]);
@@ -175,7 +191,7 @@
     if (!id) return;
     const g = untrack(() => groups.find((x) => x.lines.some((l) => l.id === id)));
     if (g && untrack(() => folded.includes(g.key))) folded = untrack(() => folded.filter((k) => k !== g.key));
-    void settle().then(() => document.querySelector(`[data-device-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
+    void settle().then(() => document.querySelector(`[data-list-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" }));
   });
   function pick(id: string) {
     editor.devicePick = tab === "project" ? { device: id } : { libDevice: id };
@@ -359,38 +375,10 @@
         {:else if !shown.length}
           <p class="hint pad">Nothing matches.</p>
         {/if}
-        {#each groups as g (g.key)}
-          {@const all = g.lines.every((l) => ticks.includes(l.id))}
-          {@const some = g.lines.some((l) => ticks.includes(l.id))}
-          <!-- A group holds its heading and its rows (v0.8 E318): the heading sticks only while its rows are under it,
-               and the next group pushes it off whole. -->
-          <section class="grp">
-          <div class="ghead">
-            <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its devices" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
-            <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks, ...g.lines.map((l) => l.id)])] : ticks.filter((t) => !g.lines.some((l) => l.id === t)))} title="Tick every device in the group" />
-            <button class="gname" onclick={() => fold(g.key)}>{g.label} ({g.lines.length})</button>
-          </div>
-          {#if !folded.includes(g.key)}
-            {#each g.lines as l (l.id)}
-              {@const chips = deviceChips(l.dev, l.kind)}
-              <!-- A row (v0.8 E290): its name, maker and part quiet beside it, how many use it at the right; under it, what
-                   matters for its kind as small labelled chips, amber where one isn't set. Size and where it's kept are
-                   on its page. -->
-              <div class="item" class:picked={picked === l.id} data-device-row={l.id} role="button" tabindex="-1" onclick={() => pick(l.id)} onkeydown={() => {}}>
-                <input type="checkbox" checked={ticks.includes(l.id)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(l.id, e.currentTarget.checked)} />
-                <div class="what">
-                  <div class="line1"><span class="name">{l.name}</span> <span class="m">{[l.maker, l.part].filter(Boolean).join(" · ")}</span></div>
-                  {#if chips.length}<div class="chips">{#each chips as c (c.key)}<span class="chip" class:unset={c.unset}>{c.label} <b>{c.text}</b></span>{/each}</div>{/if}
-                </div>
-                <div class="side">
-                  <span class="num" title={l.tags.length ? `Used by ${l.tags.join(", ")}` : "Not used"}>{l.used === null ? "–" : `${l.used} used`}</span>
-                  {#if useLib && (l.status === "same" || l.status === "differs")}<span class="st {l.status}">{statusText(l.status)}</span>{/if}
-                </div>
-              </div>
-            {/each}
-          {/if}
-          </section>
-        {/each}
+        <!-- The list (v0.8 E290, E315): one component with Place parts. A row: its name, maker and part quiet beside it,
+             how many use it at the right; under it, what matters for its kind as small labelled chips, amber where one
+             isn't set. Size and where it's kept are on its page. -->
+        <GroupedList groups={listGroups} picked={picked ?? null} onpick={pick} bind:ticks bind:folded noun="devices" />
       </div>
     </div>
     <div class="page">
@@ -477,11 +465,6 @@
   .grow {
     flex: 1;
   }
-  .sep {
-    width: 1px;
-    height: 18px;
-    background: var(--line);
-  }
   .hint {
     font-size: 12px;
     color: var(--text-3);
@@ -526,74 +509,6 @@
     overflow: auto;
     max-height: 62vh;
   }
-  .ghead {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 6px 2px 3px;
-    border-bottom: 1px solid var(--line);
-    background: var(--raised);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-  .item {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 6px;
-    align-items: start;
-    padding: 5px 4px 5px 22px;
-    border-bottom: 1px solid var(--line);
-    cursor: pointer;
-  }
-  .item:hover {
-    background: var(--hover);
-  }
-  .item.picked {
-    background: var(--picked);
-  }
-  .what {
-    min-width: 0;
-  }
-  .what .name {
-    font-weight: 600;
-  }
-  .what .line1 {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    flex-wrap: wrap;
-  }
-  .what .m {
-    font-size: 12px;
-    color: var(--text-3);
-  }
-  /* What matters for its kind (v0.8 E290): small labelled chips, amber where one isn't set. */
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 4px;
-  }
-  .chip {
-    font-size: 11px;
-    color: var(--text-3);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 0 7px;
-    line-height: 17px;
-    white-space: nowrap;
-  }
-  .chip b {
-    font-weight: 500;
-    color: var(--text);
-  }
-  .chip.unset {
-    border-color: var(--warn);
-  }
-  .chip.unset b {
-    color: var(--warn);
-  }
   .tabrow {
     display: flex;
     align-items: flex-end;
@@ -611,21 +526,10 @@
     color: var(--on-fill);
     border-color: var(--fill);
   }
-  .side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
   .page {
     min-width: 0;
     overflow: auto;
     max-height: 72vh;
-  }
-  .dprops {
-    margin-top: 4px;
   }
   .usedby {
     display: flex;
@@ -646,32 +550,5 @@
   }
   .usedby .link {
     padding: 0;
-  }
-  .num {
-    color: var(--text-3);
-  }
-  .fold,
-  .gname {
-    border: none;
-    background: none;
-    padding: 0 2px;
-    cursor: pointer;
-    color: var(--text);
-  }
-  .gname {
-    font-weight: 600;
-  }
-  .st {
-    font-size: 11px;
-  }
-  .st.same {
-    color: var(--good);
-  }
-  .st.differs {
-    color: var(--warn);
-    font-weight: 600;
-  }
-  .st.missing {
-    color: var(--text-3);
   }
 </style>
