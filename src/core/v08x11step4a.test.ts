@@ -16,8 +16,8 @@ describe("E286: a rail's way is its own", () => {
     expect(short().h).toBe(DIN_RAIL_MM);
     expect(runsUp(short())).toBe(false);
     expect(railSlots(short()).slots).toEqual([{ along: 14, length: 18 }]);
-    // Too short for one whole slot: one shortened, 3 mm short of each end.
-    expect(railSlots({ w: 15, h: 35 }).slots).toEqual([{ along: 7.5, length: 9 }]);
+    // Too short for one whole slot: none, drawn solid (v0.8 E313 turns round E286's shortened slot).
+    expect(railSlots({ w: 15, h: 35 }).slots).toEqual([]);
   });
   test("its length is typed along its way; R turns its way and keeps its width and length", () => {
     updateGaItem(project, plate.id, short().id, { w: 30 });

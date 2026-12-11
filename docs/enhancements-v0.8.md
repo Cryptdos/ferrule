@@ -3739,7 +3739,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's LP5; widened until the warning goes.
 
-- [ ] **E313. A rail too small for a whole slot is drawn solid.** *Fix. E286. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised (the QA list's call 8 is this).*
+- [x] **E313. A rail too small for a whole slot is drawn solid.** *Built: PR 380.* *Fix. E286. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised (the QA list's call 8 is this).*
 
   **What's wrong.** *Your remark:* when a DIN rail gets really small its slot changes shape. A real slot is always the one size and would cut such a rail in two, so below a certain size it's drawn as solid rail. A change to the drawing only: nothing tells the two kinds apart.
 
@@ -3752,7 +3752,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a 20 mm length of rail, the 28 mm rail (one slot, whole), a 15 mm wide rail and a 7.5 mm one.
 
-- [ ] **E314. A distance typed for a terminal strip on a rail is kept.** *Fix. LA (typed distances, rails), E287. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E314. A distance typed for a terminal strip on a rail is kept.** *Built: PR 380.* *Fix. LA (typed distances, rails), E287. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* typing this dimension for a terminal strip on a DIN rail makes it snap to its left neighbour and refuse the figure entered. In the picture X1 is beside Q10-16 and *20* is typed for the gap between them.
 

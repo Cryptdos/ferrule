@@ -91,7 +91,7 @@ describe("E216: a distance typed to place an item", () => {
     expect(canvas).toContain("settings.guides === false) return [];");
     expect(canvas).toContain("onclick={(e) => openGapEdit(q, e)}");
     expect(canvas).toMatch(/if \(e\.key === "Escape"\) gapEdit = null;/);
-    expect(canvas).toContain("dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld });");
+    expect(canvas).toContain("dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld, typed: true });");
     // Not inside any hints block: the hint box is gone (v0.8 E289), hints are the bottom bar's.
     expect(canvas).not.toContain("{#if hintRows.length}");
     expect(canvas).toContain("{#if gapEdit}");

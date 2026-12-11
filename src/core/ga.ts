@@ -792,17 +792,25 @@ export function railRow(page: Page, rail: GaItem, ignore: string[] = []): GaItem
  * Where a device dropped on a rail goes (v0.8 E195): against its neighbour where it's dropped beside one (within its
  * own width, or 10 mm), between two that touch with the ones after it pushed along by what it needs; with `free`
  * (Alt), where it's dropped. Off a rail, where it's dropped. Refused where what it pushes would run off the rail's end.
+ * `typed` (v0.8 E314: a distance typed for it): exactly where the figure puts it and it stays, never put against a
+ * neighbour; refused, with why, where it would sit over a neighbour or run off the rail.
  */
 export function railPlacement(
   page: Page,
   item: Pick<GaItem, "x" | "y" | "w" | "h">,
-  opts: { ignore?: string[]; free?: boolean } = {},
+  opts: { ignore?: string[]; free?: boolean; typed?: boolean } = {},
 ): { x: number; y: number; rail: GaItem | null; pushes: { id: string; dx: number }[] } | { error: string } {
   const rail = railUnder(page, item);
   if (!rail) return { x: item.x, y: item.y, rail: null, pushes: [] };
   const y = rail.y + rail.h / 2 - item.h / 2;
   if (opts.free) return { x: item.x, y, rail, pushes: [] };
   const row = railRow(page, rail, opts.ignore);
+  if (opts.typed) {
+    if (item.x < rail.x - 0.01 || item.x + item.w > rail.x + rail.w + 0.01) return { error: "That would run it off the rail's end: nothing moved" };
+    const over = row.find((d) => d.x < item.x + item.w - 0.01 && d.x + d.w > item.x + 0.01);
+    if (over) return { error: "That would put it over its neighbour: nothing moved" };
+    return { x: item.x, y, rail, pushes: [] };
+  }
   const cx = item.x + item.w / 2;
   let i = row.findIndex((d) => d.x + d.w / 2 > cx);
   if (i < 0) i = row.length;
@@ -2015,17 +2023,22 @@ export function gaItemName(project: Project, it: GaItem): string {
 
 /** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */
 export const RAIL_SLOT = { length: 18, width: 6.3, pitch: 25, lip: 4 } as const;
+/** Under these a rail has no slot (v0.8 E313): a whole slot and its 4 mm lip each end long; a slot and 3 mm of metal each side wide. */
+export const RAIL_SOLID_UNDER = { length: RAIL_SLOT.length + 2 * RAIL_SLOT.lip, width: RAIL_SLOT.width + 6 } as const;
 
 /**
  * How a DIN rail is drawn (v0.8 E286): along its own way, a thin line `lip` in from each long edge for the hat's lips,
- * and its slots along its centre line, centred on its length, every `pitch`. A rail too short for one whole slot draws
- * one shortened, 3 mm short of each end. `along` is mm from the rail's start along its way.
+ * and its slots along its centre line, centred on its length, every `pitch`. A slot is always its one size, never
+ * shortened or scaled (v0.8 E313): a rail too short for one whole slot with its lip each end, or too narrow for a slot
+ * with 3 mm of metal each side, has none, drawn solid. `along` is mm from the rail's start along its way.
  */
 export function railSlots(it: { w: number; h: number; upright?: true; kind?: string }): { length: number; slots: { along: number; length: number }[] } {
-  const L = runsUp({ ...it, kind: "rail" }) ? it.h : it.w;
+  const up = runsUp({ ...it, kind: "rail" });
+  const L = up ? it.h : it.w;
+  const across = up ? it.w : it.h;
   const { length, pitch } = RAIL_SLOT;
+  if (L < RAIL_SOLID_UNDER.length || across < RAIL_SOLID_UNDER.width) return { length: L, slots: [] };
   const n = Math.floor((L - length) / pitch) + 1;
-  if (n < 1) return { length: L, slots: L > 6.5 ? [{ along: L / 2, length: L - 6 }] : [] };
   const first = L / 2 - ((n - 1) * pitch) / 2;
   return { length: L, slots: Array.from({ length: n }, (_, i) => ({ along: first + i * pitch, length })) };
 }
