@@ -18,6 +18,7 @@
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
  */
+import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { addRun, addSet, placeRunBlock, updateRun } from "../core/runs";
 import { setAddress, setNetworkSetting } from "../core/addresses";
@@ -75,7 +76,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1518,6 +1519,25 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Equipment or the bill of materials; one line a set.",
   ]);
   routePage(avoid, runSheet);
+
+  // ---------------------------------------------------------------- 21. Label plates (E23)
+  // A door of label plates (v0.8.x12): a yellow danger plate with the Electricity symbol and its two holes, a text
+  // height a line; a blue plate, white text; the serial number by its field; one too small for its words at this scale
+  // (its tag in their place, keeping its colour); and the sixteen symbols, a plate each, to judge on the print.
+  const platesSheet = addGaPage(p, "Label plates", { scale: 3, enclosure: { w: 660, h: 420 }, view: "door-front" });
+  const plateAt = (x: number, y: number, w: number, h: number, text: string, textMm: number) => addGaItem(p, platesSheet.id, { kind: "label", x, y, w, h, text, textMm });
+  const danger = plateAt(20, 20, 240, 60, "DANGER 400 V\nISOLATE BEFORE OPENING", 10);
+  updateGaItem(p, platesSheet.id, danger.id, { colour: "yellow", symbol: "electricity", text2Mm: 7 });
+  const blue = plateAt(280, 20, 120, 40, "MAIN ISOLATOR", 6);
+  updateGaItem(p, platesSheet.id, blue.id, { colour: "blue" });
+  const serialPlate = plateAt(420, 20, 210, 40, "S/N {project:serialNo}", 5);
+  updateGaItem(p, platesSheet.id, serialPlate.id, { fixing: "adhesive" });
+  const tooSmall = plateAt(20, 100, 40, 12, "MAIN CONTROL PANEL", 5);
+  updateGaItem(p, platesSheet.id, tooSmall.id, { colour: "green" });
+  PLATE_SYMBOLS.forEach((sy, i) => {
+    const pl = plateAt(20 + (i % 4) * 155, 140 + Math.floor(i / 4) * 68, 145, 55, sy.label.toUpperCase(), 6);
+    updateGaItem(p, platesSheet.id, pl.id, { symbol: sy.value, ...(sy.value === "arrow" ? { arrow: "right" as const } : {}), ...(sy.group === "Warning" ? { colour: "yellow" as const } : sy.group === "Do this" ? { colour: "blue" as const } : {}) });
+  });
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1528,7 +1548,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet },
     ga,
     parts,
     wires,

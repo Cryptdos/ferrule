@@ -1,0 +1,180 @@
+/**
+ * Label plates' look (v0.8 E23): a back colour and the text colour it gives, a symbol from a library of sixteen,
+ * fixing holes, and a text height a line. Pure, in plate millimetres, for the door, a detail, the print and the
+ * export alike. The symbols are drawn in the usual form of each, by Ferrule: nothing says a plate meets a standard
+ * for safety signs.
+ */
+import type { GaItem } from "./model";
+
+export const PLATE_COLOURS = [
+  { value: "white", label: "White", fill: "#ffffff", text: "black" },
+  { value: "yellow", label: "Yellow", fill: "#f5c400", text: "black" },
+  { value: "red", label: "Red", fill: "#c62828", text: "white" },
+  { value: "green", label: "Green", fill: "#2e7d32", text: "white" },
+  { value: "blue", label: "Blue", fill: "#1f5fae", text: "white" },
+] as const;
+export type PlateColour = (typeof PLATE_COLOURS)[number]["value"];
+
+/** A plate's colours: its back (unset White) and its text, worked out from the back (black on White and Yellow, else white). */
+export function plateColours(it: Pick<GaItem, "colour">): { fill: string; text: "black" | "white"; name: string } {
+  const c = PLATE_COLOURS.find((x) => x.value === it.colour) ?? PLATE_COLOURS[0];
+  return { fill: c.fill, text: c.text, name: `${c.label}, ${c.text} text` };
+}
+
+/** The library (ruled 11 Dec 2026): sixteen, in four groups. */
+export const PLATE_SYMBOLS = [
+  { value: "electricity", label: "Electricity", group: "Warning" },
+  { value: "warning", label: "General warning", group: "Warning" },
+  { value: "hot", label: "Hot surface", group: "Warning" },
+  { value: "autostart", label: "Automatic start-up", group: "Warning" },
+  { value: "battery", label: "Battery", group: "Warning" },
+  { value: "instructions", label: "Read the instructions", group: "Do this" },
+  { value: "isolate", label: "Isolate before working", group: "Do this" },
+  { value: "pe", label: "Protective earth", group: "Electrical" },
+  { value: "fe", label: "Functional earth", group: "Electrical" },
+  { value: "earth", label: "Earth", group: "Electrical" },
+  { value: "bonding", label: "Equipotential bonding", group: "Electrical" },
+  { value: "voltage", label: "Dangerous voltage", group: "Electrical" },
+  { value: "on", label: "On", group: "Electrical" },
+  { value: "off", label: "Off", group: "Electrical" },
+  { value: "onoff", label: "On/Off", group: "Electrical" },
+  { value: "arrow", label: "Arrow", group: "Arrow" },
+] as const;
+export type PlateSymbol = (typeof PLATE_SYMBOLS)[number]["value"];
+export const PLATE_SYMBOL_GROUPS = ["Warning", "Do this", "Electrical", "Arrow"] as const;
+export type PlateArrow = "up" | "down" | "left" | "right";
+
+export const symbolName = (s: string | undefined): string => PLATE_SYMBOLS.find((x) => x.value === s)?.label ?? "";
+
+/** One stroke or shape of a symbol, in a 100 × 100 box: an SVG path, stroked, or filled where `fill`. */
+export interface SymbolPath {
+  d: string;
+  fill?: boolean;
+}
+
+const TRIANGLE = "M50 6 L95 88 L5 88 Z";
+const CIRCLE = "M50 6 A44 44 0 1 1 49.99 6 Z";
+const EARTH = ["M50 18 L50 52", "M24 52 L76 52", "M33 64 L67 64", "M42 76 L58 76"];
+const BOLT = "M56 30 L40 60 L51 60 L44 82 L63 50 L52 50 L59 30 Z";
+
+/** A symbol's strokes and shapes, in a 100 × 100 box, line art in the text's colour. */
+export function symbolPaths(s: string | undefined, arrow: PlateArrow = "up"): SymbolPath[] {
+  switch (s) {
+    case "electricity":
+      return [{ d: TRIANGLE }, { d: BOLT, fill: true }];
+    case "warning":
+      return [{ d: TRIANGLE }, { d: "M46 34 L54 34 L52 66 L48 66 Z", fill: true }, { d: "M50 72 A4 4 0 1 1 49.99 72 Z", fill: true }];
+    case "hot":
+      return [{ d: TRIANGLE }, { d: "M30 74 L70 74" }, ...[38, 50, 62].map((x) => ({ d: `M${x} 68 C${x - 5} 61 ${x + 5} 55 ${x} 48 C${x - 5} 41 ${x + 5} 37 ${x} 32` }))];
+    case "autostart":
+      return [{ d: TRIANGLE }, { d: "M62 48 A13 13 0 1 1 50 42" }, { d: "M50 34 L58 42 L50 50 Z", fill: true }];
+    case "battery":
+      return [{ d: TRIANGLE }, { d: "M30 50 L70 50 L70 76 L30 76 Z" }, { d: "M38 44 L44 44 L44 50 L38 50 Z", fill: true }, { d: "M56 44 L62 44 L62 50 L56 50 Z", fill: true }, { d: "M35 63 L45 63 M40 58 L40 68" }, { d: "M55 63 L65 63" }];
+    case "instructions":
+      return [{ d: CIRCLE }, { d: "M50 34 C40 28 30 28 24 32 L24 70 C30 66 40 66 50 72 C60 66 70 66 76 70 L76 32 C70 28 60 28 50 34 Z" }, { d: "M50 34 L50 72" }];
+    case "isolate":
+      return [{ d: CIRCLE }, { d: "M50 24 L50 40" }, { d: "M50 40 L64 62" }, { d: "M50 66 L50 78" }, { d: "M50 66 A2.5 2.5 0 1 1 49.99 66 Z", fill: true }];
+    case "pe":
+      return [{ d: CIRCLE }, ...EARTH.map((d) => ({ d }))];
+    case "fe":
+      // The earth sign, its stem carrying a short bar across its top.
+      return [...EARTH.map((d) => ({ d })), { d: "M40 18 L60 18" }];
+    case "earth":
+      return EARTH.map((d) => ({ d }));
+    case "bonding":
+      return [{ d: "M50 16 L50 40" }, { d: "M22 40 L78 40 L50 82 Z" }];
+    case "voltage":
+      return [{ d: "M58 8 L34 52 L50 52 L40 92 L68 42 L52 42 L62 8 Z", fill: true }];
+    case "on":
+      return [{ d: "M50 12 L50 88" }];
+    case "off":
+      return [{ d: "M50 14 A36 36 0 1 1 49.99 14 Z" }];
+    case "onoff":
+      return [{ d: "M50 14 A36 36 0 1 1 49.99 14 Z" }, { d: "M50 28 L50 72" }];
+    case "arrow": {
+      const up = "M50 10 L80 44 L60 44 L60 90 L40 90 L40 44 L20 44 Z";
+      const turn = { up: 0, right: 90, down: 180, left: 270 }[arrow];
+      return [{ d: turn ? rotatePath(up, turn) : up, fill: true }];
+    }
+    default:
+      return [];
+  }
+}
+
+/** An all-straight-segment path turned about the box's middle. */
+function rotatePath(d: string, deg: number): string {
+  const a = (deg * Math.PI) / 180;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  return d.replace(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g, (_m, x, y) => {
+    const [dx, dy] = [Number(x) - 50, Number(y) - 50];
+    return `${(50 + dx * c - dy * s).toFixed(2)} ${(50 + dx * s + dy * c).toFixed(2)}`;
+  });
+}
+
+/**
+ * A symbol's square on its plate, mm: at the left, two thirds of the plate's height, as far in from the left as from top
+ * and bottom, or just clear of the left fixing holes where the plate has them (1 mm past their edge).
+ */
+export function symbolBox(it: Pick<GaItem, "w" | "h" | "symbol" | "fixing" | "holeMm">, doorBack = false): { x: number; y: number; size: number } | null {
+  if (!it.symbol) return null;
+  const size = (it.h * 2) / 3;
+  const m = it.h / 6;
+  const holes = plateHoles({ w: it.w, h: it.h, fixing: it.fixing, holeMm: it.holeMm }, doorBack);
+  const clear = holes.at.length ? 2 * holes.d + holes.d / 2 + 1 : 0;
+  return { x: Math.max(m, clear), y: m, size };
+}
+
+/** Where a plate's words go: the plate, less its symbol's room at the left (as if the plate began past it). */
+export function plateTextBox(it: Pick<GaItem, "w" | "h" | "symbol" | "fixing" | "holeMm">, doorBack = false): { x: number; y: number; w: number; h: number } {
+  const sb = symbolBox(it, doorBack);
+  if (!sb) return { x: 0, y: 0, w: it.w, h: it.h };
+  const left = sb.x + sb.size;
+  return { x: left, y: 0, w: Math.max(1, it.w - left), h: it.h };
+}
+
+/** A plate's fixing (v0.8 E23, ruled 11 Dec 2026): unset, 2 holes (R9's one exception); on a door back, adhesive only. */
+export function plateFixing(it: Pick<GaItem, "fixing">, doorBack: boolean): "2" | "4" | "adhesive" {
+  if (doorBack) return "adhesive";
+  return it.fixing === "4" ? "4" : it.fixing === "adhesive" ? "adhesive" : "2";
+}
+export const FIXING_NAMES = { "2": "2 holes", "4": "4 holes", adhesive: "Adhesive" } as const;
+
+/** A plate's fixing holes, mm from its top left corner: 2 at mid height at each end, or 4 a corner, centres twice their diameter in. */
+export function plateHoles(it: Pick<GaItem, "w" | "h" | "fixing" | "holeMm">, doorBack = false): { d: number; at: [number, number][] } {
+  const d = it.holeMm && it.holeMm > 0 ? it.holeMm : 4;
+  const f = plateFixing(it, doorBack);
+  const inset = 2 * d;
+  if (f === "2") return { d, at: [[inset, it.h / 2], [it.w - inset, it.h / 2]] };
+  if (f === "4") return { d, at: [[inset, inset], [it.w - inset, inset], [inset, it.h - inset], [it.w - inset, it.h - inset]] };
+  return { d, at: [] };
+}
+
+/** Each line's engraved height, mm (v0.8 E23): the second its own where typed, else the first's. */
+export function plateLineSizes(it: Pick<GaItem, "textMm" | "text2Mm">, lines: number): number[] {
+  const first = it.textMm && it.textMm > 0 ? it.textMm : 5;
+  return Array.from({ length: Math.max(1, lines) }, (_v, i) => (i === 1 && it.text2Mm && it.text2Mm > 0 ? it.text2Mm : first));
+}
+
+/**
+ * Where a plate's lines go, each at its own height (v0.8 E23): middle heights, and where they start across with their
+ * anchor. The block keeps `pad` clear of the box's edges; between lines a quarter of the larger's height.
+ */
+export function plateLinesLayout(
+  at: string | undefined,
+  box: { x: number; y: number; w: number; h: number },
+  sizes: number[],
+  pad: number,
+): { x: number; anchor: "start" | "middle" | "end"; ys: number[] } {
+  const p = at ?? "";
+  const anchor = p.endsWith("left") ? "start" : p.endsWith("right") ? "end" : "middle";
+  const x = anchor === "start" ? box.x + pad : anchor === "end" ? box.x + box.w - pad : box.x + box.w / 2;
+  const gaps = sizes.slice(1).map((s, i) => Math.max(s, sizes[i]!) * 0.25);
+  const total = sizes.reduce((a, s) => a + s, 0) + gaps.reduce((a, g) => a + g, 0);
+  let y = p.startsWith("top") ? box.y + pad : p.startsWith("bottom") ? box.y + box.h - pad - total : box.y + box.h / 2 - total / 2;
+  const ys: number[] = [];
+  sizes.forEach((s, i) => {
+    ys.push(y + s / 2);
+    y += s + (gaps[i] ?? 0);
+  });
+  return { x, anchor, ys };
+}
