@@ -50,7 +50,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -221,6 +221,15 @@
             <input class="mm" type="number" min="0" step="0.1" value={dev.d} onchange={(e) => save({ d: num(e.currentTarget.value) || 0 })} /> mm
           </span>
         </div>
+        {#if says.terminal}
+          <!-- A terminal's levels and conductor size (v0.8 E316): a block of two or three takes that many terminals that follow each other. -->
+          <label class="row" title="How many terminals one block takes, one above the other: two or three take that many terminals that follow each other on its strip, upper first; one left over leaves a level spare, and Check says so">Levels
+            <select value={String(dev.levels ?? 1)} onchange={(e) => save({ levels: Number(e.currentTarget.value) })}>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+            </select>
+          </label>
+          <label class="row" title="The largest conductor it takes, from the datasheet">Conductor size <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.conductor ?? ""} placeholder="–" onchange={(e) => save({ conductor: num(e.currentTarget.value) || 0 })} /> mm²</span></label>
+        {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>
         {/if}

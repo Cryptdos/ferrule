@@ -5,7 +5,9 @@
  */
 import type { ProjectDevice } from "../core/devices";
 import { DRIVES, ownParam } from "../core/drives";
-import { elementDevice } from "../core/ga";
+import { SUITS, bareTerminalSize, elementDevice } from "../core/ga";
+import { addProjectDevice, setDevices } from "../core/ops";
+import { stripTerminals, terminalSuits } from "../core/strips";
 import type { Project } from "../core/model";
 
 export function fillDevicesFromParts(p: Project): void {
@@ -44,5 +46,24 @@ export function fillDevicesFromParts(p: Project): void {
       if (v === "" ) continue;
       rec[field] = v;
     }
+  }
+}
+
+/**
+ * A strip's terminals that its plain terminal device doesn't suit (v0.8 E316: a device a terminal, one that suits what
+ * it is): each given a generic device of its own kind, at the size it has with none, so the strip is as long as it was.
+ */
+export function fillStripKinds(p: Project, strip: string): void {
+  const made = new Map<string, string>();
+  for (const el of stripTerminals(p, strip)) {
+    if (el.device) continue;
+    const kind = terminalSuits(el);
+    const size = bareTerminalSize(p, el);
+    const name = `${SUITS.find((s) => s.key === kind)!.label}, generic`;
+    const key = `${kind}:${size.w}x${size.h}`;
+    let id = made.get(key) ?? p.devices?.find((d) => d.kind === kind && d.name === name && d.w === size.w && d.h === size.h)?.id;
+    if (!id) id = addProjectDevice(p, { name, maker: "Generic", part: "", d: 0, kind, ...size }).id;
+    made.set(key, id);
+    setDevices(p, [`el:${el.id}`], id);
   }
 }

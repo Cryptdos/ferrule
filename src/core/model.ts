@@ -2,6 +2,7 @@
  * Project data model (DESIGN.md §4). Store the meaning, not the drawing:
  * graphics are rebuilt from this data by the symbol library.
  */
+import type { StripSetup } from "./strips";
 import type { PlateArrow, PlateColour, PlateSymbol } from "./plates";
 import type { Rotation, Vec } from "./geometry";
 import type { ProjectDevice } from "./devices";
@@ -71,8 +72,9 @@ export const FORMAT = "ferrule";
  * 63: v0.8.x12 step 7b (E296), a door lamp's or push button's legend through its plate.
  * 64: v0.8.x13 step 4 (E297), a device's door cut-out.
  * 65: v0.8.x13 step 5 (E307), a door device's own legend plate: colour, fixing, holes.
+ * 66: v0.8.x13 step 8 (E316a), a device a terminal (stripDevices goes); a strip's ends and markers; a terminal device's levels and conductor size.
  */
-export const FORMAT_VERSION = 65;
+export const FORMAT_VERSION = 66;
 
 export type ParamValue = string | number | boolean;
 
@@ -1195,8 +1197,11 @@ export interface Project {
   gaSizes?: Record<string, { w?: number; h?: number }>;
   /** Devices from the device table this project uses (copies of library entries, or its own). */
   devices?: ProjectDevice[];
-  /** Each terminal strip's device, by the strip's name (v0.5 A70): one kind of terminal along it. */
-  stripDevices?: Record<string, string>;
+  /**
+   * What sits round each terminal strip (v0.8 E316), by its name: end clamps, marker carriers, end plates, each a tick
+   * that starts off, with a device of its own. A terminal's device is on the terminal (`device`), where a strip had one.
+   */
+  strips?: Record<string, StripSetup>;
   /** Offer the shared device library in this project. Off: only the project's own devices. */
   useDeviceLibrary?: boolean;
   /** Rolling backups (v0.5 A12): a dated copy at most every so many minutes, while it changes, so many kept (none: no copies). */

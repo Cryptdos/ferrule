@@ -19,6 +19,7 @@ import { isSlave, slavesOf } from "./xref";
 import { resolveFields } from "./fields";
 import { displayTag } from "./tags";
 import { CAP_HEIGHT, textWidth } from "./textwidth";
+import { stripExtent, stripPieces, type StripPiece } from "./strips";
 
 /** Where the enclosure's top-left corner sits on the sheet, in grid units. */
 export const GA_ORIGIN: Vec = [8, 9];
@@ -516,6 +517,10 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "fuseTerminal", label: "Fused terminal" },
   { key: "disconnectTerminal", label: "Disconnect terminal" },
   { key: "earthTerminal", label: "Earth terminal" },
+  // Round a terminal strip (v0.8 E316): each has a width; none is drawn on a sheet.
+  { key: "endPlate", label: "End plate" },
+  { key: "endClamp", label: "End clamp" },
+  { key: "markerCarrier", label: "Marker carrier" },
   { key: "transformer", label: "Transformer" },
   { key: "socket", label: "Socket outlet" },
   { key: "connBlock", label: "Earth block" },
@@ -548,9 +553,8 @@ export function lampColourOf(project: Project, el: Pick<Element, "symbol" | "par
   return dev || String(el.params.colour ?? "") || "Wh";
 }
 
-/** A drawn part's device; a terminal's is its strip's. */
+/** A drawn part's device; a terminal's its own (v0.8 E316). */
 export function elementDevice(project: Project, el: Element): ProjectDevice | undefined {
-  if (el.symbol === "terminal") return deviceById(project, project.stripDevices?.[String(el.params.strip ?? "X1")]);
   return deviceById(project, el.device);
 }
 
@@ -560,7 +564,7 @@ export function gaItemDevice(project: Project, it: GaItem): ProjectDevice | unde
   if (it.kind !== "device" || it.part) return undefined;
   if (it.module) return deviceById(project, project.plant.find((x) => x.id === it.module)?.device);
   const strip = itemStrip(project, it);
-  if (strip) return deviceById(project, project.stripDevices?.[strip]);
+  if (strip) return stripCommonDevice(project, it.refs ?? []);
   const id = it.refs?.[0];
   for (const pg of project.pages) {
     const el = id ? pg.elements.find((e) => e.id === id) : undefined;
@@ -730,26 +734,37 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
   return out.sort((a, b) => a.sheet - b.sheet || a.label.localeCompare(b.label, undefined, { numeric: true }));
 }
 
+/** A terminal's size with no device: the built-in one for what it is (fused and disconnect ones are wider). */
+export function bareTerminalSize(project: Project, el: Pick<Element, "params">): { w: number; h: number } {
+  const sizes = gaSizes(project);
+  const fn = el.params.function;
+  const t = (fn === "fuse" || fn === "fuse-disconnect" ? sizes.fuseTerminal : fn === "disconnect" ? sizes.disconnectTerminal : sizes.terminal)!;
+  return { w: t.w, h: t.h };
+}
+
+/** A strip's (or a part's) pieces as built (v0.8 E316), from the terminals it places. */
+export function stripPartPieces(project: Project, refs: string[]): StripPiece[] {
+  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const terms = refs.map((r) => byId.get(r)).filter((e): e is Element => !!e && e.symbol === "terminal");
+  if (!terms.length) return [];
+  return stripPieces(project, String(terms[0]!.params.strip ?? "X1"), (el) => bareTerminalSize(project, el), terms);
+}
+
 /**
- * A strip's length on the rail: each terminal's width (fused and disconnect
- * ones are wider), and its tallest. With a device picked for the strip
- * (v0.5 A70), each terminal is that device.
+ * A strip's length on the rail (v0.8 E316): the sum of what it's built of, left to right (its terminals, each by its
+ * own device or the built-in size for its kind, a block of levels once; its ticked clamps, carriers and plates), and
+ * its tallest.
  */
 export function stripSize(project: Project, refs: string[]): { w: number; h: number } {
-  const sizes = gaSizes(project);
-  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e])));
-  const first = refs.map((r) => byId.get(r)).find((e) => !!e);
-  const dev = first ? elementDevice(project, first) : undefined;
-  if (dev) return { w: Math.round(dev.w * refs.length * 10) / 10, h: dev.h };
-  let w = 0;
-  let h = 0;
-  for (const id of refs) {
-    const fn = byId.get(id)?.params.function;
-    const t = (fn === "fuse" || fn === "fuse-disconnect" ? sizes.fuseTerminal : fn === "disconnect" ? sizes.disconnectTerminal : sizes.terminal)!;
-    w += t.w;
-    h = Math.max(h, t.h);
-  }
-  return { w: Math.round(w * 10) / 10, h: h || sizes.terminal!.h };
+  const ext = stripExtent(stripPartPieces(project, refs));
+  return { w: ext.w, h: ext.h || gaSizes(project).terminal!.h };
+}
+
+/** The one device every terminal placed shares, or none where they differ or have none. */
+export function stripCommonDevice(project: Project, refs: string[]): ProjectDevice | undefined {
+  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  const ids = new Set(refs.map((r) => byId.get(r)?.device));
+  return ids.size === 1 ? deviceById(project, [...ids][0]) : undefined;
 }
 
 /** Snap a device onto the nearest DIN rail it's dropped near: centred on the rail's line. */

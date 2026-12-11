@@ -1,0 +1,217 @@
+/**
+ * Terminal strips built from terminal devices (v0.8 E316). Draft owns which terminals a strip has, their numbers, their
+ * order and what each is (plain, fused, disconnect, earth: `params.function`); a terminal's device says what it's made
+ * of (its width, height, conductor size and *Levels*), and the strip's own setup says what sits round them (end clamps,
+ * marker carriers, end plates), each a tick that starts off (R9). Worked out here: the strip as it's built, left to
+ * right, for the window, Layout's length, the bill of materials, Check and the terminal markers (E317). Nothing stored
+ * but the ticks and the devices.
+ */
+import type { Element, Project } from "./model";
+import type { ProjectDevice } from "./devices";
+
+/** What sits round a strip (v0.8 E316): each off to start; each with a device of its own, or none. */
+export interface StripSetup {
+  /** End clamps: at the left, the right or both. */
+  clamps?: "left" | "right" | "both";
+  clampDevice?: string;
+  /** Marker carriers, reading the strip's tag: at the left, the right or both. */
+  carrier?: "left" | "right" | "both";
+  carrierDevice?: string;
+  /** An end plate wherever the profile changes (from one terminal device to another), and closing the strip's open side. */
+  plates?: true;
+  plateDevice?: string;
+}
+
+/** With no device: a clamp's and a carrier's width, and an end plate's (ruled as drafted, 11 Dec 2026). */
+export const STRIP_PART_W = { clamp: 8, carrier: 8, plate: 1.5 } as const;
+
+/** What a terminal device suits, by what the terminal is drawn as. */
+export function terminalSuits(el: Pick<Element, "params">): "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal" {
+  const fn = String(el.params.function ?? "plain");
+  return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" || fn === "fuse-disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
+}
+
+/** A terminal device's levels (1 unless it says 2 or 3). */
+export const levelsOf = (d: Pick<ProjectDevice, "levels"> | undefined): number => (d?.levels === 2 || d?.levels === 3 ? d.levels : 1);
+
+const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+
+/**
+ * A strip's terminals in the order it's built in: by sheet, then across the sheet, as Layout places them (v0.3 §2).
+ * Only the panel's (not field terminals).
+ */
+export function stripTerminals(project: Project, strip: string): Element[] {
+  const out: Element[] = [];
+  for (const pg of project.pages) {
+    if (pg.ga) continue;
+    const ts = pg.elements.filter((el) => el.symbol === "terminal" && el.zone !== "external" && String(el.params.strip ?? "X1") === strip);
+    out.push(...ts.sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]));
+  }
+  return out;
+}
+
+/** Every strip in the project, by name. */
+export function stripNames(project: Project): string[] {
+  const s = new Set<string>();
+  for (const pg of project.pages) for (const el of pg.ga ? [] : pg.elements) if (el.symbol === "terminal" && el.zone !== "external") s.add(String(el.params.strip ?? "X1"));
+  return [...s].sort(nat);
+}
+
+/** One piece of a strip as built, left to right. */
+export interface StripPiece {
+  kind: "clamp" | "carrier" | "plate" | "block";
+  /** A block's terminals, upper level first; empty for the rest. */
+  terminals: Element[];
+  device?: ProjectDevice;
+  levels: number;
+  /** A level a block of two or three has nothing on (Check says so). */
+  spare: number;
+  w: number;
+  h: number;
+}
+
+const byId = (project: Project, id: string | undefined) => (id ? project.devices?.find((d) => d.id === id) : undefined);
+
+/**
+ * A strip as built (v0.8 E316): the left clamp and carrier, then its terminals, a device of n levels taking n that
+ * follow each other on it (upper first), an end plate where one device gives way to another, then the right carrier
+ * and clamp. `size(el)` is a terminal's size with no device (the built-in one for its kind). `terms`, where given, is
+ * one part of a strip split on Layout: each part is a run of its own on its rail, and takes the strip's ends and
+ * markers.
+ */
+export function stripPieces(project: Project, strip: string, size: (el: Element) => { w: number; h: number }, terms?: Element[]): StripPiece[] {
+  const setup = project.strips?.[strip] ?? {};
+  const out: StripPiece[] = [];
+  const part = (kind: "clamp" | "carrier" | "plate", device: string | undefined) => {
+    const d = byId(project, device);
+    out.push({ kind, terminals: [], ...(d ? { device: d } : {}), levels: 1, spare: 0, w: d?.w ?? STRIP_PART_W[kind], h: d?.h ?? 0 });
+  };
+  const at = (side: "left" | "right", v: StripSetup["clamps"]) => v === side || v === "both";
+  if (at("left", setup.clamps)) part("clamp", setup.clampDevice);
+  if (at("left", setup.carrier)) part("carrier", setup.carrierDevice);
+  const ts = terms ?? stripTerminals(project, strip);
+  let prev: string | null | undefined;
+  for (let i = 0; i < ts.length; ) {
+    const d = byId(project, ts[i]!.device);
+    const n = levelsOf(d);
+    const block: Element[] = [ts[i]!];
+    while (block.length < n && i + block.length < ts.length && ts[i + block.length]!.device === ts[i]!.device) block.push(ts[i + block.length]!);
+    const key = d?.id ?? null;
+    if (setup.plates && prev !== undefined && prev !== key) part("plate", setup.plateDevice);
+    const own = d ? { w: d.w, h: d.h } : size(ts[i]!);
+    out.push({ kind: "block", terminals: block, ...(d ? { device: d } : {}), levels: n, spare: n - block.length, w: own.w, h: own.h });
+    prev = key;
+    i += block.length;
+  }
+  if (setup.plates && ts.length) part("plate", setup.plateDevice);
+  if (at("right", setup.carrier)) part("carrier", setup.carrierDevice);
+  if (at("right", setup.clamps)) part("clamp", setup.clampDevice);
+  return out;
+}
+
+/** A strip's worked-out length and tallest height (v0.8 E316), mm: what Layout draws. */
+export function stripExtent(pieces: StripPiece[]): { w: number; h: number } {
+  const w = pieces.reduce((a, p) => a + p.w, 0);
+  const h = Math.max(0, ...pieces.map((p) => p.h));
+  return { w: Math.round(w * 10) / 10, h };
+}
+
+/** The devices a strip uses (v0.8 E316): each block's, and its clamps', carriers' and plates', counted. */
+export function stripDeviceCounts(pieces: StripPiece[]): Map<string, { device: ProjectDevice; n: number }> {
+  const m = new Map<string, { device: ProjectDevice; n: number }>();
+  for (const p of pieces) if (p.device) m.set(p.device.id, { device: p.device, n: (m.get(p.device.id)?.n ?? 0) + 1 });
+  return m;
+}
+
+/** One row of a strip's window (v0.8 E316): a run of blocks alike, a block of levels, or an end, a marker or a plate. */
+export interface StripRow {
+  kind: StripPiece["kind"];
+  /** Its terminals, by their numbers: *1 – 5*, *6 over 7*, *PE, PE*; an end, a marker or a plate: none. */
+  label: string;
+  /** What it is with no device: *Terminal*, *Fused terminal*, *End clamp*… */
+  what: string;
+  /** The terminals it holds, in order: what *Change device to…* gives a device to. */
+  ids: string[];
+  device?: ProjectDevice;
+  /** Each block's width (mm). */
+  w: number;
+  levels: number;
+  /** Levels its last block leaves spare. */
+  spare: number;
+  /** The sheets its terminals are drawn on. */
+  sheets: number[];
+  /** Where in `stripPieces` its pieces start, and how many. */
+  from: number;
+  count: number;
+}
+
+const PART_NAMES = { clamp: "End clamp", carrier: "Marker carrier", plate: "End plate" } as const;
+const TERMINAL_NAMES: Record<string, string> = { terminal: "Terminal", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
+
+/** What a piece is, named with no device: an end, a marker, a plate, or the kind of terminal its first is. */
+export function pieceWhat(p: StripPiece): string {
+  return p.kind === "block" ? TERMINAL_NAMES[terminalSuits(p.terminals[0]!)]! : PART_NAMES[p.kind];
+}
+
+/**
+ * A strip's window lists it as it's built (v0.8 E316): blocks of one level next to each other with the same device
+ * (or none, the same kind) as one row, *1 – 5*; a block of levels a row each, *6 over 7*; each end, marker and plate a
+ * row of its own. `tag` gives a terminal's number, `sheetOf` the sheet it's drawn on.
+ */
+export function stripRows(pieces: StripPiece[], tag: (el: Element) => string, sheetOf: (el: Element) => number): StripRow[] {
+  const out: StripRow[] = [];
+  pieces.forEach((p, i) => {
+    const what = pieceWhat(p);
+    const last = out[out.length - 1];
+    const same = last && p.kind === "block" && last.kind === "block" && p.levels === 1 && last.levels === 1 && (last.device?.id ?? "") === (p.device?.id ?? "") && last.what === what && last.w === p.w;
+    const tags = p.terminals.map(tag);
+    if (same) {
+      last.ids.push(...p.terminals.map((e) => e.id));
+      last.count++;
+      for (const s of p.terminals.map(sheetOf)) if (!last.sheets.includes(s)) last.sheets.push(s);
+      (last as StripRow & { tags: string[] }).tags.push(...tags);
+      return;
+    }
+    const row: StripRow & { tags: string[] } = { kind: p.kind, label: "", what, ids: p.terminals.map((e) => e.id), ...(p.device ? { device: p.device } : {}), w: p.w, levels: p.levels, spare: p.spare, sheets: [...new Set(p.terminals.map(sheetOf))], from: i, count: 1, tags };
+    out.push(row);
+  });
+  for (const r of out as (StripRow & { tags: string[] })[]) {
+    const t = r.tags;
+    r.label = r.kind !== "block" ? "—" : r.levels > 1 ? t.join(" over ") : t.length === 1 ? t[0]! : t.every((x) => /^\d+$/.test(x)) && t.every((x, k) => k === 0 || Number(x) === Number(t[k - 1]) + 1) ? `${t[0]} – ${t[t.length - 1]}` : t.join(", ");
+    r.sheets.sort((a, b) => a - b);
+    delete (r as { tags?: string[] }).tags;
+  }
+  return out;
+}
+
+/** A line of a strip's bill of materials (v0.8 E316): a device and how many, or what has none and how many. */
+export interface StripBomLine {
+  device?: ProjectDevice;
+  /** With no device: what it is (*Fused terminal*, *End plate*). */
+  what: string;
+  n: number;
+  /** A terminal with no device: counted a terminal each, as the bill of materials always has. */
+  terminals: boolean;
+}
+
+/** What a strip is made of, counted (v0.8 E316): each device once a block, plate, clamp or carrier; each terminal with none. */
+export function stripBom(pieces: StripPiece[]): StripBomLine[] {
+  const m = new Map<string, StripBomLine>();
+  for (const p of pieces) {
+    const what = pieceWhat(p);
+    const key = p.device ? `dev:${p.device.id}` : `gen:${what}`;
+    const n = p.device ? 1 : p.kind === "block" ? p.terminals.length : 1;
+    const line = m.get(key) ?? { ...(p.device ? { device: p.device } : {}), what, n: 0, terminals: !p.device && p.kind === "block" };
+    line.n += n;
+    m.set(key, line);
+  }
+  return [...m.values()];
+}
+
+/** What Check says of a strip (v0.8 E316): blocks with a level spare, terminals whose device doesn't suit them, ends and markers with no device. */
+export function stripFindings(pieces: StripPiece[]): { spare: StripPiece[]; unsuited: Element[]; bare: StripPiece[] } {
+  const spare = pieces.filter((p) => p.kind === "block" && p.spare > 0);
+  const unsuited = pieces.flatMap((p) => (p.kind === "block" && p.device?.kind ? p.terminals.filter((e) => terminalSuits(e) !== p.device!.kind) : []));
+  const bare = pieces.filter((p) => p.kind !== "block" && !p.device);
+  return { spare, unsuited, bare };
+}
