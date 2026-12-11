@@ -178,7 +178,7 @@ As `CLAUDE.md` says: rebuild the five fixtures, one sweep of interface screensho
 
 ## 6. Changed during build
 
-- **Step 0 (PR to come):** the list gains the rulings of 11 Dec 2026 (E4 and E23 into this build; on a plate is E243's; every plate that exists is exported, legend plates at 4 mm; sixteen symbols; a new plate's 2 holes) and E296, after E23. R9 gains its one exception. `label-plates.svg` comes in with one line reworded (a device on a plate is E243's, not its hole's centre) and its PNG redrawn; the folder's copy is left as it is. CLAUDE.md names this build.
+- **Step 0 (PR 366):** the list gains the rulings of 11 Dec 2026 (E4 and E23 into this build; on a plate is E243's; every plate that exists is exported, legend plates at 4 mm; sixteen symbols; a new plate's 2 holes) and E296, after E23. R9 gains its one exception. `label-plates.svg` comes in with one line reworded (a device on a plate is E243's, not its hole's centre) and its PNG redrawn; the folder's copy is left as it is. CLAUDE.md names this build.
 - **Step 0, for the user:** found at the sweep, E291's *Take the device's* deletes a wire on a terminal that goes, where the entry says it's left loose (§3). Asked; not changed here unless a fix is logged.
 
 ## 7. What follows
