@@ -13,8 +13,8 @@ describe("E266: a list and a page", () => {
     expect(win).toContain('"Open all" : "Collapse all"');
   });
   test("each line says what its kind says and how many use it", () => {
-    // Its chips since v0.8 E290.
-    expect(win).toContain("{@const chips = deviceChips(l.dev, l.kind)}");
+    // Its chips since v0.8 E290; through the list it shares with Place parts since E315.
+    expect(win).toContain("chips: deviceChips(l.dev, l.kind)");
     expect(win).toContain("`${l.used} used`");
   });
   test("the page: New device, Duplicate, To library…, Delete; its fields; Used by, each a link", () => {

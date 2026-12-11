@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { allDetails, CAPTION_MM, DETAIL_ZOOMS, detailSpace, fitZoom, frameOf, gaCandidates, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
+  import { allDetails, CAPTION_MM, DETAIL_ZOOMS, detailSpace, doorCutout, fitZoom, frameOf, gaCandidates, gaItemDevice, itemStrip, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
   import { rotateGaItems, updateGaItem } from "../../core/ops";
   import { displayTag } from "../../core/tags";
   import type { Editor, GaPlace } from "../editor.svelte";
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
+  import GroupedList, { type ListGroup, type ListRow } from "./GroupedList.svelte";
+  import type { GaItem } from "../../core/model";
   import Modal from "./Modal.svelte";
 
   /**
@@ -21,69 +23,104 @@
   const fits = (c: GaCandidate) => !!view && (view === "door-front" ? c.door : !c.door) && !(view === "door-front" && page.ga?.of);
   const key = (c: Pick<GaCandidate, "refs" | "part" | "modules">) => (c.modules ? c.modules.map((m) => m.id).join(",") : c.refs.join(",")) + (c.part ? `#${c.part}` : "");
   const picked = $derived(editor.gaPlace ? key(editor.gaPlace) : "");
-  // Place parts (v0.8 E181): one list, a chip for each kind, sorted by any column; Ctrl follows it as shown (E179).
-  /** The kind shown, or every kind. */
-  let only: string | null = $state(null);
-  type PCol = "tag" | "kind" | "text" | "code" | "size";
-  let partSort: { col: PCol; down: boolean } = $state({ col: "tag", down: false });
+  // Place parts (v0.8 E315): the Devices window's list. A search, then three drop-downs (a kind, *Left to place* or
+  // *All*, the order); a folding group a kind with its count; a row of tag and label over chips. Placed parts stay
+  // listed under *All*, ticked.
+  let only = $state("*");
+  let showAll: "left" | "all" = $state("left");
+  let order: "tag" | "label" | "sheet" | "size" = $state("tag");
+  let folded: string[] = $state([]);
   const here = $derived(all.filter(fits));
-  /** Each kind with parts left here, and how many. */
-  const kinds = $derived.by(() => {
-    const m = new Map<string, number>();
-    for (const c of here) m.set(c.kind, (m.get(c.kind) ?? 0) + 1);
-    return [...m].sort((a, b) => a[0].localeCompare(b[0]));
-  });
-  $effect(() => {
-    // A kind with nothing left goes back to All.
-    if (only && !kinds.some(([k]) => k === only)) only = null;
-  });
   const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  /** Everything this sheet takes, placed or not: the project with nothing on a layout. */
+  const every = $derived.by(() => {
+    if (view === "detail" || !page.ga) return [];
+    const bare = { ...editor.project, pages: editor.project.pages.map((pg) => (pg.ga ? { ...pg, gaItems: [] } : pg)) };
+    return gaCandidates(bare, (el) => displayTag(el, editor.project)).filter(fits);
+  });
+  const total = $derived(every.length);
+  const leftKeys = $derived(new Set(here.map(key)));
+  /** Each kind this sheet takes, and how many. */
+  const kinds = $derived([...new Set(every.map((c) => c.kind))].sort(natural));
+  $effect(() => {
+    // A kind with nothing listed goes back to every kind.
+    if (only !== "*" && !kinds.includes(only)) only = "*";
+  });
+  /** The rows as listed: searched, by kind, left or all, in order. */
   const shown = $derived.by(() => {
     const s = q.trim().toLowerCase();
-    const list = here.filter((c) => (!only || c.kind === only) && (!s || `${c.label} ${c.kind} ${c.text ?? ""} ${c.code ?? ""} ${c.w}×${c.h} ${c.sheet}`.toLowerCase().includes(s)));
-    const v = (c: GaCandidate): string => (partSort.col === "kind" ? c.kind : partSort.col === "text" ? (c.text ?? "") : partSort.col === "code" ? (c.code ?? "") : c.label);
-    const sorted = [...list].sort((a, b) => (partSort.col === "size" ? a.w * a.h - b.w * b.h : natural(v(a), v(b))) || natural(a.label, b.label));
-    return partSort.down ? sorted.reverse() : sorted;
+    const list = every.filter((c) => (only === "*" || c.kind === only) && (showAll === "all" || leftKeys.has(key(c))) && (!s || `${c.label} ${c.kind} ${c.text ?? ""} ${c.code ?? ""} ${c.w}×${c.h} ${c.sheet}`.toLowerCase().includes(s)));
+    const v = (c: GaCandidate): string => (order === "label" ? (c.text ?? "") : c.label);
+    return [...list].sort((a, b) => (order === "size" ? b.w * b.h - a.w * a.h : order === "sheet" ? a.sheet - b.sheet : natural(v(a), v(b))) || natural(a.label, b.label));
   });
-  /** How many this sheet takes in all, placed or not: the project with nothing on a layout. */
-  const total = $derived.by(() => {
-    if (view === "detail" || !page.ga) return 0;
-    const bare = { ...editor.project, pages: editor.project.pages.map((pg) => (pg.ga ? { ...pg, gaItems: [] } : pg)) };
-    return gaCandidates(bare, (el) => displayTag(el, editor.project)).filter(fits).length;
-  });
-  const sheetName = $derived(view === "door-front" ? "door front" : view === "door-back" ? "door back" : "backplate");
+  /** Grouped a kind each, in the kinds' order; the rows in a group as they're ordered. */
+  const grouped = $derived(kinds.map((k) => ({ k, rows: shown.filter((c) => c.kind === k) })).filter((g) => g.rows.length));
+  /** The rows in the order they're listed, folded groups too: what Alt picks up next follows it. */
+  const listed = $derived(grouped.flatMap((g) => g.rows));
   const asPlace = (c: GaCandidate): GaPlace => ({ refs: c.refs, w: c.w, h: c.h, label: c.label, ...(c.part ? { part: c.part } : {}), ...(c.modules ? { modules: c.modules } : {}) });
-  /** The row after the one picked up, in the list as it's shown. */
+  /** The row after the one picked up still to place, in the list as it's shown. */
   const nextRow = $derived.by(() => {
     if (!picked) return null;
-    const i = shown.findIndex((c) => key(c) === picked);
-    return i >= 0 ? (shown[i + 1] ?? null) : null;
+    const i = listed.findIndex((c) => key(c) === picked);
+    return i >= 0 ? (listed.slice(i + 1).find((c) => leftKeys.has(key(c))) ?? null) : null;
   });
   const pickedRow = $derived(picked ? (here.find((c) => key(c) === picked) ?? null) : null);
   $effect(() => {
     editor.placeNext = view !== "detail" && nextRow ? asPlace(nextRow) : null;
   });
   onDestroy(() => (editor.placeNext = null));
-  // The row picked up is scrolled into view.
+  // The row picked up is scrolled into view, its group opened.
   let listEl: HTMLElement | undefined = $state();
   $effect(() => {
     const k = picked;
     if (!k || !listEl) return;
-    void tick().then(() => listEl?.querySelector("tr.active")?.scrollIntoView({ block: "nearest" }));
+    const g = untrack(() => grouped.find((x) => x.rows.some((c) => key(c) === k)));
+    if (g && untrack(() => folded.includes(g.k))) folded = untrack(() => folded.filter((x) => x !== g.k));
+    void tick().then(() => listEl?.querySelector(`[data-list-row="${CSS.escape(k)}"]`)?.scrollIntoView({ block: "nearest" }));
   });
-  function sortOn(col: PCol) {
-    partSort = partSort.col === col ? { col, down: !partSort.down } : { col, down: false };
-  }
-  const partHeads: { col: PCol; label: string }[] = [
-    { col: "tag", label: "Tag" },
-    { col: "kind", label: "Kind" },
-    { col: "text", label: "Label" },
-    { col: "code", label: "Colour" },
-    { col: "size", label: "Size" },
-  ];
   /** Parts that go on the other kind of sheet: counted, not listed. */
   const elsewhere = $derived(all.filter((c) => !fits(c)));
   const doorElsewhere = $derived(elsewhere.filter((c) => c.door).length);
+  /** What its device is, as its row says it (v0.8 E315): a strip's is its terminals'. */
+  const asItem = (c: GaCandidate): GaItem => ({ id: "", kind: "device", x: 0, y: 0, w: c.w, h: c.h, refs: c.refs, ...(c.part ? { part: c.part } : {}) });
+  function rowOf(c: GaCandidate): ListRow {
+    const k = key(c);
+    const placed = !leftKeys.has(k);
+    const it = asItem(c);
+    const strip = itemStrip(editor.project, it);
+    const dev = c.modules ? undefined : gaItemDevice(editor.project, it);
+    const chips: ListRow["chips"] = [];
+    if (c.code) chips.push({ key: "code", text: c.code });
+    const hole = c.door && c.part !== "handle" ? doorCutout(editor.project, it) : null;
+    const mm = (n: number) => String(Math.round(n * 10) / 10);
+    const cut = hole ? ("d" in hole ? `Ø${mm(hole.d)}` : `${mm(hole.w)} × ${mm(hole.h)}`) : "";
+    chips.push({ key: "size", text: cut ? `${cut} cut-out` : `${c.w} × ${c.h}` });
+    if (c.modules) chips.push({ key: "mods", text: `${c.modules.length} module${c.modules.length === 1 ? "" : "s"}` });
+    else if (strip && !dev) {
+      const done = c.refs.every((r) => !!editor.project.devices?.some((d) => d.id === editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === r)?.device));
+      chips.push(done ? { key: "dev", text: "its terminals' devices" } : { key: "dev", text: "no device", unset: true });
+    } else if (c.part !== "handle") chips.push(dev ? { key: "dev", text: dev.name } : { key: "dev", text: "no device", unset: true });
+    return {
+      id: k,
+      title: c.label,
+      ...(c.text ? { sub: c.text } : {}),
+      chips,
+      ...(placed ? { side: "placed ✓", done: true } : {}),
+      ...(k === picked ? { status: { text: "picked up", tone: "picked" } } : nextRow && key(nextRow) === k ? { status: { text: "next with Alt", tone: "next" } } : {}),
+    };
+  }
+  const listGroups = $derived<ListGroup[]>(grouped.map((g) => ({ key: g.k, label: kindPlural(g.k), rows: g.rows.map(rowOf) })));
+  /** A row clicked: one to place is picked up; a placed one is picked on the sheet. */
+  function onRow(id: string) {
+    const c = every.find((x) => key(x) === id);
+    if (!c) return;
+    if (leftKeys.has(id)) return pick(c);
+    const it = (page.gaItems ?? []).find((g) => key({ refs: g.refs ?? [], ...(g.part ? { part: g.part } : {}) }) === id || (g.refs ?? []).some((r) => c.refs.includes(r)));
+    if (it) editor.selection = [it.id];
+  }
+  const KIND_NAME: Record<string, string> = { "door-front": "Door front", "door-back": "Inside the door", backplate: "Backplate" };
+  /** The other kind of sheet, and what's left to place on it. */
+  const otherLeft = $derived(view === "door-front" ? `backplate or inside the door ${elsewhere.length - doorElsewhere}` : `door front ${doorElsewhere}`);
 
   // Place detail… (v0.8 E193): a table of every detail in the project, placed or not, each edited in its row: its name,
   // its scale and its turn, the same the detail's and its frame's Properties hold. Each is shown in one frame only.
@@ -152,7 +189,7 @@
   }
 </script>
 
-<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 560} {onclose}>
+<Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 480} {onclose}>
   <input class="search" type="search" placeholder={view === "detail" ? "Find a detail…" : "Find a part…"} bind:value={q} />
   {#if view === "detail"}
     <div class="table">
@@ -196,49 +233,38 @@
     <p class="hint">This sheet shows a door laid out on another sheet: place its devices there.</p>
   {/if}
   {#if view !== "detail" && page.ga && !(view === "door-front" && page.ga.of)}
-    <p class="count">{sheetName} · {here.length} left of {total}</p>
-    {#if kinds.length}
-      <div class="chips">
-        <button class="chip" class:on={!only} onclick={() => (only = null)}>All {here.length}</button>
-        {#each kinds as [k, n] (k)}<button class="chip" class:on={only === k} onclick={() => (only = k)}>{kindPlural(k)} {n}</button>{/each}
-      </div>
-    {/if}
-    <div class="table" bind:this={listEl}>
-      <table class="parts">
-        <thead>
-          <tr>
-            {#each partHeads as h (h.col)}<th><button class="head" class:on={partSort.col === h.col} onclick={() => sortOn(h.col)}>{h.label}{partSort.col === h.col ? (partSort.down ? " ▾" : " ▴") : ""}</button></th>{/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each shown as c (key(c))}
-            <tr class:active={picked === key(c)} onclick={() => pick(c)} title={`Sheet ${c.sheet}. Click to pick it up, then click on the sheet to place it`}>
-              <td class="tagc">{c.label}</td>
-              <td>{c.kind}</td>
-              <td class="textc">{c.text ?? ""}</td>
-              <td>{c.code ?? ""}</td>
-              <td class="num">{c.w} × {c.h}</td>
-            </tr>
-          {:else}
-            <tr><td colspan="5" class="hint">{q ? `Nothing to place here matches “${q}”.` : "Nothing more from the schematic goes on this sheet."}</td></tr>
-          {/each}
-        </tbody>
-      </table>
+    <p class="count"><b>{KIND_NAME[view ?? "backplate"]}</b> {here.length} left of {total} <span class="other">{otherLeft}</span></p>
+    <div class="bar">
+      <select bind:value={only} aria-label="Kind">
+        <option value="*">Every kind</option>
+        {#each kinds as k (k)}<option value={k}>{kindPlural(k)}</option>{/each}
+      </select>
+      <select bind:value={showAll} aria-label="Show">
+        <option value="left">Left to place</option>
+        <option value="all">All</option>
+      </select>
+      <select bind:value={order} aria-label="Order">
+        <option value="tag">By tag</option>
+        <option value="label">By label</option>
+        <option value="sheet">By sheet</option>
+        <option value="size">Largest first</option>
+      </select>
+    </div>
+    <div class="list" bind:this={listEl}>
+      <GroupedList groups={listGroups} picked={picked || null} onpick={onRow} bind:folded noun="parts" />
+      {#if !listGroups.length}
+        <p class="hint pad">{q ? `Nothing to place here matches “${q}”.` : showAll === "left" ? "Nothing more from the schematic goes on this sheet." : "Nothing from the schematic goes on this sheet."}</p>
+      {/if}
     </div>
     <p class="foot">
       {#if pickedRow}
-        Picked up: <b>{pickedRow.label}</b>. {nextRow ? `Alt and click places it and picks up ${nextRow.label}.` : "It's the last in the list: Alt and click picks up nothing more."}
+        <b>Picked up {pickedRow.label}.</b> Click places it. {nextRow ? `Alt+click places it and picks up ${nextRow.label}.` : "It's the last left to place: Alt+click picks up nothing more."}
       {:else}
-        Pick a part, then click on the sheet to place it. Hold Alt as you click to pick up the next in the list.
+        Pick a part, then click on the sheet to place it. Alt+click places it and picks up the next in the list.
       {/if}
     </p>
   {/if}
-  {#if elsewhere.length && view !== "detail"}
-    <p class="hint">
-      {#if doorElsewhere}{doorElsewhere} door device{doorElsewhere === 1 ? "" : "s"} go{doorElsewhere === 1 ? "es" : ""} on a door front.{/if}
-      {#if elsewhere.length - doorElsewhere}{elsewhere.length - doorElsewhere} part{elsewhere.length - doorElsewhere === 1 ? "" : "s"} go on the backplate (or a door back).{/if}
-    </p>
-  {/if}
+  <!-- What's left for the other kind of sheet is in the head line (v0.8 E315). -->
   {#if view !== "detail"}<p class="hint">Sizes are generic until you pick a real device for a part from the device table (in its properties).</p>{/if}
 </Modal>
 
@@ -258,35 +284,37 @@
     overflow: auto;
   }
   .count {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-2);
-    margin: 2px 0 4px;
-  }
-  .chips {
+    margin: 2px 0 6px;
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .count b {
+    color: var(--text);
+  }
+  .count .other {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .bar {
+    display: flex;
+    gap: 6px;
     margin-bottom: 6px;
   }
-  .chip {
-    font-size: 12px;
-    padding: 1px 8px;
-    border-radius: 10px;
+  .bar select {
+    flex: 1;
+    min-width: 0;
   }
-  .chip.on {
-    border-color: var(--accent);
-    background: var(--picked);
+  .list {
+    max-height: 58vh;
+    overflow: auto;
+    border-top: 1px solid var(--line);
   }
-  table.parts tbody tr {
-    cursor: pointer;
-  }
-  table.parts tbody tr:hover td {
-    background: var(--raised);
-  }
-  td.textc {
-    max-width: 180px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .pad {
+    padding: 8px;
   }
   .foot {
     font-size: 12px;

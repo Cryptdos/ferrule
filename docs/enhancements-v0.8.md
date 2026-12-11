@@ -3762,7 +3762,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** X1 on its rail: 20 typed from Q10-16, 0 typed, and a figure too large.
 
-- [ ] **E315. *Place parts* is laid out, and behaves, as the Devices window.** *Tweak. LA-11, LA-50, LA-51, E181, E290, E222. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good.*
+- [x] **E315. *Place parts* is laid out, and behaves, as the Devices window.** *Built: PR 388.* *Tweak. LA-11, LA-50, LA-51, E181, E290, E222. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good.*
 
   **What's wrong.** *Your remark:* *Place parts* needs the same behaviour as the Devices window, along with a visual update.
 

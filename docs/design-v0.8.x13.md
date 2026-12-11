@@ -234,6 +234,12 @@ As the kickoff says.
   - **Where it is:** under the wire markers on Schedules' *Markers*, with the tick off: *Terminal markers*, a row a strip (*Markers, as fitted*, *Count*), with a row before it for the strip's own marker where it has a carrier. Grouped, they're lines of the one list.
   - **The export:** the markers CSV carries them after the wires', in its columns: *What* is *terminal* or *strip*, with the terminal's *Sheet-col*; grouped, *Goes on* is *Terminal* or *Strip*.
   - The strip window's *Export marker schedule…* (in E316's picture) isn't built: the schedule is one export with the wires', as the entry has it.
+- **Step 11 (PR 388):** E315, as §4. Decided in building:
+  - **One list:** `GroupedList.svelte`, the Devices window's groups and rows moved out of it (folding groups, the heading held while its rows are under it, E318; a row's name, quiet line, chips and what's said at the right), used by both. Devices keeps its ticks; Place parts has none.
+  - **The order drop-down:** *By tag*, *By label*, *By sheet*, *Largest first*. The old column headings went with the table.
+  - **A chip for the device:** its name, *no device* in amber; a strip whose terminals all have one, *its terminals' devices*; a controller, how many modules. An isolator's handle has no device chip.
+  - **Under *All*,** a placed part's row is quiet with *placed ✓*; a click picks it on the sheet (if it's on this one) rather than picking it up. *Next with Alt* skips placed rows.
+  - **The head line's other count:** on a door front, *backplate or inside the door n*; on a backplate or door back, *door front n*. The line under the list that said so before goes.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.
