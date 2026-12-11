@@ -1003,7 +1003,7 @@
     }
     if (editor.tool === "ga-label" && thru) {
       if (!sheetTakes(editor.project, thru.page, "label")) {
-        editor.flash(`Label plates go on a door front: this frame shows sheet ${thru.page.number}`);
+        editor.flash(`Label plates go on a door front, inside a door or on a backplate: this frame shows sheet ${thru.page.number}`);
         return;
       }
       let id = "";
@@ -1074,7 +1074,7 @@
     }
     if (editor.tool === "ga-label") {
       if (!sheetTakes(editor.project, page, "label")) {
-        editor.flash("Label plates go on a door front");
+        editor.flash("Label plates go on a door front, inside a door or on a backplate");
         return;
       }
       let id = "";

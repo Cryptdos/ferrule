@@ -76,7 +76,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1538,6 +1538,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const pl = plateAt(20 + (i % 4) * 155, 140 + Math.floor(i / 4) * 68, 145, 55, sy.label.toUpperCase(), 6);
     updateGaItem(p, platesSheet.id, pl.id, { symbol: sy.value, ...(sy.value === "arrow" ? { arrow: "right" as const } : {}), ...(sy.group === "Warning" ? { colour: "yellow" as const } : sy.group === "Do this" ? { colour: "blue" as const } : {}) });
   });
+
+  // ---------------------------------------------------------------- 22. Inside the door (E23)
+  // Plates inside the main door (sheet 12): its rating plate, the serial number by its field (E7's plate), adhesive as
+  // every plate there is; and one set over RUNNING's cut-out, which Check says (it would back onto the lamp).
+  const insideDoor = addGaPage(p, "Inside the door", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-back", of: doorFront.id });
+  const rating = addGaItem(p, insideDoor.id, { kind: "label", x: 20, y: 20, w: 170, h: 50, text: "S/N {project:serialNo}\nRATED 230 V AC 10 A", textMm: 6 });
+  updateGaItem(p, insideDoor.id, rating.id, { text2Mm: 5 });
+  addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1548,7 +1556,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor },
     ga,
     parts,
     wires,
