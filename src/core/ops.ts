@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
@@ -2766,6 +2767,35 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
   if (patch.textMm !== undefined && patch.textMm > 0) it.textMm = patch.textMm;
   // A door device's legend (v0.8 E5): its box is laid out to suit, and its hole doesn't move.
   if ("legend" in patch && it.kind === "device") setDoorLegend(it, patch.legend ?? "above");
+  // A label plate's look (v0.8 E23): White, no symbol, 2 holes, Ø 4 and the first line's height are its unset.
+  if (it.kind === "label") {
+    if ("colour" in patch) {
+      if (patch.colour && patch.colour !== "white" && PLATE_COLOURS.some((c) => c.value === patch.colour)) it.colour = patch.colour;
+      else delete it.colour;
+    }
+    if ("symbol" in patch) {
+      if (patch.symbol && PLATE_SYMBOLS.some((c) => c.value === patch.symbol)) it.symbol = patch.symbol;
+      else delete it.symbol;
+      if (it.symbol !== "arrow") delete it.arrow;
+    }
+    if ("arrow" in patch) {
+      if (patch.arrow && patch.arrow !== "up" && it.symbol === "arrow") it.arrow = patch.arrow;
+      else delete it.arrow;
+    }
+    if ("fixing" in patch) {
+      if (patch.fixing === "4" || patch.fixing === "adhesive") it.fixing = patch.fixing;
+      else delete it.fixing;
+    }
+    if ("holeMm" in patch) {
+      if (patch.holeMm !== undefined && !(patch.holeMm > 0)) throw new OpError("A hole's diameter is more than 0 mm");
+      if (patch.holeMm && patch.holeMm !== 4) it.holeMm = patch.holeMm;
+      else delete it.holeMm;
+    }
+    if ("text2Mm" in patch) {
+      if (patch.text2Mm && patch.text2Mm > 0) it.text2Mm = patch.text2Mm;
+      else delete it.text2Mm;
+    }
+  }
   // A label plate's text place (v0.4.x T12): null, or the middle, clears it.
   if ("textAt" in patch && it.kind === "label") {
     if (patch.textAt) it.textAt = patch.textAt;

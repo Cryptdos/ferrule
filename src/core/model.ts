@@ -2,6 +2,7 @@
  * Project data model (DESIGN.md §4). Store the meaning, not the drawing:
  * graphics are rebuilt from this data by the symbol library.
  */
+import type { PlateArrow, PlateColour, PlateSymbol } from "./plates";
 import type { Rotation, Vec } from "./geometry";
 import type { ProjectDevice } from "./devices";
 
@@ -66,8 +67,9 @@ export const FORMAT = "ferrule";
  * 59: v0.8.x11 step 7c (E293), a plant and a plant device can be a network switch (netSwitch).
  * 60: v0.8.x12 step 1 (E295), a network's runs: sets of devices on it with no plant made for each.
  * 61: v0.8.x12 step 2 (E295), a run's block on a sheet (symbol `run`).
+ * 62: v0.8.x12 step 5 (E23), a label plate's colour, symbol, fixing and second line's height.
  */
-export const FORMAT_VERSION = 61;
+export const FORMAT_VERSION = 62;
 
 export type ParamValue = string | number | boolean;
 
@@ -359,6 +361,18 @@ export interface GaItem {
   textAt?: TextPlace;
   /** A label plate's number (v0.8 E1): tagged LP1, LP2… Given when it's placed, never typed, never reused. */
   plateNo?: number;
+  /** A label plate's back colour (v0.8 E23): unset White. Its text is black or white by it, worked out, never set. */
+  colour?: PlateColour;
+  /** A label plate's symbol (v0.8 E23), from the library of sixteen: at its left, two thirds of its height. */
+  symbol?: PlateSymbol;
+  /** An *Arrow* symbol's way (v0.8 E23): unset up. */
+  arrow?: PlateArrow;
+  /** A label plate's fixing (v0.8 E23): unset 2 holes (R9's one exception, ruled 11 Dec 2026); a door back's adhesive only. */
+  fixing?: "4" | "adhesive";
+  /** Its fixing holes' diameter, mm (v0.8 E23): unset 4. */
+  holeMm?: number;
+  /** A label plate's second line's engraved height, mm (v0.8 E23): unset the first's. */
+  text2Mm?: number;
   /** A door device's legend (v0.8 E5): unset above it (v0.8 E180), or below, left or right of it. */
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */

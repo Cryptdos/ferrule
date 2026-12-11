@@ -93,6 +93,7 @@ Settled, and not to creep back.
   - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, *Changeover*, *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
+  - a label plate's *Colour*, *Symbol* and the sixteen symbols' names, *Arrow*, *Fixing*, *2 holes*, *4 holes*, *Adhesive*, *Hole Ø*, *Second line* (E23)
   - *Run*, *Set*, *Add run*, *Add set*, *Delete run*, *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel*, *OUT*, *RETURN*, *Runs* in To draw (E295)
 
   There's no *Streamlined* (E152).

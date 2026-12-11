@@ -1,5 +1,6 @@
 <script lang="ts">
   import { moduleTypeName } from "../../core/modules";
+  import { FIXING_NAMES, PLATE_COLOURS, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
   import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
@@ -181,10 +182,73 @@
         Text (a line break for a second line)
         <textarea rows="2" value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))}></textarea>
       </label>
-      <label>
-        Engraved text height (mm)
-        <input type="number" min="1" step="0.5" value={one.textMm ?? 5} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textMm: num(e.currentTarget.value) }))} />
-      </label>
+      <!-- A text height a line (v0.8 E23): the second line's beside the first's, the first's unless typed. -->
+      <div class="pair2">
+        <label>
+          Engraved text height (mm)
+          <input type="number" min="1" step="0.5" value={one.textMm ?? 5} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textMm: num(e.currentTarget.value) }))} />
+        </label>
+        <label title="The second line's height: the first's unless typed">
+          Second line (mm)
+          <input type="number" min="1" step="0.5" value={one.text2Mm ?? ""} placeholder={String(one.textMm ?? 5)} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text2Mm: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} />
+        </label>
+      </div>
+      <!-- Its colours (v0.8 E23): the back picked, its text black or white by it, shown, never set. -->
+      {@const pc = plateColours(one)}
+      <div class="pair2">
+        <label>
+          Colour
+          <select value={one.colour ?? "white"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { colour: e.currentTarget.value as PlateColour }))}>
+            {#each PLATE_COLOURS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+          </select>
+        </label>
+        <label title="Worked out from its colour: black on White and Yellow, white on the rest">
+          Text
+          <input value={pc.text === "black" ? "Black" : "White"} readonly />
+        </label>
+      </div>
+      <!-- Its symbol (v0.8 E23): from the library of sixteen, in four groups, at its left. -->
+      <div class="placelabel">Symbol</div>
+      <div class="symbols">
+        <button class:on={!one.symbol} title="None" onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { symbol: undefined }))}>None</button>
+        {#each PLATE_SYMBOL_GROUPS as g (g)}
+          <div class="symgroup">{g}</div>
+          <div class="symrow">
+            {#each PLATE_SYMBOLS.filter((x) => x.group === g) as sy (sy.value)}
+              <button class="sym" class:on={one.symbol === sy.value} title={sy.label} aria-label={sy.label} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { symbol: sy.value }))}>
+                <svg viewBox="0 0 100 100" width="22" height="22">{#each symbolPaths(sy.value) as sp, i (i)}<path d={sp.d} fill={sp.fill ? "currentColor" : "none"} stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" />{/each}</svg>
+              </button>
+            {/each}
+          </div>
+        {/each}
+      </div>
+      {#if one.symbol === "arrow"}
+        <label>
+          Arrow
+          <select value={one.arrow ?? "up"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { arrow: e.currentTarget.value as PlateArrow }))}>
+            {#each ["up", "down", "left", "right"] as a (a)}<option value={a}>{a[0]!.toUpperCase() + a.slice(1)}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      <!-- Its fixing (v0.8 E23): 2 holes to start (ruled), 4, or adhesive; a door back's adhesive only. -->
+      {#if ip.ga?.view === "door-back"}
+        <p class="hint">Adhesive: on a door back its fixings would show on the front of the door, so holes aren't offered.</p>
+      {:else}
+        <div class="pair2">
+          <label>
+            Fixing
+            <select value={plateFixing(one, false)} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { fixing: e.currentTarget.value === "2" ? undefined : (e.currentTarget.value as "4" | "adhesive") }))}>
+              {#each ["2", "4", "adhesive"] as const as f (f)}<option value={f}>{FIXING_NAMES[f]}</option>{/each}
+            </select>
+          </label>
+          {#if plateFixing(one, false) !== "adhesive"}
+            <label>
+              Hole Ø (mm)
+              <input type="number" min="1" step="0.5" value={one.holeMm ?? 4} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { holeMm: num(e.currentTarget.value) }))} />
+            </label>
+          {/if}
+        </div>
+      {/if}
       <!-- Where the text sits on the plate (v0.4.x T12). -->
       <div class="placelabel">Text position</div>
       <div class="places">
@@ -629,6 +693,36 @@
     background: transparent;
     color: var(--text-3);
     border-style: dashed;
+  }
+  .pair2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .symbols {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .symbols > button {
+    align-self: flex-start;
+  }
+  .symgroup {
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .symrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  button.sym {
+    padding: 2px;
+    line-height: 0;
+    color: var(--text);
+  }
+  .symbols button.on {
+    outline: 2px solid var(--accent);
   }
   .scale {
     display: flex;

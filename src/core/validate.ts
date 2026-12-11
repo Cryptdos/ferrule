@@ -6,6 +6,7 @@
  * than half-opened. A build that changes what a file must hold moves
  * FORMAT_VERSION on.
  */
+import { PLATE_COLOURS, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
 import { parseProjectDevices } from "./devices";
@@ -766,6 +767,13 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(typeof it.cutout === "string" && it.cutout.trim() ? { cutout: it.cutout.trim() } : {}),
       ...(typeof it.textMm === "number" && it.textMm > 0 ? { textMm: it.textMm } : {}),
       ...(it.kind === "label" && (TEXT_PLACES as readonly unknown[]).includes(it.textAt) ? { textAt: it.textAt as TextPlace } : {}),
+      // A label plate's look (v0.8 E23).
+      ...(it.kind === "label" && PLATE_COLOURS.some((c) => c.value === it.colour && c.value !== "white") ? { colour: it.colour as PlateColour } : {}),
+      ...(it.kind === "label" && PLATE_SYMBOLS.some((c) => c.value === it.symbol) ? { symbol: it.symbol as PlateSymbol } : {}),
+      ...(it.kind === "label" && it.symbol === "arrow" && ["down", "left", "right"].includes(it.arrow as string) ? { arrow: it.arrow as PlateArrow } : {}),
+      ...(it.kind === "label" && (it.fixing === "4" || it.fixing === "adhesive") ? { fixing: it.fixing } : {}),
+      ...(it.kind === "label" && typeof it.holeMm === "number" && it.holeMm > 0 && it.holeMm !== 4 ? { holeMm: it.holeMm } : {}),
+      ...(it.kind === "label" && typeof it.text2Mm === "number" && it.text2Mm > 0 ? { text2Mm: it.text2Mm } : {}),
       ...(it.kind === "label" && typeof it.plateNo === "number" && Number.isInteger(it.plateNo) && it.plateNo > 0 ? { plateNo: it.plateNo } : {}),
       ...(it.kind === "device" && (it.legend === "below" || it.legend === "left" || it.legend === "right") ? { legend: it.legend as DoorLegend } : {}),
       ...(it.kind === "detail" && typeof it.letter === "string" && it.letter.trim() ? { letter: it.letter.trim() } : {}),

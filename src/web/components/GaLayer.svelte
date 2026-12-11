@@ -47,6 +47,7 @@
   import { textUnits } from "../../core/geometry";
   import { textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
+  import { plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
   import { deviceById, lampColourOf } from "../../core/ga";
@@ -301,8 +302,19 @@
       {#if !d.back}
         <!-- A label plate at true size and in its true place: its engraving, as large as it really is where that reads;
              where its words won't fit at their engraved height (never under 1.8 mm on paper), its tag in their place (v0.8 E1). -->
-        <rect class="plate" {x} {y} width={w} height={h} />
-        <rect class="plate-in" x={x + Math.min(0.3, w * 0.05)} y={y + Math.min(0.3, h * 0.08)} width={Math.max(0, w - 2 * Math.min(0.3, w * 0.05))} height={Math.max(0, h - 2 * Math.min(0.3, h * 0.08))} />
+        <!-- In its colours (v0.8 E23): its back, and its symbol and holes in its text's colour. -->
+        {@const pc = plateColours(it)}
+        <rect class="plate" {x} {y} width={w} height={h} style:fill={pc.fill} />
+        <rect class="plate-in" x={x + Math.min(0.3, w * 0.05)} y={y + Math.min(0.3, h * 0.08)} width={Math.max(0, w - 2 * Math.min(0.3, w * 0.05))} height={Math.max(0, h - 2 * Math.min(0.3, h * 0.08))} style:stroke={pc.text} />
+        {@const sb = symbolBox(it, ga.view === "door-back")}
+        {#if sb}
+          {@const k = u(sb.size) / 100}
+          <g transform="translate({X(it.x + sb.x)} {Y(it.y + sb.y)}) scale({k})">
+            {#each symbolPaths(it.symbol, it.arrow) as sp, i (i)}<path d={sp.d} class="psym" style:fill={sp.fill ? pc.text : "none"} style:stroke={pc.text} style:stroke-width={Math.max(4, 0.12 / k)} />{/each}
+          </g>
+        {/if}
+        {@const hs = plateHoles(it, ga.view === "door-back")}
+        {#each hs.at as q, i (i)}<circle class="phole" cx={X(it.x + q[0])} cy={Y(it.y + q[1])} r={Math.max(0.1, u(hs.d) / 2)} style:stroke={pc.text} />{/each}
         <!-- Its words are drawn after the devices (v0.8 E252), below. -->
       {/if}
     {:else if it.kind === "device"}
@@ -492,14 +504,19 @@
     {@const y = Y(it.y)}
     {@const w = u(it.w)}
     {@const h = u(it.h)}
-    {@const words = (it.text || "LABEL").split("\n")}
-    {@const engraved = Math.max(SMALLEST, u(it.textMm ?? 5))}
-    {@const showWords = plateShowsText(words, engraved, w, h, textWidth)}
+    <!-- Its fields filled in (v0.8 E23), each line at its own height, in the room its symbol leaves (as if the plate began past it). -->
+    {@const words = (resolveFields(it.text || "LABEL", project) || "LABEL").split("\n")}
+    {@const tb = plateTextBox(it, ga.view === "door-back")}
+    {@const tx = X(it.x + tb.x)}
+    {@const tw = u(tb.w)}
+    {@const sizes = plateLineSizes(it, words.length).map((m) => Math.max(SMALLEST, u(m)))}
+    {@const showWords = plateShowsText(words, Math.max(...sizes), tw, h, textWidth) && sizes.reduce((a, b) => a + b * 1.25, 0) <= h * 0.92}
     {@const lines = showWords ? words : [plateTag(it)]}
-    {@const fit = showWords ? { size: engraved, halo: false } : fitLabel(lines[0]!, w * 0.92, h, SMALLEST)}
-    {@const at = plateTextLayout(showWords ? it.textAt : undefined, { x, y, w, h }, fit.size, lines.length, Math.max(0.6, Math.min(fit.size * 0.5, w * 0.1, h * 0.1)))}
+    {@const fit = showWords ? { size: sizes[0]!, halo: false } : fitLabel(lines[0]!, tw * 0.92, h, SMALLEST)}
+    {@const lineSizes = showWords ? sizes : [fit.size]}
+    {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)))}
     {#each lines as line, i (i)}
-      <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={fit.size} text-anchor={at.anchor} dominant-baseline="central">{line}</text>
+      <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={plateColours(it).text} style:stroke={plateColours(it).fill}>{line}</text>
     {/each}
   {/each}
   {#each frameDims as it (it.id)}
@@ -606,6 +623,14 @@
     fill: none;
     stroke: #000;
     stroke-width: 0.06;
+  }
+  .phole {
+    fill: #fff;
+    stroke-width: 0.06;
+  }
+  .psym {
+    stroke-linejoin: round;
+    stroke-linecap: round;
   }
   /* A door device's bezel, a heavy outer ring (v0.8 E231), about twice its rings' weight before; inside it thin ones. */
   .bezel {
