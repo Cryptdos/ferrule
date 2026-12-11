@@ -6,6 +6,7 @@
  * than half-opened. A build that changes what a file must hold moves
  * FORMAT_VERSION on.
  */
+import type { StripSetup } from "./strips";
 import { PLATE_COLOURS, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
@@ -207,10 +208,25 @@ export function parseProject(input: unknown): Project {
   if (typeof input.logo === "string" && project.assets[input.logo]) project.logo = input.logo;
   const devices = parseProjectDevices(input.devices);
   if (devices.length) project.devices = devices;
-  // Each strip's device (v0.5 A70), where the device is in the project.
-  if (isObj(input.stripDevices)) {
-    const sd = Object.fromEntries(Object.entries(input.stripDevices).filter(([k, v]) => k && typeof v === "string" && devices.some((d) => d.id === v))) as Record<string, string>;
-    if (Object.keys(sd).length) project.stripDevices = sd;
+  // What sits round each strip (v0.8 E316): its ticks, each device where it's in the project.
+  if (isObj(input.strips)) {
+    const dev = (v: unknown) => (typeof v === "string" && devices.some((d) => d.id === v) ? v : undefined);
+    const side = (v: unknown) => (v === "left" || v === "right" || v === "both" ? v : undefined);
+    const out: Record<string, StripSetup> = {};
+    for (const [k, v] of Object.entries(input.strips)) {
+      if (!k || !isObj(v)) continue;
+      const o = v as Record<string, unknown>;
+      const st: StripSetup = {
+        ...(side(o.clamps) ? { clamps: side(o.clamps) } : {}),
+        ...(dev(o.clampDevice) ? { clampDevice: dev(o.clampDevice) } : {}),
+        ...(side(o.carrier) ? { carrier: side(o.carrier) } : {}),
+        ...(dev(o.carrierDevice) ? { carrierDevice: dev(o.carrierDevice) } : {}),
+        ...(o.plates === true ? { plates: true as const } : {}),
+        ...(dev(o.plateDevice) ? { plateDevice: dev(o.plateDevice) } : {}),
+      };
+      if (Object.keys(st).length) out[k] = st;
+    }
+    if (Object.keys(out).length) project.strips = out;
   }
   if (input.useDeviceLibrary === false) project.useDeviceLibrary = false;
   project.conductors = parseConductors(input.conductors);

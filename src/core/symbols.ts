@@ -4639,9 +4639,9 @@ export function ratedByDevice(project: Project, el: Element): boolean {
  */
 export function ratingDevice(project: Project, el: Element): NonNullable<Project["devices"]>[number] | undefined {
   if (el.symbol === "transformer") return el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
-  // A fused terminal (v0.8 E167): its strip's device, where that's a fused terminal's.
+  // A fused terminal (v0.8 E167): its own device (E316), where that's a fused terminal's.
   if (isFusedTerminal(el)) {
-    const d = project.devices?.find((x) => x.id === project.stripDevices?.[String(el.params.strip ?? "X1")]);
+    const d = el.device ? project.devices?.find((x) => x.id === el.device) : undefined;
     return d && (d.kind === "fuseTerminal" || !d.kind) ? d : undefined;
   }
   if (!(el.symbol === "fuse" || (el.symbol === "isolator" && str(el, "function", "isolator") !== "overload"))) return undefined;

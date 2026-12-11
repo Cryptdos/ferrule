@@ -157,6 +157,10 @@ export interface DeviceEntry {
   colour?: string;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
+  /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
+  levels?: number;
+  /** A terminal device's conductor size, mm² (v0.8 E316). */
+  conductor?: number;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -245,6 +249,10 @@ export interface ProjectDevice {
   colour?: string;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
+  /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
+  levels?: number;
+  /** A terminal device's conductor size, mm² (v0.8 E316). */
+  conductor?: number;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -298,7 +306,7 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -315,6 +323,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
+    ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
+    ...(pos(o.conductor) ? { conductor: o.conductor as number } : {}),
     ...drivenFields(o),
   };
 }
@@ -427,7 +437,7 @@ export function deviceLabel(d: Pick<ProjectDevice, "name" | "maker" | "part" | "
  * and draws, a supply what it gives with its rating and efficiency, a relay
  * its poles, a block its ways. A device for anything says all of it.
  */
-export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean } {
+export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean; terminal: boolean } {
   const any = !kind;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
@@ -442,8 +452,13 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
     // A protective or switching device's rated current and what prints with it (v0.8 E107), and a fused terminal's
     // (E167); not a plain terminal strip's.
     rated: any || ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind),
+    // A terminal's levels and conductor size (v0.8 E316): the four terminal kinds.
+    terminal: any || TERMINAL_KINDS.includes(kind),
   };
 }
+
+/** The four kinds a terminal is (v0.8 E316), as Draft draws it. */
+export const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
 
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
 export const formatTakes = (t: Takes) => `${t.v} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;
@@ -494,6 +509,8 @@ const FIELD_LABEL: Record<string, string> = {
   efficiency: "Efficiency %",
   ratedA: "Rated current (A)",
   cutout: "Door cut-out (mm)",
+  levels: "Levels",
+  conductor: "Conductor size (mm²)",
   prints: "Prints",
   poles: "Poles",
   ways: "Ways",
@@ -585,7 +602,7 @@ export function nextName(name: string, names: string[]): string {
 
 
 /** A column of the Devices window's table, by kind (v0.8 E125): a field a device says. */
-export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms";
+export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms" | "levels" | "conductor";
 /** Each column's heading. */
 export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   takes: "Takes",
@@ -598,8 +615,10 @@ export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   efficiency: "Efficiency",
   ways: "Ways",
   comms: "Network",
+  levels: "Levels",
+  conductor: "Conductor",
 };
-const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms"];
+const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms", "levels", "conductor"];
 /** The columns each kind has (v0.8 E125); a kind not named shows every one its devices have set. */
 const KIND_COLS: Record<string, DeviceCol[]> = {
   relay: ["takes", "va", "poles"],
@@ -608,7 +627,13 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   mcb: ["ratedA", "prints"],
   isolator: ["ratedA", "prints"],
   fuse: ["ratedA", "prints"],
-  fuseTerminal: ["ratedA", "prints"],
+  terminal: ["levels", "conductor"],
+  fuseTerminal: ["levels", "conductor", "ratedA", "prints"],
+  disconnectTerminal: ["levels", "conductor"],
+  earthTerminal: ["levels", "conductor"],
+  endPlate: [],
+  endClamp: [],
+  markerCarrier: [],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
   lamp: ["takes", "va"],
   motor: ["takes", "va"],
@@ -654,7 +679,8 @@ export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: stri
   if (col === "ratingVa") return { text: `${v} VA`, unset: false, sort: v as number };
   if (col === "ratedA") return { text: ampsRating(v as number), unset: false, sort: v as number };
   if (col === "efficiency") return { text: `${Math.round((v as number) * 100)}%`, unset: false, sort: v as number };
-  if (col === "poles" || col === "ways") return { text: String(v), unset: false, sort: v as number };
+  if (col === "poles" || col === "ways" || col === "levels") return { text: String(v), unset: false, sort: v as number };
+  if (col === "conductor") return { text: `${v} mm²`, unset: false, sort: v as number };
   if (col === "takes") return { text: fieldText("takes", d), unset: false, sort: (v as Takes).v ?? 0 };
   if (col === "gives") return { text: fieldText("gives", d), unset: false, sort: (v as Gives).v ?? 0 };
   return { text: fieldText(col, d), unset: false, sort: fieldText(col, d) };

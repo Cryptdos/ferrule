@@ -9,7 +9,8 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { earthBarSize, gaItemDevice, gaSizes, sizeKey } from "./ga";
+import { earthBarSize, gaItemDevice, gaSizes, sizeKey, stripPartPieces } from "./ga";
+import { stripBom } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
@@ -461,6 +462,18 @@ export function billOfMaterials(project: Project): BomRow[] {
             fuses.set(r, [...(fuses.get(r) ?? []), displayTag(e, project)]);
           }
           for (const [r, tags] of fuses) add(`fuse:${r}`, { item: `Fuse${r ? ` ${r}` : " (rating not set)"}, for a fused terminal`, maker: "", part: "", quantity: tags.length, unit: "each" }, tags);
+        }
+        // A strip (v0.8 E316): each device it's built of, once a block, plate, clamp or carrier; a terminal with none by
+        // its kind, a terminal each; an end, a marker or a plate with none by what it is.
+        if (strip) {
+          for (const l of stripBom(stripPartPieces(project, it.refs ?? []))) {
+            if (l.device) add(`dev:${l.device.id}`, { item: l.device.name, maker: l.device.maker, part: l.device.part, quantity: l.n, unit: "each" }, tags);
+            else if (l.terminals) {
+              const generic = l.what === "Fused terminal" ? "fuseTerminal" : l.what === "Disconnect terminal" ? "disconnectTerminal" : "terminal";
+              add(`gen:${generic}`, { item: `${sizes[generic]!.label} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
+            } else add(`gen:${l.what}`, { item: `${l.what} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
+          }
+          continue;
         }
         // A distribution block is a line of its own, saying the ways it needs (v0.5 A23).
         const block = first?.symbol === "busbar" ? waysNeeded(blockWays(project, first)) : "";

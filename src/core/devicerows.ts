@@ -4,7 +4,7 @@
  * is. One row for each drawn part, one for each terminal strip, and one for
  * each module and plant item, in the field or in the panel.
  */
-import { SUITS, earthBarSize, deviceById, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
+import { SUITS, earthBarSize, deviceById, stripCommonDevice, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
 import type { ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
@@ -12,6 +12,7 @@ import { deviceKeySuits, plantLabel } from "./ops";
 import { getSymbol } from "./symbols";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
+import { stripTerminals } from "./strips";
 
 export type DeviceGroup = "coils" | "switchgear" | "door" | "other" | "motors" | "strips" | "controller" | "plant";
 
@@ -39,6 +40,12 @@ export interface DeviceRow {
   /** The SUITS keys a device for it may have (a device that suits "" fits anything). */
   suits: string[];
   device?: ProjectDevice;
+  /**
+   * A strip (v0.8 E316): every device it uses (its terminals', ends', markers' and plates'), and whether each terminal
+   * has one: a strip is done when every terminal has a device, whichever.
+   */
+  uses?: string[];
+  done?: boolean;
   /** The sheet it's first on, for sorting; 0 for plant not drawn yet. */
   sheet: number;
 }
@@ -96,7 +103,11 @@ export function deviceRows(project: Project): DeviceRow[] {
   }
   for (const [name, s] of strips) {
     const key = `strip:${name}`;
-    rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, type: "Terminal strip", suits: deviceKeySuits(project, key) ?? [], device: deviceById(project, project.stripDevices?.[name]), sheet: s.sheet });
+    const ts = stripTerminals(project, name);
+    const st = project.strips?.[name] ?? {};
+    const uses = [...new Set([...ts.map((e) => e.device), st.clampDevice, st.carrierDevice, st.plateDevice].filter((d): d is string => !!d && !!deviceById(project, d)))];
+    const done = ts.every((e) => !!deviceById(project, e.device));
+    rows.push({ key, group: "strips", tag: name, what: `${s.n} terminal${s.n === 1 ? "" : "s"}`, type: "Terminal strip", suits: deviceKeySuits(project, key) ?? [], device: stripCommonDevice(project, ts.map((e) => e.id)), uses, done, sheet: s.sheet });
   }
   // Each earth bar on the layout (v0.8 E149): no tag, by its size, with the other blocks.
   for (const pg of project.pages)
@@ -130,8 +141,14 @@ export function deviceRows(project: Project): DeviceRow[] {
 export const deviceSuits = (d: Pick<ProjectDevice, "kind">, row: Pick<DeviceRow, "suits">): boolean => !d.kind || row.suits.includes(d.kind);
 
 /** The rows a device is picked for. */
+/** Whether a row has its device (a strip: every terminal has one, v0.8 E316). */
+export const rowHasDevice = (r: DeviceRow): boolean => r.done ?? !!r.device;
+
+/** The devices a row uses (a strip: all of them, v0.8 E316). */
+export const rowDevices = (r: DeviceRow): string[] => r.uses ?? (r.device ? [r.device.id] : []);
+
 export function rowsUsing(rows: DeviceRow[], deviceId: string): DeviceRow[] {
-  return rows.filter((r) => r.device?.id === deviceId);
+  return rows.filter((r) => (r.uses ? r.uses.includes(deviceId) : r.device?.id === deviceId));
 }
 
 /**
