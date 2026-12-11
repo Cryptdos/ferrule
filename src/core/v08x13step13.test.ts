@@ -1,0 +1,64 @@
+/** v0.8.x13 step 13: a set on a LAN and Subnet (E300); the block's lines (E301); by others shown (E305). */
+import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import { newProject } from "./model";
+import { addNetwork, networkData, networkDiagram } from "./network";
+import { addressChecks, networkFields, setNetworkSetting } from "./addresses";
+import { addNetSet, addressAt, blockLines, setGroups } from "./runs";
+
+describe("E300: an IP carries past .254; Subnet on any LAN", () => {
+  test("into the part before, .1 on", () => {
+    expect(addressAt("10.10.5.250", 4)).toBe("10.10.5.254");
+    expect(addressAt("10.10.5.250", 5)).toBe("10.10.6.1");
+    expect(addressAt("10.10.5.250", 11)).toBe("10.10.6.7");
+    expect(addressAt("192.168.10.21", 3)).toBe("192.168.10.24");
+  });
+  test("a LAN of a protocol with no Subnet of its own takes one; a bus doesn't", () => {
+    expect(networkFields({ protocol: "KNX", kind: "lan" }).map((f) => f.key)).toEqual(["subnet", "settings"]);
+    expect(networkFields({ protocol: "KNX", kind: "bus" }).map((f) => f.key)).toEqual(["settings"]);
+    expect(networkFields({ protocol: "BACnet/IP", kind: "lan" }).filter((f) => f.key === "subnet").length).toBe(1);
+    const p = newProject("t");
+    const net = addNetwork(p, "lan", "KNX");
+    setNetworkSetting(p, net.id, "subnet", "10.0.0.0/24");
+    addNetSet(p, net.id, { device: "Gateway", count: 2, tagFrom: "G-1", firstAddress: "10.0.1.5" });
+    expect(addressChecks(p, () => undefined).some((f) => /G-1: 10.0.1.5 isn't in LAN 1's subnet/.test(f.message))).toBe(true);
+  });
+  test("KS-01's twelve on /22 carry into 10.10.6.x, Check quiet; on /24 a set runs past", () => {
+    const { project: p } = buildKs01(null);
+    const net = p.networks!.find((n) => n.name === "LAN with a set")!;
+    const said = () => addressChecks(p, () => undefined).filter((f) => /RC-0|LAN with a set/.test(f.message)).map((f) => f.message);
+    expect(said()).toEqual([]);
+    setNetworkSetting(p, net.id, "subnet", "10.10.5.0/24");
+    expect(said().some((m) => /^RC-001 to RC-012 on LAN with a set runs past the last address of its subnet, 10\.10\.5\.0\/24: its last is 10\.10\.6\.7$/.test(m))).toBe(true);
+  });
+});
+
+describe("E301: a line a set", () => {
+  test("KS-01's block: two lines, one a set, then the network", () => {
+    const { project: p } = buildKs01(null);
+    const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
+    expect(blockLines(p, setGroups(p, bus)[0]!.id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller · unit 10 to 15", "VAV-S-007 to VAV-S-010 · 4 · Room sensor · unit 16 to 19", "Bus with sets · Modbus RTU"]);
+  });
+  test("past eight sets, the first seven and how many more", () => {
+    const p = newProject("t");
+    const net = addNetwork(p, "bus", "Modbus RTU");
+    for (let i = 0; i < 10; i++) addNetSet(p, net.id, { device: "D", count: 1, tagFrom: `D-${i + 1}` });
+    const lines = blockLines(p, setGroups(p, net)[0]!.id);
+    expect(lines.length).toBe(9);
+    expect(lines[7]).toBe("and 3 more sets");
+  });
+});
+
+describe("E305: addresses by others shown", () => {
+  test("the diagram says so under the network's name", () => {
+    const { project: p } = buildKs01(null);
+    const d = networkDiagram(networkData(p));
+    const texts = d.prims.filter((x) => x.t === "text").map((x) => (x as { text: string }).text);
+    expect(texts).toContain("addresses by others");
+  });
+  test("the table's empty cells say by others", () => {
+    const src = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../web/components/NetworkView.svelte"), "utf8") as string;
+    expect(src).toContain('net?.byOthers ? "by others"');
+    expect(src).toContain("class:others={net.byOthers && !v}");
+  });
+});

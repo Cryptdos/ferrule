@@ -21,7 +21,7 @@
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, placeSetBlock, setGroups } from "../core/runs";
-import { setAddress, setNetworkSetting } from "../core/addresses";
+import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
@@ -1513,12 +1513,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   });
   parts.runBlock = runBlock;
   note(6, 74, [
-    "Networked Devices (E295, E299): COM A to the meter, out",
-    "on X20 to the block (OUT), its return back in on X20",
-    "(RETURN). Network view: the meter, then two sets,",
-    "VAV-S-001 to -006 at unit 10 on, then -007 to -010.",
-    "Nothing in Equipment or the bill of materials.",
+    "Networked Devices (E295, E299): COM A to the meter, out on",
+    "X20 to the block (OUT), back in on X20 (RETURN). Network",
+    "view: the meter, then two sets, VAV-S-001 to -006 at unit",
+    "10 on, then -007 to -010; no plant, nothing on the bill.",
+    "LAN with a set: twelve from 10.10.5.250 on /22 (E300);",
+    "LAN straight: addresses by others, said (E305).",
   ]);
+  // E300 (v0.8.x13): a LAN with a set of twelve room controllers from 10.10.5.250 on 10.10.4.0/22: they carry into
+  // 10.10.6.x, all in its subnet, so Check is quiet. E305: LAN straight's addresses are by others, its meter's kept.
+  const lanSet = addNetwork(p, "lan", "BACnet/IP");
+  lanSet.name = "LAN with a set";
+  setNetworkSetting(p, lanSet.id, "subnet", "10.10.4.0/22");
+  addNetSet(p, lanSet.id, { device: "Room controller", count: 12, tagFrom: "RC-001", firstAddress: "10.10.5.250" });
+  setNetworkAddressing(p, lanB.id, { byOthers: true });
   routePage(avoid, runSheet);
 
   // ---------------------------------------------------------------- 21. Label plates (E23)

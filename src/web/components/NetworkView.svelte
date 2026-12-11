@@ -10,7 +10,7 @@
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
-  import { addressChecks, addressOf, fieldProblem, fillDown, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
+  import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
   import { addNetSet, countedField, devicesOfSets, moveNetSet, netSetDevices, removeNetSet, setAddresses, setDeviceNames, setNetSetAddress, setTags, updateNetSet } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
 
@@ -26,7 +26,9 @@
   const unreached = $derived(net && order.drawn ? devicesOn(editor.project, net.id).filter((d) => !order.devices.includes(d)) : []);
   /** Its devices, each by its port, its port's owner first, with their addresses (v0.7 E22). */
   const members = $derived(net ? networkMembers(editor.project, net) : []);
-  const fields = $derived(net ? protocolFields(net.protocol) : { network: [], device: [] });
+  const fields = $derived(net ? { ...protocolFields(net.protocol), network: networkFields(net) } : { network: [], device: [] });
+  /** *Addresses by others* (v0.8 E305): an empty address cell says so, greyed; one typed is kept and shown. */
+  const hintOf = (f: { usual?: string; kind: string; max?: number; min?: number }) => (net?.byOthers ? "by others" : (f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")));
   /** Rows picked for Fill down: a plant's id, or a run's device's key (v0.8 E295). */
   let picked: string[] = $state([]);
   /** A network's sets' devices (v0.8 E295, E299), set by set; and which sets are open in the table (folded to start). */
@@ -134,7 +136,7 @@
                     {:else if m.switch}
                       <td><input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? "A network switch: its IP can be typed, and isn't asked for (an unmanaged switch has none)"} value={v} placeholder="none" onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                     {:else}
-                    <td><input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? ""} value={v} placeholder={f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
+                    <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} title={fieldProblem(f, v) ?? ""} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setAddress(p, m.item.id, net.id, f.key, e.currentTarget.value))} /></td>
                     {/if}
                   {/each}
                 </tr>
@@ -174,7 +176,7 @@
                       <td>–</td>
                       {#each fields.device as f (f.key)}
                         {@const v = d.address[f.key] ?? ""}
-                        <td><input class:bad={!!fieldProblem(f, v)} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")} onchange={(e) => editor.apply((p) => setNetSetAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
+                        <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setNetSetAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
                       {/each}
                     </tr>
                   {/each}
@@ -319,6 +321,10 @@
 </div>
 
 <style>
+  input.others::placeholder {
+    color: var(--text-3);
+    font-style: italic;
+  }
   .nview {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;

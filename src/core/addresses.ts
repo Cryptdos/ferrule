@@ -9,7 +9,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { networkOrder } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
-import { netSetDevices, orderedSets, setNetSetAddress, setTags, setAddresses } from "./runs";
+import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setAddresses } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -73,6 +73,12 @@ export const PROTOCOL_FIELDS: Record<string, ProtocolFields> = {
 /** A protocol's fields: its own row, else *Other*'s (M-Bus, KNX, DALI and the rest, and anything typed). */
 export const protocolFields = (protocol: string): ProtocolFields => PROTOCOL_FIELDS[protocol] ?? PROTOCOL_FIELDS.Other!;
 
+/** A network's own fields (v0.8 E300): its protocol's, and on a LAN a *Subnet* where its protocol hasn't one. */
+export function networkFields(net: Pick<Network, "protocol" | "kind">): AddressField[] {
+  const own = protocolFields(net.protocol).network;
+  return net.kind === "lan" && !own.some((f) => f.key === "subnet") ? [subnet, ...own] : own;
+}
+
 /** One device on a network, by one of its ports: the port's owner (the host) first, then the devices in order. */
 export interface NetworkMember {
   item: PlantItem;
@@ -125,7 +131,7 @@ export function setAddress(project: Project, plantId: string, netId: string, key
 export function setNetworkSetting(project: Project, netId: string, key: string, value: string): void {
   const net = project.networks?.find((n) => n.id === netId);
   if (!net) throw new OpError("No such network");
-  if (!protocolFields(net.protocol).network.some((f) => f.key === key)) throw new OpError(`${net.protocol || "This protocol"} has no "${key}" setting`);
+  if (!networkFields(net).some((f) => f.key === key)) throw new OpError(`${net.protocol || "This protocol"} has no "${key}" setting`);
   const v = value.trim();
   const s = { ...(net.settings ?? {}) };
   if (v) s[key] = v;
@@ -389,7 +395,7 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
     const members = networkMembers(project, net);
     const used = usedElsewhere(net.usedElsewhere);
     // Settings the protocol doesn't allow.
-    for (const f of pf.network) {
+    for (const f of networkFields(net)) {
       const p = fieldProblem(f, net.settings?.[f.key] ?? "");
       if (p) out.push({ level: "warning", message: `${net.name}: ${p}`, plant: [] });
     }
@@ -407,7 +413,8 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
         if (!v) continue;
         const p = fieldProblem(f, v);
         if (p) out.push({ level: "warning", message: `${m.label} on ${net.name}: ${p}`, plant: m.ids });
-        if (f.kind === "ip" && sub && !p && !inSubnet(ipNumber(v)!, sub)) out.push({ level: "warning", message: `${m.label}: ${v} isn't in ${net.name}'s subnet, ${net.settings!.subnet}`, plant: m.ids });
+        // An IP typed in a protocol's own Address (one typed under Other) is judged as an IP field's is (v0.8 E300).
+        if ((f.kind === "ip" || (f.kind === "text" && ipNumber(v) !== undefined)) && sub && !p && !inSubnet(ipNumber(v)!, sub)) out.push({ level: "warning", message: `${m.label}: ${v} isn't in ${net.name}'s subnet, ${net.settings!.subnet}`, plant: m.ids });
         if (f.unique === "network") seen.set(v, [...(seen.get(v) ?? []), m]);
         if (f.unique === "project") instances.set(v, [...(instances.get(v) ?? []), m].filter((x, i, a) => a.findIndex((y) => y.label === x.label) === i));
         // Used on the job's other panels.
@@ -421,6 +428,17 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
       for (const [v, items] of seen)
         if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same ${f.label.toLowerCase()} on ${net.name}, ${v}`, plant: items.flatMap((i) => i.ids) });
     }
+    // A set running past the subnet's last address (v0.8 E300): one finding for the set, beside its devices' own.
+    const counted = countedField(net.protocol);
+    if (sub && counted)
+      for (const set of net.sets ?? []) {
+        if (!set.firstAddress || ipNumber(set.firstAddress) === undefined) continue;
+        const ds = runs.filter((d) => d.set.id === set.id);
+        const first = ipNumber(set.firstAddress)!;
+        const lastV = ds[ds.length - 1]?.address[counted.key] ?? "";
+        const lastN = ipNumber(lastV);
+        if (inSubnet(first, sub) && lastN !== undefined && !inSubnet(lastN, sub)) out.push({ level: "warning", message: `${setTags(set)} on ${net.name} runs past the last address of its subnet, ${net.settings!.subnet}: its last is ${lastV}`, plant: [] });
+      }
     // What the port's device can do.
     const host = members.find((m) => m.host);
     const comms = host ? commsOf(host.item) : undefined;

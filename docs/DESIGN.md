@@ -624,6 +624,7 @@ Reference drawings from other companies are proprietary. They are never committe
 | v0.8.x13, step 10 (2026-12-11) | E317: `terminalMarkers` reads each strip's pieces in order (the window's), its carriers counting its own marker; `terminalMarkerRows` puts them in the markers export after the wires', in the same `MarkerRow`. | One order of fitting for the window, the schedule and the export. |
 | v0.8.x13, step 11 (2026-12-11) | E315: `GroupedList.svelte` takes groups of rows (title, quiet line, chips, what's said at the right), with folding and optional ticks; the Devices window and Place parts each map their own data into it. | One list, so the two windows can't drift apart in look or behaviour. |
 | v0.8.x13, step 12 (2026-12-11) | E299/E302: `Network.sets` with `at` (its place among the plant while not wired) and `Network.returnInPanel` replace `runs` (format 67); `setGroups` works out the blocks (sets next to each other in the order), `setGroupPlaces` where each sits, from the drawing once wired; what a set is is text. | No level between a network and its sets: the order, the table and the diagram read one list. |
+| v0.8.x13, step 13 (2026-12-11) | E300/E301/E305: `addressAt` carries an IP's last part past .254; `networkFields` gives a LAN a *Subnet* where its protocol has none; `addressChecks` adds a set running past its subnet; `blockLines` is a line a set; the diagram and the address table say *by others*. | Small additions to the one set of address rules, no new ones beside them. |
 
 ## 16. Open questions
 

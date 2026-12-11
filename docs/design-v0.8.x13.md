@@ -246,6 +246,13 @@ As the kickoff says.
   - **In the address table** a set is folded to start; ▸ opens its fields in a row of their own (*Device*, *How many*, *Tags from*, *First address*, *Step*, *Description*, ✕) above its devices. *Add set* opens the new one.
   - **What a set is (E302)** is a text box with the project's other sets' words offered (a `datalist`). KS-01's two devices made only for its sets (*VAV controller*, *Room sensor*) are gone from its device table; the sets say it in words.
   - **Inside the code** the block's symbol is still `run` and the file is still `runs.ts`; nothing in the interface says *run*. KS-01's bus is *Bus with sets* and sheet 20 *Networked Devices*.
+- **Step 13 (PR 390):** E300, E301 and E305, as §4. Decided in building:
+  - **The carry (E300):** an IP's last part counts 1 to 254; past .254 the next is the part before's next, at .1 (*10.10.5.254*, then *10.10.6.1*), skipping .255 and .0.
+  - ***Subnet* on any LAN:** a LAN whose protocol has no *Subnet* of its own (one typed under *Other*) shows one first among its settings; a bus doesn't. An address typed in *Other*'s own *Address* that's an IP is judged against it, as an IP field is.
+  - **Check's new finding** (CK-97) is one line for the set, beside its devices' own *isn't in its subnet*.
+  - **The block's lines (E301):** a line a set in the network's order, then the network's name and protocol, that line bold (it was the first line, the tags, that was bold).
+  - ***Addresses by others* on the diagram (E305):** a second line under the network's heading; its column moves down for it.
+  - **KS-01:** a new LAN, *LAN with a set*, BACnet/IP on 10.10.4.0/22, twelve room controllers from 10.10.5.250 (into 10.10.6.x), not on a port; and *LAN straight* ticked *Addresses by others*, its meter's typed address kept. Sheet 20's note says both, and the diagram on sheet 19 shows both.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.

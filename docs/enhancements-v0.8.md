@@ -3602,7 +3602,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E300, E301, E302, E303.
 
-- [ ] **E300. A set on a LAN, and addresses with a prefix.** *Missing. DE-99, DE-101, E295, CK-75. Raised 11 Dec 2026, on build 0.8.180, from your answer to the QA list's call 3. Ruled 11 Dec 2026, as drafted; my calls marked.*
+- [x] **E300. A set on a LAN, and addresses with a prefix.** *Built: PR 390.* *Missing. DE-99, DE-101, E295, CK-75. Raised 11 Dec 2026, on build 0.8.180, from your answer to the QA list's call 3. Ruled 11 Dec 2026, as drafted; my calls marked.*
 
   **What's wrong.** *Your remarks:* you could also have sets on an IP network, like a BACnet/IP set; need runs on a LAN with basic CIDR addressing, as x.x.x.x/24 addresses may need supporting, like 10.10.5.2 and 10.10.6.2 being on the same network.
 
@@ -3617,7 +3617,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E299.
 
-- [ ] **E301. A field block says what's on it, set by set.** *Tweak. E295, DR (the run block). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E301. A field block says what's on it, set by set.** *Built: PR 390.* *Tweak. E295, DR (the run block). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* it would give more information if the run part listed each set in the run, as otherwise it's vague. KS-01 sheet 20's block reads *VAV-S-001 to VAV-N-017 · 32 devices*, which names neither set's range.
 
@@ -3657,7 +3657,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Each such menu opened, then a click on the sheet, on another button, and Esc.
 
-- [ ] **E305. *Addresses by others* shows that it's on.** *Tweak. DE-101, DE-99, CK-75. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
+- [x] **E305. *Addresses by others* shows that it's on.** *Built: PR 390.* *Tweak. DE-101, DE-99, CK-75. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
 
   **What's wrong.** *Your remark:* *Addresses by others* doesn't do anything at the moment? By DE-101 it stops Ferrule asking for the network's addresses, and Check stops counting its devices among those with no address (CK-75). Read at 0.8.180: both are built (`checkAddresses`), and the address table's hint line changes to *Addresses by others: none is asked for here*. The table under it looks the same, so it reads as doing nothing.
 

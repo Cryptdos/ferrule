@@ -179,7 +179,7 @@ export const RUN_CORES = [
   { key: "-", label: "−" },
   { key: "G", label: "GND" },
 ];
-/** A run's block (v0.8 E295): its lines from `t.run`, OUT terminals on its left and RETURN, where its return leg ends in the panel, on its right. */
+/** A *Networked Devices* block (v0.8 E295, E301): its lines from `t.run`, OUT terminals on its left and RETURN, where its return leg ends in the panel, on its right. */
 function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lan = bool(el, "lan", false);
   const ret = bool(el, "ret", false) && !lan;
@@ -204,7 +204,9 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   });
   prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4, "OUT"));
   if (ret) prims.push(label(BW - 2 - (STEP * (outs.length - 1)) / 2, 3.4, "RETURN"));
-  lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === 0 ? TAG : DETAIL, "middle", i === 0 ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === 0 }));
+  // A line a set, then the network's name and protocol, in bold (v0.8 E301).
+  const last = lines.length - 1;
+  lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
   return { prims, terminals, body: { x: 0, y: 0, w: BW, h: H } };
 }
 
