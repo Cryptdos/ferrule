@@ -156,7 +156,7 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
   const w = Math.max(...lines.map((l) => textWidth(l, mm))) + 2 * LEGEND_PLATE_CLEAR;
   const h = lines.length * mm * 1.3 - mm * 0.3 + 2 * LEGEND_PLATE_CLEAR;
   const tag = displayTag(dp.el, project);
-  return {
+  return ownLegendPlate(it, {
     tag: `${tag} legend`,
     kind: "legend",
     where: "door front",
@@ -171,7 +171,7 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
     cutouts: [],
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
-  };
+  });
 }
 
 /**
@@ -185,7 +185,7 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
   const box = throughPlate(it, legend, LEGEND_PLATE_CLEAR);
   const pl = { x: box.x, y: box.y };
   const tag = displayTag(dp.el, project);
-  return {
+  return ownLegendPlate(it, {
     tag: `${tag} legend`,
     kind: "legend",
     where: "door front",
@@ -200,7 +200,7 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
     cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)],
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
-  };
+  });
 }
 
 /** A selector's own legend plate (E192), at 4 mm, round its cut-out: held by the switch, adhesive. */
@@ -209,7 +209,7 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
   const sp = selectorPlate(project, page, it, LEGEND_PLATE_TEXT_MM)!;
   const pl = { x: sp.x, y: sp.y };
   const tag = displayTag(dp.el, project);
-  return {
+  return ownLegendPlate(it, {
     tag: `${tag} legend`,
     kind: "legend",
     where: "door front",
@@ -227,6 +227,38 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
     cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)],
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
+  });
+}
+
+/**
+ * A legend plate as its device sets it (v0.8 E307): white, black text, adhesive to start. Given holes, it grows by a
+ * label plate's rule: each hole's centre twice its diameter in from the edge, and the words kept clear past it, so it
+ * grows half a diameter more than that each side (2 holes: each end, at mid height; 4: a corner each, so it grows
+ * across and up). Nothing on it moves against its words.
+ */
+function ownLegendPlate(it: GaItem, p: PlateToMake): PlateToMake {
+  const lp = it.legendPlate;
+  if (!lp) return p;
+  const colour = plateColours({ colour: lp.colour });
+  if (!lp.fixing) return { ...p, colour };
+  const d = lp.holeMm && lp.holeMm > 0 ? lp.holeMm : 4;
+  const g = 2.5 * d;
+  const gy = lp.fixing === "4" ? g : 0;
+  const mv = (at: [number, number]): [number, number] => [at[0] + g, at[1] + gy];
+  const w = round(p.w + 2 * g);
+  const h = round(p.h + 2 * gy);
+  const inset = 2 * d;
+  const at: [number, number][] = lp.fixing === "2" ? [[inset, h / 2], [w - inset, h / 2]] : [[inset, inset], [w - inset, inset], [inset, h - inset], [w - inset, h - inset]];
+  return {
+    ...p,
+    w,
+    h,
+    colour,
+    lines: p.lines.map((l) => ({ ...l, at: mv(l.at) })),
+    captions: p.captions.map((c) => ({ ...c, at: mv(c.at) })),
+    cutouts: p.cutouts.map((c) => ({ ...c, at: mv(c.at) })),
+    holes: { d, at },
+    fixing: lp.fixing === "2" ? "2 holes" : "4 holes",
   };
 }
 

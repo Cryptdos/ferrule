@@ -48,7 +48,7 @@
   import { textUnits } from "../../core/geometry";
   import { textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
-  import { plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
+  import { legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
   import { deviceById, lampColourOf } from "../../core/ga";
@@ -364,8 +364,14 @@
             <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is; no box on a label plate (E226). -->
             <!-- Through its plate (v0.8 E296): one plate round the device and its legend, not a box of its own. -->
             {@const tp = it.through && !onPlate ? throughPlate(it, lgm, legendPad(tm)) : null}
-            {#if tp}<rect class="legend" x={X(tp.x)} y={Y(tp.y)} width={u(tp.w)} height={u(tp.h)} />
-            {:else if !onPlate}<rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />{/if}
+            {@const own = tp ?? (!onPlate ? lgm : null)}
+            {#if own}
+              <!-- Its own legend plate (v0.8 E307): in its colour, its holes at its ends or corners where it has them. -->
+              {@const lpc = plateColours({ colour: it.legendPlate?.colour })}
+              {@const lb = legendPlateBox(it, own)}
+              <rect class="legend" x={X(lb.x)} y={Y(lb.y)} width={u(lb.w)} height={u(lb.h)} style:fill={it.legendPlate?.colour ? lpc.fill : undefined} />
+              {#each lb.holes as q, i (i)}<circle class="phole" cx={X(q[0])} cy={Y(q[1])} r={Math.max(0.1, u(q[2]) / 2)} style:stroke={lpc.text} />{/each}
+            {/if}
             {#each legendText(ga.scale).words ? lines : [] as line, i (i)}
               <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
             {/each}
@@ -414,7 +420,12 @@
                  plate of its own, the words engraved on that one. -->
             {@const sp = selectorPlate(project, page, it)}
             {#if sp}
-              {#if !sp.onPlate}<rect class="legend" x={X(sp.x)} y={Y(sp.y)} width={u(sp.w)} height={u(sp.h)} />{/if}
+              {#if !sp.onPlate}
+                {@const lpc = plateColours({ colour: it.legendPlate?.colour })}
+                {@const lb = legendPlateBox(it, sp)}
+                <rect class="legend" x={X(lb.x)} y={Y(lb.y)} width={u(lb.w)} height={u(lb.h)} style:fill={it.legendPlate?.colour ? lpc.fill : undefined} />
+                {#each lb.holes as q, i (i)}<circle class="phole" cx={X(q[0])} cy={Y(q[1])} r={Math.max(0.1, u(q[2]) / 2)} style:stroke={lpc.text} />{/each}
+              {/if}
               <circle class="bezel" {cx} {cy} {r} style:stroke-width={bezelW} />
               {#each sp.ticks as t, i (i)}
                 {@const a = (t.angle * Math.PI) / 180}

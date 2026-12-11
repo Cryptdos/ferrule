@@ -1622,6 +1622,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const g = addGaItem(p, platesSheet.id, { kind: "device", x: at[i]![0], y: at[i]![1], w: 22, h: 22, refs: [l.id] });
     const side = sides[i]![1];
     updateGaItem(p, platesSheet.id, g.id, { ...(side ? { legend: side } : {}), ...(i < 4 ? { through: true as const } : {}) });
+    // E307 (v0.8.x13): NOT THROUGH's own legend plate set yellow, with 2 holes: it grows to keep its words clear of them.
+    if (i === 4) updateGaItem(p, platesSheet.id, g.id, { legendPlate: { colour: "yellow", fixing: "2" } });
   });
   renumber(p);
   refreshConductors(p);

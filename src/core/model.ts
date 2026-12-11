@@ -70,8 +70,9 @@ export const FORMAT = "ferrule";
  * 62: v0.8.x12 step 5 (E23), a label plate's colour, symbol, fixing and second line's height.
  * 63: v0.8.x12 step 7b (E296), a door lamp's or push button's legend through its plate.
  * 64: v0.8.x13 step 4 (E297), a device's door cut-out.
+ * 65: v0.8.x13 step 5 (E307), a door device's own legend plate: colour, fixing, holes.
  */
-export const FORMAT_VERSION = 64;
+export const FORMAT_VERSION = 65;
 
 export type ParamValue = string | number | boolean;
 
@@ -380,6 +381,11 @@ export interface GaItem {
    * its side of the hole, held by the device (adhesive, no holes). Unset: the legend a plate of its own beside it.
    */
   through?: true;
+  /**
+   * A door device's own legend plate (v0.8 E307): its colour, fixing and holes, as a label plate's are; only where it
+   * differs from how one starts (white, black text, adhesive). Read by the door, the export and Check.
+   */
+  legendPlate?: { colour?: PlateColour; fixing?: "2" | "4"; holeMm?: number };
   /** A door device's legend (v0.8 E5): unset above it (v0.8 E180), or below, left or right of it. */
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */

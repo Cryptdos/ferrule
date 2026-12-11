@@ -178,3 +178,20 @@ export function plateLinesLayout(
   });
   return { x, anchor, ys };
 }
+
+/**
+ * A door device's own legend plate as the door draws it (v0.8 E307): the box round its words, grown by the rule the
+ * plate to make grows by where it has holes (2½ diameters each end, and top and bottom for 4), with its holes each
+ * centre twice its diameter in from the edges. Adhesive, as it is. mm on the sheet; holes `[x, y, d]`.
+ */
+export function legendPlateBox(it: Pick<GaItem, "legendPlate">, box: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number; holes: [number, number, number][] } {
+  const f = it.legendPlate?.fixing;
+  if (!f) return { ...box, holes: [] };
+  const d = it.legendPlate?.holeMm && it.legendPlate.holeMm > 0 ? it.legendPlate.holeMm : 4;
+  const g = 2.5 * d;
+  const gy = f === "4" ? g : 0;
+  const b = { x: box.x - g, y: box.y - gy, w: box.w + 2 * g, h: box.h + 2 * gy };
+  const i = 2 * d;
+  const pts: [number, number][] = f === "2" ? [[i, b.h / 2], [b.w - i, b.h / 2]] : [[i, i], [b.w - i, i], [i, b.h - i], [b.w - i, b.h - i]];
+  return { ...b, holes: pts.map(([x, y]) => [b.x + x, b.y + y, d]) };
+}

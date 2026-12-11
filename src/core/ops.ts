@@ -2774,6 +2774,16 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (patch.through) it.through = true;
     else delete it.through;
   }
+  // A door device's own legend plate (v0.8 E307): white, adhesive, Ø 4 are its unset; a selector's or a lamp's alike.
+  if ("legendPlate" in patch && it.kind === "device") {
+    const want = { ...(it.legendPlate ?? {}), ...(patch.legendPlate ?? {}) };
+    const lp: NonNullable<GaItem["legendPlate"]> = {};
+    if (want.colour && want.colour !== "white" && PLATE_COLOURS.some((c) => c.value === want.colour)) lp.colour = want.colour;
+    if (want.fixing === "2" || want.fixing === "4") lp.fixing = want.fixing;
+    if (typeof want.holeMm === "number" && want.holeMm > 0 && want.holeMm !== 4) lp.holeMm = want.holeMm;
+    if (patch.legendPlate === undefined || !Object.keys(lp).length) delete it.legendPlate;
+    else it.legendPlate = lp;
+  }
   // A label plate's look (v0.8 E23): White, no symbol, 2 holes, Ø 4 and the first line's height are its unset.
   if (it.kind === "label") {
     if ("colour" in patch) {

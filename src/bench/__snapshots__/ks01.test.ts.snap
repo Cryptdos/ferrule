@@ -45,6 +45,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: 89 of 129 things have no device yet (K#, K#, K#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
   "warning: Sheet 17: 3P DRAWN (F#): Poles drawn 3, its device, MCB 2P 6 A type B, has 2",
   "warning: Sheet 13: K# sits on trunking",
+  "warning: Sheet 21: LP5's words are wider than its plate",
   "warning: Sheet 22: LP23, inside the door, is over P#'s cut-out",
   "info: Sheet 5: A#A's view shows no channels: set its Channels, or delete it",
   "info: Output Supply fan Fault (U#) isn't wired to anything (spare)",

@@ -38,7 +38,7 @@
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
-  import { deviceCutout, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -371,6 +371,40 @@
           <input placeholder="e.g. 22.3" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} />
         </label>
       {/if}
+    {/if}
+    {#if doorDevice && one.part !== "handle"}
+      <!-- Its own legend plate (v0.8 E307): a label plate's boxes, white, black text, adhesive to start. Several door
+           devices picked are set together. On a label plate its legend is engraved there and this plate isn't made. -->
+      {@const lp = one.legendPlate ?? {}}
+      {@const ids = (ip.gaItems ?? []).filter((i) => editor.selection.includes(i.id) && i.kind === "device" && i.part !== "handle" && !!doorDevicePart(editor.project, i)).map((i) => i.id)}
+      {@const setLp = (patch: NonNullable<typeof one.legendPlate>) => editor.apply((p) => { for (const id of ids.length ? ids : [one.id]) updateGaItem(p, ip.id, id, { legendPlate: { ...((ip.gaItems ?? []).find((x) => x.id === id)?.legendPlate ?? {}), ...patch } }); })}
+      <div class="placelabel" title="The plate its legend is made on, when it isn't on a label plate: in the label plates export">Legend plate</div>
+      <div class="pair2">
+        <label>
+          Colour
+          <select value={lp.colour ?? "white"} onchange={(e) => setLp({ colour: e.currentTarget.value as PlateColour })}>
+            {#each PLATE_COLOURS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+          </select>
+        </label>
+        <label title="Worked out from its colour: black on White and Yellow, white on the rest">
+          Text
+          <input value={plateColours({ colour: lp.colour }).text === "black" ? "Black" : "White"} readonly />
+        </label>
+      </div>
+      <div class="pair2">
+        <label title="Adhesive to start: held by the device through its hole. Given holes, the plate grows to keep its words clear of them">
+          Fixing
+          <select value={lp.fixing ?? "adhesive"} onchange={(e) => setLp({ fixing: e.currentTarget.value === "adhesive" ? undefined : (e.currentTarget.value as "2" | "4") })}>
+            {#each ["adhesive", "2", "4"] as const as f (f)}<option value={f}>{FIXING_NAMES[f]}</option>{/each}
+          </select>
+        </label>
+        {#if lp.fixing}
+          <label>
+            Hole Ø (mm)
+            <input type="number" min="1" step="0.5" value={lp.holeMm ?? 4} onchange={(e) => setLp({ holeMm: num(e.currentTarget.value) })} />
+          </label>
+        {/if}
+      </div>
     {/if}
     {#if one.kind === "device" && (one.refs?.length || one.module) && !doorDevice}
       <!-- A door device's text is its part's label and nothing else (v0.8 E184): edited on the part in Draft. -->
