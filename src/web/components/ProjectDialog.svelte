@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldInput from "./FieldInput.svelte";
   import { setNumberingLock } from "../../core/locks";
   import { addAsset, addRevision, deleteRevision, setLogo, updateProjectInfo, updateRevision } from "../../core/ops";
   import { readImage } from "../images";
@@ -54,12 +55,12 @@
         {#if f.typed}
         <label>
           {f.label}
-          <input
-            value={editor.project.project[f.key]}
-            onchange={(e) => {
-              const v = e.currentTarget.value;
-              editor.apply((p) => updateProjectInfo(p, { [f.key]: v }));
-            }}
+          <!-- Characters only (v0.8 E306): a project detail is what the fields read, so it holds none itself. -->
+          <FieldInput
+            {editor}
+            fields={false}
+            value={editor.project.project[f.key] ?? ""}
+            onchange={(v) => editor.apply((p) => updateProjectInfo(p, { [f.key]: v }))}
           />
         </label>
         {:else}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldInput from "./FieldInput.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
    * *Duplicate ×n…*, *Save as template…*, *Delete*, E278); a block of its settings, its device first; its points, each
@@ -52,7 +53,8 @@
     {#if plant}
       <div class="phead">
         <strong class="tag">{plantLabel(plant)}</strong>
-        <input class="desc" value={plant.description} placeholder="Description" aria-label="Description" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { description: e.currentTarget.value }))} />
+        <!-- It prints on the plant's views: with the picker (v0.8 E306). -->
+        <span class="desc"><FieldInput {editor} fields={false} value={plant.description} placeholder="Description" onchange={(v) => editor.apply((p) => updatePlant(p, plant.id, { description: v }))} /></span>
         <span class="grow"></span>
         <!-- Once, here, in this order (v0.8 E278). -->
         <button onclick={() => (editor.open.designDuplicate = true)} title="Copy it n times, tags stepping on">Duplicate ×n…</button>
