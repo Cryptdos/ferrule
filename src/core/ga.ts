@@ -1807,10 +1807,11 @@ export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">, 
  * and its longest word, no part of the switch's own size (E189). `onPlate`: it sits on a label plate, so no plate of
  * its own is drawn and the words are engraved on that one.
  */
-export function selectorPlate(project: Project, page: Page, it: GaItem): { x: number; y: number; w: number; h: number; words: { text: string; angle: number; at: [number, number] }[]; labels: string[]; labelAt: [number, number]; textMm: number; shown: boolean; onPlate: boolean; ticks: { angle: number }[] } | null {
+export function selectorPlate(project: Project, page: Page, it: GaItem, engraveMm?: number): { x: number; y: number; w: number; h: number; words: { text: string; angle: number; at: [number, number] }[]; labels: string[]; labelAt: [number, number]; textMm: number; shown: boolean; onPlate: boolean; ticks: { angle: number }[] } | null {
   const dp = doorDevicePart(project, it);
   if (!dp || dp.kind !== "selector") return null;
-  const { mm: tm, words: shown } = legendText(page.ga?.scale ?? 1);
+  // At the sheet's legend size, or at a size to engrave (v0.8 E4: its real plate, for the export).
+  const { mm: tm, words: shown } = engraveMm ? { mm: engraveMm, words: true } : legendText(page.ga?.scale ?? 1);
   const names = selectorWords(dp.el);
   const angles = SELECTOR_ANGLES[names.length] ?? SELECTOR_ANGLES[2]!;
   const cx = it.x + it.w / 2;

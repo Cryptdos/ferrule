@@ -26,7 +26,7 @@ import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign } from "../core/design";
-import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates } from "../core/ga";
+import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
 import { EARTH_DIST, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
@@ -76,7 +76,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1524,7 +1524,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A door of label plates (v0.8.x12): a yellow danger plate with the Electricity symbol and its two holes, a text
   // height a line; a blue plate, white text; the serial number by its field; one too small for its words at this scale
   // (its tag in their place, keeping its colour); and the sixteen symbols, a plate each, to judge on the print.
-  const platesSheet = addGaPage(p, "Label plates", { scale: 3, enclosure: { w: 660, h: 420 }, view: "door-front" });
+  const platesSheet = addGaPage(p, "Label plates", { scale: 3.5, enclosure: { w: 900, h: 420 }, view: "door-front" });
   const plateAt = (x: number, y: number, w: number, h: number, text: string, textMm: number) => addGaItem(p, platesSheet.id, { kind: "label", x, y, w, h, text, textMm });
   const danger = plateAt(20, 20, 240, 60, "DANGER 400 V\nISOLATE BEFORE OPENING", 10);
   updateGaItem(p, platesSheet.id, danger.id, { colour: "yellow", symbol: "electricity", text2Mm: 7 });
@@ -1546,6 +1546,50 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const rating = addGaItem(p, insideDoor.id, { kind: "label", x: 20, y: 20, w: 170, h: 50, text: "S/N {project:serialNo}\nRATED 230 V AC 10 A", textMm: 6 });
   updateGaItem(p, insideDoor.id, rating.id, { text2Mm: 5 });
   addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });
+
+  // ---------------------------------------------------------------- 23. Filter lamps, and 24 a plate's detail (E4)
+  // Three lamps and a selector, drawn here to sit on a label plate on sheet 21's door: FILTERS, behind a triangle of the
+  // three lamps (captions above the top two, below the bottom one, E5) with the selector on it (its words engraved
+  // round it, E192). The plate's to make holds their cut-outs and captions; its detail, made as the Detail tool's click
+  // on a plate makes it, is titled with its tag.
+  const filterSheet = sheet("Filter lamps");
+  page = filterSheet;
+  const fl24 = rail(V24!.id, 4, 10, 136);
+  const fl0 = rail(V0!.id, 4, 70, 136);
+  const filterLamps = ["PRE FILTER", "BAG FILTER", "HEPA FILTER"].map((n, i) => add("lamp", 24 + 30 * i, 40, { label: n }));
+  for (const l of filterLamps) {
+    const x = Math.round(terminalPoint(l, "+V")![0]);
+    w([fl24, String(x - 4)], [l, "+V"]);
+    w([l, "-V"], [fl0, String(x - 4)]);
+  }
+  const fanSel = add("selector", 116, 24, { label: "FANS", params: { positions: "2", poles: 1, pole1: "I", pos0: "OFF", pos1: "ON" } });
+  const fanCoil = add("coil", 116, 46, { label: "FANS ON" });
+  w([fl24, String(Math.round(terminalPoint(fanSel, "13")?.[0] ?? 116) - 4)], [fanSel, "13"]);
+  w([fanSel, "14"], [fanCoil, "A1"]);
+  w([fanCoil, "A2"], [fl0, String(Math.round(terminalPoint(fanCoil, "A2")![0]) - 4)]);
+  note(6, 74, [
+    "Three lamps and a selector for sheet 21's FILTERS",
+    "plate (E4): their cut-outs and captions are the",
+    "plate's to make; the selector's words engraved round",
+    "it. Sheet 24 is the plate's detail, titled with its tag.",
+  ]);
+  routePage(avoid, filterSheet);
+  const onPlates = (el: Element, x: number, y: number, legend?: "below") => {
+    const g = addGaItem(p, platesSheet.id, { kind: "device", x, y, w: 22, h: 22, refs: [el.id] });
+    if (legend) updateGaItem(p, platesSheet.id, g.id, { legend });
+    return g;
+  };
+  // The plate first, so the lamps go on it.
+  const filtersPlate = addGaItem(p, platesSheet.id, { kind: "label", x: 660, y: 140, w: 210, h: 150, text: "FILTERS", textMm: 6 });
+  updateGaItem(p, platesSheet.id, filtersPlate.id, { textAt: "top" });
+  onPlates(filterLamps[0]!, 684, 188);
+  onPlates(filterLamps[1]!, 732, 188);
+  onPlates(filterLamps[2]!, 708, 232, "below");
+  onPlates(fanSel, 806, 205);
+  const plateDetails = addGaPage(p, "Plate details", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" });
+  const filtersDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, filtersPlate)!, text: plateTag(filtersPlate) });
+  const pdsp = detailSpace();
+  addGaItem(p, plateDetails.id, { kind: "frame", detail: filtersDetail.id, x: pdsp.x + 5, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 1.5 });
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1556,7 +1600,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails },
     ga,
     parts,
     wires,
