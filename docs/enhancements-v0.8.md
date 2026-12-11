@@ -3573,7 +3573,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **To look at once built.** KS-01: a lamp whose device sets a 30 mm cut-out, on a label plate, beside one with none. Its Properties say *From its device*; Check reads 30; the export gives Ø30. Change the device to 25 and both move.
 
   **Goes with** E189, E4, E296.
-- [ ] **E298. Starting Ferrule while another is running asks first.** *Tweak. ST-3, ST-2. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted; my calls marked.*
+- [x] **E298. Starting Ferrule while another is running asks first.** *Built: PR 379.* *Tweak. ST-3, ST-2. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted; my calls marked.*
 
   **What's wrong.** *Your remark:* forgot to close the last running version, so the version that opened back up was 0.8.157 from the previous QA, with its files; maybe a notice with a press-Enter-to-continue, so you can run a new version and it asks if you want to close the running one. Today the new exe opens the browser at the one already running and closes by itself (ST-3). Its console names the version for a moment and is gone, and the page says nothing of which Ferrule it is.
 

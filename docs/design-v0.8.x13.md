@@ -184,6 +184,10 @@ As the kickoff says.
   - **E304:** one helper, `src/web/dismiss.ts`, on *+ Network ▾*, *+ Module ▾*, the sheets' ▾ and a system's ⋯. The project row's ⋯ closed on a click outside it already, and now closes on the press. *+ field* is the browser's own drop-down.
   - **E318:** each group holds its heading and its rows, so the heading sticks only while they're under it.
   - **E322:** the rule is `src/web/benches.ts`. **Simulate stays** from sheet to sheet of any kind, as before (it's a session over the whole panel). Only the other workbenches follow the kind.
+- **Step 2 (PR 379):** E298, as §4. Decided in building:
+  - The rule and the question are `src/server/handover.ts`. After *Enter* it takes the same port as the old one lets it go, trying for 5 s. With one too old to be told (no *Quit Ferrule*), it tries for 2 minutes while its console window is closed by hand.
+  - Ctrl+C at the question is Esc.
+  - Tried for real: 0.8.180 left running, this build started at a console. The question showed, *Enter* closed 0.8.180, and this build answered on its port.
 
 ## 7. What follows
 

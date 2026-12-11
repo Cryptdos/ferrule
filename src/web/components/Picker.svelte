@@ -7,6 +7,9 @@
   import BackupsDialog from "./BackupsDialog.svelte";
   import logo from "../logo/ferrule.svg";
   import SheetThumb from "./SheetThumb.svelte";
+  /** Which Ferrule this is (v0.8 E298): a page left open says which build it is. */
+  let version = $state("");
+  void api.status().then((st) => (version = st.version)).catch(() => {});
 
   let { onopen }: { onopen: (id: string) => void } = $props();
 
@@ -157,7 +160,7 @@
   }}
 />
 <div class="picker">
-  <h1><img src={logo} alt="" width="40" height="40" /> Ferrule</h1>
+  <h1><img src={logo} alt="" width="40" height="40" /> Ferrule {#if version}<span class="ver" title="The version of Ferrule this page is from">{version}</span>{/if}</h1>
   <form onsubmit={create}>
     <input bind:value={name} placeholder="New project's file name" title="What you type is the file you get, capitals and spaces included (none of \ / : * ? &quot; < > |). Its title and the rest of the title block go in Project… once it's made" />
     <button type="submit" disabled={!name.trim()}>Create project</button>
@@ -289,6 +292,13 @@
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+  .ver {
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--text-3);
+    align-self: flex-end;
+    margin-bottom: 4px;
   }
   form {
     display: flex;
