@@ -3,9 +3,10 @@
   import type { Page, Project } from "../../core/model";
   import { REVISION_ROWS, titleBlock } from "../../core/titleblock";
 
-  let { project, page }: { project: Project; page: Page } = $props();
+  /** `sheet` and `refSuffix`: on a page that isn't a sheet of the set (v0.8 E311, the label plates export). */
+  let { project, page, sheet, refSuffix }: { project: Project; page: Page; sheet?: string; refSuffix?: string } = $props();
 
-  const tb = $derived(titleBlock(project, page));
+  const tb = $derived(titleBlock(project, page, { sheet, refSuffix }));
   const rv = $derived(tb.revisions);
   /**
    * The margin below the title block, right-aligned to the frame's edge: the panel's serial on every sheet (v0.8 E7),

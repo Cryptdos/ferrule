@@ -39,7 +39,11 @@ export interface TitleBlock {
 /** How many revisions fit in the table; older ones drop off the top. */
 export const REVISION_ROWS = 4;
 
-export function titleBlock(project: Project, page: Page): TitleBlock {
+/**
+ * `opts` for a page that isn't a sheet of the set (v0.8 E311: the label plates export's foot): its *Sheet* figure as
+ * given, and words after the drawing ref. (*label plates*).
+ */
+export function titleBlock(project: Project, page: Page, opts: { sheet?: string; refSuffix?: string } = {}): TitleBlock {
   const { w, h } = TITLE_BLOCK_MM;
   const info = project.project;
   const logoW = 40;
@@ -49,7 +53,7 @@ export function titleBlock(project: Project, page: Page): TitleBlock {
   const third = h / 3;
   const sx = logoW + projW;
   const half = sheetW / 2;
-  const sheetNo = page.alone ? "1 of 1" : `${page.number} of ${project.pages.length}`;
+  const sheetNo = opts.sheet ?? (page.alone ? "1 of 1" : `${page.number} of ${project.pages.length}`);
   const drawn = [info.drawnBy, info.drawnDate].filter(Boolean).join("  ");
   const checked = [info.checkedBy, info.checkedDate].filter(Boolean).join("  ");
 
@@ -62,7 +66,7 @@ export function titleBlock(project: Project, page: Page): TitleBlock {
     { x: sx, y: 0, w: sheetW / 3, h: third, label: "Sheet", value: sheetNo },
     { x: sx + sheetW / 3, y: 0, w: sheetW / 3, h: third, label: "Job no.", value: info.jobNo },
     { x: sx + (2 * sheetW) / 3, y: 0, w: sheetW / 3, h: third, label: "Checked", value: checked },
-    { x: sx, y: third, w: half, h: third, label: "Drawing ref.", value: info.drawingNo },
+    { x: sx, y: third, w: half, h: third, label: "Drawing ref.", value: opts.refSuffix ? [info.drawingNo, opts.refSuffix].filter(Boolean).join(" ") : info.drawingNo },
     { x: sx + half, y: third, w: half, h: third, label: "Drawn", value: drawn },
     { x: sx, y: 2 * third, w: sheetW, h: third, label: "Client", value: info.client },
   ];

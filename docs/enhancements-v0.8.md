@@ -3688,7 +3688,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 21: one lamp's plate set to 2 holes and yellow, on the sheet and in the export.
 
-- [ ] **E308. A cut-out's Ø is written clear of its centre mark.** *Fix. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E308. A cut-out's Ø is written clear of its centre mark.** *Built: PR 383.* *Fix. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* the hole diameter is slightly obscured in the label print-outs. *Ø22.3* is written at the hole's centre, across the centre mark.
 
@@ -3697,7 +3697,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** *P25-14 INHIBIT* and a small cut-out in the export.
 
-- [ ] **E309. A plate's words are placed where the export says, and it says.** *Fix. LA-72, LA-41, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; my calls marked.*
+- [x] **E309. A plate's words are placed where the export says, and it says.** *Built: PR 383.* *Fix. LA-72, LA-41, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; my calls marked.*
 
   **What's wrong.** *Your remarks:* the *ABOVE* legend appears centred, *BELOW* doesn't; there's no reference mark for the mm from the top or bottom on where to place the text, and with *LEFT* and *RIGHT* none in from the edge; the other dimension is implied, centred on the hole. *P9-49 legend* states no reference for *RUNNING*, presumably because it's centred both ways.
 
@@ -3708,7 +3708,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 21's four plates and *P9-49 legend* in the export, measured.
 
-- [ ] **E310. A selector's words read level.** *Tweak. LA-44, E192. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: level (turns round E192's words lying along their direction).*
+- [x] **E310. A selector's words read level.** *Built: PR 383.* *Tweak. LA-44, E192. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: level (turns round E192's words lying along their direction).*
 
   **What's wrong.** *Your question:* should ON/OFF or HAND/OFF/AUTO legends for a selector be drawn at an angle, or always written level; would that be more accessible?
 
@@ -3720,7 +3720,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's two-, three- and four-position selectors on the door and in the export.
 
-- [ ] **E311. The label plates export carries the title block's details.** *Tweak. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; the layout is my call.*
+- [x] **E311. The label plates export carries the title block's details.** *Built: PR 383.* *Tweak. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; the layout is my call.*
 
   **What's wrong.** *Your remark:* the head of the export could fit more of the project's details from the title block, to tie it in design and context to the panel drawings it came from. It reads *Label plates*, the project and panel, and a count.
 

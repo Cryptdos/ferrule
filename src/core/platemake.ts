@@ -195,7 +195,17 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
     w: round(box.w),
     h: round(box.h),
     colour: plateColours({}),
-    lines: lines.map((t, i) => ({ text: t, mm, at: rel(pl, [legend.x + legend.w / 2, legend.y + legend.h / 2 + (i - (lines.length - 1) / 2) * mm * 1.3]), anchor: "middle" as const })),
+    // Its words midway between the hole's edge and the plate's on their side (v0.8 E309), centred on the hole across.
+    lines: (() => {
+      const hc = rel(pl, doorHoleCentre(it));
+      const c = doorCutout(project, it);
+      const rx = "d" in c ? c.d / 2 : c.w / 2;
+      const ry = "d" in c ? c.d / 2 : c.h / 2;
+      const side = it.legend ?? "above";
+      const mid: [number, number] =
+        side === "below" ? [hc[0], (hc[1] + ry + box.h) / 2] : side === "left" ? [(hc[0] - rx) / 2, hc[1]] : side === "right" ? [(hc[0] + rx + box.w) / 2, hc[1]] : [hc[0], (hc[1] - ry) / 2];
+      return lines.map((t, i) => ({ text: t, mm, at: [mid[0], mid[1] + (i - (lines.length - 1) / 2) * mm * 1.3] as [number, number], anchor: "middle" as const }));
+    })(),
     captions: [],
     cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)],
     holes: { d: 4, at: [] },

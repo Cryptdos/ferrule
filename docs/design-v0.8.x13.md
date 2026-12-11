@@ -200,6 +200,12 @@ As the kickoff says.
   - **E307, how it grows:** given holes, the plate made grows 2½ diameters each end (and top and bottom for 4 holes) by a label plate's rule (`ownLegendPlate`), and the words stay centred. On the door its box grows by the same rule (`legendPlateBox`) and is drawn in its colour with its holes. **My call.**
   - **E312, CK-94:** a warning, judged at the words' engraved height against the room inside the holes (2½ diameters from each end) and past the symbol. KS-01's LP5 warns, and that alone across the fixtures, pinned.
   - **KS-01:** NOT THROUGH's own plate is yellow with 2 holes. Sheet 21 moves for it.
+- **Step 6 (PR 383):** E308 to E311, as §4. Decided in building:
+  - **E308:** the Ø goes 2½ mm up and right of the centre on the page, inside the hole where the figure fits clear of the mark's 2 mm arms, else on a 2 mm leader at 45° from the hole's edge (`cutoutLabel`). On a door back the size is written under the device, clear of any mark, as before. There it now reads the device's cut-out too (E297), where only a typed one was read.
+  - **E309:** on the plate to make, a through-plate's words are centred midway between the hole's edge (its cut-out) and the plate's edge on their side. The door's sketch keeps its layout. Words are blocks for the ordinates: a plate's own lines one block, and captions in runs one under another. A legend on its own plate is centred both ways and carries the note's *text centred*.
+  - **E310:** a word goes out along its direction until its level box clears the switch (its radius and the legend's gap) and its neighbour. A word of several goes onto two lines where that makes the plate narrower. Every door with a selector moves: CP-02's sheets 31 and 32, KS-01's 12, 15, 21 and 24. Looked at: the plates stay square, the words level over each tick.
+  - **E311:** the set's `TitleBlock` drawn at each page's foot, given the page as its *Sheet* and *label plates* after the drawing ref. (`titleBlock`'s `opts`). Plates stop 3 mm above it, so a project's export runs to more pages.
+- **Found by the full test run at step 5, put right in their own steps' commits:** E216's source test read the old drop call (step 3), and E226's the old legend box markup (step 5). FILTERS' cut-outs in x12's step 7 test read *4 × Ø22.3*, now *1 × Ø30, 3 × Ø22.3* (step 4).
 
 ## 7. What follows
 

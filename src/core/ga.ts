@@ -1811,7 +1811,7 @@ export function plateUnder(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">, 
 
 /**
  * A selector's legend plate on the door (v0.8 E192), mm: a square the switch goes through, a word at each position
- * round its top, each with a tick, turned along its direction, and the switch's label under it. Sized from the switch
+ * round its top, each with a tick along its direction, the words level (v0.8 E310), and the switch's label under it. Sized from the switch
  * and its longest word, no part of the switch's own size (E189). `onPlate`: it sits on a label plate, so no plate of
  * its own is drawn and the words are engraved on that one.
  */
@@ -1824,25 +1824,58 @@ export function selectorPlate(project: Project, page: Page, it: GaItem, engraveM
   const angles = SELECTOR_ANGLES[names.length] ?? SELECTOR_ANGLES[2]!;
   const cx = it.x + it.w / 2;
   const cy = it.y + it.h / 2;
-  // Far enough out that neighbouring words, each along its tangent, clear each other.
-  let R = it.w / 2 + LEGEND_GAP + tm * 0.9;
-  for (let i = 1; i < names.length; i++) {
-    const gap = (textWidth(names[i - 1]!, tm) + textWidth(names[i]!, tm)) / 2 + tm * 0.6;
-    R = Math.max(R, gap / (2 * Math.sin((((angles[i]! - angles[i - 1]!) / 2) * Math.PI) / 180)));
-  }
+  // Each position's word level (v0.8 E310, in place of along its direction), centred out along its direction just far
+  // enough that it clears the switch and its neighbours. A word too long to sit beside the next goes onto two lines
+  // before the plate grows. Its tick stays on the collar, along its direction.
+  const rr = it.w / 2 + LEGEND_GAP;
   const pad = legendPad(tm);
-  const words = names.map((text, i) => {
-    const a = (angles[i]! * Math.PI) / 180;
-    return { text, angle: angles[i]!, at: [cx + R * Math.sin(a), cy - R * Math.cos(a)] as [number, number] };
+  const place = (blocks: string[][]) => {
+    const size = blocks.map((ls) => ({ w: Math.max(...ls.map((l) => textWidth(l, tm))), h: ls.length * tm * 1.3 - tm * 0.3 }));
+    const boxAt = (i: number, R: number) => {
+      const a = (angles[i]! * Math.PI) / 180;
+      const mx = cx + R * Math.sin(a);
+      const my = cy - R * Math.cos(a);
+      return { x: mx - size[i]!.w / 2, y: my - size[i]!.h / 2, w: size[i]!.w, h: size[i]!.h, mx, my };
+    };
+    const clearOfSwitch = (b: { x: number; y: number; w: number; h: number }) => Math.hypot(Math.max(b.x - cx, 0, cx - b.x - b.w), Math.max(b.y - cy, 0, cy - b.y - b.h)) >= rr;
+    const apart = (p: { x: number; y: number; w: number; h: number }, q: { x: number; y: number; w: number; h: number }) => p.x + p.w + tm * 0.4 <= q.x || q.x + q.w + tm * 0.4 <= p.x || p.y + p.h + tm * 0.2 <= q.y || q.y + q.h + tm * 0.2 <= p.y;
+    let R = rr + tm * 0.6;
+    for (let n = 0; n < 400; n++, R += 0.25) {
+      const bs = blocks.map((_b, i) => boxAt(i, R));
+      if (bs.every(clearOfSwitch) && bs.every((b, i) => i === 0 || apart(bs[i - 1]!, b))) break;
+    }
+    return { R, boxes: blocks.map((_b, i) => boxAt(i, R)) };
+  };
+  // How far a layout reaches across from the switch's middle: what sets the plate's width.
+  const reach = (l: ReturnType<typeof place>) => Math.max(...l.boxes.map((b) => Math.max(cx - b.x, b.x + b.w - cx)));
+  let blocks = names.map((n) => [n]);
+  let laid = place(blocks);
+  if (names.some((n) => n.includes(" "))) {
+    // At the space nearest its middle, so the two lines are as even as they can be.
+    const halves = (n: string): string[] => {
+      const sp = [...n.matchAll(/ /g)].map((m) => m.index!);
+      if (!sp.length) return [n];
+      const at = sp.reduce((a, b) => (Math.abs(b - n.length / 2) < Math.abs(a - n.length / 2) ? b : a));
+      return [n.slice(0, at), n.slice(at + 1)];
+    };
+    const two = names.map(halves);
+    const tried = place(two);
+    if (reach(tried) < reach(laid) - 0.01) {
+      blocks = two;
+      laid = tried;
+    }
+  }
+  const words = blocks.flatMap((ls, i) => {
+    const b = laid.boxes[i]!;
+    return ls.map((text, j) => ({ text, angle: 0, at: [b.mx, b.my + (j - (ls.length - 1) / 2) * tm * 1.3] as [number, number] }));
   });
   // How far the words reach: each its width along its direction's tangent, its height along it.
   let half = it.w / 2 + pad;
   let top = it.h / 2 + pad;
   for (const w of words) {
-    const a = (w.angle * Math.PI) / 180;
     const tw = textWidth(w.text, tm) / 2;
-    half = Math.max(half, Math.abs(w.at[0] - cx) + tw * Math.abs(Math.cos(a)) + (tm / 2) * Math.abs(Math.sin(a)) + pad);
-    top = Math.max(top, cy - w.at[1] + tw * Math.abs(Math.sin(a)) + (tm / 2) * Math.abs(Math.cos(a)) + pad);
+    half = Math.max(half, Math.abs(w.at[0] - cx) + tw + pad);
+    top = Math.max(top, cy - w.at[1] + tm / 2 + pad);
   }
   // Its label under it, onto more lines past the words' width (or 36 mm), as a legend's.
   const labels = legendLines(doorLegendText(project, dp.el), Math.max(it.w, 2 * (half - pad)), tm);

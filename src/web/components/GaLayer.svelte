@@ -5,6 +5,7 @@
   import {
     GA_ORIGIN,
     cutoutText,
+    deviceCutout,
     dimLayout,
     doorOwner,
     drawnGaItems,
@@ -453,7 +454,9 @@
         {/if}
       {:else if d.back}
         <!-- Seen from inside: what's mounted through the door (dashed), and its cut-out. -->
-        {@const c = parseCutout(it.cutout)}
+        <!-- Its device's where it gives one (v0.8 E297), else as typed: one cut-out, read everywhere alike. -->
+        {@const cs = deviceCutout(project, it) ?? it.cutout}
+        {@const c = parseCutout(cs)}
         <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
         <!-- The device is its own size (v0.8 E189): its cut-out round its middle. -->
         {@const hole = { x, y, w, h }}
@@ -472,7 +475,7 @@
         {/if}
         <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {#if c}
-          <text class="dimtext halo" x={cx} y={y + h + SMALLEST * 2.3} text-anchor="middle">{cutoutText(it.cutout)}</text>
+          <text class="dimtext halo" x={cx} y={y + h + SMALLEST * 2.3} text-anchor="middle">{cutoutText(cs)}</text>
         {/if}
       {:else}
         {@const n = it.refs?.length ?? 0}
