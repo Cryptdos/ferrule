@@ -139,7 +139,8 @@ describe("GA door views", () => {
     const bp = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
     // A circuit label on the backplate (v0.8 E23, LA-10 turned).
     expect(addGaItem(p, bp.id, { kind: "label", x: 0, y: 0, w: 60, h: 15 }).kind).toBe("label");
-    expect(() => setGaSettings(p, front.id, { view: "backplate" })).toThrow();
+    // So a door front holding only a plate can become a backplate: what's on it suits both.
+    expect(() => setGaSettings(p, front.id, { view: "backplate" })).not.toThrow();
   });
 
   test("an isolator worked through the door puts its handle on the door, its body on the backplate", () => {
