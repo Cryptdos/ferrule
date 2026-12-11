@@ -6,7 +6,9 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
-import { plateHoles, symbolBox } from "./plates";
+import { plateFixing, plateHoles, plateLineSizes, plateTextBox, symbolBox } from "./plates";
+import { textWidth } from "./textwidth";
+import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
@@ -1249,6 +1251,23 @@ export function plateChecks(project: Project, page: Page): Finding[] {
   const plates = (page.gaItems ?? []).filter((x) => x.kind === "label");
   if (!plates.length) return out;
   const tagOfPlate = (pl: GaItem) => plateTag(pl);
+  // A plate too small for its words (v0.8 E312, CK-94): judged at their engraved height on the room left inside its
+  // holes and past its symbol, so it isn't missed looking the export over. A legend plate is made to fit: never here.
+  for (const pl of plates) {
+    const back = view === "door-back";
+    const words = (resolveFields(pl.text || "LABEL", project) || "LABEL").split("\n");
+    const sizes = plateLineSizes(pl, words.length);
+    const tb = plateTextBox(pl, back);
+    const f = plateFixing(pl, back);
+    const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : 4;
+    const clear = f === "adhesive" ? 0 : 2.5 * d;
+    const left = Math.max(tb.x, clear);
+    const room = { w: pl.w - clear - left, h: pl.h };
+    const wide = Math.max(...words.map((t, i) => textWidth(t, sizes[i]!)));
+    const tall = sizes.reduce((a, v) => a + v, 0) + (sizes.length - 1) * Math.max(...sizes) * 0.25;
+    const too = wide > room.w + 0.05 ? "wider" : tall > room.h + 0.05 ? "taller" : "";
+    if (too) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}'s words are ${too} than its plate`, pageId: page.id, ids: [pl.id] });
+  }
   const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
   if (view === "door-front") {
     for (const pl of plates) {

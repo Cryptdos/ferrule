@@ -3677,7 +3677,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A label plate with the serial number picked in; each offered character on a sheet and in the PDF, beside osifont text.
 
-- [ ] **E307. A lamp's or selector's own legend plate is set where the lamp is.** *Missing. LA-41, LA-44, LA-71, E23, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
+- [x] **E307. A lamp's or selector's own legend plate is set where the lamp is.** *Built: PR 382.* *Missing. LA-41, LA-44, LA-71, E23, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
 
   **What's wrong.** *Your remark:* unable to change the fixing options for a legend plate that goes with a lamp. Such a plate is made one way: white with black text, 4 mm, adhesive (ruled good on the QA list's call 1). It's worked out and nothing of it is stored, so there's nothing to pick.
 
@@ -3730,7 +3730,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's export beside sheet 21's title block.
 
-- [ ] **E312. Check warns of a plate too small for its words.** *Missing. CK (plates), LA-71, E23. Raised 11 Dec 2026, on build 0.8.180, from the QA list's call 2. Ruled 11 Dec 2026.*
+- [x] **E312. Check warns of a plate too small for its words.** *Built: PR 382.* *Missing. CK (plates), LA-71, E23. Raised 11 Dec 2026, on build 0.8.180, from the QA list's call 2. Ruled 11 Dec 2026.*
 
   **What's wrong.** KS-01's LP5 (40 × 12, *MAIN CONTROL PANEL*) exports with its words over its holes: nothing says a plate's words are wider than the plate. *Your ruling:* Check should warn, so it isn't missed when the export is looked over by hand.
 

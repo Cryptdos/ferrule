@@ -91,7 +91,7 @@ Settled, and not to creep back.
   - *Schedules*, Design's, in place of *Points schedule* (E282)
   - *Add terminal* (E277)
   - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, *Changeover*, *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
-  - *Set in the field (multifunction)*, a timer device's empty *Timing* (E319); *Door cut-out* on a door device's device, and *From its device* (E297)
+  - *Set in the field (multifunction)*, a timer device's empty *Timing* (E319); *Door cut-out* on a door device's device, and *From its device* (E297); a door device's *Legend plate* block (E307)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
   - a label plate's *Colour*, *Symbol* and the sixteen symbols' names, *Arrow*, *Fixing*, *2 holes*, *4 holes*, *Adhesive*, *Hole Ø*, *Second line* (E23)

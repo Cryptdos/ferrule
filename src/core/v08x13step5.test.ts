@@ -1,0 +1,44 @@
+/** v0.8.x13 step 5: a legend plate's own settings (E307); Check warns of a plate too small for its words (E312). */
+import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import { platesToMake } from "./platemake";
+import { checkProject } from "./checks";
+import { updateGaItem } from "./ops";
+
+describe("E307: a lamp's own legend plate is set where the lamp is", () => {
+  const { project } = buildKs01(null);
+  const plates = platesToMake(project);
+  const nt = plates.find((p) => p.kind === "legend" && p.lines.some((l) => l.text === "NOT THROUGH"))!;
+  test("NOT THROUGH's plate is yellow with 2 holes, grown 2.5 × Ø each end to keep its words clear", () => {
+    expect(nt.colour.name).toBe("Yellow, black text");
+    expect(nt.fixing).toBe("2 holes");
+    expect(nt.holes.d).toBe(4);
+    expect(nt.holes.at).toEqual([[8, nt.h / 2], [nt.w - 8, nt.h / 2]]);
+    const words = nt.lines[0]!;
+    expect(words.at[0]).toBeCloseTo(nt.w / 2, 1);
+  });
+  test("one left alone is white, black text, adhesive, as before", () => {
+    const other = plates.find((p) => p.kind === "legend" && p.lines.some((l) => l.text === "ABOVE"))!;
+    expect(other.colour.name).toBe("White, black text");
+    expect(other.fixing).toBe("Adhesive");
+    expect(other.holes.at).toEqual([]);
+  });
+  test("set back to adhesive and white, nothing is kept", () => {
+    const page = project.pages.find((p) => (p.gaItems ?? []).some((i) => i.legendPlate))!;
+    const it = page.gaItems!.find((i) => i.legendPlate)!;
+    updateGaItem(project, page.id, it.id, { legendPlate: { colour: "white", fixing: undefined } });
+    expect(it.legendPlate).toBeUndefined();
+  });
+});
+
+describe("E312: Check warns of a plate too small for its words", () => {
+  test("KS-01's LP5 warns; widened, it goes", () => {
+    const { project } = buildKs01(null);
+    const lp5 = () => checkProject(project).filter((f) => /LP5's words are wider than its plate/.test(f.message));
+    expect(lp5().length).toBe(1);
+    const page = project.pages.find((p) => (p.gaItems ?? []).some((i) => i.kind === "label" && i.plateNo === 5))!;
+    const it = page.gaItems!.find((i) => i.kind === "label" && i.plateNo === 5)!;
+    updateGaItem(project, page.id, it.id, { w: 200 });
+    expect(lp5().length).toBe(0);
+  });
+});

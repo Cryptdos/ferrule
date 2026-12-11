@@ -195,6 +195,11 @@ As the kickoff says.
   - **E297:** `doorCutout` reads the device's first, then what's typed, then 22.3 round (`deviceCutout`). The device's box is on a lamp's, push button's and selector's page, with a *Cut-out* chip on its row. A cut-out typed wrongly on a device is refused, with how to write one.
   - **KS-01:** PRE FILTER on the FILTERS plate is given a new device, *Lamp 24 V AC, 30 mm*, with a 30 mm cut-out and size. It has no draw, so Simulate's figures don't move; Check's counts of things with no device and loads that don't say drop by one, pinned. Sheet 21's door and sheet 24's detail move for it.
   - **E319:** the device's empty *Timing* is named *Set in the field (multifunction)*. Nothing in the file changes for it. The box keeps its R40 name, *Timing*, where the entry says *Function*.
+- **Step 5 (PR 382):** E307 and E312, as §4. The format moves to 65 (`legendPlate` on a door device).
+  - **E307:** a door device's *Legend plate* block sets *Colour*, *Fixing* and *Hole Ø*. Every door device picked is set together.
+  - **E307, how it grows:** given holes, the plate made grows 2½ diameters each end (and top and bottom for 4 holes) by a label plate's rule (`ownLegendPlate`), and the words stay centred. On the door its box grows by the same rule (`legendPlateBox`) and is drawn in its colour with its holes. **My call.**
+  - **E312, CK-94:** a warning, judged at the words' engraved height against the room inside the holes (2½ diameters from each end) and past the symbol. KS-01's LP5 warns, and that alone across the fixtures, pinned.
+  - **KS-01:** NOT THROUGH's own plate is yellow with 2 holes. Sheet 21 moves for it.
 
 ## 7. What follows
 

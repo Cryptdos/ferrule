@@ -768,6 +768,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(typeof it.textMm === "number" && it.textMm > 0 ? { textMm: it.textMm } : {}),
       ...(it.kind === "label" && (TEXT_PLACES as readonly unknown[]).includes(it.textAt) ? { textAt: it.textAt as TextPlace } : {}),
       ...(it.kind === "device" && it.through === true ? { through: true as const } : {}),
+      ...(it.kind === "device" ? legendPlateOf(it.legendPlate) : {}),
       // A label plate's look (v0.8 E23).
       ...(it.kind === "label" && PLATE_COLOURS.some((c) => c.value === it.colour && c.value !== "white") ? { colour: it.colour as PlateColour } : {}),
       ...(it.kind === "label" && PLATE_SYMBOLS.some((c) => c.value === it.symbol) ? { symbol: it.symbol as PlateSymbol } : {}),
@@ -839,4 +840,16 @@ function parseConductors(v: unknown): Project["conductors"] {
         (t): t is [string, string] => Array.isArray(t) && t.length === 2 && t.every((x) => typeof x === "string"),
       ),
     }));
+}
+
+/** A door device's own legend plate as read (v0.8 E307): kept only where it differs from how one starts. */
+function legendPlateOf(v: unknown): { legendPlate?: { colour?: PlateColour; fixing?: "2" | "4"; holeMm?: number } } {
+  if (!v || typeof v !== "object") return {};
+  const o = v as Record<string, unknown>;
+  const lp = {
+    ...(PLATE_COLOURS.some((c) => c.value === o.colour && c.value !== "white") ? { colour: o.colour as PlateColour } : {}),
+    ...(o.fixing === "2" || o.fixing === "4" ? { fixing: o.fixing as "2" | "4" } : {}),
+    ...(typeof o.holeMm === "number" && o.holeMm > 0 && o.holeMm !== 4 ? { holeMm: o.holeMm } : {}),
+  };
+  return Object.keys(lp).length ? { legendPlate: lp } : {};
 }
