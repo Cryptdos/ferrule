@@ -50,7 +50,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "terminals" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "terminals" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -228,7 +228,7 @@
       {#if usedBlock}
         <section>{@render usedBlock()}</section>
       {/if}
-      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "earthBar" || dev.kind === "plant" || !dev.kind}
+      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector" || dev.kind === "earthBar" || dev.kind === "plant" || !dev.kind}
         <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind. -->
         <section>
           <h4>{dev.kind ? (SUITS.find((k) => k.key === dev.kind)?.label.split(/[ (/]/)[0] ?? "Its part") : "Its part"}</h4>
@@ -240,6 +240,12 @@
                 <option value="">None: each lamp's own</option>
                 {#each LAMP_COLOURS as c (c.code)}<option value={c.code}>{c.code} {c.name}</option>{/each}
               </select>
+            </label>
+          {/if}
+          {#if dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector"}
+            <!-- Its door cut-out (v0.8 E297): set, every door device given it takes it; empty, each one's own or 22.3 round. -->
+            <label class="row" title="Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Layout. Empty, each one's own stands (22.3 round to start)">Door cut-out
+              <input value={dev.cutout ?? ""} placeholder="22.3, or 92 x 92" onchange={(e) => save({ cutout: e.currentTarget.value.trim() || undefined })} />
             </label>
           {/if}
           {#if dev.kind === "pushbutton"}
@@ -360,7 +366,8 @@
   {:else if d.type === "select"}
     <label class="row" title={tip}>{d.label}
       <select value={v === undefined ? "" : String(v)} onchange={(e) => { const x = e.currentTarget.value; save({ [d.field]: x === "" ? undefined : d.field === "positions" ? Number(x) : x }); }}>
-        <option value="">–</option>
+        <!-- A timer's empty choice by name (v0.8 E319): a multifunction timer is set in the field, on the drawing. -->
+        <option value="">{d.field === "timing" ? "Set in the field (multifunction)" : "–"}</option>
         {#each d.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
       </select>
     </label>

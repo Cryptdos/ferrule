@@ -8,7 +8,7 @@ import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice } from "./devices";
+import { drivenFields, isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3200,6 +3200,13 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const t = patch.prints?.trim();
     if (t) dev.prints = t;
     else delete dev.prints;
+  }
+  // Its door cut-out (v0.8 E297): as typed, or nothing (each door device's own stands).
+  if ("cutout" in patch) {
+    const t = patch.cutout?.trim();
+    if (t && !CUTOUT_RE.test(t)) throw new OpError("Type a cut-out in mm: 22.3 round, or 92 x 92");
+    if (t) dev.cutout = t;
+    else delete dev.cutout;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
   for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread", "netSwitch"] as const) {

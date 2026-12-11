@@ -186,5 +186,6 @@ export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip
   if (typeof rec.thread === "string") out.push({ key: "thread", label: "Thread", text: rec.thread, unset: false });
   if (typeof rec.netSwitch === "boolean") out.push({ key: "netSwitch", label: "Network switch", text: rec.netSwitch ? "Yes" : "No", unset: false });
   if (typeof rec.colour === "string" && (kind === "lamp" || kind === "pushbutton")) out.push({ key: "colour", label: "Colour", text: rec.colour, unset: false });
+  if (typeof rec.cutout === "string" && (kind === "lamp" || kind === "pushbutton" || kind === "selector")) out.push({ key: "cutout", label: "Cut-out", text: rec.cutout, unset: false });
   return out;
 }

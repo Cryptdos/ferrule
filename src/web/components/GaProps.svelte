@@ -38,7 +38,7 @@
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
-  import { doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { deviceCutout, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -358,10 +358,19 @@
       <label>Door cut-out (mm: 22.3 round, or 92 x 92)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
     {/if}
     {#if doorDevice}
-      <label>
-        Door cut-out (mm: 22.3 round, or 92 x 92)
-        <input placeholder="e.g. 22.3" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} />
-      </label>
+      {@const fromDevice = deviceCutout(editor.project, one)}
+      {#if fromDevice}
+        <!-- Its device's (v0.8 E297), as its size is (E189): read only here; one change to the device changes every copy. -->
+        <label title="Its device gives its cut-out: change it in Devices, and every door device given it follows">
+          Door cut-out (mm) <span class="hint">From its device</span>
+          <span class="ro"><input value={fromDevice} readonly /> <button class="link-btn" onclick={() => { const dd = gaItemDevice(editor.project, one); if (dd) editor.goToDevice(dd.id); }}>Devices →</button></span>
+        </label>
+      {:else}
+        <label>
+          Door cut-out (mm: 22.3 round, or 92 x 92)
+          <input placeholder="e.g. 22.3" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} />
+        </label>
+      {/if}
     {/if}
     {#if one.kind === "device" && (one.refs?.length || one.module) && !doorDevice}
       <!-- A door device's text is its part's label and nothing else (v0.8 E184): edited on the part in Draft. -->

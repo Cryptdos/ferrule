@@ -191,6 +191,10 @@ As the kickoff says.
 - **Step 3 (PR 380):** E313 and E314, as §4.
   - **E313:** `railSlots` draws no slot under 26 mm long or 12.3 mm across (`RAIL_SOLID_UNDER`), and never shortens one. KS-01's backplate (sheet 13) gains rails of 20, 15 and 7.5 mm beside the 28 mm one. Check's info lines grow by their three, pinned. Only sheet 13 moved.
   - **E314:** the failing case first (a part 20 mm from its neighbour, where the drop rule's *within its width or 10 mm* butted it back). A typed figure goes through `railPlacement`'s `typed` choice: exactly where it puts it, refused over a neighbour or off the rail's end. A drag and a drop are as before.
+- **Step 4 (PR 381):** E297 and E319, as §4. The format moves to 64 (a device's `cutout`).
+  - **E297:** `doorCutout` reads the device's first, then what's typed, then 22.3 round (`deviceCutout`). The device's box is on a lamp's, push button's and selector's page, with a *Cut-out* chip on its row. A cut-out typed wrongly on a device is refused, with how to write one.
+  - **KS-01:** PRE FILTER on the FILTERS plate is given a new device, *Lamp 24 V AC, 30 mm*, with a 30 mm cut-out and size. It has no draw, so Simulate's figures don't move; Check's counts of things with no device and loads that don't say drop by one, pinned. Sheet 21's door and sheet 24's detail move for it.
+  - **E319:** the device's empty *Timing* is named *Set in the field (multifunction)*. Nothing in the file changes for it. The box keeps its R40 name, *Timing*, where the entry says *Function*.
 
 ## 7. What follows
 

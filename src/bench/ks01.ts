@@ -1588,6 +1588,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   onPlates(filterLamps[1]!, 732, 188);
   onPlates(filterLamps[2]!, 708, 232, "below");
   onPlates(fanSel, 806, 205);
+  // E297 (v0.8.x13): PRE FILTER's device gives a 30 mm cut-out (and its 30 mm size, E189); BAG FILTER beside it has
+  // none, so it's 22.3 round. Read only in Layout, *From its device*; Check, the door and the export read 30.
+  setDevices(p, [`el:${filterLamps[0]!.id}`], addProjectDevice(p, { name: "Lamp 24 V AC, 30 mm", maker: "Maker A", part: "LMP-24-30", kind: "lamp", w: 30, h: 30, d: 60, takes: { v: 24, kind: "ac" }, cutout: "30" }).id);
   const plateDetails = addGaPage(p, "Plate details", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" });
   const filtersDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, filtersPlate)!, text: plateTag(filtersPlate) });
   const pdsp = detailSpace();

@@ -3559,7 +3559,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Check** says where it runs onto a neighbour (CK-87), as a selector's plate does.
 
   **To look at once built.** KS-01's *Label plates* sheet: a lamp with its legend through its plate, on each side, beside one without; its detail; its row in the export.
-- [ ] **E297. A door device's cut-out comes from its device.** *Fix. LA-33, LA-41, LA-71, LA-72, CK-87, CK-91, E189, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, from E189.*
+- [x] **E297. A door device's cut-out comes from its device.** *Built: PR 381.* *Fix. LA-33, LA-41, LA-71, LA-72, CK-87, CK-91, E189, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, from E189.*
 
   **What's wrong.** *Your remark:* the cut-out in the layout isn't data-driven by the device yet. In 0.8.180 a door device's cut-out is the *Door cut-out* typed on the item placed in Layout, or else 22.3 round for any lamp, push button or selector, whatever its device. A device in the library holds only its size on the backplate and its depth, so it can't give one. E189 says *Door cut-out stays typed where the device says none*, but no device can say one. Every copy of the same lamp needs its cut-out typed again, and the plates export (E4), Check (CK-87, CK-91) and through-plates (E296) all read whatever was typed.
 
@@ -3813,7 +3813,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** The list scrolled a row at a time through three groups.
 
-- [ ] **E319. A timer's function is set on the drawing where its device leaves it open.** *Tweak. E291, DE-89. Raised 11 Dec 2026, on build 0.8.180, with your answer to the QA list's call 5. Ruled 11 Dec 2026, as drafted.*
+- [x] **E319. A timer's function is set on the drawing where its device leaves it open.** *Built: PR 381.* *Tweak. E291, DE-89. Raised 11 Dec 2026, on build 0.8.180, with your answer to the QA list's call 5. Ruled 11 Dec 2026, as drafted.*
 
   **What's wrong.** *Your remarks:* should a timer's timing be set at device level; there are multifunction timers set in the field. And: probably don't want the timer function set at the device level, many timers are multifunctional.
 
