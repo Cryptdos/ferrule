@@ -155,6 +155,8 @@ export interface DeviceEntry {
   ways?: number;
   /** A push button's colour (v0.8 E141). */
   colour?: string;
+  /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
+  cutout?: string;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -241,6 +243,8 @@ export interface ProjectDevice {
    * A lamp's (v0.8 E264): set, every lamp given the device is that colour, its own kept under it; empty, its own stands.
    */
   colour?: string;
+  /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
+  cutout?: string;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -291,7 +295,10 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
   { code: "Wh", label: "White" },
 ];
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | DrivenField> {
+/** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
+export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
+
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -307,6 +314,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
+    ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...drivenFields(o),
   };
 }
@@ -485,6 +493,7 @@ const FIELD_LABEL: Record<string, string> = {
   ratingVa: "Rating (VA)",
   efficiency: "Efficiency %",
   ratedA: "Rated current (A)",
+  cutout: "Door cut-out (mm)",
   prints: "Prints",
   poles: "Poles",
   ways: "Ways",

@@ -69,8 +69,9 @@ export const FORMAT = "ferrule";
  * 61: v0.8.x12 step 2 (E295), a run's block on a sheet (symbol `run`).
  * 62: v0.8.x12 step 5 (E23), a label plate's colour, symbol, fixing and second line's height.
  * 63: v0.8.x12 step 7b (E296), a door lamp's or push button's legend through its plate.
+ * 64: v0.8.x13 step 4 (E297), a device's door cut-out.
  */
-export const FORMAT_VERSION = 63;
+export const FORMAT_VERSION = 64;
 
 export type ParamValue = string | number | boolean;
 

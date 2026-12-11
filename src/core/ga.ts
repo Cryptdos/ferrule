@@ -2056,15 +2056,27 @@ export function withRailKit(page: Page, ids: string[]): string[] {
 }
 
 /**
- * A door device's cut-out, mm (v0.8 E23, E4): as typed on it, else 22.3 round for a lamp, push button or selector
- * drawn from its part (a 22 mm modular device), else its outline. Round with its diameter, or a rectangle.
+ * A door device's cut-out, mm (v0.8 E23, E4, E297): its device's where its device gives one (one change to the device
+ * changes every copy); else as typed on it; else 22.3 round for a lamp, push button or selector drawn from its part (a
+ * 22 mm modular device); else its outline. Round with its diameter, or a rectangle. A handle's is its outline.
  */
 export function doorCutout(project: Project, it: GaItem): { d: number } | { w: number; h: number } {
+  const fromDevice = deviceCutout(project, it);
+  if (fromDevice) return parseCutout(fromDevice)!;
   const typed = parseCutout(it.cutout);
   if (typed) return typed;
   const dp = doorDevicePart(project, it);
   if (dp && dp.kind !== "handle") return { d: 22.3 };
   return { w: it.w, h: it.h };
+}
+
+/** The cut-out a door device's device gives it (v0.8 E297), as typed on the device; none for a handle or a device that says none. */
+export function deviceCutout(project: Project, it: GaItem): string | undefined {
+  if (it.kind !== "device" || it.part === "handle") return undefined;
+  const dp = doorDevicePart(project, it);
+  if (!dp || dp.kind === "handle") return undefined;
+  const c = elementDevice(project, dp.el)?.cutout;
+  return c && parseCutout(c) ? c : undefined;
 }
 
 /** A cut-out as a box round its centre, mm. */

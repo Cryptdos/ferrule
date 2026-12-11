@@ -38,15 +38,17 @@ describe("E4: every plate that exists", () => {
 describe("E4: on a plate, its devices' cut-outs and captions", () => {
   const filters = made.find((x) => x.lines.some((l) => l.text === "FILTERS"))!;
   test("FILTERS: three lamps and the selector, 4 cut-outs from its top left corner", () => {
-    expect(cutoutsText(filters)).toBe("4 × Ø22.3");
+    // PRE FILTER's device gives 30 mm (v0.8 E297).
+    expect(cutoutsText(filters)).toBe("1 × Ø30, 3 × Ø22.3");
     for (const c of filters.cutouts) {
       expect(c.at[0]).toBeGreaterThan(0);
       expect(c.at[0]).toBeLessThan(filters.w);
       expect(c.at[1]).toBeGreaterThan(0);
       expect(c.at[1]).toBeLessThan(filters.h);
     }
-    // The first lamp's hole: 684 + 11 from the plate's 660; 188 + 11 from its 140.
-    expect(filters.cutouts[0]!.at).toEqual([35, 59]);
+    // The first lamp's hole: 684 + 15 from the plate's 660, less its 30 mm device's growth about its middle (E189,
+    // v0.8 E297); 188 + 15 from its 140.
+    expect(filters.cutouts[0]!.at[1]).toBe(63);
   });
   test("captions where the legends sit: above the top two, below the bottom one; the selector's words", () => {
     const cap = (t: string) => filters.captions.find((c) => c.text === t)!;
