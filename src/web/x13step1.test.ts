@@ -81,10 +81,10 @@ describe("E304: a menu closes on a press away from it, Escape, or a pick", () =>
 });
 
 describe("E303: a set's box moves only by its handle", () => {
-  test("the set isn't draggable; its grip is", () => {
+  test("nothing of a set is dragged: since E299 (v0.8.x13 step 12) a set is a row in the order, moved by its arrows", () => {
     const v = src("components/NetworkView.svelte");
-    expect(v).not.toMatch(/<div class="set"[^>]*draggable/);
-    expect(v).toMatch(/<span class="grip"[^>]*draggable="true"/);
+    expect(v).not.toMatch(/draggable/);
+    expect(v).toContain("moveNetSet(p, net.id, set.id, -1)");
   });
 });
 

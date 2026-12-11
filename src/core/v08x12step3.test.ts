@@ -61,12 +61,12 @@ describe("E294 with E295: a run, and back in the panel", () => {
   test("a stacked box for each set, after the meter; the heading counts its devices; back on X20", () => {
     const { project } = buildKs01(null);
     const d = networkData(project);
-    const busRun = d.buses.find((b) => b.net.name === "Bus with a run")!;
+    const busRun = d.buses.find((b) => b.net.name === "Bus with sets")!;
     expect(busRun.runs?.[0]?.at).toBe(1);
     expect(busRun.back).toMatch(/^X20 : \S+ \S+ \S+$/);
     const { prims } = networkDiagram(d);
     const t = texts(prims).map((x) => x.text);
-    expect(t).toContain("U20-9 COM A: Bus with a run · Modbus RTU · 11 devices");
+    expect(t).toContain("U20-9 COM A: Bus with sets · Modbus RTU · 11 devices");
     expect(t).toContain("VAV-S-001 to VAV-S-006");
     expect(t).toContain("6 × VAV controller");
     expect(t).toContain("unit 10 to 15");

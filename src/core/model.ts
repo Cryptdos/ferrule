@@ -73,8 +73,9 @@ export const FORMAT = "ferrule";
  * 64: v0.8.x13 step 4 (E297), a device's door cut-out.
  * 65: v0.8.x13 step 5 (E307), a door device's own legend plate: colour, fixing, holes.
  * 66: v0.8.x13 step 8 (E316a), a device a terminal (stripDevices goes); a strip's ends and markers; a terminal device's levels and conductor size.
+ * 67: v0.8.x13 step 12 (E299, E302), a network's sets in place of its runs; what a set is, typed; the return tick on the network.
  */
-export const FORMAT_VERSION = 66;
+export const FORMAT_VERSION = 67;
 
 export type ParamValue = string | number | boolean;
 
@@ -565,28 +566,23 @@ export interface Network {
   byOthers?: boolean;
   /** *Addresses used elsewhere*: a list or ranges on the job's other panels, which Check treats as taken ("192.168.10.1 to .20, 10000 to 10020"). */
   usedElsewhere?: string;
-  /** Its runs (v0.8 E295): many devices on it, in sets, with no plant made for each. */
-  runs?: NetRun[];
+  /**
+   * Its sets (v0.8 E295, E299): many field devices on it, a set a kind, with no plant made for each, in the network's
+   * order among its plant. Sets next to each other in the order are one block on a sheet, *Networked Devices*.
+   */
+  sets?: NetSet[];
+  /** *Its return leg ends in the panel* (v0.8 E299, a bus's): its sets' blocks on a sheet have RETURN terminals. */
+  returnInPanel?: true;
 }
 
 /**
- * A run on a network (v0.8 E295): field devices external to the panel, in sets in wiring order, with no plant made
- * for each. Its devices are on its network only: the address table, the diagram, the network schedule and Check's
+ * A set on a network (v0.8 E295, E299): how many of one kind of field device, tagged and addressed counting on from
+ * the first. Its devices are on its network only: the address table, the diagram, the network schedule and Check's
  * address checks. Never plant, never on the bill of materials.
  */
-export interface NetRun {
+export interface NetSet {
   id: string;
-  /** "Run 1". */
-  name: string;
-  /** *Its return leg ends in the panel*: its block on a sheet has RETURN terminals. */
-  returnInPanel?: boolean;
-  sets: RunSet[];
-}
-
-/** A set of a run (v0.8 E295): how many of one device, tagged and addressed counting on from the first. */
-export interface RunSet {
-  id: string;
-  /** A project device's id (its maker and model). */
+  /** What it is, typed (v0.8 E302): *VAV controller*. */
   device: string;
   /** How many. */
   count: number;
@@ -599,6 +595,11 @@ export interface RunSet {
   description?: string;
   /** What's typed over a device of it, by its place in the set ("0", "1"…): its address fields and name. */
   over?: Record<string, Record<string, string>>;
+  /**
+   * Where it sits among the network's plant while its port isn't wired (v0.8 E299): after this many of them. Unset:
+   * after all of them. Wired, the drawing places it where its block is.
+   */
+  at?: number;
 }
 
 /** The generic module types Ferrule ships (controller.md §4). */

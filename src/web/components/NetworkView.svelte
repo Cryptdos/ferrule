@@ -5,13 +5,14 @@
    * protocol and kind, and each one's devices in order (the row order).
    */
   import { ethernetGroups, portGroups } from "../../core/ops";
-  import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, putOnNetwork, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { addressChecks, addressOf, fieldProblem, fillDown, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
-  import { addRun, addSet, countedField, deleteRun, moveSet, removeSet, runAddresses, runCount, runDeviceChoices, runDevices, setAddresses, setRunAddress, setTags, updateRun, updateSet } from "../../core/runs";
+  import { addNetSet, countedField, devicesOfSets, moveNetSet, netSetDevices, removeNetSet, setAddresses, setDeviceNames, setNetSetAddress, setTags, updateNetSet } from "../../core/runs";
+  import type { NetSet, PlantItem } from "../../core/model";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -28,19 +29,41 @@
   const fields = $derived(net ? protocolFields(net.protocol) : { network: [], device: [] });
   /** Rows picked for Fill down: a plant's id, or a run's device's key (v0.8 E295). */
   let picked: string[] = $state([]);
-  /** A network's runs' devices (v0.8 E295), set by set; and which sets' groups are folded. */
-  const runDevs = $derived(net ? runDevices(net) : []);
-  const runSets = $derived(net ? (net.runs ?? []).flatMap((run) => run.sets.map((set, i) => ({ run, set, first: i === 0, devs: runDevs.filter((d) => d.set.id === set.id) }))) : []);
-  let folded: string[] = $state([]);
-  const deviceChoices = $derived(runDeviceChoices(editor.project));
-  const deviceName = (id: string) => editor.project.devices?.find((d) => d.id === id)?.name ?? "no device";
+  /** A network's sets' devices (v0.8 E295, E299), set by set; and which sets are open in the table (folded to start). */
+  const runDevs = $derived(net ? netSetDevices(editor.project, net) : []);
+  let opened: string[] = $state([]);
   const counted = $derived(net ? countedField(net.protocol) : undefined);
-  /** A set being dragged in its run (v0.8 E295). */
-  let dragSet: { run: string; set: string } | undefined = $state();
-  /** *Change…* on a set's group: the run's block in the side panel, brought into view. */
-  function showRun(id: string) {
-    document.getElementById(`run-${id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
+  /** What's been typed for the project's sets (v0.8 E302): offered as one is typed. */
+  const setNames = $derived(setDeviceNames(editor.project));
+  /** Each group of sets with how many of the network's devices come before it (v0.8 E299). */
+  const places = $derived(net ? setGroupPlaces(editor.project, net, order) : []);
+  /** The sets that sit after the k-th device (0: before them all). */
+  const setsAfter = (k: number): NetSet[] => places.filter((p) => p.at === k).flatMap((p) => p.group.sets);
+  /** The table's rows in the network's order (v0.8 E299): its port's owner and switches, its devices with its sets where they fall. */
+  const rows = $derived.by(() => {
+    const out: ({ kind: "m"; m: (typeof members)[number] } | { kind: "s"; set: NetSet })[] = [];
+    let k = 0;
+    let lead = true;
+    for (const m of members) {
+      if (lead && !m.host && !m.switch) {
+        lead = false;
+        for (const set of setsAfter(0)) out.push({ kind: "s", set });
+      }
+      out.push({ kind: "m", m });
+      if (!m.host && !m.switch) for (const set of setsAfter(++k)) out.push({ kind: "s", set });
+    }
+    if (lead) for (const set of setsAfter(0)) out.push({ kind: "s", set });
+    return out;
+  });
+  /** *Devices, in order* (v0.8 E299): its plant with its sets where they fall, each moved as a row while nothing's wired. */
+  const listed = $derived.by(() => {
+    const out: ({ kind: "d"; d: PlantItem } | { kind: "s"; set: NetSet })[] = setsAfter(0).map((set) => ({ kind: "s" as const, set }));
+    devices.forEach((d, i) => {
+      out.push({ kind: "d", d });
+      for (const set of setsAfter(i + 1)) out.push({ kind: "s", set });
+    });
+    return out;
+  });
   const allKeys = $derived([...members.map((m) => m.item.id), ...runDevs.map((d) => d.key)]);
   /** What Check says of this network's addresses. */
   const said = $derived(
@@ -74,7 +97,8 @@
         {:else}
           <p class="hint">Its devices in order, its port's owner first. Type an address; tick rows and <strong>Fill down</strong> a column to count on from the first.</p>
         {/if}
-        {#if members.length || runSets.length}
+        <datalist id="set-names">{#each setNames as n (n)}<option value={n}></option>{/each}</datalist>
+        {#if members.length || net.sets?.length}
           <table class="addr">
             <thead>
               <tr>
@@ -91,7 +115,9 @@
               </tr>
             </thead>
             <tbody>
-              {#each members as m (m.item.id + m.port)}
+              {#each rows as row (row.kind === "m" ? row.m.item.id + row.m.port : row.set.id)}
+                {#if row.kind === "m"}
+                {@const m = row.m}
                 {@const a = addressOf(m.item, net.id)}
                 <tr>
                   <td><input type="checkbox" checked={picked.includes(m.item.id)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, m.item.id] : picked.filter((x) => x !== m.item.id))} /></td>
@@ -112,22 +138,35 @@
                     {/if}
                   {/each}
                 </tr>
-              {/each}
-              <!-- A run's sets (v0.8 E295): each a group that folds, a row a device, typed over where it differs. -->
-              {#each runSets as g (g.set.id)}
-                {@const open = !folded.includes(g.set.id)}
-                {@const addr = setAddresses(net, g.set)}
+                {:else}
+                <!-- A set (v0.8 E299): where it falls in the order, folded to one line; opened, its fields and a row a device. -->
+                {@const set = row.set}
+                {@const open = opened.includes(set.id)}
+                {@const addr = setAddresses(net, set)}
+                {@const devs = runDevs.filter((d) => d.set.id === set.id)}
                 <tr class="group">
-                  <td><input type="checkbox" title="Pick the set" checked={g.devs.every((d) => picked.includes(d.key))} onchange={(e) => (picked = e.currentTarget.checked ? [...new Set([...picked, ...g.devs.map((d) => d.key)])] : picked.filter((k) => !g.devs.some((d) => d.key === k)))} /></td>
+                  <td><input type="checkbox" title="Pick the set" checked={devs.every((d) => picked.includes(d.key))} onchange={(e) => (picked = e.currentTarget.checked ? [...new Set([...picked, ...devs.map((d) => d.key)])] : picked.filter((k) => !devs.some((d) => d.key === k)))} /></td>
                   <td colspan={3 + fields.device.length}>
-                    <button class="fold" title={open ? "Fold the set" : "Open the set"} onclick={() => (folded = open ? [...folded, g.set.id] : folded.filter((x) => x !== g.set.id))}>{open ? "▾" : "▸"}</button>
-                    <strong>{g.run.name}</strong> · {setTags(g.set)} · {g.set.count} × {deviceName(g.set.device)}{addr ? ` · addresses ${addr}` : ""}{g.set.description ? ` · ${g.set.description}` : ""}
-                    <button class="link" onclick={() => showRun(g.run.id)} title="Its run's block, to change it">Change…</button>
-                    {#if g.first}<button class="link danger" onclick={() => { if (confirm(`Delete ${g.run.name}? Its ${runCount(g.run)} devices go with it.`)) editor.apply((p) => deleteRun(p, net.id, g.run.id)); }}>Delete run</button>{/if}
+                    <button class="fold" title={open ? "Fold the set" : "Open the set: its fields and its devices"} onclick={() => (opened = open ? opened.filter((x) => x !== set.id) : [...opened, set.id])}>{open ? "▾" : "▸"}</button>
+                    <strong>{setTags(set)}</strong> · {set.count}{set.device ? ` · ${set.device}` : ""}{addr ? ` · ${addr}` : ""}{set.description ? ` · ${set.description}` : ""}
                   </td>
                 </tr>
                 {#if open}
-                  {#each g.devs as d (d.key)}
+                  <tr class="inrun setedit">
+                    <td></td>
+                    <td colspan={3 + fields.device.length}>
+                      <div class="setgrid">
+                        <label>Device <input value={set.device} list="set-names" placeholder="e.g. VAV controller" title="What it is, typed: the diagram, its block and this table call it this" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { device: e.currentTarget.value }))} /></label>
+                        <label>How many <input type="number" min="1" value={set.count} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
+                        <label>Tags from <input value={set.tagFrom} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
+                        <label>First address <input value={set.firstAddress ?? ""} placeholder={counted?.label ?? ""} title="Its {counted?.label.toLowerCase() ?? "address"}, counted on by Step" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { firstAddress: e.currentTarget.value }))} /></label>
+                        <label>Step <input type="number" min="1" value={set.step ?? 1} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { step: Number(e.currentTarget.value) }))} /></label>
+                        <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
+                        <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button>
+                      </div>
+                    </td>
+                  </tr>
+                  {#each devs as d (d.key)}
                     <tr class="inrun">
                       <td><input type="checkbox" checked={picked.includes(d.key)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, d.key] : picked.filter((x) => x !== d.key))} /></td>
                       <td class="tag">{d.tag}</td>
@@ -135,10 +174,11 @@
                       <td>–</td>
                       {#each fields.device as f (f.key)}
                         {@const v = d.address[f.key] ?? ""}
-                        <td><input class:bad={!!fieldProblem(f, v)} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")} onchange={(e) => editor.apply((p) => setRunAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
+                        <td><input class:bad={!!fieldProblem(f, v)} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={f.usual ?? (f.kind === "int" && f.max ? `${f.min ?? 0} to ${f.max}` : "")} onchange={(e) => editor.apply((p) => setNetSetAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
                       {/each}
                     </tr>
                   {/each}
+                {/if}
                 {/if}
               {/each}
             </tbody>
@@ -160,7 +200,7 @@
           <tbody>
             {#each nets as n (n.id)}
               <tr class:on={n.id === net?.id} onclick={() => (editor.networkPick = n.id)}>
-                <td><strong>{n.name}</strong></td><td>{n.protocol}</td><td>{n.kind === "lan" ? "LAN" : "Bus"}</td><td class="n" title="Its plant and its runs' devices">{devicesOn(editor.project, n.id).length + runDevices(n).length}</td>
+                <td><strong>{n.name}</strong></td><td>{n.protocol}</td><td>{n.kind === "lan" ? "LAN" : "Bus"}</td><td class="n" title="Its plant and its sets' devices">{devicesOn(editor.project, n.id).length + netSetDevices(editor.project, n).length}</td>
               </tr>
             {/each}
           </tbody>
@@ -215,58 +255,36 @@
               (From its port's owner's device.)
             </p>
           {/if}
-          <!-- Runs (v0.8 E295): many devices on it in sets, in wiring order, with no plant made for each. -->
-          {#each net.runs ?? [] as run (run.id)}
-            {@const ra = runAddresses(net, run)}
-            <div class="run" id="run-{run.id}">
-              <div class="runhead">
-                <input class="runname" value={run.name} onchange={(e) => editor.apply((p) => updateRun(p, net.id, run.id, { name: e.currentTarget.value }))} />
-                <span class="hint">{runCount(run)} device{runCount(run) === 1 ? "" : "s"}{ra ? ` · ${ra}` : ""}</span>
-              </div>
-              <label class="tick"><input type="checkbox" checked={run.returnInPanel === true} onchange={(e) => editor.apply((p) => updateRun(p, net.id, run.id, { returnInPanel: e.currentTarget.checked }))} /> Its return leg ends in the panel</label>
-              {#each run.sets as set, i (set.id)}
-                <!-- A set: drag to reorder (wiring order), ✕ to remove. -->
-                <!-- E303: only the handle starts a drag, so text in its boxes can be selected. -->
-                <div class="set" role="listitem" class:over={dragSet && dragSet.set !== set.id && dragSet.run === run.id}
-                  ondragover={(e) => { if (dragSet?.run === run.id) e.preventDefault(); }}
-                  ondrop={(e) => { e.preventDefault(); const d = dragSet; dragSet = undefined; if (d && d.run === run.id && d.set !== set.id) editor.apply((p) => moveSet(p, net.id, run.id, d.set, i)); }}>
-                  <div class="setrow">
-                    <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragSet = { run: run.id, set: set.id }; e.dataTransfer?.setData("text/plain", "set"); }} ondragend={() => (dragSet = undefined)}>⋮⋮</span>
-                    <select value={set.device} title="Its device: maker and model" onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { device: e.currentTarget.value }))}>
-                      {#if !deviceChoices.some((d) => d.id === set.device)}<option value={set.device}>{deviceName(set.device)}</option>{/if}
-                      {#each deviceChoices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-                    </select>
-                    <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeSet(p, net.id, run.id, set.id))}>✕</button>
-                  </div>
-                  <div class="setgrid">
-                    <label>How many <input type="number" min="1" value={set.count} onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
-                    <label>Tags from <input value={set.tagFrom} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
-                    <label>First address <input value={set.firstAddress ?? ""} placeholder={counted?.label ?? ""} title="Its {counted?.label.toLowerCase() ?? "address"}, counted on by Step" onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { firstAddress: e.currentTarget.value }))} /></label>
-                    <label>Step <input type="number" min="1" value={set.step ?? 1} onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { step: Number(e.currentTarget.value) }))} /></label>
-                  </div>
-                  <label>Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { description: e.currentTarget.value }))} /></label>
-                </div>
-              {/each}
-              {#if deviceChoices.length}
-                <button onclick={() => editor.apply((p) => addSet(p, net.id, run.id))}>Add set</button>
-              {:else}
-                <p class="hint">A set is of a device that suits plant: make one in Devices. <button class="link" onclick={() => editor.openDevices([])}>Devices →</button></p>
-              {/if}
-              <button class="danger" onclick={() => { if (confirm(`Delete ${run.name}? Its ${runCount(run)} devices go with it.`)) editor.apply((p) => deleteRun(p, net.id, run.id)); }}>Delete run</button>
-            </div>
-          {/each}
+          {#if net.kind === "bus"}
+            <!-- The network's (v0.8 E299): its sets' blocks on a sheet take RETURN terminals. -->
+            <label class="tick"><input type="checkbox" checked={net.returnInPanel === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { returnInPanel: e.currentTarget.checked }))} /> Its return leg ends in the panel</label>
+          {/if}
           <div class="sub">Devices, in order {#if order.drawn}<span class="hint">(from the drawing)</span>{:else if net.kind === "bus"}<span class="hint">(along the bus)</span>{/if}</div>
           <ol>
-            {#each devices as d, i (d.id)}
+            {#each listed as row, i (row.kind === "d" ? row.d.id : row.set.id)}
+              {#if row.kind === "d"}
+              {@const d = row.d}
               <li>
                 <span class="tag">{plantLabel(d)}</span><span class="desc">{d.description}{#if order.drawn && d.network !== net.id} <em class="warn">wired on it, not on it in Design</em>{/if}</span>
                 {#if !order.drawn}
-                  <button disabled={i === 0} title="Earlier" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, -1))}>↑</button>
-                  <button disabled={i === devices.length - 1} title="Later" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, 1))}>↓</button>
+                  <button disabled={devices.indexOf(d) === 0} title="Earlier" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, -1))}>↑</button>
+                  <button disabled={devices.indexOf(d) === devices.length - 1} title="Later" onclick={() => editor.apply((p) => moveOnNetwork(p, d.id, 1))}>↓</button>
                 {/if}
                 {#if d.network === net.id}<button class="x" title="Take it off this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], ""))}>×</button>
                 {:else}<button title="Put it on this network" onclick={() => editor.apply((p) => putOnNetwork(p, [d.id], net.id))}>+</button>{/if}
               </li>
+              {:else}
+              <!-- A set (v0.8 E299): a row in the order, moved as a device's is while nothing's wired. -->
+              {@const set = row.set}
+              <li class="setrow">
+                <span class="tag">{setTags(set)}</span><span class="desc">{set.count} × {set.device || "device"}{set.description ? ` · ${set.description}` : ""}</span>
+                {#if !order.drawn}
+                  <button disabled={i === 0} title="Earlier" onclick={() => editor.apply((p) => moveNetSet(p, net.id, set.id, -1))}>↑</button>
+                  <button disabled={i === listed.length - 1} title="Later" onclick={() => editor.apply((p) => moveNetSet(p, net.id, set.id, 1))}>↓</button>
+                {/if}
+                <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>×</button>
+              </li>
+              {/if}
             {/each}
           </ol>
           {#if unreached.length}
@@ -289,7 +307,7 @@
           {/if}
           <p class="hint">{#if order.drawn}Its port is wired, so its devices and their order come from the drawing: followed from the port to each device's {net.kind === "lan" ? "Ethernet or serial" : "serial"} port and on.{:else}Order is the row order in the table: moving a device here moves its row.{/if}</p>
           <div class="netbtns">
-            <button title="Many devices on it in sets, with no plant made for each" onclick={() => editor.apply((p) => { const r = addRun(p, net.id); if (runDeviceChoices(p).length) addSet(p, net.id, r.id); })}>Add run</button>
+            <button title="Many field devices of one kind on it, tagged and addressed counting on, with no plant made for each" onclick={() => { let id = ""; editor.apply((p) => void (id = addNetSet(p, net.id).id)); if (id) opened = [...opened, id]; }}>Add set</button>
             <button class="danger" onclick={() => {
               if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id));
             }}>Delete network</button>
@@ -496,58 +514,30 @@
     align-items: center;
     gap: 6px;
   }
-  .run {
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 6px 8px;
+  /* A set opened in the address table (v0.8 E299): its fields in one row, then its devices. */
+  .setgrid {
     display: flex;
-    flex-direction: column;
-    gap: 5px;
-    background: var(--raised);
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: end;
+    padding: 4px 0;
   }
-  .runhead {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+  .setgrid label {
+    font-size: 11px;
+    color: var(--text-3);
   }
-  .runname {
-    font-weight: 600;
+  .setgrid input {
+    display: block;
     width: 8em;
   }
-  .set {
-    border-top: 1px solid var(--line);
-    padding-top: 5px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  .setgrid input[type="number"] {
+    width: 5em;
   }
-  .set.over {
-    border-top: 2px solid var(--accent);
+  .setgrid .wide input {
+    width: 16em;
   }
-  .setrow {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .setrow select {
-    flex: 1;
-    min-width: 0;
-  }
-  .grip {
-    cursor: grab;
-    color: var(--text-3);
-    user-select: none;
-  }
-  .setgrid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 4px 6px;
-  }
-  .setgrid input,
-  .set > label input {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
+  li.setrow .tag {
+    color: var(--text-2);
   }
   .netbtns {
     display: flex;
@@ -562,16 +552,6 @@
     background: none;
     padding: 0 4px 0 0;
     color: var(--text-2);
-  }
-  button.link {
-    border: none;
-    background: none;
-    color: var(--accent);
-    padding: 0 4px;
-    cursor: pointer;
-  }
-  button.link.danger {
-    color: var(--error);
   }
   input.typed {
     font-style: italic;

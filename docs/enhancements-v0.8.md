@@ -3585,7 +3585,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** 0.8.180 left running, the next build started: the question, each of its three answers, and the same build started twice.
 
-- [ ] **E299. Sets sit on their network; the run goes as a level.** *Tweak. DE-99, DE-118, E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted (turns round part of E295); the block is *Networked Devices* (ruled 11 Dec 2026, evening).*
+- [x] **E299. Sets sit on their network; the run goes as a level.** *Built: PR 389.* *Tweak. DE-99, DE-118, E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted (turns round part of E295); the block is *Networked Devices* (ruled 11 Dec 2026, evening).*
 
   **What's wrong.** *Your remarks:* a network holds one run and the run holds the sets, so what does nesting sets into runs do; you would just have sets inside a bus network. A run doesn't show under *Devices, in order*, so it can't be moved in the order. The in-line *Change…* scrolls to what's largely on show already, and the run is only seen once it's picked in Properties.
 
@@ -3629,7 +3629,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E299.
 
-- [ ] **E302. What a set is, typed freely.** *Tweak. E295, DE-118. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026 (turns round your ruling of 10 Dec 2026 that a set's device is a Devices entry).*
+- [x] **E302. What a set is, typed freely.** *Built: PR 389.* *Tweak. E295, DE-118. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026 (turns round your ruling of 10 Dec 2026 that a set's device is a Devices entry).*
 
   **What's wrong.** *Your remark:* why is there a set drop-down list for runs; it isn't pulled from plant, so it can be free text. The list is every device in the project, a fan drive and a power supply among them, as a set's device was ruled a Devices entry. A set is field kit and off the bill of materials, so the entry gives it nothing but a name.
 

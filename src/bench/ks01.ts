@@ -19,8 +19,8 @@
  * builds it.
  */
 import { PLATE_SYMBOLS } from "../core/plates";
-import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
-import { addRun, addSet, placeRunBlock, updateRun } from "../core/runs";
+import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
+import { addNetSet, placeSetBlock, setGroups } from "../core/runs";
 import { setAddress, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
@@ -1478,7 +1478,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // meter in the panel, then out through X20 to the run's block (OUT); its return leg comes back in on X20 with nothing
   // past it (RETURN, the run ticked so). Two sets: six VAV controllers counted on from VAV-S-001 at unit 10, then four
   // room sensors on from them. Nothing of it is in Equipment or on the bill of materials.
-  const runSheet = sheet("Run");
+  const runSheet = sheet("Networked Devices");
   setBoundary(p, runSheet.id, 50);
   const serial = (id: string) => ({ id, group: "COM A", port: true as const });
   const master = addPlant(p, "", "Bus master, RS-485", ["1", "2", "~+", "~-", "~G"], {
@@ -1493,17 +1493,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const masterV = placePlantView(p, runSheet.id, master.id, [16, 18]);
   const meterV = placePlantView(p, runSheet.id, busMeter.id, [70, 18]);
   const bus = addNetwork(p, "bus", "Modbus RTU");
-  bus.name = "Bus with a run";
+  bus.name = "Bus with sets";
   bus.port = { plant: master.id, group: "COM A" };
   putOnNetwork(p, [busMeter.id], bus.id);
   setAddress(p, busMeter.id, bus.id, "unit", "1");
-  const vavDev = dev({ name: "VAV controller", part: "VAV-1", kind: "plant", w: 1, h: 1 });
-  const roomSensorDev = dev({ name: "Room sensor", part: "RS-2", kind: "plant", w: 1, h: 1 });
-  const theRun = addRun(p, bus.id);
-  addSet(p, bus.id, theRun.id, { device: vavDev.id, count: 6, tagFrom: "VAV-S-001", firstAddress: "10", description: "South zone" });
-  addSet(p, bus.id, theRun.id, { device: roomSensorDev.id, count: 4, description: "North zone" });
-  updateRun(p, bus.id, theRun.id, { returnInPanel: true });
-  const runBlock = placeRunBlock(p, runSheet.id, theRun.id, [54, 62]);
+  // E299, E302 (v0.8.x13): two sets on the bus after the meter, what each is typed; its return leg ends in the panel.
+  addNetSet(p, bus.id, { device: "VAV controller", count: 6, tagFrom: "VAV-S-001", firstAddress: "10", description: "South zone" });
+  addNetSet(p, bus.id, { device: "Room sensor", count: 4, description: "North zone" });
+  updateNetwork(p, bus.id, { returnInPanel: true });
+  const runBlock = placeSetBlock(p, runSheet.id, setGroups(p, bus)[0]!.id, [54, 62]);
   page = runSheet;
   const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));
   const xr = ["+", "-", "G"].map((_, i) => add("terminal", 86 + 3 * i, 50, { params: { strip: "X20" } }));
@@ -1515,11 +1513,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   });
   parts.runBlock = runBlock;
   note(6, 74, [
-    "A run (E295): COM A to the meter, out on X20 to the",
-    "run's block (OUT), its return back in on X20 (RETURN,",
-    "nothing past it). Network view: two sets, VAV-S-001 to",
-    "-006 at unit 10 on, then -007 to -010. Nothing in",
-    "Equipment or the bill of materials; one line a set.",
+    "Networked Devices (E295, E299): COM A to the meter, out",
+    "on X20 to the block (OUT), its return back in on X20",
+    "(RETURN). Network view: the meter, then two sets,",
+    "VAV-S-001 to -006 at unit 10 on, then -007 to -010.",
+    "Nothing in Equipment or the bill of materials.",
   ]);
   routePage(avoid, runSheet);
 

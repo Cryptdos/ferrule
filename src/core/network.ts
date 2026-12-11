@@ -12,7 +12,7 @@ import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { setAddresses, setTags, syncRunBlocks } from "./runs";
+import { setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
 import { elementTexts } from "./tags";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
@@ -108,7 +108,7 @@ export function networkChain(project: Project, net: Network): NetworkChain {
         for (const other of el.links) join(termKey(el.id, "1"), termKey(other, "1"));
         continue;
       }
-      if (el.symbol === "run" && net.runs?.some((r) => r.id === el.params.run)) for (const t of ["O+", "O-", "OG", "OE"]) runEnd.set(termKey(el.id, t), String(el.params.run));
+      if (el.symbol === "run" && String(el.params.run ?? "").startsWith(`${net.id}#`)) for (const t of ["O+", "O-", "OG", "OE"]) runEnd.set(termKey(el.id, t), String(el.params.run));
       const sym = requireSymbol(el.symbol);
       for (const g of sym.bridged?.(el, project) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
     }
@@ -193,6 +193,19 @@ export function networkOrder(project: Project, net: Network): NetworkChain {
   return ch.drawn ? ch : { drawn: false, devices: devicesOn(project, net.id), switches: [], via: new Map() };
 }
 
+/**
+ * Where each group of a network's sets sits among its devices (v0.8 E299): after this many of them. Wired, where the
+ * wiring reaches its block (after them all where it doesn't); not wired, where its sets were put.
+ */
+export function setGroupPlaces(project: Project, net: Network, o: NetworkChain = networkOrder(project, net)): { group: SetGroup; at: number; via: string }[] {
+  const placed = new Map((o.runs ?? []).map((r) => [r.run, r]));
+  const n = o.devices.length;
+  return setGroups(project, net).map((group) => {
+    const p = placed.get(group.id);
+    return { group, at: p ? p.at : o.drawn ? n : Math.min(group.sets[0]!.at ?? n, n), via: p?.via ?? "" };
+  });
+}
+
 /** Add a network: "LAN 1", "Bus 1"… with its kind and protocol. */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
@@ -205,7 +218,7 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
   return n;
 }
 
-export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port">> & { port?: Network["port"] | null }): void {
+export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel">> & { port?: Network["port"] | null; returnInPanel?: boolean }): void {
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
   if (patch.name !== undefined) {
@@ -229,17 +242,22 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
   }
   if (patch.kind !== undefined) {
     n.kind = patch.kind === "lan" ? "lan" : "bus";
-    // A run's block on it follows (v0.8 E295): a LAN's has one Ethernet port and no return.
-    syncRunBlocks(project);
+    // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
+    syncSetBlocks(project);
+  }
+  // *Its return leg ends in the panel* (v0.8 E299): the network's, a bus's; its blocks take RETURN terminals.
+  if (patch.returnInPanel !== undefined) {
+    if (patch.returnInPanel) n.returnInPanel = true;
+    else delete n.returnInPanel;
+    syncSetBlocks(project);
   }
 }
 
 /** Remove a network: its devices stay, on no network. */
 export function deleteNetwork(project: Project, id: string): void {
   // Its runs' blocks go with it (v0.8 E295), and their wires.
-  const runs = new Set((project.networks ?? []).find((n) => n.id === id)?.runs?.map((r) => r.id) ?? []);
   for (const pg of project.pages) {
-    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && runs.has(String(e.params.run))).map((e) => e.id));
+    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && String(e.params.run ?? "").startsWith(`${id}#`)).map((e) => e.id));
     if (!gone.size) continue;
     pg.elements = pg.elements.filter((e) => !gone.has(e.id));
     pg.segments = pg.segments.filter((sg) => !gone.has(sg.from[0]) && !gone.has(sg.to[0]));
@@ -318,15 +336,14 @@ export function networkData(project: Project): NetworkData {
     const sw = o.switches.map((s) => s.item.id);
     const switches = o.switches.map((s) => ({ tag: tagOf(s.item), description: s.item.description, via: sw.indexOf(s.via) }));
     const via = devices.map((d) => sw.indexOf(o.via.get(d.id) ?? ""));
-    // Its runs (v0.8 E295), each where the wiring reaches its block, else after its plant: a box for each set.
-    const placedRuns = new Map((o.runs ?? []).map((r) => [r.run, r]));
-    const runs = (net.runs ?? []).map((r) => {
-      const at = placedRuns.get(r.id);
+    // Its sets (v0.8 E295, E299), a group of them where the wiring reaches its block; not wired, where they sit
+    // among its plant (drawn: after it). A box for each set.
+    const runs = setGroupPlaces(project, net, o).map(({ group: g, at, via: v }) => {
       return {
-        at: at ? at.at : devices.length,
-        via: at ? sw.indexOf(at.via) : -1,
-        count: r.sets.reduce((a, x) => a + x.count, 0),
-        sets: r.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${project.devices?.find((dv) => dv.id === x.device)?.name ?? "no device"}`, addresses: setAddresses(net, x) })),
+        at,
+        via: v ? sw.indexOf(v) : -1,
+        count: g.sets.reduce((a, x) => a + x.count, 0),
+        sets: g.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${x.device || "device"}`, addresses: setAddresses(net, x) })),
       };
     });
     const descriptions = devices.map((d) => d.description);
@@ -384,8 +401,8 @@ export { networkDiagram, type NetworkData } from "./networkdraw";
  * on, by strip and number (*X20 : 20-44 20-45 20-47*). Nothing where no return is drawn.
  */
 export function backInPanel(project: Project, net: Network): string {
-  const ids = new Set((net.runs ?? []).filter((r) => r.returnInPanel).map((r) => r.id));
-  if (!ids.size) return "";
+  if (!net.returnInPanel || !net.sets?.length) return "";
+  const ids = new Set(setGroups(project, net).map((g) => g.id));
   const byStrip = new Map<string, string[]>();
   for (const pg of project.pages) {
     const byId = new Map(pg.elements.map((e) => [e.id, e]));

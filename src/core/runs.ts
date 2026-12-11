@@ -1,10 +1,12 @@
 /**
- * Runs (v0.8 E295): many devices on a network with no plant made for each. A run is in sets, in wiring order; a set
- * is how many of one device, tagged and addressed counting on from its first. Its devices are on its network only:
- * the address table, the diagram, the network schedule and Check's address checks. Never plant (R17), never a Parts
- * row, never on the bill of materials.
+ * A network's sets (v0.8 E295, E299): many field devices on a network with no plant made for each. A set is how many
+ * of one kind of device, tagged and addressed counting on from its first, and sits in the network's order among its
+ * plant: moved as a row while the port isn't wired, placed where its block is once it is. Sets next to each other in
+ * the order are one block on a sheet, *Networked Devices*; sets parted by plant make a block each. Its devices are
+ * on its network only: the address table, the diagram, the network schedule and Check's address checks. Never plant
+ * (R17), never a Parts row, never on the bill of materials. (The block's symbol is still `run` inside the code.)
  */
-import { newId, type Network, type NetRun, type Project, type RunSet } from "./model";
+import { newId, type Network, type NetSet, type PlantItem, type Project } from "./model";
 import { OpError, addElement } from "./ops";
 import type { Element } from "./model";
 import type { Vec } from "./geometry";
@@ -15,19 +17,56 @@ const netOf = (project: Project, netId: string): Network => {
   if (!net) throw new OpError("No such network");
   return net;
 };
-const runOf = (net: Network, runId: string): NetRun => {
-  const r = net.runs?.find((x) => x.id === runId);
-  if (!r) throw new OpError("No such run");
-  return r;
-};
-const setOf = (run: NetRun, setId: string): RunSet => {
-  const s = run.sets.find((x) => x.id === setId);
+const setOf = (net: Network, setId: string): NetSet => {
+  const s = net.sets?.find((x) => x.id === setId);
   if (!s) throw new OpError("No such set");
   return s;
 };
 
-/** Every run in the project, with its network. */
-export const allRuns = (project: Project): { net: Network; run: NetRun }[] => (project.networks ?? []).flatMap((net) => (net.runs ?? []).map((run) => ({ net, run })));
+/** The network's plant, as `devicesOn` has it: its order while the port isn't wired. Kept here so nothing imports round. */
+const plantOn = (project: Project, net: Network): PlantItem[] =>
+  project.plant.filter((p) => {
+    if (p.module || p.network !== net.id) return false;
+    const dev = p.device ? project.devices?.find((d) => d.id === p.device) : undefined;
+    return !(typeof dev?.netSwitch === "boolean" ? dev.netSwitch : p.netSwitch === true);
+  });
+
+/** Its sets in the network's order: by where each sits among the plant, then as listed. */
+export function orderedSets(net: Network, plantCount: number): NetSet[] {
+  const at = (s: NetSet) => Math.min(s.at ?? plantCount, plantCount);
+  return (net.sets ?? []).map((s, i) => ({ s, i })).sort((a, b) => at(a.s) - at(b.s) || a.i - b.i).map((x) => x.s);
+}
+
+/** Sets next to each other in the order: one block on a sheet (v0.8 E299). `<network id>#<n>`, from 0. */
+export interface SetGroup {
+  id: string;
+  sets: NetSet[];
+}
+
+/** A network's groups of sets, in its order. */
+export function setGroups(project: Project, net: Network): SetGroup[] {
+  const n = plantOn(project, net).length;
+  const out: SetGroup[] = [];
+  let lastAt: number | null = null;
+  for (const s of orderedSets(net, n)) {
+    const at = Math.min(s.at ?? n, n);
+    if (lastAt === at && out.length) out[out.length - 1]!.sets.push(s);
+    else out.push({ id: `${net.id}#${out.length}`, sets: [s] });
+    lastAt = at;
+  }
+  return out;
+}
+
+/** Every group of sets in the project, with its network. */
+export const allGroups = (project: Project): { net: Network; group: SetGroup }[] => (project.networks ?? []).flatMap((net) => setGroups(project, net).map((group) => ({ net, group })));
+
+/** A group by its id, with its network. */
+export function findGroup(project: Project, groupId: string): { net: Network; group: SetGroup } | undefined {
+  const [netId] = groupId.split("#");
+  const net = project.networks?.find((n) => n.id === netId);
+  const group = net ? setGroups(project, net).find((g) => g.id === groupId) : undefined;
+  return net && group ? { net, group } : undefined;
+}
 
 /** A tag counted on by n in its last group of digits, keeping its width: VAV-S-009 and 1 is VAV-S-010. */
 export function tagAt(from: string, n: number): string {
@@ -47,10 +86,9 @@ export function addressAt(from: string, n: number): string {
 /** The field a set's *First address* counts on: the protocol's own address, the first of its device fields unique on the network. */
 export const countedField = (protocol: string): AddressField | undefined => protocolFields(protocol).device.find((f) => f.unique === "network");
 
-/** One device of a run, worked out. */
-export interface RunDevice {
-  run: NetRun;
-  set: RunSet;
+/** One device of a set, worked out. */
+export interface SetDevice {
+  set: NetSet;
   /** Its place in its set, from 0. */
   index: number;
   /** `<set id>#<index>`: how a row is picked and typed over. */
@@ -63,30 +101,32 @@ export interface RunDevice {
   typed: string[];
 }
 
-/** A network's runs' devices, run by run, set by set, in wiring order. */
-export function runDevices(net: Network): RunDevice[] {
+/** A list of sets' devices, set by set, as listed. */
+export function devicesOfSets(net: Network, sets: NetSet[]): SetDevice[] {
   const counted = countedField(net.protocol)?.key;
-  const out: RunDevice[] = [];
-  for (const run of net.runs ?? [])
-    for (const set of run.sets)
-      for (let i = 0; i < set.count; i++) {
-        const over = set.over?.[String(i)] ?? {};
-        const address: Record<string, string> = {};
-        if (counted && set.firstAddress) address[counted] = addressAt(set.firstAddress, i * (set.step ?? 1));
-        for (const [k, v] of Object.entries(over)) address[k] = v;
-        out.push({ run, set, index: i, key: `${set.id}#${i}`, tag: tagAt(set.tagFrom, i), description: set.description ?? "", address, typed: Object.keys(over) });
-      }
+  const out: SetDevice[] = [];
+  for (const set of sets)
+    for (let i = 0; i < set.count; i++) {
+      const over = set.over?.[String(i)] ?? {};
+      const address: Record<string, string> = {};
+      if (counted && set.firstAddress) address[counted] = addressAt(set.firstAddress, i * (set.step ?? 1));
+      for (const [k, v] of Object.entries(over)) address[k] = v;
+      out.push({ set, index: i, key: `${set.id}#${i}`, tag: tagAt(set.tagFrom, i), description: set.description ?? "", address, typed: Object.keys(over) });
+    }
   return out;
 }
 
-/** How many devices a run has. */
-export const runCount = (run: NetRun): number => run.sets.reduce((n, s) => n + s.count, 0);
+/** A network's sets' devices, in the network's order. */
+export const netSetDevices = (project: Project, net: Network): SetDevice[] => devicesOfSets(net, orderedSets(net, plantOn(project, net).length));
+
+/** How many devices some sets have. */
+export const setsCount = (sets: NetSet[]): number => sets.reduce((n, s) => n + s.count, 0);
 
 /** A set as one line: *VAV-S-001 to VAV-S-017*. */
-export const setTags = (set: RunSet): string => (set.count > 1 ? `${tagAt(set.tagFrom, 0)} to ${tagAt(set.tagFrom, set.count - 1)}` : tagAt(set.tagFrom, 0));
+export const setTags = (set: NetSet): string => (set.count > 1 ? `${tagAt(set.tagFrom, 0)} to ${tagAt(set.tagFrom, set.count - 1)}` : tagAt(set.tagFrom, 0));
 
 /** A set's addresses as one line, in the counted field: *10 to 26*, or nothing where none is typed. */
-export function setAddresses(net: Network, set: RunSet): string {
+export function setAddresses(net: Network, set: NetSet): string {
   if (!set.firstAddress) return "";
   const last = addressAt(set.firstAddress, (set.count - 1) * (set.step ?? 1));
   const f = countedField(net.protocol);
@@ -94,9 +134,9 @@ export function setAddresses(net: Network, set: RunSet): string {
   return set.count > 1 ? `${p(set.firstAddress)} to ${last}` : p(set.firstAddress);
 }
 
-/** A run's addresses as one line: its first set's first to its last set's last, a number with its field's word (*unit 10 to 41*). */
-export function runAddresses(net: Network, run: NetRun, worded = false): string {
-  const ds = runDevices({ ...net, runs: [run] });
+/** Some sets' addresses as one line: the first's first to the last's last, a number with its field's word (*unit 10 to 41*). */
+export function setsAddresses(net: Network, sets: NetSet[], worded = false): string {
+  const ds = devicesOfSets(net, sets);
   const f = countedField(net.protocol);
   const vs = f ? ds.map((d) => d.address[f.key]).filter((v): v is string => !!v) : [];
   if (!vs.length) return "";
@@ -104,136 +144,96 @@ export function runAddresses(net: Network, run: NetRun, worded = false): string 
   return vs.length > 1 ? `${first} to ${vs[vs.length - 1]}` : first;
 }
 
-/** Where a run is and what's in it (v0.8 E295): the network it's on, by id, and the run. */
-export function findRun(project: Project, runId: string): { net: Network; run: NetRun } | undefined {
-  for (const net of project.networks ?? []) {
-    const run = net.runs?.find((r) => r.id === runId);
-    if (run) return { net, run };
-  }
-  return undefined;
-}
-
-/** A run's block's lines (v0.8 E295): its tags first to last; *Run 1 on Bus 1 · 32 × VAV controller*; its protocol and addresses. */
-export function runBlockLines(project: Project, runId: string): string[] {
-  const f = findRun(project, runId);
-  if (!f) return ["Run (gone)"];
-  const { net, run } = f;
-  const ds = runDevices({ ...net, runs: [run] });
+/** A block's lines (v0.8 E295, E299): its tags first to last; *Networked Devices on Bus 1 · 32 × VAV controller*; its protocol and addresses. */
+export function blockLines(project: Project, groupId: string): string[] {
+  const f = findGroup(project, groupId);
+  if (!f) return ["Networked Devices (gone)"];
+  const { net, group } = f;
+  const ds = devicesOfSets(net, group.sets);
   const tags = ds.length > 1 ? `${ds[0]!.tag} to ${ds[ds.length - 1]!.tag}` : (ds[0]?.tag ?? "No devices yet");
-  const kinds = [...new Set(run.sets.map((s) => s.device))];
-  const name = (id: string) => project.devices?.find((d) => d.id === id)?.name ?? "no device";
-  const what = kinds.length === 1 ? `${ds.length} × ${name(kinds[0]!)}` : `${ds.length} devices`;
-  const addr = runAddresses(net, run, true);
-  return [tags, `${run.name} on ${net.name} · ${what}`, [net.protocol, addr].filter(Boolean).join(" · ")];
+  const kinds = [...new Set(group.sets.map((s) => s.device || "device"))];
+  const what = kinds.length === 1 ? `${ds.length} × ${kinds[0]}` : `${ds.length} devices`;
+  const addr = setsAddresses(net, group.sets, true);
+  return [tags, `Networked Devices on ${net.name} · ${what}`, [net.protocol, addr].filter(Boolean).join(" · ")];
 }
 
-/** A run's block's own settings (v0.8 E295), kept with its run: a LAN's one Ethernet port, RETURN where the leg ends in the panel. */
-export function runBlockParams(project: Project, runId: string): { run: string; lan: boolean; ret: boolean } {
-  const f = findRun(project, runId);
-  return { run: runId, lan: f?.net.kind === "lan", ret: f?.run.returnInPanel === true && f.net.kind !== "lan" };
+/** A block's own settings (v0.8 E295, E299): a LAN's one Ethernet port; RETURN where the network's return leg ends in the panel. */
+export function blockParams(project: Project, groupId: string): { run: string; lan: boolean; ret: boolean } {
+  const f = findGroup(project, groupId);
+  const [netId] = groupId.split("#");
+  const net = f?.net ?? project.networks?.find((n) => n.id === netId);
+  return { run: groupId, lan: net?.kind === "lan", ret: net?.returnInPanel === true && net.kind !== "lan" };
 }
 
-/** Every run's block brought up to its run (v0.8 E295): its terminals follow the network's kind and the run's tick. A wire on one that goes goes with it. */
-export function syncRunBlocks(project: Project): void {
+/** Every block brought up to its network (v0.8 E295): its terminals follow the network's kind and its tick. A wire on one that goes goes with it. */
+export function syncSetBlocks(project: Project): void {
   for (const pg of project.pages) {
     for (const el of pg.elements) {
       if (el.symbol !== "run") continue;
-      const want = runBlockParams(project, String(el.params.run ?? ""));
+      const want = blockParams(project, String(el.params.run ?? ""));
       if (el.params.lan === want.lan && el.params.ret === want.ret) continue;
       el.params = { ...el.params, lan: want.lan, ret: want.ret };
-      const keep = new Set(runTerminals(want.lan, want.ret));
+      const keep = new Set(blockTerminals(want.lan, want.ret));
       pg.segments = pg.segments.filter((sg) => ![sg.from, sg.to].some((r) => r[0] === el.id && !keep.has(r[1])));
     }
   }
 }
 
-/** A run's block's terminals by name. */
-export function runTerminals(lan: boolean, ret: boolean): string[] {
+/** A block's terminals by name. */
+export function blockTerminals(lan: boolean, ret: boolean): string[] {
   const cores = lan ? ["E"] : ["+", "-", "G"];
   return [...cores.map((c) => `O${c}`), ...(ret && !lan ? cores.map((c) => `R${c}`) : [])];
 }
 
-/** Which sheets a run's block is on (v0.8 E295), by number: placed once. */
-export const runSheets = (project: Project, runId: string): number[] =>
-  project.pages.flatMap((pg, i) => (pg.elements.some((e) => e.symbol === "run" && e.params.run === runId) ? [i + 1] : []));
+/** Which sheets a group's block is on (v0.8 E295), by number: placed once. */
+export const blockSheets = (project: Project, groupId: string): number[] =>
+  project.pages.flatMap((pg, i) => (pg.elements.some((e) => e.symbol === "run" && e.params.run === groupId) ? [i + 1] : []));
 
-// ---------------------------------------------------------------------------
-// Ops
-
-/** *Add run*: a new run on a network, named on from the project's runs (*Run 1*, *Run 2*), with no sets yet. */
-export function addRun(project: Project, netId: string): NetRun {
-  const net = netOf(project, netId);
-  const taken = new Set(allRuns(project).map((r) => r.run.name));
-  let n = allRuns(project).length + 1;
-  while (taken.has(`Run ${n}`)) n++;
-  const run: NetRun = { id: newId("run"), name: `Run ${n}`, sets: [] };
-  net.runs = [...(net.runs ?? []), run];
-  return run;
-}
-
-export function updateRun(project: Project, netId: string, runId: string, patch: { name?: string; returnInPanel?: boolean }): void {
-  const run = runOf(netOf(project, netId), runId);
-  if (patch.name !== undefined) {
-    const v = patch.name.trim();
-    if (!v) throw new OpError("A run needs a name");
-    run.name = v;
-  }
-  if (patch.returnInPanel !== undefined) {
-    if (patch.returnInPanel) run.returnInPanel = true;
-    else delete run.returnInPanel;
-    syncRunBlocks(project);
-  }
-}
-
-/** *Delete run*: its devices go with it; nothing else was made for them. */
-export function deleteRun(project: Project, netId: string, runId: string): void {
-  const net = netOf(project, netId);
-  runOf(net, runId);
-  net.runs = (net.runs ?? []).filter((r) => r.id !== runId);
-  if (!net.runs.length) delete net.runs;
-  // Its block on a sheet (step 2) goes with it.
+/** Blocks whose group has gone (its sets removed, or brought together with the one before): deleted, with their wires. */
+function dropOrphanBlocks(project: Project): void {
+  const live = new Set(allGroups(project).map((g) => g.group.id));
   for (const pg of project.pages) {
-    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && e.params.run === runId).map((e) => e.id));
+    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && !live.has(String(e.params.run))).map((e) => e.id));
     if (!gone.size) continue;
     pg.elements = pg.elements.filter((e) => !gone.has(e.id));
     pg.segments = pg.segments.filter((sg) => !gone.has(sg.from[0]) && !gone.has(sg.to[0]));
   }
 }
 
-/** The devices a set can be: the project's that suit plant or anything. */
-export const runDeviceChoices = (project: Project) => (project.devices ?? []).filter((d) => d.kind === "plant" || d.kind === "");
+// ---------------------------------------------------------------------------
+// Ops
+
+/** What's been typed for the project's sets (v0.8 E302): offered as a set's *Device* is typed, and nothing else. */
+export const setDeviceNames = (project: Project): string[] =>
+  [...new Set((project.networks ?? []).flatMap((n) => (n.sets ?? []).map((s) => s.device.trim()).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
 
 /**
- * *Add set*: a set after the run's last, of one device, tagged on from the last set's last tag (or the device's
- * name's first letters), its first address on from the last set's last.
+ * *Add set*: a set at the end of the network's order, what it is as the last set's (or empty), tagged on from the last
+ * set's last tag, its first address on from the last set's last.
  */
-export function addSet(project: Project, netId: string, runId: string, init: Partial<Omit<RunSet, "id">> = {}): RunSet {
+export function addNetSet(project: Project, netId: string, init: Partial<Omit<NetSet, "id">> = {}): NetSet {
   const net = netOf(project, netId);
-  const run = runOf(net, runId);
-  const device = init.device ?? runDeviceChoices(project)[0]?.id;
-  if (!device) throw new OpError("Make a device that suits plant in Devices first");
-  const last = run.sets[run.sets.length - 1];
+  const sets = orderedSets(net, plantOn(project, net).length);
+  const last = sets[sets.length - 1];
   const tagFrom = init.tagFrom ?? (last ? tagAt(last.tagFrom, last.count) : "D-001");
   const firstAddress = init.firstAddress ?? (last?.firstAddress ? addressAt(last.firstAddress, last.count * (last.step ?? 1)) : undefined);
-  const set: RunSet = {
+  const set: NetSet = {
     id: newId("set"),
-    device,
+    device: (init.device ?? last?.device ?? "").trim(),
     count: Math.max(1, Math.floor(init.count ?? 1)),
     tagFrom,
     ...(firstAddress ? { firstAddress } : {}),
     ...(init.step && init.step !== 1 ? { step: init.step } : {}),
     ...(init.description ? { description: init.description } : {}),
+    ...(init.at !== undefined ? { at: init.at } : {}),
   };
-  run.sets.push(set);
+  net.sets = [...(net.sets ?? []), set];
   return set;
 }
 
-export function updateSet(project: Project, netId: string, runId: string, setId: string, patch: Partial<Pick<RunSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description">>): void {
-  const set = setOf(runOf(netOf(project, netId), runId), setId);
-  if (patch.device !== undefined) {
-    if (!project.devices?.some((d) => d.id === patch.device)) throw new OpError("No such device");
-    set.device = patch.device;
-  }
+export function updateNetSet(project: Project, netId: string, setId: string, patch: Partial<Pick<NetSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description">>): void {
+  const set = setOf(netOf(project, netId), setId);
+  if (patch.device !== undefined) set.device = patch.device.trim();
   if (patch.count !== undefined) {
     const n = Math.floor(patch.count);
     if (!(n >= 1)) throw new OpError("A set has at least one");
@@ -266,28 +266,52 @@ export function updateSet(project: Project, netId: string, runId: string, setId:
   }
 }
 
-/** A set moved to another place in its run (a drag): wiring order. Nothing typed on it moves. */
-export function moveSet(project: Project, netId: string, runId: string, setId: string, to: number): void {
-  const run = runOf(netOf(project, netId), runId);
-  const from = run.sets.findIndex((s) => s.id === setId);
-  if (from < 0) throw new OpError("No such set");
-  const [s] = run.sets.splice(from, 1);
-  run.sets.splice(Math.max(0, Math.min(run.sets.length, to)), 0, s!);
+/**
+ * A set moved one place earlier (-1) or later (+1) in the network's order (v0.8 E299), as a device's row is: past
+ * the set or plant next to it. Refused once the port is wired: the drawing's order then.
+ */
+export function moveNetSet(project: Project, netId: string, setId: string, by: -1 | 1, drawn = false): void {
+  const net = netOf(project, netId);
+  if (drawn) throw new OpError(`${net.name}'s order comes from the drawing`);
+  const n = plantOn(project, net).length;
+  const sets = orderedSets(net, n);
+  const set = setOf(net, setId);
+  const i = sets.indexOf(set);
+  const at = Math.min(set.at ?? n, n);
+  const other = sets[i + by];
+  // A set next to it at the same place: they swap in the list.
+  if (other && Math.min(other.at ?? n, n) === at) {
+    const list = net.sets!;
+    const a = list.indexOf(set);
+    const b = list.indexOf(other);
+    list[a] = other;
+    list[b] = set;
+    for (const s of [set, other]) s.at = at;
+  } else {
+    // Else past the plant next to it.
+    const to = at + by;
+    if (to < 0 || to > n) return;
+    set.at = to;
+  }
+  // Brought together, or parted: blocks follow their groups; one left over goes.
+  dropOrphanBlocks(project);
 }
 
-export function removeSet(project: Project, netId: string, runId: string, setId: string): void {
-  const run = runOf(netOf(project, netId), runId);
-  setOf(run, setId);
-  run.sets = run.sets.filter((s) => s.id !== setId);
+export function removeNetSet(project: Project, netId: string, setId: string): void {
+  const net = netOf(project, netId);
+  setOf(net, setId);
+  net.sets = (net.sets ?? []).filter((s) => s.id !== setId);
+  if (!net.sets.length) delete net.sets;
+  dropOrphanBlocks(project);
 }
 
 /** Type over one device of a set (its key `<set id>#<index>`): one of its address fields or its name. Empty clears it. */
-export function setRunAddress(project: Project, netId: string, key: string, field: string, value: string): void {
+export function setNetSetAddress(project: Project, netId: string, key: string, field: string, value: string): void {
   const net = netOf(project, netId);
   if (!protocolFields(net.protocol).device.some((f) => f.key === field)) throw new OpError(`${net.protocol || "This protocol"} has no "${field}"`);
   const [setId, idx] = key.split("#");
-  const set = (net.runs ?? []).flatMap((r) => r.sets).find((s) => s.id === setId);
-  if (!set || !/^\d+$/.test(idx ?? "") || Number(idx) >= set.count) throw new OpError("No such device in a run");
+  const set = (net.sets ?? []).find((s) => s.id === setId);
+  if (!set || !/^\d+$/.test(idx ?? "") || Number(idx) >= set.count) throw new OpError("No such device in a set");
   const v = value.trim();
   const over = { ...(set.over ?? {}) };
   const mine = { ...(over[idx!] ?? {}) };
@@ -302,13 +326,13 @@ export function setRunAddress(project: Project, netId: string, key: string, fiel
   else delete set.over;
 }
 
-/** Place a run's block on a schematic sheet (v0.8 E295): once, from To draw. */
-export function placeRunBlock(project: Project, pageId: string, runId: string, at: Vec): Element {
-  const f = findRun(project, runId);
-  if (!f) throw new OpError("No such run");
-  const where = runSheets(project, runId);
-  if (where.length) throw new OpError(`${f.run.name} is drawn already, on sheet ${where[0]}`);
+/** Place a group's block on a schematic sheet (v0.8 E295, E299): once, from To draw's *Networked Devices*. */
+export function placeSetBlock(project: Project, pageId: string, groupId: string, at: Vec): Element {
+  const f = findGroup(project, groupId);
+  if (!f) throw new OpError("No such sets");
+  const where = blockSheets(project, groupId);
+  if (where.length) throw new OpError(`Its block is drawn already, on sheet ${where[0]}`);
   const page = project.pages.find((p) => p.id === pageId);
-  if (!page || page.ga || page.spare) throw new OpError("A run's block goes on a schematic sheet");
-  return addElement(project, pageId, "run", at, { params: runBlockParams(project, runId) });
+  if (!page || page.ga || page.spare) throw new OpError("Networked Devices go on a schematic sheet");
+  return addElement(project, pageId, "run", at, { params: blockParams(project, groupId) });
 }

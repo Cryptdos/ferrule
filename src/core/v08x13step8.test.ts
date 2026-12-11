@@ -20,7 +20,7 @@ function strip() {
 
 describe("E316a: a terminal strip from terminal devices", () => {
   test("the format moves on", () => {
-    expect(FORMAT_VERSION).toBe(66);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(66);
   });
 
   test("three new things a device suits, each with only a width", () => {
