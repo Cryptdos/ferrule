@@ -326,7 +326,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "frame") return false;
   if (kind === "detail") return true;
   if (kind === "dim") return true;
-  if (kind === "label") return view === "door-front";
+  // A label plate on a door front, and inside the door or on a backplate too (v0.8 E23; LA-10 had door fronts only).
+  if (kind === "label") return view === "door-front" || view === "door-back" || view === "backplate";
   if (kind === "rail" || kind === "trunking") return view !== "door-front";
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
@@ -2023,4 +2024,22 @@ export function withRailKit(page: Page, ids: string[]): string[] {
   const out = new Set(ids);
   for (const f of railFill(page)) if (rails.has(f.rail.id)) for (const d of f.devices) out.add(d.id);
   return [...out];
+}
+
+/**
+ * A door device's cut-out, mm (v0.8 E23, E4): as typed on it, else 22.3 round for a lamp, push button or selector
+ * drawn from its part (a 22 mm modular device), else its outline. Round with its diameter, or a rectangle.
+ */
+export function doorCutout(project: Project, it: GaItem): { d: number } | { w: number; h: number } {
+  const typed = parseCutout(it.cutout);
+  if (typed) return typed;
+  const dp = doorDevicePart(project, it);
+  if (dp && dp.kind !== "handle") return { d: 22.3 };
+  return { w: it.w, h: it.h };
+}
+
+/** A cut-out as a box round its centre, mm. */
+export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {
+  const [w, h] = "d" in c ? [c.d, c.d] : [c.w, c.h];
+  return { x: at[0] - w / 2, y: at[1] - h / 2, w, h };
 }

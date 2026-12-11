@@ -130,15 +130,17 @@ describe("GA door views", () => {
     expect(() => addGaItem(p, right.id, { kind: "label", x: 0, y: 0, w: 60, h: 15 })).toThrow();
   });
 
-  test("label plates go on the door front; rail and trunking don't", () => {
+  test("label plates go on the door front (and since v0.8 E23 on a backplate); rail and trunking don't", () => {
     const { p, front } = doorProject();
     const plate = addGaItem(p, front.id, { kind: "label", x: 100, y: 50, w: 60, h: 15 });
     expect(plate.text).toBe("LABEL");
     expect(plate.textMm).toBe(5);
     expect(() => addGaItem(p, front.id, { kind: "rail", x: 0, y: 0, w: 300, h: 35 })).toThrow();
     const bp = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    expect(() => addGaItem(p, bp.id, { kind: "label", x: 0, y: 0, w: 60, h: 15 })).toThrow();
-    expect(() => setGaSettings(p, front.id, { view: "backplate" })).toThrow();
+    // A circuit label on the backplate (v0.8 E23, LA-10 turned).
+    expect(addGaItem(p, bp.id, { kind: "label", x: 0, y: 0, w: 60, h: 15 }).kind).toBe("label");
+    // So a door front holding only a plate can become a backplate: what's on it suits both.
+    expect(() => setGaSettings(p, front.id, { view: "backplate" })).not.toThrow();
   });
 
   test("an isolator worked through the door puts its handle on the door, its body on the backplate", () => {

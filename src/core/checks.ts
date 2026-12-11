@@ -5,7 +5,8 @@
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
-import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice } from "./ga";
+import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { plateHoles, symbolBox } from "./plates";
 import { compile, pinNode } from "./sim";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
@@ -475,6 +476,9 @@ function checkAll(project: Project): Finding[] {
             out.push({ level: "warning", message: `Sheet ${page.number}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
         }
       }
+      // Label plates and what's mounted through them (v0.8 E23): a cut-out off a plate's edge or over its fixing hole or
+      // symbol (CK-91); a plate inside the door over a door device's cut-out (CK-92); holes set on a door back's (CK-93).
+      if (page.ga) out.push(...plateChecks(project, page));
       if (page.ga?.view === "door-back" && !doorOwner(project, page)) {
         out.push({ level: "warning", message: `Sheet ${page.number} is a door back with no door front: pick its door in Sheet settings`, pageId: page.id, ids: [] });
       }
@@ -1229,6 +1233,51 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     for (const el of pg.elements) {
       if (el.zone !== "external" || NOT_EQUIPMENT.has(el.symbol) || benchOf(el) !== "draft") continue;
       out.push({ level: "info", message: `Sheet ${pg.number}: ${elementName(project, el)} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });
+    }
+  }
+  return out;
+}
+
+/**
+ * Label plates (v0.8 E23): on a door front, a device on a plate (its middle on it) whose cut-out runs off the plate's
+ * edge, or over one of its fixing holes or its symbol (CK-91); inside the door, a plate over a door device's cut-out
+ * (CK-92), with *Show* to the plate; a plate on a door back set to holes, which it doesn't take (CK-93). Nothing moves.
+ */
+export function plateChecks(project: Project, page: Page): Finding[] {
+  const out: Finding[] = [];
+  const view = page.ga?.view;
+  const plates = (page.gaItems ?? []).filter((x) => x.kind === "label");
+  if (!plates.length) return out;
+  const tagOfPlate = (pl: GaItem) => plateTag(pl);
+  const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+  if (view === "door-front") {
+    for (const pl of plates) {
+      const holes = plateHoles(pl, false);
+      const sb = symbolBox(pl, false);
+      for (const it of page.gaItems ?? []) {
+        if (it.kind !== "device") continue;
+        const at = doorHoleCentre(it);
+        if (at[0] < pl.x || at[0] > pl.x + pl.w || at[1] < pl.y || at[1] > pl.y + pl.h) continue;
+        const cb = cutoutBox(doorCutout(project, it), at);
+        const who = gaItemName(project, it) || "a device";
+        if (cb.x < pl.x - 0.01 || cb.y < pl.y - 0.01 || cb.x + cb.w > pl.x + pl.w + 0.01 || cb.y + cb.h > pl.y + pl.h + 0.01)
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out runs off ${tagOfPlate(pl)}'s edge`, pageId: page.id, ids: [it.id, pl.id] });
+        else if (holes.at.some((q) => overlaps(cb, { x: pl.x + q[0] - holes.d / 2, y: pl.y + q[1] - holes.d / 2, w: holes.d, h: holes.d })))
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out is over one of ${tagOfPlate(pl)}'s fixing holes`, pageId: page.id, ids: [it.id, pl.id] });
+        else if (sb && overlaps(cb, { x: pl.x + sb.x, y: pl.y + sb.y, w: sb.size, h: sb.size }))
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out is over ${tagOfPlate(pl)}'s symbol`, pageId: page.id, ids: [it.id, pl.id] });
+      }
+    }
+  }
+  if (view === "door-back") {
+    // The door's own devices, seen from inside (mirrored), as the sheet draws them.
+    const front = drawnGaItems(project, page).filter((d) => d.back && d.it.kind === "device");
+    for (const pl of plates) {
+      if (pl.fixing === "4") out.push({ level: "info", message: `Sheet ${page.number}: ${tagOfPlate(pl)} is set to 4 holes, but inside the door a plate is adhesive: its fixings would show on the front`, pageId: page.id, ids: [pl.id] });
+      for (const d of front) {
+        const cb = cutoutBox(doorCutout(project, d.it), doorHoleCentre(d.it));
+        if (overlaps(cb, pl)) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}, inside the door, is over ${gaItemName(project, d.it) || "a door device"}'s cut-out`, pageId: page.id, ids: [pl.id] });
+      }
     }
   }
   return out;
