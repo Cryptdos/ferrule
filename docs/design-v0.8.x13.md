@@ -253,6 +253,10 @@ As the kickoff says.
   - **The block's lines (E301):** a line a set in the network's order, then the network's name and protocol, that line bold (it was the first line, the tags, that was bold).
   - ***Addresses by others* on the diagram (E305):** a second line under the network's heading; its column moves down for it.
   - **KS-01:** a new LAN, *LAN with a set*, BACnet/IP on 10.10.4.0/22, twelve room controllers from 10.10.5.250 (into 10.10.6.x), not on a port; and *LAN straight* ticked *Addresses by others*, its meter's typed address kept. Sheet 20's note says both, and the diagram on sheet 19 shows both.
+- **Step 14 (PR 391):** E323, as §4. Decided in building:
+  - **A line a network:** each from its own place on the controller's foot (the box widened to take them), down a lane at the sheet's left and across to its column. A later band's lanes run left of an earlier band's, and within a band the later columns turn higher, so no line crosses another or shares one. The heading sits under the lowest turn.
+  - **The network the controller sits on** is the network's tick, *The controller sits on this*, one at most (ticking one unticks the rest), with *Beyond it*, typed, shown once ticked (format 68). Its box above is dashed where its addresses are by others, *by others* and what's beyond it on its second line. The line to the controller says its port and the port owner's address where it has a port; with none (KS-01's), it says nothing.
+  - **KS-01:** *Site LAN*, BACnet/IP on 10.10.5.0/24, by others, *to the site WAN*, with no port: sheet 18 (its wiring) stays as it is, and the diagram on sheet 19 draws it above the controller.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.

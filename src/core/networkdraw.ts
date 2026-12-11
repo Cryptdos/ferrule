@@ -13,6 +13,11 @@ export interface NetworkData {
   controller?: { tag: string; description: string };
   lans: NetworkRun[];
   buses: NetworkRun[];
+  /**
+   * The network the controller sits on (v0.8 E323), drawn above it: its heading, what's beyond it (typed), dashed where
+   * its addresses are by others; the controller's port and address on it; its other devices beside the controller.
+   */
+  above?: { heading: string; beyond?: string; byOthers: boolean; port?: string; address?: string; others: { tag: string; description?: string; address?: string }[] };
   /** Comms plant on no network. */
   loose: string[];
 }
@@ -255,54 +260,97 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
     return { h: Math.max(h, 4), w: Math.max(right - x + 1.5, 10) };
   };
 
-  const headW = Math.max(22, d.controller ? textWidth(d.controller.description || "Controller", NOTE) + 4 : 22);
   const headH = 7;
   const cx = 2;
-  prims.push(box(cx, 0, headW, headH));
-  prims.push(txt(cx + headW / 2, 3, d.controller?.tag ?? "Controller", TAG, "middle", true));
-  prims.push(txt(cx + headW / 2, 5.6, d.controller ? d.controller.description || "Controller" : "No controller yet", NOTE));
-  let y = headH;
-  let maxX = cx + headW;
+  // The network the controller sits on (v0.8 E323): a box above it, dashed where its addresses are by others, its
+  // heading and what's beyond it; a line down to the controller, named by the port and address it's on; its other
+  // devices beside the controller, each hanging from it too. Nothing above it is drawn.
+  const ab = d.above;
+  const abW = ab ? Math.max(30, textWidth(ab.heading, NOTE) + 4, ab.beyond ? textWidth(ab.beyond, DETAIL) + 4 : 0) : 0;
+  const abH = ab ? 4.2 + (ab.beyond || ab.byOthers ? 2.2 : 0) : 0;
+  const topY = ab ? abH + 7 : 0;
+  // As wide as its words, and wide enough for a line a network to leave it, each from its own place (v0.8 E323).
+  const headW = Math.max(22, d.controller ? textWidth(d.controller.description || "Controller", NOTE) + 4 : 22, 6 + 2.4 * nets.length);
+  if (ab) {
+    prims.push(box(cx, 0, abW, abH, ab.byOthers));
+    prims.push(txt(cx + 1.5, 2.6, ab.heading, NOTE, "start", true));
+    const second = [ab.byOthers ? "by others" : "", ab.beyond ?? ""].filter(Boolean).join(" · ");
+    if (second) prims.push(txt(cx + 1.5, 4.9, second, DETAIL, "start"));
+    const lx = cx + headW / 2;
+    prims.push(line([lx, abH], [lx, topY]));
+    const said = [ab.port ?? "", ab.address ?? ""].filter(Boolean).join(" · ");
+    if (said) prims.push(txt(lx + 1.2, abH + 3.8, said, DETAIL, "start"));
+  }
+  prims.push(box(cx, topY, headW, headH));
+  prims.push(txt(cx + headW / 2, topY + 3, d.controller?.tag ?? "Controller", TAG, "middle", true));
+  prims.push(txt(cx + headW / 2, topY + 5.6, d.controller ? d.controller.description || "Controller" : "No controller yet", NOTE));
+  let maxX = Math.max(cx + headW, ab ? cx + abW : 0);
+  if (ab?.others.length) {
+    // Its other devices beside the controller, each on a line up to it.
+    let ox = cx + headW + 5;
+    for (const o of ab.others) {
+      const ow = Math.max(devW, textWidth(o.tag, NOTE) + 2);
+      prims.push(line([ox + ow / 2, abH], [ox + ow / 2, topY]));
+      prims.push(box(ox, topY, ow, DEV_H));
+      prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75, o.tag, NOTE));
+      if (o.description && described) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + 1.9, clip(o.description, DETAIL), DETAIL));
+      if (o.address) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + (described ? 3.8 : 1.9), o.address, DETAIL));
+      ox += ow + 4;
+    }
+    // The network's line across to them, under its box.
+    prims.push(line([cx + headW / 2, abH + 1.5], [ox - 4 - (Math.max(devW, textWidth(ab.others[ab.others.length - 1]!.tag, NOTE) + 2)) / 2, abH + 1.5]));
+    maxX = Math.max(maxX, ox - 4);
+  }
+  let y = topY + headH;
   if (nets.length) {
     // Each network a column under the port it leaves from, across the sheet, onto a band below where it won't fit.
-    const feedX = cx + 2;
     // As wide as its heading, and its entries side by side where the sheet has room (a switch's under it, stepped in).
     const most = (n: NetworkRun) => Math.max(1, entriesOf(n, -1).length, ...(n.switches ?? []).map((_s, k) => entriesOf(n, k).length));
+    // A line a network (v0.8 E323), each down from its own place on the controller's foot: the lines of a later band
+    // run to the left of an earlier band's, and within a band, left to right; so no two cross or share a line.
+    const LANE = 1.4;
+    const gutter = cx + 2 + LANE * nets.length;
     const colW = (n: NetworkRun) => Math.max(textWidth(heading(n), NOTE) + 3, Math.min(width - 6, 4 + Math.min(most(n), 4) * (devW + 3.4) + 5 * (n.switches?.length ?? 0)));
-    let bandTop = headH + 3;
-    let x = feedX + 3;
-    let bandH = 0;
-    let feedLast = headH;
-    let feedY = bandTop;
-    const startBand = () => {
-      prims.push(line([feedX, feedLast], [feedX, feedY]));
-      feedLast = feedY;
-    };
-    startBand();
+    // First, the bands: which networks go on each, and their columns' places.
+    const bands: { n: NetworkRun; x: number; w: number }[][] = [[]];
+    let x = gutter + 3;
     for (const n of nets) {
-      const w = Math.min(colW(n), width - feedX - 3);
-      if (x > feedX + 3 && x + w > width) {
-        bandTop += bandH + 6;
-        feedY = bandTop;
-        startBand();
-        x = feedX + 3;
-        bandH = 0;
+      const w = Math.min(colW(n), width - gutter - 3);
+      if (x > gutter + 3 && x + w > width) {
+        bands.push([]);
+        x = gutter + 3;
       }
-      // *Addresses by others* (v0.8 E305): said under its name, its column moved down for it.
-      const others = n.net.byOthers ? 2.6 : 0;
-      const top = feedY + 6 + others;
-      // Off the controller's feed, across, then down into the column; its heading right of the drop, clear of it.
-      prims.push(line([feedX, feedY], [x, feedY], [x, top]));
-      prims.push(txt(x + 1.2, feedY + 3.2, heading(n), NOTE, "start"));
-      if (others) prims.push(txt(x + 1.2, feedY + 3.2 + others, "addresses by others", NOTE, "start"));
-      const under = n.net.kind === "lan" ? lanUnder(n, x, top, -1, w) : busUnder(n, x, top, w);
-      if (n.net.kind === "lan" && !n.devices.length && !n.switches?.length && !n.runs?.length) prims.push(txt(x + 2, top + 2.5, "no devices yet", NOTE, "start"));
-      const cw = Math.max(w, under.w);
-      bandH = Math.max(bandH, 6 + others + under.h);
-      maxX = Math.max(maxX, x + cw);
-      x += cw + 5;
+      bands[bands.length - 1]!.push({ n, x, w });
+      x += w + 5;
     }
-    y = bandTop + bandH;
+    // Each line's place on the controller's foot: later bands left, within a band left to right.
+    const order = bands.flatMap((b, bi) => b.map((c, ci) => ({ c, key: (bands.length - 1 - bi) * 1000 + ci })));
+    const sorted = [...order].sort((a, b) => a.key - b.key);
+    const laneX = new Map(sorted.map((o, i) => [o.c, cx + 2 + LANE * i]));
+    let bandTop = topY + headH + 3;
+    for (const band of bands) {
+      const m = band.length;
+      let bandH = 0;
+      band.forEach((c, i) => {
+        const n = c.n;
+        const lx = laneX.get(c)!;
+        // Later columns turn higher, so a line never crosses another's drop.
+        const turnY = bandTop + (m - 1 - i) * LANE;
+        const headY = bandTop + (m - 1) * LANE + 3.2;
+        // *Addresses by others* (v0.8 E305): said under its name, its column moved down for it.
+        const others = n.net.byOthers ? 2.6 : 0;
+        const top = headY + 2.8 + others;
+        prims.push(line([lx, topY + headH], [lx, turnY], [c.x, turnY], [c.x, top]));
+        prims.push(txt(c.x + 1.2, headY, heading(n), NOTE, "start"));
+        if (others) prims.push(txt(c.x + 1.2, headY + others, "addresses by others", NOTE, "start"));
+        const under = n.net.kind === "lan" ? lanUnder(n, c.x, top, -1, c.w) : busUnder(n, c.x, top, c.w);
+        if (n.net.kind === "lan" && !n.devices.length && !n.switches?.length && !n.runs?.length) prims.push(txt(c.x + 2, top + 2.5, "no devices yet", NOTE, "start"));
+        bandH = Math.max(bandH, top - bandTop + under.h);
+        maxX = Math.max(maxX, c.x + Math.max(c.w, under.w));
+      });
+      bandTop += bandH + 6;
+    }
+    y = bandTop - 6;
   }
   if (d.loose.length) {
     y += 5;
