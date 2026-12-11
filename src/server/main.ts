@@ -28,6 +28,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildDb01 } from "../bench/db01";
 import { VERSION } from "../core/version";
+import { askToQuit, onRunning, questionText, readAnswer, runningInfo } from "./handover";
 
 export { VERSION };
 
@@ -210,6 +211,35 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       if (args.mcp) {
         console.error(`Ferrule MCP: relaying to the running Ferrule at ${there}`);
         await relayStdio(`${there}/mcp`);
+        return;
+      }
+      // A different version running asks first (v0.8 E298); the same one, or no one to answer, as before.
+      const what = onRunning({ running: v, self: VERSION, open: args.open, mcp: false, terminal: !!process.stdin.isTTY });
+      if (what === "ask") {
+        const info = await runningInfo(there, v);
+        console.log(questionText(info, VERSION));
+        const answer = await readAnswer(process.stdin);
+        if (answer === "open") {
+          openBrowser(`${there}/`);
+          setTimeout(() => process.exit(0), 1500);
+          return;
+        }
+        if (answer === "leave") process.exit(0);
+        if (info.canQuit && (await askToQuit(there))) console.log(`Closing Ferrule ${info.version}…`);
+        else console.log(`Ferrule ${info.version} can't be told to close: close its console window. Waiting for its port…`);
+        // Its port comes free as it stops: take it, trying for a while (longer where it's closed by hand).
+        const until = Date.now() + (info.canQuit ? 5000 : 120000);
+        while (!server && Date.now() < until) {
+          await Bun.sleep(250);
+          try {
+            server = Bun.serve({ port, hostname: args.host, fetch: app.fetch, idleTimeout: 120 });
+          } catch (e2) {
+            if ((e2 as { code?: string }).code !== "EADDRINUSE") throw e2;
+          }
+        }
+        if (server) break;
+        console.error(`Ferrule ${info.version} is still running at ${there}/: close it, then start this one again.`);
+        setTimeout(() => process.exit(1), 4000);
         return;
       }
       console.log(`Ferrule ${v} is already running at ${there}/${v === VERSION ? "" : ` (this is ${VERSION})`}.`);
