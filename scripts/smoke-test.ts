@@ -57,8 +57,14 @@ try {
   // The network diagram by itself (v0.8 E294): one sheet, the diagram, for its own PDF.
   const net = await fetch(`${base}/print/${ex.body.id}?network=1`).then((r) => r.text());
   check(/"symbol":"netmap"/.test(net) && /"alone":true/.test(net) && /__FERRULE_ONLY__/.test(net), "its network diagram prints by itself");
+  // The label plates for the engraver (v0.8 E4): KS-01's, its print page made for them.
+  const ksName = examples.find((n) => /ks-?01/i.test(n));
+  check(!!ksName, "KS-01 is among the examples");
+  const ks = await json(`/api/examples/${ksName}`, { method: "POST" });
+  const plates = await fetch(`${base}/print/${ks.body.id}?plates=1`).then((r) => r.text());
+  check(ks.status === 201 && /__FERRULE_PLATES__=true/.test(plates) && /"kind":"label"/.test(plates), "KS-01's label plates print for the engraver");
   const list = (await json("/api/projects")).body as { id: string; error?: string }[];
-  check(list.length === 2 && list.every((p) => !p.error), "the project list shows both, neither refused");
+  check(list.length === 3 && list.every((p) => !p.error), "the project list shows all three, none refused");
   // Run again while it's running: it points at this one and stops (v0.5 A5).
   const again = Bun.spawn([resolve(bin), "--projects", dir, "--no-open", "--host", "127.0.0.1", "--port", String(port)], { stdout: "pipe", stderr: "pipe" });
   const said = await Promise.race([new Response(again.stdout).text(), Bun.sleep(15_000).then(() => "")]);

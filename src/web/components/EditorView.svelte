@@ -56,6 +56,7 @@
   import SuggestDialog from "./SuggestDialog.svelte";
   import { allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
+  import { platesToMake } from "../../core/platemake";
   import Tiles from "./Tiles.svelte";
   import { canvases } from "../canvases";
   import Dockable from "./Dockable.svelte";
@@ -388,12 +389,12 @@
   let exporting = $state(false);
 
   /** Print and Export PDF ask nothing (v0.8 E140, E152): one drawing, in black and white. */
-  async function exportPdf(network = false) {
+  async function exportPdf(network = false, plates = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      // The network diagram by itself (v0.8 E294), or the set.
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : ""}`);
+      // The network diagram by itself (v0.8 E294), the label plates (E4), or the set.
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -410,6 +411,13 @@
     } finally {
       exporting = false;
     }
+  }
+
+  /** *Export label plates…* (v0.8 E4): every plate for the engraver as one PDF; none, and it says so and makes nothing. */
+  let noPlates = $state(false);
+  function exportPlates() {
+    if (!platesToMake($state.snapshot(editor.project) as typeof editor.project).length) noPlates = true;
+    else void exportPdf(false, true);
   }
 
   /** Export DXF (v0.7 E20): saves first, then each sheet as Print draws it, as DXF, in a zip. */
@@ -827,6 +835,7 @@
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
+        <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
       {/if}
       {#if editor.mode === "ga" || editor.mode === "annotate"}
         <!-- Snap guides (v0.8 E178): Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
@@ -988,6 +997,12 @@
 <!-- Terminals is a prompt (v0.7 E16): it always floats, in every workbench. -->
 {#if open.terminals}
   <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
+{/if}
+{#if noPlates}
+  <Modal title="Export label plates" store="no-plates" width={440} onclose={() => (noPlates = false)}>
+    <p>There are no plates in this project to export: no label plates, and no door device with a legend.</p>
+    <div class="buttons"><button onclick={() => (noPlates = false)}>Close</button></div>
+  </Modal>
 {/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>

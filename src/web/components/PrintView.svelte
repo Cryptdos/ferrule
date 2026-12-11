@@ -1,16 +1,18 @@
 <script lang="ts">
   import { SHEET_MM } from "../../core/geometry";
   import type { Project } from "../../core/model";
+  import PlatesPrint from "./PlatesPrint.svelte";
   import Sheet from "./Sheet.svelte";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `only`: print that sheet alone (v0.8 E294: the network diagram's own PDF). */
-  let { project, autoprint = false, solo = 0, only = "" }: { project: Project; autoprint?: boolean; solo?: number; only?: string } = $props();
+  /** `plates`: the label plates for the engraver in place of the sheets (v0.8 E4). */
+  let { project, autoprint = false, solo = 0, only = "", plates = false }: { project: Project; autoprint?: boolean; solo?: number; only?: string; plates?: boolean } = $props();
 
   const pages = $derived(only ? project.pages.filter((p) => p.id === only) : solo ? project.pages.filter((p) => p.number === solo) : project.pages);
 
   $effect(() => {
-    document.title = `${project.project.drawingNo || project.project.title} — print`;
+    document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : ""} — print`;
     document.body.classList.add("printing");
     // Wait for the drawing font, then a frame to lay out, before printing.
     void document.fonts
@@ -25,6 +27,9 @@
   });
 </script>
 
+{#if plates}
+  <PlatesPrint {project} />
+{:else}
 {#each pages as page (page.id)}
   <svg
     class="sheet"
@@ -37,6 +42,7 @@
     <Sheet {project} {page} />
   </svg>
 {/each}
+{/if}
 
 <style>
   /* Empty picture frames are an on-screen hint only. */

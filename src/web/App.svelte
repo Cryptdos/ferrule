@@ -15,6 +15,8 @@
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
   /** One sheet printed by itself (v0.8 E294: the network diagram's own PDF). */
   const only = (window as { __FERRULE_ONLY__?: string }).__FERRULE_ONLY__ ?? "";
+  /** The label plates for the engraver (v0.8 E4: *Export label plates…*). */
+  const plates = (window as { __FERRULE_PLATES__?: boolean }).__FERRULE_PLATES__ === true;
 
   let editor: Editor | null = $state(null);
   let error = $state("");
@@ -61,7 +63,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} {only} />
+  <PrintView project={printData} {autoprint} {solo} {only} {plates} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}

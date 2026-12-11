@@ -1,4 +1,5 @@
 import { networkSheetOnly } from "../core/network";
+import { platesToMake } from "../core/platemake";
 import { Hono } from "hono";
 import { ProjectFormatError } from "../core/validate";
 import { type DesignLibrary, type Library, type Storage, StorageError, stampSaved } from "./storage";
@@ -222,9 +223,12 @@ export function createApp({ storage, library, designs, devices, assets, version 
     if (!pdf || !selfUrl) throw new PdfError("PDF export isn't available on this server");
     // One drawing, in black and white (v0.8 E140, E152): nothing is asked.
     // `?network=1` (v0.8 E294): the network diagram alone, named for the set with *network* after it.
+    // `?plates=1` (v0.8 E4): every plate for the engraver, named with *label plates* after it; none, and nothing's made.
     const network = c.req.query("network") === "1";
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : ""}`);
-    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : "") + ".pdf";
+    const plates = !network && c.req.query("plates") === "1";
+    if (plates && !platesToMake(project).length) return c.json({ error: "There are no label plates in this project to export" }, 400);
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : ""}`);
+    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : plates ? " label plates" : "") + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
         "content-type": "application/pdf",
@@ -322,7 +326,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const data = JSON.stringify(project).replace(/</g, "\\u003c");
     const auto = c.req.query("autoprint") === "1";
     const solo = Number(c.req.query("page")) || 0;
-    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.page)};` : "";
+    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.page)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : "";
     const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};${only}</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });

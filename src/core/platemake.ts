@@ -110,7 +110,7 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
         const sp = selectorPlate(project, page, it, LEGEND_TEXT_MM);
         if (!sp || plateUnder(page, it, sp) !== pl) continue;
         cutouts.push(cutoutOn(project, pl, it));
-        for (const w of sp.words) captions.push({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle", angle: w.angle });
+        for (const w of sp.words) if (w.text) captions.push({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle", angle: w.angle });
         sp.labels.forEach((l, i) => captions.push({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" }));
         continue;
       }
@@ -221,7 +221,7 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
     colour: plateColours({}),
     lines: [],
     captions: [
-      ...sp.words.map((w) => ({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle" as const, angle: w.angle })),
+      ...sp.words.filter((w) => w.text).map((w) => ({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle" as const, angle: w.angle })),
       ...sp.labels.map((l, i) => ({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" as const })),
     ],
     cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)],
