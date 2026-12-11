@@ -205,7 +205,12 @@ As the kickoff says.
   - **E309:** on the plate to make, a through-plate's words are centred midway between the hole's edge (its cut-out) and the plate's edge on their side. The door's sketch keeps its layout. Words are blocks for the ordinates: a plate's own lines one block, and captions in runs one under another. A legend on its own plate is centred both ways and carries the note's *text centred*.
   - **E310:** a word goes out along its direction until its level box clears the switch (its radius and the legend's gap) and its neighbour. A word of several goes onto two lines where that makes the plate narrower. Every door with a selector moves: CP-02's sheets 31 and 32, KS-01's 12, 15, 21 and 24. Looked at: the plates stay square, the words level over each tick.
   - **E311:** the set's `TitleBlock` drawn at each page's foot, given the page as its *Sheet* and *label plates* after the drawing ref. (`titleBlock`'s `opts`). Plates stop 3 mm above it, so a project's export runs to more pages.
-- **Found by the full test run at step 5, put right in their own steps' commits:** E216's source test read the old drop call (step 3), and E226's the old legend box markup (step 5). FILTERS' cut-outs in x12's step 7 test read *4 × Ø22.3*, now *1 × Ø30, 3 × Ø22.3* (step 4).
+- **Found by the full test run at step 5, put right in their own steps' commits:** E216's source test read the old drop call (step 3), and E226's the old legend box markup (step 5). FILTERS' cut-outs in x12's step 7 test read *4 × Ø22.3*, now *1 × Ø30, 3 × Ø22.3* (step 4). The full run at step 6 found two more: FILTERS' first hole moves with PRE FILTER's 30 mm (step 4), and E310's two lines never came, as `legendLines` won't wrap under 36 mm (step 6 now splits a name at its middle space).
+- **Step 7 (PR 384):** E306, as §4. Decided in building:
+  - The *+* is a button at the right of the box. It opens a menu under it that closes as every menu does (E304). The box's caret is kept while the menu is open.
+  - **Where it went:** a label plate's lines (multiline, fields: a plate's text resolves them); a part's label, a section's label and a sheet's title (fields, as before).
+  - **Characters only:** a project detail (it's what the fields read), and a plant's description, a detail's title and a layout device's own label. These three are drawn without resolving fields, so a field typed there would print as its braces.
+  - **Not given it:** a file name, a search, a number box, and the wire's own text (its number and colour are worked out).
 
 ## 7. What follows
 

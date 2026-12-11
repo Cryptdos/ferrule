@@ -84,3 +84,28 @@ export function fieldPlantRefs(text: string): string[] {
 export function remapFields(text: string, map: Map<string, string>): string {
   return text.replace(FIELD, (whole, ref: string, field: string) => (map.has(ref) ? `{plant:${map.get(ref)}.${field}}` : whole));
 }
+
+/**
+ * The drafting characters the picker offers (v0.8 E306, ruled 11 Dec 2026: every one asked for, to start with). The
+ * drawing font has Ω, µ, °, Ø, ±, ² and ³; the rest are drawn by whatever font the browser falls back to, on the sheet
+ * and in the PDF, and nothing warns.
+ */
+export const DRAFTING_CHARACTERS: { char: string; name: string }[] = [
+  { char: "⏚", name: "Earth" },
+  { char: "⊥", name: "Up tack (earth, functional)" },
+  { char: "Ω", name: "Ohm" },
+  { char: "µ", name: "Micro" },
+  { char: "⎓", name: "Direct current" },
+  { char: "∿", name: "Alternating current" },
+  { char: "⏻", name: "Power" },
+  { char: "⏼", name: "Power on-off" },
+  { char: "⏽", name: "Power on" },
+  { char: "⭘", name: "Power off" },
+  { char: "°", name: "Degree" },
+  { char: "⏾", name: "Sleep" },
+  { char: "¬", name: "Not" },
+  { char: "Ø", name: "Diameter" },
+  { char: "±", name: "Plus or minus" },
+  { char: "²", name: "Squared" },
+  { char: "³", name: "Cubed" },
+];

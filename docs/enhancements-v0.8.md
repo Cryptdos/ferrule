@@ -3666,7 +3666,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A bus with three devices and no addresses: Check's count before and after the tick, the table and the diagram.
 
-- [ ] **E306. One picker for fields and characters, beside every text that prints.** *Tweak. AN-4, DR-72, E176, E23. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026.*
+- [x] **E306. One picker for fields and characters, beside every text that prints.** *Built: PR 384.* *Tweak. AN-4, DR-72, E176, E23. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026.*
 
   **What's wrong.** *Your remark:* a label plate's Properties has no helper drop-down to add details such as the serial number; do a consistency sweep so every label, or every one that fits a rule, has *+ field*; it may be better as one button or drop-down somewhere global, which could also give helper characters for drafting: ⏚ ⊥ Ω µ ⎓ ∿ ⏻ ⏼ ⏽ ⭘ ° ⏾ ¬.
 

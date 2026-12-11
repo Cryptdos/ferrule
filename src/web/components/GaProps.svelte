@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
   import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, splitDoor, splitGaStrip, updateDoor, updateGaItem, takeEarthBarDevice } from "../../core/ops";
@@ -128,7 +129,7 @@
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
         <label>Letter<input value={one.letter ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { letter: e.currentTarget.value }))} /></label>
-        <label>Title<input placeholder="e.g. SUPPLY FAN" value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} /></label>
+        <label>Title<FieldInput {editor} fields={false} placeholder="e.g. SUPPLY FAN" value={one.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: v }))} /></label>
       </div>
       <p class="hint">
         {#if f}Shown on sheet {f.page.number} at {zoomText(f.it.zoom ?? 1)}. <button class="link-btn" onclick={() => editor.goTo(f.it.id)}>Show it →</button>
@@ -180,7 +181,8 @@
       </label>
       <label>
         Text (a line break for a second line)
-        <textarea rows="2" value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))}></textarea>
+        <!-- With the picker (v0.8 E306): a field (its serial number, say) or a drafting character where the caret is. -->
+        <FieldInput {editor} multiline value={one.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: v }))} />
       </label>
       <!-- A text height a line (v0.8 E23): the second line's beside the first's, the first's unless typed. -->
       <div class="pair2">
@@ -410,7 +412,7 @@
       <!-- A door device's text is its part's label and nothing else (v0.8 E184): edited on the part in Draft. -->
       <label>
         Label (instead of its tag)
-        <input value={one.text ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: e.currentTarget.value }))} />
+        <FieldInput {editor} fields={false} value={one.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: v }))} />
       </label>
     {/if}
     {#if one.kind === "earthbar"}
@@ -872,11 +874,6 @@
   .fill.over,
   .warn {
     color: var(--warn);
-  }
-  textarea {
-    width: 100%;
-    box-sizing: border-box;
-    font: inherit;
   }
   .refs {
     display: flex;
