@@ -188,6 +188,9 @@ As the kickoff says.
   - The rule and the question are `src/server/handover.ts`. After *Enter* it takes the same port as the old one lets it go, trying for 5 s. With one too old to be told (no *Quit Ferrule*), it tries for 2 minutes while its console window is closed by hand.
   - Ctrl+C at the question is Esc.
   - Tried for real: 0.8.180 left running, this build started at a console. The question showed, *Enter* closed 0.8.180, and this build answered on its port.
+- **Step 3 (PR 380):** E313 and E314, as §4.
+  - **E313:** `railSlots` draws no slot under 26 mm long or 12.3 mm across (`RAIL_SOLID_UNDER`), and never shortens one. KS-01's backplate (sheet 13) gains rails of 20, 15 and 7.5 mm beside the 28 mm one. Check's info lines grow by their three, pinned. Only sheet 13 moved.
+  - **E314:** the failing case first (a part 20 mm from its neighbour, where the drop rule's *within its width or 10 mm* butted it back). A typed figure goes through `railPlacement`'s `typed` choice: exactly where it puts it, refused over a neighbour or off the rail's end. A drag and a drop are as before.
 
 ## 7. What follows
 

@@ -765,7 +765,8 @@
       if (it.kind === "device") {
         const n = { ...it, x: it.x + d[0], y: it.y + d[1] };
         const ry = snapToRail(on, n);
-        dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld });
+        // A figure typed is kept (v0.8 E314): never put against a neighbour; refused, with why, over one or off the rail.
+        dropGaDevice(p, pid, it.id, { x: n.x, y: ry ?? n.y }, { free: altHeld, typed: true });
       } else moveGaItems(p, pid, [it.id], d);
     });
     const pushed = ok ? pushedLine(pid, before, [it.id]) : null;

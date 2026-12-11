@@ -2944,11 +2944,11 @@ export function placeGaDevice(project: Project, pageId: string, item: Omit<GaIte
 }
 
 /** A device dragged on a layout (v0.8 E195): as placing, the one dragged left out of the row it's dropped into. */
-export function dropGaDevice(project: Project, pageId: string, id: string, to: { x: number; y: number }, opts: { free?: boolean } = {}): void {
+export function dropGaDevice(project: Project, pageId: string, id: string, to: { x: number; y: number }, opts: { free?: boolean; typed?: boolean } = {}): void {
   const page = gaPage(project, pageId);
   const it = page.gaItems.find((x) => x.id === id);
   if (!it) throw new OpError(`No GA item "${id}"`);
-  const at = railPlacement(page, { x: to.x, y: to.y, w: it.w, h: it.h }, { free: opts.free, ignore: [id] });
+  const at = railPlacement(page, { x: to.x, y: to.y, w: it.w, h: it.h }, { free: opts.free, typed: opts.typed, ignore: [id] });
   if ("error" in at) throw new OpError(at.error);
   for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, 0]);
   moveGaItems(project, pageId, [id], [at.x - it.x, at.y - it.y]);
