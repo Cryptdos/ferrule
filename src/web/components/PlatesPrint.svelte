@@ -6,14 +6,16 @@
   import type { Project } from "../../core/model";
   import { platesToMake } from "../../core/platemake";
   import { symbolPaths } from "../../core/plates";
-  import { layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
+  import TitleBlock from "./TitleBlock.svelte";
+  import { cutoutLabel, layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
 
   let { project }: { project: Project } = $props();
+  /** The title block's page: the set's first sheet, titled *Label plates* (v0.8 E311). */
+  const titlePage = $derived(project.pages[0] ? { ...project.pages[0], title: "Label plates", alone: undefined } : null);
 
   const plates = $derived(platesToMake(project));
   const pages = $derived(layoutPlates(plates));
   const info = $derived(project.project);
-  const issue = $derived(project.revisions[project.revisions.length - 1]?.rev ?? "");
   const colX = SCHEDULE_COLUMNS.reduce<number[]>((a, c, i) => [...a, i ? a[i - 1]! + SCHEDULE_COLUMNS[i - 1]!.w : 10], []);
   const tableW = SCHEDULE_COLUMNS.reduce((a, c) => a + c.w, 0);
   const LINE = SCHEDULE_TEXT * 1.3;
@@ -28,10 +30,9 @@
     <text class="head" x="10" y="21">{info.title}{info.panelName ? ` · ${info.panelName}` : ""}</text>
     <text class="head" x={PLATES_PAGE.w - 10} y="15" text-anchor="end">{plates.length} {plates.length === 1 ? "plate" : "plates"}</text>
     <line class="rule" x1="5" y1="24" x2={PLATES_PAGE.w - 5} y2="24" />
-    <!-- The foot: the set's drawing ref., issue and serial number, and the page. -->
-    <line class="rule" x1="5" y1={PLATES_BOTTOM + 2} x2={PLATES_PAGE.w - 5} y2={PLATES_BOTTOM + 2} />
-    <text class="foot" x="10" y={PLATES_BOTTOM + 6.5}>Drawing ref. {info.drawingNo || "—"} · Issue {issue || "—"} · Serial no. {info.serialNo || "—"}</text>
-    <text class="foot" x={PLATES_PAGE.w - 10} y={PLATES_BOTTOM + 6.5} text-anchor="end">Page {n + 1} of {pages.length}</text>
+    <!-- The foot: the set's title block strip, as on a drawing sheet (v0.8 E311), its sheet the page and its drawing
+         ref. with *label plates*; the serial under it. -->
+    {#if titlePage}<TitleBlock {project} page={titlePage} sheet="{n + 1} of {pages.length}" refSuffix="label plates" />{/if}
 
     {#if pg.schedule}
       {@const s = pg.schedule}
@@ -73,7 +74,11 @@
           {:else}<rect class="cut" x={(c.at[0] - (c.w ?? 0) / 2) * k} y={(c.at[1] - (c.h ?? 0) / 2) * k} width={(c.w ?? 0) * k} height={(c.h ?? 0) * k} />{/if}
           <line class="ctr" x1={c.at[0] * k - 2} y1={c.at[1] * k} x2={c.at[0] * k + 2} y2={c.at[1] * k} />
           <line class="ctr" x1={c.at[0] * k} y1={c.at[1] * k - 2} x2={c.at[0] * k} y2={c.at[1] * k + 2} />
-          <text class="dim" x={c.at[0] * k + 1.2} y={c.at[1] * k - 1.2}>{c.d ? `Ø${r1(c.d)}` : `${r1(c.w ?? 0)} × ${r1(c.h ?? 0)}`}</text>
+          <!-- Its size clear of the centre mark (v0.8 E308): inside the hole where it fits, else on a short leader. -->
+          {@const ct = c.d ? `Ø${r1(c.d)}` : `${r1(c.w ?? 0)} × ${r1(c.h ?? 0)}`}
+          {@const cl = cutoutLabel(c, k, ct)}
+          {#if cl.leader}<line class="ctr" x1={cl.leader[0]} y1={cl.leader[1]} x2={cl.leader[2]} y2={cl.leader[3]} />{/if}
+          <text class="dim" x={cl.x} y={cl.y}>{ct}</text>
         {/each}
         {#each p.holes.at as q, i (i)}<circle class="hole" cx={q[0] * k} cy={q[1] * k} r={Math.max(0.3, (p.holes.d * k) / 2)} />{/each}
         <!-- Ordinates from its top left corner: along its top, then down its left. -->
@@ -119,8 +124,7 @@
     font-size: 5px;
     font-weight: bold;
   }
-  .head,
-  .foot {
+  .head {
     font-size: 2.8px;
   }
   .cell {

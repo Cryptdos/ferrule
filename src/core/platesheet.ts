@@ -7,12 +7,14 @@
 import type { PlateToMake } from "./platemake";
 import { cutoutsText, engravingText, heightsText } from "./platemake";
 import { textWidth } from "./textwidth";
+import { TITLE_BLOCK_MM } from "./geometry";
 
 export const PLATES_PAGE = { w: 297, h: 210 };
 const M = 10;
 /** Where the content starts under the head, and ends over the foot. */
 export const PLATES_TOP = 30;
-export const PLATES_BOTTOM = PLATES_PAGE.h - 12;
+/** Above the set's title block strip at each page's foot (v0.8 E311), as on a drawing sheet. */
+export const PLATES_BOTTOM = TITLE_BLOCK_MM.y - 3;
 /** The scales a plate is drawn at, the largest that fits (§5 point 10): 1:1, 1:2, 1:5, 1:10. */
 export const PLATE_SCALES = [1, 2, 5, 10] as const;
 
@@ -139,11 +141,39 @@ export function contentWidth(p: PlateToMake, s: number): number {
 /** A scale as it's written beside a tag: *1:1*, *drawn 1:2*. */
 export const scaleNote = (s: number): string => (s === 1 ? "1:1" : `drawn 1:${s}`);
 
-/** A plate's ordinates along its top and down its left, mm from its top left corner: its ends, its cut-outs' and holes' centres. */
+/**
+ * Its blocks of words (v0.8 E309), each by its middle, mm from the plate's top left: its own lines as one block, and
+ * the captions in runs of lines one under another at the same middle. An engraver sets text by its centre.
+ */
+export function wordBlocks(p: PlateToMake): { x: number; y: number }[] {
+  const mid = (t: PlateToMake["lines"][number]) => (t.anchor === "middle" ? t.at[0] : t.anchor === "start" ? t.at[0] + textWidth(t.text, t.mm) / 2 : t.at[0] - textWidth(t.text, t.mm) / 2);
+  const runs: PlateToMake["lines"][] = [];
+  if (p.lines.length) runs.push(p.lines);
+  for (const c of p.captions) {
+    const last = runs.length > (p.lines.length ? 1 : 0) ? runs[runs.length - 1]! : null;
+    const prev = last?.[last.length - 1];
+    if (last && prev && !c.angle && !prev.angle && Math.abs(mid(prev) - mid(c)) < 0.2 && Math.abs(c.at[1] - prev.at[1] - c.mm * 1.3) < 0.3) last.push(c);
+    else runs.push([c]);
+  }
+  return runs.map((ls) => ({ x: (Math.min(...ls.map(mid)) + Math.max(...ls.map(mid))) / 2, y: (ls[0]!.at[1] + ls[ls.length - 1]!.at[1]) / 2 }));
+}
+
+/** Its words centred on it both ways (v0.8 E309): one block, at its middle. They carry no ticks; its note says *text centred*. */
+export function textCentred(p: PlateToMake): boolean {
+  const b = wordBlocks(p);
+  return b.length === 1 && Math.abs(b[0]!.x - p.w / 2) < 0.15 && Math.abs(b[0]!.y - p.h / 2) < 0.15;
+}
+
+/** A plate's ordinates along its top and down its left, mm from its top left corner: its ends, its cut-outs' and holes' centres, and its words' middles (v0.8 E309). */
 export function ordinates(p: PlateToMake): { xs: number[]; ys: number[] } {
   const r = (v: number) => Math.round(v * 10) / 10;
   const xs = new Set<number>([0, r(p.w)]);
   const ys = new Set<number>([0, r(p.h)]);
+  if (!textCentred(p))
+    for (const b of wordBlocks(p)) {
+      xs.add(r(b.x));
+      ys.add(r(b.y));
+    }
   for (const c of p.cutouts) {
     xs.add(r(c.at[0]));
     ys.add(r(c.at[1]));
@@ -169,10 +199,38 @@ export function spread(at: number[], gap = 2.3): number[] {
 export function plateNote(p: PlateToMake): string {
   const heights = [...new Set(p.lines.map((l) => l.mm))];
   const parts: string[] = [];
-  if (heights.length) parts.push(`text ${heights.join(" and ")} mm`);
+  if (heights.length) parts.push(`text ${heights.join(" and ")} mm${textCentred(p) ? ", text centred" : ""}`);
   if (p.captions.length) parts.push(`captions ${[...new Set(p.captions.map((c) => c.mm))].join(" and ")} mm`);
   if (p.symbol) parts.push(`${p.symbol.name.toLowerCase()} ${Math.round(p.symbol.size)} high, at the left`);
   if (p.holes.at.length) parts.push(`${p.holes.at.length} fixing holes Ø${p.holes.d}, ${2 * p.holes.d} in`);
   else parts.push(p.fixing.toLowerCase());
   return parts.join(" · ");
+}
+
+/** The figure size on the export's drawings, mm on the page. */
+export const DIM_TEXT = 1.9;
+/** The centre mark's arm, mm on the page. */
+export const CENTRE_ARM = 2;
+
+/**
+ * Where a cut-out's size is written (v0.8 E308), mm on the page from the drawing's top left: up and to the right of
+ * the centre mark, clear of both its arms; inside the hole where it fits, else outside it on a short leader from its
+ * edge at 45°. `at` is the cut-out's centre and `k` the drawing's scale (page mm a plate mm).
+ */
+export function cutoutLabel(c: { at: [number, number]; d?: number; w?: number; h?: number }, k: number, text: string): { x: number; y: number; leader?: [number, number, number, number] } {
+  const cx = c.at[0] * k;
+  const cy = c.at[1] * k;
+  const tw = textWidth(text, DIM_TEXT);
+  const clear = CENTRE_ARM + 0.5;
+  // The room up and right of the mark, inside the hole: a circle's at 45°, a rectangle's to its corner.
+  const halfW = c.d ? (c.d * k) / 2 : ((c.w ?? 0) * k) / 2;
+  const halfH = c.d ? (c.d * k) / 2 : ((c.h ?? 0) * k) / 2;
+  const reach = c.d ? halfW * Math.SQRT1_2 : Math.min(halfW, halfH);
+  const fitsIn = c.d ? Math.hypot(clear + tw, clear + DIM_TEXT) <= halfW - 0.3 : clear + tw <= halfW - 0.3 && clear + DIM_TEXT <= halfH - 0.3;
+  if (fitsIn) return { x: cx + clear, y: cy - clear };
+  const ex = cx + reach;
+  const ey = cy - reach;
+  const ox = ex + 2.2;
+  const oy = ey - 2.2;
+  return { x: ox + 0.4, y: oy - 0.3, leader: [ex, ey, ox, oy] };
 }

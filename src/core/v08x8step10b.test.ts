@@ -29,7 +29,9 @@ describe("E192: a selector's plate", () => {
     const it = addGaItem(p, ga.id, { kind: "device", x: 100, y: 100, w: 22, h: 22, refs: [sel.id] });
     const sp = selectorPlate(p, page(), it)!;
     expect(sp.w).toBe(sp.h);
-    expect(sp.words.map((w) => [w.text, w.angle])).toEqual([["HAND", -45], ["OFF", 0], ["AUTO", 45]]);
+    // Level (v0.8 E310 turns round E192's words along their directions); the ticks keep the directions.
+    expect(sp.words.map((w) => [w.text, w.angle])).toEqual([["HAND", 0], ["OFF", 0], ["AUTO", 0]]);
+    expect(sp.ticks.map((t) => t.angle)).toEqual([-45, 0, 45]);
     expect(sp.words.every((w) => w.at[1] < it.y)).toBe(true);
     expect(sp.labels).toEqual(["MODE"]);
     expect(sp.labelAt[1]).toBeGreaterThan(it.y + it.h);
