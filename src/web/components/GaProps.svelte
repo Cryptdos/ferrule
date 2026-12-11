@@ -285,6 +285,10 @@
           {#each DOOR_LEGENDS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
         </select>
       </label>
+      <!-- Through its plate (v0.8 E296): one plate the device goes through, its legend on its side; held by the device. -->
+      <label class="tick" title="One plate the device goes through, its legend on the side Legend says: held by the device, adhesive, no holes. Unticked, its legend is a plate of its own beside it">
+        <input type="checkbox" checked={one.through === true} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { through: e.currentTarget.checked || undefined }))} /> Through its plate
+      </label>
     {/if}
     {#if one.kind === "device" && one.refs?.length}
       <div class="refs">
@@ -693,6 +697,11 @@
     background: transparent;
     color: var(--text-3);
     border-style: dashed;
+  }
+  label.tick {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
   }
   .pair2 {
     display: grid;

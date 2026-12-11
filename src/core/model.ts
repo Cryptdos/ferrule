@@ -68,8 +68,9 @@ export const FORMAT = "ferrule";
  * 60: v0.8.x12 step 1 (E295), a network's runs: sets of devices on it with no plant made for each.
  * 61: v0.8.x12 step 2 (E295), a run's block on a sheet (symbol `run`).
  * 62: v0.8.x12 step 5 (E23), a label plate's colour, symbol, fixing and second line's height.
+ * 63: v0.8.x12 step 7b (E296), a door lamp's or push button's legend through its plate.
  */
-export const FORMAT_VERSION = 62;
+export const FORMAT_VERSION = 63;
 
 export type ParamValue = string | number | boolean;
 
@@ -373,6 +374,11 @@ export interface GaItem {
   holeMm?: number;
   /** A label plate's second line's engraved height, mm (v0.8 E23): unset the first's. */
   text2Mm?: number;
+  /**
+   * A lamp's or push button's legend through its plate (v0.8 E296): one plate the device goes through, its legend on
+   * its side of the hole, held by the device (adhesive, no holes). Unset: the legend a plate of its own beside it.
+   */
+  through?: true;
   /** A door device's legend (v0.8 E5): unset above it (v0.8 E180), or below, left or right of it. */
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */

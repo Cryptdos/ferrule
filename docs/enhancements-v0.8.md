@@ -3549,7 +3549,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **Goes with** E1, E4, E5, E296.
 
 
-- [ ] **E296. A lamp's or push button's legend through its plate.** *Tweak. LA-41, E5, E192, E4. Raised and ruled 11 Dec 2026, by voice, preparing the twelfth fix build, and built in it.*
+- [x] **E296. A lamp's or push button's legend through its plate.** *Built: PR 374.* *Tweak. LA-41, E5, E192, E4. Raised and ruled 11 Dec 2026, by voice, preparing the twelfth fix build, and built in it.*
 
   - *Your ruling:* a lamp's own legend plate can have the lamp through it, as a selector's has (E192). It's held by the lamp through its hole, so it's adhesive, with no fixing holes. The legend is still above, below, left or right of the hole. *Your words:* not used often, but there'll be a time we need it, so it's important to have it supported.
   - **A lamp's or push button's legend gains a tick, *Through its plate*** (off unless ticked), beside *Legend* (*Above*, *Below*, *Left*, *Right*, as now). Off: as now, the legend a plate of its own beside the device. Ticked: one plate the device goes through, its hole in the plate and the legend on the side *Legend* says, sized from the hole and the words as a selector's plate is (E192). Ticking it doesn't move the device.
