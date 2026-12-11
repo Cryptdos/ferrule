@@ -3794,7 +3794,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E317, E314.
 
-- [ ] **E317. A marker schedule for terminal strips.** *Missing. SC (schedules), the wire marker export. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; its columns are my call.*
+- [x] **E317. A marker schedule for terminal strips.** *Built: PR 387.* *Missing. SC (schedules), the wire marker export. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; its columns are my call.*
 
   **What's wrong.** *Your remark:* an export schedule is needed for marker strips, for terminals, to go along with the wire numbers.
 

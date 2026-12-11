@@ -230,6 +230,10 @@ As the kickoff says.
   - **Layout draws each piece at its width**, so a strip with fused or disconnect terminals now shows them wider than its plain ones: CP-01's sheet 5, CP-02's sheet 33 and KS-01's X0 on sheet 13 move with it.
   - **KS-01's X5** is on sheet 25 below the rail, not on a sheet of its own: a new sheet would renumber every title block. It's linked along its top by kind (blue; the earths green-yellow) so no terminal is left unconnected, and placed on sheet 13 on a 100 mm rail of its own under the earth bars, clear of where E115's and E287's tests place a handle's body and run trunking. Its carrier has no device, so Check's count shows that case (90 of 136).
 
+- **Step 10 (PR 387):** E317, as §4. Decided in building:
+  - **Where it is:** under the wire markers on Schedules' *Markers*, with the tick off: *Terminal markers*, a row a strip (*Markers, as fitted*, *Count*), with a row before it for the strip's own marker where it has a carrier. Grouped, they're lines of the one list.
+  - **The export:** the markers CSV carries them after the wires', in its columns: *What* is *terminal* or *strip*, with the terminal's *Sheet-col*; grouped, *Goes on* is *Terminal* or *Strip*.
+  - The strip window's *Export marker schedule…* (in E316's picture) isn't built: the schedule is one export with the wires', as the entry has it.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.
