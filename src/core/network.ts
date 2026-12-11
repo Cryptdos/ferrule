@@ -154,7 +154,10 @@ export function networkChain(project: Project, net: Network): NetworkChain {
         if (owner.pins?.[du.pin]?.group !== group || !isPort(du)) continue;
       } else {
         if (!item || item.module || !isPort(du)) continue;
-        if (isSwitch(du.plant)) {
+        // A patch point (v0.8 E324) passes a cable straight through, port to port: never a device or a box.
+        if (item.equipment === "patch") {
+          // on through it, below
+        } else if (isSwitch(du.plant)) {
           if (!switchFound.has(du.plant)) switchFound.set(du.plant, { cost: c, via: through.get(u) ?? "" });
         } else if (!found.has(du.plant)) found.set(du.plant, c);
       }
@@ -163,7 +166,8 @@ export function networkChain(project: Project, net: Network): NetworkChain {
       if (done.has(v)) continue;
       const dv = devOf.get(v);
       // On through a run's block as through a device (v0.8 E295): what's past it comes after it.
-      const w = du && dv && du.plant === dv.plant ? 0 : (du && du.plant !== owner.id) || ru ? PASS + 1 : 1;
+      const patch = (d: typeof du) => !!d && plantById.get(d.plant)?.equipment === "patch";
+      const w = du && dv && du.plant === dv.plant ? 0 : (du && du.plant !== owner.id && !patch(du)) || ru ? PASS + 1 : 1;
       if (c + w < (cost.get(v) ?? Infinity)) {
         cost.set(v, c + w);
         // Out of a switch onto its wires, what's reached hangs from it; within it, or through anything else, as before.
@@ -358,8 +362,11 @@ export function networkData(project: Project): NetworkData {
     });
     const descriptions = devices.map((d) => d.description);
     const back = net.kind === "bus" ? backInPanel(project, net) : "";
+    // Leaving a gateway's or level converter's port (v0.8 E324): drawn from its box, where it's drawn.
+    const src = net.port ? project.plant.find((p) => p.id === net.port!.plant) : undefined;
     return {
       net,
+      ...(src?.equipment ? { from: tagOf(src) } : {}),
       devices: devices.map(tagOf),
       ...(descriptions.some(Boolean) ? { descriptions } : {}),
       ...(runs.length ? { runs } : {}),
@@ -393,7 +400,8 @@ export function networkData(project: Project): NetworkData {
     ...(above ? { above } : {}),
     lans: nets.filter((n) => n.kind === "lan" && !n.sitsOn).map(run),
     buses: nets.filter((n) => n.kind === "bus" && !n.sitsOn).map(run),
-    loose: project.plant.filter((p) => !p.module && (p.connects === "comms" || p.connects === "both") && !p.network && !chained.has(p.id)).map(tagOf),
+    // Network equipment (v0.8 E324) isn't loose: a switch is drawn where its wires are, a patch point never.
+    loose: project.plant.filter((p) => !p.module && !p.equipment && (p.connects === "comms" || p.connects === "both") && !p.network && !chained.has(p.id)).map(tagOf),
   };
 }
 

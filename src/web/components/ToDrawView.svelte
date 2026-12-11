@@ -10,6 +10,7 @@
   import { plantLabel, setQuickEntry } from "../../core/ops";
   import { startPlacing, startPlacingSets } from "../placing";
   import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
+  import { portsText } from "../../core/equipment";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
 
@@ -25,9 +26,10 @@
   /** Networked Devices (v0.8 E295, E299): a network's sets next to each other in its order, one block on a sheet. */
   const runs = $derived(allGroups(editor.project).map((r) => ({ ...r, sheets: blockSheets(editor.project, r.group.id) })));
   const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
-  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length);
+  const eqLeft = $derived(lists.equipment.filter((x) => !x.sheets.length));
+  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length + lists.equipment.length);
   const panelLeft = $derived(lists.panel.filter((x) => !x.sheets.length));
-  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length);
+  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length + eqLeft.length);
 
   /** The plant whose pins are being given, and the line being edited. */
   let pinning: { id: string; spec: string } | null = $state(null);
@@ -130,10 +132,18 @@
       {/each}
     {/if}
 
-    {#if runs.length}
+    {#if runs.length || lists.equipment.length}
       <!-- Networked Devices (v0.8 E295, E299): a block for a network's sets next to each other in its order, for the leg
-           OUT (and RETURN where it ends in the panel). -->
-      <div class="group">Networked Devices <span class="hint">{runsLeft.length} of {runs.length} left · a block each</span></div>
+           OUT (and RETURN where it ends in the panel); and each piece of network equipment (E324), a block each. -->
+      <div class="group">Networked Devices <span class="hint">{runsLeft.length + eqLeft.length} of {runs.length + lists.equipment.length} left · a block each</span></div>
+      {#each lists.equipment as t (t.item.id)}
+        <div class="row">
+          {#if t.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
+          <strong>{plantLabel(t.item)}</strong>
+          <span class="what">{t.item.description || "—"} · {portsText(t.item)}{#if t.sheets.length}<span class="dim"> · {sheets(t.sheets)}</span>{/if}</span>
+          {#if !t.sheets.length}<button onclick={() => place(t)} title="Place its block on the open sheet in Draft: its power terminals and its ports along its edge">Place on sheet</button>{/if}
+        </div>
+      {/each}
       {#each runs as r (r.group.id)}
         {@const ss = r.group.sets}
         <div class="row">

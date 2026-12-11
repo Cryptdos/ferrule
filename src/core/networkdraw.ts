@@ -47,6 +47,11 @@ export interface NetworkRun {
   runs?: { at: number; via: number; count: number; sets: { tags: string; what: string; addresses: string }[] }[];
   /** Where it comes back into the panel (v0.8 E294): the terminals its return leg lands on (*X20 : 4 5 6*). */
   back?: string;
+  /**
+   * The network equipment it leaves from (v0.8 E324), a gateway's or level converter's tag: drawn hanging from that
+   * box, at the foot of the column that draws it, rather than from the controller. From the controller where it isn't drawn.
+   */
+  from?: string;
 }
 
 const TAG = textUnits("tag");
@@ -115,9 +120,12 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
   /** One entry of a network, in its order: a device, one set of a run, or where it comes back into the panel. */
   type Entry = { kind: "device"; k: number } | { kind: "set"; set: { tags: string; what: string; addresses: string } } | { kind: "back"; text: string };
   const entryH = (e: Entry) => (e.kind === "set" ? RUN_H : e.kind === "back" ? 5.2 : DEV_H);
+  /** Each device box drawn, by tag: its foot's middle (v0.8 E324), for a network leaving it. */
+  const feet = new Map<string, [number, number]>();
   const drawEntry = (n: NetworkRun, e: Entry, bx: number, by: number) => {
     if (e.kind === "device") {
       prims.push(box(bx, by, devW, DEV_H));
+      feet.set(n.devices[e.k]!, [bx + devW / 2, by + DEV_H]);
       let ty = by + 0.6 + NOTE * 0.75;
       prims.push(txt(bx + devW / 2, ty, n.devices[e.k]!, NOTE));
       const desc = n.descriptions?.[e.k];
@@ -309,12 +317,40 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
     // A line a network (v0.8 E323), each down from its own place on the controller's foot: the lines of a later band
     // run to the left of an earlier band's, and within a band, left to right; so no two cross or share a line.
     const LANE = 1.4;
-    const gutter = cx + 2 + LANE * nets.length;
-    const colW = (n: NetworkRun) => Math.max(textWidth(heading(n), NOTE) + 3, Math.min(width - 6, 4 + Math.min(most(n), 4) * (devW + 3.4) + 5 * (n.switches?.length ?? 0)));
+    // A network leaving equipment that's a device on another network (v0.8 E324) hangs from it, not from the controller.
+    // A network leaving equipment that's a device on another network (v0.8 E324) is drawn from that box, in a band
+    // below the one that draws it, after that band's own columns: those found round by round, as one may leave
+    // equipment on another that does. One whose equipment isn't drawn is drawn from the controller.
+    const onward: NetworkRun[] = [];
+    {
+      const reached = new Set(nets.filter((n) => !n.from).flatMap((n) => n.devices));
+      for (let more = true; more; ) {
+        more = false;
+        for (const n of nets) {
+          if (n.from && !onward.includes(n) && reached.has(n.from)) {
+            onward.push(n);
+            for (const t of n.devices) reached.add(t);
+            more = true;
+          }
+        }
+      }
+    }
+    const cols = nets.filter((n) => !onward.includes(n));
+    const gutter = cx + 2 + LANE * cols.length;
+    const contentW = (n: NetworkRun) => Math.min(width - 6, 4 + Math.min(most(n), 4) * (devW + 3.4) + 5 * (n.switches?.length ?? 0));
+    // A heading wider than its column's entries goes onto two lines (v0.8 E324): its port and name, then the rest.
+    const headLines = (n: NetworkRun): string[] => {
+      const one = heading(n);
+      if (textWidth(one, NOTE) + 3 <= contentW(n)) return [one];
+      const at = one.indexOf(" · ");
+      return at > 0 ? [one.slice(0, at), one.slice(at + 3)] : [one];
+    };
+    const colW = (n: NetworkRun) => Math.max(...headLines(n).map((l) => textWidth(l, NOTE) + 3), contentW(n));
     // First, the bands: which networks go on each, and their columns' places.
-    const bands: { n: NetworkRun; x: number; w: number }[][] = [[]];
+    type Col = { n: NetworkRun; x: number; w: number; from?: string };
+    const bands: Col[][] = [[]];
     let x = gutter + 3;
-    for (const n of nets) {
+    for (const n of cols) {
       const w = Math.min(colW(n), width - gutter - 3);
       if (x > gutter + 3 && x + w > width) {
         bands.push([]);
@@ -323,26 +359,51 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
       bands[bands.length - 1]!.push({ n, x, w });
       x += w + 5;
     }
+    // Then each network leaving equipment, at the end of the first band below its equipment's with room for it.
+    const bandOf = new Map<string, number>();
+    bands.forEach((b, bi) => b.forEach((c) => c.n.devices.forEach((t) => bandOf.set(t, bi))));
+    for (const n of onward) {
+      const w = Math.min(colW(n), width - gutter - 3);
+      const endOf = (b: Col[]) => (b.length ? b[b.length - 1]!.x + b[b.length - 1]!.w + 5 : gutter + 3);
+      let bi = (bandOf.get(n.from!) ?? 0) + 1;
+      while (bi < bands.length && endOf(bands[bi]!) + w > width && bands[bi]!.length) bi++;
+      if (bi >= bands.length) bands.push([]);
+      const b = bands[bi]!;
+      b.push({ n, x: endOf(b), w, from: n.from! });
+      for (const t of n.devices) bandOf.set(t, bi);
+    }
     // Each line's place on the controller's foot: later bands left, within a band left to right.
-    const order = bands.flatMap((b, bi) => b.map((c, ci) => ({ c, key: (bands.length - 1 - bi) * 1000 + ci })));
+    const order = bands.flatMap((b, bi) => b.filter((c) => !c.from).map((c, ci) => ({ c, key: (bands.length - 1 - bi) * 1000 + ci })));
     const sorted = [...order].sort((a, b) => a.key - b.key);
     const laneX = new Map(sorted.map((o, i) => [o.c, cx + 2 + LANE * i]));
     let bandTop = topY + headH + 3;
     for (const band of bands) {
-      const m = band.length;
+      const own = band.filter((c) => !c.from);
+      const m = own.length;
+      const ons = band.filter((c) => c.from);
       let bandH = 0;
-      band.forEach((c, i) => {
+      band.forEach((c) => {
         const n = c.n;
-        const lx = laneX.get(c)!;
-        // Later columns turn higher, so a line never crosses another's drop.
-        const turnY = bandTop + (m - 1 - i) * LANE;
-        const headY = bandTop + (m - 1) * LANE + 3.2;
+        const i = own.indexOf(c);
+        // Later columns turn higher, so a line never crosses another's drop. A line from equipment (v0.8 E324) turns
+        // above all of the controller's, so crosses none of their drops; later ones of those higher again.
+        const k = ons.indexOf(c);
+        const turnY = c.from ? bandTop - 1 - (ons.length - 1 - k) * LANE : bandTop + (m - 1 - i) * LANE;
+        const headY = bandTop + Math.max(0, m - 1) * LANE + 3.2;
+        const hl = headLines(n);
+        const more = (hl.length - 1) * 2.6;
         // *Addresses by others* (v0.8 E305): said under its name, its column moved down for it.
         const others = n.net.byOthers ? 2.6 : 0;
-        const top = headY + 2.8 + others;
-        prims.push(line([lx, topY + headH], [lx, turnY], [c.x, turnY], [c.x, top]));
-        prims.push(txt(c.x + 1.2, headY, heading(n), NOTE, "start"));
-        if (others) prims.push(txt(c.x + 1.2, headY + others, "addresses by others", NOTE, "start"));
+        const top = headY + 2.8 + more + others;
+        if (c.from) {
+          const [fx, fy] = feet.get(c.from)!;
+          prims.push(line([fx, fy], [fx, turnY], [c.x, turnY], [c.x, top]));
+        } else {
+          const lx = laneX.get(c)!;
+          prims.push(line([lx, topY + headH], [lx, turnY], [c.x, turnY], [c.x, top]));
+        }
+        hl.forEach((l, k) => prims.push(txt(c.x + 1.2, headY + 2.6 * k, l, NOTE, "start")));
+        if (others) prims.push(txt(c.x + 1.2, headY + more + others, "addresses by others", NOTE, "start"));
         const under = n.net.kind === "lan" ? lanUnder(n, c.x, top, -1, c.w) : busUnder(n, c.x, top, c.w);
         if (n.net.kind === "lan" && !n.devices.length && !n.switches?.length && !n.runs?.length) prims.push(txt(c.x + 2, top + 2.5, "no devices yet", NOTE, "start"));
         bandH = Math.max(bandH, top - bandTop + under.h);

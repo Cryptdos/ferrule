@@ -18,7 +18,8 @@ describe("E293: traced as it's wired", () => {
     const { project, plant } = ks();
     const ch = networkChain(project, lan(project, "LAN through a switch"));
     expect(ch.drawn).toBe(true);
-    expect(ch.devices.map((d) => d.id)).toEqual([plant.display!.id]);
+    // Since v0.8.x13 (E324) the M-Bus gateway is on it too, under the switch.
+    expect(ch.devices.map((d) => d.id)).toEqual([plant.display!.id, plant.mbusGateway!.id]);
     expect(ch.switches.map((s) => [s.item.id, s.via])).toEqual([[plant.netSwitch!.id, ""]]);
     expect(ch.via.get(plant.display!.id)).toBe(plant.netSwitch!.id);
   });
@@ -33,7 +34,7 @@ describe("E293: traced as it's wired", () => {
     const { project, plant } = ks();
     setEquipmentKind(project, plant.netSwitch!.id, "gateway");
     expect(isNetSwitch(project, plant.netSwitch!)).toBe(false);
-    expect(networkChain(project, lan(project, "LAN through a switch")).devices.map((d) => d.id)).toEqual([plant.netSwitch!.id, plant.display!.id]);
+    expect(networkChain(project, lan(project, "LAN through a switch")).devices.map((d) => d.id)).toEqual([plant.netSwitch!.id, plant.display!.id, plant.mbusGateway!.id]);
   });
 });
 
@@ -50,14 +51,16 @@ describe("E293's tick, turned round by E324", () => {
 });
 
 describe("E293: the drawing", () => {
-  test("no box named Switch; the switch a box with its tag and description; one device on that LAN", () => {
+  test("no box named Switch; the switch a box with its tag and description; two devices on that LAN", () => {
     const { project, plant } = ks();
     const t = texts(networkDiagram(networkData(project)).prims);
     expect(t).not.toContain("Switch");
     expect(t).toContain(plant.netSwitch!.tag);
-    expect(t).toContain("Network switch, three ports");
-    expect(t.some((x) => /LAN through a switch · BACnet\/IP · 192\.168\.30\.0\/24 · 1 device$/.test(x))).toBe(true);
-    expect(t.some((x) => /LAN straight · .* · 1 device$/.test(x))).toBe(true);
+    expect(t).toContain("Network switch, ten ports");
+    expect(t.some((x) => /LAN through a switch · BACnet\/IP · 192\.168\.30\.0\/24 · 2 devices$/.test(x))).toBe(true);
+    // A heading wider than its column's entries on two lines (v0.8.x13, E324): its port and name, then the rest.
+    expect(t).toContain("U18-11 ETH B: LAN straight");
+    expect(t.some((x) => /^BACnet\/IP · .* · 1 device$/.test(x))).toBe(true);
   });
   test("each heading clear of every line", () => {
     const { project } = ks();
@@ -91,6 +94,7 @@ describe("E293: addresses", () => {
       [plant.gateway!.id, true, false],
       [plant.netSwitch!.id, false, true],
       [plant.display!.id, false, false],
+      [plant.mbusGateway!.id, false, false],
     ]);
     expect(checkProject(project).some((f) => /no address yet/.test(f.message))).toBe(false);
   });

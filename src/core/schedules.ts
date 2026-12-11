@@ -526,7 +526,9 @@ export function billOfMaterials(project: Project): BomRow[] {
           const m = project.plant.find((x) => x.id === it.module);
           // Plant in the panel (v0.4.x T3): its generic size's name until a device is picked.
           if (m && !m.module) {
-            add(`gen:panelPlant`, { item: `${sizes.panelPlant!.label} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
+            // Network equipment (v0.8 E324) by its kind until its device is picked.
+            if (m.equipment) add(`gen:eq:${m.equipment}`, { item: `${m.description || "Network equipment"} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
+            else add(`gen:panelPlant`, { item: `${sizes.panelPlant!.label} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, [m.tag]);
             continue;
           }
           const type = m?.module ? moduleTypeName(m.module) : "module";

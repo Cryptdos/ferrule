@@ -3866,7 +3866,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's three networks and a site LAN in the view and in the network PDF.
 
-- [ ] **E324. Network equipment is made and kept in the Network view, not ticked on plant.** *Tweak. DE-99, DE-117, E293, E295, E299, SC-8, LA-33. Raised 11 Dec 2026, 18:36, as the thirteenth fix build started; ruled the same evening by your answers. **For the thirteenth fix build, after E323.** Turns round E293's *Network switch* tick on a plant and on its device.*
+- [x] **E324. Network equipment is made and kept in the Network view, not ticked on plant.** *Built: PRs 392, 393.* *Tweak. DE-99, DE-117, E293, E295, E299, SC-8, LA-33. Raised 11 Dec 2026, 18:36, as the thirteenth fix build started; ruled the same evening by your answers. **For the thirteenth fix build, after E323.** Turns round E293's *Network switch* tick on a plant and on its device.*
 
   **What's wrong.** *Your remark:* setting a switch as a plant with an *is switch* field is over the top. A switch should be made from the Network view and placed via *Networked Devices*, as sets are, so network devices are managed from the Network tab, with their ports set up there (how many Ethernet ports, say). Purely networked devices that aren't plant are then added and managed from one place. The *is switch* flag on a plant was the wrong move.
 
