@@ -16,15 +16,15 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
   test("a picked module, slot or the controller: one strip under the rail", () => {
     const m = markup(view);
     expect(m.indexOf('<div class="mstrip"><ControllerProps {editor} part="strip" /></div>')).toBeGreaterThan(m.indexOf('<div class="rail"'));
-    expect(m.indexOf('<div class="mstrip">')).toBeLessThan(m.indexOf('<div class="mods">'));
+    expect(m.indexOf('<div class="mstrip">')).toBeLessThan(m.indexOf('<div class="mods"'));
     const p = markup(props);
     for (const t of ["<label>Type", "<label>Device", ">← Move</button>", ">Move →</button>", ">Terminals…</button>", ">Delete</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
   });
-  test("a channel or a point: the strip at the foot, Equipment's for a field plant's point", () => {
+  test("a channel or a point: a panel from the right (since v0.8.x13, E321), Equipment's for a field plant's point", () => {
     const m = markup(view);
     expect(m).toContain('{#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}');
-    expect(m.indexOf('<div class="strip"')).toBeGreaterThan(m.indexOf('<div class="mscroll">'));
-    expect(m).toContain('title="Close (Esc)"');
+    expect(m.indexOf("<PointPanel")).toBeGreaterThan(m.indexOf('<div class="mscroll">'));
+    expect(m).toContain("onclose={");
   });
   test("R49 is written in, under G", () => {
     const i = rules.indexOf("- **R49. Design is edited in place and has no Properties column**");

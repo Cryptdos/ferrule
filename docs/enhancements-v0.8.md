@@ -3824,7 +3824,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 17's TIMED A and TIMED B, one of each kind.
 
-- [ ] **E320. A plant's terminals fold away at the foot of its page.** *Tweak. DE-12, E277, E292. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 6. Ruled 11 Dec 2026: the picture is good (turns round E277).*
+- [x] **E320. A plant's terminals fold away at the foot of its page.** *Built: PR 394.* *Tweak. DE-12, E277, E292. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 6. Ruled 11 Dec 2026: the picture is good (turns round E277).*
 
   **What's wrong.** *Your remarks:* Equipment's terminals should be a section at the bottom that opens and folds; they're edited once, or taken from the device, and then seldom touched, so they take a lot of room with little to do. The device's settings can be fitted much more tidily: they take half the height of the page.
 
@@ -3835,7 +3835,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E321.
 
-- [ ] **E321. A point opens in a panel from the right.** *Tweak. E292, DE (points). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good (turns round E292's strip at the foot, and R49's wording with it).*
+- [x] **E321. A point opens in a panel from the right.** *Built: PR 394.* *Tweak. E292, DE (points). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good (turns round E292's strip at the foot, and R49's wording with it).*
 
   **What's wrong.** *Your remark:* a point read better down the page than across it; maybe a fly-out from the right that sits over the layout, not from the bottom, which doesn't read well with little height.
 
