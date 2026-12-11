@@ -7,6 +7,7 @@ import type { PlantItem } from "../core/model";
 import { freeSections, plantDrawnOnce, sectionTerminals, viewsOf } from "../core/modules";
 import { moduleParam, plantPinsParam } from "../core/ops";
 import type { Editor } from "./editor.svelte";
+import { findRun, runBlockParams, runSheets } from "../core/runs";
 
 export function startPlacing(editor: Editor, item: PlantItem): boolean {
   if (!item.terminals.length) {
@@ -46,5 +47,32 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
     ...(item.module ? { pmod: moduleParam(item, editor.project) } : {}),
   };
   editor.flash(`Click on the sheet to place ${item.tag || "it"}${item.module ? ", at the top" : ""}`);
+  return true;
+}
+
+/** Placing a run's block (v0.8 E295): once, on a schematic sheet in Draft, its terminals as its network and run say. */
+export function startPlacingRun(editor: Editor, runId: string): boolean {
+  const f = findRun(editor.project, runId);
+  if (!f) return false;
+  const where = runSheets(editor.project, runId);
+  if (where.length) {
+    editor.flash(`${f.run.name} is drawn already, on sheet ${where[0]}`);
+    return false;
+  }
+  if (editor.mode !== "draft") editor.mode = "draft";
+  if (editor.page.ga || editor.page.spare) {
+    const pages = editor.project.pages;
+    const i = editor.pageIndex;
+    const next = [...pages.slice(i + 1), ...pages.slice(0, i).reverse()].find((pg) => !pg.ga && !pg.spare);
+    if (!next) {
+      editor.flash("There's no schematic sheet to place it on: add one first");
+      return false;
+    }
+    editor.setPage(next.id);
+  }
+  editor.tool = "place";
+  editor.placeSymbol = "run";
+  editor.placeParams = runBlockParams(editor.project, runId);
+  editor.flash(`Click on the sheet to place ${f.run.name}'s block`);
   return true;
 }

@@ -1,3 +1,4 @@
+import { runBlockLines } from "./runs";
 import { projectMemo } from "./elementindex";
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
@@ -120,6 +121,7 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     t.names = Object.fromEntries(project.distributions.filter((d) => d.supply === el.params.supply && !d.from).map((d) => [d.role, d.name]));
   if (el.symbol === "ctrlmap") t.modules = controllerMapEntries(project, String(el.params.ctrl ?? ""));
   if (el.symbol === "netmap") t.network = networkData(project);
+  if (el.symbol === "run") t.run = runBlockLines(project, String(el.params.run ?? ""));
   if (el.symbol === "revtable") t.rows = revisionRows(project);
   else if (el.symbol === "wiresizes") t.rows = wireSizeRows(project, el);
   else if (el.symbol === "bomtable") t.bom = billOfMaterials(project).map((r) => [r.sheet, r.item, r.maker, r.part, String(Math.round(r.quantity * 100) / 100), r.unit, r.tags]);

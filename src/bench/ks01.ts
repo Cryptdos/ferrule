@@ -19,6 +19,7 @@
  * builds it.
  */
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
+import { addRun, addSet, placeRunBlock, updateRun } from "../core/runs";
 import { setAddress, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
@@ -74,7 +75,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1467,6 +1468,56 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   ]);
   routePage(avoid, netSheet);
   const netDiagram = placeNetworkSheet(p);
+
+  // ---------------------------------------------------------------- 20. Run
+  // E295 (v0.8.x12): a run, many field devices on a bus with no plant made for each. A bus master's COM A runs to a
+  // meter in the panel, then out through X20 to the run's block (OUT); its return leg comes back in on X20 with nothing
+  // past it (RETURN, the run ticked so). Two sets: six VAV controllers counted on from VAV-S-001 at unit 10, then four
+  // room sensors on from them. Nothing of it is in Equipment or on the bill of materials.
+  const runSheet = sheet("Run");
+  setBoundary(p, runSheet.id, 50);
+  const serial = (id: string) => ({ id, group: "COM A", port: true as const });
+  const master = addPlant(p, "", "Bus master, RS-485", ["1", "2", "~+", "~-", "~G"], {
+    prefix: "U",
+    pins: { "~+": serial("+"), "~-": serial("-"), "~G": serial("GND") },
+    points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
+  });
+  const busMeter = addPlant(p, "", "Energy meter, RS-485", ["~+", "~-", "~G"], { prefix: "P", pins: { "~+": serial("+"), "~-": serial("-"), "~G": serial("GND") } });
+  for (const it of [master, busMeter]) setPlantDesign(p, it.id, { inPanel: true });
+  setPlantDesign(p, busMeter.id, { connects: "comms", protocol: "Modbus RTU" });
+  Object.assign(plant, { busMaster: master, busMeter });
+  const masterV = placePlantView(p, runSheet.id, master.id, [16, 18]);
+  const meterV = placePlantView(p, runSheet.id, busMeter.id, [70, 18]);
+  const bus = addNetwork(p, "bus", "Modbus RTU");
+  bus.name = "Bus with a run";
+  bus.port = { plant: master.id, group: "COM A" };
+  putOnNetwork(p, [busMeter.id], bus.id);
+  setAddress(p, busMeter.id, bus.id, "unit", "1");
+  const vavDev = dev({ name: "VAV controller", part: "VAV-1", kind: "plant", w: 1, h: 1 });
+  const roomSensorDev = dev({ name: "Room sensor", part: "RS-2", kind: "plant", w: 1, h: 1 });
+  const theRun = addRun(p, bus.id);
+  addSet(p, bus.id, theRun.id, { device: vavDev.id, count: 6, tagFrom: "VAV-S-001", firstAddress: "10", description: "South zone" });
+  addSet(p, bus.id, theRun.id, { device: roomSensorDev.id, count: 4, description: "North zone" });
+  updateRun(p, bus.id, theRun.id, { returnInPanel: true });
+  const runBlock = placeRunBlock(p, runSheet.id, theRun.id, [54, 62]);
+  page = runSheet;
+  const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));
+  const xr = ["+", "-", "G"].map((_, i) => add("terminal", 86 + 3 * i, 50, { params: { strip: "X20" } }));
+  ["+", "-", "G"].forEach((c, i) => {
+    const colour = ["Wh", "Bu", "Bk"][i]!;
+    setWireColour(p, runSheet.id, [w([masterV, `~${c}`], [meterV, `~${c}`]).id, w([meterV, `~${c}`], [xo[i]!, "1"]).id], colour);
+    w([xo[i]!, "2"], [runBlock, `O${c}`]);
+    w([runBlock, `R${c}`], [xr[i]!, "2"]);
+  });
+  parts.runBlock = runBlock;
+  note(6, 74, [
+    "A run (E295): COM A to the meter, out on X20 to the",
+    "run's block (OUT), its return back in on X20 (RETURN,",
+    "nothing past it). Network view: two sets, VAV-S-001 to",
+    "-006 at unit 10 on, then -007 to -010. Nothing in",
+    "Equipment or the bill of materials; one line a set.",
+  ]);
+  routePage(avoid, runSheet);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1477,7 +1528,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet },
     ga,
     parts,
     wires,

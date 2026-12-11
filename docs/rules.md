@@ -93,7 +93,7 @@ Settled, and not to creep back.
   - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, *Changeover*, *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
-  - *Run*, *Set*, *Add run*, *Add set*, *Delete run*, *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel* (E295)
+  - *Run*, *Set*, *Add run*, *Add set*, *Delete run*, *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel*, *OUT*, *RETURN*, *Runs* in To draw (E295)
 
   There's no *Streamlined* (E152).
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~

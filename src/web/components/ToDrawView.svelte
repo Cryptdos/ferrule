@@ -8,7 +8,8 @@
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
   import { channelRuns, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
-  import { startPlacing } from "../placing";
+  import { startPlacing, startPlacingRun } from "../placing";
+  import { allRuns, runCount, runSheets } from "../../core/runs";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
 
@@ -21,9 +22,12 @@
   const moduleLine = (item: PlantItem) => [moduleOnRail(editor.project, item), moduleTypeName(item.module!)].filter(Boolean).join(" · ");
   const modsLeft = $derived(lists.modules.filter((x) => !x.sheets.length));
   const modsDone = $derived(lists.modules.filter((x) => x.sheets.length));
-  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length);
+  /** Runs (v0.8 E295): one block each on a sheet. */
+  const runs = $derived(allRuns(editor.project).map((r) => ({ ...r, sheets: runSheets(editor.project, r.run.id) })));
+  const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
+  const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length);
   const panelLeft = $derived(lists.panel.filter((x) => !x.sheets.length));
-  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length);
+  const left = $derived(plantLeft.length + panelLeft.length + modsLeft.length + runsLeft.length);
 
   /** The plant whose pins are being given, and the line being edited. */
   let pinning: { id: string; spec: string } | null = $state(null);
@@ -122,6 +126,19 @@
           <strong>{plantLabel(t.item)}</strong>
           <span class="what">{t.item.description || "—"}<span class={t.net ? "dim" : "amber"}>{` · ${t.net ?? "not on a network"}`}</span></span>
           <button onclick={() => ((editor.mode = "design"), (editor.designView = "network"), (editor.designPick = { plant: [t.item.id] }))} title="Design's Network view">Show</button>
+        </div>
+      {/each}
+    {/if}
+
+    {#if runs.length}
+      <!-- Runs (v0.8 E295): one block each on a sheet, for its leg OUT (and RETURN where it ends in the panel). -->
+      <div class="group">Runs <span class="hint">{runsLeft.length} of {runs.length} left · one block each</span></div>
+      {#each runs as r (r.run.id)}
+        <div class="row">
+          {#if r.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
+          <strong>{r.run.name}</strong>
+          <span class="what">{runCount(r.run)} devices on {r.net.name}{#if r.sheets.length}<span class="dim"> · {sheets(r.sheets)}</span>{/if}</span>
+          {#if !r.sheets.length}<button onclick={() => startPlacingRun(editor, r.run.id) && (editor.todrawAway = true)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}

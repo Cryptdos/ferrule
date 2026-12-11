@@ -135,6 +135,6 @@ describe("E295: in the file", () => {
     raw.networks[0].runs[0].sets.push({ id: "bad", device: dev.id, count: 0, tagFrom: "X" });
     const back = parseProject(raw);
     expect(back.networks![0]!.runs).toEqual(net.runs!.map((r) => ({ ...r })));
-    expect(FORMAT_VERSION).toBe(60);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(60);
   });
 });

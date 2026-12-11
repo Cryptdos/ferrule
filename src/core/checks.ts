@@ -857,8 +857,8 @@ export function usesDesign(project: Project): boolean {
   return project.plant.some((p) => p.system || p.connects || p.interlocks?.length || (p.points ?? []).some((q) => q.signal || q.goesTo || q.channel));
 }
 
-/** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". */
-const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply", "screen"]);
+/** Parts that are wiring or drawing furniture, not equipment: never "field plant not in the table". A run (v0.8 E295) is its network's, never plant. */
+const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "busbar", "rail", "isolator", "supply", "screen", "run"]);
 
 /**
  * Design's checks (design-v0.4 §5): a point that should have a channel and

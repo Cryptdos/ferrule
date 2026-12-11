@@ -12,6 +12,7 @@ import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
+import { syncRunBlocks } from "./runs";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
 
@@ -34,6 +35,11 @@ export interface NetworkChain {
   switches: { item: PlantItem; via: string }[];
   /** Each device's switch, by id ("": straight off the controller or its port). */
   via: Map<string, string>;
+  /**
+   * Its runs' blocks reached by the wiring (v0.8 E295), nearest first: each run, how many of the devices come before
+   * it (its place in the order), and the switch it hangs from on a LAN ("": the controller).
+   */
+  runs?: { run: string; at: number; via: string }[];
 }
 
 /**
@@ -75,6 +81,8 @@ export function networkChain(project: Project, net: Network): NetworkChain {
   };
   /** A node that's a device's pin: drawn on a plant view, or the pin itself. */
   const devOf = new Map<string, { plant: string; pin: string }>();
+  /** A run's block's OUT terminals (v0.8 E295): reached, its devices take its place in the order. */
+  const runEnd = new Map<string, string>();
   const plantById = new Map(project.plant.map((p) => [p.id, p]));
   let drawn = false;
   for (const pg of project.pages) {
@@ -99,6 +107,7 @@ export function networkChain(project: Project, net: Network): NetworkChain {
         for (const other of el.links) join(termKey(el.id, "1"), termKey(other, "1"));
         continue;
       }
+      if (el.symbol === "run" && net.runs?.some((r) => r.id === el.params.run)) for (const t of ["O+", "O-", "OG", "OE"]) runEnd.set(termKey(el.id, t), String(el.params.run));
       const sym = requireSymbol(el.symbol);
       for (const g of sym.bridged?.(el, project) ?? []) for (const n of g.slice(1)) join(termKey(el.id, g[0]!), termKey(el.id, n));
     }
@@ -120,6 +129,7 @@ export function networkChain(project: Project, net: Network): NetworkChain {
   // The switch each node was reached through (v0.8 E293), "" for none; and the switches found, with theirs.
   const through = new Map<string, string>();
   const switchFound = new Map<string, { cost: number; via: string }>();
+  const runFound = new Map<string, { cost: number; via: string }>();
   const isSwitch = (id: string) => lan && id !== owner.id && !!plantById.get(id) && isNetSwitch(project, plantById.get(id)!);
   let frontier = startPins.map((t) => pinKey(owner.id, t));
   for (const k of frontier) {
@@ -135,6 +145,8 @@ export function networkChain(project: Project, net: Network): NetworkChain {
     done.add(u);
     const c = cost.get(u)!;
     const du = devOf.get(u);
+    const ru = runEnd.get(u);
+    if (ru && !runFound.has(ru)) runFound.set(ru, { cost: c, via: through.get(u) ?? "" });
     if (du) {
       const item = plantById.get(du.plant);
       if (du.plant === owner.id) {
@@ -149,7 +161,8 @@ export function networkChain(project: Project, net: Network): NetworkChain {
     for (const v of adj.get(u) ?? []) {
       if (done.has(v)) continue;
       const dv = devOf.get(v);
-      const w = du && dv && du.plant === dv.plant ? 0 : du && du.plant !== owner.id ? PASS + 1 : 1;
+      // On through a run's block as through a device (v0.8 E295): what's past it comes after it.
+      const w = du && dv && du.plant === dv.plant ? 0 : (du && du.plant !== owner.id) || ru ? PASS + 1 : 1;
       if (c + w < (cost.get(v) ?? Infinity)) {
         cost.set(v, c + w);
         // Out of a switch onto its wires, what's reached hangs from it; within it, or through anything else, as before.
@@ -167,7 +180,10 @@ export function networkChain(project: Project, net: Network): NetworkChain {
     if (d && found.get(d.plant) === c && !via.has(d.plant) && done.has(k)) via.set(d.plant, through.get(k) ?? "");
   }
   const switches = [...switchFound.entries()].sort((a, b) => a[1].cost - b[1].cost || row.get(a[0])! - row.get(b[0])!).map(([id, s]) => ({ item: plantById.get(id)!, via: s.via }));
-  return { drawn: true, devices, switches, via };
+  const runs = [...runFound.entries()]
+    .sort((a, b) => a[1].cost - b[1].cost)
+    .map(([run, f]) => ({ run, at: devices.filter((d) => found.get(d.id)! < f.cost).length, via: f.via }));
+  return { drawn: true, devices, switches, via, ...(runs.length ? { runs } : {}) };
 }
 
 /** A network's devices in the order the sheet draws them: from the drawing when its port is wired, else Design's. */
@@ -210,11 +226,23 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
       n.port = { plant: it.id, group: patch.port.group };
     }
   }
-  if (patch.kind !== undefined) n.kind = patch.kind === "lan" ? "lan" : "bus";
+  if (patch.kind !== undefined) {
+    n.kind = patch.kind === "lan" ? "lan" : "bus";
+    // A run's block on it follows (v0.8 E295): a LAN's has one Ethernet port and no return.
+    syncRunBlocks(project);
+  }
 }
 
 /** Remove a network: its devices stay, on no network. */
 export function deleteNetwork(project: Project, id: string): void {
+  // Its runs' blocks go with it (v0.8 E295), and their wires.
+  const runs = new Set((project.networks ?? []).find((n) => n.id === id)?.runs?.map((r) => r.id) ?? []);
+  for (const pg of project.pages) {
+    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && runs.has(String(e.params.run))).map((e) => e.id));
+    if (!gone.size) continue;
+    pg.elements = pg.elements.filter((e) => !gone.has(e.id));
+    pg.segments = pg.segments.filter((sg) => !gone.has(sg.from[0]) && !gone.has(sg.to[0]));
+  }
   project.networks = (project.networks ?? []).filter((n) => n.id !== id);
   if (!project.networks.length) delete project.networks;
   for (const p of project.plant) if (p.network === id) delete p.network;

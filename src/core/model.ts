@@ -65,8 +65,9 @@ export const FORMAT = "ferrule";
  * 58: v0.8.x11 step 6a (E291), a device sets what its part is: timing, code, auxiliaries, positions, a lamp's T, ….
  * 59: v0.8.x11 step 7c (E293), a plant and a plant device can be a network switch (netSwitch).
  * 60: v0.8.x12 step 1 (E295), a network's runs: sets of devices on it with no plant made for each.
+ * 61: v0.8.x12 step 2 (E295), a run's block on a sheet (symbol `run`).
  */
-export const FORMAT_VERSION = 60;
+export const FORMAT_VERSION = 61;
 
 export type ParamValue = string | number | boolean;
 

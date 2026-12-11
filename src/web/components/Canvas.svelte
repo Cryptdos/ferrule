@@ -1,5 +1,6 @@
 <script lang="ts">
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
+  import { placeRunBlock } from "../../core/runs";
   import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
@@ -1359,13 +1360,16 @@
           symbol === "plant-view"
             ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
               placePlantView(p, editor.pageId, String(params.plant), at, 0).id
-            : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
+            : symbol === "run"
+              ? // A run's block (v0.8 E295), placed once.
+                placeRunBlock(p, editor.pageId, String(params.run), at).id
+              : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
       });
       if (id) editor.selection = [id];
       // Place one, then back to Select (note 72), unless the setting says keep placing or
       // Alt is held: each Alt+click keeps the part for the next (A14, v0.8 E206; it was Ctrl). A plant view is always
       // placed once.
-      if (symbol === "plant-view" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
+      if (symbol === "plant-view" || symbol === "run" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
         editor.tool = "select";
         editor.placeSymbol = null;
         editor.placeParams = {};
