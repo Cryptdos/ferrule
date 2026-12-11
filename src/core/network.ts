@@ -12,7 +12,8 @@ import type { NetworkData, NetworkRun } from "./networkdraw";
 import { addressText, settingsText } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
-import { syncRunBlocks } from "./runs";
+import { setAddresses, setTags, syncRunBlocks } from "./runs";
+import { elementTexts } from "./tags";
 
 const tagOf = (p: PlantItem) => plantLabel(p);
 
@@ -317,9 +318,25 @@ export function networkData(project: Project): NetworkData {
     const sw = o.switches.map((s) => s.item.id);
     const switches = o.switches.map((s) => ({ tag: tagOf(s.item), description: s.item.description, via: sw.indexOf(s.via) }));
     const via = devices.map((d) => sw.indexOf(o.via.get(d.id) ?? ""));
+    // Its runs (v0.8 E295), each where the wiring reaches its block, else after its plant: a box for each set.
+    const placedRuns = new Map((o.runs ?? []).map((r) => [r.run, r]));
+    const runs = (net.runs ?? []).map((r) => {
+      const at = placedRuns.get(r.id);
+      return {
+        at: at ? at.at : devices.length,
+        via: at ? sw.indexOf(at.via) : -1,
+        count: r.sets.reduce((a, x) => a + x.count, 0),
+        sets: r.sets.map((x) => ({ tags: setTags(x), what: `${x.count} × ${project.devices?.find((dv) => dv.id === x.device)?.name ?? "no device"}`, addresses: setAddresses(net, x) })),
+      };
+    });
+    const descriptions = devices.map((d) => d.description);
+    const back = net.kind === "bus" ? backInPanel(project, net) : "";
     return {
       net,
       devices: devices.map(tagOf),
+      ...(descriptions.some(Boolean) ? { descriptions } : {}),
+      ...(runs.length ? { runs } : {}),
+      ...(back ? { back } : {}),
       ...(addresses.some(Boolean) ? { addresses } : {}),
       ...(settings ? { settings } : {}),
       ...portOf(net),
@@ -348,3 +365,28 @@ export function placeNetworkSheet(project: Project): Page {
 }
 
 export { networkDiagram, type NetworkData } from "./networkdraw";
+
+/**
+ * Where a bus comes back into the panel (v0.8 E294): its runs' RETURN wired (v0.8 E295), the terminals those wires land
+ * on, by strip and number (*X20 : 20-44 20-45 20-47*). Nothing where no return is drawn.
+ */
+export function backInPanel(project: Project, net: Network): string {
+  const ids = new Set((net.runs ?? []).filter((r) => r.returnInPanel).map((r) => r.id));
+  if (!ids.size) return "";
+  const byStrip = new Map<string, string[]>();
+  for (const pg of project.pages) {
+    const byId = new Map(pg.elements.map((e) => [e.id, e]));
+    for (const sg of pg.segments) {
+      const ends = [sg.from, sg.to];
+      const blk = ends.find((r) => byId.get(r[0])?.symbol === "run" && ids.has(String(byId.get(r[0])!.params.run)) && r[1].startsWith("R"));
+      if (!blk) continue;
+      const other = ends.find((r) => r !== blk)!;
+      const t = byId.get(other[0]);
+      if (t?.symbol !== "terminal") continue;
+      const strip = String(t.params.strip ?? "X1");
+      const num = elementTexts(t, project).tag;
+      byStrip.set(strip, [...(byStrip.get(strip) ?? []), num].filter((x, i, a) => a.indexOf(x) === i));
+    }
+  }
+  return [...byStrip].map(([s, ns]) => `${s} : ${ns.join(" ")}`).join(", ");
+}
