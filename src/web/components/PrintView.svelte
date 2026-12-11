@@ -4,9 +4,10 @@
   import Sheet from "./Sheet.svelte";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
-  let { project, autoprint = false, solo = 0 }: { project: Project; autoprint?: boolean; solo?: number } = $props();
+  /** `only`: print that sheet alone (v0.8 E294: the network diagram's own PDF). */
+  let { project, autoprint = false, solo = 0, only = "" }: { project: Project; autoprint?: boolean; solo?: number; only?: string } = $props();
 
-  const pages = $derived(solo ? project.pages.filter((p) => p.number === solo) : project.pages);
+  const pages = $derived(only ? project.pages.filter((p) => p.id === only) : solo ? project.pages.filter((p) => p.number === solo) : project.pages);
 
   $effect(() => {
     document.title = `${project.project.drawingNo || project.project.title} — print`;

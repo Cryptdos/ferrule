@@ -223,6 +223,8 @@ export interface Page {
   gaItems?: GaItem[];
   /** A spare sheet: kept for spacing and organisation, only annotations on it (no drafting). */
   spare?: boolean;
+  /** Printed by itself (v0.8 E294, the network diagram's own PDF): its title block says *1 of 1*. Never in a file. */
+  alone?: boolean;
 }
 
 export interface GaSettings {
