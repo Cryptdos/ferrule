@@ -68,7 +68,7 @@ Text, boxes, arrows, highlights, numbered call-outs, polygons, pictures (paste o
 
 ![A finished A4 sheet: title block, column numbers, cross-references, terminal block and field equipment](docs/images/drawing-sheet.png)
 
-Every sheet exports as one A4 landscape PDF, in [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering) throughout, with your title block, logo and revision table, and the panel's **serial number** small under it on every sheet (made with the project, a new one for every copy, and a field for a rating plate). Print and *Export PDF* go straight ahead: one drawing, in black and white (*Colour check* is on screen only). Terminal and **field cable** schedules (a cable for each band a field device's cores are in, with its cores), **wire and core markers** for a marker supplier (one per wire end, or grouped with a count), the bill of materials and Design's points schedule export as CSV.
+Every sheet exports as one A4 landscape PDF, in [osifont](https://github.com/hikikomori82/osifont) (ISO 3098 lettering) throughout, with your title block, logo and revision table, and the panel's **serial number** small under it on every sheet (made with the project, a new one for every copy, and a field for a rating plate). Print and *Export PDF* go straight ahead: one drawing, in black and white (*Colour check* is on screen only). Terminal and **field cable** schedules (a cable for each band a field device's cores are in, with its cores), **wire and core markers** for a marker supplier (one per wire end, or grouped with a count) with each terminal strip's markers after them, as fitted, the bill of materials and Design's points schedule export as CSV.
 
 ### Claude can draft for you
 

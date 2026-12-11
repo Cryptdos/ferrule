@@ -3,7 +3,7 @@
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
@@ -20,7 +20,10 @@
   const named = $derived(namedCables(editor.project));
   /** Design's points, by system (v0.6 E45): what *Export points schedule* downloaded straight away. */
   const points = $derived(pointsSchedule(editor.project));
-  const markers = $derived(wireMarkers(editor.project));
+  const wires = $derived(wireMarkers(editor.project));
+  /** Terminal strips' markers (v0.8 E317): beside the wires', and in the same export after them. */
+  const stripMarks = $derived(terminalMarkers(editor.project));
+  const markers = $derived([...wires, ...terminalMarkerRows(stripMarks)]);
   /** Markers grouped into text and count, for ordering (v0.4.x M10); it opens grouped (v0.6 E33). */
   let grouped = $state(true);
   const groups = $derived(groupMarkers(markers));
@@ -54,7 +57,7 @@
   <div class="tabs">
     <button class:active={tab === "terminals"} onclick={() => (tab = "terminals")}>Terminals ({terms.length})</button>
     <button class:active={tab === "cables"} onclick={() => (tab = "cables")} title="Field cables, one row a cable with its cores under it, and the cables named on wires and screens">Cables ({cables.length + named.length})</button>
-    <button class:active={tab === "markers"} onclick={() => (tab = "markers")} title="Wire and core markers, one per wire end, for a marker supplier">Markers ({markers.length})</button>
+    <button class:active={tab === "markers"} onclick={() => (tab = "markers")} title="Wire and core markers, one per wire end, and terminal strips' markers, for a marker supplier">Markers ({markers.length})</button>
     <button class:active={tab === "points"} onclick={() => (tab = "points")} title="Design's points, by system, with their channel and how they're wired">Points ({points.length})</button>
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
@@ -102,7 +105,7 @@
   </div>
   <p class="hint">
     {#if tab === "markers"}
-      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Grouped, each text is one line with its count. Press Renumber first.
+      Two markers on every wire, both sides of a terminal: a panel wire's say the terminal it lands on (or its own number), and a field core's both say the terminal it goes into at the panel. Then each terminal strip's markers, in the order they're fitted, and its own on its marker carriers; the export has them after the wires'. Grouped, each text is one line with its count. Press Renumber first.
     {:else if tab === "cables"}
       One cable for each band a field device's cores are in: low voltage and extra-low kept apart, earth with the low-voltage one. A core lands on the panel's terminal, followed through link ends. Press Renumber first.
     {:else if tab === "points"}
@@ -136,10 +139,23 @@
       {:else}
         <thead><tr><th>Marker</th><th>What</th><th>Wire</th><th>Colour</th><th>Size (mm²)</th><th>Sheet-col</th></tr></thead>
         <tbody>
-          {#each markers as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
+          {#each wires as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
         </tbody>
       {/if}
     </table>
+    {#if !grouped && stripMarks.length}
+      <!-- Terminal markers (v0.8 E317): a row a strip, its markers in the order they're fitted. -->
+      <h4 class="sub">Terminal markers</h4>
+      <table class="tmark">
+        <thead><tr><th>Strip</th><th>Markers, as fitted</th><th>Count</th></tr></thead>
+        <tbody>
+          {#each stripMarks as s (s.strip)}
+            {#if s.carriers}<tr><td>{s.strip}</td><td>{s.strip}, its own, on its marker carrier{s.carriers === 1 ? "" : "s"}</td><td>{s.carriers}</td></tr>{/if}
+            <tr><td>{s.strip}</td><td>{s.markers.map((m) => m.text).join(", ")}</td><td>{s.markers.length}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   {:else if tab === "points"}
     <table>
       <thead><tr>{#each POINTS_COLS as [, h] (h)}<th>{h}</th>{/each}</tr></thead>
@@ -251,6 +267,15 @@
 </Modal>
 
 <style>
+  h4.sub {
+    margin: 14px 0 6px;
+    font-size: 12px;
+  }
+  table.tmark th,
+  table.tmark td {
+    padding: 2px 10px 2px 0;
+    vertical-align: top;
+  }
   .tabs {
     display: flex;
     gap: 6px;

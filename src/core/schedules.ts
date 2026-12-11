@@ -9,8 +9,8 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { earthBarSize, gaItemDevice, gaSizes, sizeKey, stripPartPieces } from "./ga";
-import { stripBom } from "./strips";
+import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, sizeKey, stripPartPieces } from "./ga";
+import { stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
@@ -307,7 +307,8 @@ export function screenCores(page: Page, el: Element): string[] {
 export interface MarkerRow {
   /** What the marker says. */
   text: string;
-  what: "wire" | "core, panel end" | "core, field end";
+  /** A terminal's marker and a strip's own (v0.8 E317) are in the same export, after the wires'. */
+  what: "wire" | "core, panel end" | "core, field end" | "terminal" | "strip";
   /** The wire's number on the drawing, and where its end is. */
   wire: string;
   where: string;
@@ -371,6 +372,38 @@ export function wireMarkers(project: Project): MarkerRow[] {
   return rows;
 }
 
+/** A terminal strip's markers (v0.8 E317): its terminals' in the order they're fitted, and its own on its carriers. */
+export interface StripMarkers {
+  strip: string;
+  /** Each terminal's, left to right; a block of levels upper then lower. */
+  markers: { text: string; where: string }[];
+  /** The strip's own marker, its tag, on each marker carrier ticked (E316): none, one or two. */
+  carriers: number;
+}
+
+/**
+ * The terminal markers schedule (v0.8 E317): a row a strip, its markers in the order they're fitted (as its window
+ * lists it, E316), and how many of its own tag its carriers take. Without a carrier, just its terminals'.
+ */
+export function terminalMarkers(project: Project): StripMarkers[] {
+  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
+  return stripNames(project).map((strip) => {
+    const pieces = stripPieces(project, strip, (el) => bareTerminalSize(project, el));
+    const markers = pieces.flatMap((p) => p.terminals.map((e) => ({ text: displayTag(e, project), where: address(pageOf.get(e.id)!, e.pos) })));
+    return { strip, markers, carriers: pieces.filter((p) => p.kind === "carrier").length };
+  });
+}
+
+/** The terminal markers as rows of the markers export (v0.8 E317), in the same form, after the wires'. */
+export function terminalMarkerRows(strips: StripMarkers[]): MarkerRow[] {
+  const out: MarkerRow[] = [];
+  for (const s of strips) {
+    for (let i = 0; i < s.carriers; i++) out.push({ text: s.strip, what: "strip", wire: "", where: "", colour: "", size: "" });
+    for (const m of s.markers) out.push({ text: m.text, what: "terminal", wire: "", where: m.where, colour: "", size: "" });
+  }
+  return out;
+}
+
 /**
  * Markers grouped: each text once, with how many, what's ordered from a
  * marker supplier (v0.4.x M10). Wires and cores with the same text are one
@@ -383,10 +416,12 @@ export function groupMarkers(rows: MarkerRow[]): { text: string; what: string; c
   for (const r of rows) {
     const g = out.get(r.text) ?? { text: r.text, kinds: new Set<string>(), count: 0 };
     g.count++;
-    g.kinds.add(r.what === "wire" ? "wire" : "core");
+    g.kinds.add(r.what === "wire" ? "wire" : r.what === "terminal" || r.what === "strip" ? r.what : "core");
     out.set(r.text, g);
   }
-  const goesOn = (k: Set<string>) => (k.has("wire") && k.has("core") ? "Panel wire, field core" : k.has("wire") ? "Panel wire" : "Field core");
+  // A terminal's and a strip's (v0.8 E317) say so beside the wires' and cores'.
+  const goesOn = (k: Set<string>) =>
+    [k.has("wire") && k.has("core") ? "Panel wire, field core" : k.has("wire") ? "Panel wire" : k.has("core") ? "Field core" : "", k.has("terminal") ? "Terminal" : "", k.has("strip") ? "Strip" : ""].filter(Boolean).join(", ");
   return [...out.values()].map((g) => ({ text: g.text, what: goesOn(g.kinds), count: g.count })).sort((a, b) => natural(a.text, b.text));
 }
 
