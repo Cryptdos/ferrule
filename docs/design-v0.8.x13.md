@@ -264,6 +264,12 @@ As the kickoff says.
   - **The page** is under the list in the Network view's side panel, opened by picking a row; *Delete equipment* asks first.
   - **E303 and E299 together:** a set is a row, moved by arrows; a port is dragged by its handle. The test now says both.
   - **CP-02's and KS-01's switches** are network equipment with their ports as drawn; their devices suit *Network equipment*. Nothing on their sheets moves.
+- **Step 16 (PR 393):** E324b, as §4. Decided in building:
+  - **A bus leaving a gateway's port is drawn from the gateway's box** on the diagram, not the controller's foot: at the end of the first band below the gateway's with room, its line down from the box and across above that band, turning above every line from the controller there, so it crosses none (DE-63). Hung under the gateway's own column instead, KS-01's diagram ran past its sheet. Where the equipment isn't a box on the diagram, its network is drawn from the controller as before.
+  - **A heading wider than its column's boxes goes onto two lines** (its port and name, then the rest), so a LAN with one device doesn't take a band's width for its heading. It moves KS-01's diagram only (*LAN straight*, *LAN with a set*); no other fixture's headings are that wide.
+  - **A patch point** is passed through at no cost, as a link end is; it's never a device, a box, or loose comms on the diagram.
+  - **The bill of materials** names equipment with no device by its description, *Gateway, Ethernet to M-Bus (no device picked)*, rather than the generic panel plant size; Check counts it among the things with no device (CK-19), as a part's.
+  - **KS-01:** sheet 18's switch gets eight Ethernet and two fibre ports and + and − from 24 V rails at the sheet's top; a gateway on its PORT 4 (192.168.30.12) carries *M-Bus from the gateway*, a set of four heat meters; ETH B goes through a patch point to the meter. The switch's device is sized (40 × 90 mm; it was 1 × 1) and the three go on the backplate, sheet 13, on a rail of their own at its top left, clear of the cases lower down (E115's, E287's); the backplate's rails number from the new one down. Sheets 13, 18 and 19 move, as §3 says for KS-01's new cases.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.

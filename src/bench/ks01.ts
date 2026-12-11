@@ -21,6 +21,7 @@
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, placeSetBlock, setGroups } from "../core/runs";
+import { addEquipment, setEquipmentPorts } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
@@ -1435,23 +1436,55 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     pins: { "~A": eth("ETH A", "ETH A"), "~B": eth("ETH B", "ETH B") },
     points: [{ name: "Power", form: "supply-in", pins: ["1", "2"], roles: { "1": "+v", "2": "0v" } }],
   });
-  const nsw = addPlant(p, "", "Network switch, three ports", ["~P1", "~P2", "~P3"], { prefix: "U", pins: { "~P1": eth("PORT 1", "Ethernet"), "~P2": eth("PORT 2", "Ethernet"), "~P3": eth("PORT 3", "Ethernet") } });
+  const nsw = addPlant(p, "", "Network switch, ten ports", ["~P1", "~P2", "~P3"], { prefix: "U", pins: { "~P1": eth("PORT 1", "Ethernet"), "~P2": eth("PORT 2", "Ethernet"), "~P3": eth("PORT 3", "Ethernet") } });
   const dsp = addPlant(p, "", "Display, on the door", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
   const mtr = addPlant(p, "", "Energy meter", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
   for (const it of [gw, nsw, dsp, mtr]) setPlantDesign(p, it.id, { inPanel: true });
   // E324 (v0.8.x13): the switch is network equipment, its three ports as they were drawn.
   nsw.equipment = "switch";
   nsw.ports = [1, 2, 3].map((i) => ({ key: `~P${i}`, kind: "ethernet" as const, name: `PORT ${i}` }));
+  // E324b (v0.8.x13): eight Ethernet ports and two fibre, and 24 V: its + and − on the rails above.
+  nsw.terminals = ["1", "2", ...nsw.terminals];
+  nsw.pins = { ...nsw.pins, "1": { id: "+" }, "2": { id: "−" } };
+  setEquipmentPorts(p, nsw.id, [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ key: `~P${i}`, kind: "ethernet" as const, name: `PORT ${i}` })),
+    ...[1, 2].map((i) => ({ key: `~F${i}`, kind: "fibre" as const, name: `SFP${i}` })),
+  ]);
+  // A gateway on the LAN through the switch, its M-Bus port carrying a bus of heat meters; a patch point ETH B passes
+  // through on its way to the meter (never a box on the diagram).
+  const mgw = addEquipment(p, "gateway");
+  mgw.description = "Gateway, Ethernet to M-Bus";
+  setEquipmentPorts(p, mgw.id, [
+    { key: "~P1", kind: "ethernet", name: "ETH1" },
+    { key: "~P2", kind: "mbus", name: "MBUS1" },
+  ]);
+  const ppt = addEquipment(p, "patch");
+  ppt.description = "Patch point, two RJ45";
+  setEquipmentPorts(p, ppt.id, [
+    { key: "~P1", kind: "ethernet", name: "IN" },
+    { key: "~P2", kind: "ethernet", name: "OUT" },
+  ]);
   for (const it of [dsp, mtr]) setPlantDesign(p, it.id, { connects: "comms", protocol: "BACnet/IP" });
-  setDevices(p, [`plant:${nsw.id}`], dev({ name: "Network switch, unmanaged", part: "NSW-3", kind: "netEquipment", w: 1, h: 1 }).id);
-  Object.assign(plant, { gateway: gw, netSwitch: nsw, display: dsp, meter: mtr });
+  setDevices(p, [`plant:${nsw.id}`], dev({ name: "Network switch, unmanaged", part: "NSW-10", kind: "netEquipment", w: 40, h: 90 }).id);
+  Object.assign(plant, { gateway: gw, netSwitch: nsw, display: dsp, meter: mtr, mbusGateway: mgw, patchPoint: ppt });
   const gwv = placePlantView(p, netSheet.id, gw.id, [20, 30]);
   const nswv = placePlantView(p, netSheet.id, nsw.id, [64, 30]);
   const dspv = placePlantView(p, netSheet.id, dsp.id, [108, 30]);
   const mtrv = placePlantView(p, netSheet.id, mtr.id, [64, 62]);
+  const mgwv = placePlantView(p, netSheet.id, mgw.id, [118, 50]);
+  const pptv = placePlantView(p, netSheet.id, ppt.id, [40, 62]);
   wires.ethA = w([gwv, "~A"], [nswv, "~P1"]);
   wires.ethSwitched = w([nswv, "~P2"], [dspv, "~ETH"]);
-  wires.ethB = w([gwv, "~B"], [mtrv, "~ETH"]);
+  wires.ethB = w([gwv, "~B"], [pptv, "~P1"]);
+  w([pptv, "~P2"], [mtrv, "~ETH"]);
+  w([nswv, "~P4"], [mgwv, "~P1"]);
+  // The switch's and the gateway's 24 V from the rails at the sheet's top.
+  const nr24 = rail(V24!.id, 4, 12, 136);
+  const nr0 = rail(V0!.id, 4, 16, 136);
+  for (const v of [nswv, mgwv]) {
+    w([nr24, String(Math.round(terminalPoint(v, "1")![0]) - 4)], [v, "1"]);
+    w([v, "2"], [nr0, String(Math.round(terminalPoint(v, "2")![0]) - 4)]);
+  }
   const lanA = addNetwork(p, "lan", "BACnet/IP");
   lanA.name = "LAN through a switch";
   lanA.port = { plant: gw.id, group: "ETH A" };
@@ -1466,12 +1499,28 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setAddress(p, gw.id, lanB.id, "ip", "192.168.31.1");
   setAddress(p, dsp.id, lanA.id, "ip", "192.168.30.11");
   setAddress(p, mtr.id, lanB.id, "ip", "192.168.31.11");
+  putOnNetwork(p, [mgw.id], lanA.id);
+  setAddress(p, mgw.id, lanA.id, "ip", "192.168.30.12");
+  const mbus = addNetwork(p, "bus", "M-Bus");
+  mbus.name = "M-Bus from the gateway";
+  mbus.port = { plant: mgw.id, group: "MBUS1" };
+  addNetSet(p, mbus.id, { device: "Heat meter", count: 4, tagFrom: "HM-001", firstAddress: "1" });
+  setAddress(p, mgw.id, mbus.id, "address", "0");
+  setDevices(p, [`plant:${mgw.id}`], dev({ name: "Gateway, Ethernet to M-Bus", part: "GW-MB", kind: "netEquipment", w: 36, h: 90 }).id);
+  setDevices(p, [`plant:${ppt.id}`], dev({ name: "Patch box, two RJ45", part: "PB-2", kind: "netEquipment", w: 18, h: 60 }).id);
+  note(70, 74, [
+    "Network equipment (E324), made in the Network view: the",
+    "switch, 8 Ethernet and 2 fibre, 24 V on the rails; a",
+    "gateway on the switch, its M-Bus bus of four heat",
+    "meters drawn from its box on the diagram; ETH B through",
+    "a patch point, never a box on the diagram, to the meter.",
+  ]);
   note(6, 74, [
-    "ETH A to the switch (marked by its device), on to the",
-    "display; ETH B straight to the meter (E293). The",
-    "diagram, next sheet: the switch a box of its own with",
-    "the display under it, one device on that LAN; the",
-    "meter straight off; no Switch box Ferrule made.",
+    "ETH A to the switch (network equipment), on to the",
+    "display; ETH B to the meter (E293). The diagram,",
+    "next sheet: the switch a box of its own with the",
+    "display and the gateway under it; the meter straight",
+    "off; no Switch box Ferrule made.",
   ]);
   routePage(avoid, netSheet);
   const netDiagram = placeNetworkSheet(p);
@@ -1674,6 +1723,18 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });
     const c = gaCandidates(p, () => "").find((x) => x.label.startsWith("X5"))!;
     addGaItem(p, doorPlate!.id, { kind: "device", x: 130, y: 407.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+  }
+  // Network equipment (v0.8 E324) on the backplate, by its devices, on a rail of its own at the top left, beside the
+  // isolator's body (clear of the cases on the plate's lower half): the switch, the gateway and the patch point, so
+  // they're on the bill of materials.
+  {
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 12, y: 47.5, w: 96, h: 35 });
+    let ex = 13;
+    for (const it of [plant.netSwitch!, plant.mbusGateway!, plant.patchPoint!]) {
+      const c = gaCandidates(p, () => "").find((x) => x.label.startsWith(`${it.tag} `) || x.label === it.tag)!;
+      addGaItem(p, doorPlate!.id, { kind: "device", x: ex, y: 65 - c.h / 2, w: c.w, h: c.h, refs: [], module: it.id });
+      ex += c.w;
+    }
   }
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);

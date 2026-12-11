@@ -38,7 +38,8 @@ describe("E323: a line a network", () => {
     const { project: p } = buildKs01(null);
     const d = networkData(p);
     const dg = networkDiagram(d);
-    const n = d.lans.length + d.buses.length;
+    // Since step 16 (E324), a network leaving a gateway leaves its box, not the controller.
+    const n = [...d.lans, ...d.buses].filter((x) => !x.from).length;
     // Lines that start on the controller's foot: one a network, each at its own x.
     const ctlTop = Math.max(...lines(dg.prims).filter((l) => l.dash && l.pts[0]![1] === 0).map((l) => l.pts[2]![1])) + 7;
     const feet = lines(dg.prims).filter((l) => l.pts.length === 4 && Math.abs(l.pts[0]![1] - (ctlTop + 7)) < 0.01);

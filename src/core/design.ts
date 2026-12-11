@@ -756,7 +756,7 @@ export const onNetworkOnly = (item: PlantItem): boolean => item.connects === "co
  * to draw), in table and rail order; comms-only plant apart, under `network`,
  * with its network's name (unset: not on a network).
  */
-export function toDraw(project: Project): { plant: ToDraw[]; panel: ToDraw[]; modules: ToDraw[]; network: { item: PlantItem; net?: string }[] } {
+export function toDraw(project: Project): { plant: ToDraw[]; panel: ToDraw[]; modules: ToDraw[]; network: { item: PlantItem; net?: string }[]; equipment: ToDraw[] } {
   const groups = systemGroups(project);
   // Panel devices (T3) are counted apart from field plant.
   const panel = groups.filter((g) => g.panel).flatMap((g) => g.plant).map((item) => ({ item, sheets: drawnOn(project, item.id) }));
@@ -772,7 +772,9 @@ export function toDraw(project: Project): { plant: ToDraw[]; panel: ToDraw[]; mo
     .map((id) => project.plant.find((p) => p.id === id))
     .filter((p): p is PlantItem => !!p?.module)
     .map((item) => ({ item, sheets: drawnOn(project, item.id) }));
-  return { plant, panel, modules, network };
+  // Network equipment (v0.8 E324): under *Networked Devices*, a block each.
+  const equipment = project.plant.filter((p) => !!p.equipment).map((item) => ({ item, sheets: drawnOn(project, item.id) }));
+  return { plant, panel, modules, network, equipment };
 }
 
 /** How many pins a point of each form is given when none were: what's usual, numbered. */
