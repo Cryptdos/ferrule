@@ -388,11 +388,12 @@
   let exporting = $state(false);
 
   /** Print and Export PDF ask nothing (v0.8 E140, E152): one drawing, in black and white. */
-  async function exportPdf() {
+  async function exportPdf(network = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf`);
+      // The network diagram by itself (v0.8 E294), or the set.
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error ?? res.statusText);
@@ -744,6 +745,7 @@
         {#if editor.designView === "network"}
           <span class="sep"></span>
           <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
+          <button onclick={() => void exportPdf(true)} disabled={exporting} title={exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
           <AddNetworkMenu {editor} />
         {:else if editor.designView === "equipment" && editor.equipList === "parts"}
           <span class="sep"></span>

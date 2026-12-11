@@ -3444,7 +3444,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **A LAN's heading sits clear of its lines** (found 10 Dec 2026, 19:56: on KS-01 the heading is written across the line down from the switch). With the box gone the run is redrawn; no text is on a line or a box.
   - **To look at once built.** KS-01's network: a box reads *NSW-15-56*, joined to A15-21; DSP-01 hangs from it; the LAN has one device; nothing asks NSW-15-56 for an address. A LAN with a display wired straight to the controller: no switch drawn.
 
-- [ ] **E294. The Network view is a block diagram, read down, and exports as a PDF by itself.** *Tweak. `networkdraw.ts`, `NetworkView.svelte`, `EditorView.svelte` (Network's buttons), E293. Raised and ruled 10 Dec 2026. **For the twelfth fix build** (`design-v0.8.x12.md`). Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *Network diagram B*.*
+- [x] **E294. The Network view is a block diagram, read down, and exports as a PDF by itself.** *Built: PR 370.* *Tweak. `networkdraw.ts`, `NetworkView.svelte`, `EditorView.svelte` (Network's buttons), E293. Raised and ruled 10 Dec 2026. **For the twelfth fix build** (`design-v0.8.x12.md`). Picture: the canvas *Ferrule mock-ups: 0.8.157 QA*, *Network diagram B*.*
 
   - *Your words:* it could be more than useful outside the panel's drawings, and better in a more standard network block diagram format.
   - **Read down** (ruled: B). The controller at the top; each network a column under the port it leaves from.

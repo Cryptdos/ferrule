@@ -54,6 +54,9 @@ try {
   check(big.status === 200 && big.body.pages.length > 1, `it opens, ${big.body.pages?.length} sheets`);
   const print = await fetch(`${base}/print/${ex.body.id}?page=1`);
   check(print.ok, "its first sheet prints");
+  // The network diagram by itself (v0.8 E294): one sheet, the diagram, for its own PDF.
+  const net = await fetch(`${base}/print/${ex.body.id}?network=1`).then((r) => r.text());
+  check(/"symbol":"netmap"/.test(net) && /"alone":true/.test(net) && /__FERRULE_ONLY__/.test(net), "its network diagram prints by itself");
   const list = (await json("/api/projects")).body as { id: string; error?: string }[];
   check(list.length === 2 && list.every((p) => !p.error), "the project list shows both, neither refused");
   // Run again while it's running: it points at this one and stops (v0.5 A5).

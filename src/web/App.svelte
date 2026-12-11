@@ -13,6 +13,8 @@
   if (printData) settleProject(printData);
   const autoprint = (window as { __FERRULE_AUTOPRINT__?: boolean }).__FERRULE_AUTOPRINT__ === true;
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
+  /** One sheet printed by itself (v0.8 E294: the network diagram's own PDF). */
+  const only = (window as { __FERRULE_ONLY__?: string }).__FERRULE_ONLY__ ?? "";
 
   let editor: Editor | null = $state(null);
   let error = $state("");
@@ -59,7 +61,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} />
+  <PrintView project={printData} {autoprint} {solo} {only} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}

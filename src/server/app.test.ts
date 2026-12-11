@@ -80,6 +80,34 @@ describe("PDF export", () => {
     expect(urls).toEqual(["http://127.0.0.1:9999/print/fan-panel"]);
   });
 
+  test("the network diagram by itself (E294): its own print page, one sheet; named for the set with network after it", async () => {
+    const storage = new Storage(dir);
+    const urls: string[] = [];
+    const pdfApp = createApp({
+      storage,
+      selfUrl: () => "http://127.0.0.1:9999",
+      pdf: {
+        async render(url) {
+          urls.push(url);
+          return new TextEncoder().encode("%PDF-1.4 fake");
+        },
+      },
+    });
+    const res = await pdfApp.request("/api/projects/fan-panel/pdf?network=1");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toContain('filename="CP-01-E-001 network.pdf"');
+    expect(urls).toEqual(["http://127.0.0.1:9999/print/fan-panel?network=1"]);
+    const html = "<html><head></head><body></body></html>";
+    const a = createApp({ storage, assets: { get: async (path) => (path === "/index.html" ? new Response(html) : null) } });
+    const text = await (await a.request("/print/fan-panel?network=1")).text();
+    const data = JSON.parse(/__FERRULE_PRINT__=(.*?);window\.__FERRULE_AUTOPRINT__/.exec(text)![1]!);
+    const only = JSON.parse(/__FERRULE_ONLY__=(".*?");/.exec(text)![1]!);
+    const sheet = data.pages.find((p: { id: string }) => p.id === only);
+    expect([sheet.title, sheet.alone, sheet.elements[0].symbol]).toEqual(["Network diagram", true, "netmap"]);
+    // Nothing is added to the project.
+    expect((await storage.load("fan-panel")).pages.some((p) => p.title === "Network diagram")).toBe(false);
+  });
+
   test("print page embeds the project", async () => {
     const storage = new Storage(dir);
     const html = "<html><head></head><body></body></html>";

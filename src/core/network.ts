@@ -357,6 +357,19 @@ export function networkData(project: Project): NetworkData {
  * that holds annotations only) titled Network, with a network diagram on
  * it, redrawn from the data as the networks change. Returns the sheet.
  */
+/**
+ * The network diagram by itself (v0.8 E294), for its own PDF: a copy of the project with the diagram's sheet added, the
+ * one to print, with the set's title block, titled *Network diagram*, *1 of 1*. Nothing is added to the project.
+ */
+export function networkSheetOnly(project: Project): { project: Project; page: string } {
+  // The set's sheets stay in the copy, as the diagram traces the wiring on them; only the diagram's is printed.
+  // A plain copy (an editor's project is a proxy, which structuredClone can't take).
+  const copy = JSON.parse(JSON.stringify(project)) as Project;
+  const page = placeNetworkSheet(copy);
+  page.alone = true;
+  return { project: copy, page: page.id };
+}
+
 export function placeNetworkSheet(project: Project): Page {
   const page = addPage(project, "Network diagram");
   page.spare = true;

@@ -1,3 +1,4 @@
+import { networkSheetOnly } from "../core/network";
 import { Hono } from "hono";
 import { ProjectFormatError } from "../core/validate";
 import { type DesignLibrary, type Library, type Storage, StorageError, stampSaved } from "./storage";
@@ -220,8 +221,10 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const project = await storage.load(id);
     if (!pdf || !selfUrl) throw new PdfError("PDF export isn't available on this server");
     // One drawing, in black and white (v0.8 E140, E152): nothing is asked.
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}`);
-    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + ".pdf";
+    // `?network=1` (v0.8 E294): the network diagram alone, named for the set with *network* after it.
+    const network = c.req.query("network") === "1";
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : ""}`);
+    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : "") + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
         "content-type": "application/pdf",
@@ -303,7 +306,10 @@ export function createApp({ storage, library, designs, devices, assets, version 
   // Print view: the UI page with the project embedded, so a headless
   // browser can render it without waiting on further requests.
   app.get("/print/:id", async (c) => {
-    const project = await storage.load(c.req.param("id"));
+    const loaded = await storage.load(c.req.param("id"));
+    // The network diagram by itself (v0.8 E294): one sheet that isn't in the set, printed alone.
+    const alone = c.req.query("network") === "1" ? networkSheetOnly(loaded) : null;
+    const project = alone?.project ?? loaded;
     // Wires whose parts changed shape since they were routed are routed again for the print.
     const stale = project.pages.filter(routesStale);
     if (stale.length) {
@@ -316,7 +322,8 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const data = JSON.stringify(project).replace(/</g, "\\u003c");
     const auto = c.req.query("autoprint") === "1";
     const solo = Number(c.req.query("page")) || 0;
-    const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};</script>`;
+    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.page)};` : "";
+    const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};${only}</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });
 

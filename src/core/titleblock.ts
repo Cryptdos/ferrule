@@ -49,7 +49,7 @@ export function titleBlock(project: Project, page: Page): TitleBlock {
   const third = h / 3;
   const sx = logoW + projW;
   const half = sheetW / 2;
-  const sheetNo = `${page.number} of ${project.pages.length}`;
+  const sheetNo = page.alone ? "1 of 1" : `${page.number} of ${project.pages.length}`;
   const drawn = [info.drawnBy, info.drawnDate].filter(Boolean).join("  ");
   const checked = [info.checkedBy, info.checkedDate].filter(Boolean).join("  ");
 
