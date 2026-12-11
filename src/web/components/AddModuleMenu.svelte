@@ -8,6 +8,7 @@
   import { MODULE_TYPES } from "../../core/modules";
   import type { ModuleType } from "../../core/model";
   import { fixedAt } from "../fixedat";
+  import { dismiss } from "../dismiss";
   import type { Editor } from "../editor.svelte";
   import { deviceLibrary } from "../devices.svelte";
 
@@ -64,7 +65,7 @@
   }
 </script>
 
-<div class="wrap">
+<div class="wrap" use:dismiss={{ isOpen: () => open, close: () => (open = false) }}>
   <button bind:this={btn} class:active={open} disabled={!ctrl} onclick={toggle} title={ctrl ? "Add a module at the end of the rail" : "Add the controller first"}>+ Module ▾</button>
   {#if open && ctrl}
     <div class="menu" role="menu" use:fixedAt={at}>
@@ -82,7 +83,6 @@
     </div>
   {/if}
 </div>
-<svelte:window onkeydown={(e) => e.key === "Escape" && (open = false)} />
 
 <style>
   .wrap {

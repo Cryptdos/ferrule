@@ -6,6 +6,7 @@
    * are picked with Shift or Ctrl and a click, for *Duplicate ×n…*, a move or a delete.
    */
   import { held } from "../keys";
+  import { dismiss } from "../dismiss";
   import { addDesignPlant, addSystem, deleteSystem, moveSystem, renameSystem, systemGroups } from "../../core/design";
   import { viewsOf } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
@@ -95,7 +96,7 @@
         {/if}
         <span class="n">{g.plant.length}</span>
         {#if named}
-          <span class="menu">
+          <span class="menu" use:dismiss={{ isOpen: () => menu === g.name, close: () => (menu = "") }}>
             <button class="dots" aria-label="{g.name}: its menu" title="Rename, move, new plant in it, delete" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>
             {#if menu === g.name}
               <span class="items" role="menu">

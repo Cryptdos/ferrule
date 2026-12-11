@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { benchOnArrival, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
@@ -244,15 +245,23 @@
     }
   });
 
-  // A GA sheet is laid out in the Layout workbench, a schematic sheet drafted:
-  // moving between them takes you to the right one (Annotate and Simulate stay).
-  // A spare sheet holds annotations only. Each is greyed out where it can't work (A35).
+  // The workbench changes by itself only when the kind of sheet does (v0.8 E322): a GA opens in Layout, a schematic
+  // in Draft, a spare sheet in Annotate, or each in the workbench last used on that kind (`benches.ts`). Moving to a
+  // sheet of the same kind leaves it alone; Simulate stays. Each is greyed out where it can't work (A35).
+  let lastKind: SheetKind | null = null;
+  const lastBench: Partial<Record<SheetKind, Bench>> = {};
   $effect(() => {
-    const isGa = !!editor.page.ga;
-    if (editor.mode === "design") return;
-    if (isGa && editor.mode === "draft") setMode("ga");
-    else if (editor.page.spare && (editor.mode === "draft" || editor.mode === "ga")) setMode("annotate");
-    else if (!isGa && editor.mode === "ga") setMode("draft");
+    const kind = sheetKind(editor.page);
+    const mode = editor.mode;
+    const to = benchOnArrival(kind, lastKind, mode, lastBench);
+    lastKind = kind;
+    if (to) setMode(to);
+  });
+  // What was last used on each kind of sheet, for coming back to it.
+  $effect(() => {
+    const mode = editor.mode;
+    const kind = sheetKind(editor.page);
+    if (mode !== "design" && mode !== "simulate" && worksOn(mode, kind)) lastBench[kind] = mode;
   });
 
   /** Split the active tile: the new half, to its right, shows the same sheet. */

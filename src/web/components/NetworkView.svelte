@@ -226,13 +226,12 @@
               <label class="tick"><input type="checkbox" checked={run.returnInPanel === true} onchange={(e) => editor.apply((p) => updateRun(p, net.id, run.id, { returnInPanel: e.currentTarget.checked }))} /> Its return leg ends in the panel</label>
               {#each run.sets as set, i (set.id)}
                 <!-- A set: drag to reorder (wiring order), ✕ to remove. -->
-                <div class="set" role="listitem" draggable="true" class:over={dragSet && dragSet.set !== set.id && dragSet.run === run.id}
-                  ondragstart={() => (dragSet = { run: run.id, set: set.id })}
-                  ondragend={() => (dragSet = undefined)}
+                <!-- E303: only the handle starts a drag, so text in its boxes can be selected. -->
+                <div class="set" role="listitem" class:over={dragSet && dragSet.set !== set.id && dragSet.run === run.id}
                   ondragover={(e) => { if (dragSet?.run === run.id) e.preventDefault(); }}
                   ondrop={(e) => { e.preventDefault(); const d = dragSet; dragSet = undefined; if (d && d.run === run.id && d.set !== set.id) editor.apply((p) => moveSet(p, net.id, run.id, d.set, i)); }}>
                   <div class="setrow">
-                    <span class="grip" title="Drag to reorder">⋮⋮</span>
+                    <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragSet = { run: run.id, set: set.id }; e.dataTransfer?.setData("text/plain", "set"); }} ondragend={() => (dragSet = undefined)}>⋮⋮</span>
                     <select value={set.device} title="Its device: maker and model" onchange={(e) => editor.apply((p) => updateSet(p, net.id, run.id, set.id, { device: e.currentTarget.value }))}>
                       {#if !deviceChoices.some((d) => d.id === set.device)}<option value={set.device}>{deviceName(set.device)}</option>{/if}
                       {#each deviceChoices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}

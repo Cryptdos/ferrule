@@ -3639,7 +3639,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A set named *Room sensor*, a second set offered the same words.
 
-- [ ] **E303. A set's box moves only by its handle.** *Fix. E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E303. A set's box moves only by its handle.** *Built: PR 378.* *Fix. E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* trying to highlight text in a set's cell moves the entire box; it should only move by dragging from the handle in the top left corner. A drag begun in *Tags from* picks the whole set up, with its ghost drawn over the fields.
 
@@ -3648,7 +3648,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Text selected by dragging in each of a set's boxes; the set moved by its handle.
 
-- [ ] **E304. A menu closes on a click away from it.** *Fix. WN (menus), E294. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E304. A menu closes on a click away from it.** *Built: PR 378.* *Fix. WN (menus), E294. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* clicking anywhere on the app doesn't close the *+ Network* menu; it stays open until its button is clicked again, which isn't what people expect of a drop-down.
 
@@ -3805,7 +3805,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's strips in the schedule and the export.
 
-- [ ] **E318. The Devices window's list cuts a group's heading in half.** *Fix. E290. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E318. The Devices window's list cuts a group's heading in half.** *Built: PR 378.* *Fix. E290. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* a bug with rendering a partial header in the Devices window? Scrolled, half of *Contactor (1)* shows above *Timer coil (timer relay) (2)*, under the drop-downs.
 
@@ -3845,7 +3845,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E320.
 
-- [ ] **E322. The workbench changes only when the sheet's kind does.** *Fix. WN (sheets and workbenches). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+- [x] **E322. The workbench changes only when the sheet's kind does.** *Built: PR 378.* *Fix. WN (sheets and workbenches). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
 
   **What's wrong.** *Your remark:* going from a Draft sheet to a spare sheet moves over to Annotate; moving back from the spare sheet to a Draft sheet should move back to Draft. Where the kind of sheet doesn't change, the workbench doesn't change by itself.
 

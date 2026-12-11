@@ -147,8 +147,9 @@
   }
 </script>
 
+<!-- A row's ⋯ menu closes on a press outside it, Escape or a pick (v0.8 E304): on pointer-down, as every menu does. -->
 <svelte:window
-  onclick={(e) => {
+  onpointerdown={(e) => {
     if (menuOf && !(e.target as HTMLElement).closest(".more")) menuOf = null;
   }}
   onkeydown={(e) => {

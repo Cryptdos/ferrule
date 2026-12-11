@@ -179,6 +179,11 @@ As the kickoff says.
 ## 6. Changed during build
 
 - **Step 0 (PR 377):** the list and this plan come in. **E324** (network equipment made in the Network view, in place of E293's *Network switch* tick) was raised and ruled as the build started. It's logged in the list and given steps 15 and 16, which moves Design to step 17 and the build to step 18. R49 is reworded (struck line kept), and `CLAUDE.md` names this build. **The sweep found and corrected:** the kickoff asked for the QA list's *After the QA* section, which the user's note on 0.8.180's list drops (§7, and the kickoff). The kickoff counted one PR more than §3's table had. §2a's E300 line called *Subnet* new, but it's there for BACnet/IP and Modbus TCP already (the entry's second reading said so).
+- **Step 1 (PR 378):** E303, E304, E318 and E322, as §4. Decided in building:
+  - **E303:** only the set's ⋮⋮ is draggable. No other list with a handle took a drag from its whole row: the terminals' grip already did the same, and Controller's chips and slots have no handle and no text to select.
+  - **E304:** one helper, `src/web/dismiss.ts`, on *+ Network ▾*, *+ Module ▾*, the sheets' ▾ and a system's ⋯. The project row's ⋯ closed on a click outside it already, and now closes on the press. *+ field* is the browser's own drop-down.
+  - **E318:** each group holds its heading and its rows, so the heading sticks only while they're under it.
+  - **E322:** the rule is `src/web/benches.ts`. **Simulate stays** from sheet to sheet of any kind, as before (it's a session over the whole panel). Only the other workbenches follow the kind.
 
 ## 7. What follows
 
