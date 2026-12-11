@@ -68,7 +68,7 @@ Ten PRs, then the build. **No stop inside it.** The networks first, then the pla
 | 8 | E4b: *Export label plates…*, the PDF | E4 | no | none |
 | 9 | the build | | | |
 
-**Found at the sweep, not built here.** E291 says *Take the device's* leaves a wire on a terminal that goes loose, with Check saying so; 0.8.169 deletes the wire with the terminal (`updateElement`, DR-100; tried on KS-01's 3P DRAWN with a wire on pole 3). The documents (DE-116, R48, x11's §6) say what the entry says; the code doesn't. Asked of the user 11 Dec 2026; `qa-v0.8.169.md`'s call 1 says so. **Nothing in this build changes it unless the user logs a fix for it** (it would be E297, built in step 0's place or last before the build). Step 0 also adds R9's exception (§2) to `docs/rules.md`, and writes into the list the ruling that brings E23 and E4 in, E23's note that its symbols are the library of sixteen, E4's note that *on a plate* is E243's and that every plate that exists is exported, E23's note that a plate starts with 2 holes, and E296 (§1, 2a).
+**Found at the sweep, and ruled.** E291 said *Take the device's* leaves a wire on a terminal that goes loose; 0.8.169 takes the wire with the terminal (`updateElement`, DR-100), as the documents didn't say. **Ruled 11 Dec 2026: right as built** (*if a wire has no end point we don't keep it drawn; dropping a way, you lose its wires*). Step 0 rewrites E291's line, DE-116, R48 and x11's §6 to say so; the code doesn't change. Step 0 also adds R9's exception (§2) to `docs/rules.md`, and writes into the list the ruling that brings E23 and E4 in, E23's note that its symbols are the library of sixteen, E4's note that *on a plate* is E243's and that every plate that exists is exported, E23's note that a plate starts with 2 holes, and E296 (§1, 2a).
 
 ## 4. The steps
 
@@ -179,7 +179,7 @@ As `CLAUDE.md` says: rebuild the five fixtures, one sweep of interface screensho
 ## 6. Changed during build
 
 - **Step 0 (PR 366):** the list gains the rulings of 11 Dec 2026 (E4 and E23 into this build; on a plate is E243's; every plate that exists is exported, legend plates at 4 mm; sixteen symbols; a new plate's 2 holes) and E296, after E23. R9 gains its one exception. `label-plates.svg` comes in with one line reworded (a device on a plate is E243's, not its hole's centre) and its PNG redrawn; the folder's copy is left as it is. CLAUDE.md names this build.
-- **Step 0, for the user:** found at the sweep, E291's *Take the device's* deletes a wire on a terminal that goes, where the entry says it's left loose (§3). Asked; not changed here unless a fix is logged.
+- **Step 0:** found at the sweep, E291's *Take the device's* takes a wire on a terminal that goes, where the entry said it's left loose (§3). Ruled right as built; E291's line, DE-116, R48 and x11's §6 now say so.
 
 ## 7. What follows
 
