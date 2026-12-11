@@ -5,6 +5,7 @@
    */
   import { addNetwork } from "../../core/network";
   import { fixedAt } from "../fixedat";
+  import { dismiss } from "../dismiss";
   import type { Editor } from "../editor.svelte";
 
   let { editor }: { editor: Editor } = $props();
@@ -30,7 +31,7 @@
   }
 </script>
 
-<div class="wrap">
+<div class="wrap" use:dismiss={{ isOpen: () => open, close: () => (open = false) }}>
   <button bind:this={btn} class:active={open} onclick={toggle} title="A network comms plant can be on: pick its kind first">+ Network ▾</button>
   {#if open}
     <div class="menu" role="menu" use:fixedAt={at}>
@@ -40,7 +41,6 @@
     </div>
   {/if}
 </div>
-<svelte:window onkeydown={(e) => e.key === "Escape" && (open = false)} />
 
 <style>
   .wrap {

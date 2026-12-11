@@ -1,0 +1,96 @@
+/**
+ * v0.8.x13 step 1: four small faults (E303, E304, E318, E322). The workbench rule is pure and run here; the other
+ * three live in components that can't be run under `bun test`, so this reads their source, as terminalsopen.test.ts does.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { benchOnArrival, sheetKind, type Bench, type SheetKind } from "./benches";
+import { dismiss } from "./dismiss";
+
+const src = (f: string) => readFileSync(join(import.meta.dir, f), "utf8");
+
+describe("E322: the workbench changes only when the sheet's kind does", () => {
+  /** Walk a route of sheets, using `pick` to choose a workbench by hand on arriving where given. */
+  function walk(route: { kind: SheetKind; pick?: Bench }[], start: Bench): Bench[] {
+    let bench = start;
+    let from: SheetKind | null = null;
+    const last: Partial<Record<SheetKind, Bench>> = {};
+    const seen: Bench[] = [];
+    for (const step of route) {
+      const to = benchOnArrival(step.kind, from, bench, last);
+      if (to) bench = to;
+      if (step.pick) bench = step.pick;
+      if (bench !== "design" && bench !== "simulate") last[step.kind] = bench;
+      from = step.kind;
+      seen.push(bench);
+    }
+    return seen;
+  }
+  test("schematic to spare and back: Annotate, then Draft again", () => {
+    expect(walk([{ kind: "schematic" }, { kind: "spare" }, { kind: "schematic" }], "draft")).toEqual(["draft", "annotate", "draft"]);
+  });
+  test("schematic to schematic leaves Annotate alone", () => {
+    expect(walk([{ kind: "schematic", pick: "annotate" }, { kind: "schematic" }], "draft")).toEqual(["annotate", "annotate"]);
+  });
+  test("coming back to a kind returns to the workbench last used on it", () => {
+    expect(walk([{ kind: "schematic", pick: "annotate" }, { kind: "ga" }, { kind: "schematic" }], "draft")).toEqual(["annotate", "ga", "annotate"]);
+  });
+  test("schematic to GA and back: Layout, then Draft", () => {
+    expect(walk([{ kind: "schematic" }, { kind: "ga" }, { kind: "schematic" }], "draft")).toEqual(["draft", "ga", "draft"]);
+  });
+  test("Simulate stays from sheet to sheet, of any kind", () => {
+    expect(walk([{ kind: "schematic" }, { kind: "schematic" }, { kind: "ga" }], "simulate")).toEqual(["simulate", "simulate", "simulate"]);
+  });
+  test("a sheet's kind", () => {
+    expect(sheetKind({ ga: {} })).toBe("ga");
+    expect(sheetKind({ spare: true })).toBe("spare");
+    expect(sheetKind({})).toBe("schematic");
+  });
+});
+
+describe("E304: a menu closes on a press away from it, Escape, or a pick", () => {
+  test("the helper closes on a press outside and on Escape, only while open", () => {
+    const handlers: Record<string, ((e: unknown) => void)[]> = {};
+    const g = globalThis as unknown as { window?: unknown };
+    const had = g.window;
+    g.window = { addEventListener: (t: string, f: (e: unknown) => void) => (handlers[t] ??= []).push(f), removeEventListener: () => {} };
+    try {
+      let open = true;
+      let closed = 0;
+      const inside = {};
+      const node = { contains: (n: unknown) => n === inside } as unknown as HTMLElement;
+      dismiss(node, { isOpen: () => open, close: () => ((open = false), closed++) });
+      handlers.pointerdown![0]!({ target: inside });
+      expect(closed).toBe(0);
+      handlers.pointerdown![0]!({ target: {} });
+      expect(closed).toBe(1);
+      open = true;
+      handlers.keydown![0]!({ key: "Escape" });
+      expect(closed).toBe(2);
+      handlers.keydown![0]!({ key: "Escape" });
+      expect(closed).toBe(2);
+    } finally {
+      g.window = had;
+    }
+  });
+  test("every menu Ferrule draws uses it, or closes on a press as the project row's does", () => {
+    for (const f of ["AddNetworkMenu.svelte", "AddModuleMenu.svelte", "SheetTree.svelte", "PlantList.svelte"]) expect(src(`components/${f}`)).toContain("use:dismiss=");
+    expect(src("components/Picker.svelte")).toMatch(/<svelte:window\s+onpointerdown=/);
+  });
+});
+
+describe("E303: a set's box moves only by its handle", () => {
+  test("the set isn't draggable; its grip is", () => {
+    const v = src("components/NetworkView.svelte");
+    expect(v).not.toMatch(/<div class="set"[^>]*draggable/);
+    expect(v).toMatch(/<span class="grip"[^>]*draggable="true"/);
+  });
+});
+
+describe("E318: a group's heading sticks whole", () => {
+  test("each group holds its heading and rows, so the next pushes it off", () => {
+    const v = src("components/DevicesWindow.svelte");
+    expect(v).toMatch(/<section class="grp">\s*<div class="ghead">/);
+  });
+});

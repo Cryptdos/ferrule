@@ -362,6 +362,9 @@
         {#each groups as g (g.key)}
           {@const all = g.lines.every((l) => ticks.includes(l.id))}
           {@const some = g.lines.some((l) => ticks.includes(l.id))}
+          <!-- A group holds its heading and its rows (v0.8 E318): the heading sticks only while its rows are under it,
+               and the next group pushes it off whole. -->
+          <section class="grp">
           <div class="ghead">
             <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its devices" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
             <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => (ticks = e.currentTarget.checked ? [...new Set([...ticks, ...g.lines.map((l) => l.id)])] : ticks.filter((t) => !g.lines.some((l) => l.id === t)))} title="Tick every device in the group" />
@@ -386,6 +389,7 @@
               </div>
             {/each}
           {/if}
+          </section>
         {/each}
       </div>
     </div>
@@ -531,6 +535,7 @@
     background: var(--raised);
     position: sticky;
     top: 0;
+    z-index: 1;
   }
   .item {
     display: grid;

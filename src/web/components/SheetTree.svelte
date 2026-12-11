@@ -1,5 +1,6 @@
 <script lang="ts">
   import { held } from "../keys";
+  import { dismiss } from "../dismiss";
   import { addPage, addSparePage, deletePage, duplicatePage, movePage } from "../../core/ops";
   import NewGaSheetDialog from "./NewGaSheetDialog.svelte";
   import { columnOf } from "../../core/geometry";
@@ -137,7 +138,7 @@
 
 <div class="tree">
   <div class="actions">
-    <div class="addwrap">
+    <div class="addwrap" use:dismiss={{ isOpen: () => addMenu, close: () => (addMenu = false) }}>
       <button class="icon" title="Add a sheet after this one" onclick={() => add()}><Icon name="plus" size={15} /></button>
       <button class="icon drop" title="More kinds of sheet" onclick={() => (addMenu = !addMenu)}>▾</button>
       {#if addMenu}
