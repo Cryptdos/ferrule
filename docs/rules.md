@@ -116,7 +116,9 @@ Settled, and not to creep back.
   - **Esc:** cancel, then close the top window, then clear the selection.
 - **R47. The interface's colours come from one palette; a component's style writes none in place. The sheet isn't themed** (E260, 10 Dec 2026). The palette (`src/web/palette.css`) names about thirty colours (29 with E288's filled button and its text), and each theme is one set of values for those names, Dark's read from Dark+ (E288); a test fails where a component's style writes a colour of its own. Paper, ink, Colour check's and Simulate's colours are the drawing's, not the theme's (R22), and print and PDF are white paper and black ink whatever the theme.
 
-- **R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026). A picked plant's settings are the block on its page, a picked point's the strip at the foot of the page (in Equipment and in Controller alike), and a picked module's, slot's or the controller's the strip under the rail; no card changes size. Draft and Layout keep Properties.
+- ~~**R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026). A picked plant's settings are the block on its page, a picked point's the strip at the foot of the page (in Equipment and in Controller alike), and a picked module's, slot's or the controller's the strip under the rail; no card changes size. Draft and Layout keep Properties.~~
+  *Reworded by E320 and E321, 11 Dec 2026 (v0.8.x13): a point opens in a panel from the right; a plant's terminals fold at its foot.*
+- **R49. Design is edited in place and has no Properties column** (E292, ruled 10 Dec 2026; reworded by E320 and E321, 11 Dec 2026). A picked plant's settings are the block on its page, and its terminals a line at the page's foot that folds open. A picked point's settings are a panel at the right, over the page, there only while a point is open (in Equipment, and a channel's in Controller). A picked module's, slot's or the controller's are the strip under the rail. No card changes size. Draft and Layout keep Properties.
 
 ## H. Files
 

@@ -1,0 +1,185 @@
+# v0.8.x13: the thirteenth fix build of round one (E297 to E324)
+
+*Written 11 Dec 2026, from build 0.8.180. The list is `docs/enhancements-v0.8.md` (`enhancements.md` in the folder); where it and this plan disagree, the list wins and this plan is corrected.*
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R49).
+2. The list: **E297 to E323**, twenty-seven entries, in full, before step 1. E297 was logged as the QA of 0.8.180 opened; E298 to E323 came out of that QA and were ruled the same evening, 11 Dec 2026. **E324** (network equipment made in the Network view, turning round E293's *Network switch* tick) was raised and ruled at 18:36 as the build started, and is built after E323 (steps 15 and 16). With them, the built entries they stand on or turn round: E21 (not built: jumper bars, round two), E176 (the *+ field* picker), E189 (a door device's size is its device's), E192 (a selector's plate), E222 (a window docked beside a sheet), E277 and E292 (Design edited in place), E286 (a rail's slots), E290 (the Devices window), E291 (a device drives its part), E293 to E296 (networks, runs, plates).
+3. `docs/design-v0.8.x12.md` §6: what the twelfth build decided in building, which several entries here read.
+4. `docs/functional-specification.md`: ST-2, ST-3 (starting); DE-12 (a plant's settings), DE-89 (a device), DE-99 to DE-101 and DE-117, DE-118 (networks, runs); AN-4, DR-72 (fields); LA-11, LA-22, LA-33, LA-41, LA-44, LA-50, LA-51, LA-68, LA-71, LA-72 (Layout, plates); SC-8 (the bill of materials); WN-18.
+5. The pictures, in the folder's `mockups\x13` with a README that says which entry each is for. They're looked at and never brought into the repo. Where a picture and its entry disagree, the entry wins (§2a lists where).
+
+## 2. Ground rules
+
+- R6 (one place for each thing), R9 (new settings start empty or as today), R17 (no Generate tool: a set isn't plant), R31 (nothing moves by itself), R39, R40 (names, below), R42 and R43 (the format moves; the fixtures are rebuilt), R45 (generic), R47 (palette), R48.
+- **One rule is reworded, by the user's ruling: R49** (*Design is edited in place and has no Properties column*). It stays true. What moves is where a picked point's settings are: **a panel at the right, over the page** (E321), not a strip at the foot; and **a plant's terminals fold away at the foot of its page** (E320), not a table always open under its points. A module's strip under the rail stays. Step 0 rewords R49 and says so in §6; step 17 builds it.
+- **One line of the twelfth build's kickoff is turned round, by the user's ruling:** a legend's own plate was *adhesive, no holes*. It still starts so (R9), and its fixing can now be picked (E307).
+- **R9 holds everywhere else:** a strip's end clamps, end plates and marker carrier are ticks that start off; a new terminal has no device; a LAN's *Subnet* starts empty; a legend plate starts as today; a timer device's *Function* starts at *Set in the field (multifunction)*, which is today's empty.
+- **A set is never plant** (R17, as a run wasn't): nothing in Equipment, no points, no Parts row, no bill of materials line.
+- **What a terminal is stays Draft's** (R6): plain, fused, disconnect or earth is how it's drawn. Its device must suit that. Only *Levels* and its size are the device's.
+- **The terminal strip window never adds a terminal.** Draft owns which exist, their numbers and their order.
+- **R40 gains,** in the steps that bring them: *Add set*; *Subnet*; *by others*; *The controller sits on this*; *Legend plate* (the block); *Set in the field (multifunction)*; *Levels*, *Conductor size*; *End plate*, *End clamp*, *Marker carrier*; *Change device to…*; *Terminal markers*; *Left to place*; *Fields*, *Characters*; ***Networked Devices*** (E299: the block on a sheet, in *To draw*'s group and on KS-01's sheet 20). **It loses** *Run*, *Add run*, *Delete run*, *Runs* and *Change…* (a run's): the word *run* goes from Ferrule (ruled 11 Dec 2026, evening).
+- **E324 turns round E293's *Network switch* tick** (a plant's and a plant device's). It isn't a numbered rule. R40 gains E324's names and loses *Network switch*. R17 stands: network equipment is made by hand, one item at a time.
+- **The set's own Export PDF, the network diagram's and the label plates' stay three separate things.**
+
+## 2a. Read against each other and against 0.8.180 (11 Dec 2026)
+
+Each entry's ground was looked up in the source at `92d2e30` (0.8.180). Where that changed an entry, the entry was rewritten the same evening and says so.
+
+**What the source said**
+
+- **E298.** `src/server/main.ts`: on `EADDRINUSE`, `ferruleAt(there)` gives the running version; it logs *Ferrule v is already running at …*, opens the browser and exits after 4 s. `POST /api/quit` is there (`app.ts`). The question goes in where that log line is. `--mcp` relays as now and never asks.
+- **E299, E302.** `NetRun { id, name, returnInPanel, sets }` on `Network.runs`; `RunSet.device` is a project device's id (`model.ts`); everything of a run is `src/core/runs.ts` and the run's part of `NetworkView.svelte`. `runDeviceChoices` goes with E302. **The order of a network's devices is the drawing's once its port is wired** (`networkOrder`), else Design's row order (`moveOnNetwork`). E299 was rewritten to say a set follows the same rule: moved as a row where nothing's wired, placed by its block where it is.
+- **E300.** A run on a LAN is built: its block is one Ethernet port, OUT, no RETURN (`runTerminals(lan, ret)`, x12 §5.2). E300 had said a LAN's set has no block; rewritten: as built. *Subnet* is there already for BACnet/IP and Modbus TCP (v0.7 E22, `parseSubnet`), and Check warns of an address outside it. What's new is *Subnet* on a LAN of any other protocol, the carry past .254 (`addressAt` counts in the last part only), and Check's one new finding (a set past the subnet's end). *Corrected at step 0.*
+- **E301.** `runBlockLines` gives the block's three lines.
+- **E303.** A set is `draggable="true"` as a whole (`NetworkView.svelte`); a terminal row is already dragged by its grip only (`TerminalsBody.svelte`). The sweep is of every other `draggable`.
+- **E304.** `AddNetworkMenu.svelte` and `AddModuleMenu.svelte` close on Escape only.
+- **E305.** Built as DE-101 says: `checkAddresses` skips a network that's `byOthers`, and the table's hint line changes. E305's *What's wrong* was corrected; its two bullets stand.
+- **E306.** `FieldInput.svelte` is the *+ field* picker, used in `Props.svelte` and `SheetProps.svelte` only. `GaProps.svelte` (a plate's lines, a legend) and Design's boxes don't use it. The font shipped is `src/web/fonts/osifont-lgpl3fe.ttf`: of the user's thirteen characters it has Ω, µ and °.
+- **E307 to E312.** `platemake.ts` (`platesToMake`, `LEGEND_PLATE_TEXT_MM`, `cutoutName`), `platesheet.ts`, `plates.ts`, `PlatesPrint.svelte`. A selector's words lie along their tangent (`ga.ts`, about line 1819).
+- **E313.** `railSlots` (`ga.ts`): a rail too short for one whole slot draws one shortened to its length less 6 mm, which is the round hole in the user's picture. It goes by length. E313 was rewritten: no slot is ever shortened; none at all under 26 mm long or 12.3 mm wide.
+- **E314.** The typed distance is in `Canvas.svelte`; a part on a rail is put against its neighbour by E195 and E196's placing (`ga.ts`, *Placing on a rail*). Find which runs after the typed figure.
+- **E315, E318.** `PlacePartsDialog.svelte` (339 lines) and `DevicesWindow.svelte` (672) each have their own list. The group heading in Devices is `position: sticky` with nothing behind the gap above it.
+- **E316.** `SUITS` (`ga.ts`) already has *Terminal*, *Fused terminal*, *Disconnect terminal* and *Earth terminal*. A strip has **one** device (`project.stripDevices[strip]`), and `stripSize` is that device's width times its terminals, or a built-in width a kind with none. E316 was rewritten: a device a terminal; what a terminal is stays Draft's (`params.function`).
+- **E317.** `wireMarkers` and `groupMarkers` (`schedules.ts`).
+- **E319.** A device's `timing` (`devices.ts`, `TIMINGS`); unset already leaves the drawing's.
+- **E322.** `editor.svelte.ts`: `mode`, and where going to a sheet sets it.
+- **E323.** `networkDiagram` (`networkdraw.ts`), `backInPanel` (`network.ts`).
+- **E324** (read at step 0). E293's tick is `netSwitch` on a plant item (`model.ts`) and on a device (`devices.ts`), read by `isSwitch` (`network.ts`) and set in `DesignProps.svelte` and `DeviceProps.svelte`. CP-02 and KS-01 each have one switch, ticked (`cp02.ts`, `ks01.ts`). A network's port is `{ plant, group }`, a plant item and its port group, so a bus leaving a gateway's port needs network equipment to be something a port can name. `PROTOCOLS` already has *M-Bus*.
+
+**Where two entries meet**
+
+- **E299, E300, E301, E302, E303, E305 and E323 are one piece of the Network view.** Steps 12 to 14 build them in that order: the model first (sets on the network, named freely), then what a LAN adds and what's written, then the diagram.
+- **E303's fix for a set is built at step 1 on the run as it stands,** and step 12 keeps it when the set's box becomes a row.
+- **E315 and E318 share a list.** Step 1 fixes the heading in the Devices window; step 11 makes the one list both windows use (R6), and the fix goes with it.
+- **E297, E307 and E315:** *Place parts* shows a part's cut-out and its device as chips; both come from E297's `doorCutout` and the device row. Step 11 is after step 4.
+- **E309 and E310:** a selector's words, level, are dimensioned to their middles as any block of words is. One step.
+- **E307 and E312:** a legend plate is made to fit its words, and grows for holes it's given; it never raises E312's warning.
+- **E306 comes after the plates** (step 7 after 5 and 6), so the picker goes on the boxes as they end up.
+- **E316, E317 and E315:** a two-level block lists both markers, upper then lower; *Place parts* shows a strip's worked-out size.
+- **E316 and E21:** jumper bars aren't built. The window has no *Link* column until E21 brings them. The picture shows one; the entry wins.
+- **E316 and E291:** *Take the device's* has nothing to take on a terminal: *Levels* isn't drawn in Draft.
+- **E320, E321 and E292:** Controller keeps its strip under the rail; a channel's settings open at the right as a point's do. A module's *Terminals…* stays a pop-up (ruled 10 Dec 2026).
+- **E321 and E289:** the panel stands on the bottom bar and never covers it.
+- **E322 and E280:** *Place on sheet* from *To draw…* goes to the sheet's own workbench, as moving there by hand does.
+- **E298 and ST-21:** with `--no-open` it never waits for a key.
+
+**Where a picture and its entry disagree**
+
+- `e316-terminal-strip-window.png`: its *Link* column and *1–2 bridged* aren't built (E21). Its chip *Length 462 mm rail* is the rail's, shown for scale; only the strip's own length is worked out.
+- `e320-e321-…png`: the panel covers the page's right side, its *New point* button among it. Build it so *New point* and the page's heading buttons stay reachable: the panel starts under the page heading. *My call.*
+- `e315-…png`: *docked · ✕* stands for the window's usual title bar.
+
+## 3. The order of work
+
+Eighteen PRs, then the build. **No stop inside it.** Small fixes first, then each area in the order its entries stand on each other: devices, plates, the picker, terminal strips, *Place parts*, networks (E324 last of them), Design.
+
+| Step | PR | Entries | Format | Prints that may move |
+|---|---|---|---|---|
+| 0 | the list, this plan, `CLAUDE.md`, R49 reworded | none | no | none |
+| 1 | interface fixes: a set dragged by its handle; menus closing; the Devices heading; the workbench and the sheet's kind | E303, E304, E318, E322 | no | none |
+| 2 | starting while another runs | E298 | no | none |
+| 3 | Layout fixes: a rail's slots; a typed distance on a rail | E313, E314 | no | a rail under 26 mm long or 12.3 mm wide, wherever one is; KS-01's new case |
+| 4 | devices: a door cut-out from its device; a timer's function | E297, E319 | moves | KS-01's cases only |
+| 5 | a legend plate's settings; Check for a plate too small | E307, E312 | moves | KS-01's cases only |
+| 6 | plates drawn and exported: the Ø, the words placed and dimensioned, a selector's words level, the export's title block | E308, E309, E310, E311 | no | **every door with a selector** (its words turn level) and a through-plate with its words *BELOW*; the details that show them |
+| 7 | the picker: fields and characters | E306 | no | none |
+| 8 | terminal strips a: terminal devices, a device a terminal, ends and markers in the file | E316 | moves | none (nothing is set yet) |
+| 9 | terminal strips b: the window, Layout's drawing, the bill of materials, Check | E316 | no | KS-01's new strip and its bill of materials |
+| 10 | terminal markers | E317 | no | none |
+| 11 | *Place parts* as the Devices window | E315 | no | none |
+| 12 | sets on their network, named freely | E299, E302 | moves | KS-01 sheet 20 (the block's words), sheet 19 |
+| 13 | a set on a LAN and *Subnet*; the block's lines; *by others* shown | E300, E301, E305 | moves | KS-01 sheets 19 and 20 |
+| 14 | the network diagram: a line a port, and the network the controller sits on | E323 | moves | every network sheet: CP-01's, BMS-01's, KS-01's 19 |
+| 15 | network equipment a: the model, the Network view, its device and ports; E293's tick goes | E324 | moves | CP-02's and KS-01's switch sheets only if their blocks move (they shouldn't); the network sheets where a switch box changes |
+| 16 | network equipment b: its block on a sheet, *To draw*, Layout, the bill of materials, Check; KS-01's gateway and patch point | E324 | no | KS-01's new cases; CP-02's switch sheet as its block (wiring unchanged) |
+| 17 | Design: a plant's terminals folded; a point from the right | E320, E321 | no | none |
+| 18 | the build | | | |
+
+## 4. The steps
+
+Each entry is what's built; these say only what the entry leaves to the step.
+
+### Step 0
+Bring the list and this plan into `docs/`. Reword R49 (§2). Bring `CLAUDE.md` up to date. Nothing built.
+
+### Step 1: E303, E304, E318, E322
+One PR, four small faults, a test each. E304: one helper every Ferrule-drawn menu uses, closing on a pointer-down outside it, Escape, and a pick. E322: keep the last workbench used for each kind of sheet in the editor's state, not in the file.
+
+### Step 2: E298
+The question is asked on the console, read from stdin; `Enter`, `O`, `Esc`. Where stdin isn't a terminal, or with `--no-open` or `--mcp`, it behaves as now. Closing the other is `POST /api/quit` to it, then wait for the port to come free (up to 5 s), then start as usual. The project list's version beside *Ferrule* comes from `/api/status`.
+
+### Step 3: E313, E314
+E314: write the failing test first from the user's case (a strip beside a breaker on a rail, 20 typed for the gap).
+
+### Step 4: E297, E319
+E297 as written, its pointers in the entry. E319: the device's *Function* list gains its first choice by name; nothing in the file changes for it.
+
+### Step 5: E307, E312
+The *Legend plate* block reuses a label plate's boxes (`GaProps.svelte`). Stored on the door device's GA item, only where it differs from the start.
+
+### Step 6: E308, E309, E310, E311
+E310 moves every selector on every example's door: look at each. E311's foot is the sheet's own title block strip (`TitleBlock.svelte`), not a copy of it.
+
+### Step 7: E306
+One component, `FieldInput`, grown: *Fields* and *Characters*. Then put on every box that prints, by the entry's rule; list in §6 each box it went on and each it didn't, with why.
+
+### Step 8: E316a
+`stripDevices` becomes a device a terminal (on the terminal's element), with a strip's ends and markers on the strip. The three new *suits*. *Levels* and *Conductor size* on the four terminal kinds. `stripSize` reads them. Nothing in the interface yet but the device's page.
+
+### Step 9: E316b
+The window, opened from a strip's *Terminals…* in Layout and from its Devices row. Layout draws the strip at its worked-out length, its blocks as the window draws them. The bill of materials counts each. Check: a level spare; a device that doesn't suit what the terminal is; an end or a marker ticked with no device (with the *no device* count).
+
+### Step 10: E317
+A schedule beside the wire markers', and in the same export.
+
+### Step 11: E315
+One list component for *Place parts* and the Devices window. The picture is the layout.
+
+### Step 12: E299, E302
+`Network.sets` and `Network.returnInPanel` in place of `runs`. *Add set*. The block is the network's, named ***Networked Devices***: *To draw*'s group (*Runs* now), *Place parts*, KS-01's sheet 20 title; R40 moved (§2). Every test of a run moves to a set.
+
+### Step 13: E300, E301, E305
+`addressAt` carries past the last part where the field is an IP address. *Subnet* on a LAN of a protocol that hasn't it: **BACnet/IP and Modbus TCP have it already** (v0.7 E22, `parseSubnet`), and Check already warns of an address outside it, a run's devices included. So Check gains one finding, a set running past the subnet's last address (E300's second reading). The block's lines.
+
+### Step 14: E323
+The diagram's feed from each port; the tick *The controller sits on this*; the dashed network above. Both the view and the network PDF.
+
+### Step 15: E324a
+Network equipment in the model and the Network view: *Add equipment*, its kind, device, ports and power. E293's `netSwitch` goes from a plant and a device, and `isSwitch` reads the kind. CP-02's and KS-01's switches move over. A network's *Port* can name a gateway's or level converter's port.
+
+### Step 16: E324b
+Its block on a sheet from *To draw*'s *Networked Devices*; its terminals wired and traced (a switch passes a LAN, a patch point passes a cable); Layout and the bill of materials by its device; Check's supply and *no device* findings as a part's. KS-01: a gateway with an M-Bus bus, a patch point.
+
+### Step 17: E320, E321
+As the picture, with §2a's note on what the panel mustn't cover.
+
+### Step 18: the build
+As the kickoff says.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E298:** the same version running opens its page without asking; `--no-open` never waits; the project list says its version.
+2. **E299:** sets parted by a panel device make a block each. (The block's name is ruled: *Networked Devices*.)
+3. **E300:** an IP address carries into the part before past .254; *Subnet* empty judges nothing.
+4. **E301:** past eight sets, the first seven and *and n more sets*.
+5. **E307:** no project-wide setting for legend plates.
+6. **E309:** words dimensioned to their middle; *text centred* where they're centred both ways.
+7. **E310:** four positions: the outer two beside the switch, the inner two over it.
+8. **E311:** the export's foot is the title block strip.
+9. **E313:** the figures: 26 mm long, 12.3 mm wide.
+10. **E316:** an end clamp or carrier with no device drawn 8 mm wide, an end plate 1.5 mm; no *Link* column.
+11. **E317:** its columns.
+12. **E320, E321:** terminals open by themselves where they differ from the device's or a point has none; the panel starts under the page's heading.
+13. **E322:** coming back to a kind of sheet returns to the workbench last used on it.
+14. **E323:** nothing above the controller's own network is drawn; a WAN is typed words.
+15. **E324:** the four kinds; a patch point never a box on the diagram; no PoE, radio or pulse input yet; kept on plant-view code underneath.
+
+## 6. Changed during build
+
+- **Step 0 (PR 377):** the list and this plan come in. **E324** (network equipment made in the Network view, in place of E293's *Network switch* tick) was raised and ruled as the build started. It's logged in the list and given steps 15 and 16, which moves Design to step 17 and the build to step 18. R49 is reworded (struck line kept), and `CLAUDE.md` names this build. **The sweep found and corrected:** the kickoff asked for the QA list's *After the QA* section, which the user's note on 0.8.180's list drops (§7, and the kickoff). The kickoff counted one PR more than §3's table had. §2a's E300 line called *Subnet* new, but it's there for BACnet/IP and Modbus TCP already (the entry's second reading said so).
+
+## 7. What follows
+
+The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.
