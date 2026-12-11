@@ -9,7 +9,7 @@ const palette = read("palette.css");
 const style = read("style.css");
 
 /** The components that draw the sheet: the drawing's colours, unthemed, written in place (design-v0.2 §10). */
-const DRAWING = ["Sheet", "GaLayer", "ElementView", "Prims", "TitleBlock", "Frame", "PrintView"];
+const DRAWING = ["Sheet", "GaLayer", "ElementView", "Prims", "TitleBlock", "Frame", "PrintView", "PlatesPrint"];
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black|red|blue|green|orange|yellow|grey|gray|silver)\b(?![-\w])/;
 
 function components(): string[] {

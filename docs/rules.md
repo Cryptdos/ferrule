@@ -95,6 +95,7 @@ Settled, and not to creep back.
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
   - a label plate's *Colour*, *Symbol* and the sixteen symbols' names, *Arrow*, *Fixing*, *2 holes*, *4 holes*, *Adhesive*, *Hole Ø*, *Second line* (E23)
   - *Through its plate*, a door lamp's or push button's (E296)
+  - *Export label plates…*, and its PDF's *Label plates*, *Tag*, *Size, mm*, *Colours*, *Engraving*, *Text height, mm*, *Cut-outs*, *Fixing*, *Where* (E4)
   - *Run*, *Set*, *Add run*, *Add set*, *Delete run*, *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel*, *OUT*, *RETURN*, *Runs* in To draw (E295)
 
   There's no *Streamlined* (E152).
