@@ -173,6 +173,41 @@ export interface SymbolDef {
 // ---------------------------------------------------------------------------
 // Drawing helpers
 
+/** A run's block's cores (v0.8 E295): RS-485's, on a bus; on a LAN, one Ethernet port and no return. */
+export const RUN_CORES = [
+  { key: "+", label: "+" },
+  { key: "-", label: "−" },
+  { key: "G", label: "GND" },
+];
+/** A run's block (v0.8 E295): its lines from `t.run`, OUT terminals on its left and RETURN, where its return leg ends in the panel, on its right. */
+function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
+  const lan = bool(el, "lan", false);
+  const ret = bool(el, "ret", false) && !lan;
+  const lines = t?.run ?? ["Run"];
+  const outs = lan ? [{ key: "E", label: "ETH" }] : RUN_CORES;
+  // Terminals along its top, from the panel's boundary terminals above: OUT at its left, RETURN at its right.
+  const STEP = 3;
+  const BW = 40;
+  const H = 5 + 2.2 * lines.length;
+  const prims: Prim[] = [{ t: "line", pts: [[0, 0], [BW, 0], [BW, H], [0, H], [0, 0]], w: W }];
+  const terminals: TerminalDef[] = [];
+  const label = (x: number, y: number, s: string): Prim => ({ ...(text(x, y, s, DETAIL, "middle", "note") as Extract<Prim, { t: "text" }>), block: false });
+  outs.forEach((c, i) => {
+    const x = 2 + STEP * i;
+    terminals.push({ name: `O${c.key}`, at: [x, 0], dir: "up" });
+    prims.push(label(x, 1.6, c.label));
+    if (ret) {
+      const xr = BW - 2 - STEP * (outs.length - 1 - i);
+      terminals.push({ name: `R${c.key}`, at: [xr, 0], dir: "up" });
+      prims.push(label(xr, 1.6, c.label));
+    }
+  });
+  prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4, "OUT"));
+  if (ret) prims.push(label(BW - 2 - (STEP * (outs.length - 1)) / 2, 3.4, "RETURN"));
+  lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === 0 ? TAG : DETAIL, "middle", i === 0 ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === 0 }));
+  return { prims, terminals, body: { x: 0, y: 0, w: BW, h: H } };
+}
+
 // Sizes come from the named styles in geometry.ts (millimetres on paper).
 const W = lineUnits("thin");
 /**
@@ -2274,6 +2309,21 @@ const SYMBOLS: SymbolDef[] = [
     },
   },
   {
+    id: "run",
+    // A run on a sheet (v0.8 E295): one block for many field devices on a network, placed from To draw.
+    noRotate: true,
+    name: "Run",
+    group: "Drawing",
+    palette: false,
+    params: [],
+    kind: () => null,
+    // OUT's and RETURN's cores are one conductor through the run (its devices chained along them): one wire number.
+    bridged: (el) => (bool(el, "ret", false) && !bool(el, "lan", false) ? RUN_CORES.map((c) => [`O${c.key}`, `R${c.key}`]) : []),
+    draw(el, t) {
+      return drawRun(el, t);
+    },
+  },
+  {
     id: "bomtable",
     turnsText: true,
     bench: "annotate",
@@ -3402,6 +3452,8 @@ export interface GeometryText {
   modules?: MapEntry[];
   /** A network diagram's networks and devices. */
   network?: NetworkData;
+  /** A run's block's lines (v0.8 E295): its tags, what it is and where, its protocol and addresses. */
+  run?: string[];
   /** Revision list rows (revision table). */
   rows?: string[][];
   /** One of each part used (symbol legend). */

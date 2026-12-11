@@ -5,7 +5,9 @@
  * row, never on the bill of materials.
  */
 import { newId, type Network, type NetRun, type Project, type RunSet } from "./model";
-import { OpError } from "./ops";
+import { OpError, addElement } from "./ops";
+import type { Element } from "./model";
+import type { Vec } from "./geometry";
 import { protocolFields, type AddressField } from "./addresses";
 
 const netOf = (project: Project, netId: string): Network => {
@@ -92,14 +94,68 @@ export function setAddresses(net: Network, set: RunSet): string {
   return set.count > 1 ? `${p(set.firstAddress)} to ${last}` : p(set.firstAddress);
 }
 
-/** A run's addresses as one line: its first set's first to its last set's last. */
-export function runAddresses(net: Network, run: NetRun): string {
+/** A run's addresses as one line: its first set's first to its last set's last, a number with its field's word (*unit 10 to 41*). */
+export function runAddresses(net: Network, run: NetRun, worded = false): string {
   const ds = runDevices({ ...net, runs: [run] });
-  const f = countedField(net.protocol)?.key;
-  const vs = f ? ds.map((d) => d.address[f]).filter(Boolean) : [];
+  const f = countedField(net.protocol);
+  const vs = f ? ds.map((d) => d.address[f.key]).filter((v): v is string => !!v) : [];
   if (!vs.length) return "";
-  return vs.length > 1 ? `${vs[0]} to ${vs[vs.length - 1]}` : vs[0]!;
+  const first = worded && f?.kind === "int" && f.print ? f.print(vs[0]!) : vs[0]!;
+  return vs.length > 1 ? `${first} to ${vs[vs.length - 1]}` : first;
 }
+
+/** Where a run is and what's in it (v0.8 E295): the network it's on, by id, and the run. */
+export function findRun(project: Project, runId: string): { net: Network; run: NetRun } | undefined {
+  for (const net of project.networks ?? []) {
+    const run = net.runs?.find((r) => r.id === runId);
+    if (run) return { net, run };
+  }
+  return undefined;
+}
+
+/** A run's block's lines (v0.8 E295): its tags first to last; *Run 1 on Bus 1 · 32 × VAV controller*; its protocol and addresses. */
+export function runBlockLines(project: Project, runId: string): string[] {
+  const f = findRun(project, runId);
+  if (!f) return ["Run (gone)"];
+  const { net, run } = f;
+  const ds = runDevices({ ...net, runs: [run] });
+  const tags = ds.length > 1 ? `${ds[0]!.tag} to ${ds[ds.length - 1]!.tag}` : (ds[0]?.tag ?? "No devices yet");
+  const kinds = [...new Set(run.sets.map((s) => s.device))];
+  const name = (id: string) => project.devices?.find((d) => d.id === id)?.name ?? "no device";
+  const what = kinds.length === 1 ? `${ds.length} × ${name(kinds[0]!)}` : `${ds.length} devices`;
+  const addr = runAddresses(net, run, true);
+  return [tags, `${run.name} on ${net.name} · ${what}`, [net.protocol, addr].filter(Boolean).join(" · ")];
+}
+
+/** A run's block's own settings (v0.8 E295), kept with its run: a LAN's one Ethernet port, RETURN where the leg ends in the panel. */
+export function runBlockParams(project: Project, runId: string): { run: string; lan: boolean; ret: boolean } {
+  const f = findRun(project, runId);
+  return { run: runId, lan: f?.net.kind === "lan", ret: f?.run.returnInPanel === true && f.net.kind !== "lan" };
+}
+
+/** Every run's block brought up to its run (v0.8 E295): its terminals follow the network's kind and the run's tick. A wire on one that goes goes with it. */
+export function syncRunBlocks(project: Project): void {
+  for (const pg of project.pages) {
+    for (const el of pg.elements) {
+      if (el.symbol !== "run") continue;
+      const want = runBlockParams(project, String(el.params.run ?? ""));
+      if (el.params.lan === want.lan && el.params.ret === want.ret) continue;
+      el.params = { ...el.params, lan: want.lan, ret: want.ret };
+      const keep = new Set(runTerminals(want.lan, want.ret));
+      pg.segments = pg.segments.filter((sg) => ![sg.from, sg.to].some((r) => r[0] === el.id && !keep.has(r[1])));
+    }
+  }
+}
+
+/** A run's block's terminals by name. */
+export function runTerminals(lan: boolean, ret: boolean): string[] {
+  const cores = lan ? ["E"] : ["+", "-", "G"];
+  return [...cores.map((c) => `O${c}`), ...(ret && !lan ? cores.map((c) => `R${c}`) : [])];
+}
+
+/** Which sheets a run's block is on (v0.8 E295), by number: placed once. */
+export const runSheets = (project: Project, runId: string): number[] =>
+  project.pages.flatMap((pg, i) => (pg.elements.some((e) => e.symbol === "run" && e.params.run === runId) ? [i + 1] : []));
 
 // ---------------------------------------------------------------------------
 // Ops
@@ -125,6 +181,7 @@ export function updateRun(project: Project, netId: string, runId: string, patch:
   if (patch.returnInPanel !== undefined) {
     if (patch.returnInPanel) run.returnInPanel = true;
     else delete run.returnInPanel;
+    syncRunBlocks(project);
   }
 }
 
@@ -135,7 +192,12 @@ export function deleteRun(project: Project, netId: string, runId: string): void 
   net.runs = (net.runs ?? []).filter((r) => r.id !== runId);
   if (!net.runs.length) delete net.runs;
   // Its block on a sheet (step 2) goes with it.
-  for (const pg of project.pages) pg.elements = pg.elements.filter((e) => !(e.symbol === "run" && e.params.run === runId));
+  for (const pg of project.pages) {
+    const gone = new Set(pg.elements.filter((e) => e.symbol === "run" && e.params.run === runId).map((e) => e.id));
+    if (!gone.size) continue;
+    pg.elements = pg.elements.filter((e) => !gone.has(e.id));
+    pg.segments = pg.segments.filter((sg) => !gone.has(sg.from[0]) && !gone.has(sg.to[0]));
+  }
 }
 
 /** The devices a set can be: the project's that suit plant or anything. */
@@ -238,4 +300,15 @@ export function setRunAddress(project: Project, netId: string, key: string, fiel
   else delete over[idx!];
   if (Object.keys(over).length) set.over = over;
   else delete set.over;
+}
+
+/** Place a run's block on a schematic sheet (v0.8 E295): once, from To draw. */
+export function placeRunBlock(project: Project, pageId: string, runId: string, at: Vec): Element {
+  const f = findRun(project, runId);
+  if (!f) throw new OpError("No such run");
+  const where = runSheets(project, runId);
+  if (where.length) throw new OpError(`${f.run.name} is drawn already, on sheet ${where[0]}`);
+  const page = project.pages.find((p) => p.id === pageId);
+  if (!page || page.ga || page.spare) throw new OpError("A run's block goes on a schematic sheet");
+  return addElement(project, pageId, "run", at, { params: runBlockParams(project, runId) });
 }
