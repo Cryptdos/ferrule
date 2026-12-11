@@ -24,7 +24,7 @@ What Ferrule is and does, and what it doesn't: the rules every build is made to.
 - **R6. One place for each thing.** A value set in two places, or a button doing what another does, is a fault in the step that made it.
 - **R7. A new thing is a setting on a part that exists,** wherever it can be, and plant wherever it's a device with terminals. A new part is the last resort.
 - **R8. Plant and modules share one piece of code** wherever an entry covers both. They drifted apart once (v0.7 E19).
-- **R9. Nothing is built in but the Earth** (E149). New parts are parts like any other; new settings start empty or as today. Projects and supplies start empty; preferred setups go in templates.
+- **R9. Nothing is built in but the Earth** (E149). New parts are parts like any other; new settings start empty or as today. Projects and supplies start empty; preferred setups go in templates. **One exception** (E23, ruled 11 Dec 2026): a new label plate starts with *2 holes*, not as before (adhesive), for a securer fixing; *Adhesive* is the option. A plate's sixteen symbols are drawing, as a part's shape is, not parts built in.
 - **R10. Nothing is filled in by itself where it's set by hand:** a point's terminal roles (v0.6 E27), Panel data (v0.7 E34).
 - **R11. A colour set by hand is never changed by anything automatic** (E92).
 - **R12. A device is edited where it lives,** in the project or the library, and synced only by hand. A project opens with its own devices and reads nothing from the library until the Devices window is open. Importing never overwrites (E114).
