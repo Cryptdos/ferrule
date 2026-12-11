@@ -240,6 +240,12 @@ As the kickoff says.
   - **A chip for the device:** its name, *no device* in amber; a strip whose terminals all have one, *its terminals' devices*; a controller, how many modules. An isolator's handle has no device chip.
   - **Under *All*,** a placed part's row is quiet with *placed ✓*; a click picks it on the sheet (if it's on this one) rather than picking it up. *Next with Alt* skips placed rows.
   - **The head line's other count:** on a door front, *backplate or inside the door n*; on a backplate or door back, *door front n*. The line under the list that said so before goes.
+- **Step 12 (PR 389):** E299 and E302, as §4. Decided in building:
+  - **The model:** `Network.sets` (each `NetSet` with what it is typed, and `at`: how many of the network's plant come before it while the port isn't wired) and `Network.returnInPanel`, in place of `runs` (format 67). **A block's sets** are the network's sets next to each other in its order, worked out (`setGroups`), never stored: a block names its group `<network>#<n>`. Sets brought together or parted by a move take their blocks with them; a block left with no group goes, with its wires.
+  - **Moving a set** is ↑ and ↓ in *Devices, in order*, as a device's row (past the set or the plant next to it), only while the port isn't wired. The drag by its handle (E303) went with the run's block: a set is a row now, so nothing of it is dragged.
+  - **In the address table** a set is folded to start; ▸ opens its fields in a row of their own (*Device*, *How many*, *Tags from*, *First address*, *Step*, *Description*, ✕) above its devices. *Add set* opens the new one.
+  - **What a set is (E302)** is a text box with the project's other sets' words offered (a `datalist`). KS-01's two devices made only for its sets (*VAV controller*, *Room sensor*) are gone from its device table; the sets say it in words.
+  - **Inside the code** the block's symbol is still `run` and the file is still `runs.ts`; nothing in the interface says *run*. KS-01's bus is *Bus with sets* and sheet 20 *Networked Devices*.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.

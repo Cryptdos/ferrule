@@ -1,6 +1,6 @@
 <script lang="ts">
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
-  import { placeRunBlock } from "../../core/runs";
+  import { placeSetBlock } from "../../core/runs";
   import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
   import { placeModulesOnGa } from "../../core/controllers";
   import { untrack } from "svelte";
@@ -1362,8 +1362,8 @@
             ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
               placePlantView(p, editor.pageId, String(params.plant), at, 0).id
             : symbol === "run"
-              ? // A run's block (v0.8 E295), placed once.
-                placeRunBlock(p, editor.pageId, String(params.run), at).id
+              ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
+                placeSetBlock(p, editor.pageId, String(params.run), at).id
               : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
       });
       if (id) editor.selection = [id];

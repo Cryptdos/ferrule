@@ -183,7 +183,7 @@ export const RUN_CORES = [
 function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: TerminalDef[]; body: Rect } {
   const lan = bool(el, "lan", false);
   const ret = bool(el, "ret", false) && !lan;
-  const lines = t?.run ?? ["Run"];
+  const lines = t?.run ?? ["Networked Devices"];
   const outs = lan ? [{ key: "E", label: "ETH" }] : RUN_CORES;
   // Terminals along its top, from the panel's boundary terminals above: OUT at its left, RETURN at its right.
   const STEP = 3;
@@ -2312,7 +2312,7 @@ const SYMBOLS: SymbolDef[] = [
     id: "run",
     // A run on a sheet (v0.8 E295): one block for many field devices on a network, placed from To draw.
     noRotate: true,
-    name: "Run",
+    name: "Networked Devices",
     group: "Drawing",
     palette: false,
     params: [],

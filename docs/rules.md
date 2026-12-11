@@ -97,7 +97,7 @@ Settled, and not to creep back.
   - a label plate's *Colour*, *Symbol* and the sixteen symbols' names, *Arrow*, *Fixing*, *2 holes*, *4 holes*, *Adhesive*, *Hole Ø*, *Second line* (E23)
   - *Through its plate*, a door lamp's or push button's (E296)
   - *Export label plates…*, and its PDF's *Label plates*, *Tag*, *Size, mm*, *Colours*, *Engraving*, *Text height, mm*, *Cut-outs*, *Fixing*, *Where* (E4)
-  - *Run*, *Set*, *Add run*, *Add set*, *Delete run*, *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel*, *OUT*, *RETURN*, *Runs* in To draw (E295)
+  - ~~*Run*,~~ *Set*, ~~*Add run*,~~ *Add set*, ~~*Delete run*,~~ *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel* (the network's, E299), *OUT*, *RETURN*, ~~*Runs* in To draw~~ (E295); ***Networked Devices***, the block on a sheet and To draw's group, and *Device* typed on a set (E299, E302, v0.8.x13: the word *run* goes from Ferrule, and with it the in-line *Change…*)
 
   There's no *Streamlined* (E152).
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~

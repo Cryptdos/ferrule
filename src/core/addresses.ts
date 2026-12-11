@@ -9,7 +9,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { networkOrder } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
-import { runDevices, setRunAddress, setTags, setAddresses } from "./runs";
+import { netSetDevices, orderedSets, setNetSetAddress, setTags, setAddresses } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -168,14 +168,14 @@ export function fillDown(project: Project, netId: string, plantIds: string[], ke
   if (!net) throw new OpError("No such network");
   // A row that takes no address (a Modbus RTU bus's master) is passed over (v0.8 E10).
   const pf = protocolFields(net.protocol);
-  // A run's devices after the plant, by their keys (v0.8 E295), in the network's order.
+  // A set's devices after the plant, by their keys (v0.8 E295, E299), in the network's order.
   const rows: { get: () => string | undefined; put: (v: string) => void }[] = [
     ...networkMembers(project, net)
       .filter((m) => plantIds.includes(m.item.id) && !(m.host && pf.masterHasNone))
       .map((m) => ({ get: () => addressOf(m.item, netId)[key], put: (v: string) => setAddress(project, m.item.id, netId, key, v) })),
-    ...runDevices(net)
+    ...netSetDevices(project, net)
       .filter((d) => plantIds.includes(d.key))
-      .map((d) => ({ get: () => d.address[key], put: (v: string) => setRunAddress(project, netId, d.key, key, v) })),
+      .map((d) => ({ get: () => d.address[key], put: (v: string) => setNetSetAddress(project, netId, d.key, key, v) })),
   ];
   const first = rows[0]?.get();
   if (!first) throw new OpError("Type the first one's, then fill down");
@@ -323,10 +323,8 @@ export function networkSchedule(project: Project): { rows: NetworkRow[]; columns
         fields: Object.fromEntries(fields.filter((f) => a[f.key]).map((f) => [f.label, a[f.key]!])),
       });
     }
-    // A run's set is one line (v0.8 E295): first tag to last, how many, the device, the addresses.
-    for (const run of net.runs ?? [])
-      for (const set of run.sets) {
-        const dev = project.devices?.find((d) => d.id === set.device);
+    // A set is one line (v0.8 E295, E299): first tag to last, how many, what it is, the addresses.
+    for (const set of orderedSets(net, Infinity)) {
         const counted = fields.find((f) => f.unique === "network");
         const addr = setAddresses(net, set);
         rows.push({
@@ -334,7 +332,7 @@ export function networkSchedule(project: Project): { rows: NetworkRow[]; columns
           protocol: net.protocol,
           settings: settingsText(net),
           device: setTags(set),
-          description: [`${run.name}: ${set.count} × ${dev?.name ?? "no device"}`, set.description].filter(Boolean).join(" · "),
+          description: [`${set.count} × ${set.device || "device"}`, set.description].filter(Boolean).join(" · "),
           port: "",
           fields: counted && addr ? { [counted.label]: addr } : {},
         });
@@ -396,8 +394,8 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
       if (p) out.push({ level: "warning", message: `${net.name}: ${p}`, plant: [] });
     }
     const sub = net.settings?.subnet ? parseSubnet(net.settings.subnet) : undefined;
-    // Its plant, then its runs' devices (v0.8 E295), each checked alike: a run's has no plant to show.
-    const runs = runDevices(net);
+    // Its plant, then its sets' devices (v0.8 E295), each checked alike: a set's has no plant to show.
+    const runs = netSetDevices(project, net);
     const addrs: Addressed[] = [
       ...members.map((m) => ({ label: tag(m.item), ids: [m.item.id], a: addressOf(m.item, net.id) })),
       ...runs.map((d) => ({ label: d.tag, ids: [] as string[], a: d.address })),

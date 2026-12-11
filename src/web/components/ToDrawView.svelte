@@ -8,8 +8,8 @@
   import { channelText, needsPins, suggestPins, toDraw, type ToDraw } from "../../core/design";
   import { channelRuns, makerModel, moduleOnRail, moduleTypeName, undrawnChannels } from "../../core/modules";
   import { plantLabel, setQuickEntry } from "../../core/ops";
-  import { startPlacing, startPlacingRun } from "../placing";
-  import { allRuns, runCount, runSheets } from "../../core/runs";
+  import { startPlacing, startPlacingSets } from "../placing";
+  import { allGroups, blockSheets, setTags, setsCount } from "../../core/runs";
   import type { Editor } from "../editor.svelte";
   import type { PlantItem } from "../../core/model";
 
@@ -22,8 +22,8 @@
   const moduleLine = (item: PlantItem) => [moduleOnRail(editor.project, item), moduleTypeName(item.module!)].filter(Boolean).join(" · ");
   const modsLeft = $derived(lists.modules.filter((x) => !x.sheets.length));
   const modsDone = $derived(lists.modules.filter((x) => x.sheets.length));
-  /** Runs (v0.8 E295): one block each on a sheet. */
-  const runs = $derived(allRuns(editor.project).map((r) => ({ ...r, sheets: runSheets(editor.project, r.run.id) })));
+  /** Networked Devices (v0.8 E295, E299): a network's sets next to each other in its order, one block on a sheet. */
+  const runs = $derived(allGroups(editor.project).map((r) => ({ ...r, sheets: blockSheets(editor.project, r.group.id) })));
   const runsLeft = $derived(runs.filter((r) => !r.sheets.length));
   const total = $derived(lists.plant.length + lists.panel.length + lists.modules.length + runs.length);
   const panelLeft = $derived(lists.panel.filter((x) => !x.sheets.length));
@@ -131,14 +131,16 @@
     {/if}
 
     {#if runs.length}
-      <!-- Runs (v0.8 E295): one block each on a sheet, for its leg OUT (and RETURN where it ends in the panel). -->
-      <div class="group">Runs <span class="hint">{runsLeft.length} of {runs.length} left · one block each</span></div>
-      {#each runs as r (r.run.id)}
+      <!-- Networked Devices (v0.8 E295, E299): a block for a network's sets next to each other in its order, for the leg
+           OUT (and RETURN where it ends in the panel). -->
+      <div class="group">Networked Devices <span class="hint">{runsLeft.length} of {runs.length} left · a block each</span></div>
+      {#each runs as r (r.group.id)}
+        {@const ss = r.group.sets}
         <div class="row">
           {#if r.sheets.length}<span class="tick">✓</span>{:else}<span class="dot" title="Not drawn yet">●</span>{/if}
-          <strong>{r.run.name}</strong>
-          <span class="what">{runCount(r.run)} devices on {r.net.name}{#if r.sheets.length}<span class="dim"> · {sheets(r.sheets)}</span>{/if}</span>
-          {#if !r.sheets.length}<button onclick={() => startPlacingRun(editor, r.run.id) && (editor.todrawAway = true)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
+          <strong>{ss.length > 1 ? `${setTags(ss[0]!).split(" to ")[0]} to ${setTags(ss[ss.length - 1]!).split(" to ").at(-1)}` : setTags(ss[0]!)}</strong>
+          <span class="what">{setsCount(ss)} devices on {r.net.name}{#if r.sheets.length}<span class="dim"> · {sheets(r.sheets)}</span>{/if}</span>
+          {#if !r.sheets.length}<button onclick={() => startPlacingSets(editor, r.group.id) && (editor.todrawAway = true)} title="Place its block on the open sheet in Draft">Place on sheet</button>{/if}
         </div>
       {/each}
     {/if}
