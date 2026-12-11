@@ -15,7 +15,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { ALL_SIGNALS, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetRun, type RunSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -425,9 +425,38 @@ export function parseNetworks(v: unknown): Network[] {
       ...(settings ? { settings } : {}),
       ...(n.byOthers === true ? { byOthers: true } : {}),
       ...(text(n.usedElsewhere) ? { usedElsewhere: text(n.usedElsewhere) } : {}),
+      ...runsOf(n.runs),
     });
   }
   return out;
+}
+
+/** A network's runs (v0.8 E295): a set with no device, a count under 1 or no first tag is dropped. */
+function runsOf(v: unknown): { runs?: NetRun[] } {
+  const runs: NetRun[] = [];
+  for (const r of arr(v).filter(isObj)) {
+    if (typeof r.id !== "string" || !r.id || runs.some((x) => x.id === r.id)) continue;
+    const sets: RunSet[] = [];
+    for (const s of arr(r.sets).filter(isObj)) {
+      const count = typeof s.count === "number" && Number.isInteger(s.count) ? s.count : 0;
+      if (typeof s.id !== "string" || !s.id || !text(s.device) || count < 1 || !text(s.tagFrom) || sets.some((x) => x.id === s.id)) continue;
+      const over: Record<string, Record<string, string>> = {};
+      if (isObj(s.over)) for (const [k, m] of Object.entries(s.over)) if (/^\d+$/.test(k) && Number(k) < count) { const sm = strMap(m); if (sm) over[k] = sm; }
+      const step = typeof s.step === "number" && Number.isInteger(s.step) && s.step > 0 && s.step !== 1 ? s.step : undefined;
+      sets.push({
+        id: s.id,
+        device: text(s.device),
+        count,
+        tagFrom: text(s.tagFrom),
+        ...(text(s.firstAddress) ? { firstAddress: text(s.firstAddress) } : {}),
+        ...(step ? { step } : {}),
+        ...(text(s.description) ? { description: text(s.description) } : {}),
+        ...(Object.keys(over).length ? { over } : {}),
+      });
+    }
+    runs.push({ id: r.id, name: text(r.name) || `Run ${runs.length + 1}`, ...(r.returnInPanel === true ? { returnInPanel: true } : {}), sets });
+  }
+  return runs.length ? { runs } : {};
 }
 
 
