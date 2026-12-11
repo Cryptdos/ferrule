@@ -3483,7 +3483,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E4.
 
-- [x] **E4. A label plate schedule, exported as a dimensioned PDF.** *Built: PR 0.* *Missing. LA-9, LA-26. From point 49. Build 0.7.19. Ruled 30 Nov 2026. **Moved into the twelfth fix build** (ruled 11 Dec 2026).*
+- [x] **E4. A label plate schedule, exported as a dimensioned PDF.** *Built: PRs 373, 375.* *Missing. LA-9, LA-26. From point 49. Build 0.7.19. Ruled 30 Nov 2026. **Moved into the twelfth fix build** (ruled 11 Dec 2026).*
 
   **What's wrong.** Label plates are usually made by a supplier (an engraver), as cable markers are, from a drawing of each plate. Ferrule draws plates on the GA but gives nothing to send.
 
