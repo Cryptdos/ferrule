@@ -288,14 +288,17 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
         x = feedX + 3;
         bandH = 0;
       }
-      const top = feedY + 6;
+      // *Addresses by others* (v0.8 E305): said under its name, its column moved down for it.
+      const others = n.net.byOthers ? 2.6 : 0;
+      const top = feedY + 6 + others;
       // Off the controller's feed, across, then down into the column; its heading right of the drop, clear of it.
       prims.push(line([feedX, feedY], [x, feedY], [x, top]));
       prims.push(txt(x + 1.2, feedY + 3.2, heading(n), NOTE, "start"));
+      if (others) prims.push(txt(x + 1.2, feedY + 3.2 + others, "addresses by others", NOTE, "start"));
       const under = n.net.kind === "lan" ? lanUnder(n, x, top, -1, w) : busUnder(n, x, top, w);
       if (n.net.kind === "lan" && !n.devices.length && !n.switches?.length && !n.runs?.length) prims.push(txt(x + 2, top + 2.5, "no devices yet", NOTE, "start"));
       const cw = Math.max(w, under.w);
-      bandH = Math.max(bandH, 6 + under.h);
+      bandH = Math.max(bandH, 6 + others + under.h);
       maxX = Math.max(maxX, x + cw);
       x += cw + 5;
     }

@@ -78,8 +78,17 @@ export function tagAt(from: string, n: number): string {
 /** A value counted on by n: an IP address in its last part, a number, or text in its last group of digits. */
 export function addressAt(from: string, n: number): string {
   if (!n) return from;
-  const ip = /^(\d+\.\d+\.\d+\.)(\d+)$/.exec(from);
-  if (ip) return `${ip[1]}${Number(ip[2]) + n}`;
+  // An IP counts on in its last part, 1 to 254; past .254 it carries into the part before (v0.8 E300).
+  const ip = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(from);
+  if (ip) {
+    const [a, b, c, d] = ip.slice(1).map(Number) as [number, number, number, number];
+    const k = (a * 256 + b) * 256 * 254 + c * 254 + (Math.max(1, d) - 1) + n;
+    const last = (k % 254) + 1;
+    const third = Math.floor(k / 254) % 256;
+    const second = Math.floor(k / 254 / 256) % 256;
+    const first = Math.floor(k / 254 / 256 / 256);
+    return `${first}.${second}.${third}.${last}`;
+  }
   return tagAt(from, n);
 }
 
@@ -144,17 +153,18 @@ export function setsAddresses(net: Network, sets: NetSet[], worded = false): str
   return vs.length > 1 ? `${first} to ${vs[vs.length - 1]}` : first;
 }
 
-/** A block's lines (v0.8 E295, E299): its tags first to last; *Networked Devices on Bus 1 · 32 × VAV controller*; its protocol and addresses. */
+/**
+ * A block's lines (v0.8 E295, E301): a line a set, in wiring order, its tags, how many, what it is and its addresses
+ * (*VAV-S-001 to VAV-S-016 · 16 · VAV controller · unit 10 to 25*); past eight sets the first seven and *and n more
+ * sets*; then the network's name and protocol (*Bus 1 · Modbus RTU*).
+ */
 export function blockLines(project: Project, groupId: string): string[] {
   const f = findGroup(project, groupId);
   if (!f) return ["Networked Devices (gone)"];
   const { net, group } = f;
-  const ds = devicesOfSets(net, group.sets);
-  const tags = ds.length > 1 ? `${ds[0]!.tag} to ${ds[ds.length - 1]!.tag}` : (ds[0]?.tag ?? "No devices yet");
-  const kinds = [...new Set(group.sets.map((s) => s.device || "device"))];
-  const what = kinds.length === 1 ? `${ds.length} × ${kinds[0]}` : `${ds.length} devices`;
-  const addr = setsAddresses(net, group.sets, true);
-  return [tags, `Networked Devices on ${net.name} · ${what}`, [net.protocol, addr].filter(Boolean).join(" · ")];
+  const line = (s: NetSet) => [setTags(s), String(s.count), s.device, setAddresses(net, s)].filter(Boolean).join(" · ");
+  const sets = group.sets.length > 8 ? [...group.sets.slice(0, 7).map(line), `and ${group.sets.length - 7} more sets`] : group.sets.map(line);
+  return [...sets, [net.name, net.protocol].filter(Boolean).join(" · ")];
 }
 
 /** A block's own settings (v0.8 E295, E299): a LAN's one Ethernet port; RETURN where the network's return leg ends in the panel. */

@@ -23,7 +23,8 @@ describe("E295: the Networked Devices block", () => {
     const { project, parts } = ks();
     const g = localGeometry(parts.runBlock!, elementTexts(parts.runBlock!, project));
     expect(g.terminals.map((t) => t.name).sort()).toEqual(["O+", "O-", "OG", "R+", "R-", "RG"].sort());
-    expect(blockLines(project, groupOf(project).id)).toEqual(["VAV-S-001 to VAV-S-010", "Networked Devices on Bus with sets · 10 devices", "Modbus RTU · unit 10 to 19"]);
+    // A line a set since E301 (v0.8.x13), then the network.
+    expect(blockLines(project, groupOf(project).id)).toEqual(["VAV-S-001 to VAV-S-006 · 6 · VAV controller · unit 10 to 15", "VAV-S-007 to VAV-S-010 · 4 · Room sensor · unit 16 to 19", "Bus with sets · Modbus RTU"]);
   });
   test("the tick off takes RETURN and its wires; a LAN keeps one Ethernet port", () => {
     const { project, parts, sheets } = ks();

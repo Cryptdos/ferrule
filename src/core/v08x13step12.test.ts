@@ -58,7 +58,7 @@ describe("E299: sets on the network", () => {
     expect(blk.params.ret).toBe(false);
     updateNetwork(p, net.id, { returnInPanel: true });
     expect(blk.params.ret).toBe(true);
-    expect(blockLines(p, setGroups(p, net)[0]!.id)[1]).toBe("Networked Devices on Bus 1 · 2 × device");
+    expect(blockLines(p, setGroups(p, net)[0]!.id).at(-1)).toBe("Bus 1 · Modbus RTU");
   });
   test("KS-01: the meter, then its two sets in one block", () => {
     const { project: p } = buildKs01(null);
