@@ -4,7 +4,9 @@
    * table, as the network sheet prints it. Networks at the side: name,
    * protocol and kind, and each one's devices in order (the row order).
    */
-  import { ethernetGroups, portGroups } from "../../core/ops";
+  import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
+  import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
+  import type { EquipmentKind, NetPortKind } from "../../core/model";
   import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -15,6 +17,15 @@
   import type { NetSet, PlantItem } from "../../core/model";
 
   let { editor }: { editor: Editor } = $props();
+
+  // Network equipment (v0.8 E324): made and kept here.
+  const equipment = $derived(equipmentOf(editor.project));
+  let equipPick: string | null = $state(null);
+  const eqPick = $derived(equipment.find((q) => q.id === equipPick));
+  const eqDevices = $derived((editor.project.devices ?? []).filter((d) => d.kind === "netEquipment" || !d.kind));
+  let dragPort: string | undefined = $state();
+  let addCount = $state(1);
+  let addKind: NetPortKind = $state("ethernet");
 
   const diagram = $derived(networkDiagram(networkData(editor.project)));
   const nets = $derived(editor.project.networks ?? []);
@@ -194,6 +205,71 @@
     {/if}
   </div>
   <div class="panel side">
+    <!-- Network equipment (v0.8 E324): a list of its own above the networks, none of them one network's. -->
+    <div class="head"><span class="title">Network equipment</span></div>
+    <div class="body equip">
+      {#if equipment.length}
+        <table>
+          <thead><tr><th>Tag</th><th>Kind</th><th>Ports</th></tr></thead>
+          <tbody>
+            {#each equipment as q (q.id)}
+              <tr class:on={q.id === eqPick?.id} onclick={() => (equipPick = equipPick === q.id ? null : q.id)}>
+                <td><strong>{plantLabel(q)}</strong></td><td>{equipmentLabel(q.equipment!)}</td><td class="hint">{portsText(q)}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}
+        <p class="hint">None yet: a switch, a gateway, a level converter or a patch point in the panel, with its ports.</p>
+      {/if}
+      <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) equipPick = id; }}>
+        <option value="">Add equipment…</option>
+        {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+      </select>
+      {#if eqPick}
+        {@const q = eqPick}
+        <div class="sel eqsel">
+          <div class="pair">
+            <label>Kind
+              <select value={q.equipment} onchange={(e) => editor.apply((p) => setEquipmentKind(p, q.id, e.currentTarget.value as EquipmentKind))}>
+                {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+              </select>
+            </label>
+            <label>Device
+              <select value={q.device ?? ""} title="Its make, model and size: Layout and the bill of materials read it" onchange={(e) => editor.apply((p) => setDevices(p, [`plant:${q.id}`], e.currentTarget.value || null))}>
+                <option value="">None yet</option>
+                {#each eqDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <label>Description <input value={q.description} onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} /></label>
+          {#if q.equipment !== "patch"}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{:else}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>{/if}
+          <div class="sub">Ports</div>
+          <!-- A row a port (E324): its kind and its name, as a module's terminal is named; dragged by its handle (E303). -->
+          {#each q.ports ?? [] as port, i (port.key)}
+            <div class="portrow" role="listitem" class:over={dragPort && dragPort !== port.key}
+              ondragover={(e) => { if (dragPort) e.preventDefault(); }}
+              ondrop={(e) => { e.preventDefault(); const d = dragPort; dragPort = undefined; if (d && d !== port.key) editor.apply((p) => moveEquipmentPort(p, q.id, d, i)); }}>
+              <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragPort = port.key; e.dataTransfer?.setData("text/plain", "port"); }} ondragend={() => (dragPort = undefined)}>⋮⋮</span>
+              <select value={port.kind} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { kind: e.currentTarget.value as NetPortKind }))}>
+                {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+              </select>
+              <input value={port.name} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { name: e.currentTarget.value }))} />
+              <button class="x" title="Remove the port" onclick={() => editor.apply((p) => removeEquipmentPort(p, q.id, port.key))}>✕</button>
+            </div>
+          {/each}
+          <div class="portadd">
+            <input type="number" min="1" max="48" bind:value={addCount} aria-label="How many" />
+            <span>×</span>
+            <select bind:value={addKind} aria-label="Kind of port">
+              {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+            </select>
+            <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
+          </div>
+          <button class="danger" onclick={() => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } }}>Delete equipment</button>
+        </div>
+      {/if}
+    </div>
     <div class="head"><span class="title">Networks</span></div>
     <div class="body">
       {#if nets.length}
@@ -326,6 +402,30 @@
 </div>
 
 <style>
+  .body.equip {
+    border-bottom: 1px solid var(--line);
+  }
+  .portrow,
+  .portadd {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .portrow.over {
+    border-top: 2px solid var(--accent);
+  }
+  .portrow input {
+    flex: 1;
+    min-width: 0;
+  }
+  .portadd input {
+    width: 4em;
+  }
+  .grip {
+    cursor: grab;
+    color: var(--text-3);
+    user-select: none;
+  }
   input.others::placeholder {
     color: var(--text-3);
     font-style: italic;

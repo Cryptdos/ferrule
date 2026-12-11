@@ -1439,8 +1439,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const dsp = addPlant(p, "", "Display, on the door", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
   const mtr = addPlant(p, "", "Energy meter", ["~ETH"], { prefix: "P", pins: { "~ETH": eth("ETH", "Ethernet") } });
   for (const it of [gw, nsw, dsp, mtr]) setPlantDesign(p, it.id, { inPanel: true });
+  // E324 (v0.8.x13): the switch is network equipment, its three ports as they were drawn.
+  nsw.equipment = "switch";
+  nsw.ports = [1, 2, 3].map((i) => ({ key: `~P${i}`, kind: "ethernet" as const, name: `PORT ${i}` }));
   for (const it of [dsp, mtr]) setPlantDesign(p, it.id, { connects: "comms", protocol: "BACnet/IP" });
-  setDevices(p, [`plant:${nsw.id}`], dev({ name: "Network switch, unmanaged", part: "NSW-3", kind: "plant", w: 1, h: 1, netSwitch: true }).id);
+  setDevices(p, [`plant:${nsw.id}`], dev({ name: "Network switch, unmanaged", part: "NSW-3", kind: "netEquipment", w: 1, h: 1 }).id);
   Object.assign(plant, { gateway: gw, netSwitch: nsw, display: dsp, meter: mtr });
   const gwv = placePlantView(p, netSheet.id, gw.id, [20, 30]);
   const nswv = placePlantView(p, netSheet.id, nsw.id, [64, 30]);

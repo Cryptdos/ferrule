@@ -1294,7 +1294,8 @@ export function portGroups(item: PlantItem): string[] {
 
 /** The groups of a device's pins that hold an Ethernet port (v0.6 E48): a LAN can be on one, as on a switch. */
 export function ethernetGroups(item: PlantItem): string[] {
-  return [...new Set(item.terminals.map((t) => item.pins?.[t]).filter((p) => p?.shownAs === "ethernet" && p.group).map((p) => p!.group!))];
+  // Fibre too (v0.8 E324): a LAN's as Ethernet is.
+  return [...new Set(item.terminals.map((t) => item.pins?.[t]).filter((p) => (p?.shownAs === "ethernet" || p?.shownAs === "fibre") && p.group).map((p) => p!.group!))];
 }
 
 /** Every group of pins (in pin order) on a plant item or module. */
@@ -3220,7 +3221,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.cutout;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
-  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread", "netSwitch"] as const) {
+  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread"] as const) {
     if (!(k in patch)) continue;
     const v = drivenFields({ [k]: patch[k] })[k];
     if (v === undefined) delete dev[k];
@@ -3493,7 +3494,7 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
   }
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id);
-    return it ? [it.module ? "module" : "plant"] : null;
+    return it ? [it.module ? "module" : it.equipment ? "netEquipment" : "plant"] : null;
   }
   if (kind === "ebar") return earthBarById(project, id) ? ["earthBar"] : null;
   return null;

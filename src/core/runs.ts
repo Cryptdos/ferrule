@@ -25,11 +25,7 @@ const setOf = (net: Network, setId: string): NetSet => {
 
 /** The network's plant, as `devicesOn` has it: its order while the port isn't wired. Kept here so nothing imports round. */
 const plantOn = (project: Project, net: Network): PlantItem[] =>
-  project.plant.filter((p) => {
-    if (p.module || p.network !== net.id) return false;
-    const dev = p.device ? project.devices?.find((d) => d.id === p.device) : undefined;
-    return !(typeof dev?.netSwitch === "boolean" ? dev.netSwitch : p.netSwitch === true);
-  });
+  project.plant.filter((p) => !p.module && p.network === net.id && p.equipment !== "switch");
 
 /** Its sets in the network's order: by where each sits among the plant, then as listed. */
 export function orderedSets(net: Network, plantCount: number): NetSet[] {

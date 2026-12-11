@@ -75,8 +75,9 @@ export const FORMAT = "ferrule";
  * 66: v0.8.x13 step 8 (E316a), a device a terminal (stripDevices goes); a strip's ends and markers; a terminal device's levels and conductor size.
  * 67: v0.8.x13 step 12 (E299, E302), a network's sets in place of its runs; what a set is, typed; the return tick on the network.
  * 68: v0.8.x13 step 14 (E323), the network the controller sits on, and what's beyond it.
+ * 69: v0.8.x13 step 15 (E324), network equipment and its ports; netSwitch goes from plant and devices.
  */
-export const FORMAT_VERSION = 68;
+export const FORMAT_VERSION = 69;
 
 export type ParamValue = string | number | boolean;
 
@@ -484,10 +485,13 @@ export interface PlantItem {
    */
   inPanel?: boolean;
   /**
-   * *Network switch* (v0.8 E293): a LAN's wires that reach it pass through it, and it's drawn as a box of its own
-   * on the network, not one of its devices. Its device, where that says, governs it (R46).
+   * Network equipment (v0.8 E324), made and kept in the Network view, not plant: a switch, a gateway, a level converter
+   * or a patch point. A panel item with power terminals (but a patch point) and its ports; nothing in Equipment, no
+   * points. In place of E293's *Network switch* tick.
    */
-  netSwitch?: boolean;
+  equipment?: EquipmentKind;
+  /** Network equipment's ports (v0.8 E324), a row each: its kind and name. Its port terminals are worked out from them. */
+  ports?: NetPort[];
   /** A pin's other labels, by its number: its id (C, Y1, VO) and its group (IO1, AO1). */
   pins?: Record<string, PinInfo>;
   /** Its signals, each made of pins (controller.md §3): what's drawn under the boxes, and how it simulates. */
@@ -669,10 +673,23 @@ export interface PinInfo {
   shownAs?: PortKind;
 }
 
+/** What network equipment is (v0.8 E324). */
+export type EquipmentKind = "switch" | "gateway" | "converter" | "patch";
+/** A data port's kind on network equipment (v0.8 E324). */
+export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus";
+/** A port of network equipment (v0.8 E324): its terminal's key (kept as it's renamed or moved), its kind and its name. */
+export interface NetPort {
+  key: string;
+  kind: NetPortKind;
+  name: string;
+}
+
 /** A port a terminal can be shown as (v0.6 E48). */
-export type PortKind = "ethernet" | "usb-a" | "usb-b" | "usb-micro-b" | "usb-c";
+export type PortKind = "ethernet" | "fibre" | "usb-a" | "usb-b" | "usb-micro-b" | "usb-c";
 export const PORT_KINDS: { value: PortKind; label: string }[] = [
   { value: "ethernet", label: "Ethernet" },
+  // A fibre port (v0.8 E324): a LAN's as Ethernet is, on network equipment; one lead fibre to fibre.
+  { value: "fibre", label: "Fibre" },
   { value: "usb-a", label: "USB-A" },
   { value: "usb-b", label: "USB-B" },
   { value: "usb-micro-b", label: "USB Micro-B" },
@@ -684,7 +701,7 @@ export const portLabel = (k: PortKind) => PORT_KINDS.find((x) => x.value === k)?
  * USB-B, Micro-B or C; USB-C to anything USB.
  */
 export function portsMate(a: PortKind, b: PortKind): boolean {
-  if (a === "ethernet" || b === "ethernet") return a === b;
+  if (a === "ethernet" || b === "ethernet" || a === "fibre" || b === "fibre") return a === b;
   if (a === "usb-c" || b === "usb-c") return true;
   return (a === "usb-a") !== (b === "usb-a");
 }
