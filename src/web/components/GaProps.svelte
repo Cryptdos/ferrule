@@ -703,6 +703,10 @@
     align-items: center;
     gap: 6px;
   }
+  label.tick input {
+    width: auto;
+    margin: 0;
+  }
   .pair2 {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
