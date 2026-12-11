@@ -1855,7 +1855,22 @@ export function doorLegendBox(project: Project, it: GaItem, scale: number, page?
   }
   if (!dp || dp.kind === "handle" || dp.kind === "selector") return null;
   const tm = legendTextMm(scale);
-  return doorDeviceLayout(it, legendLines(doorLegendText(project, dp.el), it.w, tm), tm).legend;
+  const legend = doorDeviceLayout(it, legendLines(doorLegendText(project, dp.el), it.w, tm), tm).legend;
+  // Through its plate (v0.8 E296), off a label plate: the plate round the device and its legend is what it takes up.
+  if (it.through && !(page && plateUnder(page, it, legend))) return throughPlate(it, legend, legendPad(tm));
+  return legend;
+}
+
+/**
+ * A lamp's or push button's plate it goes through (v0.8 E296): round the device and its legend on its side, `clear`
+ * past both, as a selector's plate goes round it (E192). The device's hole stays where it is.
+ */
+export function throughPlate(it: Pick<GaItem, "x" | "y" | "w" | "h">, legend: { x: number; y: number; w: number; h: number }, clear: number): { x: number; y: number; w: number; h: number } {
+  const x0 = Math.min(it.x, legend.x) - clear;
+  const y0 = Math.min(it.y, legend.y) - clear;
+  const x1 = Math.max(it.x + it.w, legend.x + legend.w) + clear;
+  const y1 = Math.max(it.y + it.h, legend.y + legend.h) + clear;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 // ---------------------------------------------------------------------------

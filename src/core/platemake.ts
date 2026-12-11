@@ -18,6 +18,7 @@ import {
   plateTag,
   plateUnder,
   selectorPlate,
+  throughPlate,
 } from "./ga";
 import type { GaItem, Page, Project } from "./model";
 import { FIXING_NAMES, plateColours, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, type PlateArrow } from "./plates";
@@ -151,6 +152,7 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
   const dp = doorDevicePart(project, it)!;
   const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_PLATE_TEXT_MM);
   const mm = LEGEND_PLATE_TEXT_MM;
+  if (it.through) return throughLegendPlate(project, page, it, lines);
   const w = Math.max(...lines.map((l) => textWidth(l, mm))) + 2 * LEGEND_PLATE_CLEAR;
   const h = lines.length * mm * 1.3 - mm * 0.3 + 2 * LEGEND_PLATE_CLEAR;
   const tag = displayTag(dp.el, project);
@@ -167,6 +169,35 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
     lines: lines.map((t, i) => ({ text: t, mm, at: [w / 2, LEGEND_PLATE_CLEAR + mm / 2 + i * mm * 1.3] as [number, number], anchor: "middle" })),
     captions: [],
     cutouts: [],
+    holes: { d: 4, at: [] },
+    fixing: "Adhesive",
+  };
+}
+
+/**
+ * A legend through its plate (v0.8 E296), at 4 mm: one plate round the device's hole and its words on their side, 3 mm
+ * clear past both; held by the device, adhesive. Its cut-out where the device's hole is.
+ */
+function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: string[]): PlateToMake {
+  const dp = doorDevicePart(project, it)!;
+  const mm = LEGEND_PLATE_TEXT_MM;
+  const legend = doorDeviceLayout(it, lines, mm).legend;
+  const box = throughPlate(it, legend, LEGEND_PLATE_CLEAR);
+  const pl = { x: box.x, y: box.y };
+  const tag = displayTag(dp.el, project);
+  return {
+    tag: `${tag} legend`,
+    kind: "legend",
+    where: "door front",
+    sheet: page.number,
+    item: it.id,
+    page: page.id,
+    w: round(box.w),
+    h: round(box.h),
+    colour: plateColours({}),
+    lines: lines.map((t, i) => ({ text: t, mm, at: rel(pl, [legend.x + legend.w / 2, legend.y + legend.h / 2 + (i - (lines.length - 1) / 2) * mm * 1.3]), anchor: "middle" as const })),
+    captions: [],
+    cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)],
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
   };

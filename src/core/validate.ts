@@ -767,6 +767,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(typeof it.cutout === "string" && it.cutout.trim() ? { cutout: it.cutout.trim() } : {}),
       ...(typeof it.textMm === "number" && it.textMm > 0 ? { textMm: it.textMm } : {}),
       ...(it.kind === "label" && (TEXT_PLACES as readonly unknown[]).includes(it.textAt) ? { textAt: it.textAt as TextPlace } : {}),
+      ...(it.kind === "device" && it.through === true ? { through: true as const } : {}),
       // A label plate's look (v0.8 E23).
       ...(it.kind === "label" && PLATE_COLOURS.some((c) => c.value === it.colour && c.value !== "white") ? { colour: it.colour as PlateColour } : {}),
       ...(it.kind === "label" && PLATE_SYMBOLS.some((c) => c.value === it.symbol) ? { symbol: it.symbol as PlateSymbol } : {}),

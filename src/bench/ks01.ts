@@ -76,7 +76,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1524,7 +1524,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A door of label plates (v0.8.x12): a yellow danger plate with the Electricity symbol and its two holes, a text
   // height a line; a blue plate, white text; the serial number by its field; one too small for its words at this scale
   // (its tag in their place, keeping its colour); and the sixteen symbols, a plate each, to judge on the print.
-  const platesSheet = addGaPage(p, "Label plates", { scale: 3.5, enclosure: { w: 900, h: 420 }, view: "door-front" });
+  const platesSheet = addGaPage(p, "Label plates", { scale: 3.5, enclosure: { w: 900, h: 540 }, view: "door-front" });
   const plateAt = (x: number, y: number, w: number, h: number, text: string, textMm: number) => addGaItem(p, platesSheet.id, { kind: "label", x, y, w, h, text, textMm });
   const danger = plateAt(20, 20, 240, 60, "DANGER 400 V\nISOLATE BEFORE OPENING", 10);
   updateGaItem(p, platesSheet.id, danger.id, { colour: "yellow", symbol: "electricity", text2Mm: 7 });
@@ -1590,6 +1590,34 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const filtersDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, filtersPlate)!, text: plateTag(filtersPlate) });
   const pdsp = detailSpace();
   addGaItem(p, plateDetails.id, { kind: "frame", detail: filtersDetail.id, x: pdsp.x + 5, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 1.5 });
+
+  // ---------------------------------------------------------------- 25. Legend plates (E296)
+  // Five lamps for sheet 21's door: four with their legend through their plate, one on each side, the lamp's hole where
+  // it was; one without, its legend a plate of its own beside it. Each is a legend plate to make (E4).
+  const legendSheet = sheet("Legend plates");
+  page = legendSheet;
+  const lg24 = rail(V24!.id, 4, 10, 136);
+  const lg0 = rail(V0!.id, 4, 70, 136);
+  const sides = [["ABOVE", undefined], ["BELOW", "below"], ["LEFT", "left"], ["RIGHT", "right"], ["NOT THROUGH", undefined]] as const;
+  const legendLamps = sides.map(([n], i) => add("lamp", 20 + 24 * i, 40, { label: n }));
+  for (const l of legendLamps) {
+    const x = Math.round(terminalPoint(l, "+V")![0]);
+    w([lg24, String(x - 4)], [l, "+V"]);
+    w([l, "-V"], [lg0, String(x - 4)]);
+  }
+  note(6, 74, [
+    "Five lamps for sheet 21's door (E296): ABOVE, BELOW,",
+    "LEFT and RIGHT with their legend through their plate,",
+    "one plate round the lamp and its words on that side;",
+    "NOT THROUGH, its legend a plate of its own beside it.",
+  ]);
+  routePage(avoid, legendSheet);
+  const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
+  legendLamps.forEach((l, i) => {
+    const g = addGaItem(p, platesSheet.id, { kind: "device", x: at[i]![0], y: at[i]![1], w: 22, h: 22, refs: [l.id] });
+    const side = sides[i]![1];
+    updateGaItem(p, platesSheet.id, g.id, { ...(side ? { legend: side } : {}), ...(i < 4 ? { through: true as const } : {}) });
+  });
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1600,7 +1628,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet },
     ga,
     parts,
     wires,

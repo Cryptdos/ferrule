@@ -48,6 +48,7 @@ Generic, by *Maker A*: *Lamp 24 V AC* (5 VA) on every 24 V lamp of sheet 1; *Lam
 | 22 | Inside the door (GA, door back of sheet 12) | Plates inside the main door (v0.8.x12, E23): a rating plate with the serial number by its field and a 6 mm and 5 mm line, adhesive as every plate there is; and one set over RUNNING's cut-out | The door's devices seen from inside, dashed and mirrored; no holes on either plate; *S/N* and the serial number; Check: *LP…, inside the door, is over P…'s cut-out* (CK-92), *Show* to the plate. |
 | 23 | Filter lamps | Three lamps (PRE FILTER, BAG FILTER, HEPA FILTER) and a two-way selector (FANS) for sheet 21's FILTERS plate (v0.8.x12, E4) | On sheet 21 the FILTERS plate (LP24) behind the three lamps in a triangle, captions above the top two and below the bottom one, the selector on it with OFF and ON round it and no plate of its own; the plate to make has 4 × Ø22.3 cut-outs and those captions. |
 | 24 | Plate details (GA, detail) | Detail F, made round the FILTERS plate as the Detail tool's click makes it (v0.8.x12, E4) | Titled with the plate's tag: *DETAIL F: LP24, 1:1.5 (21)*. |
+| 25 | Legend plates | Five lamps for sheet 21's door (v0.8.x12, E296): ABOVE, BELOW, LEFT and RIGHT with their legend *Through its plate*, one each side; NOT THROUGH without | On sheet 21, four plates each round its lamp and its words on that side, NOT THROUGH's legend a box of its own above it; each a legend plate to make, the four with one Ø22.3 cut-out, NOT THROUGH's with none. |
 
 ## Check
 

@@ -64,7 +64,7 @@ describe("E226: a legend on a label plate is the plate's engraving", () => {
     expect(plateUnder(door, devices.find((it) => tagOf(it) === "RUNNING")!)).toBeUndefined();
   });
   test("its box isn't drawn there, but Check still reads its size", () => {
-    expect(layer).toMatch(/\{#if !onPlate\}<rect class="legend"/);
+    expect(layer).toMatch(/\{(#if|:else if) !onPlate\}<rect class="legend"/);
     for (const it of devices.filter((d) => plateUnder(door, d) && doorDevicePart(p, d)?.kind === "lamp")) expect(doorLegendBox(p, it, door.ga!.scale, door)).not.toBeNull();
   });
 });

@@ -30,6 +30,7 @@
     stripLabel,
     plateTextLayout,
     doorDeviceLayout,
+    throughPlate,
     doorDevicePart,
     doorCode,
     doorLegendText,
@@ -361,7 +362,10 @@
         {:else}
           {#if lines.length}
             <!-- Its legend (v0.8 E184), sized to its text, on whichever side it is; no box on a label plate (E226). -->
-            {#if !onPlate}<rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />{/if}
+            <!-- Through its plate (v0.8 E296): one plate round the device and its legend, not a box of its own. -->
+            {@const tp = it.through && !onPlate ? throughPlate(it, lgm, legendPad(tm)) : null}
+            {#if tp}<rect class="legend" x={X(tp.x)} y={Y(tp.y)} width={u(tp.w)} height={u(tp.h)} />
+            {:else if !onPlate}<rect class="legend" x={X(lgm.x)} y={Y(lgm.y)} width={u(lgm.w)} height={u(lgm.h)} />{/if}
             {#each legendText(ga.scale).words ? lines : [] as line, i (i)}
               <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
             {/each}

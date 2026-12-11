@@ -2767,6 +2767,13 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
   if (patch.textMm !== undefined && patch.textMm > 0) it.textMm = patch.textMm;
   // A door device's legend (v0.8 E5): its box is laid out to suit, and its hole doesn't move.
   if ("legend" in patch && it.kind === "device") setDoorLegend(it, patch.legend ?? "above");
+  // A lamp's or push button's legend through its plate (v0.8 E296): the device doesn't move.
+  if ("through" in patch && it.kind === "device") {
+    const dp = doorDevicePart(project, it);
+    if (patch.through && !(dp && (dp.kind === "lamp" || dp.kind === "pushbutton"))) throw new OpError("A legend through its plate is a lamp's or a push button's");
+    if (patch.through) it.through = true;
+    else delete it.through;
+  }
   // A label plate's look (v0.8 E23): White, no symbol, 2 holes, Ø 4 and the first line's height are its unset.
   if (it.kind === "label") {
     if ("colour" in patch) {
