@@ -1527,6 +1527,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setNetworkSetting(p, lanSet.id, "subnet", "10.10.4.0/22");
   addNetSet(p, lanSet.id, { device: "Room controller", count: 12, tagFrom: "RC-001", firstAddress: "10.10.5.250" });
   setNetworkAddressing(p, lanB.id, { byOthers: true });
+  // E323 (v0.8.x13): the site LAN the controller sits on, by others, drawn above it on the diagram with what's beyond it.
+  const siteLan = addNetwork(p, "lan", "BACnet/IP");
+  siteLan.name = "Site LAN";
+  setNetworkSetting(p, siteLan.id, "subnet", "10.10.5.0/24");
+  setNetworkAddressing(p, siteLan.id, { byOthers: true });
+  updateNetwork(p, siteLan.id, { sitsOn: true, beyond: "to the site WAN" });
   routePage(avoid, runSheet);
 
   // ---------------------------------------------------------------- 21. Label plates (E23)

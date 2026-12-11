@@ -444,6 +444,8 @@ export function parseNetworks(v: unknown): Network[] {
       ...(text(n.usedElsewhere) ? { usedElsewhere: text(n.usedElsewhere) } : {}),
       ...setsOf(n.sets),
       ...(n.returnInPanel === true ? { returnInPanel: true as const } : {}),
+      ...(n.sitsOn === true ? { sitsOn: true as const } : {}),
+      ...(text(n.beyond) ? { beyond: text(n.beyond) } : {}),
     });
   }
   return out;

@@ -73,8 +73,8 @@ describe("E294 with E295: a run, and back in the panel", () => {
     expect(t).toContain("VAV-S-007 to VAV-S-010");
     expect(t).toContain("back in the panel");
     expect(at(prims, "VAV-S-001 to VAV-S-006")[0]).toBeGreaterThan(at(prims, "P20-36")[0]);
-    // Behind each set's box, a second: stacked.
-    expect(boxes(prims).filter((b) => b.dash).length).toBe(1);
+    // Behind each set's box, a second: stacked. Dashed, back in the panel and, since E323 (v0.8.x13), the site LAN above.
+    expect(boxes(prims).filter((b) => b.dash).length).toBe(2);
   });
   test("no return drawn, nothing back in the panel", () => {
     const p = newProject("t");

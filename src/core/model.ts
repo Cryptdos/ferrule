@@ -74,8 +74,9 @@ export const FORMAT = "ferrule";
  * 65: v0.8.x13 step 5 (E307), a door device's own legend plate: colour, fixing, holes.
  * 66: v0.8.x13 step 8 (E316a), a device a terminal (stripDevices goes); a strip's ends and markers; a terminal device's levels and conductor size.
  * 67: v0.8.x13 step 12 (E299, E302), a network's sets in place of its runs; what a set is, typed; the return tick on the network.
+ * 68: v0.8.x13 step 14 (E323), the network the controller sits on, and what's beyond it.
  */
-export const FORMAT_VERSION = 67;
+export const FORMAT_VERSION = 68;
 
 export type ParamValue = string | number | boolean;
 
@@ -573,6 +574,13 @@ export interface Network {
   sets?: NetSet[];
   /** *Its return leg ends in the panel* (v0.8 E299, a bus's): its sets' blocks on a sheet have RETURN terminals. */
   returnInPanel?: true;
+  /**
+   * *The controller sits on this* (v0.8 E323): drawn above the controller on the diagram, the controller hanging from
+   * it, dashed where its addresses are by others. One network at most.
+   */
+  sitsOn?: true;
+  /** What's beyond it, typed (v0.8 E323): *to the site WAN, by others*. Nothing past it is drawn. */
+  beyond?: string;
 }
 
 /**

@@ -218,7 +218,7 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
   return n;
 }
 
-export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel">> & { port?: Network["port"] | null; returnInPanel?: boolean }): void {
+export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
   if (patch.name !== undefined) {
@@ -244,6 +244,16 @@ export function updateNetwork(project: Project, id: string, patch: Partial<Omit<
     n.kind = patch.kind === "lan" ? "lan" : "bus";
     // Its sets' blocks follow (v0.8 E295): a LAN's has one Ethernet port and no return.
     syncSetBlocks(project);
+  }
+  // *The controller sits on this* (v0.8 E323): one network at most; ticking one unticks the rest.
+  if (patch.sitsOn !== undefined) {
+    for (const x of project.networks ?? []) delete x.sitsOn;
+    if (patch.sitsOn) n.sitsOn = true;
+  }
+  if (patch.beyond !== undefined) {
+    const v = patch.beyond.trim();
+    if (v) n.beyond = v;
+    else delete n.beyond;
   }
   // *Its return leg ends in the panel* (v0.8 E299): the network's, a bus's; its blocks take RETURN terminals.
   if (patch.returnInPanel !== undefined) {
@@ -360,10 +370,29 @@ export function networkData(project: Project): NetworkData {
       ...(switches.length ? { switches, via } : {}),
     };
   };
+  // The network the controller sits on (v0.8 E323): above it, not a column under it.
+  const on = nets.find((n) => n.sitsOn);
+  const above = on
+    ? (() => {
+        const r = run(on);
+        const owner = on.port ? project.plant.find((p) => p.id === on.port!.plant) : undefined;
+        const address = owner ? addressText(on, owner) : "";
+        const others = r.devices.map((tag, i) => ({ tag, ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
+        return {
+          heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),
+          ...(on.beyond ? { beyond: on.beyond } : {}),
+          byOthers: on.byOthers === true,
+          ...(on.port ? { port: on.port.group } : {}),
+          ...(address ? { address } : {}),
+          others,
+        };
+      })()
+    : undefined;
   return {
     ...(c ? { controller: { tag: controllerTag(project, c), description: c.description } } : {}),
-    lans: nets.filter((n) => n.kind === "lan").map(run),
-    buses: nets.filter((n) => n.kind === "bus").map(run),
+    ...(above ? { above } : {}),
+    lans: nets.filter((n) => n.kind === "lan" && !n.sitsOn).map(run),
+    buses: nets.filter((n) => n.kind === "bus" && !n.sitsOn).map(run),
     loose: project.plant.filter((p) => !p.module && (p.connects === "comms" || p.connects === "both") && !p.network && !chained.has(p.id)).map(tagOf),
   };
 }

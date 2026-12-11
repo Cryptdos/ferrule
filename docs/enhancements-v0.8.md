@@ -3855,7 +3855,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Schematic to spare and back; schematic to schematic in Simulate; schematic to GA and back.
 
-- [ ] **E323. The network diagram: a line a port, and the network the controller sits on.** *Tweak. E294, E293, DE-99. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 10. Ruled 11 Dec 2026: the picture is good.*
+- [x] **E323. The network diagram: a line a port, and the network the controller sits on.** *Built: PR 391.* *Tweak. E294, E293, DE-99. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 10. Ruled 11 Dec 2026: the picture is good.*
 
   **What's wrong.** *Your remarks:* each network might need drawing on a line of its own from the controller, as now it looks as though a single cable feeds every network. It also makes the controller the source of every network, but the controller can itself sit on a LAN, and after that a WAN; the LAN at least matters to the controller: what network it sits on.
 
