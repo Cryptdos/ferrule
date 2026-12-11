@@ -125,11 +125,11 @@ describe("E193: Place detail… holds what the detail's and the frame's Properti
     expect(frameCaption(p, f)).toBe("DETAIL A: LAMP COLUMN, 1:5 (2)");
     expect([f.w, f.h]).toEqual([10, 32]);
   });
-  test("KS-01: five details, E not shown yet, and Check says so", async () => {
+  test("KS-01: five details, E not shown yet, and Check says so (and since v0.8.x12, F round the FILTERS plate)", async () => {
     const { allDetails, frameOf } = await import("./ga");
     const { checkProject } = await import("./checks");
     const ds = allDetails(ks.project);
-    expect(ds.map((d) => d.it.letter)).toEqual(["A", "B", "C", "D", "E"]);
+    expect(ds.map((d) => d.it.letter)).toEqual(["A", "B", "C", "D", "E", "F"]);
     expect(ds.filter((d) => !frameOf(ks.project, d.it.id)).map((d) => d.it.letter)).toEqual(["E"]);
     expect(checkProject(ks.project).some((f) => /detail E isn't shown/.test(f.message))).toBe(true);
   });

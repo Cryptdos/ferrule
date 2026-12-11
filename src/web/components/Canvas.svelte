@@ -87,7 +87,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking } from "../../core/ga";
+  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -1999,6 +1999,7 @@
     } else if (g.kind === "ganew" && g.what === "detail") {
       // A detail: the dashed box as dragged, lettered (design-v0.3 §6). A click on an item makes one round it, 5 mm
       // clear each side (v0.8 E185); a click on bare sheet makes none.
+      let title = "";
       let x = Math.min(g.start[0], g.cur[0]);
       let y = Math.min(g.start[1], g.cur[1]);
       let w = Math.max(10, Math.abs(g.cur[0] - g.start[0]));
@@ -2011,9 +2012,11 @@
           return;
         }
         ({ x, y, w, h } = r);
+        // Round a label plate, titled with its tag (v0.8 E4): *A · LP2*.
+        if (on.kind === "label") title = plateTag(on);
       }
       let id = "";
-      editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "detail", x, y, w, h, text: "" }).id));
+      editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "detail", x, y, w, h, text: title }).id));
       if (id) {
         editor.selection = [id];
         editor.tool = "select";

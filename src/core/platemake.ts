@@ -1,0 +1,229 @@
+/**
+ * What's a plate to make (v0.8 E4, ruled 11 Dec 2026: every plate that exists): every label plate on every GA sheet,
+ * every selector's own legend plate (E192) and every lamp's or push button's legend on no label plate. Worked out,
+ * nothing stored. On a label plate on a door front, a door device wholly on it (E243) is a cut-out in it and its legend
+ * a caption where the legend sits (E5); a selector's words and ticks are on it round its cut-out (E192). In plate mm,
+ * measured from the plate's top left corner, for the schedule and the drawing an engraver gets.
+ */
+import { resolveFields } from "./fields";
+import {
+  LEGEND_TEXT_MM,
+  doorCutout,
+  doorDeviceLayout,
+  doorDevicePart,
+  doorHoleCentre,
+  doorLegendText,
+  doorOwner,
+  legendLines,
+  plateTag,
+  plateUnder,
+  selectorPlate,
+} from "./ga";
+import type { GaItem, Page, Project } from "./model";
+import { FIXING_NAMES, plateColours, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, type PlateArrow } from "./plates";
+import { displayTag } from "./tags";
+import { textWidth } from "./textwidth";
+
+/** A legend plate's engraved text, mm (ruled 11 Dec 2026: to be judged on the printout at full size). */
+export const LEGEND_PLATE_TEXT_MM = 4;
+/** Clear round a legend plate's words, mm. */
+const LEGEND_PLATE_CLEAR = 3;
+
+export interface PlateText {
+  text: string;
+  mm: number;
+  /** Its middle, mm from the plate's top left corner. */
+  at: [number, number];
+  anchor: "start" | "middle" | "end";
+  /** Turned, degrees (a selector's word along its direction). */
+  angle?: number;
+}
+
+export interface PlateToMake {
+  /** *LP3*; a legend plate's its device's tag (*H1 legend*). */
+  tag: string;
+  kind: "label" | "legend";
+  where: "door front" | "inside the door" | "backplate";
+  sheet: number;
+  /** The item it is or comes from, and its sheet: for *Show*. */
+  item: string;
+  page: string;
+  w: number;
+  h: number;
+  colour: { fill: string; text: "black" | "white"; name: string };
+  symbol?: { value: string; name: string; arrow?: PlateArrow; x: number; y: number; size: number };
+  /** Its own words, each line at its height. */
+  lines: PlateText[];
+  /** What's engraved for the devices on it: their legends, a selector's words. */
+  captions: PlateText[];
+  cutouts: { at: [number, number]; d?: number; w?: number; h?: number; of: string }[];
+  holes: { d: number; at: [number, number][] };
+  fixing: string;
+}
+
+const whereOf = (page: Page): PlateToMake["where"] => (page.ga?.view === "door-back" ? "inside the door" : page.ga?.view === "backplate" ? "backplate" : "door front");
+const rel = (pl: { x: number; y: number }, at: [number, number]): [number, number] => [at[0] - pl.x, at[1] - pl.y];
+
+/** Every plate to make in the project, the label plates first by tag, then the legend plates by their device's tag. */
+export function platesToMake(project: Project): PlateToMake[] {
+  const labels: PlateToMake[] = [];
+  const legends: PlateToMake[] = [];
+  for (const page of project.pages) {
+    if (!page.ga) continue;
+    const own = page.gaItems ?? [];
+    for (const pl of own) if (pl.kind === "label") labels.push(labelPlate(project, page, pl));
+    // Door devices are made where their door is laid out (a door-front sheet of another's shows them, never twice).
+    if (page.ga.view !== "door-front" || doorOwner(project, page) !== page) continue;
+    for (const it of own) {
+      const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
+      if (!dp || dp.kind === "handle") continue;
+      if (dp.kind === "selector") {
+        const sp = selectorPlate(project, page, it);
+        if (sp && !sp.onPlate) legends.push(selectorLegendPlate(project, page, it));
+        continue;
+      }
+      const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_TEXT_MM);
+      const box = doorDeviceLayout(it, lines, LEGEND_TEXT_MM).legend;
+      if (!plateUnder(page, it, box)) legends.push(legendPlate(project, page, it));
+    }
+  }
+  const byNo = (a: PlateToMake, b: PlateToMake) => a.tag.localeCompare(b.tag, undefined, { numeric: true });
+  return [...labels.sort(byNo), ...legends.sort(byNo)];
+}
+
+function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
+  const back = page.ga?.view === "door-back";
+  const words = (resolveFields(pl.text || "LABEL", project) || "LABEL").split("\n");
+  const sizes = plateLineSizes(pl, words.length);
+  const tb = plateTextBox(pl, back);
+  const lay = plateLinesLayout(pl.textAt, tb, sizes, Math.max(1, Math.max(...sizes) * 0.5));
+  const sb = symbolBox(pl, back);
+  const captions: PlateText[] = [];
+  const cutouts: PlateToMake["cutouts"] = [];
+  if (page.ga?.view === "door-front") {
+    for (const it of page.gaItems ?? []) {
+      const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
+      if (!dp || dp.kind === "handle") continue;
+      if (dp.kind === "selector") {
+        // A selector on it (E192): its words and its label engraved round its cut-out.
+        const sp = selectorPlate(project, page, it, LEGEND_TEXT_MM);
+        if (!sp || plateUnder(page, it, sp) !== pl) continue;
+        cutouts.push(cutoutOn(project, pl, it));
+        for (const w of sp.words) captions.push({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle", angle: w.angle });
+        sp.labels.forEach((l, i) => captions.push({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" }));
+        continue;
+      }
+      const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_TEXT_MM);
+      const box = doorDeviceLayout(it, lines, LEGEND_TEXT_MM).legend;
+      if (plateUnder(page, it, box) !== pl) continue;
+      cutouts.push(cutoutOn(project, pl, it));
+      lines.forEach((l, i) => captions.push({ text: l, mm: LEGEND_TEXT_MM, at: rel(pl, [box.x + box.w / 2, box.y + box.h / 2 + (i - (lines.length - 1) / 2) * LEGEND_TEXT_MM * 1.3]), anchor: "middle" }));
+    }
+  }
+  return {
+    tag: plateTag(pl),
+    kind: "label",
+    where: whereOf(page),
+    sheet: page.number,
+    item: pl.id,
+    page: page.id,
+    w: pl.w,
+    h: pl.h,
+    colour: plateColours(pl),
+    ...(sb && pl.symbol ? { symbol: { value: pl.symbol, name: symbolName(pl.symbol), ...(pl.arrow ? { arrow: pl.arrow } : {}), ...sb } } : {}),
+    lines: words.map((t, i) => ({ text: t, mm: sizes[i]!, at: [lay.x, lay.ys[i]!] as [number, number], anchor: lay.anchor })),
+    captions,
+    cutouts,
+    holes: plateHoles(pl, back),
+    fixing: FIXING_NAMES[plateFixing(pl, back)],
+  };
+}
+
+function cutoutOn(project: Project, pl: GaItem, it: GaItem): PlateToMake["cutouts"][number] {
+  const c = doorCutout(project, it);
+  const at = rel(pl, doorHoleCentre(it));
+  const of = displayTag(doorDevicePart(project, it)!.el, project);
+  return "d" in c ? { at, d: c.d, of } : { at, w: c.w, h: c.h, of };
+}
+
+/** A lamp's or push button's legend on no plate (ruled 11 Dec 2026): its words at 4 mm, 3 mm clear round them; white, black text, adhesive. */
+function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
+  const dp = doorDevicePart(project, it)!;
+  const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_PLATE_TEXT_MM);
+  const mm = LEGEND_PLATE_TEXT_MM;
+  const w = Math.max(...lines.map((l) => textWidth(l, mm))) + 2 * LEGEND_PLATE_CLEAR;
+  const h = lines.length * mm * 1.3 - mm * 0.3 + 2 * LEGEND_PLATE_CLEAR;
+  const tag = displayTag(dp.el, project);
+  return {
+    tag: `${tag} legend`,
+    kind: "legend",
+    where: "door front",
+    sheet: page.number,
+    item: it.id,
+    page: page.id,
+    w: round(w),
+    h: round(h),
+    colour: plateColours({}),
+    lines: lines.map((t, i) => ({ text: t, mm, at: [w / 2, LEGEND_PLATE_CLEAR + mm / 2 + i * mm * 1.3] as [number, number], anchor: "middle" })),
+    captions: [],
+    cutouts: [],
+    holes: { d: 4, at: [] },
+    fixing: "Adhesive",
+  };
+}
+
+/** A selector's own legend plate (E192), at 4 mm, round its cut-out: held by the switch, adhesive. */
+function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
+  const dp = doorDevicePart(project, it)!;
+  const sp = selectorPlate(project, page, it, LEGEND_PLATE_TEXT_MM)!;
+  const pl = { x: sp.x, y: sp.y };
+  const tag = displayTag(dp.el, project);
+  return {
+    tag: `${tag} legend`,
+    kind: "legend",
+    where: "door front",
+    sheet: page.number,
+    item: it.id,
+    page: page.id,
+    w: round(sp.w),
+    h: round(sp.h),
+    colour: plateColours({}),
+    lines: [],
+    captions: [
+      ...sp.words.map((w) => ({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle" as const, angle: w.angle })),
+      ...sp.labels.map((l, i) => ({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" as const })),
+    ],
+    cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)],
+    holes: { d: 4, at: [] },
+    fixing: "Adhesive",
+  };
+}
+
+const round = (v: number) => Math.round(v * 10) / 10;
+
+/** A cut-out as the schedule writes it: *Ø22.3*, *92 × 92*. */
+export const cutoutName = (c: PlateToMake["cutouts"][number]): string => (c.d ? `Ø${round(c.d)}` : `${round(c.w!)} × ${round(c.h!)}`);
+
+/** A plate's cut-outs, counted: *3 × Ø22.3*, or *none*. */
+export function cutoutsText(p: PlateToMake): string {
+  if (!p.cutouts.length) return "none";
+  const by = new Map<string, number>();
+  for (const c of p.cutouts) by.set(cutoutName(c), (by.get(cutoutName(c)) ?? 0) + 1);
+  return [...by].map(([n, k]) => `${k} × ${n}`).join(", ");
+}
+
+/** Its engraving as one line for the schedule: symbol, its lines (a line break as /), its captions. */
+export function engravingText(p: PlateToMake): string {
+  const parts: string[] = [];
+  if (p.symbol) parts.push(`Symbol: ${p.symbol.name.toLowerCase()}.`);
+  if (p.lines.length) parts.push(p.lines.map((l) => l.text).join(" / "));
+  if (p.captions.length) parts.push(`${p.lines.length ? "; " : ""}captions ${p.captions.map((c) => c.text).join(", ")}`);
+  return parts.join(" ").replace(" ; ", "; ");
+}
+
+/** Its text heights for the schedule: its lines', then its captions' (*10; 7*, *6; captions 5*). */
+export function heightsText(p: PlateToMake): string {
+  const own = [...new Set(p.lines.map((l) => l.mm))].join("; ");
+  const cap = [...new Set(p.captions.map((c) => c.mm))];
+  return [own, cap.length ? `captions ${cap.join("; ")}` : ""].filter(Boolean).join("; ");
+}
