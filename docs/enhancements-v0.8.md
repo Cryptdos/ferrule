@@ -50,6 +50,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **Found testing build 0.8.157, 10 Dec 2026, for an eleventh fix build:** E274 (part icons in the theme's text colour), E275 (the Network view on a dark theme), E276 (a wire's colour slides by itself), E277 (a plant's terminals on its page), E278 (Duplicate, Save as template and Delete once, on the page's heading), E279 (device links with no device; E246 reopened), E280 (*To draw* folds away while placing), E281 (load figures at 1.8 mm with a thin edge), E282 (Design's top bar), E283 (Draft's top bar), E284 (a toast at the top: withdrawn), E285 (a wrapped link label justified to its arrow), E286 (a DIN rail drawn with its slots), E287 (no device on trunking), E288 (Dark follows Dark+), E289 (a bottom bar for hints and where you are; the hint box goes), E290 (the Devices window's rows and page), E291 (a device drives its part, for every kind), E292 (Design edited in place, its Properties column gone). All of E274 to E292 go in one build (ruled 10 Dec 2026). **Raised and ruled after the kickoff, for the same build, built last:** E293 (a LAN drawn as it's wired: straight off the controller, off its own ports, or through a plant marked as a switch; *LAN, off a switch* and the box drawn by itself go). E285 and E287 were drafted from your questions and ruled the same evening, as E277 was. Pictures: the canvas *Ferrule mock-ups: 0.8.157 QA*. Nothing is built until your word and a plan.
 - **For a twelfth fix build, on your word, not the eleventh:** E294 (the Network view as a block diagram read down, with *Export PDF*) and E295 (a run: many devices on a network with no plant each, in sets, with one block on a sheet for its out and return legs). Raised and ruled 10 Dec 2026 while the eleventh was building. **The eleventh build doesn't build them.**
 - **The twelfth fix build** (ruled 11 Dec 2026, by voice, preparing it): E294 and E295, and **E23 and E4, the label plates, brought in from round two.** *Your words:* the label plates come as part of Layout, as part of the GA; Verify doesn't rely on them, so get them in and tested ahead of Verify. Read against 0.8.169: nothing of Verify or E19 is under either. With them, **E296** (a lamp's legend through its plate), raised the same morning. Its plan is `design-v0.8.x12.md`. **The QA list at its end merges 0.8.169's,** not yet run.
+- **The thirteenth fix build** (logging opened 11 Dec 2026, testing 0.8.180): **E297** (a door device's cut-out from its device), and **E298 to E323**, logged 11 Dec 2026 from the QA of 0.8.180: E298 (asking before handing over to a running Ferrule), E299 to E305 (the network: sets on their network, a set on a LAN, the field block's lines, a set named freely, dragging by the handle, menus closing, *Addresses by others*), E306 to E312 (label plates and their export), E313 to E317 (Layout: the rail's slots, a typed distance on a rail, *Place parts*, the terminal strip window, terminal markers), E318 and E319 (Devices), E320 to E323 (Design: a plant's terminals folded, a point from the right, the workbench and the sheet's kind, the network diagram). **All ruled 11 Dec 2026,** the pictures good, and **all in one build** (*your words:* one QA build with all enhancements, as soon as possible; the terminal strip window with them; built in the order things depend on each other). They were read against each other and against the source at 0.8.180 for the plan, `design-v0.8.x13.md` (its §2a says what moved in which entry). The pictures are in `mockups\x13`. It goes out on your word. The folder ideas raised the same afternoon were withdrawn by you and aren't entries. **E324** (network equipment made in the Network view, in place of E293's *Network switch* tick) was raised and ruled at 18:36 as the build started, and goes in after E323. **The build started 11 Dec 2026, evening, on your word**, in this session. Its QA list has no *After the QA* section (your note on 0.8.180's list: omit in future).
 - **Round two, 6 entries:** E2, E12, E18, E19, E20, E21. (E4 and E23 moved into the twelfth fix build, ruled 11 Dec 2026.) (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -3558,6 +3559,335 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Check** says where it runs onto a neighbour (CK-87), as a selector's plate does.
 
   **To look at once built.** KS-01's *Label plates* sheet: a lamp with its legend through its plate, on each side, beside one without; its detail; its row in the export.
+- [ ] **E297. A door device's cut-out comes from its device.** *Fix. LA-33, LA-41, LA-71, LA-72, CK-87, CK-91, E189, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, from E189.*
+
+  **What's wrong.** *Your remark:* the cut-out in the layout isn't data-driven by the device yet. In 0.8.180 a door device's cut-out is the *Door cut-out* typed on the item placed in Layout, or else 22.3 round for any lamp, push button or selector, whatever its device. A device in the library holds only its size on the backplate and its depth, so it can't give one. E189 says *Door cut-out stays typed where the device says none*, but no device can say one. Every copy of the same lamp needs its cut-out typed again, and the plates export (E4), Check (CK-87, CK-91) and through-plates (E296) all read whatever was typed.
+
+  - **A device in the library gets a *Door cut-out*** (mm), beside its size: round as *22.3*, or a box as *92 × 92*, as the field in Layout's Properties is typed today. Blank means it doesn't say.
+  - **A door device takes its device's cut-out,** as its size is its device's (E189). Where its device gives one, *Door cut-out* in its Properties is read-only and says *From its device*, with *Devices →*. Where its device gives none, or it has no device, it's typed as now. Typed and blank, it's *Default*: 22.3 round for a lamp, push button or selector, as now (R9). A handle's stays its outline.
+  - **One change to the device changes every copy.** Everything that reads a cut-out reads this one: the door, a detail, the label plates export's cut-outs and their dimensions, Check's clash warnings, and the hole in a through-plate.
+  - **A typed value the device now overrules** is kept in the file but not used; picking a device with none brings it back. Nothing tells you it's there beyond the field going back to it.
+
+  **For whoever builds it.** `doorCutout` (`ga.ts`) is the one place a cut-out is worked out: give it the device's after the typed one's check is turned round. The device's fields are `DeviceEntry` (`devices.ts`) and its editor in the Devices window (E290). The field in Layout is `GaProps.svelte`, as E189's read-only *Width* and *Height* are. The format moves on.
+
+  **To look at once built.** KS-01: a lamp whose device sets a 30 mm cut-out, on a label plate, beside one with none. Its Properties say *From its device*; Check reads 30; the export gives Ø30. Change the device to 25 and both move.
+
+  **Goes with** E189, E4, E296.
+- [ ] **E298. Starting Ferrule while another is running asks first.** *Tweak. ST-3, ST-2. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted; my calls marked.*
+
+  **What's wrong.** *Your remark:* forgot to close the last running version, so the version that opened back up was 0.8.157 from the previous QA, with its files; maybe a notice with a press-Enter-to-continue, so you can run a new version and it asks if you want to close the running one. Today the new exe opens the browser at the one already running and closes by itself (ST-3). Its console names the version for a moment and is gone, and the page says nothing of which Ferrule it is.
+
+  - **A different version running: the console stops and asks.** It shows the running one's version, address, exe and projects folder, then: *Enter* closes that one and starts this one; *O* opens the one that's running and closes this window; *Esc* does nothing. The picture is `Console` on the canvas *Ferrule mock-ups: 0.8.180 QA*.
+  - **The same version running** opens its page and closes, as now: that's how a lost page is reopened. *My call.*
+  - **Closing the other one** is its *Quit Ferrule* (ST-2), asked for over its address. A Ferrule too old to be told is named, with *close its console window, then press Enter*.
+  - **Started with `--no-open`** (a server, ST-21) it never waits for a key: it says what's running and closes, as now. *My call.*
+  - **The project list says its version** beside *Ferrule*, small, so a page left open says which build it is. *My call.*
+
+  **To look at once built.** 0.8.180 left running, the next build started: the question, each of its three answers, and the same build started twice.
+
+- [ ] **E299. Sets sit on their network; the run goes as a level.** *Tweak. DE-99, DE-118, E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted (turns round part of E295); the block is *Networked Devices* (ruled 11 Dec 2026, evening).*
+
+  **What's wrong.** *Your remarks:* a network holds one run and the run holds the sets, so what does nesting sets into runs do; you would just have sets inside a bus network. A run doesn't show under *Devices, in order*, so it can't be moved in the order. The in-line *Change…* scrolls to what's largely on show already, and the run is only seen once it's picked in Properties.
+
+  As built, the run carries three things: its name, *Its return leg ends in the panel*, and the block on a sheet. None needs a level of its own.
+
+  - **A set is added to a network as a device is** (*Add set*), and is a row in *Devices, in order*. Where the network's port isn't wired, the row is moved as a device's is. Where it's wired, the order is the drawing's, as it is for plant (read at 0.8.180: `networkOrder`), and a set sits where its block is wired; a set with no block drawn yet follows the plant. Its fields are as now: what it is (E302), how many, tags from, first address, step, description.
+  - **The address table lists a set where it falls in the order,** folded to one line (*VAV-S-001 to VAV-S-016 · 16 · unit 10 to 25*), opened with ▸. Its fields are edited in the row once open. **The in-line *Change…* goes.**
+  - ***Its return leg ends in the panel* is the network's tick,** on a bus only.
+  - **The block on a sheet is the network's field leg:** one block for the sets that follow each other in the order. Sets parted by a panel device make a block each, in order. *My call.*
+  - **The word *run* goes from Ferrule.** The block on a sheet is ***Networked Devices*** (your word, 11 Dec 2026, evening, in place of my call to keep *Run*): *To draw*'s group, *Place parts*, KS-01's sheet 20 title and R40. *Run*, *Add run*, *Delete run* and *Runs* leave R40.
+  - A file holding a run isn't brought up to date, as ever.
+
+  **To look at once built.** KS-01's *Bus with a run*: two sets and the meter in *Devices, in order*, a set dragged above the meter, the table, the block on sheet 20.
+
+  **Goes with** E300, E301, E302, E303.
+
+- [ ] **E300. A set on a LAN, and addresses with a prefix.** *Missing. DE-99, DE-101, E295, CK-75. Raised 11 Dec 2026, on build 0.8.180, from your answer to the QA list's call 3. Ruled 11 Dec 2026, as drafted; my calls marked.*
+
+  **What's wrong.** *Your remarks:* you could also have sets on an IP network, like a BACnet/IP set; need runs on a LAN with basic CIDR addressing, as x.x.x.x/24 addresses may need supporting, like 10.10.5.2 and 10.10.6.2 being on the same network.
+
+  - **A LAN takes sets** as a bus does (E299). A set's first address is an IP address and counts on in its last part by *Step*; past .254 it carries into the part before. *My call.*
+  - **A LAN has a *Subnet* field** in its settings, written with its prefix (*10.10.4.0/22*). Empty, nothing is judged.
+  - **Check says where an address is outside its LAN's subnet,** a device's or a set's, and where a set runs past the subnet's last address. Two addresses that differ in their third part are on one network where the prefix says so.
+  - **On the diagram a set on a LAN is a stacked box,** as on a bus. **Its block on a sheet is as built** (0.8.180): one Ethernet port, OUT, and no RETURN. Sets on a LAN that follow each other share the one block (E299).
+
+  *From the sweep (11 Dec 2026, evening, a second reading):* **a *Subnet* field is there already** for BACnet/IP and Modbus TCP (v0.7 E22: `parseSubnet` takes */22* or a mask), and `addressChecks` already warns of an address outside it, a run's devices among them. So what's new is *Subnet* on a LAN of any other protocol (one typed under *Other*), the carry past .254, and Check's one new finding, a set running past the subnet's last address. Nothing is added twice (R6).
+
+  **To look at once built.** KS-01's LAN with a set of twelve from 10.10.5.250 on 10.10.4.0/22: the addresses carry into 10.10.6.x and Check is quiet; on /24 it warns.
+
+  **Goes with** E299.
+
+- [ ] **E301. A field block says what's on it, set by set.** *Tweak. E295, DR (the run block). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* it would give more information if the run part listed each set in the run, as otherwise it's vague. KS-01 sheet 20's block reads *VAV-S-001 to VAV-N-017 · 32 devices*, which names neither set's range.
+
+  - **A line a set, in wiring order:** its tags, how many, what it is and its addresses: *VAV-S-001 to VAV-S-016 · 16 · VAV controller · unit 10 to 25*. The network's name and protocol stay as the last line.
+  - **The block grows down to fit its lines.** Its terminals don't move.
+  - Past eight sets it lists the first seven and *and n more sets*. *My call.*
+
+  **To look at once built.** KS-01 sheet 20: two lines, one a set.
+
+  **Goes with** E299.
+
+- [ ] **E302. What a set is, typed freely.** *Tweak. E295, DE-118. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026 (turns round your ruling of 10 Dec 2026 that a set's device is a Devices entry).*
+
+  **What's wrong.** *Your remark:* why is there a set drop-down list for runs; it isn't pulled from plant, so it can be free text. The list is every device in the project, a fan drive and a power supply among them, as a set's device was ruled a Devices entry. A set is field kit and off the bill of materials, so the entry gives it nothing but a name.
+
+  - **A set's *Device* is a text box:** *VAV controller*, typed. It's what the diagram, the block (E301) and the address table call it.
+  - **It offers what's been typed on this project's other sets** as you type, and nothing else.
+  - Nothing reads a device for a set: no maker, no part number, no line on the bill of materials, as now.
+
+  **To look at once built.** A set named *Room sensor*, a second set offered the same words.
+
+- [ ] **E303. A set's box moves only by its handle.** *Fix. E295. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* trying to highlight text in a set's cell moves the entire box; it should only move by dragging from the handle in the top left corner. A drag begun in *Tags from* picks the whole set up, with its ghost drawn over the fields.
+
+  - **Only the ⠿ handle starts a drag.** A drag begun in a box, on a label or on the set's own ground selects text or does nothing.
+  - **The same sweep for every list with a handle:** terminals, points, groups, sets and devices in order.
+
+  **To look at once built.** Text selected by dragging in each of a set's boxes; the set moved by its handle.
+
+- [ ] **E304. A menu closes on a click away from it.** *Fix. WN (menus), E294. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* clicking anywhere on the app doesn't close the *+ Network* menu; it stays open until its button is clicked again, which isn't what people expect of a drop-down.
+
+  - ***+ Network* closes** on a click anywhere else, on Esc, and on picking from it.
+  - **Every menu Ferrule draws itself is checked for the same** (a project row's ⋯, *+ field*, the bar's menus) and closes the same three ways.
+
+  **To look at once built.** Each such menu opened, then a click on the sheet, on another button, and Esc.
+
+- [ ] **E305. *Addresses by others* shows that it's on.** *Tweak. DE-101, DE-99, CK-75. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
+
+  **What's wrong.** *Your remark:* *Addresses by others* doesn't do anything at the moment? By DE-101 it stops Ferrule asking for the network's addresses, and Check stops counting its devices among those with no address (CK-75). Read at 0.8.180: both are built (`checkAddresses`), and the address table's hint line changes to *Addresses by others: none is asked for here*. The table under it looks the same, so it reads as doing nothing.
+
+  - **Ticked, the address column's empty cells read *by others*,** greyed. One typed is kept and shown.
+  - **The diagram writes *addresses by others*** under the network's name.
+
+  **To look at once built.** A bus with three devices and no addresses: Check's count before and after the tick, the table and the diagram.
+
+- [ ] **E306. One picker for fields and characters, beside every text that prints.** *Tweak. AN-4, DR-72, E176, E23. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026.*
+
+  **What's wrong.** *Your remark:* a label plate's Properties has no helper drop-down to add details such as the serial number; do a consistency sweep so every label, or every one that fits a rule, has *+ field*; it may be better as one button or drop-down somewhere global, which could also give helper characters for drafting: ⏚ ⊥ Ω µ ⎓ ∿ ⏻ ⏼ ⏽ ⭘ ° ⏾ ¬.
+
+  - **The rule: every box whose words print on a sheet or a plate has the picker.** A label plate's lines, a legend, a part's label, a plant's description, a section's, a sheet's title, Annotate's text, a project detail. Boxes that don't print (a file name, a search) have none.
+  - **One picker, two parts: *Fields* and *Characters*.** It puts what's picked where the caret is. Where a box can't hold a field, only *Characters* shows.
+  - **Where it lives:** a small *+* at the right of the box that has the caret, so it's never looked for (ruled 11 Dec 2026: *good idea*). There's no button on the top bar.
+  - **Every character you listed is offered** (ruled 11 Dec 2026: *include all symbols to start with; anything not supported won't print, but it will likely fall back to a backup font, which is fine*): ⏚ ⊥ Ω µ ⎓ ∿ ⏻ ⏼ ⏽ ⭘ ° ⏾ ¬, with Ø, ±, ² and ³. Read against the font Ferrule ships (`osifont-lgpl3fe.ttf`): it has Ω, µ and ° (and Ø, ±, ², ³), and none of the other ten. Those are drawn by whatever font the browser falls back to, on the sheet and in the PDF. Nothing is drawn by Ferrule for them, and nothing warns.
+
+  **To look at once built.** A label plate with the serial number picked in; each offered character on a sheet and in the PDF, beside osifont text.
+
+- [ ] **E307. A lamp's or selector's own legend plate is set where the lamp is.** *Missing. LA-41, LA-44, LA-71, E23, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as drafted.*
+
+  **What's wrong.** *Your remark:* unable to change the fixing options for a legend plate that goes with a lamp. Such a plate is made one way: white with black text, 4 mm, adhesive (ruled good on the QA list's call 1). It's worked out and nothing of it is stored, so there's nothing to pick.
+
+  - **A door device's Properties gets a *Legend plate* block:** *Colour*, *Text*, *Fixing* (Adhesive to start, 2 holes, 4 holes) and *Hole Ø*, the same boxes a label plate has. Left alone, they're as now.
+  - **The plate grows for its holes** where a fixing has them, by a label plate's rule. Check's plate warnings read it.
+  - **The export and its schedule read them.**
+  - Not offered: one setting for every legend plate of a project. A plate picked with others sets them together, as any Properties box does. *My call.*
+
+  **To look at once built.** KS-01 sheet 21: one lamp's plate set to 2 holes and yellow, on the sheet and in the export.
+
+- [ ] **E308. A cut-out's Ø is written clear of its centre mark.** *Fix. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* the hole diameter is slightly obscured in the label print-outs. *Ø22.3* is written at the hole's centre, across the centre mark.
+
+  - **The Ø is written up and to the right of the centre mark,** clear of both its arms, inside the hole where it fits and outside it on a short leader where it doesn't.
+  - The same on a door sheet and a detail, where a cut-out is marked.
+
+  **To look at once built.** *P25-14 INHIBIT* and a small cut-out in the export.
+
+- [ ] **E309. A plate's words are placed where the export says, and it says.** *Fix. LA-72, LA-41, E4, E296. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; my calls marked.*
+
+  **What's wrong.** *Your remarks:* the *ABOVE* legend appears centred, *BELOW* doesn't; there's no reference mark for the mm from the top or bottom on where to place the text, and with *LEFT* and *RIGHT* none in from the edge; the other dimension is implied, centred on the hole. *P9-49 legend* states no reference for *RUNNING*, presumably because it's centred both ways.
+
+  - **Words through a plate sit midway between the hole's edge and the plate's edge,** on all four sides alike. *BELOW* is put right.
+  - **Every block of words is dimensioned to its middle,** from the plate's top left as the holes are: a tick on the top scale and on the left scale. An engraver sets text by its centre. *My call.*
+  - **Words centred on the plate both ways** carry no ticks: the line under the plate says *text centred*.
+  - **The line under the plate says the text's height** as now, and its second line's.
+
+  **To look at once built.** KS-01 sheet 21's four plates and *P9-49 legend* in the export, measured.
+
+- [ ] **E310. A selector's words read level.** *Tweak. LA-44, E192. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: level (turns round E192's words lying along their direction).*
+
+  **What's wrong.** *Your question:* should ON/OFF or HAND/OFF/AUTO legends for a selector be drawn at an angle, or always written level; would that be more accessible?
+
+  *My view:* level. Words at an angle are slower to read on a door, turned text is a further thing for an engraver to get wrong, and bought legend plates print their positions level. What says which position is which is where the word sits and its tick on the collar.
+
+  - **Each position's word is level,** placed round the top of the switch at its position: left of centre, over the top, right of centre. Its tick stays on the collar, pointing along the position's direction.
+  - **Words too long to sit beside each other** go onto two lines before the plate grows.
+  - Four positions: the outer two beside the switch, the inner two over it.
+
+  **To look at once built.** KS-01's two-, three- and four-position selectors on the door and in the export.
+
+- [ ] **E311. The label plates export carries the title block's details.** *Tweak. LA-72, E4. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; the layout is my call.*
+
+  **What's wrong.** *Your remark:* the head of the export could fit more of the project's details from the title block, to tie it in design and context to the panel drawings it came from. It reads *Label plates*, the project and panel, and a count.
+
+  - **Each page's foot is the set's title block strip,** as on a drawing sheet: the firm and its logo, project, client, panel, job number, drawing number with *label plates*, revision, date, drawn and checked, the serial number, *Page n of N*.
+  - **The head keeps** *Label plates* and the count.
+  - A detail left empty leaves its cell empty, as on a sheet.
+
+  **To look at once built.** KS-01's export beside sheet 21's title block.
+
+- [ ] **E312. Check warns of a plate too small for its words.** *Missing. CK (plates), LA-71, E23. Raised 11 Dec 2026, on build 0.8.180, from the QA list's call 2. Ruled 11 Dec 2026.*
+
+  **What's wrong.** KS-01's LP5 (40 × 12, *MAIN CONTROL PANEL*) exports with its words over its holes: nothing says a plate's words are wider than the plate. *Your ruling:* Check should warn, so it isn't missed when the export is looked over by hand.
+
+  - **A warning, a plate each:** *LP5's words are wider than its plate* (or *taller*), judged on the room left inside its holes and its symbol, at the text's height. *Show* goes to the plate.
+  - **A legend plate can't raise it:** it's made to fit its words.
+
+  **To look at once built.** KS-01's LP5; widened until the warning goes.
+
+- [ ] **E313. A rail too small for a whole slot is drawn solid.** *Fix. E286. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised (the QA list's call 8 is this).*
+
+  **What's wrong.** *Your remark:* when a DIN rail gets really small its slot changes shape. A real slot is always the one size and would cut such a rail in two, so below a certain size it's drawn as solid rail. A change to the drawing only: nothing tells the two kinds apart.
+
+  Read at 0.8.180 (`railSlots`, `ga.ts`): a rail too short for one whole slot draws one shortened to fit, which on a very short rail is a round hole. It goes by the rail's length, not its width.
+
+  - **A slot is always 18 × 6.3 mm.** It's never shortened or scaled.
+  - **A rail too short for one whole slot with its lip each end** (26 mm) **has none.**
+  - **A rail too narrow for a slot with 3 mm of metal each side** (12.3 mm) **has none.** *My call* on the figure.
+  - Nothing is stored and the bill of materials reads the same.
+
+  **To look at once built.** KS-01: a 20 mm length of rail, the 28 mm rail (one slot, whole), a 15 mm wide rail and a 7.5 mm one.
+
+- [ ] **E314. A distance typed for a terminal strip on a rail is kept.** *Fix. LA (typed distances, rails), E287. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* typing this dimension for a terminal strip on a DIN rail makes it snap to its left neighbour and refuse the figure entered. In the picture X1 is beside Q10-16 and *20* is typed for the gap between them.
+
+  - **A typed distance along the rail moves the strip to it** and it stays there. Sitting against a neighbour is only where a part lands when dropped.
+  - **A figure that would put it over a neighbour or off the rail is refused** with the reason, as now.
+  - The same for every part on a rail, by the same box.
+
+  **To look at once built.** X1 on its rail: 20 typed from Q10-16, 0 typed, and a figure too large.
+
+- [ ] **E315. *Place parts* is laid out, and behaves, as the Devices window.** *Tweak. LA-11, LA-50, LA-51, E181, E290, E222. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good.*
+
+  **What's wrong.** *Your remark:* *Place parts* needs the same behaviour as the Devices window, along with a visual update.
+
+  - **The same list:** a search, then three drop-downs (*Every kind*, *Left to place* or *All*, the order), a folding group a kind with its count, and a row of tag and label over chips: colour code, cut-out or size, its device (*no device* in amber).
+  - **The head line says the sheet's kind and what's left,** with the other kinds' counts small beside it.
+  - **Placed parts stay listed under *All*,** ticked.
+  - **The foot says what's picked up and what Alt picks up next.**
+  - **It docks and stays open while you place,** as Devices does (E222).
+  - The picture is `Main` on the canvas *Ferrule mock-ups: 0.8.180 QA*.
+
+  **To look at once built.** KS-01 sheet 21 with the window docked: a lamp placed, the next with Alt, a group folded.
+
+- [ ] **E316. A terminal strip is built from terminal devices, in a window of its own.** *Missing. LA-22, LA-33, DE-86, the bill of materials. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good, and it's built in the thirteenth fix build with the rest (*one QA build with all enhancements*), in the order things depend on each other.*
+
+  **What's wrong.** *Your remarks:* a way of stating a terminal block's dimensions, which come with a capacity (a standard 2.5 mm² is 60 high, 5.1 wide); support for a varied range of terminal blocks, multi-tier among them, which are common; the option of a marker terminal for a strip, like the *X0* header, at one or both ends; end clamps at either or both ends; maybe a terminal strip editor, to set each terminal, put terminals on multi-tier blocks, add end plates, end clamps and marker clips, see shorting links, and change terminals from one type to another, singly or together, from devices in the library; the strip pre-filled with the terminals it has now.
+
+  - **Draft owns which terminals a strip has,** their numbers and their order. The window never adds a terminal that isn't on a sheet.
+  - **A terminal device** says its width, height, depth, conductor size, rated current and **levels** (1, 2, 3). Read at 0.8.180: Devices already suits *Terminal*, *Fused terminal*, *Disconnect terminal* and *Earth terminal*, and a strip has one device for all its terminals (`stripDevices`, `stripSize`). So: **what a terminal is** (plain, fused, disconnect, earth) **stays Draft's**, as drawn, and its device must suit it; *Levels* and *Conductor size* are new on those four kinds. **An end plate, an end clamp and a marker carrier** are three new things a device suits, each with a width.
+  - **A device a terminal, where it was one a strip.** A strip's device today becomes each of its terminals'. Design's Devices row for a strip opens the window.
+  - ***Terminals…* on a strip opens the window.** It draws the strip as it's built, left to right, and lists it: terminals, device, width, levels, links, the sheets its wires are on.
+  - **Rows picked together take a device together** (*Change device to…*), offered only devices that suit what they are. A new strip's terminals have none, and are sized as now (R9).
+  - **A two-level device takes two terminals that follow each other,** upper then lower; three, three. One left over leaves a level spare, and Check says so.
+  - **Ends and markers are ticks, all off to start** (R9): end clamp left and right, a marker carrier at the left, the right or both, an end plate wherever the profile changes. Each takes the device picked for it beside its tick; with none it's drawn at 8 mm (a clamp, a carrier) or 1.5 mm (a plate) and Check counts it with the things that have no device. The marker carrier reads the strip's tag.
+  - **No *Link* column yet.** Jumper bars are E21's, round two, worked out and not drawn: the column comes with it. The picture's *Link* column isn't built.
+  - **Layout draws the strip at its worked-out length and its tallest height.** The bill of materials counts each device, plates, clamps and carriers among them.
+  - The picture is `Strip` on the same canvas.
+
+  **To look at once built.** KS-01's X1 with five feed-throughs, two double-levels and two earths: its length, the door's rail, the bill of materials.
+
+  **Goes with** E317, E314.
+
+- [ ] **E317. A marker schedule for terminal strips.** *Missing. SC (schedules), the wire marker export. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised; its columns are my call.*
+
+  **What's wrong.** *Your remark:* an export schedule is needed for marker strips, for terminals, to go along with the wire numbers.
+
+  - **A schedule, *Terminal markers*,** beside the wire markers': a row a strip, then its markers in the order they're fitted: *X1 · 1, 2, 3 … 12, PE, PE*. A two-level block's are both listed, upper then lower.
+  - **The strip's own marker** (E316's carrier) is a row: *X1*, and how many.
+  - **Exported with the wire markers,** in the same form.
+  - It doesn't wait for E316: without it a strip's markers are its terminals' numbers in order.
+
+  **To look at once built.** KS-01's strips in the schedule and the export.
+
+- [ ] **E318. The Devices window's list cuts a group's heading in half.** *Fix. E290. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* a bug with rendering a partial header in the Devices window? Scrolled, half of *Contactor (1)* shows above *Timer coil (timer relay) (2)*, under the drop-downs.
+
+  - **A group's heading holds at the top of the list while its rows are under it,** whole, and is pushed off whole by the next. Nothing shows between the drop-downs and the heading.
+
+  **To look at once built.** The list scrolled a row at a time through three groups.
+
+- [ ] **E319. A timer's function is set on the drawing where its device leaves it open.** *Tweak. E291, DE-89. Raised 11 Dec 2026, on build 0.8.180, with your answer to the QA list's call 5. Ruled 11 Dec 2026, as drafted.*
+
+  **What's wrong.** *Your remarks:* should a timer's timing be set at device level; there are multifunction timers set in the field. And: probably don't want the timer function set at the device level, many timers are multifunctional.
+
+  As built (E291) a device's empty box leaves the drawing's setting standing, so a multifunction timer already works by leaving its *Function* empty. It doesn't say so.
+
+  - **A timer device's *Function* list starts with *Set in the field (multifunction)*,** which is the empty choice by name. The drawing's box is then open.
+  - **A one-function timer keeps its function on the device,** the drawing's box greyed, and Check says where they differ, as now.
+
+  **To look at once built.** KS-01 sheet 17's TIMED A and TIMED B, one of each kind.
+
+- [ ] **E320. A plant's terminals fold away at the foot of its page.** *Tweak. DE-12, E277, E292. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 6. Ruled 11 Dec 2026: the picture is good (turns round E277).*
+
+  **What's wrong.** *Your remarks:* Equipment's terminals should be a section at the bottom that opens and folds; they're edited once, or taken from the device, and then seldom touched, so they take a lot of room with little to do. The device's settings can be fitted much more tidily: they take half the height of the page.
+
+  - **Terminals is one line at the foot:** *▸ Terminals · 4 · the same as its device's* and each id as a chip. A click opens the table upward, over the points; it folds again the same way. It starts folded.
+  - **It opens by itself** when its terminals differ from its device's, or a point has none set.
+  - **The settings block is one row of boxes** with its device's line under it; boxes that only matter with another (a section's *Power* ticks) show when that other is set.
+  - The picture is `Equipment` on the same canvas.
+
+  **Goes with** E321.
+
+- [ ] **E321. A point opens in a panel from the right.** *Tweak. E292, DE (points). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good (turns round E292's strip at the foot, and R49's wording with it).*
+
+  **What's wrong.** *Your remark:* a point read better down the page than across it; maybe a fly-out from the right that sits over the layout, not from the bottom, which doesn't read well with little height.
+
+  - **A picked point's settings are a panel at the right, over the page,** its boxes one under another. The table under it keeps its width. ✕ or Esc closes it; another point picked changes it.
+  - **The same in Controller for a channel.** The module's strip under the rail stays.
+  - It differs from the Properties column E292 took away in being there only while a point is open. **R49 is reworded** for it: a picked point's settings are a panel at the right, over the page; a plant's terminals fold at its foot (E320).
+
+  **Goes with** E320.
+
+- [ ] **E322. The workbench changes only when the sheet's kind does.** *Fix. WN (sheets and workbenches). Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026, as raised.*
+
+  **What's wrong.** *Your remark:* going from a Draft sheet to a spare sheet moves over to Annotate; moving back from the spare sheet to a Draft sheet should move back to Draft. Where the kind of sheet doesn't change, the workbench doesn't change by itself.
+
+  - **Moving to a sheet of another kind** goes to the workbench that kind opens in: Draft for a schematic, Layout for a GA, Annotate for a spare sheet.
+  - **Moving to a sheet of the same kind** leaves the workbench alone, Annotate and Simulate included.
+  - **Coming back to a kind returns to the workbench last used on it.** *My call.*
+
+  **To look at once built.** Schematic to spare and back; schematic to schematic in Simulate; schematic to GA and back.
+
+- [ ] **E323. The network diagram: a line a port, and the network the controller sits on.** *Tweak. E294, E293, DE-99. Raised 11 Dec 2026, on build 0.8.180, with your answer to call 10. Ruled 11 Dec 2026: the picture is good.*
+
+  **What's wrong.** *Your remarks:* each network might need drawing on a line of its own from the controller, as now it looks as though a single cable feeds every network. It also makes the controller the source of every network, but the controller can itself sit on a LAN, and after that a WAN; the LAN at least matters to the controller: what network it sits on.
+
+  - **Each network leaves the controller on its own line,** from the port it's on, named at the line (*ETH 2*, *RS-485 A*). No two networks share a line.
+  - **A network can be ticked *The controller sits on this*.** It's drawn above the controller, the controller hanging from it with its address, dashed where its addresses are by others. Its other devices, where it has any, are beside the controller.
+  - **Nothing above that is drawn:** a WAN is a line of words on that network (*to the site WAN, by others*), typed. *My call.*
+  - The picture is `Network` on the same canvas.
+
+  **To look at once built.** KS-01's three networks and a site LAN in the view and in the network PDF.
+
+- [ ] **E324. Network equipment is made and kept in the Network view, not ticked on plant.** *Tweak. DE-99, DE-117, E293, E295, E299, SC-8, LA-33. Raised 11 Dec 2026, 18:36, as the thirteenth fix build started; ruled the same evening by your answers. **For the thirteenth fix build, after E323.** Turns round E293's *Network switch* tick on a plant and on its device.*
+
+  **What's wrong.** *Your remark:* setting a switch as a plant with an *is switch* field is over the top. A switch should be made from the Network view and placed via *Networked Devices*, as sets are, so network devices are managed from the Network tab, with their ports set up there (how many Ethernet ports, say). Purely networked devices that aren't plant are then added and managed from one place. The *is switch* flag on a plant was the wrong move.
+
+  - **Network equipment is added in the Network view** (*Add equipment*), in a list of its own above the networks: it isn't one network's, as a gateway sits on one network and drives another. **Four kinds** (your examples: a switch; a meter and field-bus gateway; an M-Bus level converter; a wireless gateway): ***Switch***, ***Gateway***, ***Level converter***, and ***Patch point***, passive (an RJ45 bulkhead coupler, a fibre patch box).
+  - **Each has a device** (Devices, a new *suits: Network equipment*): make, model and size. **It's a panel item:** it's placed on the backplate in Layout and counted on the bill of materials, by its device, as any panel part is (your answer: *A, as mentioned*).
+  - **Its ports, a row each:** a kind (***Ethernet***, ***Fibre***, ***RS-485***, ***RS-232***, ***M-Bus***) and a name, as a module's terminal is named (*ETH1*, *SFP1*, *COM A*). *Your words:* a data port is configured by just listing a connection on it, like setting a name for a terminal on a module. Rows are added singly or several at once (*8 × Ethernet*), dragged by their handle (E303) and removed.
+  - **Power:** a *+* and a *−* terminal on every kind but a patch point (your answer: power and ports). Its supply is drafted and checked as any part's, against what its device takes.
+  - **On a sheet:** one block, placed from *To draw*'s ***Networked Devices*** group, as a set's block is: its power terminals and its ports along its edge, each named, wired as any part's terminals are. Data cables draw dotted, as now.
+  - **On the networks** *(my calls)*:
+    - A **switch** passes a LAN through, as a ticked plant did (E293): a LAN wired through it fans out from its box on the diagram.
+    - A **gateway** or **level converter** is a device on the network its Ethernet port is wired to, with its address as any device's. A bus can leave from its RS-485, RS-232 or M-Bus port, as one leaves a module's port (the network's *Port* names it).
+    - A **patch point** passes a cable straight through, port to port of the same kind. It's never a box on the diagram.
+  - **Not plant:** nothing in Equipment, no points, nothing in Simulate (R17 stands: nothing is generated). *For whoever builds it (my call):* it may be kept on the same code as a plant view underneath (R8), so drawing, terminals, devices and the backplate are shared, so long as it's made, edited and deleted only in the Network view (R6).
+  - **E293's tick goes:** *Network switch* leaves a plant's settings and a plant device's. CP-02's and KS-01's switches become network equipment; their sheets keep the same wiring.
+  - **Not in this build** *(my call)*: a port that powers it (PoE), a radio (LoRa, cellular, Wi-Fi) or a pulse input. A radio is written in its description.
+  - **R40** gains *Add equipment*, *Network equipment*, *Switch*, *Gateway*, *Level converter*, *Patch point*, *Ports*, *Ethernet*, *Fibre*, *RS-485*, *RS-232* and *M-Bus*, and loses *Network switch*.
+
+  **To look at once built.** KS-01: its switch as equipment, with eight Ethernet and two fibre ports and 24 V wired on its sheet; a gateway on the LAN with an M-Bus port carrying a bus; a patch point the LAN passes through. Then the Network view, the diagram, the backplate and the bill of materials.
+
+  **Goes with** E293, E299, E323.
+
 - [ ] **E12. The enclosure in the Devices view and on the bill of materials.** *Missing. DE-86, SC-8, AN-19, CK-19, LA-33. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026.*
 
   **What's wrong.** *Your remark:* the bill of materials has no line for the panel's enclosure itself. Once a GA is made with an enclosure size, the enclosure should be in the device list, so a device can be picked for it and it goes on the bill of materials.
