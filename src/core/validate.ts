@@ -6,6 +6,7 @@
  * than half-opened. A build that changes what a file must hold moves
  * FORMAT_VERSION on.
  */
+import { isEquipmentKind, netPortsOf } from "./equipment";
 import type { StripSetup } from "./strips";
 import { PLATE_COLOURS, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
@@ -370,7 +371,8 @@ export function parsePlant(v: unknown): Project["plant"] {
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
       ...(pl.hideNumbers === true ? { hideNumbers: true } : {}),
       ...(pl.inPanel === true ? { inPanel: true } : {}),
-      ...(pl.netSwitch === true ? { netSwitch: true } : {}),
+      ...(isEquipmentKind(pl.equipment) ? { equipment: pl.equipment } : {}),
+      ...(isEquipmentKind(pl.equipment) && Array.isArray(pl.ports) ? { ports: netPortsOf(pl.ports) } : {}),
       ...(typeof pl.mark === "string" && PLANT_MARKS.some((m) => m.value === pl.mark) ? { mark: pl.mark as PlantItem["mark"] } : {}),
       ...(pl.mark === "other" && typeof pl.markText === "string" && markLetters(pl.markText) ? { markText: markLetters(pl.markText) } : {}),
       ...(typeof pl.device === "string" && pl.device ? { device: pl.device } : {}),

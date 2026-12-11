@@ -3005,6 +3005,9 @@ export function portPrims(kind: PortKind, c: Vec, out: Dir): Prim[] {
         ...pins,
       ];
     }
+    case "fibre":
+      // A duplex fibre socket (v0.8 E324): its outline, two ferrules side by side.
+      return [shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]), shape([-0.55, 0.8], [-0.1, 0.8], [-0.1, 1.5], [-0.55, 1.5]), shape([0.1, 0.8], [0.55, 0.8], [0.55, 1.5], [0.1, 1.5])];
     case "usb-a":
       // Wide and flat, its tongue a bar inside.
       return [shape([-0.9, 0.7], [0.9, 0.7], [0.9, 1.5], [-0.9, 1.5]), solid([-0.6, 0.95], [0.6, 0.95], [0.6, 1.2], [-0.6, 1.2])];

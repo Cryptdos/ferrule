@@ -257,6 +257,13 @@ As the kickoff says.
   - **A line a network:** each from its own place on the controller's foot (the box widened to take them), down a lane at the sheet's left and across to its column. A later band's lanes run left of an earlier band's, and within a band the later columns turn higher, so no line crosses another or shares one. The heading sits under the lowest turn.
   - **The network the controller sits on** is the network's tick, *The controller sits on this*, one at most (ticking one unticks the rest), with *Beyond it*, typed, shown once ticked (format 68). Its box above is dashed where its addresses are by others, *by others* and what's beyond it on its second line. The line to the controller says its port and the port owner's address where it has a port; with none (KS-01's), it says nothing.
   - **KS-01:** *Site LAN*, BACnet/IP on 10.10.5.0/24, by others, *to the site WAN*, with no port: sheet 18 (its wiring) stays as it is, and the diagram on sheet 19 draws it above the controller.
+- **Step 15 (PR 392):** E324a, as §4. Decided in building:
+  - **Kept as a plant item underneath** (the entry's own call, R8), marked `equipment` with its `ports`; its port terminals are worked out from the ports (format 69). A port keeps its terminal's key (`~P1`…) through a rename, a move or a change of kind, so its wires stay on it; a serial port's cores are its key and a core (`~P4+`).
+  - **Power terminals** are made *1* (+) and *2* (−) on *Add equipment* and kept as the item's own: CP-02's switch keeps its *G* and *G0* and its power point, so its sheet and its load are as they were.
+  - **Names:** a new port is named on from its kind, *ETH1*, *SFP1*, *COM A*, *RS232-1*, *MBUS1*. Ethernet ports are one group, *Ethernet*, as the switches were drawn; fibre one, *Fibre*; a serial port its own name.
+  - **The page** is under the list in the Network view's side panel, opened by picking a row; *Delete equipment* asks first.
+  - **E303 and E299 together:** a set is a row, moved by arrows; a port is dragged by its handle. The test now says both.
+  - **CP-02's and KS-01's switches** are network equipment with their ports as drawn; their devices suit *Network equipment*. Nothing on their sheets moves.
 ## 7. What follows
 
 The user's QA of the build. Its QA list has no *After the QA: tidy the three examples* section (the user's note on 0.8.180's list: omit in future). What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.

@@ -183,6 +183,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     points: [pt("Power", "supply-in", ["+", "-"], ["+v", "0v"])],
   });
   for (const it of [UPS, PSU, NSW, DSP]) setPlantDesign(p, it.id, { inPanel: true });
+  // E324 (v0.8.x13): the switch is network equipment, its five ports as they were drawn.
+  NSW.equipment = "switch";
+  NSW.ports = [1, 2, 3, 4, 5].map((i) => ({ key: `~P${i}`, kind: "ethernet" as const, name: `PORT ${i}` }));
   PSU.points![1]!.follows = [{ ref: `plant:${PSU.id}:Mains`, on: true }];
 
   // In the field.
@@ -1089,7 +1092,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
     setDevices(p, items.map((it) => `plant:${it.id}`), addProjectDevice(p, { name, maker: "", part: "", d: 0, ...newDeviceFor(p, `plant:${items[0]!.id}`), ...extra }).id);
   plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
   plantDevice([PSU], "Power supply 24 V DC 1 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
-  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" }, netSwitch: true });
+  plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
   plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });

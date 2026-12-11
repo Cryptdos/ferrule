@@ -265,14 +265,6 @@
               </select>
             </label>
           {/if}
-          {#if dev.kind === "plant" || !dev.kind}
-            <!-- A plant device that's a network switch (v0.8 E293): set, it governs the plant's tick (R46). -->
-            <label class="row" title="Set, a plant given this device is a network switch or isn't, its own tick greyed. Empty, the plant's own stands">Network switch
-              <select value={dev.netSwitch === true ? "yes" : dev.netSwitch === false ? "no" : ""} onchange={(e) => save({ netSwitch: e.currentTarget.value === "" ? undefined : e.currentTarget.value === "yes" })}>
-                <option value="">–</option><option value="yes">Yes</option><option value="no">No</option>
-              </select>
-            </label>
-          {/if}
           {#if dev.kind === "earthBar" || !dev.kind}
             <!-- An earth bar's thread (v0.8 E291); its ways are under Electrical. Taken onto the bar by hand. -->
             <label class="row" title="Its thread: the bar on the layout is greyed at this, and Check says where it's otherwise (Take the device's). Empty, the layout's stands">Thread

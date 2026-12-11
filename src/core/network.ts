@@ -18,9 +18,9 @@ import { elementTexts } from "./tags";
 const tagOf = (p: PlantItem) => plantLabel(p);
 
 /** A plant that's a network switch (v0.8 E293): its device's tick where the device says, else its own (R46). */
-export function isNetSwitch(project: Project, item: PlantItem): boolean {
-  const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
-  return typeof dev?.netSwitch === "boolean" ? dev.netSwitch : item.netSwitch === true;
+export function isNetSwitch(_project: Project, item: PlantItem): boolean {
+  // Network equipment made a switch (v0.8 E324), in place of E293's tick on a plant or its device.
+  return item.equipment === "switch";
 }
 
 /** A network's devices, in row order. A switch isn't one of them (v0.8 E293). */
@@ -65,7 +65,7 @@ export function networkChain(project: Project, net: Network): NetworkChain {
   const lan = net.kind === "lan";
   const isPortPin = (it: PlantItem | undefined, pin: string) => {
     const g = it?.pins?.[pin];
-    return !!g && (!!g.port || (lan && g.shownAs === "ethernet"));
+    return !!g && (!!g.port || (lan && (g.shownAs === "ethernet" || g.shownAs === "fibre")));
   };
   const startPins = owner.terminals.filter((t) => owner.pins?.[t]?.group === group && isPortPin(owner, t));
   if (!startPins.length) return none;

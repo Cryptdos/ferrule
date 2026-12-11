@@ -5,10 +5,9 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { networkMembers } from "./addresses";
 import { checkProject } from "./checks";
-import { setPlantDesign } from "./design";
+import { setEquipmentKind } from "./equipment";
 import { FORMAT_VERSION } from "./model";
 import { isNetSwitch, networkChain, networkData, networkDiagram } from "./network";
-import { updateProjectDevice } from "./ops";
 
 const ks = () => buildKs01(null);
 const lan = (p: ReturnType<typeof ks>["project"], name: string) => p.networks!.find((n) => n.name === name)!;
@@ -30,27 +29,23 @@ describe("E293: traced as it's wired", () => {
     expect(ch.switches).toEqual([]);
     expect(ch.via.get(plant.meter!.id)).toBe("");
   });
-  test("not marked, the switch is a device again", () => {
+  test("made a gateway, the switch is a device again (since v0.8.x13, E324: a switch is network equipment, not a tick)", () => {
     const { project, plant } = ks();
-    updateProjectDevice(project, plant.netSwitch!.device!, { netSwitch: undefined });
+    setEquipmentKind(project, plant.netSwitch!.id, "gateway");
     expect(isNetSwitch(project, plant.netSwitch!)).toBe(false);
     expect(networkChain(project, lan(project, "LAN through a switch")).devices.map((d) => d.id)).toEqual([plant.netSwitch!.id, plant.display!.id]);
   });
 });
 
-describe("E293: the tick, governed by its device (R46)", () => {
-  test("the device's governs; empty, the plant's own", () => {
+describe("E293's tick, turned round by E324", () => {
+  test("a switch is network equipment made a switch; nothing on a plant or its device says so", () => {
     const { project, plant } = ks();
-    const nsw = plant.netSwitch!;
-    setPlantDesign(project, nsw.id, { netSwitch: false });
-    expect(isNetSwitch(project, nsw)).toBe(true);
-    updateProjectDevice(project, nsw.device!, { netSwitch: undefined });
-    expect(isNetSwitch(project, nsw)).toBe(false);
-    setPlantDesign(project, nsw.id, { netSwitch: true });
-    expect(isNetSwitch(project, nsw)).toBe(true);
+    expect(plant.netSwitch!.equipment).toBe("switch");
+    expect(isNetSwitch(project, plant.netSwitch!)).toBe(true);
+    expect(project.devices!.find((d) => d.id === plant.netSwitch!.device)!.kind).toBe("netEquipment");
   });
-  test("the file keeps it, at format 59 or on", () => {
-    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(59);
+  test("the file keeps it, at format 69 or on", () => {
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(69);
   });
 });
 

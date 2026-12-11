@@ -531,6 +531,8 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "selector", label: "Selector / keyswitch" },
   { key: "panelSwitch", label: "Panel switch worked by a quantity" },
   { key: "module", label: "Controller module" },
+  // Network equipment (v0.8 E324): a switch, a gateway, a level converter, a patch point.
+  { key: "netEquipment", label: "Network equipment" },
   { key: "plant", label: "Plant (a drive, sensor, actuator, supply…)" },
   // A motor drawn as a part (v0.8 E106): a load with a device, never on a GA.
   { key: "motor", label: "Motor" },

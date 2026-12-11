@@ -265,7 +265,8 @@ export const fieldPlant = (project: Project): PlantItem[] => project.plant.filte
 
 /** The table's groups: each system in order, then plant with none (the unnamed group), if any or if there are no systems. */
 export function systemGroups(project: Project): { name: string; plant: PlantItem[]; panel?: true }[] {
-  const all = fieldPlant(project);
+  // Network equipment (v0.8 E324) isn't plant here: it's kept in the Network view.
+  const all = fieldPlant(project).filter((p) => !p.equipment);
   // Panel devices (v0.4.x T3) first, under a fixed group of their own, whatever their system.
   const inPanel = all.filter((p) => p.inPanel);
   const field = all.filter((p) => !p.inPanel);
@@ -321,8 +322,6 @@ export interface PlantDesign {
   network?: string;
   /** In the panel (v0.4.x T3). */
   inPanel?: boolean;
-  /** A network switch (v0.8 E293). */
-  netSwitch?: boolean;
   /** The picture inside its view (v0.4.x M1); empty clears it. */
   mark?: PlantMark | "";
   /** With *Other*: up to four letters (v0.5 A66). */
@@ -359,10 +358,6 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
       if (below) throw new OpError(`${it.tag || "It"} is drawn below the panel boundary on sheet ${below.number}: move it above, then mark it in the panel`);
       it.inPanel = true;
     } else delete it.inPanel;
-  }
-  if (patch.netSwitch !== undefined) {
-    if (patch.netSwitch) it.netSwitch = true;
-    else delete it.netSwitch;
   }
   if (it.network && !(project.networks ?? []).some((n) => n.id === it.network)) throw new OpError("No such network");
   tidyDesign(project);
