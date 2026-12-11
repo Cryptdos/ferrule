@@ -147,6 +147,13 @@ export class Editor {
     this.terminalsOf = id;
     this.open.terminals = true;
   }
+  /** The terminal strip its window shows (v0.8 E316), by name. */
+  stripOf: string | null = $state(null);
+  /** Open a terminal strip's window (v0.8 E316): from its *Terminals…* in Layout, or its row in Devices. */
+  openStrip(name: string): void {
+    this.stripOf = name;
+    this.open.strip = true;
+  }
   placeSymbol: string | null = $state(null);
   /** A section template waiting to be stamped where you click. */
   stamp: { templateId: string; plant: import("../core/templates").PlantMapping; size: [number, number]; name: string } | null =

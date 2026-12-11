@@ -41,6 +41,7 @@ import {
   addPage,
   addProjectDevice,
   setDevices,
+  setStripSetup,
   addPlant,
   addSection,
   addSupply,
@@ -1616,6 +1617,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "one plate round the lamp and its words on that side;",
     "NOT THROUGH, its legend a plate of its own beside it.",
   ]);
+  // E316 (v0.8.x13): strip X5, built from terminal devices: five feed-throughs, two double-level blocks (four
+  // terminals) and two earths, drawn here below the rail; its devices, ends and markers given below, placed on sheet 13.
+  const x5 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => add("terminal", 72 + 5.5 * i, 74, { params: { strip: "X5", ...(i >= 9 ? { function: "earth" } : {}) } }));
+  // Linked along their top in threes of what they are, so none is left unconnected.
+  for (const [from, to] of [[0, 4], [5, 8], [9, 10]] as const)
+    for (let i = from; i < to; i++) {
+      const seg = w([x5[i]!, "1"], [x5[i + 1]!, "1"]);
+      if (from < 9) setWireColour(p, legendSheet.id, [seg.id], "Bu");
+    }
+  note(72, 78, [
+    "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
+    "2 earths; clamps, a carrier with no device, end plates.",
+    "Its window, its length on sheet 13, its bill of materials.",
+  ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
   legendLamps.forEach((l, i) => {
@@ -1629,6 +1644,22 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
+  // E316 (v0.8.x13): X5's terminals each take a device; its clamps and plates a device each, its carrier none (Check
+  // counts it with the things that have no device). Placed on sheet 13 on a rail of its own, at its worked-out length.
+  {
+    const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
+      addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;
+    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5 });
+    const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2 });
+    const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5 });
+    setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
+    setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
+    setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
+    setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 9.5, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
+    addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });
+    const c = gaCandidates(p, () => "").find((x) => x.label.startsWith("X5"))!;
+    addGaItem(p, doorPlate!.id, { kind: "device", x: 130, y: 407.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });
+  }
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
   // TIMED B's device leaves its maker's code empty (E291): the part's own stands. Filled from its part, it's cleared.

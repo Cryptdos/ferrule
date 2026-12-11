@@ -3,6 +3,8 @@
   import type { Element, GaItem, Page, Project } from "../../core/model";
   import { plantLabel } from "../../core/model";
   import {
+    itemStrip,
+    stripPartPieces,
     GA_ORIGIN,
     cutoutText,
     deviceCutout,
@@ -480,7 +482,25 @@
       {:else}
         {@const n = it.refs?.length ?? 0}
         {@const fit = fitLabel(text, w, h)}
+        {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
         <rect class="device" {x} {y} width={w} height={h} />
+        {#if sp?.length}
+          <!-- A strip as it's built (v0.8 E316): each piece at its width along it, an end, a marker or a plate shaded,
+               earth blocks green-yellow; a block of levels is one piece. -->
+          {@const along = w >= h ? w : h}
+          {@const total = sp.reduce((a, q) => a + q.w, 0) || 1}
+          {#each sp as q, i (i)}
+            {@const a = (along * sp.slice(0, i).reduce((acc, r) => acc + r.w, 0)) / total}
+            {@const len = (along * q.w) / total}
+            {@const shade = q.kind === "clamp" || q.kind === "plate" ? "stripend" : q.kind === "carrier" ? "carrier" : q.terminals[0]?.params.function === "earth" ? "earth" : ""}
+            {#if shade}
+              {#if w >= h}<rect class={shade} x={x + a} {y} width={len} height={h} />{:else}<rect class={shade} {x} y={y + a} width={w} height={len} />{/if}
+            {/if}
+            {#if i > 0}
+              {#if w >= h}<line class="slice" x1={x + a} y1={y} x2={x + a} y2={y + h} />{:else}<line class="slice" x1={x} y1={y + a} x2={x + w} y2={y + a} />{/if}
+            {/if}
+          {/each}
+        {:else}
         <!-- Earth terminals are green-yellow, in their place in the strip (9). -->
         {#each (it.refs ?? []).map((r) => byId.get(r)) as t, i (i)}
           {#if t?.symbol === "terminal" && t.params.function === "earth"}
@@ -500,6 +520,7 @@
               <line class="slice" x1={x} y1={y + (h / n) * i} x2={x + w} y2={y + (h / n) * i} />
             {/if}
           {/each}
+        {/if}
         {/if}
         <text
           class="tag"
@@ -553,6 +574,15 @@
     fill: url(#ga-gnye);
     stroke: none;
     opacity: 0.85;
+  }
+  /* A strip's ends and plates grey, its marker carrier white (v0.8 E316). */
+  .ga .stripend {
+    fill: #8a8f94;
+    stroke: none;
+  }
+  .ga .carrier {
+    fill: #ffffff;
+    stroke: none;
   }
   .ga text {
     font-family: var(--drawing-font);

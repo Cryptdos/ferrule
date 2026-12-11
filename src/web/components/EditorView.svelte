@@ -40,6 +40,7 @@
   import ProjectDialog from "./ProjectDialog.svelte";
   import ToDrawView from "./ToDrawView.svelte";
   import TerminalsDialog from "./TerminalsDialog.svelte";
+  import StripWindow from "./StripWindow.svelte";
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import SuppliesDialog from "./SuppliesDialog.svelte";
@@ -121,7 +122,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
-  type DialogName = "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project";
+  type DialogName = "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -1006,6 +1007,10 @@
 <!-- Terminals is a prompt (v0.7 E16): it always floats, in every workbench. -->
 {#if open.terminals}
   <TerminalsDialog {editor} onclose={() => toggle("terminals")} />
+{/if}
+<!-- A terminal strip's window (v0.8 E316) floats as Terminals does. -->
+{#if open.strip}
+  <StripWindow {editor} onclose={() => toggle("strip")} />
 {/if}
 {#if noPlates}
   <Modal title="Export label plates" store="no-plates" width={440} onclose={() => (noPlates = false)}>
