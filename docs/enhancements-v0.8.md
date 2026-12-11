@@ -3517,7 +3517,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **Goes with** E4.
 
-- [ ] **E23. Label plates: colours, a symbol, fixing holes, and a text height a line.** *Missing. LA-16, LA-9. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026. **Moved into the twelfth fix build** (ruled 11 Dec 2026).*
+- [x] **E23. Label plates: colours, a symbol, fixing holes, and a text height a line.** *Built: PR 372.* *Missing. LA-16, LA-9. Raised 1 Dec 2026, decisive. Build 0.7.19. Ruled 1 Dec 2026. **Moved into the twelfth fix build** (ruled 11 Dec 2026).*
 
   **What's wrong.** *Your remark:* while the export is being worked on, it's a good time to support colour combinations and symbols on label plates: a danger plate with the warning triangle for voltage is a very common one. A plate today is its size, up to two lines of text at one height, and where the text sits (LA-16). An engraver can't make a plate without knowing its colours, so E4's export isn't complete without them. See `mockups\label-plates.png` (LP1, LP3).
 
