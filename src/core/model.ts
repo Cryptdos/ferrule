@@ -64,8 +64,9 @@ export const FORMAT = "ferrule";
  * 57: v0.8.x11 step 4a (E286), a DIN rail keeps the way it runs (upright), as trunking does.
  * 58: v0.8.x11 step 6a (E291), a device sets what its part is: timing, code, auxiliaries, positions, a lamp's T, ….
  * 59: v0.8.x11 step 7c (E293), a plant and a plant device can be a network switch (netSwitch).
+ * 60: v0.8.x12 step 1 (E295), a network's runs: sets of devices on it with no plant made for each.
  */
-export const FORMAT_VERSION = 59;
+export const FORMAT_VERSION = 60;
 
 export type ParamValue = string | number | boolean;
 
@@ -532,6 +533,40 @@ export interface Network {
   byOthers?: boolean;
   /** *Addresses used elsewhere*: a list or ranges on the job's other panels, which Check treats as taken ("192.168.10.1 to .20, 10000 to 10020"). */
   usedElsewhere?: string;
+  /** Its runs (v0.8 E295): many devices on it, in sets, with no plant made for each. */
+  runs?: NetRun[];
+}
+
+/**
+ * A run on a network (v0.8 E295): field devices external to the panel, in sets in wiring order, with no plant made
+ * for each. Its devices are on its network only: the address table, the diagram, the network schedule and Check's
+ * address checks. Never plant, never on the bill of materials.
+ */
+export interface NetRun {
+  id: string;
+  /** "Run 1". */
+  name: string;
+  /** *Its return leg ends in the panel*: its block on a sheet has RETURN terminals. */
+  returnInPanel?: boolean;
+  sets: RunSet[];
+}
+
+/** A set of a run (v0.8 E295): how many of one device, tagged and addressed counting on from the first. */
+export interface RunSet {
+  id: string;
+  /** A project device's id (its maker and model). */
+  device: string;
+  /** How many. */
+  count: number;
+  /** The first tag, counted on in its last group of digits, keeping its width: VAV-S-001 to VAV-S-017. */
+  tagFrom: string;
+  /** The first one's address in the protocol's own address field (an IP, a MAC, a unit id), counted on by Step. */
+  firstAddress?: string;
+  /** Unset: 1. */
+  step?: number;
+  description?: string;
+  /** What's typed over a device of it, by its place in the set ("0", "1"…): its address fields and name. */
+  over?: Record<string, Record<string, string>>;
 }
 
 /** The generic module types Ferrule ships (controller.md §4). */

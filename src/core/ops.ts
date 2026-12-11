@@ -3210,6 +3210,9 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
  * were it have none. What's placed on a GA keeps its size.
  */
 export function removeProjectDevice(project: Project, id: string): void {
+  // A run's set is the device too (v0.8 E295): refused while one is, as a part's is.
+  const inRun = (project.networks ?? []).flatMap((n) => (n.runs ?? []).filter((r) => r.sets.some((x) => x.device === id)).map((r) => `${r.name} on ${n.name}`));
+  if (inRun.length) throw new OpError(`${devicesOf(project).find((d) => d.id === id)?.name ?? "It"} is used by ${inRun.join(", ")}: give its sets another device first, then delete it`);
   project.devices = devicesOf(project).filter((d) => d.id !== id);
   for (const page of project.pages) for (const el of page.elements) if (el.device === id) delete el.device;
   for (const [s, d] of Object.entries(project.stripDevices ?? {})) if (d === id) delete project.stripDevices![s];
@@ -3221,6 +3224,7 @@ export function renameDevice(project: Project, from: string, to: string): void {
   for (const page of project.pages) for (const el of page.elements) if (el.device === from) el.device = to;
   for (const [s, d] of Object.entries(project.stripDevices ?? {})) if (d === from) project.stripDevices![s] = to;
   for (const it of project.plant) if (it.device === from) it.device = to;
+  for (const n of project.networks ?? []) for (const r of n.runs ?? []) for (const x of r.sets) if (x.device === from) x.device = to;
 }
 
 /** Items of a device that had its old size (not sized by hand) get the new one, turned the same way. A strip follows its terminals. */

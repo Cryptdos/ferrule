@@ -9,6 +9,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { networkOrder } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
+import { runDevices, setRunAddress, setTags, setAddresses } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -167,13 +168,21 @@ export function fillDown(project: Project, netId: string, plantIds: string[], ke
   if (!net) throw new OpError("No such network");
   // A row that takes no address (a Modbus RTU bus's master) is passed over (v0.8 E10).
   const pf = protocolFields(net.protocol);
-  const rows = networkMembers(project, net).filter((m) => plantIds.includes(m.item.id) && !(m.host && pf.masterHasNone));
-  const first = rows[0] ? addressOf(rows[0].item, netId)[key] : undefined;
+  // A run's devices after the plant, by their keys (v0.8 E295), in the network's order.
+  const rows: { get: () => string | undefined; put: (v: string) => void }[] = [
+    ...networkMembers(project, net)
+      .filter((m) => plantIds.includes(m.item.id) && !(m.host && pf.masterHasNone))
+      .map((m) => ({ get: () => addressOf(m.item, netId)[key], put: (v: string) => setAddress(project, m.item.id, netId, key, v) })),
+    ...runDevices(net)
+      .filter((d) => plantIds.includes(d.key))
+      .map((d) => ({ get: () => d.address[key], put: (v: string) => setRunAddress(project, netId, d.key, key, v) })),
+  ];
+  const first = rows[0]?.get();
   if (!first) throw new OpError("Type the first one's, then fill down");
   let v = first;
-  for (const m of rows.slice(1)) {
+  for (const r of rows.slice(1)) {
     v = nextValue(v);
-    setAddress(project, m.item.id, netId, key, v);
+    r.put(v);
   }
 }
 
@@ -314,6 +323,22 @@ export function networkSchedule(project: Project): { rows: NetworkRow[]; columns
         fields: Object.fromEntries(fields.filter((f) => a[f.key]).map((f) => [f.label, a[f.key]!])),
       });
     }
+    // A run's set is one line (v0.8 E295): first tag to last, how many, the device, the addresses.
+    for (const run of net.runs ?? [])
+      for (const set of run.sets) {
+        const dev = project.devices?.find((d) => d.id === set.device);
+        const counted = fields.find((f) => f.unique === "network");
+        const addr = setAddresses(net, set);
+        rows.push({
+          network: net.name,
+          protocol: net.protocol,
+          settings: settingsText(net),
+          device: setTags(set),
+          description: [`${run.name}: ${set.count} × ${dev?.name ?? "no device"}`, set.description].filter(Boolean).join(" · "),
+          port: "",
+          fields: counted && addr ? { [counted.label]: addr } : {},
+        });
+      }
   }
   return { rows, columns };
 }
@@ -325,6 +350,13 @@ export function networkCsvRows(s: ReturnType<typeof networkSchedule>): Record<st
 
 // ---------------------------------------------------------------------------
 // Check
+
+/** A device with an address on a network, for Check: a plant, or a run's device (v0.8 E295), which has none to show. */
+interface Addressed {
+  label: string;
+  ids: string[];
+  a: Record<string, string>;
+}
 
 export interface AddressFinding {
   level: "error" | "warning" | "info";
@@ -352,7 +384,7 @@ export interface DeviceComms {
 export function addressChecks(project: Project, commsOf: (item: PlantItem) => DeviceComms | undefined): AddressFinding[] {
   const out: AddressFinding[] = [];
   const tag = (it: PlantItem) => plantLabel(it);
-  const instances = new Map<string, PlantItem[]>();
+  const instances = new Map<string, Addressed[]>();
   let missing: string[] = [];
   for (const net of project.networks ?? []) {
     const pf = protocolFields(net.protocol);
@@ -364,26 +396,32 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
       if (p) out.push({ level: "warning", message: `${net.name}: ${p}`, plant: [] });
     }
     const sub = net.settings?.subnet ? parseSubnet(net.settings.subnet) : undefined;
+    // Its plant, then its runs' devices (v0.8 E295), each checked alike: a run's has no plant to show.
+    const runs = runDevices(net);
+    const addrs: Addressed[] = [
+      ...members.map((m) => ({ label: tag(m.item), ids: [m.item.id], a: addressOf(m.item, net.id) })),
+      ...runs.map((d) => ({ label: d.tag, ids: [] as string[], a: d.address })),
+    ];
     for (const f of pf.device) {
-      const seen = new Map<string, PlantItem[]>();
-      for (const m of members) {
-        const v = addressOf(m.item, net.id)[f.key];
+      const seen = new Map<string, Addressed[]>();
+      for (const m of addrs) {
+        const v = m.a[f.key];
         if (!v) continue;
         const p = fieldProblem(f, v);
-        if (p) out.push({ level: "warning", message: `${tag(m.item)} on ${net.name}: ${p}`, plant: [m.item.id] });
-        if (f.kind === "ip" && sub && !p && !inSubnet(ipNumber(v)!, sub)) out.push({ level: "warning", message: `${tag(m.item)}: ${v} isn't in ${net.name}'s subnet, ${net.settings!.subnet}`, plant: [m.item.id] });
-        if (f.unique === "network") seen.set(v, [...(seen.get(v) ?? []), m.item]);
-        if (f.unique === "project") instances.set(v, [...(instances.get(v) ?? []), m.item].filter((x, i, a) => a.indexOf(x) === i));
+        if (p) out.push({ level: "warning", message: `${m.label} on ${net.name}: ${p}`, plant: m.ids });
+        if (f.kind === "ip" && sub && !p && !inSubnet(ipNumber(v)!, sub)) out.push({ level: "warning", message: `${m.label}: ${v} isn't in ${net.name}'s subnet, ${net.settings!.subnet}`, plant: m.ids });
+        if (f.unique === "network") seen.set(v, [...(seen.get(v) ?? []), m]);
+        if (f.unique === "project") instances.set(v, [...(instances.get(v) ?? []), m].filter((x, i, a) => a.findIndex((y) => y.label === x.label) === i));
         // Used on the job's other panels.
         if (f.unique) {
           const n = ipNumber(v);
           const taken =
             n !== undefined ? used.ips.some(([a, b]) => n >= a && n <= b) : /^\d+$/.test(v) ? used.numbers.some(([a, b]) => Number(v) >= a && Number(v) <= b) : used.texts.includes(v);
-          if (taken) out.push({ level: "error", message: `${tag(m.item)}'s ${f.label.toLowerCase()} ${v} is used elsewhere on the job (${net.name})`, plant: [m.item.id] });
+          if (taken) out.push({ level: "error", message: `${m.label}'s ${f.label.toLowerCase()} ${v} is used elsewhere on the job (${net.name})`, plant: m.ids });
         }
       }
       for (const [v, items] of seen)
-        if (items.length > 1) out.push({ level: "error", message: `${items.map(tag).join(" and ")} have the same ${f.label.toLowerCase()} on ${net.name}, ${v}`, plant: items.map((i) => i.id) });
+        if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same ${f.label.toLowerCase()} on ${net.name}, ${v}`, plant: items.flatMap((i) => i.ids) });
     }
     // What the port's device can do.
     const host = members.find((m) => m.host);
@@ -391,15 +429,20 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
     if (host && comms && net.protocol) {
       const speaks = net.kind === "lan" ? comms.ethernet : comms.serial;
       if (speaks?.length && !speaks.includes(net.protocol)) out.push({ level: "warning", message: `${net.name} is ${net.protocol}, which ${tag(host.item)}'s ${net.kind === "lan" ? "Ethernet" : "serial"} port doesn't speak (${speaks.join(", ")})`, plant: [host.item.id] });
-      const devices = members.filter((m) => !m.host && !m.switch).length;
+      const devices = members.filter((m) => !m.host && !m.switch).length + runs.length;
       if (net.kind === "bus" && comms.busMax && devices > comms.busMax) out.push({ level: "warning", message: `${net.name} has ${devices} devices; ${tag(host.item)}'s port takes ${comms.busMax}`, plant: [host.item.id] });
     }
     // Nothing is asked of a switch (v0.8 E293): an unmanaged one has no address.
     const asked = members.filter((m) => !(m.host && pf.masterHasNone) && !m.switch);
-    if (!net.byOthers) missing = [...missing, ...asked.filter((m) => !Object.keys(addressOf(m.item, net.id)).some((k) => k !== "name")).map((m) => `${tag(m.item)} (${net.name})`)];
+    if (!net.byOthers)
+      missing = [
+        ...missing,
+        ...asked.filter((m) => !Object.keys(addressOf(m.item, net.id)).some((k) => k !== "name")).map((m) => `${tag(m.item)} (${net.name})`),
+        ...runs.filter((d) => !Object.keys(d.address).some((k) => k !== "name")).map((d) => `${d.tag} (${net.name})`),
+      ];
   }
   for (const [v, items] of instances)
-    if (items.length > 1) out.push({ level: "error", message: `${items.map(tag).join(" and ")} have the same BACnet device instance, ${v}`, plant: items.map((i) => i.id) });
+    if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same BACnet device instance, ${v}`, plant: items.flatMap((i) => i.ids) });
   // Counted by port: a host on two networks wants an address on each. The Network view's tables show which.
   if (missing.length) out.push({ level: "info", message: `${missing.length} device${missing.length === 1 ? " has" : "s have"} no address yet (not on a network with Addresses by others)`, plant: [] });
   return out;

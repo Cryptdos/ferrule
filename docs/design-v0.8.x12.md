@@ -180,6 +180,7 @@ As `CLAUDE.md` says: rebuild the five fixtures, one sweep of interface screensho
 
 - **Step 0 (PR 366):** the list gains the rulings of 11 Dec 2026 (E4 and E23 into this build; on a plate is E243's; every plate that exists is exported, legend plates at 4 mm; sixteen symbols; a new plate's 2 holes) and E296, after E23. R9 gains its one exception. `label-plates.svg` comes in with one line reworded (a device on a plate is E243's, not its hole's centre) and its PNG redrawn; the folder's copy is left as it is. CLAUDE.md names this build.
 - **Step 0:** found at the sweep, E291's *Take the device's* takes a wire on a terminal that goes, where the entry said it's left loose (§3). Ruled right as built; E291's line, DE-116, R48 and x11's §6 now say so.
+- **Step 1 (PR to come):** E295's run in the Network view and the address table, as §4. Decided in building: *Add run* makes a first set where the project has a device that suits plant (none: the run waits for one, with *Devices →*); a new set goes on from the last set's last tag and address; the counted field typed back to what it counts to is no longer typed over; a set's count cut drops what was typed past it; a device a set uses can't be deleted (*… is used by Run 1 on Drives bus*), and renaming a device (into the library) carries its sets; the networks table counts a run's devices with the plant. *Change…* brings the run's block into view in the side panel.
 
 ## 7. What follows
 
