@@ -23,7 +23,7 @@
  * - The door with its lamps, selectors and legend plates, a detail of the
  *   plates at 1:5, and the backplate.
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { setAddress, setNetworkSetting } from "../core/addresses";
@@ -1118,6 +1118,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
+      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
+      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 

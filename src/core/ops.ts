@@ -63,6 +63,7 @@ import { turnLinkEnd } from "./routing";
 import { isMaster, isSlave, locate } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
+import { stripNames, terminalSuits, type StripSetup } from "./strips";
 import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
 export { earthBarSize } from "./ga";
 
@@ -3256,7 +3257,20 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (c) dev.comms = c;
     else delete dev.comms;
   }
-  if (old.w !== dev.w || old.h !== dev.h) resizeDeviceItems(project, id, old, dev);
+  // A terminal device's levels and conductor size (v0.8 E316): one level is the start, so it isn't kept.
+  if ("levels" in patch) {
+    const v = patch.levels;
+    if (v === 2 || v === 3) dev.levels = v;
+    else if (v === undefined || v === null || v === 1 || v === 0) delete dev.levels;
+    else throw new OpError("A terminal has 1, 2 or 3 levels");
+  }
+  if ("conductor" in patch) {
+    const v = patch.conductor;
+    if (v === undefined || v === null || !(v > 0)) delete dev.conductor;
+    else if (!Number.isFinite(v)) throw new OpError("Give a number");
+    else dev.conductor = v;
+  }
+  if (old.w !== dev.w || old.h !== dev.h || "levels" in patch) resizeDeviceItems(project, id, old, dev);
 }
 
 /**
@@ -3269,14 +3283,24 @@ export function removeProjectDevice(project: Project, id: string): void {
   if (inRun.length) throw new OpError(`${devicesOf(project).find((d) => d.id === id)?.name ?? "It"} is used by ${inRun.join(", ")}: give its sets another device first, then delete it`);
   project.devices = devicesOf(project).filter((d) => d.id !== id);
   for (const page of project.pages) for (const el of page.elements) if (el.device === id) delete el.device;
-  for (const [s, d] of Object.entries(project.stripDevices ?? {})) if (d === id) delete project.stripDevices![s];
+  forStripDevices(project, (st, k) => {
+    if (st[k] === id) delete st[k];
+  });
   for (const it of project.plant) if (it.device === id) delete it.device;
+  for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it)) fitGaItem(project, it);
+}
+
+/** Each device a strip's ends and markers name (v0.8 E316), to clear or rename. */
+function forStripDevices(project: Project, fn: (st: StripSetup, k: "clampDevice" | "carrierDevice" | "plateDevice") => void): void {
+  for (const st of Object.values(project.strips ?? {})) for (const k of ["clampDevice", "carrierDevice", "plateDevice"] as const) fn(st, k);
 }
 
 /** A device's id changed (an own device put in the library): everything that was it is the new one. */
 export function renameDevice(project: Project, from: string, to: string): void {
   for (const page of project.pages) for (const el of page.elements) if (el.device === from) el.device = to;
-  for (const [s, d] of Object.entries(project.stripDevices ?? {})) if (d === from) project.stripDevices![s] = to;
+  forStripDevices(project, (st, k) => {
+    if (st[k] === from) st[k] = to;
+  });
   for (const it of project.plant) if (it.device === from) it.device = to;
   for (const n of project.networks ?? []) for (const r of n.runs ?? []) for (const x of r.sets) if (x.device === from) x.device = to;
 }
@@ -3285,11 +3309,12 @@ export function renameDevice(project: Project, from: string, to: string): void {
 function resizeDeviceItems(project: Project, id: string, old: { w: number; h: number }, now: { w: number; h: number }): void {
   for (const page of project.pages) {
     for (const it of page.gaItems ?? []) {
-      if (gaItemDevice(project, it)?.id !== id) continue;
+      // A strip (v0.8 E316): any of its terminals, ends or markers may be it.
       if (itemStrip(project, it)) {
         fitGaItem(project, it);
         continue;
       }
+      if (gaItemDevice(project, it)?.id !== id) continue;
       const turned = it.w === old.h && it.h === old.w && old.w !== old.h;
       if ((it.w === old.w && it.h === old.h) || turned) {
         it.w = turned ? now.h : now.w;
@@ -3431,11 +3456,14 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
       if (deviceId) it.device = deviceId;
       else delete it.device;
     } else if (kind === "strip") {
-      project.stripDevices ??= {};
-      if (deviceId) project.stripDevices[id] = deviceId;
-      else delete project.stripDevices[id];
-      if (!Object.keys(project.stripDevices).length) delete project.stripDevices;
-      for (const e of els.values()) if (e.symbol === "terminal" && String(e.params.strip ?? "X1") === id) touched.add(e.id);
+      // A device a terminal (v0.8 E316): each of the strip's terminals it suits takes it; none, all are cleared.
+      for (const e of els.values()) {
+        if (e.symbol !== "terminal" || e.zone === "external" || String(e.params.strip ?? "X1") !== id) continue;
+        if (dev?.kind && dev.kind !== terminalSuits(e)) continue;
+        if (deviceId) e.device = deviceId;
+        else delete e.device;
+        touched.add(e.id);
+      }
     } else {
       const it = getPlant(project, id);
       const before = it.device;
@@ -3457,10 +3485,16 @@ export function deviceKeySuits(project: Project, key: string): string[] | null {
   const id = rest.join(":");
   if (kind === "el") {
     const el = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id);
-    const k = el && el.symbol !== "terminal" ? suitsKey(project, el) : "";
+    // A terminal takes a device of its own (v0.8 E316), one that suits what Draft says it is.
+    const k = !el ? "" : el.symbol === "terminal" ? (el.zone === "external" ? "" : terminalSuits(el)) : suitsKey(project, el);
     return k ? [k] : null;
   }
-  if (kind === "strip") return project.pages.some((pg) => pg.elements.some((e) => e.symbol === "terminal" && e.zone !== "external" && String(e.params.strip ?? "X1") === id)) ? ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"] : null;
+  // A strip: what its terminals are, each kind once (a device given to it goes to those it suits).
+  if (kind === "strip") {
+    const kinds = new Set<string>();
+    for (const pg of project.pages) for (const e of pg.elements) if (e.symbol === "terminal" && e.zone !== "external" && String(e.params.strip ?? "X1") === id) kinds.add(terminalSuits(e));
+    return kinds.size ? [...kinds] : null;
+  }
   if (kind === "plant") {
     const it = project.plant.find((x) => x.id === id);
     return it ? [it.module ? "module" : "plant"] : null;
@@ -3735,4 +3769,41 @@ export function nextSupplyTag(project: Project): number {
 function deleteConductor(project: Project, id: string): void {
   project.distributions = project.distributions.filter((d) => d.id !== id);
   for (const pg of project.pages) for (const el of pg.elements) for (const k of distParamKeys(el)) if (el.params[k] === id) delete el.params[k];
+}
+
+/**
+ * What sits round a terminal strip (v0.8 E316): its end clamps, marker carriers and end plates, each a tick that starts
+ * off (R9), and the device picked beside it. A device must suit what it's for; cleared, it's drawn at its width with no
+ * device and Check counts it. Every placed part of the strip takes its new length.
+ */
+export function setStripSetup(project: Project, strip: string, patch: Partial<Record<keyof StripSetup, string | boolean | null>>): void {
+  if (!stripNames(project).includes(strip)) throw new OpError(`No terminal strip "${strip}"`);
+  const st: StripSetup = { ...(project.strips?.[strip] ?? {}) };
+  const sideOf = (v: unknown) => (v === "left" || v === "right" || v === "both" ? v : undefined);
+  const suits = { clampDevice: "endClamp", carrierDevice: "markerCarrier", plateDevice: "endPlate" } as const;
+  for (const [k, v] of Object.entries(patch) as [keyof StripSetup, unknown][]) {
+    if (k === "clamps" || k === "carrier") {
+      const side = sideOf(v);
+      if (side) st[k] = side;
+      else delete st[k];
+    } else if (k === "plates") {
+      if (v === true) st.plates = true;
+      else delete st.plates;
+    } else if (k in suits) {
+      const key = k as keyof typeof suits;
+      if (typeof v === "string" && v) {
+        const dev = devicesOf(project).find((d) => d.id === v);
+        if (!dev) throw new OpError(`No device "${v}" in this project`);
+        const what = { endClamp: "an end clamp", markerCarrier: "a marker carrier", endPlate: "an end plate" }[suits[key]];
+        if (dev.kind && dev.kind !== suits[key]) throw new OpError(`${dev.name} isn't ${what}`);
+        st[key] = v;
+      } else delete st[key];
+    }
+  }
+  if (Object.keys(st).length) (project.strips ??= {})[strip] = st;
+  else if (project.strips) {
+    delete project.strips[strip];
+    if (!Object.keys(project.strips).length) delete project.strips;
+  }
+  for (const page of project.pages) for (const it of page.gaItems ?? []) if (itemStrip(project, it) === strip) fitGaItem(project, it);
 }

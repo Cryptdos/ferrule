@@ -5,7 +5,8 @@
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
-import { doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
+import { SUITS, bareTerminalSize, deviceById, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { plateFixing, plateHoles, plateLineSizes, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -394,8 +395,17 @@ function checkAll(project: Project): Finding[] {
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
   if (project.devices?.length) {
     // An earth bar (v0.8 E149) takes and draws nothing: its device is for the bill of materials alone.
-    const rows = deviceRows(project).filter((r) => r.type !== "Earth bar");
-    const none = rows.filter((r) => !r.device);
+    // A strip has its device when each of its terminals has one (v0.8 E316); each end, marker and plate ticked with
+    // none is counted with them.
+    const rows = [
+      ...deviceRows(project).filter((r) => r.type !== "Earth bar"),
+      ...stripNames(project).flatMap((name) =>
+        stripPieces(project, name, (el) => bareTerminalSize(project, el))
+          .filter((x) => x.kind !== "block")
+          .map((x) => ({ key: `strip:${name}`, tag: `${name} ${pieceWhat(x).toLowerCase()}`, device: x.device, ends: true })),
+      ),
+    ] as { key: string; tag: string; device?: unknown; done?: boolean; ends?: true }[];
+    const none = rows.filter((r) => !(r.done ?? !!r.device));
     if (none.length)
       out.push({
         level: "warning",
@@ -406,6 +416,7 @@ function checkAll(project: Project): Finding[] {
   }
   out.push(...polesChecks(project));
   out.push(...deviceDiffersChecks(project));
+  out.push(...stripChecks(project));
 
   // With a GA drawn, say what isn't on it yet; and GA devices whose schematic part has gone.
   if (project.pages.some((p) => p.ga)) {
@@ -769,6 +780,30 @@ export function polesChecks(project: Project): Finding[] {
  * positions, changeover, a lamp's T, ways; and an earth bar's thread or ways against its device's. Once a setting;
  * nothing is redrawn (R31): *Take the device's* in Properties does it by hand.
  */
+/**
+ * A terminal strip as built (v0.8 E316): a block of two or three levels with one left spare (CK-95), and a terminal
+ * whose device doesn't suit what Draft says it is (CK-96), its kind changed since.
+ */
+export function stripChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
+  for (const name of stripNames(project)) {
+    const { spare, unsuited } = stripFindings(stripPieces(project, name, (el) => bareTerminalSize(project, el)));
+    for (const b of spare) {
+      const pg = pageOf.get(b.terminals[0]!.id);
+      const n = b.terminals.map((e) => displayTag(e, project)).join(" over ");
+      out.push({ level: "warning", message: `Strip ${name}: terminal${b.terminals.length === 1 ? "" : "s"} ${n} leave${b.terminals.length === 1 ? "s" : ""} ${b.spare === 1 ? "a level" : `${b.spare} levels`} spare on its device, ${b.device!.name} (${b.levels} levels): a terminal next to ${b.terminals.length === 1 ? "it" : "them"} with the same device fills it`, ...(pg ? { pageId: pg.id } : {}), ids: b.terminals.map((e) => e.id), devices: `strip:${name}` });
+    }
+    for (const e of unsuited) {
+      const pg = pageOf.get(e.id);
+      const dev = deviceById(project, e.device)!;
+      const kind = (k: string) => SUITS.find((x) => x.key === k)?.label.toLowerCase() ?? k;
+      out.push({ level: "warning", message: `Strip ${name}: terminal ${displayTag(e, project)} is a ${kind(terminalSuits(e))}, and its device, ${dev.name}, is a ${kind(dev.kind)}: give it one that suits it (Terminals…)`, ...(pg ? { pageId: pg.id } : {}), ids: [e.id], devices: `strip:${name}` });
+    }
+  }
+  return out;
+}
+
 export function deviceDiffersChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {

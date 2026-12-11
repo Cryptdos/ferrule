@@ -211,6 +211,14 @@ As the kickoff says.
   - **Where it went:** a label plate's lines (multiline, fields: a plate's text resolves them); a part's label, a section's label and a sheet's title (fields, as before).
   - **Characters only:** a project detail (it's what the fields read), and a plant's description, a detail's title and a layout device's own label. These three are drawn without resolving fields, so a field typed there would print as its braces.
   - **Not given it:** a file name, a search, a number box, and the wire's own text (its number and colour are worked out).
+- **Step 8 (PR 385):** E316a, as §4. Decided in building:
+  - **The order a strip is built in** is Layout's (by sheet, then across the sheet, as its strip has always been placed), not by number: the window, the length and the blocks all read it, so a two-level block takes the two that follow each other on the rail.
+  - **A strip split on Layout** (LA-23) is in runs: each run takes the strip's ticked clamps, carriers and plates, as a run on a rail of its own would need them.
+  - **A device given to a strip** (Design's row, until step 9 makes it open the window; Layout's *Device* for a strip) goes to each of its terminals it suits; the others keep theirs. Cleared, all are cleared. The row shows the device every terminal shares, or none.
+  - *Levels* and *Conductor size* are under *Size and print* on a terminal device's page; one level is the start, so it isn't kept.
+  - **Brought forward from step 9 so this PR passes on its own:** the bill of materials counting a strip by what it's built of, Check's strip findings (a level spare, a device that doesn't suit) and its *no device yet* count reading a strip as done when each terminal has a device. Their statements are rewritten in step 9 with the rest of E316.
+  - **DESIGN.md's decisions table** had no rows for steps 1 to 7: they're added here with step 8's.
+  - **Prints moved where §3 said none would:** CP-01's sheet 5 and CP-02's sheet 33. Their build scripts give each strip one plain *Terminal* device (the Devices row's, sized as a plain terminal). A terminal now takes only a device that suits what it is, so their fused and disconnect terminals keep none and take their own wider, taller generic size: X1, X2, X3, X4, X6 and X7 are longer and taller, and what's beside them on the rail moves along. That's E316's rule. So that the strips stay as they were otherwise, the scripts give each strip's fused, disconnect and earth terminals a generic device of their own kind at their generic size (`fillStripKinds`), and Check's *no device yet* stays as it was on CP-01, CP-02 and DB-01; their bills of materials list them (*Fused terminal, generic*).
 
 ## 7. What follows
 

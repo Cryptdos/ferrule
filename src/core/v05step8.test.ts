@@ -160,15 +160,15 @@ describe("step 8d1: devices are picked in Design (A70)", () => {
     expect(gaItemDevice(p, a)?.id).toBe(relay.id);
     // Not placed yet: it's placed at its device's size.
     expect(gaCandidates(p, () => "").find((c) => c.refs[0] === k2.id)).toMatchObject({ w: 16, h: 80 });
-    // A strip: each terminal is its device.
+    // A strip: each terminal is its device (v0.8 E316: kept on each terminal).
     setDevices(p, ["strip:X1"], term.id);
-    expect(p.stripDevices).toEqual({ X1: term.id });
+    expect([t1.device, t2.device]).toEqual([term.id, term.id]);
     expect(stripSize(p, [t1.id, t2.id])).toEqual({ w: 10.4, h: 60 });
     expect([strip.w, strip.h]).toEqual([10.4, 60]);
     expect(billOfMaterials(p).find((r) => r.item === "Relay 2CO")).toMatchObject({ maker: "Maker", part: "R2", quantity: 1 });
     // Round trip.
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.stripDevices).toEqual({ X1: term.id });
+    expect(back.pages[0]!.elements.find((e) => e.id === t1.id)!.device).toBe(term.id);
     expect(back.pages[0]!.elements.find((e) => e.id === k1.id)!.device).toBe(relay.id);
     // Deleted: what had it has none; placed parts keep their size.
     removeProjectDevice(p, relay.id);
@@ -176,7 +176,7 @@ describe("step 8d1: devices are picked in Design (A70)", () => {
     expect([a.w, a.h]).toEqual([16, 80]);
     // And with none it's back to its generic size when set to none.
     setDevices(p, ["strip:X1"], null);
-    expect(p.stripDevices).toBeUndefined();
+    expect([t1.device, t2.device]).toEqual([undefined, undefined]);
     expect(strip.w).toBe(stripSize(p, [t1.id, t2.id]).w);
     void deviceSize;
   });

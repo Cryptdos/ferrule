@@ -18,7 +18,7 @@
  * - The cover's wire sizes table, a revision list with its status, the door
  *   with its rain hood, danger label plate and panel data, the backplate.
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { refreshConductors } from "../core/conductors";
 import { addSystem, setPlantDesign } from "../core/design";
@@ -356,6 +356,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
+      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
+      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 

@@ -18,7 +18,7 @@
  *   original's label sheet); sheet 5 the backplate. Sheet 21 is the network
  *   diagram (a spare sheet in the original).
  */
-import { fillDevicesFromParts } from "./devicefill";
+import { fillStripKinds, fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { colourTheRest } from "./colours";
 import { refreshConductors } from "../core/conductors";
@@ -1290,6 +1290,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
         made.set(`${kind}:${name}`, id);
       }
       setDevices(p, [r.key], id);
+      // A strip's fused, disconnect and earth terminals a device of their own kind (v0.8 E316).
+      if (r.key.startsWith("strip:")) fillStripKinds(p, r.key.slice(6));
     }
   }
 
