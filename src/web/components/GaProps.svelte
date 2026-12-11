@@ -78,11 +78,16 @@
     return first && suitsKey(editor.project, first) ? `el:${first.id}` : "";
   });
   const dev = $derived(one ? gaItemDevice(editor.project, one) : undefined);
+  /** A strip's name, and whether each of its terminals has a device (v0.8 E316). */
+  const stripName = $derived(one && one.kind === "device" && !one.part ? itemStrip(editor.project, one) : null);
+  const stripDone = $derived(!!stripName && (one?.refs ?? []).every((r) => !!byId.get(r)?.e.device && editor.project.devices?.some((d) => d.id === byId.get(r)!.e.device)));
   const libEntry = $derived(dev && useLib ? deviceLibrary.bySerial(dev.serial) : undefined);
   /** The size it has from its device (a strip: each terminal its device). */
   const devSize = $derived.by(() => {
-    if (!dev || !one) return null;
+    if (!one) return null;
+    // A strip's worked-out length (v0.8 E316), whatever its terminals' devices.
     if (itemStrip(editor.project, one)) return stripSize(editor.project, one.refs ?? []);
+    if (!dev) return null;
     if (mod) return moduleGaSize(editor.project, mod);
     return first ? deviceSize(editor.project, first) : null;
   });
@@ -328,7 +333,20 @@
     {#if mod?.module}
       <p class="hint">{mod.tag || `${mod.prefix || "A"}?`} · {moduleTypeName(mod.module)}, a controller's module (Design's Controller view).</p>
     {/if}
-    {#if rowKey}
+    {#if stripName}
+      <!-- A strip's devices are its terminals' (v0.8 E316): its window says what it's built of. -->
+      <div class="devline">
+        <span>Built of</span>
+        <span class:none={!stripDone}>{dev ? deviceLabel(dev) : stripDone ? "its terminals' devices" : "terminals with no device: their generic sizes"}</span>
+        <button class="link-btn" onclick={() => editor.openStrip(stripName)} title="The strip as it's built: each terminal's device, its ends and markers">Terminals…</button>
+      </div>
+      {#if devSize && handSized}
+        <p class="hint">
+          Sized by hand: {one.w} × {one.h} mm (it's worked out at {devSize.w} × {devSize.h}).
+          <button class="link-btn" onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.h > one.w ? { w: devSize.h, h: devSize.w } : { w: devSize.w, h: devSize.h }))}>Back to its worked-out size</button>
+        </p>
+      {/if}
+    {:else if rowKey}
       <!-- Shown, not set (v0.5 A70): a device is picked in Design. -->
       <div class="devline">
         <span>Device</span>

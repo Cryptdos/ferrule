@@ -10,7 +10,7 @@
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
   import { SUITS } from "../../core/ga";
-  import { deviceRows, newDeviceFor, rowsUsing } from "../../core/devicerows";
+  import { deviceRows, newDeviceFor, rowDevices, rowsUsing } from "../../core/devicerows";
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
   import { deviceChips } from "../../core/drives";
@@ -54,13 +54,13 @@
   const kindLabel = (k: string) => SUITS.find((x) => x.key === k)?.label ?? "Anything";
   const usedBy = $derived.by(() => {
     const m = new Map<string, number>();
-    for (const r of deviceRows(editor.project)) if (r.device) m.set(r.device.id, (m.get(r.device.id) ?? 0) + 1);
+    for (const r of deviceRows(editor.project)) for (const id of rowDevices(r)) m.set(id, (m.get(id) ?? 0) + 1);
     return m;
   });
   /** Each device's tags, for hovering *Used* (v0.8 E125). */
   const tagsBy = $derived.by(() => {
     const m = new Map<string, string[]>();
-    for (const r of deviceRows(editor.project)) if (r.device) m.set(r.device.id, [...(m.get(r.device.id) ?? []), r.tag]);
+    for (const r of deviceRows(editor.project)) for (const id of rowDevices(r)) m.set(id, [...(m.get(id) ?? []), r.tag]);
     return m;
   });
   const projectDevices = $derived(editor.project.devices ?? []);

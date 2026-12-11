@@ -5,7 +5,7 @@
    * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
    * themselves are in the Devices window (v0.8 E266).
    */
-  import { DEVICE_GROUPS, deviceRows, deviceSuits, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
+  import { DEVICE_GROUPS, deviceRows, deviceSuits, rowHasDevice, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
 
@@ -18,14 +18,14 @@
   let filter: "" | "nodevice" | "notplaced" = $state("");
   const rows = $derived(
     every.filter((r) => {
-      if (filter === "nodevice" && r.device) return false;
+      if (filter === "nodevice" && rowHasDevice(r)) return false;
       if (filter === "notplaced" && rowPlaced(editor.project, r.key)) return false;
       const t = q.trim().toLowerCase();
       return !t || [r.tag, r.what, r.type, r.device?.name ?? ""].join(" ").toLowerCase().includes(t);
     }),
   );
   const devices = $derived([...(editor.project.devices ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
-  const left = $derived(every.filter((r) => !r.device).length);
+  const left = $derived(every.filter((r) => !rowHasDevice(r)).length);
   const groups = $derived(DEVICE_GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.group === g.key) })).filter((g) => g.rows.length));
 
   /** Folded groups, by key. Not saved. */
@@ -79,7 +79,7 @@
     {#each groups as g (g.key)}
       {@const all = g.rows.every((r) => ticked(r.key))}
       {@const some = g.rows.some((r) => ticked(r.key))}
-      {@const gleft = g.rows.filter((r) => !r.device).length}
+      {@const gleft = g.rows.filter((r) => !rowHasDevice(r)).length}
       <div class="ghead">
         <button class="fold" onclick={() => fold(g.key)} title={folded.includes(g.key) ? "Show its rows" : "Fold it away"}>{folded.includes(g.key) ? "▸" : "▾"}</button>
         <input type="checkbox" checked={all} indeterminate={some && !all} onchange={(e) => tickGroup(g.key, e.currentTarget.checked)} title="Tick every line in the group" />
@@ -92,10 +92,17 @@
             <input type="checkbox" checked={ticked(r.key)} onclick={(e) => e.stopPropagation()} onchange={(e) => tick(r.key, e.currentTarget.checked)} />
             <span class="tag">{r.tag}</span>
             <span class="what">{r.what}</span>
-            <select class:none={!r.device} value={r.device?.id ?? ""} onclick={(e) => e.stopPropagation()} onchange={(e) => setOne(r, e.currentTarget.value)}>
-              <option value="">● none yet</option>
-              {#each offered(r) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-            </select>
+            {#if r.key.startsWith("strip:")}
+              <!-- A strip's devices are its terminals' (v0.8 E316): its row opens its window. -->
+              <button class="strip" class:none={!rowHasDevice(r)} onclick={(e) => (e.stopPropagation(), editor.openStrip(r.key.slice(6)))} title="Its terminals' devices, and its ends and markers, in the strip's window"
+                >{rowHasDevice(r) ? (r.device?.name ?? "Terminals…") : "● Terminals…"}</button
+              >
+            {:else}
+              <select class:none={!r.device} value={r.device?.id ?? ""} onclick={(e) => e.stopPropagation()} onchange={(e) => setOne(r, e.currentTarget.value)}>
+                <option value="">● none yet</option>
+                {#each offered(r) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+              </select>
+            {/if}
           </div>
         {/each}
       {/if}
@@ -188,7 +195,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  select.none {
+  select.none,
+  button.strip.none {
     color: var(--error);
+  }
+  button.strip {
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

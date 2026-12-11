@@ -42,7 +42,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Supply fan Power (U#) takes 230 V AC; with no neutral it's across 400 V",
   "warning: M#: U isn't wired to a supply; V and W are on Controls 24V",
   "warning: M#: V and W are both on L2",
-  "warning: 89 of 129 things have no device yet (K#, K#, K#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
+  "warning: 90 of 136 things have no device yet (K#, K#, K#…): what they take and draw isn't known, so a supply's load leaves them out (Design → Devices)",
   "warning: Sheet 17: 3P DRAWN (F#): Poles drawn 3, its device, MCB 2P 6 A type B, has 2",
   "warning: Sheet 13: K# sits on trunking",
   "warning: Sheet 21: LP5's words are wider than its plate",
@@ -56,9 +56,10 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: 50 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
   "info: 93 schematic parts aren't on a layout sheet, so aren't on the bill of materials (see the Layout workbench)",
   "info: Sheet 13, rail 1: 292.5 of 330 mm used (89%), 5 devices",
-  "info: Sheet 13, rail 2: 0 of 28 mm used (0%), 0 devices",
-  "info: Sheet 13, rail 3: 0 of 20 mm used (0%), 0 devices",
-  "info: Sheet 13, rail 4: 0 of 15 mm used (0%), 0 devices",
-  "info: Sheet 13, rail 5: 0 of 7.5 mm used (0%), 0 devices",
+  "info: Sheet 13, rail 3: 0 of 28 mm used (0%), 0 devices",
+  "info: Sheet 13, rail 4: 0 of 20 mm used (0%), 0 devices",
+  "info: Sheet 13, rail 5: 0 of 15 mm used (0%), 0 devices",
+  "info: Sheet 13, rail 6: 0 of 7.5 mm used (0%), 0 devices",
+  "info: Sheet 13, rail 2: 77.5 of 100 mm used (78%), 1 device",
 ]
 `;

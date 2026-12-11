@@ -3775,7 +3775,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 21 with the window docked: a lamp placed, the next with Alt, a group folded.
 
-- [ ] **E316. A terminal strip is built from terminal devices, in a window of its own.** *Missing. LA-22, LA-33, DE-86, the bill of materials. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good, and it's built in the thirteenth fix build with the rest (*one QA build with all enhancements*), in the order things depend on each other.*
+- [x] **E316. A terminal strip is built from terminal devices, in a window of its own.** *Built: PRs 385, 386.* *Missing. LA-22, LA-33, DE-86, the bill of materials. Raised 11 Dec 2026, on build 0.8.180. Ruled 11 Dec 2026: the picture is good, and it's built in the thirteenth fix build with the rest (*one QA build with all enhancements*), in the order things depend on each other.*
 
   **What's wrong.** *Your remarks:* a way of stating a terminal block's dimensions, which come with a capacity (a standard 2.5 mm² is 60 high, 5.1 wide); support for a varied range of terminal blocks, multi-tier among them, which are common; the option of a marker terminal for a strip, like the *X0* header, at one or both ends; end clamps at either or both ends; maybe a terminal strip editor, to set each terminal, put terminals on multi-tier blocks, add end plates, end clamps and marker clips, see shorting links, and change terminals from one type to another, singly or together, from devices in the library; the strip pre-filled with the terminals it has now.
 
