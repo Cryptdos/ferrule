@@ -281,9 +281,12 @@
       {/if}
       <div class="actions end"><button class="danger" onclick={removePoint}>Delete point</button></div>
     {:else if part === "plant" && plant}
-      <!-- Its device first (v0.8 E292), with one quiet line under the block's first row: its maker and part, where it's
+      <!-- Its device first (v0.8 E292), its settings one row of boxes (E320) with one quiet line under it: its maker and part, where it's
            drawn, and *Go to device*. With none, *Devices →* opens the Devices window, and nothing says *Set on its device*
            (E279). -->
+      {@const classed = PLANT_CLASSES.some((c) => c.letter === plant.prefix)}
+      {@const other = otherPrefix === plant.id || (!!plant.prefix && !classed)}
+      <div class="prow">
       <label>Device
         <select value={plantDev?.id ?? ""} class:unset={!plantDev} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is: given one with terminals, it takes them in order (E267)">
           <option value="">None yet</option>
@@ -293,13 +296,7 @@
       <label>Tag
         <input value={plant.tag} placeholder={plant.prefix ? `${plant.prefix}? (from where it's drawn, by Renumber)` : "? (pick a Prefix, or type a tag)"} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { tag: e.currentTarget.value }))} />
       </label>
-      <!-- A tag Renumber gave it, held by the project's Lock numbering (v0.7 E27), can be let go. -->
-      {#if editor.project.numberingLock && plant.tag && !plant.locked}
-        <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering (Renumber can change it)</label>
-      {/if}
       <!-- Its class (v0.7 E28): the standard's letters, said in plant terms, or Other to type; no default. -->
-      {@const classed = PLANT_CLASSES.some((c) => c.letter === plant.prefix)}
-      {@const other = otherPrefix === plant.id || (!!plant.prefix && !classed)}
       <label title="The letters its tag starts with when Renumber tags it from where it's drawn (B → B3-12)">Prefix
         <select
           value={other ? "other" : (plant.prefix ?? "")}
@@ -342,17 +339,7 @@
           </select>
         </label>
       {/if}
-      <!-- Its addresses (v0.7 E22), shown and not edited here: they're typed in the Network view. -->
-      {@const addrs = deviceAddresses(editor.project, plant)}
-      {#if addrs.length}
-        <div class="addrs">
-          {#each addrs as x (x.net.id)}
-            <div><strong>{x.net.name}</strong>: {x.fields.length ? x.fields.map((f) => `${f.label} ${f.value}`).join(" · ") : "no address yet"}</div>
-          {/each}
-          <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = addrs[0]!.net.id; }}>Network →</button>
-        </div>
-      {/if}
-      <label>Mark (a small picture in its view)
+      <label title="A small picture in its view">Mark
         <select value={plant.mark ?? ""} onchange={(e) => setPlant({ mark: e.currentTarget.value as PlantDesign["mark"] })}>
           <option value="">None</option>
           {#each PLANT_MARKS as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
@@ -363,10 +350,6 @@
           <input value={plant.markText ?? ""} maxlength={MARK_LETTERS} placeholder="e.g. T, RH, ΔP, CO2, IAQ" onchange={(e) => setPlant({ markText: e.currentTarget.value })} />
         </label>
       {/if}
-      <label class="wide">Information (under its box on the drawing)
-        <textarea rows="2" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value }))}></textarea>
-      </label>
-      <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => setPlant({ inPanel: e.currentTarget.checked })} /> In the panel (a power supply, UPS or battery: not field plant)</label>
       <!-- Its power (v0.8 E112): none, by others, or from the panel, its Power section the power points ticked. -->
       <label title="Where its power comes from: by others prints POWER BY OTHERS on its view; from the panel makes the points ticked below its Power section, drawn with its Controls or on a view of its own">Power
         <select value={plant.power ?? "none"} onchange={(e) => setPower(e.currentTarget.value as "none" | "others" | "panel")}>
@@ -375,6 +358,28 @@
           <option value="panel">From the panel</option>
         </select>
       </label>
+      <label class="info" title="Printed under its box on the drawing">Information
+        <textarea rows="1" value={plant.info ?? ""} placeholder="Model, rating, supply…" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { info: e.currentTarget.value }))}></textarea>
+      </label>
+      <label class="tick" title="A power supply, UPS or battery: listed under Panel, drawn above the boundary with solid, numbered wiring, placed on the GA"><input type="checkbox" checked={plant.inPanel === true} onchange={(e) => setPlant({ inPanel: e.currentTarget.checked })} /> In the panel</label>
+      </div>
+      <p class="quiet">
+        {#if plantDev}{[plantDev.maker, plantDev.part].filter(Boolean).join(" · ") || plantDev.name} ·{/if}
+        {drawn.length ? `drawn on sheet ${drawn.join(", ")}` : "not drawn yet: To draw places it"} ·
+        {#if plantDev}<button class="link" onclick={() => editor.goToDevice(plantDev.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}
+      </p>
+      {#if plantDev && plantDiffersFromDevice(plant, plantDev)}
+        <!-- Its terminals changed on the plant since (v0.8 E267): one way only, the device's taken again, by hand (R48). -->
+        <p class="setline differs">Its terminals differ from its device's. <button class="link" title="Overwrite its terminals with its device's, in order: wires and points stay on by place" onclick={() => {
+          let took: TookTerminals | undefined;
+          if (editor.apply((p) => (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
+        }}>Take the device's</button></p>
+      {/if}
+      <!-- A tag Renumber gave it, held by the project's Lock numbering (v0.7 E27), can be let go. -->
+      {#if editor.project.numberingLock && plant.tag && !plant.locked}
+        <label class="tick" title="Kept on it until Lock numbering is turned off"><input type="checkbox" checked={plant.released === true} onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { released: e.currentTarget.checked }))} /> Released from Lock numbering (Renumber can change it)</label>
+      {/if}
+      <!-- Boxes that only matter with another show when that other is set (v0.8 E320): its Power points with Power from the panel. -->
       {#if plant.power === "panel"}
         {@const pts = powerPointsOf(plant)}
         <div class="powerpts">
@@ -388,17 +393,15 @@
           {/if}
         </div>
       {/if}
-      <p class="quiet">
-        {#if plantDev}{[plantDev.maker, plantDev.part].filter(Boolean).join(" · ") || plantDev.name} ·{/if}
-        {drawn.length ? `drawn on sheet ${drawn.join(", ")}` : "not drawn yet: To draw places it"} ·
-        {#if plantDev}<button class="link" onclick={() => editor.goToDevice(plantDev.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}
-      </p>
-      {#if plantDev && plantDiffersFromDevice(plant, plantDev)}
-        <!-- Its terminals changed on the plant since (v0.8 E267): one way only, the device's taken again, by hand (R48). -->
-        <p class="setline differs">Its terminals differ from its device's. <button class="link" title="Overwrite its terminals with its device's, in order: wires and points stay on by place" onclick={() => {
-          let took: TookTerminals | undefined;
-          if (editor.apply((p) => (took = takeDeviceTerminals(p, plant.id))) && took) editor.flash(tookTerminalsText(took));
-        }}>Take the device's</button></p>
+      <!-- Its addresses (v0.7 E22), shown and not edited here: they're typed in the Network view. -->
+      {@const addrs = deviceAddresses(editor.project, plant)}
+      {#if addrs.length}
+        <div class="addrs">
+          {#each addrs as x (x.net.id)}
+            <div><strong>{x.net.name}</strong>: {x.fields.length ? x.fields.map((f) => `${f.label} ${f.value}`).join(" · ") : "no address yet"}</div>
+          {/each}
+          <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = addrs[0]!.net.id; }}>Network →</button>
+        </div>
       {/if}
     {:else if part === "system" && pick.system}
       {@const name = pick.system}
@@ -440,6 +443,26 @@
   }
   .body > .pair {
     display: contents;
+  }
+  /* A plant's settings, one row of boxes (v0.8 E320), wrapping only where the page is narrow; its device's line under it. */
+  .prow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: flex-end;
+  }
+  .prow > label:not(.tick) {
+    flex: 1 1 140px;
+    min-width: 120px;
+    max-width: 240px;
+  }
+  .prow > label.info {
+    flex: 2 1 200px;
+    max-width: 360px;
+  }
+  .prow > label.tick {
+    flex: none;
+    padding-bottom: 4px;
   }
   /* Which terminal each of its roles is on (v0.8 E292): picked in the point's strip, its own layout. */
   .pterms {

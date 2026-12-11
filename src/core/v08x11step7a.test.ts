@@ -14,14 +14,14 @@ describe("E292: Equipment has no Properties column", () => {
     expect(view).not.toContain("<DesignProps");
     expect(view).not.toContain("<DeviceProps");
   });
-  test("a plant's settings are a block under its name; a point's a strip at the page's foot; a system's on its page", () => {
+  test("a plant's settings are a block under its name; a point's in a panel from the right (since v0.8.x13, E321); a system's on its page", () => {
     const m = markup(page);
     expect(m).toContain('<div class="block"><DesignProps {editor} part="plant" /></div>');
-    expect(m).toContain('<div class="sbody"><DesignProps {editor} part="point" /></div>');
+    expect(m).toContain('<DesignProps {editor} part="point" />');
     expect(m).toContain('<div class="block"><DesignProps {editor} part="system" /></div>');
-    // The strip after the scrolled page, so the table above it doesn't move.
-    expect(m.indexOf('<div class="strip"')).toBeGreaterThan(m.indexOf('<div class="scroll">'));
-    expect(m).toContain('title="Close (Esc)" onclick={closePoint}>✕</button>');
+    // The panel after the scrolled page, over it, so the table under it keeps its width.
+    expect(m.indexOf("<PointPanel")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
+    expect(m).toContain("onclose={closePoint}");
   });
   test("Esc closes the strip first, its plant still picked", () => {
     const ev = web("components/EditorView.svelte");
@@ -38,7 +38,7 @@ describe("E292: Equipment has no Properties column", () => {
 describe("E278: Duplicate, Save as template and Delete, once, on the heading", () => {
   test("in that order, for one plant and for several", () => {
     const m = markup(page);
-    const heads = m.split('<div class="phead">').slice(1, 3);
+    const heads = m.split(/<div class="phead"[^>]*>/).slice(1, 3);
     for (const h of heads) {
       const a = h.indexOf(">Duplicate ×n…</button>");
       const b = h.indexOf(">Save as template…</button>");
