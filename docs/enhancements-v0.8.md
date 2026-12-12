@@ -4045,7 +4045,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a note using each code, on two sheets; renumber and see the places follow. The new characters on a sheet and in the PDF.
 
-- [ ] **E336. CP-01's meters as sets.** *Tweak. E295, E329, E333. Raised and ruled 12 Dec 2026, on build 0.8.204 ("let's rebuild CP-01 networks to match the new features, so we can test how it reads"). **For the fifteenth fix build.***
+- [x] **E336. CP-01's meters as sets.** *Built: PR 406.* *Tweak. E295, E329, E333. Raised and ruled 12 Dec 2026, on build 0.8.204 ("let's rebuild CP-01 networks to match the new features, so we can test how it reads"). **For the fifteenth fix build.***
 
   **What's wrong.** *Your remarks:* there's no way to show a set's items individually other than what was done on CP-01, which is to create the plant, and that's what we're trying to avoid. On 0.8.204 CP-01's *Meters bus* is eight plant items (HM-01 to HM-04, EM-01 to EM-04), comms only, with no terminals, so the bus has no port.
 

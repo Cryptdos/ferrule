@@ -28,6 +28,7 @@ import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
+import { addNetSet, placeSetBlock, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
 import {
   addCloud,
   addEarthBar,
@@ -91,6 +92,8 @@ const F = 68;
  */
 const BUS = ["D+", "D-", "0V"] as const;
 const BUS_IN_Y = [44, 48, 52] as const;
+/** The meters' block's OUT cores (v0.8 E336), from COM B's TX/RX+, TX/RX- and RET. */
+const METERS_CORES = ["+", "-", "G"] as const;
 /** Field link ends: in from the device before at x 68, out to the next at x 74, each row its heights. */
 const FIELD_IN_X = 68;
 const FIELD_OUT_X = 74;
@@ -348,14 +351,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     water("WM-04", "First floor hot water meter"),
     water("WM-05", "Pantry cold water meter (future)"),
   ];
-  // Comms only: heat and electricity meters on the second bus.
-  const commsMeter = (tag: string, desc: string) => {
-    const it = sys(addPlant(p, tag, desc), MET);
-    setPlantDesign(p, it.id, { connects: "comms", protocol: "Modbus RTU" });
-    return it;
-  };
-  const HM = [1, 2, 3, 4].map((n) => commsMeter(`HM-0${n}`, `Heat meter ${n}`));
-  const EM = [1, 2, 3, 4].map((n) => commsMeter(`EM-0${n}`, `Electricity meter ${n}`));
+  // The heat and electricity meters on the second bus are two sets on it (v0.8 E336), not plant: see Networks.
 
   // --- The controller ------------------------------------------------------------------
   const ctrl = addController(p, "AHU-01 controller", "A");
@@ -441,10 +437,16 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   fansBus.name = "AHU fans bus";
   putOnNetwork(p, [SF.id, EF.id, TW.id], fansBus.id);
   fansBus.port = { plant: host.id, group: "COM A" };
+  // The meters' bus (v0.8 E336): two sets, four heat meters then four electricity meters, named with their tags and
+  // listed on their block, which is wired from the controller's COM B on a sheet of its own (the last).
   const metersBus = addNetwork(p, "bus", "Modbus RTU");
   metersBus.name = "Meters bus";
-  putOnNetwork(p, [...HM, ...EM].map((m) => m.id), metersBus.id);
-  // Its port isn't set: the meters are comms only, with no terminals for the wiring from COM B to reach.
+  metersBus.port = { plant: host.id, group: "COM B" };
+  for (const [device, tagFrom, firstAddress] of [["Heat meter", "HM-01", "1"], ["Electricity meter", "EM-01", "5"]] as const) {
+    const set = addNetSet(p, metersBus.id, { device, count: 4, tagFrom, firstAddress });
+    setNetSetTags(p, metersBus.id, set.id, true);
+    updateNetSet(p, metersBus.id, set.id, { listed: true });
+  }
 
   // --- Drawing helpers -----------------------------------------------------------------
   let page: Page = p.pages[0]!;
@@ -852,13 +854,10 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   // supply fan's terminals by link ends, runs fan to fan in the field, and comes back from the wheel (v0.8 E205).
   strip = "X4";
   ["1", "2", "3"].forEach((pin, i) => linkOut(`bus-SF-${BUS[i]!}`, [hostV, pin], 10, 48 + 3 * i));
-  text(58, 48, "COM A: AHU FANS' BUS, OUT TO THE SUPPLY FAN,\nTHEN THE EXTRACT FAN AND THE WHEEL IN THE\nFIELD; BACK FROM THE WHEEL TO ITS OWN\nTERMINALS, THE END OF LINE (120Ω).");
-  // COM B: the meters' bus, out to the heat meters, then the electricity meters (comms only).
-  ["5", "6", "7"].forEach((pin) => {
-    const t = term(xOf(hostV, pin), B2);
-    w([hostV, pin], [t, "1"]);
-  });
-  text(104, B2 + 6, "COM B: MODBUS RTU TO THE HEAT\nMETERS (×4), THEN THE ELECTRICITY\nMETERS (×4). ETHERNET 1 TO THE SITE\nIP NETWORK (BY OTHERS).");
+  text(54, B2 + 6, "COM A: AHU FANS' BUS, OUT TO THE SUPPLY FAN,\nTHEN THE EXTRACT FAN AND THE WHEEL IN THE\nFIELD; BACK FROM THE WHEEL TO ITS OWN\nTERMINALS, THE END OF LINE (120Ω).");
+  // COM B: the meters' bus (v0.8 E336), out by link ends to its terminals on the meters' sheet, the last.
+  ["5", "6", "7"].forEach((pin, i) => linkOut(`meters-${METERS_CORES[i]!}`, [hostV, pin], 100, 48 + 3 * i));
+  text(104, B2 + 6, "COM B: MODBUS RTU TO THE HEAT\nMETERS (×4), THEN THE ELECTRICITY\nMETERS (×4), ON THE LAST SHEET.\nETHERNET 1 TO THE SITE IP\nNETWORK (BY OTHERS).");
   const ctrlSheet = page;
 
   // Sheet 24: the expansion modules.
@@ -1154,6 +1153,23 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     w(tap(r24At(logicSheet), 58), [cO2, "13"]);
     w([cO2, "14"], [cXD, "13"]);
   }
+  // --- The meters' bus (v0.8 E336): its Networked Devices block, on a sheet of its own at the end ---------------
+  {
+    // The boundary high on the sheet: the block below it, listed, is taller than a field device.
+    const MB = 30;
+    const metersSheet = sheet("Meters bus", MB);
+    addSection(p, page.id, "METERS BUS", [2, 2, 146, MB - 4]);
+    strip = "X4";
+    const block = placeSetBlock(p, page.id, setGroups(p, metersBus)[0]!.id, [40, MB + 6]);
+    METERS_CORES.forEach((c, i) => {
+      const t = term(terminalPoint(block, `O${c}`)![0], MB);
+      w([t, "2"], [block, `O${c}`]);
+      linkIn(`meters-${c}`, t.pos[0], MB - 16 + 3 * i, [t, "1"]);
+    });
+    text(104, MB + 8, "THE METERS' BUS, MODBUS RTU FROM\nCOM B: FOUR HEAT METERS, THEN FOUR\nELECTRICITY METERS, EACH LISTED\nWITH ITS ADDRESS AND A BOX TO TICK.");
+    void metersSheet;
+  }
+
   // Sheets 12 and 14: the run relays' contacts, each to its own fan.
   linkContact(p, at(fanSheet, "contact", fx("24V"), 40).id, kSF.id);
   linkContact(p, at(fanSheet, "contact", fx("A1"), 30).id, kSF.id);

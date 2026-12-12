@@ -35,8 +35,9 @@ describe("E294: read down", () => {
   test("each box its tag, description and address", () => {
     const { project } = buildCp01(null);
     const t = texts(networkDiagram(networkData(project)).prims).map((x) => x.text);
-    expect(t).toContain("HM-01");
-    expect(t).toContain("Heat meter 1");
+    // CP-01's meters are sets since v0.8 E336: its fans are its boxes with descriptions.
+    expect(t).toContain("AHU-01-SF");
+    expect(t).toContain("Supply air fan, EC");
   });
   test("a bus wraps onto rows and keeps to the sheet; past its rows, the rest counted", () => {
     const r = networkDiagram(bus(18), 146);
