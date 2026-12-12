@@ -60,11 +60,13 @@ describe("E327: a network's devices fold away at the foot", () => {
 });
 
 describe("E328: Put a device on it lists only what can go on that network", () => {
-  test("KS-01: M-Bus from the gateway and Bus with sets offer nothing; a LAN offers its Ethernet plant and the switch", () => {
+  test("KS-01: M-Bus from the gateway offers nothing, Bus with sets only equipment with a free RS-485 port; a LAN offers its Ethernet plant and the switch", () => {
     const { project: p } = buildKs01(null);
     const offered = (name: string) => offeredFor(p, p.networks!.find((n) => n.name === name)!).map(plantLabel);
     expect(offered("M-Bus from the gateway")).toEqual([]);
-    expect(offered("Bus with sets")).toEqual([]);
+    // Bus with sets: only equipment with a free RS-485 port (sheet 26's pulse converter, v0.8 E330).
+    const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
+    expect(offeredFor(p, bus).map((x) => x.equipment)).toEqual(["pulse"]);
     const lan = p.networks!.find((n) => n.name === "LAN with a set")!;
     const items = offeredFor(p, lan);
     // No hardwired plant, no patch point, no module; the gateway's one Ethernet port is taken by the LAN it's on.

@@ -3967,7 +3967,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's M-Bus set made named, five tags pasted in; its block on sheet 20's kind of sheet listed with tick boxes; the diagram's box.
 
-- [ ] **E330. Network equipment: more kinds, pulse and DALI ports, PoE, and a fibre port's connector.** *Tweak. E324, DE-122. Raised and ruled 12 Dec 2026, on build 0.8.198, reading a maker's range of converters. **For the fourteenth fix build.***
+- [x] **E330. Network equipment: more kinds, pulse and DALI ports, PoE, and a fibre port's connector.** *Built: PR 397.* *Tweak. E324, DE-122. Raised and ruled 12 Dec 2026, on build 0.8.198, reading a maker's range of converters. **For the fourteenth fix build.***
 
   **What's wrong.** *Your remarks:* add the remaining level converters, so many forms of network conversion are supported. Not ready-made devices: the option to select *Pulse converter*, for example. They're self-contained items; each does a conversion and takes its own 24 V; forget hosts and add-on slices. We've fibre as SFP ports, but you may also have duplex SC ports.
 

@@ -77,7 +77,7 @@ export const FORMAT = "ferrule";
  * 68: v0.8.x13 step 14 (E323), the network the controller sits on, and what's beyond it.
  * 69: v0.8.x13 step 15 (E324), network equipment and its ports; netSwitch goes from plant and devices.
  */
-export const FORMAT_VERSION = 69;
+export const FORMAT_VERSION = 70;
 
 export type ParamValue = string | number | boolean;
 
@@ -671,17 +671,30 @@ export interface PinInfo {
   common?: true;
   /** Shown as a port's symbol in place of its box and number (v0.6 E48). Unset: a terminal. */
   shownAs?: PortKind;
+  /** A fibre port's connector (v0.8 E330): how it's drawn. Unset: SFP. */
+  connector?: FibreConnector;
 }
 
 /** What network equipment is (v0.8 E324). */
-export type EquipmentKind = "switch" | "gateway" | "converter" | "patch";
+export type EquipmentKind = "switch" | "gateway" | "converter" | "serial" | "pulse" | "dali" | "media" | "patch";
 /** A data port's kind on network equipment (v0.8 E324). */
-export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus";
+export type NetPortKind = "ethernet" | "fibre" | "rs485" | "rs232" | "mbus" | "pulse" | "dali";
+/** A fibre port's connector (v0.8 E330): how it looks and what's written by it, nothing else. No ST. */
+export type FibreConnector = "sfp" | "sc" | "lc";
+export const FIBRE_CONNECTORS: { value: FibreConnector; label: string }[] = [
+  { value: "sfp", label: "SFP" },
+  { value: "sc", label: "SC duplex" },
+  { value: "lc", label: "LC duplex" },
+];
 /** A port of network equipment (v0.8 E324): its terminal's key (kept as it's renamed or moved), its kind and its name. */
 export interface NetPort {
   key: string;
   kind: NetPortKind;
   name: string;
+  /** A fibre port's connector (v0.8 E330). Unset: SFP. */
+  connector?: FibreConnector;
+  /** An Ethernet port ticked *Powers it* (v0.8 E330, PoE): the item has no + and − of its own. One port of an item at most. */
+  powers?: true;
 }
 
 /** A port a terminal can be shown as (v0.6 E48). */

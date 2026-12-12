@@ -26,7 +26,7 @@ import {
   textUnits,
   unionRect,
 } from "./geometry";
-import type { ConductorRole, Element, ParamValue, PortKind, Project, SupplySystem } from "./model";
+import type { ConductorRole, Element, ParamValue, FibreConnector, PortKind, Project, SupplySystem } from "./model";
 import { PORT_KINDS, ROLE_NAMES, systemOf } from "./model";
 import type { SymbolKind } from "./designations";
 
@@ -2869,7 +2869,7 @@ export function isProtective(el: Pick<Element, "symbol" | "params">): boolean {
  * number, as printed, id, label under its run; a module's also its point
  * and that point's job label.
  */
-export function parsePlantPins(s: string): { pin: string; printed: string; id: string; label: string; point: string; job: string; shownAs: PortKind | "" }[] {
+export function parsePlantPins(s: string): { pin: string; printed: string; id: string; label: string; point: string; job: string; shownAs: PortKind | ""; connector?: FibreConnector }[] {
   try {
     const v = JSON.parse(s || "[]");
     if (!Array.isArray(v)) return [];
@@ -2883,6 +2883,7 @@ export function parsePlantPins(s: string): { pin: string; printed: string; id: s
         point: String(r[4] ?? ""),
         job: String(r[5] ?? ""),
         shownAs: (PORT_KINDS.find((k) => k.value === r[6])?.value ?? "") as PortKind | "",
+        ...(r[7] === "sc" || r[7] === "lc" ? { connector: r[7] as FibreConnector } : {}),
       }));
   } catch {
     return [];
@@ -2976,7 +2977,7 @@ function viewTagLines(t: GeometryText | undefined, width: number): TextSeg[][] {
  * `c` is the middle of the box's edge on the view's edge, `out` the way out
  * of the view. Drawn face on, 1.8 across, its connector's lip toward the edge.
  */
-export function portPrims(kind: PortKind, c: Vec, out: Dir): Prim[] {
+export function portPrims(kind: PortKind, c: Vec, out: Dir, connector?: FibreConnector): Prim[] {
   // Local: u across the edge, v into the view from the edge.
   const map = ([u, v]: Vec): Vec => {
     switch (out) {
@@ -3008,8 +3009,11 @@ export function portPrims(kind: PortKind, c: Vec, out: Dir): Prim[] {
       ];
     }
     case "fibre":
-      // A duplex fibre socket (v0.8 E324): its outline, two ferrules side by side.
-      return [shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]), shape([-0.55, 0.8], [-0.1, 0.8], [-0.1, 1.5], [-0.55, 1.5]), shape([0.1, 0.8], [0.55, 0.8], [0.55, 1.5], [0.1, 1.5])];
+      // By its connector (v0.8 E330), each in the socket's outline. SC duplex: two square ferrules side by side (E324's).
+      // LC duplex: two small round ones. SFP: a cage, one slot across it, its latch tab at the edge.
+      if (connector === "sc") return [shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]), shape([-0.55, 0.8], [-0.1, 0.8], [-0.1, 1.5], [-0.55, 1.5]), shape([0.1, 0.8], [0.55, 0.8], [0.55, 1.5], [0.1, 1.5])];
+      if (connector === "lc") return [shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]), { t: "circle", c: map([-0.33, 1.15]), r: 0.22 }, { t: "circle", c: map([0.33, 1.15]), r: 0.22 }];
+      return [shape([-0.8, 0.3], [0.8, 0.3], [0.8, 1.9], [-0.8, 1.9]), shape([-0.6, 0.85], [0.6, 0.85], [0.6, 1.35], [-0.6, 1.35]), { t: "line", pts: [map([-0.25, 0.3]), map([-0.25, 0.6]), map([0.25, 0.6]), map([0.25, 0.3])] }];
     case "usb-a":
       // Wide and flat, its tongue a bar inside.
       return [shape([-0.9, 0.7], [0.9, 0.7], [0.9, 1.5], [-0.9, 1.5]), solid([-0.6, 0.95], [0.6, 0.95], [0.6, 1.2], [-0.6, 1.2])];
@@ -3965,6 +3969,8 @@ export interface ViewTerm {
   name: string;
   pinId: string;
   port: PortKind | "";
+  /** A fibre port's connector (v0.8 E330), how it's drawn; unset, SFP. */
+  connector?: FibreConnector;
   side: ViewSide;
   /** Along its side: x on the top or bottom, y on the left or right. */
   x: number;
@@ -4279,7 +4285,8 @@ export function viewLayout(el: Element) {
       const a = r.at[j]!;
       const at: Vec = r.side === "top" ? [a, top] : r.side === "bottom" ? [a, bottom] : r.side === "left" ? [left, a] : [right, a];
       const dir: Dir = r.side === "top" ? "up" : r.side === "bottom" ? "down" : r.side;
-      terms.push({ id: t, name: printed(t), pinId: pinId(t), port: info.get(t)?.shownAs ?? "", side: r.side, x: a, at, dir });
+      const c = info.get(t)?.connector;
+      terms.push({ id: t, name: printed(t), pinId: pinId(t), port: info.get(t)?.shownAs ?? "", ...(c ? { connector: c } : {}), side: r.side, x: a, at, dir });
     });
     if (r.name) groups.push({ name: r.name.toUpperCase(), side: r.side, lines: r.lines, x0: r.at[0]!, x1: r.at.at(-1)! });
   }
@@ -4472,7 +4479,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
         prims.push(rect(a - half, yAt(0, idH), B, idH), named(a, yAt(0, idH) + idH / 2, id, "term"));
         continue;
       }
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
       else prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, numSize(tm.name), "term"));
       // The name beside the box, inside: its last line nearest the box on the bottom edge, its first on the top.
       lines.forEach((l, i) => {
@@ -4486,7 +4493,7 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
         prims.push(rect(xAt(0, idW), a - half, idW, B), across(xAt(0, idW) + idW / 2, a, id, TAG, "term"));
         continue;
       }
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir));
+      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
       else prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, numSize(tm.name), "term"));
       if (!hide && id) {
         const y = a + (DETAIL * CAP_HEIGHT) / 2;

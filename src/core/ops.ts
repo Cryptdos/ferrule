@@ -1243,6 +1243,8 @@ export function plantPinsParam(item: PlantItem, project?: Project, shown?: Reado
       if (info?.shownAs) {
         while (row.length < 6) row.push("");
         row.push(info.shownAs);
+        // A fibre port's connector (v0.8 E330), how it's drawn.
+        if (info.connector) row.push(info.connector);
       }
       return row;
     }),
@@ -1282,6 +1284,7 @@ function cleanPins(pins: Record<string, PinInfo> | undefined, terminals: string[
         ...(group && p.port ? { port: true as const } : {}),
         ...(p.common ? { common: true as const } : {}),
         ...(p.shownAs ? { shownAs: p.shownAs } : {}),
+        ...(p.shownAs === "fibre" && p.connector ? { connector: p.connector } : {}),
       };
   }
   return Object.keys(out).length ? out : undefined;

@@ -112,6 +112,13 @@ As the kickoff says.
   - **E328, for you to judge** (§5.3 widened): plant with no device that connects by comms is offered where *what it has* allows: its own protocol, where set, must be the network's, and its own ports, where it has any, the network's kind (Ethernet or fibre for a LAN, serial for a bus). Without that, KS-01's *M-Bus from the gateway* offered its two Ethernet-only plant, which the entry's *To look at* rules out. Plant with no ports drawn and no protocol is offered on any network, as §5.3 says.
   - **E328:** equipment's free port: one of the network's kind that no network leaves from, less one where it's already on another network of that kind (KS-01's gateway, its one Ethernet port on the switch's LAN, isn't offered on the other LANs). A bus's port kind is M-Bus for an M-Bus bus and RS-485 or RS-232 for any other; DALI joins at step 2.
   - Read for step 2: `PROTOCOLS` has *DALI* already (it's been a protocol since v0.6 E41), so step 2 adds only the port kind.
+- **Step 2 (PR 397):** E330, as §4. Format 70. Decided in building:
+  - `addEquipment` made no ports already (read at 0.8.198): nothing to stop.
+  - **A pulse input's two terminals** are *+* and *−*, grouped under the port's name (*DI1*), as an M-Bus port's are, without the mark that makes a group a serial port, so no network can leave from it and it's wired as any terminal. Named on as *DI1*, *DI2*; a DALI port *DALI1*.
+  - **A fibre port's connector:** what's written by it is its group: *Fibre* for SFP (as at 0.8.198, so an SFP port prints as before), *Fibre SC* and *Fibre LC* for the duplexes. The drawing: SFP a cage with one slot and its latch tab; SC duplex E324's two square ferrules; LC duplex two round ones. A name that's its connector's own (*SFP2*, *FX1*) follows a change between SFP and a duplex; a typed name stays. A pin carries `connector`, read and written with the file and passed to the view in its pin list.
+  - **Powers it** is shown on an Ethernet port of anything but a patch point. Ticking one unticks any other; made a patch point, it goes with its power.
+  - **KS-01:** the switch's second fibre port is *FX1*, *SC duplex*. A new sheet 26, *Network equipment*, holds the pulse converter (*DI1*, *DI2*, *COM A*, 24 V from rails) and the media converter (*ETH1* ticked *Powers it*, *FX1* LC duplex). It's last, so nothing else moves but *n of 26* in every sheet's title block. Neither is on the backplate: Check counts two more things with no device (the snapshot moves by that alone). *Bus with sets* now offers the pulse converter (its free RS-485 port) in *Put a device on it*.
+  - The port row's kind select has a fixed width, so the name keeps room beside a connector or *Powers it*.
 
 ## 7. What follows
 

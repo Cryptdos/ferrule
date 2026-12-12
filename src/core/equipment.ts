@@ -6,13 +6,18 @@
  * placed on the backplate and counted on the bill of materials by its device. Its power terminals (+ and −, but a
  * patch point's) are its own; its port terminals are worked out from its ports, a row each.
  */
-import { newId, type EquipmentKind, type NetPort, type NetPortKind, type PinInfo, type PlantItem, type Project } from "./model";
+import { FIBRE_CONNECTORS, newId, type EquipmentKind, type FibreConnector, type NetPort, type NetPortKind, type PinInfo, type PlantItem, type Project } from "./model";
 import { OpError, getPlant, updatePlant } from "./ops";
 
 export const EQUIPMENT_KINDS: { value: EquipmentKind; label: string; word: string }[] = [
   { value: "switch", label: "Switch", word: "Network switch" },
   { value: "gateway", label: "Gateway", word: "Gateway" },
   { value: "converter", label: "Level converter", word: "Level converter" },
+  // More kinds (v0.8 E330): each self-contained, doing its own conversion on its own 24 V. A kind, not a device.
+  { value: "serial", label: "Serial converter", word: "Serial converter" },
+  { value: "pulse", label: "Pulse converter", word: "Pulse converter" },
+  { value: "dali", label: "DALI converter", word: "DALI converter" },
+  { value: "media", label: "Media converter", word: "Media converter" },
   { value: "patch", label: "Patch point", word: "Patch point" },
 ];
 export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string }[] = [
@@ -21,17 +26,36 @@ export const NET_PORT_KINDS: { value: NetPortKind; label: string; short: string 
   { value: "rs485", label: "RS-485", short: "COM" },
   { value: "rs232", label: "RS-232", short: "RS232-" },
   { value: "mbus", label: "M-Bus", short: "MBUS" },
+  // v0.8 E330: a pulse or digital input, wired as any terminal (not a network's port); a DALI port, a bus's.
+  { value: "pulse", label: "Pulse / digital input", short: "DI" },
+  { value: "dali", label: "DALI", short: "DALI" },
 ];
 export const isEquipmentKind = (v: unknown): v is EquipmentKind => EQUIPMENT_KINDS.some((k) => k.value === v);
 export const equipmentLabel = (k: EquipmentKind) => EQUIPMENT_KINDS.find((x) => x.value === k)!.label;
 
-/** A serial or M-Bus port's cores, each a terminal: RS-485 and RS-232 three, M-Bus two. Ethernet and fibre are one socket. */
-const coresOf = (kind: NetPortKind): string[] => (kind === "mbus" ? ["+", "-"] : kind === "rs485" || kind === "rs232" ? ["+", "-", "G"] : []);
+/**
+ * A serial, M-Bus, pulse or DALI port's cores, each a terminal: RS-485 and RS-232 three, M-Bus and a pulse input two,
+ * DALI two (DA+ and DA−, v0.8 E330). Ethernet and fibre are one socket.
+ */
+const coresOf = (kind: NetPortKind): string[] =>
+  kind === "mbus" || kind === "pulse" ? ["+", "-"] : kind === "dali" ? ["DA+", "DA-"] : kind === "rs485" || kind === "rs232" ? ["+", "-", "G"] : [];
 
-/** A port's terminals, by key, and each one's pin: a socket shown as one; a serial port's cores grouped as its port. */
+/** A fibre port's group (v0.8 E330): what's written by it, from its connector. SFP stays *Fibre*. */
+export const fibreGroup = (c: FibreConnector | undefined): string => (c === "sc" ? "Fibre SC" : c === "lc" ? "Fibre LC" : "Fibre");
+
+/**
+ * A port's terminals, by key, and each one's pin: a socket shown as one (a fibre port drawn by its connector); a
+ * serial port's cores grouped as its port. A pulse input's two are grouped as its port too, but aren't a network's
+ * port (v0.8 E330): they're wired as any terminal.
+ */
 export function portTerminals(port: NetPort): { key: string; pin: PinInfo }[] {
-  if (port.kind === "ethernet" || port.kind === "fibre") return [{ key: port.key, pin: { id: port.name, group: port.kind === "fibre" ? "Fibre" : "Ethernet", shownAs: port.kind } }];
-  return coresOf(port.kind).map((c) => ({ key: `${port.key}${c}`, pin: { id: c === "G" ? "GND" : c === "-" ? "−" : "+", group: port.name, port: true as const } }));
+  if (port.kind === "ethernet") return [{ key: port.key, pin: { id: port.name, group: "Ethernet", shownAs: "ethernet" } }];
+  if (port.kind === "fibre")
+    return [{ key: port.key, pin: { id: port.name, group: fibreGroup(port.connector), shownAs: "fibre", ...(port.connector && port.connector !== "sfp" ? { connector: port.connector } : {}) } }];
+  return coresOf(port.kind).map((c) => ({
+    key: `${port.key}${c}`,
+    pin: { id: c === "G" ? "GND" : c.replace("-", "−"), group: port.name, ...(port.kind === "pulse" ? {} : { port: true as const }) },
+  }));
 }
 
 /** Every equipment item in the project. */
@@ -45,9 +69,9 @@ function nextKey(it: PlantItem, taken: Set<string>): string {
   for (let i = 1; ; i++) if (!taken.has(`~P${i}`) && !it.terminals.includes(`~P${i}`)) return `~P${i}`;
 }
 
-/** A name not taken among its ports: *ETH1*, *ETH2*, *COM A*… */
-function nextName(it: PlantItem, kind: NetPortKind, taken: string[]): string {
-  const short = NET_PORT_KINDS.find((k) => k.value === kind)!.short;
+/** A name not taken among its ports: *ETH1*, *ETH2*, *COM A*…; a duplex fibre port *FX1*… (v0.8 E330). */
+function nextName(_it: PlantItem, kind: NetPortKind, taken: string[], connector?: FibreConnector): string {
+  const short = kind === "fibre" && connector && connector !== "sfp" ? "FX" : NET_PORT_KINDS.find((k) => k.value === kind)!.short;
   if (kind === "rs485") {
     for (let i = 0; i < 26; i++) if (!taken.includes(`COM ${String.fromCharCode(65 + i)}`)) return `COM ${String.fromCharCode(65 + i)}`;
   }
@@ -70,12 +94,22 @@ export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]
     // passing to its own kind; nothing to refuse.
   }
   const old = portKeys(it);
-  const own = it.terminals.filter((t) => !old.has(t));
+  // Its + and − (v0.8 E330): none on a patch point or where a port *Powers it* (PoE), else there. Any other terminal of
+  // its own stays.
+  const powered = it.equipment === "patch" || ports.some((p) => p.powers);
+  const others = it.terminals.filter((t) => !old.has(t) && t !== "1" && t !== "2");
+  const own = powered ? others : ["1", "2", ...others];
   const made = ports.flatMap((p) => portTerminals({ ...p, name: p.name.trim() }));
   const pins: Record<string, PinInfo> = {};
   for (const t of own) if (it.pins?.[t]) pins[t] = it.pins[t]!;
+  if (!powered) Object.assign(pins, { "1": it.pins?.["1"] ?? { id: "+" }, "2": it.pins?.["2"] ?? { id: "−" } });
   for (const m of made) pins[m.key] = m.pin;
-  it.ports = ports.map((p) => ({ ...p, name: p.name.trim() }));
+  it.ports = ports.map((p) => {
+    const q: NetPort = { key: p.key, kind: p.kind, name: p.name.trim() };
+    if (p.kind === "fibre" && p.connector && p.connector !== "sfp") q.connector = p.connector;
+    if (p.kind === "ethernet" && p.powers) q.powers = true;
+    return q;
+  });
   if (!it.ports.length) delete it.ports;
   updatePlant(project, id, { terminals: [...own, ...made.map((m) => m.key)] });
   it.pins = pins;
@@ -83,7 +117,7 @@ export function setEquipmentPorts(project: Project, id: string, ports: NetPort[]
 }
 
 /** *Add* several ports of one kind at the end (v0.8 E324): *8 × Ethernet*, named on. */
-export function addEquipmentPorts(project: Project, id: string, kind: NetPortKind, n = 1): NetPort[] {
+export function addEquipmentPorts(project: Project, id: string, kind: NetPortKind, n = 1, connector?: FibreConnector): NetPort[] {
   const it = getPlant(project, id);
   const ports = [...(it.ports ?? [])];
   // Taken: its ports' own keys and every terminal it has (a serial port's cores are its key and a core).
@@ -92,7 +126,8 @@ export function addEquipmentPorts(project: Project, id: string, kind: NetPortKin
   for (let i = 0; i < Math.max(1, Math.floor(n)); i++) {
     const key = nextKey(it, keys);
     keys.add(key);
-    const p: NetPort = { key, kind, name: nextName(it, kind, ports.map((x) => x.name)) };
+    const c = kind === "fibre" && connector && connector !== "sfp" ? connector : undefined;
+    const p: NetPort = { key, kind, name: nextName(it, kind, ports.map((x) => x.name), c), ...(c ? { connector: c } : {}) };
     ports.push(p);
     added.push(p);
   }
@@ -100,10 +135,30 @@ export function addEquipmentPorts(project: Project, id: string, kind: NetPortKin
   return added;
 }
 
-/** A port renamed, its kind changed, moved (a drag by its handle, E303) or removed: the list set again. */
-export function updateEquipmentPort(project: Project, id: string, key: string, patch: { name?: string; kind?: NetPortKind }): void {
+/**
+ * A port renamed, its kind changed, its connector or *Powers it* set (v0.8 E330), moved (a drag by its handle, E303)
+ * or removed: the list set again. *Powers it* on one port takes it off any other (one an item at most). A fibre port's
+ * name that's its connector's own (*SFP2*, *FX1*) follows a change of connector.
+ */
+export function updateEquipmentPort(project: Project, id: string, key: string, patch: { name?: string; kind?: NetPortKind; connector?: FibreConnector; powers?: boolean }): void {
   const it = getPlant(project, id);
-  setEquipmentPorts(project, id, (it.ports ?? []).map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const ports = (it.ports ?? []).map((p) => ({ ...p }));
+  const p = ports.find((x) => x.key === key);
+  if (!p) throw new OpError("No such port");
+  if (patch.name !== undefined) p.name = patch.name;
+  if (patch.kind !== undefined) p.kind = patch.kind;
+  if (patch.connector !== undefined) {
+    const was = p.connector && p.connector !== "sfp";
+    const now = patch.connector !== "sfp";
+    p.connector = patch.connector;
+    if (was !== now && /^(SFP|FX)\d+$/.test(p.name)) p.name = nextName(it, "fibre", ports.filter((x) => x !== p).map((x) => x.name), patch.connector);
+  }
+  if (patch.powers !== undefined) {
+    if (patch.powers) for (const x of ports) delete x.powers;
+    if (patch.powers) p.powers = true;
+    else delete p.powers;
+  }
+  setEquipmentPorts(project, id, ports);
 }
 export function moveEquipmentPort(project: Project, id: string, key: string, to: number): void {
   const ports = [...(getPlant(project, id).ports ?? [])];
@@ -139,17 +194,15 @@ export function addEquipment(project: Project, kind: EquipmentKind): PlantItem {
   return it;
 }
 
-/** Its kind changed (v0.8 E324): a patch point has no power; made one, its power terminals go (and their wires). */
+/**
+ * Its kind changed (v0.8 E324): a patch point has no power; made one, its power terminals go (and their wires), and
+ * any *Powers it* with them; made something else, they come back unless a port *Powers it* (v0.8 E330).
+ */
 export function setEquipmentKind(project: Project, id: string, kind: EquipmentKind): void {
   const it = getPlant(project, id);
   if (!it.equipment) throw new OpError("That isn't network equipment");
   it.equipment = kind;
-  const ports = portKeys(it);
-  if (kind === "patch") updatePlant(project, id, { terminals: it.terminals.filter((t) => ports.has(t)) });
-  else if (!it.terminals.some((t) => !ports.has(t))) {
-    updatePlant(project, id, { terminals: ["1", "2", ...it.terminals] });
-    it.pins = { ...(it.pins ?? {}), "1": { id: "+" }, "2": { id: "−" } };
-  }
+  setEquipmentPorts(project, id, (it.ports ?? []).map((p) => (kind === "patch" ? { key: p.key, kind: p.kind, name: p.name, ...(p.connector ? { connector: p.connector } : {}) } : p)));
 }
 
 /** Its ports as one line: *8 × Ethernet, 2 × Fibre*. */
@@ -167,7 +220,9 @@ export function netPortsOf(v: unknown[]): NetPort[] {
     const o = x as Record<string, unknown>;
     if (typeof o.key !== "string" || !o.key || typeof o.name !== "string" || !o.name.trim() || !NET_PORT_KINDS.some((k) => k.value === o.kind)) continue;
     if (out.some((p) => p.key === o.key || p.name === o.name)) continue;
-    out.push({ key: o.key, kind: o.kind as NetPortKind, name: o.name.trim() });
+    const kind = o.kind as NetPortKind;
+    const connector = kind === "fibre" ? FIBRE_CONNECTORS.find((c) => c.value === o.connector && c.value !== "sfp")?.value : undefined;
+    out.push({ key: o.key, kind, name: o.name.trim(), ...(connector ? { connector } : {}), ...(kind === "ethernet" && o.powers === true ? { powers: true as const } : {}) });
   }
   return out;
 }

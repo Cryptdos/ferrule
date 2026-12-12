@@ -321,6 +321,8 @@ export function putOnNetwork(project: Project, ids: string[], net: string): void
 export function portKindsFor(net: Network): NetPortKind[] {
   if (net.kind === "lan") return ["ethernet", "fibre"];
   if (net.protocol === "M-Bus") return ["mbus"];
+  // A lighting loop (v0.8 E330) leaves a DALI port.
+  if (net.protocol === "DALI") return ["dali"];
   return ["rs485", "rs232"];
 }
 

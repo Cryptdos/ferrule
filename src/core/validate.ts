@@ -592,6 +592,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
           ...(group && v.port === true ? { port: true as const } : {}),
           ...(v.common === true ? { common: true as const } : {}),
           ...(shownAs ? { shownAs } : {}),
+          ...(shownAs === "fibre" && (v.connector === "sc" || v.connector === "lc") ? { connector: v.connector } : {}),
         };
     }
     if (Object.keys(m).length) out.pins = m;
