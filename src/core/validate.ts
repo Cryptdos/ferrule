@@ -457,7 +457,12 @@ export function parseNetworks(v: unknown): Network[] {
 function setsOf(v: unknown): { sets?: NetSet[] } {
   const sets: NetSet[] = [];
   for (const s of arr(v).filter(isObj)) {
-    const count = typeof s.count === "number" && Number.isInteger(s.count) ? s.count : 0;
+    // Named (v0.8 E329): a row a device, each with its tag; its count is the list's length.
+    const names = arr(s.names)
+      .filter(isObj)
+      .filter((n) => text(n.tag))
+      .map((n) => ({ tag: text(n.tag), ...(text(n.address) ? { address: text(n.address) } : {}) }));
+    const count = names.length ? names.length : typeof s.count === "number" && Number.isInteger(s.count) ? s.count : 0;
     if (typeof s.id !== "string" || !s.id || count < 1 || !text(s.tagFrom) || sets.some((x) => x.id === s.id)) continue;
     const over: Record<string, Record<string, string>> = {};
     if (isObj(s.over)) for (const [k, m] of Object.entries(s.over)) if (/^\d+$/.test(k) && Number(k) < count) { const sm = strMap(m); if (sm) over[k] = sm; }
@@ -473,6 +478,8 @@ function setsOf(v: unknown): { sets?: NetSet[] } {
       ...(text(s.description) ? { description: text(s.description) } : {}),
       ...(Object.keys(over).length ? { over } : {}),
       ...(at !== undefined ? { at } : {}),
+      ...(names.length ? { names } : {}),
+      ...(s.listed === true ? { listed: true as const } : {}),
     });
   }
   return sets.length ? { sets } : {};

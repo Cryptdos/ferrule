@@ -99,6 +99,7 @@ Settled, and not to creep back.
   - *Export label plates…*, and its PDF's *Label plates*, *Tag*, *Size, mm*, *Colours*, *Engraving*, *Text height, mm*, *Cut-outs*, *Fixing*, *Where* (E4)
   - ~~*Run*,~~ *Set*, ~~*Add run*,~~ *Add set*, ~~*Delete run*,~~ *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel* (the network's, E299), *OUT*, *RETURN*, ~~*Runs* in To draw~~ (E295); ***Networked Devices***, the block on a sheet and To draw's group, and *Device* typed on a set (E299, E302, v0.8.x13: the word *run* goes from Ferrule, and with it the in-line *Change…*); *Subnet* on any LAN (E300); *by others* in an empty address cell and *addresses by others* on the diagram (E305); *and n more sets* on the block (E301); *The controller sits on this* and *Beyond it* (E323); *Network equipment*, *Add equipment…*, *Switch*, *Gateway*, *Level converter*, *Patch point*, *Ports*, *Ethernet*, *Fibre*, *RS-485*, *RS-232*, *M-Bus*, *Delete equipment* (E324), and ~~*Network switch*~~ goes (E293's tick, turned round by E324)
   - *Devices on it*, the Network view's folded line at the drawing's foot (E327)
+  - *Tags*, *Counted*, *Named*, *Add row*, *Paste a column…*, *List each on its block*, a set's (E329)
   - *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*; *Pulse / digital input*, *DALI* (ports); *Powers it*; *Connector*, *SFP*, *SC duplex*, *LC duplex* (E330)
 
   There's no *Streamlined* (E152).

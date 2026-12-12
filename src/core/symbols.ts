@@ -189,8 +189,39 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   const outs = lan ? [{ key: "E", label: "ETH" }] : RUN_CORES;
   // Terminals along its top, from the panel's boundary terminals above: OUT at its left, RETURN at its right.
   const STEP = 3;
-  const BW = 40;
-  const H = 5 + 2.2 * lines.length;
+  // A set ticked *List each on its block* (v0.8 E329): a row a device, twelve to a column, more columns inside the
+  // block past twelve; the block as wide as its widest set's columns.
+  const parts = t?.runParts;
+  const ROWS = 12;
+  const CW = 38;
+  const cols = Math.max(1, ...(parts ?? []).map((p) => ("rows" in p ? Math.ceil(p.rows.length / ROWS) : 1)));
+  const BW = cols > 1 ? 2 + cols * CW : 40;
+  let H = 5 + 2.2 * lines.length;
+  const body: Prim[] = [];
+  if (parts) {
+    let y = 6;
+    const last = parts.length - 1;
+    parts.forEach((p, i) => {
+      if ("rows" in p) {
+        body.push({ ...(text(1.5, y, p.head, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false, bold: true });
+        y += 2.2;
+        const per = Math.min(ROWS, p.rows.length);
+        p.rows.forEach((r, k) => {
+          const cx = 1 + Math.floor(k / ROWS) * CW;
+          const ry = y + (k % ROWS) * 2.2;
+          // A box to tick by hand, its tag, its address at the column's right.
+          body.push({ t: "line", pts: [[cx + 0.5, ry - 1.25], [cx + 1.9, ry - 1.25], [cx + 1.9, ry + 0.15], [cx + 0.5, ry + 0.15], [cx + 0.5, ry - 1.25]], w: W });
+          body.push({ ...(text(cx + 2.7, ry, r.tag, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false });
+          if (r.address) body.push({ ...(text(cx + CW - 1.5, ry, r.address, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: false });
+        });
+        y += per * 2.2 + 0.4;
+      } else {
+        body.push({ ...(text(BW / 2, y, p.line, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last });
+        y += 2.2;
+      }
+    });
+    H = y - 2.2 + 1.2;
+  }
   const prims: Prim[] = [{ t: "line", pts: [[0, 0], [BW, 0], [BW, H], [0, H], [0, 0]], w: W }];
   const terminals: TerminalDef[] = [];
   const label = (x: number, y: number, s: string): Prim => ({ ...(text(x, y, s, DETAIL, "middle", "note") as Extract<Prim, { t: "text" }>), block: false });
@@ -206,9 +237,10 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   });
   prims.push(label(2 + (STEP * (outs.length - 1)) / 2, 3.4, "OUT"));
   if (ret) prims.push(label(BW - 2 - (STEP * (outs.length - 1)) / 2, 3.4, "RETURN"));
-  // A line a set, then the network's name and protocol, in bold (v0.8 E301).
+  // A line a set, then the network's name and protocol, in bold (v0.8 E301); a listed set's rows (v0.8 E329).
   const last = lines.length - 1;
-  lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
+  if (parts) prims.push(...body);
+  else lines.forEach((l, i) => prims.push({ ...(text(BW / 2, 6 + 2.2 * i, l, i === last ? TAG : DETAIL, "middle", i === last ? "tag" : "note") as Extract<Prim, { t: "text" }>), block: false, bold: i === last }));
   return { prims, terminals, body: { x: 0, y: 0, w: BW, h: H } };
 }
 
@@ -3465,6 +3497,8 @@ export interface GeometryText {
   network?: NetworkData;
   /** A run's block's lines (v0.8 E295): its tags, what it is and where, its protocol and addresses. */
   run?: string[];
+  /** A block's parts where a set is ticked *List each on its block* (v0.8 E329): a set's line, or its heading and rows. */
+  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[] })[];
   /** Revision list rows (revision table). */
   rows?: string[][];
   /** One of each part used (symbol legend). */

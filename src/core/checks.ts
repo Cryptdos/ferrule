@@ -278,7 +278,8 @@ function checkAll(project: Project): Finding[] {
         // A lamp's test terminal fed from a rail by name is connected (v0.8 E142).
         if (el.symbol === "lamp" && typeof el.params.testRail === "string" && el.params.testRail) w.add("LT");
         if (w.size === 0) {
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || el.symbol} isn't connected`, pageId: page.id, ids: [el.id] });
+          // A set's block is named as Ferrule names it (v0.8.x13: the word *run* went from Ferrule).
+          out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || (el.symbol === "run" ? "Networked Devices block" : el.symbol)} isn't connected`, pageId: page.id, ids: [el.id] });
         } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && el.symbol !== "connector-block" && names.some((n) => !w.has(n))) {
           // (A terminal wired on one side only is normal: the other side is a cable by others.)
           const open = names.filter((n) => !w.has(n));

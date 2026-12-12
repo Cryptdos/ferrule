@@ -13,6 +13,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: P# terminal LT not connected",
   "warning: Sheet 7: screen isn't connected",
+  "warning: Sheet 20: Networked Devices block isn't connected",
   "warning: Sheet 23: coil K# has no contacts",
   "warning: Sheet 13: detail E isn't shown on a detail sheet (Place detail…)",
   "warning: Input Supply fan Run (U#) isn't wired to anything",
