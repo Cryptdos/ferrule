@@ -17,7 +17,7 @@ export interface NetworkData {
    * The network the controller sits on (v0.8 E323), drawn above it: its heading, what's beyond it (typed), dashed where
    * its addresses are by others; the controller's port and address on it; its other devices beside the controller.
    */
-  above?: { heading: string; beyond?: string; byOthers: boolean; port?: string; address?: string; others: { tag: string; description?: string; address?: string }[] };
+  above?: { /** Its id (v0.8 E326), for the view's highlight. */ net?: string; heading: string; beyond?: string; byOthers: boolean; port?: string; address?: string; others: { tag: string; description?: string; address?: string }[] };
   /** Comms plant on no network. */
   loose: string[];
 }
@@ -279,6 +279,11 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
   const topY = ab ? abH + 7 : 0;
   // As wide as its words, and wide enough for a line a network to leave it, each from its own place (v0.8 E323).
   const headW = Math.max(22, d.controller ? textWidth(d.controller.description || "Controller", NOTE) + 4 : 22, 6 + 2.4 * nets.length);
+  /** Marks the prims from `from` on as a network's (v0.8 E326): the Network view draws the picked one's in the accent. */
+  const mark = (from: number, net: string | undefined) => {
+    if (net) for (let i = from; i < prims.length; i++) prims[i]!.net = net;
+  };
+  const abStart = prims.length;
   if (ab) {
     prims.push(box(cx, 0, abW, abH, ab.byOthers));
     prims.push(txt(cx + 1.5, 2.6, ab.heading, NOTE, "start", true));
@@ -289,12 +294,14 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
     const said = [ab.port ?? "", ab.address ?? ""].filter(Boolean).join(" · ");
     if (said) prims.push(txt(lx + 1.2, abH + 3.8, said, DETAIL, "start"));
   }
+  mark(abStart, ab?.net);
   prims.push(box(cx, topY, headW, headH));
   prims.push(txt(cx + headW / 2, topY + 3, d.controller?.tag ?? "Controller", TAG, "middle", true));
   prims.push(txt(cx + headW / 2, topY + 5.6, d.controller ? d.controller.description || "Controller" : "No controller yet", NOTE));
   let maxX = Math.max(cx + headW, ab ? cx + abW : 0);
   if (ab?.others.length) {
     // Its other devices beside the controller, each on a line up to it.
+    const othersStart = prims.length;
     let ox = cx + headW + 5;
     for (const o of ab.others) {
       const ow = Math.max(devW, textWidth(o.tag, NOTE) + 2);
@@ -308,6 +315,7 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
     // The network's line across to them, under its box.
     prims.push(line([cx + headW / 2, abH + 1.5], [ox - 4 - (Math.max(devW, textWidth(ab.others[ab.others.length - 1]!.tag, NOTE) + 2)) / 2, abH + 1.5]));
     maxX = Math.max(maxX, ox - 4);
+    mark(othersStart, ab.net);
   }
   let y = topY + headH;
   if (nets.length) {
@@ -384,6 +392,7 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
       let bandH = 0;
       band.forEach((c) => {
         const n = c.n;
+        const start = prims.length;
         const i = own.indexOf(c);
         // Later columns turn higher, so a line never crosses another's drop. A line from equipment (v0.8 E324) turns
         // above all of the controller's, so crosses none of their drops; later ones of those higher again.
@@ -406,6 +415,7 @@ export function networkDiagram(d: NetworkData, width = 150): { prims: Prim[]; w:
         if (others) prims.push(txt(c.x + 1.2, headY + more + others, "addresses by others", NOTE, "start"));
         const under = n.net.kind === "lan" ? lanUnder(n, c.x, top, -1, c.w) : busUnder(n, c.x, top, c.w);
         if (n.net.kind === "lan" && !n.devices.length && !n.switches?.length && !n.runs?.length) prims.push(txt(c.x + 2, top + 2.5, "no devices yet", NOTE, "start"));
+        mark(start, n.net.id);
         bandH = Math.max(bandH, top - bandTop + under.h);
         maxX = Math.max(maxX, c.x + Math.max(c.w, under.w));
       });

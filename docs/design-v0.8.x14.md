@@ -105,7 +105,13 @@ As the kickoff says.
 
 ## 6. Changed during build
 
-*(Filled in as it's built.)*
+- **Step 0 (PR 395):** the list and this plan come in; `CLAUDE.md` names this build. Nothing more was logged in the folder.
+- **Step 1 (PR 396):** E326, E327 and E328, as §4. Decided in building:
+  - **E326:** a `Prim` carries `net` (any kind of prim), set on everything drawn for a network, the network the controller sits on included; the controller's box is none's. `Prims` takes `pick` and draws those prims in the accent; only the Network view passes it, so a sheet and the PDF can't show it.
+  - **E327:** the folded line reads *▸ Devices on it*, the network's name, protocol, settings and port, then its count: its plant, and its sets with how many they hold (*1 device · 2 sets of 10*). What the table said under its heading is now the line.
+  - **E328, for you to judge** (§5.3 widened): plant with no device that connects by comms is offered where *what it has* allows: its own protocol, where set, must be the network's, and its own ports, where it has any, the network's kind (Ethernet or fibre for a LAN, serial for a bus). Without that, KS-01's *M-Bus from the gateway* offered its two Ethernet-only plant, which the entry's *To look at* rules out. Plant with no ports drawn and no protocol is offered on any network, as §5.3 says.
+  - **E328:** equipment's free port: one of the network's kind that no network leaves from, less one where it's already on another network of that kind (KS-01's gateway, its one Ethernet port on the switch's LAN, isn't offered on the other LANs). A bus's port kind is M-Bus for an M-Bus bus and RS-485 or RS-232 for any other; DALI joins at step 2.
+  - Read for step 2: `PROTOCOLS` has *DALI* already (it's been a protocol since v0.6 E41), so step 2 adds only the port kind.
 
 ## 7. What follows
 
