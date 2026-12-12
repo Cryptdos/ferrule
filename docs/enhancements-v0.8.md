@@ -52,6 +52,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **The twelfth fix build** (ruled 11 Dec 2026, by voice, preparing it): E294 and E295, and **E23 and E4, the label plates, brought in from round two.** *Your words:* the label plates come as part of Layout, as part of the GA; Verify doesn't rely on them, so get them in and tested ahead of Verify. Read against 0.8.169: nothing of Verify or E19 is under either. With them, **E296** (a lamp's legend through its plate), raised the same morning. Its plan is `design-v0.8.x12.md`. **The QA list at its end merges 0.8.169's,** not yet run.
 - **The thirteenth fix build** (logging opened 11 Dec 2026, testing 0.8.180): **E297** (a door device's cut-out from its device), and **E298 to E323**, logged 11 Dec 2026 from the QA of 0.8.180: E298 (asking before handing over to a running Ferrule), E299 to E305 (the network: sets on their network, a set on a LAN, the field block's lines, a set named freely, dragging by the handle, menus closing, *Addresses by others*), E306 to E312 (label plates and their export), E313 to E317 (Layout: the rail's slots, a typed distance on a rail, *Place parts*, the terminal strip window, terminal markers), E318 and E319 (Devices), E320 to E323 (Design: a plant's terminals folded, a point from the right, the workbench and the sheet's kind, the network diagram). **All ruled 11 Dec 2026,** the pictures good, and **all in one build** (*your words:* one QA build with all enhancements, as soon as possible; the terminal strip window with them; built in the order things depend on each other). They were read against each other and against the source at 0.8.180 for the plan, `design-v0.8.x13.md` (its §2a says what moved in which entry). The pictures are in `mockups\x13`. It goes out on your word. The folder ideas raised the same afternoon were withdrawn by you and aren't entries. **E324** (network equipment made in the Network view, in place of E293's *Network switch* tick) was raised and ruled at 18:36 as the build started, and goes in after E323. **The build started 11 Dec 2026, evening, on your word**, in this session. Its QA list has no *After the QA* section (your note on 0.8.180's list: omit in future).
 - **The fourteenth fix build** (raised and ruled 12 Dec 2026, testing 0.8.198, a small patch): E325 (the network diagram as rows in stacks, on to a next sheet), E326 (the picked network stands out), E327 (a network's devices folded at the foot), E328 (*Put a device on it* lists only what can go on it), E329 (a set's devices named, listed on its block), E330 (more kinds of network equipment, pulse and DALI ports, PoE, a fibre port's connector).
+- **The fifteenth fix build** (raised and ruled 12 Dec 2026, testing 0.8.204, a small patch): E331 (room under the network drawing while its devices are open), E332 (a switch is a layer), E333 (a listed set's columns as wide as what's in them), E334 (*Characters and fields*, a window with a click to copy), E335 (more short codes and characters), E336 (CP-01's meters as sets).
 - **Round two, 6 entries:** E2, E12, E18, E19, E20, E21. (E4 and E23 moved into the twelfth fix build, ruled 11 Dec 2026.) (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -3980,6 +3981,80 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - The format moves.
 
   **To look at once built.** KS-01: a pulse converter and a media converter added in the Network view, their blocks on a sheet; the switch's fibre ports as SFP and SC duplex; an Ethernet port ticked *Powers it* and the + and − gone.
+
+- [ ] **E331. The Network view: room under the drawing while *Devices on it* is open.** *Fix. E327, DE-99. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
+
+  **What's wrong.** *Your remark:* need to pad the bottom of the network drawing when the devices-on-it fly-out is expanded, so you can scroll to the bottom to view the entire network diagram during edits. On 0.8.204 the open table lies over the drawing's foot, and the drawing can't be scrolled past it.
+
+  - While *Devices on it* is open, the drawing's scroll has room under it as tall as the open table, so its last row can be scrolled up above the table. Folded, it's as now.
+  - Code to check: `.dscroll` and `.dpanel` in `NetworkView.svelte`.
+
+  **To look at once built.** KS-01, *Bus with sets* picked, the table open: scroll to the drawing's foot; the last row and *Comms, on no network* clear of the table.
+
+- [ ] **E332. The network diagram: a switch is a layer.** *Fix. E325, E293, DE-63. Raised and ruled 12 Dec 2026, on build 0.8.204, with your sketch. **For the fifteenth fix build.** Turns round E325's "a switch is a box on its LAN's row, the devices through it on the line after it".*
+
+  **What's wrong.** *Your remarks:* P18-55 and U18-60 go through the switch according to the drawing (controller → switch → P18-55 and so on), so the diagram isn't technically correct. Going by IEEE or Cisco network block diagrams, a switch counts as a layer, as in the sketch (controller → switch → display and gateway → M-Bus). On 0.8.204 the switch, the display and the gateway hang side by side off ETH A's line, which reads as three devices on the controller's port.
+
+  - **The LAN's row reaches the switch;** what the controller's port reaches straight (devices, other switches) is on that row with it.
+  - **What's through a switch is a row of its own under the switch's row,** its line dropped from the switch's foot, as a gateway's network is (E325). A switch through another switch is one layer further down.
+  - A gateway on the switch's row has its network the row under that, dropped from its foot, as now: the sketch's controller → switch → gateway → M-Bus.
+  - The rows under a switch stay in its stack, and nothing crosses (E325's test holds).
+  - Code to check: `entriesUnder` and `drawGroup` in `networkdraw.ts`.
+
+  **To look at once built.** KS-01's diagram: ETH A to U18-33, then P18-55 and U18-60 a row under it, then the M-Bus under U18-60. A LAN with a switch through a switch, in a test.
+
+- [ ] **E333. A set listed on its block: columns as wide as what's in them.** *Tweak. E329, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
+
+  **What's wrong.** *Your remarks:* the listed set is quite a nice solve and scales quite well, but it has too much width padding: compress it width-wise so it fits more. On 0.8.204 each column is 38 units, so 32 heat meters take three columns and most of a sheet's width, each address far from its tag.
+
+  - **Each column is as wide as what's in it:** the tick box, the widest tag in the set, a small gap, the widest address. Nothing to set (no *Width* in Properties). *My call; ask for a Width if you want one.*
+  - Twelve rows a column, as now. The block is as wide as its columns, and never narrower than it is today with no set listed.
+  - Code to check: `drawRun` (`ROWS`, `CW`) in `symbols.ts`.
+
+  **To look at once built.** KS-01 sheet 20's heat meters, then the set grown to 32 (about three columns in the block's usual width).
+
+- [ ] **E334. *Characters and fields*: a window of its own, a click to copy.** *Tweak. E306, E176. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.** Replaces E306's picker.*
+
+  **What's wrong.** *Your remarks:* the *+* next to labels isn't formatted correctly; its drop-down doesn't reach past the Properties window, so it's hard to work with; and no symbols are seen in it, only the entries for short codes. A global helper window would come in handy, with a left click to copy, so symbols, short codes and so on can all go to the clipboard with one click. On 0.8.204 the picker opens inside the window it's in and is cut off there, and its *Characters* come after every field, below the cut.
+
+  - **A window, *Characters and fields*,** on the one window handler (it moves, minimises and tiles like the others). Two tabs, ***Characters*** and ***Fields***, and a search box over them. Fields grouped (*Project*, *Sheet*, *Revision*, *Plant*, *Networks*, *Supplies*), each plant's folded.
+  - **A left click copies** what's clicked to the clipboard: a character, or a field's short code (`{plant:…tag}`…). A toast says what was copied (*Copied Ω*). It's pasted with Ctrl+V into any box that takes it. It no longer types into the box the caret was in.
+  - **Where the browser won't let a page copy** (Ferrule reached over plain http from another PC, not on `localhost`): no copying by click and nothing that pretends to. Each item shows its text in a read-only box instead, and a click selects it whole, for Ctrl+C; a line at the window's top says so. *Ruled 12 Dec 2026, from your question: hide the copy where it can't work, a text to highlight and copy as the fallback.* Told apart by whether the browser offers the clipboard to the page (`isSecureContext`), not by the address.
+  - **Its button** is on the editor's top bar, after Fit, Split and Colour check (in Design, where those aren't, after Undo and Redo), in every workbench: an icon button, the name on hover. *Ruled: as pictured.*
+  - **The *+* beside a box** opens the same window, as a small icon button like the bar's. The pop-up goes.
+  - It remembers its tab while it's open; what's open isn't kept between sessions (as every window).
+  - Code to check: `FieldInput.svelte` (the pop-up to go), the top bar in `EditorView.svelte`, the window handler.
+
+  **To look at once built.** Light and dark: the button on Draft's, Layout's, Annotate's, Simulate's and Design's bars; the window's two tabs; a click and the toast; Ctrl+V into a label, an Annotate text and a project detail.
+
+- [ ] **E335. More short codes and characters.** *Tweak. E306, E176. Raised and ruled 12 Dec 2026 ("all the short code ideas, and see how they work"). **For the fifteenth fix build.***
+
+  **What's wrong.** *Your remark:* let me know if you think of any other short code uses we could add. Today there are the project's details, *Sheet count* (`{sheets}`), *Latest revision* (`{rev}`) and each plant's tag and description.
+
+  - **This sheet's number,** `{sheet}`, to go with `{sheets}`. Where there's no sheet (a project detail), it stays as typed.
+  - **The latest revision's date, by and description.**
+  - **A plant's places:** every sheet and column it's on (*U1-29 (2-25)*), as every view of a plant lists them (v0.6 E28, `placesText`). They follow a renumber, as a typed reference never does.
+  - **A plant's device:** its maker and model.
+  - **A plant's network and address:** *Bus 1 · unit 12*.
+  - **A network's line:** its name, protocol and settings (*Bus 1 · Modbus RTU · 19200 8E1*).
+  - **A supply's tag and voltage:** a supply's conductor, its name, voltage and tag as its rails carry them (*24DC · 24 V DC (4)*).
+  - **Characters:** Δ, ≤, ≥, ≈, →, ×, ½ added to the drafting characters (those the drawing font lacks fall back to another font, as E306's).
+  - Each shows what it gives now in the window (E334) and resolves on the sheet and in the PDF as the others do. A code whose plant, network or supply is gone stays as typed.
+  - No "today's date" code: a drawing would change each time it's printed.
+  - Code to check: `resolveFields`, `fieldChoices` and `DRAFTING_CHARACTERS` in `fields.ts` (`{sheet}` needs the sheet it's drawn on).
+
+  **To look at once built.** KS-01: a note using each code, on two sheets; renumber and see the places follow. The new characters on a sheet and in the PDF.
+
+- [ ] **E336. CP-01's meters as sets.** *Tweak. E295, E329, E333. Raised and ruled 12 Dec 2026, on build 0.8.204 ("let's rebuild CP-01 networks to match the new features, so we can test how it reads"). **For the fifteenth fix build.***
+
+  **What's wrong.** *Your remarks:* there's no way to show a set's items individually other than what was done on CP-01, which is to create the plant, and that's what we're trying to avoid. On 0.8.204 CP-01's *Meters bus* is eight plant items (HM-01 to HM-04, EM-01 to EM-04), comms only, with no terminals, so the bus has no port.
+
+  - CP-01's *Meters bus* becomes **two sets: four heat meters and four electricity meters,** *Named* with today's tags and ticked *List each on its block*. Their *Networked Devices* block goes on a sheet, wired from the controller's COM B, which gives the bus its port.
+  - The eight plant items go, and with them their lines in Equipment, Check and the bill of materials.
+  - The *AHU fans bus* stays as it is: its fans and wheel are plant with IO points.
+  - Its benchmark doc and tests follow.
+
+  **To look at once built.** CP-01: the meters' block listed on its sheet, the network diagram's two stacked boxes on the meters bus, no meter in Equipment.
 
 ## Simulate and plant
 
