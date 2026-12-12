@@ -45,7 +45,8 @@ describe("E324b: a bus leaving the gateway's port", () => {
     const dg = networkDiagram(d);
     const t = texts(dg.prims);
     expect(t).toContain(`${plant.mbusGateway!.tag} MBUS1: M-Bus from the gateway`);
-    expect(t).toContain("HM-001 to HM-004");
+    // Named one by one since v0.8.x14 (E329): its first and last tags.
+    expect(t).toContain("HM-CHW-01 … HM-DHW-01");
     // Its line starts at the gateway box's foot: a box drawn with the gateway's tag, and a line from under it.
     const tagAt = (dg.prims.find((x) => x.t === "text" && (x as unknown as { text: string }).text === plant.mbusGateway!.tag) as unknown as { at: [number, number] }).at;
     const lines = dg.prims.filter((x) => x.t === "line") as unknown as { pts: [number, number][] }[];

@@ -106,18 +106,30 @@ export interface SetDevice {
   typed: string[];
 }
 
+/** A set's devices' tags, in order (v0.8 E329): its list's where it's *Named*, else counted on from *Tags from*. */
+export const tagsOf = (set: NetSet): string[] => (set.names ? set.names.map((n) => n.tag) : Array.from({ length: set.count }, (_v, i) => tagAt(set.tagFrom, i)));
+
 /** A list of sets' devices, set by set, as listed. */
 export function devicesOfSets(net: Network, sets: NetSet[]): SetDevice[] {
   const counted = countedField(net.protocol)?.key;
   const out: SetDevice[] = [];
-  for (const set of sets)
-    for (let i = 0; i < set.count; i++) {
+  for (const set of sets) {
+    const tags = tagsOf(set);
+    for (let i = 0; i < tags.length; i++) {
       const over = set.over?.[String(i)] ?? {};
       const address: Record<string, string> = {};
       if (counted && set.firstAddress) address[counted] = addressAt(set.firstAddress, i * (set.step ?? 1));
       for (const [k, v] of Object.entries(over)) address[k] = v;
-      out.push({ set, index: i, key: `${set.id}#${i}`, tag: tagAt(set.tagFrom, i), description: set.description ?? "", address, typed: Object.keys(over) });
+      const typed = Object.keys(over);
+      // A named row's own address (v0.8 E329): typed in its list, in the counted field.
+      const own = set.names?.[i]?.address;
+      if (counted && own) {
+        address[counted] = own;
+        if (!typed.includes(counted)) typed.push(counted);
+      }
+      out.push({ set, index: i, key: `${set.id}#${i}`, tag: tags[i]!, description: set.description ?? "", address, typed });
     }
+  }
   return out;
 }
 
@@ -127,11 +139,27 @@ export const netSetDevices = (project: Project, net: Network): SetDevice[] => de
 /** How many devices some sets have. */
 export const setsCount = (sets: NetSet[]): number => sets.reduce((n, s) => n + s.count, 0);
 
-/** A set as one line: *VAV-S-001 to VAV-S-017*. */
-export const setTags = (set: NetSet): string => (set.count > 1 ? `${tagAt(set.tagFrom, 0)} to ${tagAt(set.tagFrom, set.count - 1)}` : tagAt(set.tagFrom, 0));
+/**
+ * A set as one line: *VAV-S-001 to VAV-S-017*; a named set its first and last tags (v0.8 E329), *HM-CHW-01 … HM-DHW-01*,
+ * as they needn't count on.
+ */
+export function setTags(set: NetSet): string {
+  const tags = tagsOf(set);
+  if (tags.length <= 1) return tags[0] ?? "";
+  return `${tags[0]} ${set.names ? "…" : "to"} ${tags[tags.length - 1]}`;
+}
 
 /** A set's addresses as one line, in the counted field: *10 to 26*, or nothing where none is typed. */
 export function setAddresses(net: Network, set: NetSet): string {
+  if (set.names?.some((n) => n.address)) {
+    // A named set with addresses typed in its list (v0.8 E329): its first's and last's, as worked out.
+    const f = countedField(net.protocol);
+    const ds = devicesOfSets(net, [set]);
+    const vs = f ? ds.map((d) => d.address[f.key]).filter((v): v is string => !!v) : [];
+    if (!vs.length) return "";
+    const p = (v: string) => (f && f.kind === "int" && f.print ? f.print(v) : v);
+    return vs.length > 1 ? `${p(vs[0]!)} to ${vs[vs.length - 1]}` : p(vs[0]!);
+  }
   if (!set.firstAddress) return "";
   const last = addressAt(set.firstAddress, (set.count - 1) * (set.step ?? 1));
   const f = countedField(net.protocol);
@@ -161,6 +189,29 @@ export function blockLines(project: Project, groupId: string): string[] {
   const line = (s: NetSet) => [setTags(s), String(s.count), s.device, setAddresses(net, s)].filter(Boolean).join(" · ");
   const sets = group.sets.length > 8 ? [...group.sets.slice(0, 7).map(line), `and ${group.sets.length - 7} more sets`] : group.sets.map(line);
   return [...sets, [net.name, net.protocol].filter(Boolean).join(" · ")];
+}
+
+/** One part of a block (v0.8 E329): a set's line, or a set ticked *List each on its block*, its heading and a row a device. */
+export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[] };
+
+/**
+ * A block's parts (v0.8 E329): as `blockLines`, but a set ticked *List each on its block* is its heading (*5 × Heat
+ * meter*, its description after it) and a row a device, its tag and its address, each with a box to tick on paper; the
+ * last part is the network's line. With no set ticked, the lines alone.
+ */
+export function blockParts(project: Project, groupId: string): BlockPart[] {
+  const f = findGroup(project, groupId);
+  const lines = blockLines(project, groupId);
+  if (!f || !f.group.sets.some((s) => s.listed)) return lines.map((line) => ({ line }));
+  const { net, group } = f;
+  const counted = countedField(net.protocol)?.key;
+  const shown = group.sets.length > 8 ? group.sets.slice(0, 7) : group.sets;
+  const out: BlockPart[] = shown.map((s, i) => {
+    if (!s.listed) return { line: lines[i]! };
+    const rows = devicesOfSets(net, [s]).map((d) => ({ tag: d.tag, address: counted ? (d.address[counted] ?? "") : "" }));
+    return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows };
+  });
+  return [...out, ...lines.slice(shown.length).map((line) => ({ line }))];
 }
 
 /** A block's own settings (v0.8 E295, E299): a LAN's one Ethernet port; RETURN where the network's return leg ends in the panel. */
@@ -221,7 +272,8 @@ export function addNetSet(project: Project, netId: string, init: Partial<Omit<Ne
   const net = netOf(project, netId);
   const sets = orderedSets(net, plantOn(project, net).length);
   const last = sets[sets.length - 1];
-  const tagFrom = init.tagFrom ?? (last ? tagAt(last.tagFrom, last.count) : "D-001");
+  const lastTag = last?.names?.[last.names.length - 1]?.tag;
+  const tagFrom = init.tagFrom ?? (lastTag ? tagAt(lastTag, 1) : last ? tagAt(last.tagFrom, last.count) : "D-001");
   const firstAddress = init.firstAddress ?? (last?.firstAddress ? addressAt(last.firstAddress, last.count * (last.step ?? 1)) : undefined);
   const set: NetSet = {
     id: newId("set"),
@@ -237,9 +289,19 @@ export function addNetSet(project: Project, netId: string, init: Partial<Omit<Ne
   return set;
 }
 
-export function updateNetSet(project: Project, netId: string, setId: string, patch: Partial<Pick<NetSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description">>): void {
+export function updateNetSet(
+  project: Project,
+  netId: string,
+  setId: string,
+  patch: Partial<Pick<NetSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description"> & { listed: boolean }>,
+): void {
   const set = setOf(netOf(project, netId), setId);
   if (patch.device !== undefined) set.device = patch.device.trim();
+  if (patch.listed !== undefined) {
+    if (patch.listed) set.listed = true;
+    else delete set.listed;
+  }
+  if (patch.count !== undefined && set.names) throw new OpError("A named set has as many as its list");
   if (patch.count !== undefined) {
     const n = Math.floor(patch.count);
     if (!(n >= 1)) throw new OpError("A set has at least one");
@@ -318,6 +380,11 @@ export function setNetSetAddress(project: Project, netId: string, key: string, f
   const [setId, idx] = key.split("#");
   const set = (net.sets ?? []).find((s) => s.id === setId);
   if (!set || !/^\d+$/.test(idx ?? "") || Number(idx) >= set.count) throw new OpError("No such device in a set");
+  // A named set's counted field is its row's own address (v0.8 E329), typed in its list or here alike.
+  if (set.names && field === countedField(net.protocol)?.key) {
+    setNamedAddress(net, set, Number(idx), value);
+    return;
+  }
   const v = value.trim();
   const over = { ...(set.over ?? {}) };
   const mine = { ...(over[idx!] ?? {}) };
@@ -330,6 +397,137 @@ export function setNetSetAddress(project: Project, netId: string, key: string, f
   else delete over[idx!];
   if (Object.keys(over).length) set.over = over;
   else delete set.over;
+}
+
+// ---------------------------------------------------------------------------
+// Named sets (v0.8 E329)
+
+/** A named row's address: typed over, or back to what it counts to (then no longer typed over). */
+function setNamedAddress(net: Network, set: NetSet, i: number, value: string): void {
+  const row = set.names?.[i];
+  if (!row) throw new OpError("No such device in a set");
+  const v = value.trim();
+  const worked = set.firstAddress ? addressAt(set.firstAddress, i * (set.step ?? 1)) : undefined;
+  if (v && v !== worked) row.address = v;
+  else delete row.address;
+  void net;
+}
+
+/** `over` with its rows moved as the list's are: `from[i]` is the old place of what's now at i. */
+function remapOver(set: NetSet, from: number[]): void {
+  if (!set.over) return;
+  const over: Record<string, Record<string, string>> = {};
+  from.forEach((old, i) => {
+    const o = set.over![String(old)];
+    if (o) over[String(i)] = o;
+  });
+  if (Object.keys(over).length) set.over = over;
+  else delete set.over;
+}
+
+/**
+ * A set's *Tags* (v0.8 E329): *Counted* or *Named*. Made named, its list is its tags as they count now, each with any
+ * address typed over in the counted field. Made counted again, *Tags from* is its first row's tag, *How many* its
+ * list's length, and a row's typed address goes back to being typed over.
+ */
+export function setNetSetTags(project: Project, netId: string, setId: string, named: boolean): void {
+  const net = netOf(project, netId);
+  const set = setOf(net, setId);
+  const counted = countedField(net.protocol)?.key;
+  if (named && !set.names) {
+    set.names = tagsOf(set).map((tag, i) => {
+      const a = counted ? set.over?.[String(i)]?.[counted] : undefined;
+      return a ? { tag, address: a } : { tag };
+    });
+    if (counted && set.over) {
+      for (const k of Object.keys(set.over)) {
+        delete set.over[k]![counted];
+        if (!Object.keys(set.over[k]!).length) delete set.over[k];
+      }
+      if (!Object.keys(set.over).length) delete set.over;
+    }
+  } else if (!named && set.names) {
+    const names = set.names;
+    delete set.names;
+    set.tagFrom = names[0]?.tag || set.tagFrom;
+    set.count = Math.max(1, names.length);
+    if (counted)
+      names.forEach((n, i) => {
+        if (!n.address) return;
+        set.over = { ...(set.over ?? {}), [String(i)]: { ...(set.over?.[String(i)] ?? {}), [counted]: n.address } };
+      });
+  }
+}
+
+/** A named set's row changed: its tag (never empty) or its address. */
+export function updateNetSetName(project: Project, netId: string, setId: string, i: number, patch: { tag?: string; address?: string }): void {
+  const net = netOf(project, netId);
+  const set = setOf(net, setId);
+  const row = set.names?.[i];
+  if (!row) throw new OpError("No such row");
+  if (patch.tag !== undefined) {
+    const v = patch.tag.trim();
+    if (!v) throw new OpError("A row needs its tag");
+    row.tag = v;
+  }
+  if (patch.address !== undefined) setNamedAddress(net, set, i, patch.address);
+}
+
+/** A row added at the end of a named set: its tag counted on from the last row's. */
+export function addNetSetName(project: Project, netId: string, setId: string): void {
+  const set = setOf(netOf(project, netId), setId);
+  if (!set.names) throw new OpError("That set's tags are counted");
+  const last = set.names[set.names.length - 1]?.tag;
+  set.names.push({ tag: last ? tagAt(last, 1) : set.tagFrom });
+  set.count = set.names.length;
+}
+
+/** A named set's row removed (never its last), what's typed over the rows after it moved up with them. */
+export function removeNetSetName(project: Project, netId: string, setId: string, i: number): void {
+  const set = setOf(netOf(project, netId), setId);
+  if (!set.names?.[i]) throw new OpError("No such row");
+  if (set.names.length === 1) throw new OpError("A set has at least one");
+  const from = set.names.map((_n, k) => k).filter((k) => k !== i);
+  set.names.splice(i, 1);
+  set.count = set.names.length;
+  remapOver(set, from);
+}
+
+/** A named set's row moved one place earlier (-1) or later (+1), what's typed over it with it. */
+export function moveNetSetName(project: Project, netId: string, setId: string, i: number, by: -1 | 1): void {
+  const set = setOf(netOf(project, netId), setId);
+  const j = i + by;
+  if (!set.names?.[i] || !set.names[j]) return;
+  const from = set.names.map((_n, k) => (k === i ? j : k === j ? i : k));
+  [set.names[i], set.names[j]] = [set.names[j]!, set.names[i]!];
+  remapOver(set, from);
+}
+
+/**
+ * A column of tags pasted in (v0.8 E329): a tag a line, blank lines dropped, filling the named set's list from the top;
+ * the list is then as long as what's pasted, each row keeping the address typed at its place.
+ */
+export function pasteNetSetNames(project: Project, netId: string, setId: string, text: string): void {
+  const set = setOf(netOf(project, netId), setId);
+  const tags = text
+    .split(/\r?\n/)
+    .map((l) => l.split("\t")[0]!.trim())
+    .filter(Boolean);
+  if (!tags.length) throw new OpError("Nothing to paste: a tag a line");
+  const was = set.names ?? [];
+  set.names = tags.map((tag, i) => (was[i]?.address ? { tag, address: was[i]!.address } : { tag }));
+  set.count = set.names.length;
+  if (set.over) {
+    for (const k of Object.keys(set.over)) if (Number(k) >= set.count) delete set.over[k];
+    if (!Object.keys(set.over).length) delete set.over;
+  }
+}
+
+/** Every set's tag used more than once in the project (v0.8 E329), with the networks it's on. */
+export function setTagsTwice(project: Project): { tag: string; nets: string[] }[] {
+  const seen = new Map<string, string[]>();
+  for (const net of project.networks ?? []) for (const s of net.sets ?? []) for (const t of tagsOf(s)) seen.set(t, [...(seen.get(t) ?? []), net.name]);
+  return [...seen].filter(([, nets]) => nets.length > 1).map(([tag, nets]) => ({ tag, nets }));
 }
 
 /** Place a group's block on a schematic sheet (v0.8 E295, E299): once, from To draw's *Networked Devices*. */

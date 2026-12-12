@@ -13,7 +13,7 @@
   import Prims from "./Prims.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import { addressChecks, addressOf, fieldProblem, fillDown, networkFields, networkMembers, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText } from "../../core/addresses";
-  import { addNetSet, countedField, devicesOfSets, moveNetSet, netSetDevices, removeNetSet, setAddresses, setDeviceNames, setNetSetAddress, setTags, updateNetSet } from "../../core/runs";
+  import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSet, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
 
   let { editor }: { editor: Editor } = $props();
@@ -45,6 +45,9 @@
   /** A network's sets' devices (v0.8 E295, E299), set by set; and which sets are open in the table (folded to start). */
   const runDevs = $derived(net ? netSetDevices(editor.project, net) : []);
   let opened: string[] = $state([]);
+  /** The set whose *Paste a column…* box is open (v0.8 E329), and what's in it. */
+  let pasting: string | null = $state(null);
+  let pasteText = $state("");
   const counted = $derived(net ? countedField(net.protocol) : undefined);
   /** What's been typed for the project's sets (v0.8 E302): offered as one is typed. */
   const setNames = $derived(setDeviceNames(editor.project));
@@ -179,21 +182,55 @@
                           <td colspan={3 + fields.device.length}>
                             <div class="setgrid">
                               <label>Device <input value={set.device} list="set-names" placeholder="e.g. VAV controller" title="What it is, typed: the diagram, its block and this table call it this" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { device: e.currentTarget.value }))} /></label>
-                              <label>How many <input type="number" min="1" value={set.count} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
-                              <label>Tags from <input value={set.tagFrom} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
+                              <label>How many <input type="number" min="1" value={set.count} disabled={!!set.names} title={set.names ? "Its list's length" : ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { count: Number(e.currentTarget.value) }))} /></label>
+                              <!-- Its tags (v0.8 E329): counted on from the first, or named one by one in the rows under it. -->
+                              <div class="tagsmode" role="group" aria-label="Tags">
+                                <span class="lbl">Tags</span>
+                                <div class="seg">
+                                  <button class:on={!set.names} aria-pressed={!set.names} title="Counted on from Tags from" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, false))}>Counted</button>
+                                  <button class:on={!!set.names} aria-pressed={!!set.names} title="A tag typed for each device, a row each" onclick={() => editor.apply((p) => setNetSetTags(p, net.id, set.id, true))}>Named</button>
+                                </div>
+                              </div>
+                              {#if !set.names}
+                                <label>Tags from <input value={set.tagFrom} title="Counted on in its last digits: {setTags(set)}" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { tagFrom: e.currentTarget.value }))} /></label>
+                              {/if}
                               <label>First address <input value={set.firstAddress ?? ""} placeholder={counted?.label ?? ""} title="Its {counted?.label.toLowerCase() ?? "address"}, counted on by Step" onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { firstAddress: e.currentTarget.value }))} /></label>
                               <label>Step <input type="number" min="1" value={set.step ?? 1} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { step: Number(e.currentTarget.value) }))} /></label>
                               <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
                               <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button>
-                            </div>
+                              </div>
+                              <div class="setgrid">
+                                <label class="tick" title="On its Networked Devices block: a row a device, a box to tick by hand as each is wired. Not on the diagram"><input type="checkbox" checked={set.listed === true} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { listed: e.currentTarget.checked }))} /> List each on its block</label>
+                                {#if set.names}
+                                  <button onclick={() => editor.apply((p) => addNetSetName(p, net.id, set.id))}>Add row</button>
+                                  <button onclick={() => { pasting = pasting === set.id ? null : set.id; pasteText = ""; }}>Paste a column…</button>
+                                {/if}
+                              </div>
+                              {#if set.names && pasting === set.id}
+                                <div class="paste">
+                                  <textarea rows="5" bind:value={pasteText} placeholder="A tag a line, e.g. from a schedule: HM-CHW-01, HM-CHW-02…" aria-label="Tags to paste"></textarea>
+                                  <button disabled={!pasteText.trim()} onclick={() => { const t = pasteText; editor.apply((p) => pasteNetSetNames(p, net.id, set.id, t)); pasting = null; }}>Fill the list</button>
+                                </div>
+                              {/if}
                           </td>
                         </tr>
                         {#each devs as d (d.key)}
                           <tr class="inrun">
                             <td><input type="checkbox" checked={picked.includes(d.key)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, d.key] : picked.filter((x) => x !== d.key))} /></td>
-                            <td class="tag">{d.tag}</td>
-                            <td class="desc">{d.description}</td>
-                            <td>–</td>
+                            {#if set.names}
+                              <!-- A named set's row (v0.8 E329): its tag typed, moved and removed here. -->
+                              <td class="tag"><input class="nametag" value={d.tag} aria-label="Tag" onchange={(e) => editor.apply((p) => updateNetSetName(p, net.id, set.id, d.index, { tag: e.currentTarget.value }))} /></td>
+                              <td class="desc">{d.description}</td>
+                              <td class="rowbtns">
+                                <button disabled={d.index === 0} title="Earlier" onclick={() => editor.apply((p) => moveNetSetName(p, net.id, set.id, d.index, -1))}>↑</button>
+                                <button disabled={d.index === set.names.length - 1} title="Later" onclick={() => editor.apply((p) => moveNetSetName(p, net.id, set.id, d.index, 1))}>↓</button>
+                                <button class="x" disabled={set.names.length === 1} title="Remove the row" onclick={() => editor.apply((p) => removeNetSetName(p, net.id, set.id, d.index))}>✕</button>
+                              </td>
+                            {:else}
+                              <td class="tag">{d.tag}</td>
+                              <td class="desc">{d.description}</td>
+                              <td>–</td>
+                            {/if}
                             {#each fields.device as f (f.key)}
                               {@const v = d.address[f.key] ?? ""}
                               <td><input class:bad={!!fieldProblem(f, v)} class:others={net.byOthers && !v} class:typed={d.typed.includes(f.key)} title={fieldProblem(f, v) ?? (d.typed.includes(f.key) ? "Typed over on this one" : f.key === counted?.key ? "Counted on from the set's first address" : "")} value={v} placeholder={hintOf(f)} onchange={(e) => editor.apply((p) => setNetSetAddress(p, net.id, d.key, f.key, e.currentTarget.value))} /></td>
@@ -743,6 +780,10 @@
     display: block;
     width: 8em;
   }
+  .setgrid input[type="checkbox"] {
+    display: inline;
+    width: auto;
+  }
   .setgrid input[type="number"] {
     width: 5em;
   }
@@ -765,6 +806,53 @@
     background: none;
     padding: 0 4px 0 0;
     color: var(--text-2);
+  }
+  /* A set's tags (v0.8 E329): Counted or Named, a two-way switch. */
+  .tagsmode .lbl {
+    display: block;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .seg {
+    display: flex;
+  }
+  .seg button {
+    border-radius: 0;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .seg button:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .seg button:last-child {
+    border-radius: 0 4px 4px 0;
+    border-left: none;
+  }
+  .seg button.on {
+    background: var(--fill);
+    color: var(--on-fill);
+  }
+  .paste {
+    display: flex;
+    gap: 6px;
+    align-items: flex-end;
+    padding-bottom: 4px;
+  }
+  .paste textarea {
+    flex: 1;
+    max-width: 30em;
+    font-size: 12px;
+  }
+  td.rowbtns {
+    white-space: nowrap;
+  }
+  td.rowbtns button {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  table.addr input.nametag {
+    min-width: 8em;
+    font-weight: 600;
   }
   input.typed {
     font-style: italic;

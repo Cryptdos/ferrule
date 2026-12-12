@@ -20,7 +20,7 @@
  */
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
-import { addNetSet, placeSetBlock, setGroups } from "../core/runs";
+import { addNetSet, pasteNetSetNames, placeSetBlock, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
@@ -1506,7 +1506,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const mbus = addNetwork(p, "bus", "M-Bus");
   mbus.name = "M-Bus from the gateway";
   mbus.port = { plant: mgw.id, group: "MBUS1" };
-  addNetSet(p, mbus.id, { device: "Heat meter", count: 4, tagFrom: "HM-001", firstAddress: "1" });
+  const meters = addNetSet(p, mbus.id, { device: "Heat meter", count: 4, tagFrom: "HM-001", firstAddress: "1" });
+  // E329 (v0.8.x14): the heat meters named one by one, five pasted in, listed on their block (sheet 20).
+  setNetSetTags(p, mbus.id, meters.id, true);
+  pasteNetSetNames(p, mbus.id, meters.id, "HM-CHW-01\nHM-CHW-02\nHM-LTHW-01\nHM-LTHW-02\nHM-DHW-01\n");
+  updateNetSet(p, mbus.id, meters.id, { listed: true });
   setAddress(p, mgw.id, mbus.id, "address", "0");
   setDevices(p, [`plant:${mgw.id}`], dev({ name: "Gateway, Ethernet to M-Bus", part: "GW-MB", kind: "netEquipment", w: 36, h: 90 }).id);
   setDevices(p, [`plant:${ppt.id}`], dev({ name: "Patch box, two RJ45", part: "PB-2", kind: "netEquipment", w: 18, h: 60 }).id);
@@ -1556,6 +1560,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addNetSet(p, bus.id, { device: "Room sensor", count: 4, description: "North zone" });
   updateNetwork(p, bus.id, { returnInPanel: true });
   const runBlock = placeSetBlock(p, runSheet.id, setGroups(p, bus)[0]!.id, [54, 62]);
+  // E329 (v0.8.x14): the gateway's named heat meters, a row each with a box to tick, below the boundary at the sheet's right.
+  parts.meterBlock = placeSetBlock(p, runSheet.id, setGroups(p, mbus)[0]!.id, [104, 58]);
+  note(104, 24, ["Heat meters off the gateway (E329):", "named one by one, five pasted in,", "listed on their block, a box to", "tick each; on the diagram one box,", "HM-CHW-01 … HM-DHW-01."]);
   page = runSheet;
   const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));
   const xr = ["+", "-", "G"].map((_, i) => add("terminal", 86 + 3 * i, 50, { params: { strip: "X20" } }));

@@ -3952,7 +3952,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: each network's list. *M-Bus from the gateway* offers no Ethernet-only plant.
 
-- [ ] **E329. A set's devices named one by one, and listed on its block.** *Tweak. E299, E301, E302, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+- [x] **E329. A set's devices named one by one, and listed on its block.** *Built: PR 398.* *Tweak. E299, E301, E302, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
 
   **What's wrong.** *Your remarks:* need a solution for individual naming for items in a set: a set of five heat meters, but obvious to the user of the drawing that there are five to wire up, each with its own ID, to check against the site drawings: *HM-CHW-01, HM-CHW-02, HM-LTHW-01…* By listing out each device it's easier for the installer to keep track, and tick off, each device in the set and whether they've wired to it. More for the network sheet (Draft) than the network diagram. *Of a* Where *column:* don't worry about it; designers won't know where when they're drawing up the panel.
 

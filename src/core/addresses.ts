@@ -9,7 +9,7 @@
 import type { Network, PlantItem, Project } from "./model";
 import { networkOrder } from "./network";
 import { ethernetGroups, getPlant, OpError, plantLabel, portGroups, syncPlantViews } from "./ops";
-import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setAddresses } from "./runs";
+import { countedField, netSetDevices, orderedSets, setNetSetAddress, setTags, setTagsTwice, setAddresses } from "./runs";
 
 export interface AddressField {
   key: string;
@@ -459,6 +459,8 @@ export function addressChecks(project: Project, commsOf: (item: PlantItem) => De
   }
   for (const [v, items] of instances)
     if (items.length > 1) out.push({ level: "error", message: `${items.map((i) => i.label).join(" and ")} have the same BACnet device instance, ${v}`, plant: items.flatMap((i) => i.ids) });
+  // A tag used twice in the project's sets (v0.8 E329), named or counted.
+  for (const { tag, nets } of setTagsTwice(project)) out.push({ level: "error", message: `${nets.length} networked devices are tagged ${tag}, on ${[...new Set(nets)].join(" and ")}`, plant: [] });
   // Counted by port: a host on two networks wants an address on each. The Network view's tables show which.
   if (missing.length) out.push({ level: "info", message: `${missing.length} device${missing.length === 1 ? " has" : "s have"} no address yet (not on a network with Addresses by others)`, plant: [] });
   return out;

@@ -77,7 +77,7 @@ export const FORMAT = "ferrule";
  * 68: v0.8.x13 step 14 (E323), the network the controller sits on, and what's beyond it.
  * 69: v0.8.x13 step 15 (E324), network equipment and its ports; netSwitch goes from plant and devices.
  */
-export const FORMAT_VERSION = 70;
+export const FORMAT_VERSION = 71;
 
 export type ParamValue = string | number | boolean;
 
@@ -607,6 +607,14 @@ export interface NetSet {
   description?: string;
   /** What's typed over a device of it, by its place in the set ("0", "1"…): its address fields and name. */
   over?: Record<string, Record<string, string>>;
+  /**
+   * Its devices named one by one (v0.8 E329, *Named*): a row a device in order, its tag and its address in the counted
+   * field where typed over (else counted on from *First address* by *Step*). *How many* is the list's length. Unset:
+   * *Counted*, its tags counted on from *Tags from*.
+   */
+  names?: { tag: string; address?: string }[];
+  /** *List each on its block* (v0.8 E329): its part of its *Networked Devices* block a row a device, a box to tick. */
+  listed?: true;
   /**
    * Where it sits among the network's plant while its port isn't wired (v0.8 E299): after this many of them. Unset:
    * after all of them. Wired, the drawing places it where its block is.
