@@ -53,7 +53,10 @@ export function titleBlock(project: Project, page: Page, opts: { sheet?: string;
   const third = h / 3;
   const sx = logoW + projW;
   const half = sheetW / 2;
-  const sheetNo = opts.sheet ?? (page.alone ? "1 of 1" : `${page.number} of ${project.pages.length}`);
+  // A sheet printed alone (the network diagram's own PDF, v0.8 E294) is numbered among those printed with it: a page a
+  // part since v0.8 E325, *2 of 2*.
+  const alone = page.alone ? project.pages.filter((p) => p.alone) : [];
+  const sheetNo = opts.sheet ?? (page.alone ? `${alone.indexOf(page) + 1} of ${alone.length}` : `${page.number} of ${project.pages.length}`);
   const drawn = [info.drawnBy, info.drawnDate].filter(Boolean).join("  ");
   const checked = [info.checkedBy, info.checkedDate].filter(Boolean).join("  ");
 

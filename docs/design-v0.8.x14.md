@@ -139,6 +139,7 @@ As the kickoff says.
   - **CP-02 has no network sheet** (the plan's table named it), so nothing of it moved. CP-01's, BMS-01's and KS-01's sheets moved, and nothing else.
   - The test that no line crosses another runs on every fixture (each part, and drawn whole) and on a made-up project of twelve networks with one off a gateway; it also finds a line running through a box. Lines of one network are held to it too.
   - The Network view's drawing still fills its panel's width, as it did, so a small diagram is drawn large.
+- **Step 5, the build:** 0.8.203 published. Checked in its Linux build: CP-01, DB-01, CP-02 and KS-01 add and open; KS-01's network PDF is one page, and a made-up project with eight more networks exports its two. **Found there:** each page of a two-page network PDF said *Sheet 1 of 1* in its title block (a sheet printed alone was always *1 of 1*). Fixed in PR 400 (a sheet printed alone is numbered among those printed with it, *2 of 2*), with a test made to fail first, and the build published again as 0.8.204.
 
 ## 7. What follows
 
