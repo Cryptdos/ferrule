@@ -25,6 +25,7 @@ import {
   setTagsTwice,
   updateNetSet,
   updateNetSetName,
+  blockListing,
 } from "./runs";
 
 function mbus() {
@@ -96,14 +97,13 @@ describe("E329: Check", () => {
 
 describe("E329: List each on its block", () => {
   test("off to start; ticked, a heading and a row a device; past twelve rows a second column inside the block", () => {
+    // Since v0.8 E337 the listing is the block's (`blockParts`' third argument, the block's `list`).
     const { p, net, set } = mbus();
-    expect(set.listed).toBeUndefined();
     const g = setGroups(p, net)[0]!.id;
     expect(blockParts(p, g)).toEqual(blockLines(p, g).map((line) => ({ line })));
-    updateNetSet(p, net.id, set.id, { listed: true });
-    expect(blockParts(p, g)).toEqual([{ head: "3 × Heat meter", rows: [{ tag: "HM-001", address: "1" }, { tag: "HM-002", address: "2" }, { tag: "HM-003", address: "3" }] }, { line: "Bus 1 · M-Bus" }]);
+    expect(blockParts(p, g, new Map([[set.id, 0]]))).toEqual([{ head: "3 × Heat meter", rows: [{ tag: "HM-001", address: "1" }, { tag: "HM-002", address: "2" }, { tag: "HM-003", address: "3" }] }, { line: "Bus 1 · M-Bus" }]);
     const page = p.pages[0]!;
-    const el = { id: "b", symbol: "run", pos: [0, 0], rot: 0, tag: "", label: "", params: { run: g, lan: false, ret: false } } as never;
+    const el = { id: "b", symbol: "run", pos: [0, 0], rot: 0, tag: "", label: "", params: { run: g, lan: false, ret: false, list: `${set.id}=0` } } as never;
     const one = localGeometry(el, elementTexts(el, p)).bbox;
     updateNetSet(p, net.id, set.id, { count: 20 });
     const two = localGeometry(el, elementTexts(el, p)).bbox;
@@ -119,25 +119,24 @@ describe("E329: List each on its block", () => {
     const net = p.networks!.find((n) => n.name === "M-Bus from the gateway")!;
     const set = net.sets![0]!;
     expect(set.names!.map((n) => n.tag)).toEqual(["HM-CHW-01", "HM-CHW-02", "HM-LTHW-01", "HM-LTHW-02", "HM-DHW-01"]);
-    expect(set.listed).toBe(true);
+    expect(blockListing(p.pages.flatMap((pg) => pg.elements).find((e) => e.symbol === "run" && e.params.run === setGroups(p, net)[0]!.id)!).has(set.id)).toBe(true);
     const run = networkData(p).buses.find((b) => b.net.id === net.id)!;
     expect(run.runs![0]!.sets[0]!.tags).toBe("HM-CHW-01 … HM-DHW-01");
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
-    updateNetSet(p, bus.id, bus.sets![0]!.id, { listed: true });
-    expect(blockParts(p, setGroups(p, bus)[0]!.id).filter((x) => "rows" in x)).toHaveLength(1);
+    expect(blockParts(p, setGroups(p, bus)[0]!.id, new Map([[bus.sets![0]!.id, 0]])).filter((x) => "rows" in x)).toHaveLength(1);
   });
 });
 
 describe("E329: the file and the view", () => {
-  test("names and listed are read back", () => {
+  test("names are read back (a set's listing is its block's since v0.8 E337)", () => {
     const { project: p } = buildKs01(null);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const set = back.networks!.find((n) => n.name === "M-Bus from the gateway")!.sets![0]!;
-    expect([set.count, set.listed, set.names!.length]).toEqual([5, true, 5]);
+    expect([set.count, set.names!.length]).toEqual([5, 5]);
   });
   test("Counted and Named, List each on its block, Add row and Paste a column in the set's opened row; no Where", () => {
     const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
-    for (const s of [">Counted</button>", ">Named</button>", "List each on its block", ">Add row</button>", ">Paste a column…</button>"]) expect(view).toContain(s);
+    for (const s of [">Counted</button>", ">Named</button>", ">Add row</button>", ">Paste a column…</button>"]) expect(view).toContain(s);
     expect(view).not.toMatch(/>Where</);
   });
 });

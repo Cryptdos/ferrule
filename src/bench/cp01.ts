@@ -28,7 +28,7 @@ import { ENCL, fitScale, gaCandidates } from "../core/ga";
 import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, type PinRole, type PlantItem, type PlantMark, type Project, newProject } from "../core/model";
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
-import { addNetSet, placeSetBlock, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
+import { addNetSet, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
 import {
   addCloud,
   addEarthBar,
@@ -445,7 +445,6 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   for (const [device, tagFrom, firstAddress] of [["Heat meter", "HM-01", "1"], ["Electricity meter", "EM-01", "5"]] as const) {
     const set = addNetSet(p, metersBus.id, { device, count: 4, tagFrom, firstAddress });
     setNetSetTags(p, metersBus.id, set.id, true);
-    updateNetSet(p, metersBus.id, set.id, { listed: true });
   }
 
   // --- Drawing helpers -----------------------------------------------------------------
@@ -1161,6 +1160,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     addSection(p, page.id, "METERS BUS", [2, 2, 146, MB - 4]);
     strip = "X4";
     const block = placeSetBlock(p, page.id, setGroups(p, metersBus)[0]!.id, [40, MB + 6]);
+    // Both sets listed on it, Auto (v0.8 E337: the block's, in Draft).
+    for (const set of metersBus.sets!) setBlockListing(p, page.id, block.id, set.id, 0);
     METERS_CORES.forEach((c, i) => {
       const t = term(terminalPoint(block, `O${c}`)![0], MB);
       w([t, "2"], [block, `O${c}`]);

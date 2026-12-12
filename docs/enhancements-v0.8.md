@@ -4056,7 +4056,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: the meters' block listed on its sheet, the network diagram's two stacked boxes on the meters bus, no meter in Equipment.
 
-- [ ] **E337. A *Networked Devices* block: *List each* and *Columns*, in its Properties.** *Tweak. E333, E329. Raised and ruled 12 Dec 2026, during the fifteenth fix build. **For the fifteenth fix build,** last before the build. Turns round E333's "nothing to set", and where E329 put *List each on its block* (on the set, in the Network view).*
+- [x] **E337. A *Networked Devices* block: *List each* and *Columns*, in its Properties.** *Built: PR 407.* *Tweak. E333, E329. Raised and ruled 12 Dec 2026, during the fifteenth fix build. **For the fifteenth fix build,** last before the build. Turns round E333's "nothing to set", and where E329 put *List each on its block* (on the set, in the Network view).*
 
   **What's wrong.** *Your remarks:* add a setting to configure the column count for a set: nine elements over, say, three columns, instead of all in one column that goes twelve down. Columns should be configured on the drafting properties rather than in Network; and showing each on the block is a visual setting too, so it's more consistent for it to be in Properties in Draft. *And:* how does listing work on a network of several sets, like the VAVs' two?
 

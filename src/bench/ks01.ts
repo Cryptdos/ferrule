@@ -20,7 +20,7 @@
  */
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
-import { addNetSet, pasteNetSetNames, placeSetBlock, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
+import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
 import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
@@ -1510,7 +1510,6 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // E329 (v0.8.x14): the heat meters named one by one, five pasted in, listed on their block (sheet 20).
   setNetSetTags(p, mbus.id, meters.id, true);
   pasteNetSetNames(p, mbus.id, meters.id, "HM-CHW-01\nHM-CHW-02\nHM-LTHW-01\nHM-LTHW-02\nHM-DHW-01\n");
-  updateNetSet(p, mbus.id, meters.id, { listed: true });
   setAddress(p, mgw.id, mbus.id, "address", "0");
   setDevices(p, [`plant:${mgw.id}`], dev({ name: "Gateway, Ethernet to M-Bus", part: "GW-MB", kind: "netEquipment", w: 36, h: 90 }).id);
   setDevices(p, [`plant:${ppt.id}`], dev({ name: "Patch box, two RJ45", part: "PB-2", kind: "netEquipment", w: 18, h: 60 }).id);
@@ -1562,6 +1561,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const runBlock = placeSetBlock(p, runSheet.id, setGroups(p, bus)[0]!.id, [54, 62]);
   // E329 (v0.8.x14): the gateway's named heat meters, a row each with a box to tick, below the boundary at the sheet's right.
   parts.meterBlock = placeSetBlock(p, runSheet.id, setGroups(p, mbus)[0]!.id, [104, 58]);
+  // E337 (v0.8.x15): what a block lists is the block's. The heat meters listed, Auto; on the VAV block, the six VAV
+  // controllers listed over two columns, the four room sensors left as their line.
+  setBlockListing(p, runSheet.id, parts.meterBlock.id, meters.id, 0);
+  setBlockListing(p, runSheet.id, runBlock.id, bus.sets![0]!.id, 2);
   note(104, 24, ["Heat meters off the gateway (E329):", "named one by one, five pasted in,", "listed on their block, a box to", "tick each; on the diagram one box,", "HM-CHW-01 … HM-DHW-01."]);
   page = runSheet;
   const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));

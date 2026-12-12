@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { addPanelDataRow, movePanelDataRow, panelData, panelDataJson } from "../../core/annotations";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
@@ -373,6 +374,37 @@
             onchange={(e) => setParam("labelWidth", Math.max(0, Math.min(150, Number(e.currentTarget.value) || 0)))}
           />
         </label>
+    {/if}
+    {#if one.symbol === "run"}
+      <!-- A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Columns*. -->
+      {@const found = findGroup(editor.project, String(one.params.run ?? ""))}
+      {@const listing = blockListing(one)}
+      {@const elId = one.id}
+      {#if found}
+        <div class="sub">Its sets</div>
+        {#each found.group.sets as set (set.id)}
+          <div class="setrow">
+            <label class="check" title="A row a device on the block, a box to tick by hand as each is wired. Not on the diagram">
+              <input type="checkbox" checked={listing.has(set.id)} onchange={(e) => {
+                const on = e.currentTarget.checked;
+                const pageId = editor.pageId;
+                editor.apply((p) => setBlockListing(p, pageId, elId, set.id, on ? 0 : null));
+              }} /> <span>List each <span class="settags">{setTags(set)}</span></span>
+            </label>
+            {#if listing.has(set.id)}
+              <label class="check cols" title="Empty: Auto, twelve down then a new column. A number: split that many ways">
+                Columns
+                <input type="number" min="1" max="6" step="1" placeholder="Auto" value={listing.get(set.id) || ""} onchange={(e) => {
+                  const n = Number(e.currentTarget.value) || 0;
+                  const pageId = editor.pageId;
+                  editor.apply((p) => setBlockListing(p, pageId, elId, set.id, n));
+                }} />
+              </label>
+            {/if}
+          </div>
+        {/each}
+        <p class="hint">What each set is, its tags and addresses, is in Design's Network view.</p>
+      {/if}
     {/if}
     {#if one.symbol === "paneldata"}
       <!-- Every row there with its name (v0.7 E34): tick it to draw it, type its value. Nothing is filled in or checked. -->
@@ -1369,5 +1401,22 @@
   table.groups select {
     font-size: 12px;
     padding: 1px 2px;
+  }
+  .setrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .setrow .cols {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .setrow .cols input {
+    width: 56px;
+  }
+  .setrow .settags {
+    color: var(--text-3);
   }
 </style>

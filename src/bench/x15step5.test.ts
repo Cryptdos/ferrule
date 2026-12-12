@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { buildCp01 } from "./cp01";
 import { checkProject } from "../core/checks";
 import { networkData } from "../core/network";
-import { setGroups } from "../core/runs";
+import { blockListing, setGroups } from "../core/runs";
 
 const { project: p, modules } = buildCp01(null);
 const meters = p.networks!.find((n) => n.name === "Meters bus")!;
@@ -11,9 +11,11 @@ const meters = p.networks!.find((n) => n.name === "Meters bus")!;
 describe("E336: CP-01's meters as sets", () => {
   test("two named sets, listed, the bus's port COM B; no meter is plant", () => {
     expect(meters.port).toEqual({ plant: modules[1]!.id, group: "COM B" });
-    expect(meters.sets!.map((s) => [s.device, s.names!.map((x) => x.tag).join(" "), s.listed])).toEqual([
-      ["Heat meter", "HM-01 HM-02 HM-03 HM-04", true],
-      ["Electricity meter", "EM-01 EM-02 EM-03 EM-04", true],
+    const block = p.pages[p.pages.length - 1]!.elements.find((e) => e.symbol === "run")!;
+    const listing = blockListing(block);
+    expect(meters.sets!.map((s) => [s.device, s.names!.map((x) => x.tag).join(" "), listing.get(s.id)])).toEqual([
+      ["Heat meter", "HM-01 HM-02 HM-03 HM-04", 0],
+      ["Electricity meter", "EM-01 EM-02 EM-03 EM-04", 0],
     ]);
     expect(p.plant.some((x) => /^(HM|EM)-0\d$/.test(x.tag))).toBe(false);
   });
