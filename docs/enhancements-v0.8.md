@@ -4027,7 +4027,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Light and dark: the button on Draft's, Layout's, Annotate's, Simulate's and Design's bars; the window's two tabs; a click and the toast; Ctrl+V into a label, an Annotate text and a project detail.
 
-- [ ] **E335. More short codes and characters.** *Tweak. E306, E176. Raised and ruled 12 Dec 2026 ("all the short code ideas, and see how they work"). **For the fifteenth fix build.***
+- [x] **E335. More short codes and characters.** *Built: PR 404.* *Tweak. E306, E176. Raised and ruled 12 Dec 2026 ("all the short code ideas, and see how they work"). **For the fifteenth fix build.***
 
   **What's wrong.** *Your remark:* let me know if you think of any other short code uses we could add. Today there are the project's details, *Sheet count* (`{sheets}`), *Latest revision* (`{rev}`) and each plant's tag and description.
 

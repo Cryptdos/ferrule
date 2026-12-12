@@ -63,7 +63,7 @@ export function titleBlock(project: Project, page: Page, opts: { sheet?: string;
   const cells: TitleCell[] = [
     { x: logoW, y: 0, w: projW, h: third, label: "Project", value: info.title, big: true },
     { x: logoW, y: third, w: projW, h: third, label: "Panel", value: info.panelName, big: true },
-    { x: logoW, y: 2 * third, w: projW, h: third, label: "Sheet title", value: resolveFields(page.title, project), big: true },
+    { x: logoW, y: 2 * third, w: projW, h: third, label: "Sheet title", value: resolveFields(page.title, project, { page }), big: true },
     // Sheet, Job no. and Checked in three equal cells; Drawing ref. and Drawn in two; Client
     // across the whole width (v0.5 A1, ruled 27 Nov 2026).
     { x: sx, y: 0, w: sheetW / 3, h: third, label: "Sheet", value: sheetNo },

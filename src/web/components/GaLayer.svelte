@@ -544,7 +544,7 @@
     {@const w = u(it.w)}
     {@const h = u(it.h)}
     <!-- Its fields filled in (v0.8 E23), each line at its own height, in the room its symbol leaves (as if the plate began past it). -->
-    {@const words = (resolveFields(it.text || "LABEL", project) || "LABEL").split("\n")}
+    {@const words = (resolveFields(it.text || "LABEL", project, { page }) || "LABEL").split("\n")}
     {@const tb = plateTextBox(it, ga.view === "door-back")}
     {@const tx = X(it.x + tb.x)}
     {@const tw = u(tb.w)}

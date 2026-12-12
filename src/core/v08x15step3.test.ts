@@ -1,0 +1,69 @@
+/** v0.8.x15 step 3: more short codes and characters (E335). */
+import { describe, expect, test } from "bun:test";
+import { buildKs01 } from "../bench/ks01";
+import { DRAFTING_CHARACTERS, fieldChoices, resolveFields } from "./fields";
+import { elementTexts } from "./tags";
+import { titleBlock } from "./titleblock";
+
+const ks = () => buildKs01(null);
+
+describe("E335: more short codes", () => {
+  test("{sheet} is the sheet it's drawn on; with no sheet it stays as typed", () => {
+    const { project: p, sheets } = ks();
+    const on27 = sheets.fields.elements.find((e) => e.symbol === "text" && e.label.startsWith("THIS SHEET"))!;
+    const on28 = sheets.fields2.elements.find((e) => e.symbol === "text" && e.label.startsWith("THIS SHEET"))!;
+    expect(elementTexts(on27, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields.number} OF ${p.pages.length}`);
+    expect(elementTexts(on28, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields2.number} OF ${p.pages.length}`);
+    expect(resolveFields("{sheet}", p)).toBe("{sheet}");
+    expect(resolveFields("{sheet}", p, { page: { number: 4 } })).toBe("4");
+  });
+  test("the latest revision's date, by and description", () => {
+    const { project: p } = ks();
+    p.revisions.push({ rev: "B", date: "13/12/2026", drawnBy: "CD", description: "Fields added", status: "", clouds: [] });
+    expect(resolveFields("{rev} {rev:date} {rev:by} {rev:description}", p)).toBe("B 13/12/2026 CD Fields added");
+  });
+  test("a plant's places, device, and network and address; its places follow a renumber of sheets", () => {
+    const { project: p, plant } = ks();
+    const gw = plant.mbusGateway!;
+    const places = resolveFields(`{plant:${gw.id}.places}`, p);
+    expect(places).toMatch(/^\d+-\d+$/);
+    expect(resolveFields(`{plant:${gw.id}.device}`, p)).toBe("Maker A GW-MB");
+    expect(resolveFields(`{plant:${gw.id}.network}`, p)).toContain("LAN through a switch · 192.168.30.12");
+    // Its sheet moved: the places say where it is now.
+    const at = p.pages.findIndex((pg) => pg.elements.some((e) => e.params.plant === gw.id));
+    const [pg] = p.pages.splice(at, 1);
+    p.pages.unshift(pg!);
+    p.pages.forEach((x, i) => (x.number = i + 1));
+    expect(resolveFields(`{plant:${gw.id}.places}`, p)).toMatch(/^1-\d+$/);
+  });
+  test("a network's line and a supply's conductor; gone, they stay as typed", () => {
+    const { project: p } = ks();
+    const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
+    expect(resolveFields(`{network:${bus.id}}`, p)).toBe("Bus with sets · Modbus RTU");
+    const d = p.distributions.find((x) => x.tag !== undefined)!;
+    expect(resolveFields(`{supply:${d.id}}`, p)).toMatch(new RegExp(`^${d.name}( · .+)? \\(${d.tag}\\)$`));
+    expect(resolveFields("{plant:gone.places} {network:gone} {supply:gone}", p)).toBe("{plant:gone.places} {network:gone} {supply:gone}");
+  });
+  test("the title block resolves {sheet} in a sheet's title", () => {
+    const { project: p } = ks();
+    const pg = p.pages[3]!;
+    pg.title = "Sheet {sheet}";
+    const tb = titleBlock(p, pg);
+    expect(JSON.stringify(tb)).toContain('"value":"Sheet 4"');
+  });
+});
+
+describe("E335: in Characters and fields", () => {
+  test("grouped Project, Sheet, Revision, Plant, Networks, Supplies; each says what it gives now; plant fields folded by item", () => {
+    const { project: p, sheets } = ks();
+    const gs = fieldChoices(p, { page: sheets.fields });
+    expect(gs.map((g) => g.group)).toEqual(["Project", "Sheet", "Revision", "Plant", "Networks", "Supplies"]);
+    for (const g of gs) for (const f of g.fields) expect(resolveFields(f.field, p, { page: sheets.fields })).toBe(f.now);
+    expect(gs[1]!.fields[0]).toMatchObject({ field: "{sheet}", name: "This sheet", now: String(sheets.fields.number) });
+    expect(gs.find((g) => g.group === "Plant")!.fields.every((f) => f.of)).toBe(true);
+  });
+  test("the characters gain Δ ≤ ≥ ≈ → × ½", () => {
+    const chars = DRAFTING_CHARACTERS.map((c) => c.char).join("");
+    for (const c of "Δ≤≥≈→×½") expect(chars).toContain(c);
+  });
+});

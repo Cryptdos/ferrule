@@ -78,7 +78,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1742,6 +1742,41 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   ]);
   routePage(avoid, eqSheet);
   parts.mediaConverterView = mcvv;
+
+  // ---------------------------------------------------------------- 27, 28. Fields (E335)
+  // v0.8.x15: a note with each new short code, on two sheets, so This sheet differs; the gateway's places follow a
+  // renumber; a code whose thing is gone stays as typed. The new characters, in the drawing font and out of it.
+  const gwId = plant.mbusGateway!.id;
+  // Its revision dated and signed, so the codes have something to give.
+  Object.assign(p.revisions[0]!, { date: "12/12/2026", drawnBy: "AB" });
+  const fieldsSheet = sheet("Fields");
+  page = fieldsSheet;
+  add("text", 6, 12, {
+    label: [
+      "THIS SHEET: {sheet} OF {sheets}",
+      "LATEST REVISION: {rev}, {rev:date}, BY {rev:by}: {rev:description}",
+      `GATEWAY {plant:${gwId}.tag} ({plant:${gwId}.places})`,
+      `ITS DEVICE: {plant:${gwId}.device}`,
+      `ON: {plant:${gwId}.network}`,
+      `A BUS: {network:${bus.id}}`,
+      `A SUPPLY: {supply:${V24!.id}}`,
+      "CHARACTERS: Δ ≤ ≥ ≈ → × ½",
+      "GONE: {plant:gone.tag} {network:gone} {supply:gone}",
+    ].join("\n"),
+    params: { width: 120 },
+  });
+  note(6, 60, [
+    "Short codes (E335): This sheet 27 of 28; the latest",
+    "revision's number, date, by and description; the",
+    "gateway's tag and places (renumber: they follow), its",
+    "device, its network and address; a bus's line; a",
+    "supply's conductor. GONE stays as typed. The",
+    "characters: Δ and × in the drawing font, the rest not.",
+  ]);
+  const fieldsSheet2 = sheet("Fields, a second sheet");
+  page = fieldsSheet2;
+  add("text", 6, 12, { label: `THIS SHEET: {sheet} OF {sheets}\nGATEWAY {plant:${gwId}.tag} ({plant:${gwId}.places})`, params: { width: 120 } });
+  note(6, 60, ["The same codes as sheet 27: This sheet says 28 here."]);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1780,7 +1815,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2 },
     ga,
     parts,
     wires,
