@@ -192,26 +192,56 @@ export function blockLines(project: Project, groupId: string): string[] {
 }
 
 /** One part of a block (v0.8 E329): a set's line, or a set ticked *List each on its block*, its heading and a row a device. */
-export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[] };
+export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; cols?: number };
 
 /**
- * A block's parts (v0.8 E329): as `blockLines`, but a set ticked *List each on its block* is its heading (*5 × Heat
- * meter*, its description after it) and a row a device, its tag and its address, each with a box to tick on paper; the
- * last part is the network's line. With no set ticked, the lines alone.
+ * A block's listing (v0.8 E337): the sets it lists, each with its *Columns* (0: Auto), kept on the block as its
+ * `list` param, `set=columns` by commas (`s1=0,s2=3`). A set not in it is a line.
  */
-export function blockParts(project: Project, groupId: string): BlockPart[] {
+export function blockListing(el: Pick<Element, "params">): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const part of String(el.params.list ?? "").split(",")) {
+    const [id, n] = part.split("=");
+    if (!id) continue;
+    const c = Math.floor(Number(n));
+    out.set(id, c >= 1 && c <= 6 ? c : 0);
+  }
+  return out;
+}
+/** A listing as its param says it. */
+export const listingParam = (m: Map<string, number>): string => [...m].map(([id, n]) => `${id}=${n}`).join(",");
+
+/**
+ * A block's parts (v0.8 E329, E337): as `blockLines`, but a set its block lists is its heading (*5 × Heat meter*, its
+ * description after it) and a row a device, its tag and its address, each with a box to tick on paper, in its
+ * *Columns* (unset: Auto); the last part is the network's line. With no set listed, the lines alone.
+ */
+export function blockParts(project: Project, groupId: string, listing: Map<string, number> = new Map()): BlockPart[] {
   const f = findGroup(project, groupId);
   const lines = blockLines(project, groupId);
-  if (!f || !f.group.sets.some((s) => s.listed)) return lines.map((line) => ({ line }));
+  if (!f || !f.group.sets.some((s) => listing.has(s.id))) return lines.map((line) => ({ line }));
   const { net, group } = f;
   const counted = countedField(net.protocol)?.key;
   const shown = group.sets.length > 8 ? group.sets.slice(0, 7) : group.sets;
   const out: BlockPart[] = shown.map((s, i) => {
-    if (!s.listed) return { line: lines[i]! };
+    if (!listing.has(s.id)) return { line: lines[i]! };
     const rows = devicesOfSets(net, [s]).map((d) => ({ tag: d.tag, address: counted ? (d.address[counted] ?? "") : "" }));
-    return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows };
+    const cols = listing.get(s.id)!;
+    return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows, ...(cols ? { cols } : {}) };
   });
   return [...out, ...lines.slice(shown.length).map((line) => ({ line }))];
+}
+
+/** List a set on its block, or not (`null`), with its *Columns* (0: Auto) (v0.8 E337): the block's, in Draft. */
+export function setBlockListing(project: Project, pageId: string, elId: string, setId: string, cols: number | null): void {
+  const el = project.pages.find((p) => p.id === pageId)?.elements.find((e) => e.id === elId);
+  if (!el || el.symbol !== "run") throw new OpError("That isn't a Networked Devices block");
+  const m = blockListing(el);
+  if (cols === null) m.delete(setId);
+  else m.set(setId, Math.max(0, Math.min(6, Math.floor(cols))));
+  const v = listingParam(m);
+  if (v) el.params.list = v;
+  else delete el.params.list;
 }
 
 /** A block's own settings (v0.8 E295, E299): a LAN's one Ethernet port; RETURN where the network's return leg ends in the panel. */
@@ -293,14 +323,10 @@ export function updateNetSet(
   project: Project,
   netId: string,
   setId: string,
-  patch: Partial<Pick<NetSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description"> & { listed: boolean }>,
+  patch: Partial<Pick<NetSet, "device" | "count" | "tagFrom" | "firstAddress" | "step" | "description">>,
 ): void {
   const set = setOf(netOf(project, netId), setId);
   if (patch.device !== undefined) set.device = patch.device.trim();
-  if (patch.listed !== undefined) {
-    if (patch.listed) set.listed = true;
-    else delete set.listed;
-  }
   if (patch.count !== undefined && set.names) throw new OpError("A named set has as many as its list");
   if (patch.count !== undefined) {
     const n = Math.floor(patch.count);

@@ -203,13 +203,13 @@
                               <label class="wide">Description <input value={set.description ?? ""} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { description: e.currentTarget.value }))} /></label>
                               <button class="x" title="Remove the set" onclick={() => editor.apply((p) => removeNetSet(p, net.id, set.id))}>✕</button>
                               </div>
-                              <div class="setgrid">
-                                <label class="tick" title="On its Networked Devices block: a row a device, a box to tick by hand as each is wired. Not on the diagram"><input type="checkbox" checked={set.listed === true} onchange={(e) => editor.apply((p) => updateNetSet(p, net.id, set.id, { listed: e.currentTarget.checked }))} /> List each on its block</label>
-                                {#if set.names}
+                              <!-- *List each on its block* is the block's now, in its Properties in Draft (v0.8 E337). -->
+                              {#if set.names}
+                                <div class="setgrid">
                                   <button onclick={() => editor.apply((p) => addNetSetName(p, net.id, set.id))}>Add row</button>
                                   <button onclick={() => { pasting = pasting === set.id ? null : set.id; pasteText = ""; }}>Paste a column…</button>
-                                {/if}
-                              </div>
+                                </div>
+                              {/if}
                               {#if set.names && pasting === set.id}
                                 <div class="paste">
                                   <textarea rows="5" bind:value={pasteText} placeholder="A tag a line, e.g. from a schedule: HM-CHW-01, HM-CHW-02…" aria-label="Tags to paste"></textarea>
@@ -783,10 +783,6 @@
   .setgrid input {
     display: block;
     width: 8em;
-  }
-  .setgrid input[type="checkbox"] {
-    display: inline;
-    width: auto;
   }
   .setgrid input[type="number"] {
     width: 5em;

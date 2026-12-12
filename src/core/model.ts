@@ -76,8 +76,11 @@ export const FORMAT = "ferrule";
  * 67: v0.8.x13 step 12 (E299, E302), a network's sets in place of its runs; what a set is, typed; the return tick on the network.
  * 68: v0.8.x13 step 14 (E323), the network the controller sits on, and what's beyond it.
  * 69: v0.8.x13 step 15 (E324), network equipment and its ports; netSwitch goes from plant and devices.
+ * 70: v0.8.x14 step 2 (E330), equipment kinds, a port's connector and power.
+ * 71: v0.8.x14 step 3 (E329), a set's names and *List each on its block*.
+ * 72: v0.8.x15 step 5b (E337), *List each* and *Columns* move from a set to its block (`list`).
  */
-export const FORMAT_VERSION = 71;
+export const FORMAT_VERSION = 72;
 
 export type ParamValue = string | number | boolean;
 
@@ -613,8 +616,6 @@ export interface NetSet {
    * *Counted*, its tags counted on from *Tags from*.
    */
   names?: { tag: string; address?: string }[];
-  /** *List each on its block* (v0.8 E329): its part of its *Networked Devices* block a row a device, a box to tick. */
-  listed?: true;
   /**
    * Where it sits among the network's plant while its port isn't wired (v0.8 E299): after this many of them. Unset:
    * after all of them. Wired, the drawing places it where its block is.

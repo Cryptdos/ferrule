@@ -100,9 +100,10 @@ Settled, and not to creep back.
   - ~~*Run*,~~ *Set*, ~~*Add run*,~~ *Add set*, ~~*Delete run*,~~ *How many*, *Tags from*, *First address*, *Step*, *Its return leg ends in the panel* (the network's, E299), *OUT*, *RETURN*, ~~*Runs* in To draw~~ (E295); ***Networked Devices***, the block on a sheet and To draw's group, and *Device* typed on a set (E299, E302, v0.8.x13: the word *run* goes from Ferrule, and with it the in-line *Change…*); *Subnet* on any LAN (E300); *by others* in an empty address cell and *addresses by others* on the diagram (E305); *and n more sets* on the block (E301); *The controller sits on this* and *Beyond it* (E323); *Network equipment*, *Add equipment…*, *Switch*, *Gateway*, *Level converter*, *Patch point*, *Ports*, *Ethernet*, *Fibre*, *RS-485*, *RS-232*, *M-Bus*, *Delete equipment* (E324), and ~~*Network switch*~~ goes (E293's tick, turned round by E324)
   - *Devices on it*, the Network view's folded line at the drawing's foot (E327)
   - *Part*, a Network diagram's, and *n of N* at a part's top right; *Network diagram 2 of 2*, a sheet's title (E325)
-  - *Tags*, *Counted*, *Named*, *Add row*, *Paste a column…*, *List each on its block*, a set's (E329)
+  - *Tags*, *Counted*, *Named*, *Add row*, *Paste a column…*, a set's, and ~~*List each on its block*~~ (E329; it's the block's since E337)
   - *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*; *Pulse / digital input*, *DALI* (ports); *Powers it*; *Connector*, *SFP*, *SC duplex*, *LC duplex* (E330)
   - *This sheet*, *Revision date*, *Revision by*, *Revision description*, and a plant's *places*, *device* and *network and address*; the field groups *Sheet*, *Revision*, *Networks*, *Supplies* (E335)
+  - *List each* and *Columns* (*Auto* empty), a *Networked Devices* block's, in Draft's Properties (E337)
   - ***Characters and fields***, its tabs *Characters* and *Fields*, *Copied …* (E334); ~~*+ field*~~ goes (E176's, then E306's picker)
 
   There's no *Streamlined* (E152).

@@ -479,7 +479,6 @@ function setsOf(v: unknown): { sets?: NetSet[] } {
       ...(Object.keys(over).length ? { over } : {}),
       ...(at !== undefined ? { at } : {}),
       ...(names.length ? { names } : {}),
-      ...(s.listed === true ? { listed: true as const } : {}),
     });
   }
   return sets.length ? { sets } : {};

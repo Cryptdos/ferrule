@@ -194,6 +194,8 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   const parts = t?.runParts;
   const ROWS = 12;
   // Each listed set's column as wide as what's in it (v0.8 E333): the box, its widest tag, a gap, its widest address.
+  // Rows a column: twelve (Auto), or as many as its *Columns* split it into (v0.8 E337).
+  const perCol = (p: { rows: unknown[]; cols?: number }) => (p.cols ? Math.max(1, Math.ceil(p.rows.length / p.cols)) : ROWS);
   const colW = (p: { rows: { tag: string; address: string }[] }) => {
     const tagW = Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL)));
     const addrW = Math.max(0, ...p.rows.map((r) => (r.address ? textWidth(r.address, DETAIL) : 0)));
@@ -201,7 +203,7 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   };
   const listedW = Math.max(
     0,
-    ...(parts ?? []).map((p) => ("rows" in p ? 2 + Math.ceil(p.rows.length / ROWS) * colW(p) : 0)),
+    ...(parts ?? []).map((p) => ("rows" in p ? 2 + Math.ceil(p.rows.length / perCol(p)) * colW(p) : 0)),
     ...(parts ?? []).map((p) => ("rows" in p ? textWidth(p.head, DETAIL) + 3 : 0)),
   );
   // Never narrower than a block with no set listed.
@@ -215,11 +217,12 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
       if ("rows" in p) {
         body.push({ ...(text(1.5, y, p.head, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false, bold: true });
         y += 2.2;
-        const per = Math.min(ROWS, p.rows.length);
+        const R = perCol(p);
+        const per = Math.min(R, p.rows.length);
         const CW = colW(p);
         p.rows.forEach((r, k) => {
-          const cx = 1 + Math.floor(k / ROWS) * CW;
-          const ry = y + (k % ROWS) * 2.2;
+          const cx = 1 + Math.floor(k / R) * CW;
+          const ry = y + (k % R) * 2.2;
           // A box to tick by hand, its tag, its address at the column's right.
           body.push({ t: "line", pts: [[cx + 0.5, ry - 1.25], [cx + 1.9, ry - 1.25], [cx + 1.9, ry + 0.15], [cx + 0.5, ry + 0.15], [cx + 0.5, ry - 1.25]], w: W });
           body.push({ ...(text(cx + 2.7, ry, r.tag, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false });
@@ -3513,7 +3516,7 @@ export interface GeometryText {
   /** A run's block's lines (v0.8 E295): its tags, what it is and where, its protocol and addresses. */
   run?: string[];
   /** A block's parts where a set is ticked *List each on its block* (v0.8 E329): a set's line, or its heading and rows. */
-  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[] })[];
+  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[]; cols?: number })[];
   /** Revision list rows (revision table). */
   rows?: string[][];
   /** One of each part used (symbol legend). */

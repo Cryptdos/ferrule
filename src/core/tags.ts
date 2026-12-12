@@ -1,4 +1,4 @@
-import { blockLines, blockParts } from "./runs";
+import { blockLines, blockListing, blockParts } from "./runs";
 import { projectMemo } from "./elementindex";
 import { STANDARDS } from "./designations";
 import { networkData } from "./network";
@@ -123,8 +123,8 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   if (el.symbol === "netmap") t.network = networkData(project);
   if (el.symbol === "run") {
     t.run = blockLines(project, String(el.params.run ?? ""));
-    // A set ticked *List each on its block* (v0.8 E329): its rows.
-    const parts = blockParts(project, String(el.params.run ?? ""));
+    // A set its block lists (v0.8 E329, E337: *List each* and *Columns* in the block's Properties): its rows.
+    const parts = blockParts(project, String(el.params.run ?? ""), blockListing(el));
     if (parts.some((x) => "rows" in x)) t.runParts = parts;
   }
   if (el.symbol === "revtable") t.rows = revisionRows(project);
