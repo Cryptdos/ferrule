@@ -103,6 +103,7 @@ Settled, and not to creep back.
   - *Tags*, *Counted*, *Named*, *Add row*, *Paste a column…*, *List each on its block*, a set's (E329)
   - *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*; *Pulse / digital input*, *DALI* (ports); *Powers it*; *Connector*, *SFP*, *SC duplex*, *LC duplex* (E330)
   - *This sheet*, *Revision date*, *Revision by*, *Revision description*, and a plant's *places*, *device* and *network and address*; the field groups *Sheet*, *Revision*, *Networks*, *Supplies* (E335)
+  - ***Characters and fields***, its tabs *Characters* and *Fields*, *Copied …* (E334); ~~*+ field*~~ goes (E176's, then E306's picker)
 
   There's no *Streamlined* (E152).
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~

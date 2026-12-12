@@ -11,13 +11,7 @@ describe("E306: one picker, Fields and Characters", () => {
     const chars = DRAFTING_CHARACTERS.map((c) => c.char).join("");
     for (const c of "⏚⊥Ωµ⎓∿⏻⏼⏽⭘°⏾¬Ø±²³") expect(chars).toContain(c);
   });
-  test("the picker is a + beside the box, with a Fields part and a Characters part", () => {
-    const f = src("FieldInput.svelte");
-    expect(f).toContain('class="plus"');
-    expect(f).toContain('<div class="head">Fields</div>');
-    expect(f).toContain('<div class="head">Characters</div>');
-    expect(f).toContain("{#if fields}");
-  });
+  // E306's pop-up (a + with a Fields part and a Characters part) is replaced by v0.8 E334's window: see x15step4.test.ts.
   test("it's on a plate's lines, a part's label, a section's, a sheet's title, a plant's description and a project detail", () => {
     expect(src("GaProps.svelte")).toMatch(/<FieldInput \{editor\} multiline value=\{one\.text/);
     expect(src("Props.svelte").match(/<FieldInput/g)!.length).toBeGreaterThanOrEqual(2);

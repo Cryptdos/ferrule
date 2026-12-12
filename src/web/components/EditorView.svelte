@@ -27,6 +27,7 @@
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
   import DevicesWindow from "./DevicesWindow.svelte";
+  import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
   import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
@@ -122,7 +123,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
-  type DialogName = "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip";
+  type DialogName = "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -738,6 +739,7 @@
       {#if editor.mode !== "simulate"}
         <button class="icon" disabled={!editor.canUndo} onclick={() => editor.undo()} title="Undo (Ctrl+Z)"><Icon name="undo" /></button>
         <button class="icon" disabled={!editor.canRedo} onclick={() => editor.redo()} title="Redo (Ctrl+Y)"><Icon name="redo" /></button>
+        {#if editor.mode === "design"}{@render charsButton()}{/if}
         <span class="sep"></span>
       {/if}
       {#if editor.mode === "design"}
@@ -799,6 +801,7 @@
         <button class="icon" class:active={editor.colourCheck} onclick={() => (editor.colourCheck = !editor.colourCheck)}
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
       {/if}
+      {@render charsButton()}
       {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
@@ -966,7 +969,13 @@
     <SettingsDialog onclose={() => toggle("settings")} />
   {:else if name === "devices"}
     <DevicesWindow {editor} onclose={() => toggle("devices")} />
+  {:else if name === "chars"}
+    <CharsWindow {editor} onclose={() => toggle("chars")} />
   {/if}
+{/snippet}
+{#snippet charsButton()}
+  <!-- *Characters and fields* (v0.8 E334): after Fit, Split and Colour check; in Design, after Undo and Redo. -->
+  <button class="icon" class:active={!!open.chars} onclick={() => toggle("chars")} title="Characters and fields: click one to copy it, then paste it with Ctrl+V"><Icon name="chars" /></button>
 {/snippet}
 {#snippet tileWindow(name: string, tile: string)}
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>
