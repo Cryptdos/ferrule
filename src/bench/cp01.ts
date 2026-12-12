@@ -856,7 +856,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   text(54, B2 + 6, "COM A: AHU FANS' BUS, OUT TO THE SUPPLY FAN,\nTHEN THE EXTRACT FAN AND THE WHEEL IN THE\nFIELD; BACK FROM THE WHEEL TO ITS OWN\nTERMINALS, THE END OF LINE (120Ω).");
   // COM B: the meters' bus (v0.8 E336), out by link ends to its terminals on the meters' sheet, the last.
   ["5", "6", "7"].forEach((pin, i) => linkOut(`meters-${METERS_CORES[i]!}`, [hostV, pin], 100, 48 + 3 * i));
-  text(104, B2 + 6, "COM B: MODBUS RTU TO THE HEAT\nMETERS (×4), THEN THE ELECTRICITY\nMETERS (×4), ON THE LAST SHEET.\nETHERNET 1 TO THE SITE IP\nNETWORK (BY OTHERS).");
+  text(104, B2 + 6, "COM B: MODBUS RTU TO THE HEAT\nMETERS (×4), THEN THE ELECTRICITY\nMETERS (×4), ON THE METERS BUS\nSHEET. ETHERNET 1 TO THE SITE IP\nNETWORK (BY OTHERS).");
   const ctrlSheet = page;
 
   // Sheet 24: the expansion modules.
@@ -1156,7 +1156,10 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   {
     // The boundary high on the sheet: the block below it, listed, is taller than a field device.
     const MB = 30;
-    const metersSheet = sheet("Meters bus", MB);
+    // Straight after the controller's modules (v0.8 E344), beside the controller sheet whose COM B goes out to it.
+    page = addPage(p, "Meters bus", mapSheet.id);
+    setBoundary(p, page.id, MB);
+    const metersSheet = page;
     addSection(p, page.id, "METERS BUS", [2, 2, 146, MB - 4]);
     strip = "X4";
     const block = placeSetBlock(p, page.id, setGroups(p, metersBus)[0]!.id, [40, MB + 6]);

@@ -4070,6 +4070,85 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 20 in Draft: pick the VAV block, its two rows in Properties, the controllers in two columns, the sensors one line; the heat meters at Auto, then *Columns* 3 (two rows, then one). The Network view's set with no *List each on its block*.
 
+- [ ] **E338. A controller's digital outputs: relay or transistor, and what each can switch.** *Feature. E107, E164. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 (loads and ratings are Simulate's alone) for a controller's digital outputs: Check warns of one over its limit, as R34 did for fused terminals.*
+
+  **What's wanted.** *Your remarks:* digital outputs on controllers are of two types, transistor or relay (coil based); you'd pick which for the digital outputs, and the most current a digital output can switch. Simulate already watches what an output feeds, so it can check that what a digital output switches is under what the controller can switch; and Check can warn where a lot is switched through a digital output, so the drafter knows to change over to a relay: the digital output switches the relay's coil, and the relay switches the equipment.
+
+  - **Set when the terminals are generated** (ruled 12 Dec 2026): the digital-output generator (*Generate*, a module's pattern) takes the outputs' **Type**, *Relay* or *Transistor*, and their **Max current**, amps a channel, and gives them to every output it makes. **Each output can then be overridden on its own**, as a generated terminal's other settings are now. Unset, nothing is judged.
+  - **Simulate** reads the load a live digital output feeds (a coil's, a lamp's, a plant's draw, from their devices, as the Power tab does) against its *Max current*, and shows one over it as a fault, as a protective device over its rating is (E107).
+  - **Check** warns where a digital output's load, worked out from the drawing and the devices, is over its *Max current*, naming the channel, what it feeds and the two figures, and saying to switch it through a relay (an interposing relay's coil on the output, its contact switching the load). Under it, nothing; where a load has no draw set, nothing is said for it (as Simulate's *no draw set*).
+  - **A *Transistor* output switches DC only** (ruled 12 Dec 2026): Check warns where one switches an AC load.
+  - Still open, decided in keeping and noted in the plan's §6 unless ruled: whether a load is judged by its running current only or by an inrush too; and whether a relay output's *Max current* is per channel only or also for a common shared by several.
+  - Code to check: the generator, `generateModule` (`controllers.ts`) and `ModulePattern` (`modules.ts`); a module type's channels in `modules.ts` (`do`); a pin's own settings (`PinInfo`); a device's electrics in `devices.ts` (`ratedA`, `takes`), Simulate's loads and figures (`supplyLoads`, the Power tab, `simpanel.ts`), Check's supply-load findings (`checks.ts`), the Devices window and the device's Properties.
+
+  **To look at once built.** CP-01: a DO-8 given *Relay*, 2 A; an interposing relay's coil on a channel (quiet), then a load drawn straight on one over 2 A (Check warns; Simulate's fault when it's on). A transistor output switching 230 V AC.
+
+- [ ] **E339. A controller module's 24 V out: what it can give.** *Feature. E338, E107. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 for a module's 24 V out, as E338 does for its digital outputs.*
+
+  **What's wanted.** *Your remark:* a limit on 24 V outputs, where a module has 24 V terminals to feed field devices. On 0.8.211 a module's power output feeds its loads with no limit of its own.
+
+  - A module's power output terminals (a 24 V out for sensors and actuators) take a **Max current**, amps, set with the rest of what the generator makes and overridable on each, as E338's outputs are.
+  - **Simulate** reads what's live on it against that, as E338's outputs are read, a fault where it's over; **Check** warns where the loads wired to it, from their devices, come to more, naming the terminal, the total and its limit, and saying to feed them from the panel's own 24 V instead. A load with no draw set says nothing for itself.
+  - Code to check: a module's power output points (`supply-out`), the generator (`generateModule`), Simulate's loads (`supplyLoads`), Check's supply-load findings.
+
+  **To look at once built.** CP-01: a UI module's 24 V out given 0.2 A, three transmitters on it under it, then a fourth over it.
+
+- [ ] **E340. Universal channels: what each can be, ticked.** *Feature. E338. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.***
+
+  **What's wanted.** *Your remarks:* tick boxes for the capabilities a universal port supports, so one that can't do 4–20 mA isn't ticked for it, which limits what the point on it can be. Then (ruled the same day): set up on the device, not on the module itself, data driven; with nothing set on the device, the module can do everything, and it's only restricted by its device. On 0.8.211 a universal channel takes any input or output.
+
+  - **On the module's device** (a controller module's model, in the Devices window and the device's Properties; nothing on the module itself): a tick box a capability for its universal channels, **Digital input**, **Digital output**, **Analogue input** with its signals (*0–10 V*, *4–20 mA*, *NTC 10k* and the rest the analogue forms list), **Analogue output** (*0–10 V*, *4–20 mA*); for all its universal channels, or by channel where the device's channels differ. **Nothing set, or no device: the channel takes everything, as now.** Every module that's that device follows it.
+  - **It limits what goes on it:** a point whose type or signal the channel doesn't tick isn't offered it in allocation, Suggest passes it by, and *no channel* says why (*UI-16 IO3 doesn't take 4–20 mA*). A point already on a channel that's then unticked for it stays, and Check says so.
+  - Code to check: universal channels (`uio` in `modules.ts`), a module device's pins (`ProjectDevice`, its module type and pins, `devices.ts`), the Devices window and `DeviceProps.svelte`, `channelsFor` and `noChannelReason` (`design.ts`), Suggest, a point's signals (`signalsFor`).
+
+  **To look at once built.** CP-01's UI-16's device: its universal channels without *Digital output*, IO9 without *4–20 mA*; a 4–20 mA point not offered IO9, and *no channel* saying why; the device's ticks cleared, every channel offered again.
+
+- [ ] **E341. Analogue wiring checks: a sensor's kind, its loop supply, its reference.** *Feature. E338, E340, v0.6 E11, E41. Raised and ruled 12 Dec 2026, after build 0.8.211, from a research sweep into analogue signals (in `..\v0.9.0 Notes\analogue-signals.md`). **For the next fix build** (ruled: these needn't wait for v0.9).*
+
+  **What's wanted.** *Your remarks:* live analogue values are out of scope (the FAT tests real signals; Ferrule stays panel-building software); nothing that needs the field wiring (a loop's length, cable resistance); the half-wave transformer check dropped as uncommon. The panel-wiring checks go in, the loop check above all: *on a panel, an analogue sensor was taken to be a 2-wire passive sensor when it was a 3-wire active one, and it had no loop supply.* On 0.8.211 Check compares two ends' signal types only (`signalChecks`), and Simulate has an analogue signal there or not, with no values (both stay so).
+
+  - **A sensor's kind.** A plant's analogue output point (what an AI reads) says what it is: ***Passive*** (a resistance the input excites: NTC, PT1000), ***Active voltage*** (0–10 V, powered), ***Active current*** (4–20 mA, powered on its own supply), or ***Loop-powered*** (2-wire 4–20 mA, powered by the loop). Unset, nothing is judged. Where its signal says it already (NTC 10k: passive), it's offered first, not forced.
+  - **What a channel does with it,** on the module's device (as E340's capabilities are; nothing set, it takes everything): whether an AI excites a passive sensor, reads a driven voltage or current, and whether it powers a 4–20 mA loop.
+  - **Check: the loop supply** (the case above). An *Active* sensor whose *Supply* terminal reaches no supply, or a *Loop-powered* one whose loop reaches no 24 V (from the channel, where its device powers the loop, or a supply wired into the loop): a warning naming the sensor and saying what's missing (*B3-36 is an active 0–10 V sensor; its Supply isn't wired to a supply*). Read from the conductors as they're worked out now.
+  - **Check: kind against channel.** A passive sensor on an AI that doesn't excite one, or a driven sensor on one set for a passive sensor: a warning, as `signalChecks` says a signal type mismatch.
+  - **Check: the reference.** An analogue signal (an AO to a plant's analogue input, or a plant's analogue output to an AI) whose *Return*, or with none its plant common, doesn't reach the controller's channel common or 0 V: a warning that the signal has no reference.
+  - Simulate unchanged: an analogue signal is there or it isn't. No new finding beyond these (R39).
+  - Not in this entry: a screen on an analogue cable (E342); an AO's limit against the inputs on it (fan-out), ruled out for now (12 Dec 2026): it comes into measuring current, and an AO rarely drives more than one device.
+  - Code to check: a point's forms and roles (`model.ts`, `points.ts`: `pinWithRole`, `signalPins`), a module device's channels (`devices.ts`), `signalChecks` and the conductors it reads (`checks.ts`, `conductors.ts`), Simulate's analogue handling (`sim.ts`, unchanged).
+
+  **To look at once built.** KS-01, a sheet of cases: a 3-wire active 0–10 V sensor with its Supply unwired (warned), then wired from the rails (quiet); a 2-wire 4–20 mA loop-powered transmitter on an AI that doesn't power the loop and no supply in its loop (warned); a PT1000 on an AI set for a driven signal (warned); an AO to a valve with its Return to nowhere (warned).
+
+- [ ] **E342. Analogue signals leaving the panel: screened, the screen on a boundary terminal.** *Feature. E341, CK-6. Raised and ruled 12 Dec 2026, after build 0.8.211, from the analogue sweep. **For the next fix build.***
+
+  **What's wanted.** *Your remark:* screens on analogue cables, a good one; there should be boundary terminals connected to screens, so Check could say so. On 0.8.211 a cable screen (dashed, over the cores it crosses, its drain an end at either side) is drawn by hand, and Check says only that one isn't connected (CK-6).
+
+  - **Check: an analogue signal leaving the panel unscreened.** An analogue signal (E341's: an AO to a plant's analogue input, or a plant's analogue output to an AI) whose cores go out through boundary terminals into the field with no cable screen across them: a warning naming the point and the terminals (*B3-36's signal leaves on X3:3-21, 3-22 with no screen*).
+  - **Check: a screen not on a boundary terminal.** A cable screen across field cores whose drain isn't wired to a terminal on the panel boundary (a screen or earth terminal in the strip): a warning naming the screen, as its drain should land in the strip, not straight on the earth bar or on nothing. A screen with neither end wired stays CK-6's.
+  - Digital signals and power cores aren't judged: only E341's analogue signals. No new finding beyond these (R39).
+  - Code to check: the cable screen part (`symbols.ts`, its `E1`/`E2` ends) and which cores it crosses (Schedules' cables), boundary terminals (`pg.boundaryY`, a terminal's field side), CK-6 in `checks.ts`, E341's analogue signals.
+
+  **To look at once built.** KS-01, E341's sheet: a 0–10 V sensor out through X-terminals with no screen (warned); screened, its drain to a screen terminal in the strip (quiet); the drain straight to the earth bar (warned). CP-01's screened fan cables stay quiet.
+
+- [ ] **E343. A plant's places code gives its tag and places together.** *Tweak. E335. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.***
+
+  **What's wanted.** *Your ruling:* one code that does the whole thing is more consistent; there are many places you'd want the whole of it. On 0.8.211 `{plant:…places}` gives the places alone (*18-60*, *2-25, 4-10*), so a tag line takes two codes and brackets typed by hand.
+
+  - `{plant:<id>.places}` gives the plant's tag with its places after it in brackets, as a view's tag line prints them (v0.6 E28): *U18-60 (18-60)*, *B1-30 (2-25, 3-40)*. Its name in *Characters and fields*: *places* stays, what it gives now shown beside it.
+  - It follows a renumber, and a plant gone leaves it as typed, as now.
+  - Code to check: `plantField` in `fields.ts`, `placesText` in `symbols.ts`; KS-01 sheet 27's note.
+
+  **To look at once built.** KS-01 sheet 27: *GATEWAY U18-60 (18-60)* from the one code.
+
+- [x] **E344. CP-01's meters sheet after the controller's modules.** *Built: PR 408.* *Tweak. E336. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls: "this is just an example improvement; go ahead and do it"). Built on its own after the fifteenth fix build, as E72 was after the second.*
+
+  **What's wrong.** On 0.8.211 E336's *Meters bus* sheet is CP-01's last (37), after the DO-8s, far from the controller sheet (23) whose COM B goes out to it.
+
+  - The *Meters bus* sheet goes straight after *Controller: modules* (24), as sheet 25; the DI, UI, AO and DO sheets follow it, one on.
+  - Nothing else of it changes; its link ends say the new sheet, and sheet 23's note says *on the Meters bus sheet* in place of *on the last sheet*.
+  - Code to check: `cp01.ts`, the meters sheet's `addPage` (after `mapSheet`); its benchmark doc and tests.
+
+  **To look at once built.** CP-01: sheet 25 *Meters bus*; sheet 23's COM B link ends say 25-…; 37 sheets as before.
+
 ## Simulate and plant
 
 - [ ] **E2. A power point both ways, and "fed from elsewhere".** *Missing. DE-12 onwards, SM-17. From point 47. Build 0.7.19. Ruled 30 Nov 2026.*

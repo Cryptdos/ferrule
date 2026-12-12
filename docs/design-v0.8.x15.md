@@ -109,3 +109,5 @@ As the kickoff says.
 ## 7. What follows
 
 The QA of 0.8.204 carries on; what else it finds is a later build's. Round two and v0.9 stand as ruled.
+
+*After the build:* E344 (CP-01's meters sheet after the controller's modules, from 0.8.211's calls), built on its own in PR 408, as E72 was after the second fix build.
