@@ -12,6 +12,7 @@ import type { Prim } from "./symbols";
 import { localGeometry } from "./symbols";
 import { elementTexts } from "./tags";
 import { textUnits } from "./geometry";
+import { titleBlock } from "./titleblock";
 
 type Seg = { a: [number, number]; b: [number, number]; prim: number; net?: string };
 type Rect = { x0: number; y0: number; x1: number; y1: number; prim: number };
@@ -205,5 +206,8 @@ describe("E325: sheets and the PDF", () => {
     const { project, pages } = networkSheetOnly(p);
     expect(pages.length).toBe(networkParts(p));
     expect(pages.every((id) => project.pages.find((pg) => pg.id === id)!.alone)).toBe(true);
+    // Each numbered among the pages printed with it (found checking the built exe's PDF).
+    const nos = pages.map((id) => titleBlock(project, project.pages.find((pg) => pg.id === id)!).cells.find((c) => c.label === "Sheet")?.value);
+    expect(nos).toEqual(pages.map((_id, i) => `${i + 1} of ${pages.length}`));
   });
 });
