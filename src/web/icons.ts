@@ -21,6 +21,8 @@ export const ICONS = {
   splitDown: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 12h18"/><path d="M10.5 15.5h3M12 14v3"/>',
   colours: '<path d="M4 7h16" stroke-width="3"/><path d="M4 12h16" stroke-dasharray="3 2" stroke-width="3"/><path d="M4 17h16" stroke-width="3"/>',
   select: '<path d="M6 3l12 9-5.5 1L10 19z"/>',
+  // *Characters and fields* (v0.8 E334): an Ohm sign beside a pair of braces.
+  chars: '<path d="M2 18h3v-1.8A4.4 4.4 0 1 1 9 16.2V18h3"/><path d="M16 7c-1 0-1.3.5-1.3 1.5v2c0 .9-.4 1.4-1.2 1.5.8.1 1.2.6 1.2 1.5v2c0 1 .3 1.5 1.3 1.5"/><path d="M19.5 7c1 0 1.3.5 1.3 1.5v2c0 .9.4 1.4 1.2 1.5-.8.1-1.2.6-1.2 1.5v2c0 1-.3 1.5-1.3 1.5"/>',
   wire: '<path d="M4 18h5V7h11"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="7" r="1.6"/>',
   table: '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 14.5h18M9 5v14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',

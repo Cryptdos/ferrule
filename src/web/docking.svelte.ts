@@ -27,7 +27,8 @@ export const docking = $state<{
 // Terminals is a prompt (v0.7 E16): it always floats.
 // Devices tiles too (v0.8 E222): a full window, worked beside the sheet.
 // *To draw* (v0.8 E262) tiles as Devices does, in place of Draft's Plant window.
-export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices"] as const;
+// *Characters and fields* (v0.8 E334) moves, minimises and tiles as the others do.
+export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars"] as const;
 export type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -44,4 +45,5 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   project: "Project details",
   settings: "Settings",
   devices: "Devices",
+  chars: "Characters and fields",
 };
