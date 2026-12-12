@@ -773,6 +773,9 @@ describe("points schedule (§9)", () => {
     connect(p, sheet.id, [k.id, "14"], [mv.id, "1"]);
     // A ventilation unit's run, taken off its channel.
     allocate(p, ex.plant.VU1!.id, "Run", null);
+    // A comms-only meter, with no points (CP-01's own are a network's sets since v0.8 E336).
+    const meter = addPlant(p, "HM-01", "Heat meter");
+    setPlantDesign(p, meter.id, { connects: "comms", protocol: "Modbus RTU" });
     refreshConductors(p);
     const rows = pointsSchedule(p);
     const open = rows.find((r) => r.tag === "AHU-01-DMP-01" && r.point === "Open")!;

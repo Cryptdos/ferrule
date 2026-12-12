@@ -23,7 +23,7 @@ Drawn entirely through the core operations, as the editor and the MCP tools draw
 | PEF-01, -02, TEF-01, -02 | Pantry and toilet extract fan units, twin fans, power by others; each with an airflow switch |
 | ATS-01, ATS-02 | Smoke vent supplies' transfer switches (by others) |
 | WM-01 to WM-05 | Water meters' pulses |
-| HM-01 to -04, EM-01 to -04 | Heat and electricity meters, comms only, on the second Modbus bus |
+| HM-01 to -04, EM-01 to -04 | Heat and electricity meters on the second Modbus bus: two sets on the network, named with their tags and listed on their block, not plant (v0.8 E336) |
 
 The controller: a power supply module, a host (three RS-485 ports, LON, two USB, two Ethernet), three DI-16s, a UI-16, two AO-8s, two DO-8s and a spare slot.
 
@@ -45,12 +45,13 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 16 | The thermal wheel, its fault clouded at revision B; the fans' bus in from the extract fan in the field, and back through its own end-of-line terminals (E205) |
 | 17–20 | The four extract fan units (one template): enabled by a volt-free loop, speed in, fan fail out |
 | 21 | The network diagram (spare in the original) |
-| 23 | The controller: its power supply, the host's ports, the touchscreen, and COM A, the AHU fans' bus, out once by link ends to the supply fan (E205) |
+| 23 | The controller: its power supply, the host's ports, the touchscreen, COM A, the AHU fans' bus, out once by link ends to the supply fan (E205), and COM B, the meters' bus, out by link ends to the last sheet (E336) |
 | 24 | The controller's modules, with the spare slot |
 | 25–30 | The three DI-16s, eight channels a sheet |
 | 31, 32 | The UI-16 |
 | 33, 34 | The two AO-8s |
 | 35, 36 | The two DO-8s, each output driving an interposing relay |
+| 37 | The meters' bus (v0.8 E336): in on X4 from COM B by link ends, out to its *Networked Devices* block, the heat meters then the electricity meters, each a row with its address and a box to tick. Not in the original, which listed the meters as plant. |
 
 ## Where it differs from the original
 
@@ -69,7 +70,7 @@ Each is Ferrule's way of drawing the same thing.
 `src/bench/cp01.test.ts`:
 
 - everything inside the drawing area, no text under 1.8 mm;
-- the 36 sheets in the original's order;
+- the 36 sheets in the original's order, and the meters' bus last (v0.8 E336);
 - every number the tool's own: renumbering again changes nothing;
 - names from plant data, and the three templates stamped as above, each stamped unit's contacts its own relays';
 - the controller's modules and every channel allocated and wired straight to it (or confirmed through its relay);
