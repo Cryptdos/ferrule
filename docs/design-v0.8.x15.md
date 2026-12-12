@@ -98,6 +98,7 @@ As the kickoff says.
 - **Step 0 (PR 401):** the list and this plan come in; `CLAUDE.md` names this build. Nothing more was logged in the folder.
 - **Step 1 (PR 402), E332:** a switch's layer has no heading of its own (it's the same network as the row above), and starts 1.5 units under the gap, as a gateway's network's line does. On a LAN, a switch with anything through it goes last on its row, as equipment a network leaves does, so its layer hangs clear. The no-crossing check E325's tests used is moved to `src/core/netfaults.testkit.ts`, shared by both builds' tests; E325's test of the switch on its row is replaced by E332's.
 - **Step 1, E331:** the room is the open table's height plus the drawing's own 12 px padding; folded, none.
+- **Step 2 (PR 403), E333:** a column is the box (2.7 units to the tag), the widest tag, a 1.5 gap, the widest address, then 1.5; a set with no addresses has no gap. The block also fits its heading (*32 × Heat meter*). The addresses stay right-aligned in their column, so they line up. KS-01's five fit one column in the block's usual 40; a scratch copy grown to 32 named meters takes three columns in the same 40 (E329's was 116). E329's test that the block widens is turned round to the second column sitting right of the first.
 
 ## 7. What follows
 

@@ -193,9 +193,19 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   // block past twelve; the block as wide as its widest set's columns.
   const parts = t?.runParts;
   const ROWS = 12;
-  const CW = 38;
-  const cols = Math.max(1, ...(parts ?? []).map((p) => ("rows" in p ? Math.ceil(p.rows.length / ROWS) : 1)));
-  const BW = cols > 1 ? 2 + cols * CW : 40;
+  // Each listed set's column as wide as what's in it (v0.8 E333): the box, its widest tag, a gap, its widest address.
+  const colW = (p: { rows: { tag: string; address: string }[] }) => {
+    const tagW = Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL)));
+    const addrW = Math.max(0, ...p.rows.map((r) => (r.address ? textWidth(r.address, DETAIL) : 0)));
+    return 2.7 + tagW + (addrW ? 1.5 + addrW : 0) + 1.5;
+  };
+  const listedW = Math.max(
+    0,
+    ...(parts ?? []).map((p) => ("rows" in p ? 2 + Math.ceil(p.rows.length / ROWS) * colW(p) : 0)),
+    ...(parts ?? []).map((p) => ("rows" in p ? textWidth(p.head, DETAIL) + 3 : 0)),
+  );
+  // Never narrower than a block with no set listed.
+  const BW = Math.max(40, listedW);
   let H = 5 + 2.2 * lines.length;
   const body: Prim[] = [];
   if (parts) {
@@ -206,6 +216,7 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
         body.push({ ...(text(1.5, y, p.head, DETAIL, "start", "note") as Extract<Prim, { t: "text" }>), block: false, bold: true });
         y += 2.2;
         const per = Math.min(ROWS, p.rows.length);
+        const CW = colW(p);
         p.rows.forEach((r, k) => {
           const cx = 1 + Math.floor(k / ROWS) * CW;
           const ry = y + (k % ROWS) * 2.2;

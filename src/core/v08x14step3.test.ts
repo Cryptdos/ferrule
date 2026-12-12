@@ -7,7 +7,7 @@ import { addNetwork, networkData } from "./network";
 import { addressChecks } from "./addresses";
 import { parseProject } from "./validate";
 import { elementTexts } from "./tags";
-import { localGeometry } from "./symbols";
+import { localGeometry, type Prim } from "./symbols";
 import {
   addNetSet,
   addNetSetName,
@@ -107,7 +107,11 @@ describe("E329: List each on its block", () => {
     const one = localGeometry(el, elementTexts(el, p)).bbox;
     updateNetSet(p, net.id, set.id, { count: 20 });
     const two = localGeometry(el, elementTexts(el, p)).bbox;
-    expect(two.w).toBeGreaterThan(one.w);
+    // As wide as its columns, never narrower than with none listed (v0.8 E333 turns round E329's 38-unit column).
+    expect(two.w).toBeGreaterThanOrEqual(one.w);
+    const rows = localGeometry(el, elementTexts(el, p)).prims.filter((q) => q.t === "text" && /^HM-0(01|13)$/.test(q.text)) as Extract<Prim, { t: "text" }>[];
+    expect(rows.length).toBe(2);
+    expect(rows[1]!.at[0]).toBeGreaterThan(rows[0]!.at[0]);
     void page;
   });
   test("can be ticked on a counted set; the diagram's box is unchanged, its first and last tags", () => {
