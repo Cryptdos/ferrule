@@ -20,11 +20,11 @@ function bus(n: number): NetworkData {
 }
 
 describe("E294: read down", () => {
-  test("the controller at the top, each network a column under it, its heading clear of every line and box", () => {
+  test("the controller at the top left, each network a row to its right (v0.8 E325), its heading clear of every line and box", () => {
     const { project } = buildKs01(null);
     const { prims } = networkDiagram(networkData(project));
     const ctrl = at(prims, "A5-6");
-    for (const h of texts(prims).filter((x) => / · \d+ devices?$/.test(x.text))) expect(h.at[1]).toBeGreaterThan(ctrl[1]);
+    for (const h of texts(prims).filter((x) => / · \d+ devices?$/.test(x.text))) expect(h.at[0]).toBeGreaterThan(ctrl[0]);
     // A heading's line crosses no line drawn.
     for (const h of texts(prims).filter((x) => / · \d+ devices?$/.test(x.text))) {
       const y = h.at[1] - 0.8;

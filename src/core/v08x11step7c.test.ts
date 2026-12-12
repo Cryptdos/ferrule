@@ -58,9 +58,8 @@ describe("E293: the drawing", () => {
     expect(t).toContain(plant.netSwitch!.tag);
     expect(t).toContain("Network switch, ten ports");
     expect(t.some((x) => /LAN through a switch · BACnet\/IP · 192\.168\.30\.0\/24 · 2 devices$/.test(x))).toBe(true);
-    // A heading wider than its column's entries on two lines (v0.8.x13, E324): its port and name, then the rest.
-    expect(t).toContain("U18-11 ETH B: LAN straight");
-    expect(t.some((x) => /^BACnet\/IP · .* · 1 device$/.test(x))).toBe(true);
+    // Its heading on one line where its row is wide enough (v0.8 E325).
+    expect(t.some((x) => /^U18-11 ETH B: LAN straight · BACnet\/IP · .* · 1 device$/.test(x))).toBe(true);
   });
   test("each heading clear of every line", () => {
     const { project } = ks();

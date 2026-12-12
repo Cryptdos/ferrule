@@ -8,6 +8,7 @@
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
   import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
@@ -27,7 +28,8 @@
   let addCount = $state(1);
   let addKind: NetPortKind = $state("ethernet");
 
-  const diagram = $derived(networkDiagram(networkData(editor.project)));
+  /** Every part of the diagram as its sheets have it (v0.8 E325), one under the other. */
+  const diagram = $derived(networkDiagram(networkData(editor.project), 146, { height: NET_SHEET_H, part: 0 }));
   const nets = $derived(editor.project.networks ?? []);
   const net = $derived(nets.find((n) => n.id === editor.networkPick) ?? nets[0]);
   /** In order: from the drawing when its serial port is wired (v0.4.x M7), else Design's row order. */

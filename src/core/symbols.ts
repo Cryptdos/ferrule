@@ -12,7 +12,7 @@ import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
 import { bomTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
-import { networkDiagram, type NetworkData } from "./networkdraw";
+import { NET_SHEET_H, networkDiagram, type NetworkData } from "./networkdraw";
 import {
   type Dir,
   type Rect,
@@ -2336,11 +2336,15 @@ const SYMBOLS: SymbolDef[] = [
     name: "Network diagram",
     group: "Tables",
     palette: true,
-    params: [{ key: "width", label: "Width (units)", type: "number", min: 40, max: 150, default: 146 }],
+    params: [
+      { key: "width", label: "Width (units)", type: "number", min: 40, max: 150, default: 146 },
+      // Which part it draws (v0.8 E325): a diagram past a sheet's height carries on onto the next.
+      { key: "part", label: "Part", type: "number", min: 1, max: 20, default: 1 },
+    ],
     kind: () => null,
     draw(el, t) {
-      // Redrawn from Design's networks every time (design-v0.4 §7), like the controller map.
-      const r = networkDiagram(t?.network ?? { lans: [], buses: [], loose: [] }, num(el, "width", 146, 40, 150));
+      // Redrawn from Design's networks every time (design-v0.4 §7), like the controller map; its part, a sheet high (v0.8 E325).
+      const r = networkDiagram(t?.network ?? { lans: [], buses: [], loose: [] }, num(el, "width", 146, 40, 150), { height: NET_SHEET_H, part: num(el, "part", 1, 1, 20) });
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },

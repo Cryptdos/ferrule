@@ -326,7 +326,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const data = JSON.stringify(project).replace(/</g, "\\u003c");
     const auto = c.req.query("autoprint") === "1";
     const solo = Number(c.req.query("page")) || 0;
-    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.page)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : "";
+    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.pages)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : "";
     const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};${only}</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });
