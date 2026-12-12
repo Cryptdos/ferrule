@@ -6,7 +6,7 @@
    */
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
-  import type { EquipmentKind, NetPortKind } from "../../core/model";
+  import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
   import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -238,7 +238,7 @@
           </tbody>
         </table>
       {:else}
-        <p class="hint">None yet: a switch, a gateway, a level converter or a patch point in the panel, with its ports.</p>
+        <p class="hint">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>
       {/if}
       <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) equipPick = id; }}>
         <option value="">Add equipment…</option>
@@ -261,7 +261,9 @@
             </label>
           </div>
           <label>Description <input value={q.description} onchange={(e) => editor.apply((p) => updatePlant(p, q.id, { description: e.currentTarget.value }))} /></label>
-          {#if q.equipment !== "patch"}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{:else}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>{/if}
+          {#if q.equipment === "patch"}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>
+          {:else if q.ports?.some((x) => x.powers)}<p class="hint">Powered over {q.ports.find((x) => x.powers)!.name} (PoE): no + and − of its own.</p>
+          {:else}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{/if}
           <div class="sub">Ports</div>
           <!-- A row a port (E324): its kind and its name, as a module's terminal is named; dragged by its handle (E303). -->
           {#each q.ports ?? [] as port, i (port.key)}
@@ -273,6 +275,15 @@
                 {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
               </select>
               <input value={port.name} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { name: e.currentTarget.value }))} />
+              {#if port.kind === "fibre"}
+                <!-- A fibre port's connector (v0.8 E330): how it's drawn and what's written by it, nothing else. -->
+                <select class="conn" aria-label="Connector" title="Connector: how the port is drawn and what's written by it" value={port.connector ?? "sfp"} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { connector: e.currentTarget.value as FibreConnector }))}>
+                  {#each FIBRE_CONNECTORS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+                </select>
+              {:else if port.kind === "ethernet" && q.equipment !== "patch"}
+                <!-- PoE (v0.8 E330): one port of an item at most; ticked, its + and − go. -->
+                <label class="tick poe" title="Powered over this port (PoE): no + and − of its own. One port at most"><input type="checkbox" checked={port.powers === true} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { powers: e.currentTarget.checked }))} /> Powers it</label>
+              {/if}
               <button class="x" title="Remove the port" onclick={() => editor.apply((p) => removeEquipmentPort(p, q.id, port.key))}>✕</button>
             </div>
           {/each}
@@ -432,12 +443,25 @@
   .portrow.over {
     border-top: 2px solid var(--accent);
   }
-  .portrow input {
+  .portrow input:not([type="checkbox"]) {
     flex: 1;
-    min-width: 0;
+    min-width: 4.5em;
+  }
+  /* A port's kind beside its name (v0.8 E330): the name keeps room with a connector or Powers it beside it. */
+  .portrow select:not(.conn) {
+    flex: none;
+    width: 8em;
   }
   .portadd input {
     width: 4em;
+  }
+  .portrow select.conn {
+    flex: none;
+    width: 7.6em;
+  }
+  label.poe {
+    flex: none;
+    white-space: nowrap;
   }
   .grip {
     cursor: grab;

@@ -61,7 +61,8 @@ describe("E324b: To draw, Layout and the bill of materials", () => {
   test("To draw: each piece of equipment under Networked Devices, a block each, drawn on the network sheet", () => {
     const { project, plant } = ks();
     const eq = toDraw(project).equipment;
-    expect(eq.map((t) => t.item.id).sort()).toEqual([plant.netSwitch!.id, plant.mbusGateway!.id, plant.patchPoint!.id].sort());
+    // With sheet 26's two converters (v0.8.x14, E330).
+    expect(eq.map((t) => t.item.id).sort()).toEqual([plant.netSwitch!.id, plant.mbusGateway!.id, plant.patchPoint!.id, plant.pulseConverter!.id, plant.mediaConverter!.id].sort());
     expect(eq.every((t) => t.sheets.length === 1)).toBe(true);
     expect(toDraw(project).panel.some((t) => t.item.equipment)).toBe(false);
     const view = readFileSync(new URL("../web/components/ToDrawView.svelte", import.meta.url), "utf8");

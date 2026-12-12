@@ -21,7 +21,7 @@
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, placeSetBlock, setGroups } from "../core/runs";
-import { addEquipment, setEquipmentPorts } from "../core/equipment";
+import { addEquipment, addEquipmentPorts, setEquipmentPorts, updateEquipmentPort } from "../core/equipment";
 import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/addresses";
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
@@ -78,7 +78,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1448,7 +1448,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   nsw.pins = { ...nsw.pins, "1": { id: "+" }, "2": { id: "−" } };
   setEquipmentPorts(p, nsw.id, [
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ key: `~P${i}`, kind: "ethernet" as const, name: `PORT ${i}` })),
-    ...[1, 2].map((i) => ({ key: `~F${i}`, kind: "fibre" as const, name: `SFP${i}` })),
+    // E330 (v0.8.x14): its two fibre ports by their connector: one SFP, one SC duplex (named FX1).
+    { key: "~F1", kind: "fibre" as const, name: "SFP1" },
+    { key: "~F2", kind: "fibre" as const, name: "FX1", connector: "sc" as const },
   ]);
   // A gateway on the LAN through the switch, its M-Bus port carrying a bus of heat meters; a patch point ETH B passes
   // through on its way to the meter (never a box on the diagram).
@@ -1704,6 +1706,35 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     // E307 (v0.8.x13): NOT THROUGH's own legend plate set yellow, with 2 holes: it grows to keep its words clear of them.
     if (i === 4) updateGaItem(p, platesSheet.id, g.id, { legendPlate: { colour: "yellow", fixing: "2" } });
   });
+  // ---------------------------------------------------------------- 26. More network equipment (E330)
+  // v0.8.x14: a pulse converter (two pulse inputs, wired as any terminal, an RS-485 port, 24 V from the rails) and a media
+  // converter powered over its Ethernet port (PoE: no + and −), with a duplex LC fibre port. Kinds, not devices.
+  const eqSheet = sheet("Network equipment");
+  page = eqSheet;
+  const pcv = addEquipment(p, "pulse");
+  addEquipmentPorts(p, pcv.id, "pulse", 2);
+  addEquipmentPorts(p, pcv.id, "rs485", 1);
+  const mcv = addEquipment(p, "media");
+  addEquipmentPorts(p, mcv.id, "ethernet", 1);
+  addEquipmentPorts(p, mcv.id, "fibre", 1, "lc");
+  updateEquipmentPort(p, mcv.id, mcv.ports![0]!.key, { powers: true });
+  Object.assign(plant, { pulseConverter: pcv, mediaConverter: mcv });
+  const eq24 = rail(V24!.id, 4, 12, 136);
+  const eq0 = rail(V0!.id, 4, 16, 136);
+  const pcvv = placePlantView(p, eqSheet.id, pcv.id, [20, 34]);
+  const mcvv = placePlantView(p, eqSheet.id, mcv.id, [84, 34]);
+  w([eq24, String(Math.round(terminalPoint(pcvv, "1")![0]) - 4)], [pcvv, "1"]);
+  w([pcvv, "2"], [eq0, String(Math.round(terminalPoint(pcvv, "2")![0]) - 4)]);
+  note(6, 70, [
+    "More network equipment (E330), made in the Network view:",
+    "a pulse converter, DI1 and DI2 two terminals each, wired",
+    "as any terminal, COM A, 24 V from the rails; a media",
+    "converter powered over ETH1 (Powers it: no + and −), its",
+    "fibre port LC duplex (FX1). Sheet 18's switch: SFP1, FX1",
+    "SC duplex.",
+  ]);
+  routePage(avoid, eqSheet);
+  parts.mediaConverterView = mcvv;
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1742,7 +1773,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet },
     ga,
     parts,
     wires,
