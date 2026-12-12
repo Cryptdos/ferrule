@@ -669,3 +669,4 @@ Later: render the example and compare it against a stored result, so layout chan
 ## 18. References
 
 - IEC symbol shapes for reference: https://symbols.radicasoftware.com/225/iec-symbols (draw our own; don't copy files unless the licence allows reuse).
+| v0.8.x15, step 2 (2026-12-12) | E333: `drawRun`'s `colW` sizes a listed set's column from `textWidth` of its widest tag and address (2.7 box, 1.5 gap, 1.5 after); the block `max(40, columns, heading)`; `CW` 38 goes. | A column as wide as what's in it fits more on a sheet and keeps each address by its tag. |

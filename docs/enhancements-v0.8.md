@@ -4003,7 +4003,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's diagram: ETH A to U18-33, then P18-55 and U18-60 a row under it, then the M-Bus under U18-60. A LAN with a switch through a switch, in a test.
 
-- [ ] **E333. A set listed on its block: columns as wide as what's in them.** *Tweak. E329, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
+- [x] **E333. A set listed on its block: columns as wide as what's in them.** *Built: PR 403.* *Tweak. E329, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
 
   **What's wrong.** *Your remarks:* the listed set is quite a nice solve and scales quite well, but it has too much width padding: compress it width-wise so it fits more. On 0.8.204 each column is 38 units, so 32 heat meters take three columns and most of a sheet's width, each address far from its tag.
 
