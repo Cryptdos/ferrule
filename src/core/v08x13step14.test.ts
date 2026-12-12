@@ -34,16 +34,17 @@ describe("E323: the network the controller sits on", () => {
 });
 
 describe("E323: a line a network", () => {
-  test("each network leaves the controller's foot from a place of its own, and no two lines share a place", () => {
+  test("each network leaves the controller from a place of its own, and no two lines share a place", () => {
     const { project: p } = buildKs01(null);
     const d = networkData(p);
     const dg = networkDiagram(d);
     // Since step 16 (E324), a network leaving a gateway leaves its box, not the controller.
     const n = [...d.lans, ...d.buses].filter((x) => !x.from).length;
-    // Lines that start on the controller's foot: one a network, each at its own x.
-    const ctlTop = Math.max(...lines(dg.prims).filter((l) => l.dash && l.pts[0]![1] === 0).map((l) => l.pts[2]![1])) + 7;
-    const feet = lines(dg.prims).filter((l) => l.pts.length === 4 && Math.abs(l.pts[0]![1] - (ctlTop + 7)) < 0.01);
-    expect(feet.length).toBe(n);
-    expect(new Set(feet.map((l) => l.pts[0]![0])).size).toBe(n);
+    // Since v0.8.x14 (E325), from its side: a lane each, out, across to its turn and down, each at its own height and turn.
+    const right = Math.max(...lines(dg.prims).filter((l) => l.pts.length === 3).map((l) => l.pts[0]![0]));
+    const lanes = lines(dg.prims).filter((l) => l.pts.length === 3 && l.pts[0]![0] === right);
+    expect(lanes.length).toBe(n);
+    expect(new Set(lanes.map((l) => l.pts[0]![1])).size).toBe(n);
+    expect(new Set(lanes.map((l) => l.pts[1]![0])).size).toBe(n);
   });
 });

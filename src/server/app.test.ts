@@ -101,8 +101,10 @@ describe("PDF export", () => {
     const a = createApp({ storage, assets: { get: async (path) => (path === "/index.html" ? new Response(html) : null) } });
     const text = await (await a.request("/print/fan-panel?network=1")).text();
     const data = JSON.parse(/__FERRULE_PRINT__=(.*?);window\.__FERRULE_AUTOPRINT__/.exec(text)![1]!);
-    const only = JSON.parse(/__FERRULE_ONLY__=(".*?");/.exec(text)![1]!);
-    const sheet = data.pages.find((p: { id: string }) => p.id === only);
+    // A page a part (v0.8 E325): this one fits one.
+    const only = JSON.parse(/__FERRULE_ONLY__=(\[.*?\]);/.exec(text)![1]!) as string[];
+    expect(only).toHaveLength(1);
+    const sheet = data.pages.find((p: { id: string }) => p.id === only[0]);
     expect([sheet.title, sheet.alone, sheet.elements[0].symbol]).toEqual(["Network diagram", true, "netmap"]);
     // Nothing is added to the project.
     expect((await storage.load("fan-panel")).pages.some((p) => p.title === "Network diagram")).toBe(false);

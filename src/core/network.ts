@@ -464,23 +464,38 @@ export function networkData(project: Project): NetworkData {
  * The network diagram by itself (v0.8 E294), for its own PDF: a copy of the project with the diagram's sheet added, the
  * one to print, with the set's title block, titled *Network diagram*, *1 of 1*. Nothing is added to the project.
  */
-export function networkSheetOnly(project: Project): { project: Project; page: string } {
-  // The set's sheets stay in the copy, as the diagram traces the wiring on them; only the diagram's is printed.
+export function networkSheetOnly(project: Project): { project: Project; pages: string[] } {
+  // The set's sheets stay in the copy, as the diagram traces the wiring on them; only the diagram's are printed, a
+  // page a part (v0.8 E325).
   // A plain copy (an editor's project is a proxy, which structuredClone can't take).
   const copy = JSON.parse(JSON.stringify(project)) as Project;
-  const page = placeNetworkSheet(copy);
-  page.alone = true;
-  return { project: copy, page: page.id };
+  const pages = placeNetworkSheets(copy);
+  for (const page of pages) page.alone = true;
+  return { project: copy, pages: pages.map((p) => p.id) };
 }
 
+/** How many sheets the diagram takes (v0.8 E325), at a sheet's width and height. */
+export const networkParts = (project: Project): number => networkDiagram(networkData(project), 146, { height: NET_SHEET_H }).parts;
+
+/** *Place as sheet* (v0.8 E325): as many sheets as the diagram takes, each drawing its part. The first is returned. */
 export function placeNetworkSheet(project: Project): Page {
-  const page = addPage(project, "Network diagram");
-  page.spare = true;
-  addElement(project, page.id, "netmap", [2, 3], { params: { width: 146 } });
-  return page;
+  return placeNetworkSheets(project)[0]!;
+}
+
+export function placeNetworkSheets(project: Project): Page[] {
+  const n = networkParts(project);
+  const out: Page[] = [];
+  for (let part = 1; part <= n; part++) {
+    const page = addPage(project, n > 1 ? `Network diagram ${part} of ${n}` : "Network diagram");
+    page.spare = true;
+    addElement(project, page.id, "netmap", [2, 3], { params: { width: 146, ...(part > 1 ? { part } : {}) } });
+    out.push(page);
+  }
+  return out;
 }
 
 export { networkDiagram, type NetworkData } from "./networkdraw";
+import { NET_SHEET_H, networkDiagram } from "./networkdraw";
 
 /**
  * Where a bus comes back into the panel (v0.8 E294): its runs' RETURN wired (v0.8 E295), the terminals those wires land

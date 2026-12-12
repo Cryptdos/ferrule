@@ -3906,7 +3906,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01, DB-01 and CP-02: the row in the Devices view, the line on the bill of materials before and after a device is picked, and Check's count.
 
-- [ ] **E325. The network diagram: a row a network, fanned from the controller's side, in stacks.** *Tweak. E294, E323, E324, DE-63, DE-99. Raised 12 Dec 2026, on build 0.8.198, with your two sketches. Ruled 12 Dec 2026: the third picture (rows, a second stack when the sheet is full). **For the fourteenth fix build.** Turns round E323's columns under the controller's foot and x13's §6 call on a gateway's bus.*
+- [x] **E325. The network diagram: a row a network, fanned from the controller's side, in stacks.** *Built: PR 399.* *Tweak. E294, E323, E324, DE-63, DE-99. Raised 12 Dec 2026, on build 0.8.198, with your two sketches. Ruled 12 Dec 2026: the third picture (rows, a second stack when the sheet is full). **For the fourteenth fix build.** Turns round E323's columns under the controller's foot and x13's §6 call on a gateway's bus.*
 
   **What's wrong.** *Your remarks:* the network diagram seems to break down slightly when you put additionals on it; might need to revise the routing of the networks. On 0.8.198, a bus leaving a gateway ran down through another network's band. *Of the columns kept (the second picture):* its wiring isn't accurate. *Of the rows:* accurate; let it grow down a page height, then a second column; it has a natural way of following onto the next sheet.
 

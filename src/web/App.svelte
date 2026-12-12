@@ -14,7 +14,8 @@
   const autoprint = (window as { __FERRULE_AUTOPRINT__?: boolean }).__FERRULE_AUTOPRINT__ === true;
   const solo = (window as { __FERRULE_SOLO__?: number }).__FERRULE_SOLO__ ?? 0;
   /** One sheet printed by itself (v0.8 E294: the network diagram's own PDF). */
-  const only = (window as { __FERRULE_ONLY__?: string }).__FERRULE_ONLY__ ?? "";
+  /** The network diagram's own sheets (v0.8 E294, a page a part since E325). */
+  const only = (window as { __FERRULE_ONLY__?: string[] }).__FERRULE_ONLY__ ?? [];
   /** The label plates for the engraver (v0.8 E4: *Export label plates…*). */
   const plates = (window as { __FERRULE_PLATES__?: boolean }).__FERRULE_PLATES__ === true;
 

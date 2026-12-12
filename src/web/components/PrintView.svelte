@@ -5,11 +5,11 @@
   import Sheet from "./Sheet.svelte";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
-  /** `only`: print that sheet alone (v0.8 E294: the network diagram's own PDF). */
+  /** `only`: print those sheets alone (v0.8 E294: the network diagram's own PDF, a page a part since E325). */
   /** `plates`: the label plates for the engraver in place of the sheets (v0.8 E4). */
-  let { project, autoprint = false, solo = 0, only = "", plates = false }: { project: Project; autoprint?: boolean; solo?: number; only?: string; plates?: boolean } = $props();
+  let { project, autoprint = false, solo = 0, only = [], plates = false }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean } = $props();
 
-  const pages = $derived(only ? project.pages.filter((p) => p.id === only) : solo ? project.pages.filter((p) => p.number === solo) : project.pages);
+  const pages = $derived(only.length ? project.pages.filter((p) => only.includes(p.id)) : solo ? project.pages.filter((p) => p.number === solo) : project.pages);
 
   $effect(() => {
     document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : ""} — print`;
