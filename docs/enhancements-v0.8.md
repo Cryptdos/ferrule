@@ -3982,7 +3982,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: a pulse converter and a media converter added in the Network view, their blocks on a sheet; the switch's fibre ports as SFP and SC duplex; an Ethernet port ticked *Powers it* and the + and − gone.
 
-- [ ] **E331. The Network view: room under the drawing while *Devices on it* is open.** *Fix. E327, DE-99. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
+- [x] **E331. The Network view: room under the drawing while *Devices on it* is open.** *Built: PR 402.* *Fix. E327, DE-99. Raised and ruled 12 Dec 2026, on build 0.8.204. **For the fifteenth fix build.***
 
   **What's wrong.** *Your remark:* need to pad the bottom of the network drawing when the devices-on-it fly-out is expanded, so you can scroll to the bottom to view the entire network diagram during edits. On 0.8.204 the open table lies over the drawing's foot, and the drawing can't be scrolled past it.
 
@@ -3991,7 +3991,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Bus with sets* picked, the table open: scroll to the drawing's foot; the last row and *Comms, on no network* clear of the table.
 
-- [ ] **E332. The network diagram: a switch is a layer.** *Fix. E325, E293, DE-63. Raised and ruled 12 Dec 2026, on build 0.8.204, with your sketch. **For the fifteenth fix build.** Turns round E325's "a switch is a box on its LAN's row, the devices through it on the line after it".*
+- [x] **E332. The network diagram: a switch is a layer.** *Built: PR 402.* *Fix. E325, E293, DE-63. Raised and ruled 12 Dec 2026, on build 0.8.204, with your sketch. **For the fifteenth fix build.** Turns round E325's "a switch is a box on its LAN's row, the devices through it on the line after it".*
 
   **What's wrong.** *Your remarks:* P18-55 and U18-60 go through the switch according to the drawing (controller → switch → P18-55 and so on), so the diagram isn't technically correct. Going by IEEE or Cisco network block diagrams, a switch counts as a layer, as in the sketch (controller → switch → display and gateway → M-Bus). On 0.8.204 the switch, the display and the gateway hang side by side off ETH A's line, which reads as three devices on the controller's port.
 

@@ -96,6 +96,8 @@
   const candidates = $derived(net ? offeredFor(editor.project, net) : []);
   /** Its devices folded at the drawing's foot (v0.8 E327): folded to start, and as set by hand while the view is open. */
   let devOpen = $state(false);
+  /** The open table's height: room under the drawing as tall, so its foot scrolls up clear of it (v0.8 E331). */
+  let devH = $state(0);
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   /** The folded line's count: its devices, and its sets with how many they hold. */
   const devSaid = $derived(
@@ -105,7 +107,7 @@
 
 <div class="nview">
   <div class="panel draw">
-    <div class="dscroll">
+    <div class="dscroll" style:padding-bottom={devOpen && net ? `${devH + 12}px` : null}>
       <!-- Interface, not sheet (v0.8 E275): its lines and text in the theme's text on its panel. *Place as sheet* still makes ink on paper.
            The picked network's prims in the accent (v0.8 E326). -->
       <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
@@ -117,7 +119,7 @@
     {#if net}
       <div class="dfoot" class:open={devOpen}>
         {#if devOpen}
-          <div class="dpanel" role="region" aria-label="Devices on it">
+          <div class="dpanel" role="region" aria-label="Devices on it" bind:offsetHeight={devH}>
             <div class="addresses">
               {#if net.byOthers}
                 <p class="hint">Addresses by others: none is asked for here.</p>

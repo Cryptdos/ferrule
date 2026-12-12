@@ -96,6 +96,8 @@ As the kickoff says.
 ## 6. Changed during build
 
 - **Step 0 (PR 401):** the list and this plan come in; `CLAUDE.md` names this build. Nothing more was logged in the folder.
+- **Step 1 (PR 402), E332:** a switch's layer has no heading of its own (it's the same network as the row above), and starts 1.5 units under the gap, as a gateway's network's line does. On a LAN, a switch with anything through it goes last on its row, as equipment a network leaves does, so its layer hangs clear. The no-crossing check E325's tests used is moved to `src/core/netfaults.testkit.ts`, shared by both builds' tests; E325's test of the switch on its row is replaced by E332's.
+- **Step 1, E331:** the room is the open table's height plus the drawing's own 12 px padding; folded, none.
 
 ## 7. What follows
 

@@ -151,7 +151,10 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     | { kind: "back"; text: string };
   const entryH = (e: Entry) => (e.kind === "set" ? RUN_H : e.kind === "back" ? BACK_H : e.kind === "switch" ? SW_H : DEV_H);
   const tagOfEntry = (n: NetworkRun, e: Entry) => (e.kind === "device" ? n.devices[e.k]! : e.kind === "switch" ? n.switches![e.k]!.tag : e.kind === "set" ? e.set.tags : e.text);
-  /** A row's entries: its devices with its runs' sets at their places, a switch then what's through it (v0.8 E293). */
+  /**
+   * A row's entries: its devices with its runs' sets at their places, and its switches. What's through a switch is a
+   * row of its own under it (v0.8 E332: a switch is a layer), so a row holds only what's reached from `from` straight.
+   */
   const entriesUnder = (n: NetworkRun, from: number): Entry[] => {
     const ks = n.devices.map((_t, k) => k).filter((k) => (n.via?.[k] ?? -1) === from);
     const out: Entry[] = [];
@@ -165,7 +168,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     for (const r of runs) if (r.at >= placed || !ks.length) for (const set of r.sets) if (!out.some((e) => e.kind === "set" && e.set === set)) out.push({ kind: "set", set });
     (n.switches ?? []).forEach((sw, k) => {
       if (sw.via !== from) return;
-      out.push({ kind: "switch", k }, ...entriesUnder(n, k));
+      out.push({ kind: "switch", k });
     });
     return out;
   };
@@ -219,21 +222,29 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
    * where its line starts (the lane, or the equipment's foot). Returns its prims, its height, and each box's foot.
    */
   type Drawn = { prims: Prim[]; h: number; feet: Map<string, [number, number]>; right: number; lineY: number };
-  const drawRow = (n: NetworkRun, x: number, y: number, right: number, from: [number, number] | null, lineFromX: number): Drawn => {
+  /** A switch with anything through it: it has a layer under it (v0.8 E332). */
+  const hasLayer = (n: NetworkRun, k: number) =>
+    n.devices.some((_t, i) => (n.via?.[i] ?? -1) === k) || (n.runs ?? []).some((r) => r.via === k) || (n.switches ?? []).some((sw) => sw.via === k);
+  /**
+   * A row: `via` -1 the network's own (its heading, then what its port reaches straight), else the layer under switch
+   * `via` (no heading: it's the same network, its line dropped from the switch's foot).
+   */
+  const drawRow = (n: NetworkRun, via: number, x: number, y: number, right: number, from: [number, number] | null, lineFromX: number): Drawn => {
     const prims: Prim[] = [];
     const feet = new Map<string, [number, number]>();
-    let es = entriesUnder(n, -1);
-    // A LAN's entries with a network of their own go last (a star has no order), so the rows under it hang clear.
+    let es = entriesUnder(n, via);
+    // A LAN's entries with anything under them go last (a star has no order), so the rows under them hang clear.
     if (n.net.kind === "lan") {
       const parents = new Set((childrenOf.get(n) ?? []).map((c) => c.from!));
-      es = [...es.filter((e) => !parents.has(tagOfEntry(n, e))), ...es.filter((e) => parents.has(tagOfEntry(n, e)))];
+      const under = (e: Entry) => parents.has(tagOfEntry(n, e)) || (e.kind === "switch" && hasLayer(n, e.k));
+      es = [...es.filter((e) => !under(e)), ...es.filter(under)];
     }
     const cap = n.net.kind === "lan" ? 16 : 24;
     const shown = es.slice(0, cap);
-    if (n.net.kind === "bus" && n.back) shown.push({ kind: "back", text: n.back });
+    if (via < 0 && n.net.kind === "bus" && n.back) shown.push({ kind: "back", text: n.back });
     // The heading, clear of the line coming down to it: right of a drop from equipment where it fits, else at the left.
     const avail = right - x;
-    let hl = headLines(n, avail);
+    let hl = via < 0 ? headLines(n, avail) : [];
     let hx = x + 1.2;
     if (from) {
       const fits = (ls: string[]) => from[0] + 1.2 + headW(ls) <= right;
@@ -243,10 +254,10 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
         hx = fits(hl) ? from[0] + 1.2 : x + 1.2;
       }
     }
-    const others = n.net.byOthers ? HEAD_LH : 0;
+    const others = via < 0 && n.net.byOthers ? HEAD_LH : 0;
     hl.forEach((l, k) => prims.push(txt(hx, y + 2 + HEAD_LH * k, l, NOTE, "start")));
     if (others) prims.push(txt(hx, y + 2 + HEAD_LH * hl.length, "addresses by others", NOTE, "start"));
-    const ly0 = y + 2 + HEAD_LH * (hl.length - 1) + others + 1.8;
+    const ly0 = via < 0 ? y + 2 + HEAD_LH * (hl.length - 1) + others + 1.8 : y + 1.5;
     // The line to it: from the lane, or down from its equipment's foot.
     if (from) prims.push(line(from, [from[0], ly0]));
     let maxRight = Math.max(hx + headW(hl), x);
@@ -310,7 +321,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
       const a = n.addresses?.[e.k];
       if (addressed && a) prims.push(txt(bx + devW / 2, ty + 1.9, a, DETAIL));
     } else if (e.kind === "switch") {
-      // A switch (v0.8 E293, E325): a box on its LAN's row, bold, what's through it after it on the line.
+      // A switch (v0.8 E293, E332): a box on its row, bold; what's through it is the row under it.
       const sw = n.switches![e.k]!;
       prims.push(box(bx, by, devW, SW_H));
       feet.set(sw.tag, [bx + devW / 2, by + SW_H]);
@@ -336,19 +347,27 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
    * from x to right. A single child starts at the stack's left; several, each at its equipment's foot, the furthest
    * right first, so no drop runs through another's row.
    */
-  const drawGroup = (n: NetworkRun, x: number, y: number, right: number, from: [number, number] | null, lineFromX: number): Drawn => {
-    const me = drawRow(n, x, y, right, from, lineFromX);
+  const drawGroup = (n: NetworkRun, x: number, y: number, right: number, from: [number, number] | null, lineFromX: number, via = -1): Drawn => {
+    const me = drawRow(n, via, x, y, right, from, lineFromX);
     const prims = [...me.prims];
     // Every prim of a network's own drawing says which it is (v0.8 E326).
     for (const p of prims) p.net = n.net.id;
     const feet = new Map(me.feet);
     let h = me.h;
     let maxRight = me.right;
-    const kids = (childrenOf.get(n) ?? []).filter((c) => feet.has(c.from!)).sort((a, b) => feet.get(b.from!)![0] - feet.get(a.from!)![0]);
-    for (const c of kids) {
-      const foot = feet.get(c.from!)!;
-      const cx = kids.length === 1 ? x : foot[0] - 2;
-      const g = drawGroup(c, cx, y + h + 3, right, foot, cx + 2 + devW / 2);
+    // Under the row: each switch's layer (v0.8 E332) and each network leaving equipment on it, the furthest right first.
+    type Kid = { foot: [number, number]; draw: (cx: number, cy: number, foot: [number, number]) => Drawn };
+    const kids: Kid[] = [];
+    (n.switches ?? []).forEach((sw, k) => {
+      if (sw.via !== via || !me.feet.has(sw.tag) || !hasLayer(n, k)) return;
+      kids.push({ foot: me.feet.get(sw.tag)!, draw: (cx, cy, foot) => drawGroup(n, cx, cy, right, foot, cx + 2 + devW / 2, k) });
+    });
+    for (const c of childrenOf.get(n) ?? [])
+      if (me.feet.has(c.from!)) kids.push({ foot: me.feet.get(c.from!)!, draw: (cx, cy, foot) => drawGroup(c, cx, cy, right, foot, cx + 2 + devW / 2) });
+    kids.sort((a, b) => b.foot[0] - a.foot[0]);
+    for (const kid of kids) {
+      const cx = kids.length === 1 ? x : kid.foot[0] - 2;
+      const g = kid.draw(cx, y + h + 3, kid.foot);
       prims.push(...g.prims);
       for (const [k, v] of g.feet) feet.set(k, v);
       h += 3 + g.h;
