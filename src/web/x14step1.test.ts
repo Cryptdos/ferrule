@@ -1,0 +1,114 @@
+/**
+ * v0.8.x14 step 1: the Network view (E326, E327, E328). What can go on a network and the diagram's marking are pure and
+ * run here; the fold and the highlight live in components that can't be run under `bun test`, so this reads their source.
+ */
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildKs01 } from "../bench/ks01";
+import { newProject, plantLabel } from "../core/model";
+import { addNetwork, networkData, networkDiagram, offeredFor, putOnNetwork } from "../core/network";
+import { addPlant } from "../core/ops";
+import { setPlantDesign } from "../core/design";
+import { addEquipment, addEquipmentPorts } from "../core/equipment";
+
+const src = (f: string) => readFileSync(join(import.meta.dir, f), "utf8");
+
+describe("E326: the picked network stands out", () => {
+  test("every prim of a network's drawing says which it is; the controller's box is none's", () => {
+    const { project: p } = buildKs01(null);
+    const { prims } = networkDiagram(networkData(p));
+    const ids = new Set(p.networks!.map((n) => n.id));
+    for (const n of p.networks!) expect(prims.some((x) => x.net === n.id)).toBe(true);
+    expect(prims.every((x) => x.net === undefined || ids.has(x.net))).toBe(true);
+    // The controller's box and words are of no network.
+    expect(prims.some((x) => x.t === "text" && x.net === undefined)).toBe(true);
+    // A network's heading is its own.
+    const mbus = p.networks!.find((n) => n.name === "M-Bus from the gateway")!;
+    expect(prims.some((x) => x.t === "text" && x.net === mbus.id && x.text.includes("M-Bus from the gateway"))).toBe(true);
+  });
+  test("the view passes the picked network; the sheet and the PDF never do", () => {
+    const view = src("components/NetworkView.svelte");
+    expect(view).toContain("<Prims prims={diagram.prims} pick={net?.id} />");
+    expect(view).toMatch(/tr\.on td:first-child \{\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
+    const prims = src("components/Prims.svelte");
+    expect(prims).toMatch(/\.hl \{\s*--prim-ink: var\(--accent\);/);
+    // Nothing else draws with a pick.
+    for (const f of ["components/Sheet.svelte", "components/ElementView.svelte"]) {
+      try {
+        expect(src(f)).not.toContain("pick={");
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+      }
+    }
+  });
+});
+
+describe("E327: a network's devices fold away at the foot", () => {
+  const view = src("components/NetworkView.svelte");
+  test("one line at the drawing's foot, folded to start, opening upward over the drawing", () => {
+    expect(view).toContain("let devOpen = $state(false);");
+    expect(view).toContain('<span class="dk">Devices on it</span>');
+    expect(view).toMatch(/\.dpanel \{[^}]*position: absolute;[^}]*bottom: 100%;/);
+    // The table is inside the fold, under the drawing's own scroll.
+    expect(view.indexOf('<div class="dscroll">')).toBeLessThan(view.indexOf('<div class="dfoot"'));
+    expect(view.indexOf('<div class="dfoot"')).toBeLessThan(view.indexOf('<table class="addr">'));
+  });
+  test("Add set opens it", () => {
+    expect(view).toMatch(/addNetSet\(p, net\.id\)\.id\)\); if \(id\) \{ opened = \[\.\.\.opened, id\]; devOpen = true; \}/);
+  });
+});
+
+describe("E328: Put a device on it lists only what can go on that network", () => {
+  test("KS-01: M-Bus from the gateway and Bus with sets offer nothing; a LAN offers its Ethernet plant and the switch", () => {
+    const { project: p } = buildKs01(null);
+    const offered = (name: string) => offeredFor(p, p.networks!.find((n) => n.name === name)!).map(plantLabel);
+    expect(offered("M-Bus from the gateway")).toEqual([]);
+    expect(offered("Bus with sets")).toEqual([]);
+    const lan = p.networks!.find((n) => n.name === "LAN with a set")!;
+    const items = offeredFor(p, lan);
+    // No hardwired plant, no patch point, no module; the gateway's one Ethernet port is taken by the LAN it's on.
+    expect(items.every((it) => !it.module && it.equipment !== "patch" && (it.equipment || it.connects))).toBe(true);
+    expect(items.some((it) => it.equipment === "gateway")).toBe(false);
+    expect(items.some((it) => it.equipment === "switch")).toBe(true);
+  });
+  test("by device, by protocol, by the plant's own ports", () => {
+    const p = newProject("t");
+    const lan = addNetwork(p, "lan", "BACnet/IP");
+    const bus = addNetwork(p, "bus", "Modbus RTU");
+    const mbus = addNetwork(p, "bus", "M-Bus");
+    const hard = addPlant(p, "", "Pump", ["1", "2"]);
+    const loose = addPlant(p, "", "Comms, no ports drawn", []);
+    setPlantDesign(p, loose.id, { connects: "comms" });
+    const rtu = addPlant(p, "", "Meter", ["~+", "~-"], { pins: { "~+": { id: "+", group: "COM", port: true }, "~-": { id: "-", group: "COM", port: true } } });
+    setPlantDesign(p, rtu.id, { connects: "comms", protocol: "Modbus RTU" });
+    const names = (n: typeof lan) => offeredFor(p, n).map((x) => x.description);
+    expect(names(lan)).toEqual(["Comms, no ports drawn"]);
+    expect(names(bus)).toEqual(["Comms, no ports drawn", "Meter"]);
+    expect(names(mbus)).toEqual(["Comms, no ports drawn"]);
+    expect(names(lan)).not.toContain(hard.description);
+    // A device that says what it speaks governs.
+    p.devices = [{ id: "d1", name: "Thing", maker: "", part: "", kind: "plant", w: 0, h: 0, d: 0, comms: { serial: ["M-Bus"] } } as never];
+    hard.device = "d1";
+    expect(names(mbus)).toContain("Pump");
+    expect(names(bus)).not.toContain("Pump");
+    expect(names(lan)).not.toContain("Pump");
+    // Equipment: a free port of the network's kind; a patch point never; one on it already never.
+    const sw = addEquipment(p, "switch");
+    expect(names(lan)).not.toContain(sw.description);
+    addEquipmentPorts(p, sw.id, "ethernet", 2);
+    expect(names(lan)).toContain(sw.description);
+    expect(names(bus)).not.toContain(sw.description);
+    const pp = addEquipment(p, "patch");
+    addEquipmentPorts(p, pp.id, "ethernet", 2);
+    expect(names(lan)).not.toContain(pp.description);
+    putOnNetwork(p, [loose.id], lan.id);
+    expect(names(lan)).not.toContain("Comms, no ports drawn");
+  });
+  test("the view offers only these, and no box with none; no (hardwired now)", () => {
+    const view = src("components/NetworkView.svelte");
+    expect(view).toContain("const candidates = $derived(net ? offeredFor(editor.project, net) : []);");
+    expect(view).not.toContain("hardwired now");
+    expect(view).toMatch(/\{#if candidates\.length\}\s*<select/);
+  });
+});

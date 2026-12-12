@@ -35,7 +35,8 @@ import type { SymbolKind } from "./designations";
 
 export type Anchor = "start" | "middle" | "end";
 
-export type Prim =
+/** A primitive; `net` (v0.8 E326) says which network a network diagram's prim is of, read by the Network view's highlight and nothing else. */
+export type Prim = (
   | { t: "line"; pts: Vec[]; w?: number; /** Dashed; "dashdot": long dash, dot (an earth rail, v0.8 E149). */ dash?: boolean | "dashdot" }
   | { t: "poly"; pts: Vec[]; fill: boolean; /** A translucent marker colour instead of black (highlights). */ tint?: string; /** Left where it is when the part is flipped (v0.6 E5). */ stay?: boolean; /** Paper-white and no outline: what's under it doesn't show (a plant's mark on its edge, v0.7 E6). */ bg?: boolean }
   | { t: "circle"; c: Vec; r: number; fill?: boolean; /** Paper-white inside, to sit over a line. */ bg?: boolean }
@@ -73,7 +74,8 @@ export type Prim =
       codeEnd?: "left" | "right";
       /** A coil's tag in its box (v0.8 E136): a block of its own, dragged by itself (`tagAt`), not with the label. */
       ownTag?: boolean;
-    };
+    }
+) & { net?: string };
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
 

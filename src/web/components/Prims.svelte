@@ -4,7 +4,8 @@
 
   const THIN = lineUnits("thin");
 
-  let { prims, x = 0, y = 0 }: { prims: Prim[]; x?: number; y?: number } = $props();
+  /** `pick` (v0.8 E326): a network's id; its prims are drawn in the accent. Interface only: a sheet never passes it. */
+  let { prims, x = 0, y = 0, pick }: { prims: Prim[]; x?: number; y?: number; pick?: string } = $props();
 
   const pts = (p: [number, number][]) => p.map(([a, b]) => `${a},${b}`).join(" ");
 </script>
@@ -13,6 +14,7 @@
   {#each prims as p, i (i)}
     {#if p.t === "line"}
       <polyline
+        class:hl={pick !== undefined && p.net === pick}
         points={pts(p.pts)}
         stroke-width={p.w ?? THIN}
         stroke-dasharray={p.dash === "dashdot" ? "1.6 0.45 0.15 0.45" : p.dash ? "0.6 0.4" : undefined}
@@ -22,10 +24,10 @@
         <!-- A highlight: a translucent marker band, multiplied so the drawing under it stays black. -->
         <polygon points={pts(p.pts)} class="tint" style:fill={p.tint} />
       {:else}
-        <polygon points={pts(p.pts)} class:filled={p.fill} class:bg={p.bg} />
+        <polygon points={pts(p.pts)} class:filled={p.fill} class:bg={p.bg} class:hl={pick !== undefined && p.net === pick} />
       {/if}
     {:else if p.t === "circle"}
-      <circle cx={p.c[0]} cy={p.c[1]} r={p.r} class:filled={p.fill} />
+      <circle cx={p.c[0]} cy={p.c[1]} r={p.r} class:filled={p.fill} class:hl={pick !== undefined && p.net === pick} />
     {:else if p.t === "ellipse"}
       <ellipse cx={p.c[0]} cy={p.c[1]} rx={p.rx} ry={p.ry} stroke-dasharray={p.dash ? "0.6 0.4" : undefined} />
     {:else if p.t === "arc"}
@@ -38,6 +40,7 @@
         text-anchor={p.anchor}
         class={p.role}
         class:bold={p.bold}
+        class:hl={pick !== undefined && p.net === pick}
         font-style={p.italic ? "italic" : undefined}
         transform={p.vertical ? `rotate(-90 ${p.at[0]} ${p.at[1]})` : undefined}>{p.text}</text
       >
@@ -82,6 +85,10 @@
     font-family: var(--drawing-font);
   }
   /* osifont has one weight: a thin outline in the text colour makes it read bold. */
+  /* The picked network (v0.8 E326): its lines, boxes and words in the accent. */
+  .hl {
+    --prim-ink: var(--accent);
+  }
   text.bold {
     stroke: var(--prim-ink, #000);
     stroke-width: 0.07;

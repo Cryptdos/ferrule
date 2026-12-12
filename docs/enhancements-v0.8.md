@@ -3921,7 +3921,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's diagram with the gateway's M-Bus bus: no line through another network. Add networks until a second stack starts, then until a second sheet does. CP-01's, CP-02's and BMS-01's diagrams.
 
-- [ ] **E326. The Network view: the picked network stands out.** *Tweak. DE-99, E275. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+- [x] **E326. The Network view: the picked network stands out.** *Built: PR 396.* *Tweak. DE-99, E275. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
 
   **What's wrong.** *Your remark:* in the Network view we could slightly highlight the selected network, to make it more obvious which one you're working on.
 
@@ -3931,7 +3931,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** Pick each of KS-01's networks in turn, dark and light.
 
-- [ ] **E327. The Network view: a network's devices fold away at the foot, and open over the drawing.** *Tweak. DE-99, DE-100, E320. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+- [x] **E327. The Network view: a network's devices fold away at the foot, and open over the drawing.** *Built: PR 396.* *Tweak. DE-99, DE-100, E320. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
 
   **What's wrong.** *Your remark:* make network devices sit in the footer of the section and be collapsable, but fly out over the network drawing when expanded, similar to terminals.
 
@@ -3941,7 +3941,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, each network: folded, opened, a set added.
 
-- [ ] **E328. *Put a device on it* lists only what can go on that network.** *Fix. DE-99. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+- [x] **E328. *Put a device on it* lists only what can go on that network.** *Built: PR 396.* *Fix. DE-99. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
 
   **What's wrong.** *Your remark:* if devices can't be supported on the network, don't show them in the *Put a device on it* list. On 0.8.198 a site LAN offered a patch point and fourteen hardwired plant, each *(hardwired now)*.
 

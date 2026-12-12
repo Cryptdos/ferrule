@@ -6,10 +6,10 @@
  * it. The Network view and the network sheet both draw `networkDiagram`, from
  * the data, long runs shortened with a count.
  */
-import { newId, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
+import { newId, type NetPortKind, type Network, type Page, type PlantItem, type Project, plantLabel } from "./model";
 import { OpError, addElement, addPage, ethernetGroups, getPlant, portGroups } from "./ops";
 import type { NetworkData, NetworkRun } from "./networkdraw";
-import { addressText, settingsText } from "./addresses";
+import { addressText, settingsText, type DeviceComms } from "./addresses";
 import { controllerTag } from "./modules";
 import { requireSymbol } from "./symbols";
 import { setAddresses, setGroups, setTags, syncSetBlocks, type SetGroup } from "./runs";
@@ -317,6 +317,52 @@ export function putOnNetwork(project: Project, ids: string[], net: string): void
   }
 }
 
+/** The kinds of port a network can be on (v0.8 E328): Ethernet or fibre for a LAN; for a bus, the port its protocol runs on. */
+export function portKindsFor(net: Network): NetPortKind[] {
+  if (net.kind === "lan") return ["ethernet", "fibre"];
+  if (net.protocol === "M-Bus") return ["mbus"];
+  return ["rs485", "rs232"];
+}
+
+/**
+ * Whether a plant can go on a network (v0.8 E328), for *Put a device on it*. Never a module, a patch point, or one on it
+ * already. Network equipment with a free port of the network's kind (one no network leaves from, and not the one it's on
+ * another network by). Plant whose device says what it speaks, where it speaks the network's protocol (on Ethernet for a
+ * LAN, serial for a bus). With no device, or a device that says nothing of comms, plant that connects by comms, where
+ * what it has says it can: its own protocol, where set, the network's; its own ports, where it has any, the network's
+ * kind (an Ethernet or fibre port for a LAN, a serial port for a bus). Hardwired plant never.
+ */
+export function canGoOn(project: Project, item: PlantItem, net: Network, commsOf: (item: PlantItem) => DeviceComms | undefined): boolean {
+  if (item.module || item.network === net.id) return false;
+  if (item.equipment) {
+    if (item.equipment === "patch") return false;
+    const kinds = portKindsFor(net);
+    const leaving = new Set((project.networks ?? []).filter((n) => n.port?.plant === item.id).map((n) => n.port!.group));
+    let free = (item.ports ?? []).filter((p) => kinds.includes(p.kind) && !leaving.has(p.name)).length;
+    // On another network of the same kind: one of those ports is that one's.
+    const on = item.network ? project.networks?.find((n) => n.id === item.network) : undefined;
+    if (on && portKindsFor(on).some((k) => kinds.includes(k))) free--;
+    return free > 0;
+  }
+  const comms = commsOf(item);
+  if (comms && (comms.ethernet?.length || comms.serial?.length)) {
+    const says = net.kind === "lan" ? comms.ethernet : comms.serial;
+    return !!says?.length && (!net.protocol || says.includes(net.protocol));
+  }
+  if (item.connects !== "comms" && item.connects !== "both") return false;
+  if (item.protocol && net.protocol && item.protocol !== net.protocol) return false;
+  const eth = ethernetGroups(item).length > 0;
+  const serial = portGroups(item).length > 0;
+  if (eth || serial) return net.kind === "lan" ? eth : serial;
+  return true;
+}
+
+/** What *Put a device on it* offers (v0.8 E328), in plant order: only what can go on the network. */
+export function offeredFor(project: Project, net: Network): PlantItem[] {
+  const commsOf = (it: PlantItem) => project.devices?.find((d) => d.id === it.device)?.comms;
+  return project.plant.filter((p) => canGoOn(project, p, net, commsOf));
+}
+
 // ---------------------------------------------------------------------------
 // The drawing
 
@@ -386,6 +432,7 @@ export function networkData(project: Project): NetworkData {
         const address = owner ? addressText(on, owner) : "";
         const others = r.devices.map((tag, i) => ({ tag, ...(r.descriptions?.[i] ? { description: r.descriptions[i]! } : {}), ...(r.addresses?.[i] ? { address: r.addresses[i]! } : {}) }));
         return {
+          net: on.id,
           heading: [on.name, on.protocol, settingsText(on)].filter(Boolean).join(" · "),
           ...(on.beyond ? { beyond: on.beyond } : {}),
           byOthers: on.byOthers === true,
