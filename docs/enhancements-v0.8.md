@@ -51,6 +51,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 - **For a twelfth fix build, on your word, not the eleventh:** E294 (the Network view as a block diagram read down, with *Export PDF*) and E295 (a run: many devices on a network with no plant each, in sets, with one block on a sheet for its out and return legs). Raised and ruled 10 Dec 2026 while the eleventh was building. **The eleventh build doesn't build them.**
 - **The twelfth fix build** (ruled 11 Dec 2026, by voice, preparing it): E294 and E295, and **E23 and E4, the label plates, brought in from round two.** *Your words:* the label plates come as part of Layout, as part of the GA; Verify doesn't rely on them, so get them in and tested ahead of Verify. Read against 0.8.169: nothing of Verify or E19 is under either. With them, **E296** (a lamp's legend through its plate), raised the same morning. Its plan is `design-v0.8.x12.md`. **The QA list at its end merges 0.8.169's,** not yet run.
 - **The thirteenth fix build** (logging opened 11 Dec 2026, testing 0.8.180): **E297** (a door device's cut-out from its device), and **E298 to E323**, logged 11 Dec 2026 from the QA of 0.8.180: E298 (asking before handing over to a running Ferrule), E299 to E305 (the network: sets on their network, a set on a LAN, the field block's lines, a set named freely, dragging by the handle, menus closing, *Addresses by others*), E306 to E312 (label plates and their export), E313 to E317 (Layout: the rail's slots, a typed distance on a rail, *Place parts*, the terminal strip window, terminal markers), E318 and E319 (Devices), E320 to E323 (Design: a plant's terminals folded, a point from the right, the workbench and the sheet's kind, the network diagram). **All ruled 11 Dec 2026,** the pictures good, and **all in one build** (*your words:* one QA build with all enhancements, as soon as possible; the terminal strip window with them; built in the order things depend on each other). They were read against each other and against the source at 0.8.180 for the plan, `design-v0.8.x13.md` (its §2a says what moved in which entry). The pictures are in `mockups\x13`. It goes out on your word. The folder ideas raised the same afternoon were withdrawn by you and aren't entries. **E324** (network equipment made in the Network view, in place of E293's *Network switch* tick) was raised and ruled at 18:36 as the build started, and goes in after E323. **The build started 11 Dec 2026, evening, on your word**, in this session. Its QA list has no *After the QA* section (your note on 0.8.180's list: omit in future).
+- **The fourteenth fix build** (raised and ruled 12 Dec 2026, testing 0.8.198, a small patch): E325 (the network diagram as rows in stacks, on to a next sheet), E326 (the picked network stands out), E327 (a network's devices folded at the foot), E328 (*Put a device on it* lists only what can go on it), E329 (a set's devices named, listed on its block), E330 (more kinds of network equipment, pulse and DALI ports, PoE, a fibre port's connector).
 - **Round two, 6 entries:** E2, E12, E18, E19, E20, E21. (E4 and E23 moved into the twelfth fix build, ruled 11 Dec 2026.) (E7 moved into the seventh fix build, ruled 5 Dec 2026.) (E22 and E34 moved into the third fix build, E34 with E19's feed; E6 moved to v0.9, below; all ruled 3 Dec 2026.) Its own stops stand: before and after E19.
 - **Verify (E6) moved to v0.9, ruled 3 Dec 2026.** *Your ruling:* the application as it is should be solid, featured and working to a high level before Verify is added, as Verify brings a lot of code and crosses into much of what's there. It also stands on things still moving (the wire numbers, the routes, the contacts' marks, and E19's wires as built). v0.8 ends as the drafting application, done well: round one, its fix builds, and round two without E6. v0.9 opens with Verify. E6's entry is kept whole under *Moved to v0.9* below, with `test-workbench.md` and its rulings, so nothing is lost. **All of Verify goes:** the workbench, the three forms (QC, FAT, Handover), results kept in the file, finalising and the build's lock, *Departures*, and its pictures. **What stays in v0.8:** the *Test sheets* tab as it is (blank sheets printed to fill in by hand, its wire check among them) until Verify replaces it; E19's wires as built, which the wire check, markers and terminals schedules read today; E20 and E21; and E7's serial number as a field and a footer, printed on Verify's forms when E6 is built.
 - **The sorting** (mine, and not objected to). Round one is every entry marked Fix, Tweak or Bug, and E29 (marked Missing, but it's a QA fix and goes with E16). E34 is a fix but reads what E19 works out, so it's in round two with it. E22 (flagging a coil by hand) is small but new, so it's in round two. *3 Dec 2026, your ruling:* E22 comes into the third fix build after all, for how small it is and what it does for testing.
@@ -3904,6 +3905,81 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   **For whoever builds it.** The rows are made in `devicerows.ts` (`DeviceRow`, `DEVICE_GROUPS`; a key such as `enclosure` beside `el:`, `strip:` and `plant:`), and the picks are set by `setDevices`. The bill of materials is `billOfMaterials` (`schedules.ts`), which today counts only `gaItems`. The size is `ga.enclosure` (`model.ts`, the inside size); a door view of another sheet (`ga.of`) and a detail sheet don't count.
 
   **To look at once built.** CP-01, DB-01 and CP-02: the row in the Devices view, the line on the bill of materials before and after a device is picked, and Check's count.
+
+- [ ] **E325. The network diagram: a row a network, fanned from the controller's side, in stacks.** *Tweak. E294, E323, E324, DE-63, DE-99. Raised 12 Dec 2026, on build 0.8.198, with your two sketches. Ruled 12 Dec 2026: the third picture (rows, a second stack when the sheet is full). **For the fourteenth fix build.** Turns round E323's columns under the controller's foot and x13's §6 call on a gateway's bus.*
+
+  **What's wrong.** *Your remarks:* the network diagram seems to break down slightly when you put additionals on it; might need to revise the routing of the networks. On 0.8.198, a bus leaving a gateway ran down through another network's band. *Of the columns kept (the second picture):* its wiring isn't accurate. *Of the rows:* accurate; let it grow down a page height, then a second column; it has a natural way of following onto the next sheet.
+
+  - **Each network is a row,** in port order, leaving the controller's **side** on a lane of its own. A lower row turns nearer the controller, so no line crosses another. Its heading (port, name, protocol, settings, how many) is over its row; its devices hang from its line, left to right in its order. *By others* and the return leg are said as now.
+  - **A network leaving a gateway's or a converter's port is the row straight under that equipment's row,** its line dropped from the equipment's foot. It never runs through another network.
+  - **A switch is a box on its LAN's row,** the devices through it on the line after it. *My call.*
+  - **A row too long for its stack wraps under itself.**
+  - **Rows fill the sheet's height, then carry on in a second stack to the right.** The second stack's lines leave the controller above the first stack's, run across the top and drop down a gutter of their own. A gateway's network stays in its gateway's stack.
+  - **Past two stacks it carries on onto a next sheet,** the controller drawn again at its head and the sheet saying which it is (*2 of 2*). *Place as sheet* makes as many sheets as it needs and *Export PDF* as many pages. Nothing is shrunk to fit: text stays the size it is. *My call, from your remark that the rows follow on naturally.*
+  - The network the controller sits on stays above it (E323).
+  - The pictures are boards 1 and 5 of the canvas *Ferrule mock-ups: 0.8.198 QA*.
+
+  **To look at once built.** KS-01's diagram with the gateway's M-Bus bus: no line through another network. Add networks until a second stack starts, then until a second sheet does. CP-01's, CP-02's and BMS-01's diagrams.
+
+- [ ] **E326. The Network view: the picked network stands out.** *Tweak. DE-99, E275. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+
+  **What's wrong.** *Your remark:* in the Network view we could slightly highlight the selected network, to make it more obvious which one you're working on.
+
+  - On the view's diagram the picked network's line, heading and boxes are in the accent; the others stay as they are. In the list its row has the accent along its edge, as well as its fill.
+  - Interface only: a placed sheet and the PDF never show it.
+  - The picture is board 3 of the same canvas (it draws the others quieter; they needn't be).
+
+  **To look at once built.** Pick each of KS-01's networks in turn, dark and light.
+
+- [ ] **E327. The Network view: a network's devices fold away at the foot, and open over the drawing.** *Tweak. DE-99, DE-100, E320. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+
+  **What's wrong.** *Your remark:* make network devices sit in the footer of the section and be collapsable, but fly out over the network drawing when expanded, similar to terminals.
+
+  - The address table under the diagram (*Its devices in order…*) becomes **one line at the foot of the drawing**: *▸ Devices on it*, the network's name, protocol and port, how many devices and sets. A click opens the table upward, over the drawing, and folds it again, as a plant's terminals do (E320).
+  - It starts folded. Opened or folded by hand, it stays so while the view is open. *Add set* opens it. *My call.*
+  - The drawing has the panel's whole height when it's folded.
+
+  **To look at once built.** KS-01, each network: folded, opened, a set added.
+
+- [ ] **E328. *Put a device on it* lists only what can go on that network.** *Fix. DE-99. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+
+  **What's wrong.** *Your remark:* if devices can't be supported on the network, don't show them in the *Put a device on it* list. On 0.8.198 a site LAN offered a patch point and fourteen hardwired plant, each *(hardwired now)*.
+
+  - Offered: plant whose device says it speaks the network's protocol (its device's comms); plant with no device, or a device that says nothing of comms, that connects by comms; network equipment with a free port of the network's kind (Ethernet or fibre for a LAN; for a bus, the port its protocol runs on).
+  - Never offered: hardwired plant, a patch point, equipment with no such port, anything on it already. No *(hardwired now)* rows.
+  - With nothing to offer, the box isn't shown.
+  - Code to check: `candidates` in `NetworkView.svelte`; a device's `comms` (`devices.ts`).
+
+  **To look at once built.** KS-01: each network's list. *M-Bus from the gateway* offers no Ethernet-only plant.
+
+- [ ] **E329. A set's devices named one by one, and listed on its block.** *Tweak. E299, E301, E302, DE-119. Raised and ruled 12 Dec 2026, on build 0.8.198. **For the fourteenth fix build.***
+
+  **What's wrong.** *Your remarks:* need a solution for individual naming for items in a set: a set of five heat meters, but obvious to the user of the drawing that there are five to wire up, each with its own ID, to check against the site drawings: *HM-CHW-01, HM-CHW-02, HM-LTHW-01…* By listing out each device it's easier for the installer to keep track, and tick off, each device in the set and whether they've wired to it. More for the network sheet (Draft) than the network diagram. *Of a* Where *column:* don't worry about it; designers won't know where when they're drawing up the panel.
+
+  - A set's **Tags** are *Counted* (as now: *Tags from*, counting on) or ***Named***: a list, a row a device, each a tag and an address. *How many* is then the list's length. Addresses fill counting on from *First address* by *Step*, and any can be typed over. Rows are added, removed and reordered; a column of tags pasted in fills the list.
+  - **No *Where* column.**
+  - A tick on the set, ***List each on its block***, off to start (R9). Ticked, the set's part of its *Networked Devices* block is a row a device: a box to tick by hand on paper, its tag and its address. Past twelve rows the rows carry on in a second column inside the block. *My call.* Unticked, the block is as now (a line a set, E301). It can be ticked on a counted set too.
+  - The network diagram is unchanged: one stacked box, a named set's first and last tags (*HM-CHW-01 … HM-DHW-01*).
+  - Still a set (R17): no plant made for each, nothing in Equipment, no bill of materials line.
+  - Check: a tag used twice in the project's sets; an address taken on its network, as a counted set's is.
+  - The format moves.
+  - The picture is board 4 of the same canvas, less its *Where* column and its line about the bill of materials, which was wrong.
+
+  **To look at once built.** KS-01's M-Bus set made named, five tags pasted in; its block on sheet 20's kind of sheet listed with tick boxes; the diagram's box.
+
+- [ ] **E330. Network equipment: more kinds, pulse and DALI ports, PoE, and a fibre port's connector.** *Tweak. E324, DE-122. Raised and ruled 12 Dec 2026, on build 0.8.198, reading a maker's range of converters. **For the fourteenth fix build.***
+
+  **What's wrong.** *Your remarks:* add the remaining level converters, so many forms of network conversion are supported. Not ready-made devices: the option to select *Pulse converter*, for example. They're self-contained items; each does a conversion and takes its own 24 V; forget hosts and add-on slices. We've fibre as SFP ports, but you may also have duplex SC ports.
+
+  - **Kinds,** in this order: *Switch*, *Gateway*, *Level converter*, *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*, *Patch point*. A kind is what it's called on the drawing and the bill of materials until a description is typed; all but a patch point have + and − (below). *Ruled: start here.*
+  - **New equipment starts with no ports** (ruled: a conscious choice of what you're selecting), whatever its kind.
+  - **Two port kinds more:** *Pulse / digital input* (two terminals, named as its port) and *DALI* (two: DA+ and DA−). *DALI* joins the protocols a bus can be, so a lighting loop can leave a DALI port. *My call.* A pulse input isn't a network's port: it's wired as any terminal.
+  - **PoE:** an Ethernet port can be ticked *Powers it*. Equipment with such a port has no + and − terminals. One port of an item at most.
+  - **A fibre port's *Connector*:** *SFP* (the default; named *SFP1*…), *SC duplex* or *LC duplex* (named *FX1*…). No ST. It's how the port looks and what's written by it, nothing else: a duplex port is still one terminal and one lead, and nothing checks that a lead's two ends match. *Ruled: not getting into the weeds of it.*
+  - **No hosts or slices,** and no device is built in (R45, and nothing built in but the Earth).
+  - The format moves.
+
+  **To look at once built.** KS-01: a pulse converter and a media converter added in the Network view, their blocks on a sheet; the switch's fibre ports as SFP and SC duplex; an Ethernet port ticked *Powers it* and the + and − gone.
 
 ## Simulate and plant
 
