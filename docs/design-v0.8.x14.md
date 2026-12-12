@@ -1,0 +1,112 @@
+# v0.8.x14: the fourteenth fix build of round one (E325 to E330)
+
+*Written 12 Dec 2026, from build 0.8.198. The list is `docs/enhancements-v0.8.md` (`enhancements.md` in the folder); where it and this plan disagree, the list wins and this plan is corrected.*
+
+A small patch to the Network view and the network diagram, out of the first hour of testing 0.8.198. The QA of 0.8.198 itself carries on; what else it finds is a later build's.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R49).
+2. The list: **E325 to E330**, six entries, in full, before step 1. All were raised and ruled on 12 Dec 2026. With them, the built entries they stand on or turn round: E294 (the diagram), E299 to E302 (sets), E320 (a plant's terminals folded), E323 (a line a port), E324 (network equipment).
+3. `docs/design-v0.8.x13.md` §6, steps 12 to 16: what the thirteenth build decided about sets, the diagram and equipment.
+4. `docs/functional-specification.md`: DE-63 (the diagram), DE-99 to DE-101 (the Network view), DE-117, DE-119, DE-121, DE-122.
+5. The pictures: the canvas *Ferrule mock-ups: 0.8.198 QA*, boards 1, 3, 4 and 5 (board 2 was ruled out). They're looked at and never brought into the repo; their link is in the kickoff only. Where a picture and its entry disagree, the entry wins (§2a lists where).
+
+## 2. Ground rules
+
+- R6, R9, R17 (a set is never plant; equipment is made by hand, one at a time), R31, R40 (names, below), R42 and R43 (the format moves; the fixtures are rebuilt), R45 (generic: no maker's or product's name, though E330 was raised reading a maker's range), R47 (palette), R49.
+- **No rule is turned round.** Two built calls are: E323's columns under the controller's foot, and x13's §6 call at step 16 (a gateway's bus drawn from its box in the band below, a wide heading on two lines). E325 replaces both.
+- **R9:** *List each on its block* starts off; a set's tags start *Counted*; a fibre port's connector starts *SFP*; *Powers it* starts off; new equipment has no ports.
+- **Nothing is shrunk to fit** (E325): text sizes stay `TEXT_MM`'s, nothing under 1.8 mm. A diagram past its sheet carries on onto another.
+- **The picked network's highlight is interface only** (E326): never on a placed sheet or in a PDF.
+- **R40 gains:** *Devices on it*; *Named*, *Counted* (a set's tags); *List each on its block*; *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*; *Pulse / digital input*, *DALI*; *Powers it*; *Connector*, *SFP*, *SC duplex*, *LC duplex*.
+- **No hosts or slices, no ST connector, no *Where* column, no device built in** (each ruled 12 Dec 2026).
+
+## 2a. Read against 0.8.198 (12 Dec 2026)
+
+Read at `d09c9d7` (0.8.198).
+
+- **E325.** `networkDiagram` (`src/core/networkdraw.ts`): columns in bands under the controller's foot, lanes from the foot (`LANE`), `NetworkRun.from` for a network leaving equipment, placed in a later band. All of the band layout is replaced; `networkData` (`network.ts`) and what a box says stay. A placed sheet is one `netmap` element with `params.width` (`network.ts`, *Place as sheet*); a second sheet needs the element to say which part it draws. `?network=1` prints the diagram alone (`app.ts`).
+- **E326.** The view draws `diagram.prims` through `Prims` (`NetworkView.svelte`); a prim doesn't say which network it's of. It needs to.
+- **E327.** The address table is the panel under the `svg` in `NetworkView.svelte`; E320's fold is `PlantPage.svelte`'s `.tfoot`.
+- **E328.** `candidates` (`NetworkView.svelte`) is every plant not a module and not on it already, comms first. A device's `comms` is read there already (`hostComms`).
+- **E329.** `NetSet { id, device, count, tagFrom, firstAddress, step, description, over, at }` on `Network.sets`; `tagAt`, `addressAt`, `setTags`, `blockLines` (`src/core/runs.ts`). Check's CK-97 and the address clash read a set by counting.
+- **E330.** `EQUIPMENT_KINDS`, `NET_PORT_KINDS`, `portTerminals`, `nextName`, `addEquipment` (`src/core/equipment.ts`); `PROTOCOLS`. `addEquipment` makes power terminals *1* (+) and *2* (−) on all but a patch point; whether it makes any port to start is checked at step 2 and, if it does, stopped.
+
+**Where the pictures and the entries disagree** (the entry wins)
+
+- Board 4 has a *Where* column and says a set is one line on the bill of materials. Neither is so: no *Where* (ruled), and a set is never on the bill of materials (R17).
+- Board 3 draws the networks not picked quieter. E326 only brings the picked one out.
+- Board 3's list of devices names plant that isn't on KS-01.
+- Board 5's second stack shows two buses KS-01 hasn't got; step 4 adds what KS-01 needs to show a second stack, or shows it in a test.
+
+**Where two entries meet**
+
+- **E325 and E326:** the diagram's prims carry their network's id from step 4; step 1 builds the highlight on the diagram as it stands and step 4 keeps it.
+- **E325 and E330:** a network leaving a converter's port is drawn as one leaving a gateway's. Step 2 is before step 4.
+- **E329 and E325:** a named set's box on the diagram says its first and last tags; nothing else of the diagram reads a set's names.
+- **E327 and E329:** the named list is edited in the set's opened row, in the folded table. Step 1 is before step 3.
+
+## 3. The order of work
+
+One step, one PR, from PR 395, version 0.8.199.
+
+| Step | PR | Entries | Format | Prints that may move |
+|---|---|---|---|---|
+| 0 | the list, this plan, `CLAUDE.md` | none | no | none |
+| 1 | the Network view: the picked network; devices folded at the foot; the device list | E326, E327, E328 | no | none |
+| 2 | network equipment: kinds, pulse and DALI ports, PoE, a fibre port's connector | E330 | moves | KS-01's switch sheet (a port's look) and its new cases |
+| 3 | a set's devices named, listed on its block | E329 | moves | KS-01's *Networked Devices* sheet and its new case |
+| 4 | the network diagram: rows in stacks, on to a next sheet | E325 | moves | **every network sheet:** CP-01's, CP-02's, BMS-01's, KS-01's |
+| 5 | the build | | | |
+
+## 4. The steps
+
+### Step 0
+The list (E325 to E330) and this plan into the repo; `CLAUDE.md` names this plan, the fourteenth build and the folder's `design-v0.8.x14.md` and `kickoff-v0.8.x14.md`; R40's names are added in the step that brings each.
+
+### Step 1: E326, E327, E328
+- A prim of the diagram says which network it's of (a field the print ignores). The view draws the picked network's in the accent; the list's picked row gets the accent along its edge.
+- The address table moves into a foot of the drawing's panel, as `PlantPage`'s terminals: one line, opening upward over the drawing. *Add set* opens it.
+- `candidates` filtered as E328 says; the select isn't shown with none.
+- Tests: source tests for the fold and the highlight; a core function for *can this go on that network*, tested on KS-01's plant and networks.
+
+### Step 2: E330
+- `EquipmentKind` and `NetPortKind` gain theirs; `NetPort` gains `connector?` (fibre) and `powers?` (Ethernet); `PROTOCOLS` gains *DALI*; `FORMAT_VERSION` moves on.
+- A port's terminals: a pulse input two, a DALI port two. An Ethernet port that *Powers it* takes the item's + and − away; unticking brings them back; wires on them go as any terminal's that goes.
+- The port's look on a block and what's written by it follow its connector.
+- KS-01: a pulse converter and a media converter; the switch's two fibre ports one *SFP*, one *SC duplex*.
+- Tests, the specification (DE-122), R40.
+
+### Step 3: E329
+- `NetSet` gains `names?: { tag, address? }[]` and `listed?`; `FORMAT_VERSION` moves on. `setTags`, the addresses and Check read the names where there are any.
+- The set's opened row: *Counted* or *Named*, the list, paste.
+- `blockLines` and the block's drawing: a row a device with its box, where *List each on its block* is ticked; a second column inside the block past twelve rows.
+- KS-01: a named set of five on *M-Bus from the gateway*, listed on its block.
+- Tests, the specification (DE-119), R40.
+
+### Step 4: E325
+- `networkDiagram` laid out as rows in stacks: lanes from the controller's side; a row wraps at its stack's width; a child row under its equipment; a second stack when the first is the sheet's height; parts past two stacks.
+- A `netmap` element says which part it draws; *Place as sheet* makes a sheet a part; the network PDF a page a part.
+- The x13 tests of columns, bands and `from` are rewritten for rows; a test that no two lines of a diagram cross, run on every fixture and on a made-up project of twelve networks.
+- Every fixture's network sheet moves; each is looked at.
+- The specification (DE-63), the README's network picture, `docs/benchmark-ks01.md`.
+
+### Step 5: the build
+As the kickoff says.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E325:** a switch is a box on its row with its devices after it on the line; nothing is shrunk, and a diagram past two stacks goes onto a next sheet.
+2. **E327:** it starts folded, stays as set while the view is open, and *Add set* opens it.
+3. **E328:** plant with no device that connects by comms is offered on any network; with a device, only where its device speaks the protocol.
+4. **E329:** *List each on its block* can be ticked on a counted set too; a second column inside the block past twelve rows.
+5. **E330:** *DALI* is a protocol a bus can be; one *Powers it* port an item at most.
+
+## 6. Changed during build
+
+*(Filled in as it's built.)*
+
+## 7. What follows
+
+The user's QA of 0.8.198 carries on against this build. Its QA list is short, with no *After the QA* section. What's left of round two (E2, E12, E18, E19 beyond its feed, E20, E21) is next only on the user's word and with a plan of its own. v0.9 is Verify alone.
