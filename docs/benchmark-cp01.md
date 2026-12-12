@@ -45,13 +45,13 @@ The controller: a power supply module, a host (three RS-485 ports, LON, two USB,
 | 16 | The thermal wheel, its fault clouded at revision B; the fans' bus in from the extract fan in the field, and back through its own end-of-line terminals (E205) |
 | 17–20 | The four extract fan units (one template): enabled by a volt-free loop, speed in, fan fail out |
 | 21 | The network diagram (spare in the original) |
-| 23 | The controller: its power supply, the host's ports, the touchscreen, COM A, the AHU fans' bus, out once by link ends to the supply fan (E205), and COM B, the meters' bus, out by link ends to the last sheet (E336) |
+| 23 | The controller: its power supply, the host's ports, the touchscreen, COM A, the AHU fans' bus, out once by link ends to the supply fan (E205), and COM B, the meters' bus, out by link ends to sheet 25 (E336, E344) |
 | 24 | The controller's modules, with the spare slot |
-| 25–30 | The three DI-16s, eight channels a sheet |
-| 31, 32 | The UI-16 |
-| 33, 34 | The two AO-8s |
-| 35, 36 | The two DO-8s, each output driving an interposing relay |
-| 37 | The meters' bus (v0.8 E336): in on X4 from COM B by link ends, out to its *Networked Devices* block, the heat meters then the electricity meters, each a row with its address and a box to tick. Not in the original, which listed the meters as plant. |
+| 25 | The meters' bus (v0.8 E336; after the modules since E344): in on X4 from COM B by link ends, out to its *Networked Devices* block, the heat meters then the electricity meters, each a row with its address and a box to tick. Not in the original, which listed the meters as plant. |
+| 26–31 | The three DI-16s, eight channels a sheet |
+| 32, 33 | The UI-16 |
+| 34, 35 | The two AO-8s |
+| 36, 37 | The two DO-8s, each output driving an interposing relay |
 
 ## Where it differs from the original
 
@@ -70,7 +70,7 @@ Each is Ferrule's way of drawing the same thing.
 `src/bench/cp01.test.ts`:
 
 - everything inside the drawing area, no text under 1.8 mm;
-- the 36 sheets in the original's order, and the meters' bus last (v0.8 E336);
+- the 36 sheets in the original's order, and the meters' bus after the controller's modules (v0.8 E336, E344);
 - every number the tool's own: renumbering again changes nothing;
 - names from plant data, and the three templates stamped as above, each stamped unit's contacts its own relays';
 - the controller's modules and every channel allocated and wired straight to it (or confirmed through its relay);

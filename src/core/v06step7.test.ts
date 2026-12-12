@@ -380,7 +380,7 @@ describe("after v0.6: a field leg of another colour", () => {
   test("doesn't print its wire's number unless Show number is ticked, and the tick says what prints (DR-25)", () => {
     const p = buildCp01(null).project;
     // A filter switch on the first DI module's sheet: a pink panel wire to its boundary terminal, a core on to the switch.
-    const page = p.pages[24]!;
+    const page = p.pages.find((pg) => pg.title === "Digital inputs 1, part 1")!;
     const dps = p.plant.find((x) => x.tag === "AHU-01-DPS-01")!;
     const view = page.elements.find((e) => e.symbol === "plant-view" && e.params.plant === dps.id)!;
     const field = page.segments.find((x) => isFieldWire(page, x) && [x.from, x.to].some(([id, t]) => id === view.id && t === "1"))!;

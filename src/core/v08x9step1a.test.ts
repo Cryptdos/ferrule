@@ -77,7 +77,8 @@ describe("E219: a fused or switched terminal on a supply starts a new number", (
   });
   test("CP-01's fused terminals off its 24 V rail: 3 on the rail's side, the terminal's number past it", () => {
     const { project: p } = buildCp01(null);
-    for (const tag of ["10-6", "10-30", "10-54", "31-33"]) {
+    // The UI-16's fused terminal is on sheet 32 since v0.8 E344 (the meters' sheet after the modules).
+    for (const tag of ["10-6", "10-30", "10-54", "32-33"]) {
       const t = byTag(p, tag);
       expect(partedTerminals(p).has(t.id)).toBe(true);
       const sides = [on(p, t, "1").number, on(p, t, "2").number].sort();
