@@ -94,7 +94,7 @@ export function platesToMake(project: Project): PlateToMake[] {
 
 function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   const back = page.ga?.view === "door-back";
-  const words = (resolveFields(pl.text || "LABEL", project) || "LABEL").split("\n");
+  const words = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const sizes = plateLineSizes(pl, words.length);
   const tb = plateTextBox(pl, back);
   const lay = plateLinesLayout(pl.textAt, tb, sizes, Math.max(1, Math.max(...sizes) * 0.5));

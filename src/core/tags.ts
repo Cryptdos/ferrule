@@ -65,7 +65,7 @@ export function elementTexts(el: Element, project: Project): GeometryText {
 function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
-  const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project) };
+  const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project, { el: el.id }) };
   if (isTimed(project, el)) {
     // Its coil's timing, from the coil's device where that sets one (v0.8 E291).
     const coil = withDevice(project, masterOf(project, el)!.el);
@@ -182,7 +182,7 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     // A linked destination says what its source says, unless told not to (70).
     if (el.params.source === false && el.params.sameLabel !== false && el.links[0]) {
       const src = project.pages.flatMap((pg) => pg.elements).find((e) => e.id === el.links[0]);
-      if (src?.label) t.label = resolveFields(src.label, project);
+      if (src?.label) t.label = resolveFields(src.label, project, { el: el.id });
     }
     // Its wire's label, when the wire is too short to carry it (A27).
     const page = project.pages.find((pg) => pg.elements.includes(el)) ?? project.pages.find((pg) => pg.elements.some((e) => e.id === el.id));

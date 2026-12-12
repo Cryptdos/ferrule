@@ -138,7 +138,7 @@
     <g class="section" class:dim={dimAnnotate} data-dxf="ANNOTATIONS">
       <rect x={r[0]} y={r[1]} width={r[2]} height={r[3]} />
       {#if sec.label}
-        <text x={r[0] + 0.8} y={r[1] + 2}>{resolveFields(sec.label, project)}</text>
+        <text x={r[0] + 0.8} y={r[1] + 2}>{resolveFields(sec.label, project, { page })}</text>
       {/if}
     </g>
   {/each}

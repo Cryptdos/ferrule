@@ -73,14 +73,15 @@ describe("E176: the field picker lists every field a text can take", () => {
     for (const f of PROJECT_FIELDS) expect(proj.some((x) => x.field === `{project:${f.key}}` && x.name === f.label)).toBe(true);
     const serial = proj.find((x) => x.field === "{project:serialNo}")!;
     expect(serial.now).toBe(ks.project.serialNo);
-    expect(proj.map((x) => x.field)).toContain("{sheets}");
-    expect(proj.map((x) => x.field)).toContain("{rev}");
+    // The sheet count and the revision are groups of their own since v0.8 E335.
+    expect(gs.find((g) => g.group === "Sheet")!.fields.map((x) => x.field)).toContain("{sheets}");
+    expect(gs.find((g) => g.group === "Revision")!.fields.map((x) => x.field)).toContain("{rev}");
   });
   test("each field it offers resolves", () => {
     for (const g of fieldChoices(ks)) for (const f of g.fields) expect(resolveFields(f.field, ks)).toBe(f.now);
   });
   test("plant follows, its tag and description", () => {
     const gs = fieldChoices(ks);
-    if (ks.plant.length) expect(gs[1]!.group).toBe("Plant");
+    if (ks.plant.length) expect(gs.map((g) => g.group)).toContain("Plant");
   });
 });
