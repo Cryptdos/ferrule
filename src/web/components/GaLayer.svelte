@@ -67,6 +67,7 @@
     positions = null,
     zoomScale,
     frameDims = [],
+    names = false,
   }: {
     project: Project;
     page: Page;
@@ -88,6 +89,8 @@
     ops?: Record<string, boolean> | null;
     /** Simulate: the position each selector is in (v0.8 E255), its knob turned to it on the door. */
     positions?: Record<string, number> | null;
+    /** *Names* (v0.8 E381): a device reads its part's label (or its legend) in place of its tag; on screen only. */
+    names?: boolean;
   } = $props();
 
   const inFrame = $derived(zoomScale !== undefined);
@@ -131,6 +134,13 @@
     if (!els.length) return it.refs?.length ? "(deleted)" : "";
     // A strip: its name, and its range once it's split (v0.4.x T4).
     if (els[0]!.symbol === "terminal") return stripLabel(project, it) ?? String(els[0]!.params.strip ?? "X1");
+    // By its name with *Names* on (v0.8 E381): its legend, else its label, else its tag.
+    // A door device is as it is either way: its text is its legend or label already (R13, E375).
+    if (names && !doorDevicePart(project, it)) {
+      const own = typeof els[0]!.params.legend === "string" ? els[0]!.params.legend.trim() : "";
+      const nm = own || resolveFields(els[0]!.label ?? "", project).replace(/\s*\n\s*/g, " ").trim();
+      if (nm) return nm;
+    }
     return displayTag(els[0]!, project);
   }
   /** The schematic part a door device is drawn from, if it's one. */
@@ -250,7 +260,7 @@
           <!-- A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, about the frame's middle. -->
           <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
             <!-- Edits made through the frame show while they're dragged; its own dimensions are drawn with it. -->
-            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {positions} {preview} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {positions} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           </g>
         </g>
       {/if}

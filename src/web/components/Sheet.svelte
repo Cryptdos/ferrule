@@ -34,6 +34,7 @@
     ops = null,
     positions = null,
     colourCheck = false,
+    gaNames = false,
     gaPreview = null,
     under,
     over,
@@ -63,6 +64,8 @@
     positions?: Record<string, number> | null;
     /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
     colourCheck?: boolean;
+    /** A layout's devices by their names (v0.8 E381): on screen only. */
+    gaNames?: boolean;
     /** GA items being dragged or sized: where they'd go. */
     gaPreview?: Map<string, GaItem> | null;
     /** Extra drawing in grid units, under the elements (selection boxes). */
@@ -222,7 +225,7 @@
       <circle cx={d[0]} cy={d[1]} r="0.35" />
     {/each}
   </g>
-  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} />{/if}
+  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} names={gaNames} />{/if}
   {#each drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->

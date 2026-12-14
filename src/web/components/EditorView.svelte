@@ -23,6 +23,15 @@
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
   import { saveSettings, settings } from "../settings.svelte";
+  /** *Names* on a layout (v0.8 E381), kept for the project on this computer: by its id in the address. */
+  const namesKey = () => `ferrule.gaNames.${new URLSearchParams(location.search).get("project") ?? ""}`;
+  function saveGaNames(ed: { gaNames: boolean }) {
+    try {
+      localStorage.setItem(namesKey(), ed.gaNames ? "1" : "0");
+    } catch {
+      // Storage refused: it's kept for this session only.
+    }
+  }
   import { checkBadge, countFindings } from "../checkcount";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
@@ -72,6 +81,11 @@
   import { Simulator } from "../sim.svelte";
 
   let { editor, onclose, onopen }: { editor: Editor; onclose: () => void; onopen?: (id: string) => void } = $props();
+  try {
+    editor.gaNames = localStorage.getItem(namesKey()) === "1";
+  } catch {
+    // Storage refused: off to start.
+  }
   // A field whose edit is refused goes back to what the project holds (v0.8 E32), wherever it is.
   $effect(() => putBackRefused(editor));
   // To draw comes back (v0.8 E280) once the view picked from it is placed, or the placing is cancelled (Esc, another tool).
@@ -864,6 +878,10 @@
         <!-- Snap guides (v0.8 E178): Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
         <span class="sep"></span>
         <LabelButton icon="guides" label="Guides" active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Snap guides while dragging: edges and middles snap to what's near, a line drawn to it. Hold Alt for one drag without" />
+      {/if}
+      {#if editor.mode === "ga"}
+        <!-- *Names* (v0.8 E381): beside Guides, the screen's as colour check is; print and PDF are with tags, always. -->
+        <LabelButton icon="guides" label="Names" active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always" />
       {/if}
     </div>
   </header>

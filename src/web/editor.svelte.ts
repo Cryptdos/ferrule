@@ -180,6 +180,11 @@ export class Editor {
   placeRot: 0 | 90 | 180 | 270 = $state(0);
   /** Colour check: every wire and busbar drawn in its core colour (v0.2.1 note 31). */
   colourCheck: boolean = $state(false);
+  /**
+   * *Names* on a layout (v0.8 E381): each device reads its part's label (or its legend) in place of its tag. The
+   * screen's alone, as colour check is; print and PDF are with tags, always. Kept for the project on this computer.
+   */
+  gaNames: boolean = $state(false);
   /** Simulate's load figures, in amps or VA (v0.8 E103): the viewer's, not the drawing's. Starts on amps. */
   simUnit: "A" | "VA" = $state("A");
   /** What load figures print on the sheet in Simulate (v0.8 E113): the viewer's, kept while the project is open. */
