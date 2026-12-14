@@ -288,6 +288,8 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
   A controller's channel has a *Signal* in its strip too, from the lists for the types it takes: a DI or DO channel's Volt-free and the voltages, an AI's what the controller reads, an AO's what it drives. Changing a point's form clears a signal the new form hasn't.
 
+- **DE-125** **A sensor's kind** (v0.8 E341): a plant's analogue output (what an AI reads) has *Sensor* under its *Signal*: *Not set*, *Passive* (a resistance the input excites: PT1000, NTC), *Active voltage* (powered, it drives 0–10 V), *Active current* (powered on its own supply, it drives a current) or *Loop-powered* (a 2-wire 4–20 mA transmitter, powered by its loop). What its signal already says is offered first, marked *(its NTC 10k)*: a resistance *Passive*, a voltage *Active voltage*, a current *Loop-powered* then *Active current*; never forced. Not set, nothing is judged. An input excites a passive sensor where its device ticks a resistance signal for it, and reads a driven one where it ticks a voltage or a current. Check judges the sensor's supply, its loop and the input it's on (CK-104, CK-105). Nothing in Simulate changes: an analogue signal is there or it isn't.
+
 ### The Needs line
 
 - **DE-24** Along the bottom of the table, **Needs** counts the points that go to a channel (straight or via a relay) by type: DI, DO, AI, AO. Panel-only points aren't counted.
@@ -314,12 +316,13 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 - **DE-37** With no controller the view says so and offers *Add the controller*. A panel has one controller.
 - **DE-38** The view shows the points still to allocate on the left (*Unallocated (n)*), and every module on the rail along the top, in rail order with its address: the host, power supply and adapters as well as IO modules, and spare slots dashed. Below, each module has a column: its channels, each with the point on it or spare and *n of m used*, then its other points (a power input, a comms port); a module with no channels, its points. A channel's badge is its type, *UI* for a universal input or *UIO* for a universal channel. Clicking a module on the rail, or its column's heading, picks it; dragging it along the rail moves it. Properties is on the right.
-- **DE-39** **Allocation is by hand.** Dragging a point onto a channel allocates it. While dragging, only channels that can take the point light up. A universal input (UI) takes a DI or an AI, and no output; a universal (UIO) channel takes any type.
-- **DE-40** The channel can also be picked in the table's *Channel* column or in Properties; both offer only free channels of the right type.
+- **DE-39** **Allocation is by hand.** Dragging a point onto a channel allocates it. While dragging, only channels that can take the point light up. A universal input (UI) takes a DI or an AI, and no output; a universal (UIO) channel takes any type, unless its module's device says what it can be (DE-124): then only what it ticks, and an analogue point only with its signal ticked (and a sensor only where its kind suits, DE-125).
+- **DE-40** The channel can also be picked in the table's *Channel* column or in Properties; both offer only free channels of the right type that take it (DE-124).
 - **DE-41** Dragging a point back to *Unallocated*, or picking it and pressing *Unallocate*, takes it off its channel.
-- **DE-42** A point no channel can take says why in red (*the panel has no analogue outputs*).
+- **DE-42** A point no channel can take says why in red (*the panel has no analogue outputs*); where its type's free channels are there but their device doesn't take it (v0.8 E340), the first of them in rail order and why: *A33-7:IO4 doesn't take 4–20 mA*. Allocating it by hand there is refused with the same words.
 - **DE-43** A *via relay* point counts as allocated once it has a channel. A *panel only* point never appears as unallocated.
 - **DE-44** A channel's label follows the point on it (plant tag and point name, *DPS1 flow*) on the drawing and in the IO schedule, and changes when the point or plant is renamed or retagged. Taken off, the channel shows the label typed by hand again.
+- **DE-124** **What a universal channel can be** (v0.8 E340) is set on its module's device, never on the module: the device's page in the Devices window has *Universal channels*, for *All its universal channels* or one picked apart (*Set for*; *(its own)* beside one that has its own, *Same as all* to give it back): *Digital input*, *Digital output*, *Analogue input* with a tick for each signal it reads (DE-97's list) and *Powers a 4–20 mA loop*, and *Analogue output* with a tick for each it drives. Nothing set (or no device), every universal channel takes everything, as before; the first tick sets everything else ticked; *Clear: take everything* takes it all off. Every module that's that device follows it. A point already on a channel that's then unticked for it stays on, and Check says so (CK-103).
 
 ### Modules
 
@@ -337,7 +340,7 @@ Design lists what the panel has before anything is drawn: systems, plant and poi
 
 ### Suggest…
 
-- **DE-56** *Suggest…* proposes a channel for each point still to allocate, in table order: the first free channel of its type in rail order, a channel of the point's own type before a universal input, and a universal input before a universal channel.
+- **DE-56** *Suggest…* proposes a channel for each point still to allocate, in table order: the first free channel of its type in rail order that takes it (DE-124: a channel its device doesn't let take it is passed by), a channel of the point's own type before a universal input, and a universal input before a universal channel.
 - **DE-57** Each line can be unticked or given another channel. *Accept ticked* allocates only the ticked lines, as one undo step. *Throw away* changes nothing.
 - **DE-58** It never runs by itself, and points already on channels aren't moved. A point with no room reads *no free channel of its type*.
 
@@ -863,6 +866,10 @@ The same sheets, live. Editing is off. Entering Simulate starts from everything 
 | **CK-100** | warning | Two label plates with one tag (v0.8 E372), should a file ever hold them: *Label plates: 2 have the tag LP3 (sheets 21)*, with *Show* to them. |
 | **CK-101** | warning | A device whose device says *DIN rail* on no rail (v0.8 E378): *Sheet 13: K8-8 is DIN rail mounted and on no rail*. |
 | **CK-102** | warning | A device whose device says *Backplate* sitting over a rail (v0.8 E378): *Sheet 13: T30-21 is screwed to the backplate and sits over a rail*. |
+| **CK-103** | warning | A point on a universal channel its device doesn't take it on (v0.8 E340, DE-124): *Pressure transmitter Value (B33-28) is on A33-7:IO4, which doesn't take 4–20 mA*. It stays on. |
+| **CK-104** | warning | A sensor whose kind doesn't suit its input (v0.8 E341, DE-125): a passive one on an input that doesn't excite one, *PT1000 sensor Value (B33-36) is a passive PT1000 sensor on A33-7:IO5, which doesn't excite a passive sensor*; a driven one on an input that *reads only passive sensors*. |
+| **CK-105** | warning | A sensor's power (v0.8 E341), read from the wiring with every part closed: an active one whose Supply reaches no supply, *Active sensor, unpowered Value (B33-5) is an active 0–10 V sensor; its Supply isn't wired to a supply* (or *none of its terminals is its Supply*); a loop-powered one whose loop nothing powers, its channel's device not powering the loop (nothing set: it may) and no supply wired to any of its terminals, *… is a loop-powered 4–20 mA sensor; nothing powers its loop: A33-7:IO3 doesn't, and no supply is wired into it*. |
+| **CK-106** | warning | An analogue signal with no reference (v0.8 E341): a plant's analogue input on an AO, or its analogue output on an AI (not a loop-powered sensor, whose loop is its reference), whose Return, or with none its plant common, doesn't reach its channel's common or Return (or with none its module's commons), joined through wires, terminals, rails and parts alike: *Valve actuator Control (M33-43)'s signal has no reference: its Return doesn't reach A33-7:IO6's common or 0 V*. Judged where the point is drawn. |
 
 ### Supplies and loads
 

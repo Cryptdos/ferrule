@@ -84,7 +84,7 @@ export const FORMAT = "ferrule";
  *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
  * 75: v0.8.x16 step 13 (E376), a detail made on an item keeps it (`around`).
  */
-export const FORMAT_VERSION = 75;
+export const FORMAT_VERSION = 76;
 
 export type ParamValue = string | number | boolean;
 
@@ -952,6 +952,11 @@ export interface IoPoint {
   // Design (design-v0.4 §2, §4). A point made in Design may have no pins yet.
   /** Its signal (v0.6 E41), from the list for its form (`signalsFor()`): Volt-free, 24 V DC, 0–10 V, NTC 10k. */
   signal?: string;
+  /**
+   * What a plant's analogue output is as a sensor (v0.8 E341): a resistance the input excites, a powered one driving a
+   * voltage or a current, or a 2-wire transmitter powered by its 4–20 mA loop. Unset, nothing is judged.
+   */
+  sensor?: SensorKind;
   /** Where it goes (§4). Unset: straight to a controller channel. */
   goesTo?: "relay" | "panel";
   /** The module channel it's allocated to: a module (plant id) and its point. Unset until allocated. */
@@ -983,6 +988,15 @@ export const GOES_TO: { value: "channel" | "relay" | "panel"; label: string; hin
  * and what it drives, a plant's analogue input or a controller's AO.
  */
 export const VOLT_FREE = "Volt-free";
+
+/** A sensor's kind (v0.8 E341), on a plant's analogue output: what Check judges its loop and its input by. */
+export type SensorKind = "passive" | "active-v" | "active-i" | "loop";
+export const SENSOR_KINDS: { value: SensorKind; label: string; hint: string }[] = [
+  { value: "passive", label: "Passive", hint: "A resistance the input excites: PT1000, NTC" },
+  { value: "active-v", label: "Active voltage", hint: "Powered, it drives a voltage: 0–10 V" },
+  { value: "active-i", label: "Active current", hint: "Powered on its own supply, it drives a current: 4–20 mA" },
+  { value: "loop", label: "Loop-powered", hint: "A 2-wire 4–20 mA transmitter, powered by its loop" },
+];
 /** A digital point's voltage: a digital input or output (voltage). */
 export const DIGITAL_SIGNALS = ["12 V DC", "24 V DC", "24 V AC", "48 V DC", "110 V AC", "230 V AC"];
 /** What the controller reads: a plant's analogue output, a controller's AI. */

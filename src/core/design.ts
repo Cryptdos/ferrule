@@ -6,10 +6,11 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { moduleType } from "./modules";
-import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, VOLT_FREE, clone, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
+import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { tidyRoles } from "./points";
+import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
 export type IoType = "DI" | "DO" | "AI" | "AO";
@@ -102,20 +103,96 @@ export function signalsFor(item: PlantItem, p: IoPoint): string[] {
   }
 }
 
+/**
+ * A universal channel's capabilities (v0.8 E340), from its module's device: its own where the device sets it apart,
+ * else all its universal channels'. None where nothing is set, there's no device, or the channel isn't universal:
+ * it then takes everything.
+ */
+export function channelCaps(project: Project, module: PlantItem, channel: IoPoint): ChannelCaps | undefined {
+  if (channelTypes(module, channel).length < 2 || !module.device) return undefined;
+  const set = (project.devices ?? []).find((d) => d.id === module.device)?.channelCaps;
+  return set ? (set.by?.[channel.name] ?? set.all) : undefined;
+}
+
+/** The types a channel takes with its device's capabilities applied (v0.8 E340): a type with nothing ticked is gone. */
+export function takenTypes(project: Project, module: PlantItem, channel: IoPoint): IoType[] {
+  const types = channelTypes(module, channel);
+  const c = channelCaps(project, module, channel);
+  if (!c) return types;
+  return types.filter((t) => (t === "DI" ? c.di : t === "DO" ? c.do : t === "AI" ? c.ai.length > 0 : c.ao.length > 0));
+}
+
+const TYPE_WORDS: Record<IoType, string> = { DI: "digital inputs", DO: "digital outputs", AI: "analogue inputs", AO: "analogue outputs" };
+const isPassive = (s: string) => PASSIVE_SIGNALS.includes(s);
+
+/**
+ * Why a channel won't take a point, by its device's capabilities (v0.8 E340, E341), as said after the channel's name:
+ * *doesn't take 4–20 mA*, *doesn't excite a passive sensor*, *reads only passive sensors*; `kind` where it's the
+ * sensor's kind (E341) that doesn't suit it. Nothing where it takes it, or nothing is set.
+ */
+export function channelRefuses(project: Project, module: PlantItem, channel: IoPoint, point: IoPoint): { says: string; kind?: boolean } | undefined {
+  const t = pointType(point.form);
+  const c = channelCaps(project, module, channel);
+  if (!t || !c) return undefined;
+  if (!takenTypes(project, module, channel).includes(t)) return { says: `doesn't take ${TYPE_WORDS[t]}` };
+  if (t === "AI") {
+    if (point.sensor === "passive" && !c.ai.some(isPassive)) return { says: "doesn't excite a passive sensor", kind: true };
+    if (point.sensor && point.sensor !== "passive" && !c.ai.some((s) => !isPassive(s))) return { says: "reads only passive sensors", kind: true };
+    if (point.signal && !c.ai.includes(point.signal)) return { says: `doesn't take ${point.signal}` };
+  }
+  if (t === "AO" && point.signal && !c.ao.includes(point.signal)) return { says: `doesn't take ${point.signal}` };
+  return undefined;
+}
+
+/**
+ * A sensor's kinds as offered for a plant's analogue output (v0.8 E341): those its signal already says first,
+ * marked, then the rest; never forced. A resistance (NTC 10k) says *Passive*; a voltage, *Active voltage*; a current,
+ * *Loop-powered* then *Active current*.
+ */
+export function sensorKindsFor(signal: string | undefined): { value: SensorKind; label: string; hint: string; says: boolean }[] {
+  const said: SensorKind[] = !signal ? [] : isPassive(signal) ? ["passive"] : /mA$/.test(signal) ? ["loop", "active-i"] : /V$/.test(signal) ? ["active-v"] : [];
+  const first = said.map((v) => SENSOR_KINDS.find((k) => k.value === v)!);
+  return [...first.map((k) => ({ ...k, says: true })), ...SENSOR_KINDS.filter((k) => !said.includes(k.value)).map((k) => ({ ...k, says: false }))];
+}
+
+/**
+ * A module device's universal channels by name (v0.8 E340), for its *Universal channels* to set one apart: those of
+ * the modules in the project that are this device, else its model's own (a UIO's channels, or those marked
+ * universal). Empty where it has none: a device that isn't a module, or one with no universal channel.
+ */
+export function universalChannels(project: Project | null, dev: { id?: string; module?: { type: string; points?: IoPoint[] } }): string[] {
+  const names: string[] = [];
+  for (const m of project?.plant ?? []) {
+    if (!m.module || !dev.id || m.device !== dev.id) continue;
+    for (const ch of m.points ?? []) if (channelTypes(m, ch).length > 1 && !names.includes(ch.name)) names.push(ch.name);
+  }
+  if (names.length) return names;
+  const t = dev.module;
+  return (t?.points ?? []).filter((q) => t!.type === "uio" || q.universal).map((q) => q.name);
+}
+
+/** A channel as named in a reason (v0.8 E340): its module's tag and its own name, as Check names a channel, *A5-20:IO3*. */
+export const channelName = (module: PlantItem, channel: IoPoint): string => `${plantLabel(module)}:${channel.name}`;
+
 /** A channel's kind, as its badge says: its one type, UI (a universal input) or UIO (v0.6 E24). */
 export function channelKind(module: PlantItem, channel: IoPoint): IoType | "UI" | "UIO" | undefined {
   const t = channelTypes(module, channel);
   return t.length === 4 ? "UIO" : t.length === 2 ? "UI" : t[0];
 }
 
-/** Every module channel in the project: module plant items' points that can take a point. */
-export function channelsOf(project: Project): { module: PlantItem; channel: IoPoint; types: IoType[] }[] {
-  const out: { module: PlantItem; channel: IoPoint; types: IoType[] }[] = [];
+/**
+ * Every module channel in the project: module plant items' points that can take a point, with the types they take
+ * once their device's capabilities are applied (v0.8 E340), and `n`, how many they'd take with none (1 its own type,
+ * 2 a universal input, 4 a universal IO), what Suggest orders them by.
+ */
+export function channelsOf(project: Project): { module: PlantItem; channel: IoPoint; types: IoType[]; n: number }[] {
+  const out: { module: PlantItem; channel: IoPoint; types: IoType[]; n: number }[] = [];
   for (const m of project.plant) {
     if (!m.module) continue;
     for (const ch of m.points ?? []) {
-      const types = channelTypes(m, ch);
-      if (types.length) out.push({ module: m, channel: ch, types });
+      const n = channelTypes(m, ch).length;
+      const types = takenTypes(project, m, ch);
+      if (types.length) out.push({ module: m, channel: ch, types, n });
     }
   }
   return out;
@@ -205,6 +282,9 @@ export function allocate(project: Project, plantId: string, pointName: string, c
   const ch = m.points?.find((q) => q.name === channel.point);
   if (!ch) throw new OpError(`No channel "${channel.point}" on that module`);
   if (!channelTypes(m, ch).includes(type)) throw new OpError(`${ch.name} can't take ${point.name}: it needs a ${type}`);
+  // Its device's capabilities (v0.8 E340, E341).
+  const no = channelRefuses(project, m, ch, point);
+  if (no) throw new OpError(`${channelName(m, ch)} ${no.says}`);
   const taken = pointOnChannel(project, channel);
   if (taken && !(taken.plant === plant && taken.point === point)) throw new OpError(`${ch.name} already has ${taken.point.name} on it`);
   point.channel = { module: m.id, point: ch.name };
@@ -428,6 +508,8 @@ export interface PointDesign {
   form?: PointForm;
   signal?: string;
   goesTo?: "channel" | "relay" | "panel";
+  /** A plant's analogue output's sensor kind (v0.8 E341); empty clears it. */
+  sensor?: SensorKind | "";
 }
 
 /** Add a point with no pins (design-v0.4 §2, `+ Point`): a form, a name and a signal. */
@@ -503,6 +585,14 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (patch.goesTo === "channel") delete p.goesTo;
     else p.goesTo = patch.goesTo;
   }
+  // A sensor's kind (v0.8 E341): a plant's analogue output only; a point that stops being one loses it.
+  if (patch.sensor !== undefined) {
+    if (!patch.sensor) delete p.sensor;
+    else if (it.module || p.form !== "analogue-out") throw new OpError(`${p.name} isn't a sensor: only a plant's analogue output is`);
+    else if (!SENSOR_KINDS.some((k) => k.value === patch.sensor)) throw new OpError(`No such kind of sensor: ${patch.sensor}`);
+    else p.sensor = patch.sensor;
+  }
+  if (p.sensor && p.form !== "analogue-out") delete p.sensor;
   // What it now is: a channel that can't take it lets it go.
   if (p.channel) {
     const m = project.plant.find((x) => x.id === p.channel!.module);
@@ -718,7 +808,7 @@ export function channelsFor(project: Project, point: IoPoint): { module: PlantIt
   if (!t || goesTo(point) === "panel") return [];
   const out: { module: PlantItem; channel: IoPoint }[] = [];
   for (const { module, channel, types } of channelsOfInRailOrder(project)) {
-    if (!types.includes(t)) continue;
+    if (!types.includes(t) || channelRefuses(project, module, channel, point)) continue;
     const on = pointOnChannel(project, { module: module.id, point: channel.name });
     if (!on || on.point === point) out.push({ module, channel });
   }
@@ -726,7 +816,7 @@ export function channelsFor(project: Project, point: IoPoint): { module: PlantIt
 }
 
 /** Every module channel, its controller's rail order first. */
-export function channelsOfInRailOrder(project: Project): { module: PlantItem; channel: IoPoint; types: IoType[] }[] {
+export function channelsOfInRailOrder(project: Project): { module: PlantItem; channel: IoPoint; types: IoType[]; n: number }[] {
   const all = channelsOf(project);
   const order: string[] = [];
   for (const c of project.controllers ?? []) for (const s of c.slots) if (s.module) order.push(s.module);
@@ -737,16 +827,27 @@ export function channelsOfInRailOrder(project: Project): { module: PlantItem; ch
   return all.map((x, i) => ({ ...x, i })).sort((a, b) => rank(a.module.id) - rank(b.module.id) || a.i - b.i);
 }
 
-/** Why a point can't be allocated at all, if it can't: no channel of its type on the controller. */
+/**
+ * Why a point can't be allocated at all, if it can't: no channel of its type on the controller; or, where its free
+ * channels' devices don't take it (v0.8 E340, E341), the first of them and why (*U5-20 IO3 doesn't take 4–20 mA*).
+ */
 export function noChannelReason(project: Project, point: IoPoint): string | undefined {
   const t = pointType(point.form);
   if (!t || goesTo(point) === "panel") return undefined;
-  if (!channelsOf(project).some((c) => c.types.includes(t))) {
-    const word = { DI: "digital inputs", DO: "digital outputs", AI: "analogue inputs", AO: "analogue outputs" }[t];
-    return `the panel has no ${word}`;
+  if (channelsFor(project, point).length) return undefined;
+  const free = (c: { module: PlantItem; channel: IoPoint }) => {
+    const on = pointOnChannel(project, { module: c.module.id, point: c.channel.name });
+    return !on || on.point === point;
+  };
+  // A free channel of its type that its device's capabilities refuse: the first, in rail order, says why.
+  for (const c of channelsOfInRailOrder(project)) {
+    if (!channelTypes(c.module, c.channel).includes(t) || !free(c)) continue;
+    const r = channelRefuses(project, c.module, c.channel, point);
+    if (r) return `${channelName(c.module, c.channel)} ${r.says}`;
   }
-  if (!channelsFor(project, point).length) return `every ${t} channel is taken`;
-  return undefined;
+  const raw = project.plant.some((m) => m.module && (m.points ?? []).some((ch) => channelTypes(m, ch).includes(t)));
+  if (!raw) return `the panel has no ${TYPE_WORDS[t]}`;
+  return `every ${t} channel is taken`;
 }
 
 /**
@@ -961,7 +1062,8 @@ export function suggestAllocation(project: Project): Proposed[] {
   for (const { plant, point } of unallocated(project)) {
     const t = pointType(point.form)!;
     // Its own type first, then a universal input, then a universal IO (v0.6 E24).
-    const free = (n: number) => channels.find((c) => c.types.includes(t) && c.types.length === n && !taken.has(`${c.module.id}\u0000${c.channel.name}`));
+    // Its device's capabilities applied (v0.8 E340): a channel that doesn't take it is passed by.
+    const free = (n: number) => channels.find((c) => c.types.includes(t) && c.n === n && !taken.has(`${c.module.id}\u0000${c.channel.name}`) && !channelRefuses(project, c.module, c.channel, point));
     const c = free(1) ?? free(2) ?? free(4);
     if (c) {
       taken.add(`${c.module.id}\u0000${c.channel.name}`);

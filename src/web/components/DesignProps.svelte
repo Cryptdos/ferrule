@@ -22,6 +22,7 @@
     setPlantDesign,
     signalsFor,
     updateDesignPoint,
+    sensorKindsFor,
     type PlantDesign,
     type PointDesign,
   } from "../../core/design";
@@ -181,6 +182,15 @@
           <select value={pt.signal ?? ""} onchange={(e) => setPoint(pt.name, { signal: e.currentTarget.value })}>
             <option value="">Not set</option>
             {#each sigs as s (s)}<option value={s}>{s}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if pt.form === "analogue-out"}
+        <!-- What it is as a sensor (v0.8 E341): what its signal says first, never forced. Check judges its loop by it. -->
+        <label title="What kind of sensor it is: Check judges its supply, its loop and the input it's on by this; not set, nothing is judged">Sensor
+          <select value={pt.sensor ?? ""} onchange={(e) => setPoint(pt.name, { sensor: e.currentTarget.value as PointDesign["sensor"] })}>
+            <option value="">Not set</option>
+            {#each sensorKindsFor(pt.signal) as k (k.value)}<option value={k.value} title={k.hint}>{k.label}{k.says ? ` (its ${pt.signal})` : ""}</option>{/each}
           </select>
         </label>
       {/if}

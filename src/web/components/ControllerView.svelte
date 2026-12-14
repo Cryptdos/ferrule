@@ -6,7 +6,7 @@
    * there (or pick the channel in the table); nothing is allocated for you,
    * and a channel only takes a point of a type it serves.
    */
-  import { allocate, channelKind, channelTypes, noChannelReason, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
+  import { allocate, channelKind, channelRefuses, channelTypes, noChannelReason, takenTypes, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
   import { addController, moveSlot } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
@@ -49,7 +49,10 @@
   function canTake(module: PlantItem, ch: string): boolean {
     if (!dragging) return false;
     const channel = module.points?.find((q) => q.name === ch);
-    if (!channel || !channelTypes(module, channel).includes(dragging.type)) return false;
+    if (!channel || !takenTypes(editor.project, module, channel).includes(dragging.type)) return false;
+    // Its device's capabilities (v0.8 E340, E341): a channel that doesn't take this point isn't offered.
+    const pt = editor.project.plant.find((x) => x.id === dragging!.plant)?.points?.find((q) => q.name === dragging!.point);
+    if (pt && channelRefuses(editor.project, module, channel, pt)) return false;
     const on = pointOnChannel(editor.project, { module: module.id, point: ch });
     return !on || (on.plant.id === dragging.plant && on.point.name === dragging.point);
   }

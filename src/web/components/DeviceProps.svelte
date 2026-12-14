@@ -14,9 +14,10 @@
    */
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
-  import { PORT_KINDS, type PortKind } from "../../core/model";
+  import { DRIVEN_SIGNALS, PORT_KINDS, READ_SIGNALS, type PortKind } from "../../core/model";
+  import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
@@ -38,6 +39,32 @@
   const dev: ProjectDevice | DeviceEntry | undefined = $derived(lib ?? own);
   const users = $derived(own ? rowsUsing(rows, own.id) : []);
 
+  // What its universal channels can be (v0.8 E340, E341): for all of them, or one channel apart.
+  let capsFor = $state("");
+  const uniNames = $derived(dev ? universalChannels(lib ? null : editor.project, dev) : []);
+  const capsShown = $derived.by((): ChannelCaps => {
+    const set = dev?.channelCaps;
+    return (capsFor ? set?.by?.[capsFor] : undefined) ?? set?.all ?? everyCap();
+  });
+  function setCap(patch: Partial<ChannelCaps>) {
+    const set: ChannelCapsSet = dev?.channelCaps ? $state.snapshot(dev.channelCaps) : { all: everyCap() };
+    const cur = { ...capsShown, ...patch };
+    if (capsFor) set.by = { ...(set.by ?? {}), [capsFor]: cur };
+    else set.all = cur;
+    save({ channelCaps: set });
+  }
+  function tickSignal(list: "ai" | "ao", s: string, on: boolean) {
+    const cur = capsShown[list];
+    setCap({ [list]: (list === "ai" ? READ_SIGNALS : DRIVEN_SIGNALS).filter((x) => (x === s ? on : cur.includes(x))) });
+  }
+  function sameAsAll() {
+    if (!dev?.channelCaps?.by?.[capsFor]) return;
+    const set: ChannelCapsSet = $state.snapshot(dev.channelCaps);
+    delete set.by![capsFor];
+    if (!Object.keys(set.by!).length) delete set.by;
+    save({ channelCaps: set });
+  }
+
   let busy = $state("");
   let error = $state("");
   async function run(what: string, fn: () => Promise<void>) {
@@ -52,7 +79,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "channelCaps" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -388,6 +415,35 @@
           <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
         </section>
       {/if}
+      {#if uniNames.length || dev.channelCaps}
+        <!-- What its universal channels can be (v0.8 E340), and what an analogue input does with a sensor (E341). -->
+        <section class="caps">
+          <h4>Universal channels <span class="hint">{dev.channelCaps ? "as ticked: a point they don't take isn't offered them" : "nothing set: they take everything"}</span></h4>
+          {#if uniNames.length}
+            <label class="row">Set for
+              <select value={capsFor} onchange={(e) => (capsFor = e.currentTarget.value)}>
+                <option value="">All its universal channels</option>
+                {#each uniNames as c (c)}<option value={c}>{c}{dev.channelCaps?.by?.[c] ? " (its own)" : ""}</option>{/each}
+              </select>
+            </label>
+          {/if}
+          <label class="tick"><input type="checkbox" checked={capsShown.di} onchange={(e) => setCap({ di: e.currentTarget.checked })} /> Digital input</label>
+          <label class="tick"><input type="checkbox" checked={capsShown.do} onchange={(e) => setCap({ do: e.currentTarget.checked })} /> Digital output</label>
+          <div class="capgroup">
+            <span class="capname">Analogue input</span>
+            <span class="ticks">{#each READ_SIGNALS as s (s)}<label><input type="checkbox" checked={capsShown.ai.includes(s)} onchange={(e) => tickSignal("ai", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
+            <label class="tick" title="It puts out 24 V to power a 2-wire 4–20 mA transmitter on its loop"><input type="checkbox" checked={capsShown.loop} disabled={!capsShown.ai.includes("4–20 mA")} onchange={(e) => setCap({ loop: e.currentTarget.checked })} /> Powers a 4–20 mA loop</label>
+          </div>
+          <div class="capgroup">
+            <span class="capname">Analogue output</span>
+            <span class="ticks">{#each DRIVEN_SIGNALS as s (s)}<label><input type="checkbox" checked={capsShown.ao.includes(s)} onchange={(e) => tickSignal("ao", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
+          </div>
+          <div class="capacts">
+            {#if capsFor && dev.channelCaps?.by?.[capsFor]}<button class="link" onclick={sameAsAll}>Same as all</button>{/if}
+            {#if dev.channelCaps}<button class="link" onclick={() => { capsFor = ""; save({ channelCaps: undefined }); }}>Clear: take everything</button>{/if}
+          </div>
+        </section>
+      {/if}
       {#if dev.kind === "plant"}
         <!-- A plant device's terminals (v0.8 E267): a row each; a plant given it takes them in order. -->
         <section class="wide">
@@ -654,6 +710,24 @@
   select.amber {
     border-color: var(--warn);
     background: var(--warn-bg);
+  }
+  /* Universal channels (v0.8 E340): each kind on its line, its signals small after it. */
+  .capgroup {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 4px 0;
+  }
+  .capname {
+    font-size: 12px;
+  }
+  .capgroup .ticks {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .capacts {
+    display: flex;
+    gap: 12px;
   }
   /* *Range* and *Separate AC and DC* (v0.8 E370): small, under Takes, quiet until wanted. */
   .ticks label {

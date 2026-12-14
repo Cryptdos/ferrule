@@ -117,11 +117,20 @@ describe("CP-02 fixture", () => {
     expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B For construction", "C As built"]);
   });
 
-  test("checks: no errors, no warnings; its notes the ones the benchmark lists, the modules' spares one of them", () => {
+  test("checks: no errors; five warnings, the analogue signals' reference (v0.8 E341); its notes the ones the benchmark lists, the modules' spares one of them", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
     const warnings = found.filter((m) => m.level === "warning").map((m) => m.message);
-    expect(warnings).toEqual([]);
+    // The universal modules' commons are on the 24 V DC 0 V rail; the toilet fan's speed returns to the controls' 0 V,
+    // and the 24 V AC pressure transmitters' signals to G0: nothing joins those to the DC 0 V on the drawing (E341,
+    // right by the drawing; to rule, plan §6).
+    expect(warnings.map((m) => m.replace(/ \(\d+-\d+\)/, ""))).toEqual([
+      "Toilet extract fan (by others) Speed (EF-01)'s signal has no reference: its Return doesn't reach A18-7:IO11's common or 0 V",
+      "Air handling unit 1 remote pressure sensor 1 Value (AHU-01-PT-01)'s signal has no reference: its Return doesn't reach A16-7:IO13's common or 0 V",
+      "Air handling unit 1 remote pressure sensor 2 Value (AHU-01-PT-02)'s signal has no reference: its Return doesn't reach A16-7:IO14's common or 0 V",
+      "Air handling unit 2 remote pressure sensor 1 Value (AHU-02-PT-01)'s signal has no reference: its Return doesn't reach A18-7:IO5's common or 0 V",
+      "Air handling unit 2 remote pressure sensor 2 Value (AHU-02-PT-02)'s signal has no reference: its Return doesn't reach A18-7:IO6's common or 0 V",
+    ]);
     const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/Sheet \d+(, rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([
       "73 items have a fixed tag or a locked number",
