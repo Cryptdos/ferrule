@@ -4683,7 +4683,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 29: METERS with every terminal bare; a plant with a terminal with no id, *Hide terminal numbers* greyed with why.
 
-- [ ] **E385. Every PDF export but the drawing set: a header of the set's details, no title block.** *Tweak. Output. E4, E311, E294, E383. The plates' print (`PlatesPrint.svelte`), the pack's (`PackPrint.svelte`), the network diagram's by itself (E294), `TitleBlock.svelte`. Turns round E311 (the plates' foot the set's title block strip). Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a sketch. **For this build**, last in Part C.*
+- [x] **E385. Every PDF export but the drawing set: a header of the set's details, no title block.** *Built: PR 439.* *Tweak. Output. E4, E311, E294, E383. The plates' print (`PlatesPrint.svelte`), the pack's (`PackPrint.svelte`), the network diagram's by itself (E294), `TitleBlock.svelte`. Turns round E311 (the plates' foot the set's title block strip). Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a sketch. **For this build**, last in Part C.*
 
   **What's wanted.** *Your remarks:* remove the title block at each page's foot on these exports, the labels and the build guide; I meant to put snippets of valuable information from the title block into the header, not in the title block's layout. It takes too much space on the page.
 

@@ -42,6 +42,7 @@
     litLamps = null,
     textAt,
     colourTextAt,
+    bare = false,
   }: {
     project: Project;
     page: Page;
@@ -83,6 +84,8 @@
     textAt?: (seg: Segment) => number | null;
     /** A wire's colour being slid on its own (v0.8 E276): where it shows while dragged. */
     colourTextAt?: (seg: Segment) => number | null;
+    /** No title block (v0.8 E385): the network diagram printed by itself, its head the set's details. */
+    bare?: boolean;
   } = $props();
   const dimDraft = $derived(focus === "annotate");
   const dimAnnotate = $derived(focus === "draft");
@@ -131,7 +134,7 @@
 
 <rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />
 <Frame />
-<TitleBlock {project} {page} />
+{#if !bare}<TitleBlock {project} {page} />{/if}
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
   {#if grid}
     <rect class="grid" x="0" y="0" width={AREA_UNITS.w} height={AREA_UNITS.h} fill="url(#ferrule-grid)" />

@@ -115,3 +115,28 @@ export function cloudPath([x, y, w, h]: [number, number, number, number], bump =
   for (let i = ny - 1; i >= 0; i--) d += ` A ${r(sy)} ${r(sy)} 0 0 1 ${x} ${y + i * sy}`;
   return d + " Z";
 }
+
+/** Where an export's head ends, its rule (v0.8 E385): its content starts under it. */
+export const EXPORT_HEAD_H = 24;
+
+/** A date as the set's are written: day, month, year (*14/12/2026*). */
+export const exportDate = (d: Date): string => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+
+/**
+ * The set's details in the head of an export that isn't the drawing set (v0.8 E385, in place of E311's title block
+ * at its foot): *Project*, *Date exported*, *Panel*, *Client*, *Revision* (the latest issue), a line each, an empty
+ * one left out.
+ */
+export function exportDetails(project: Project, date: Date): { label: string; value: string }[] {
+  const info = project.project;
+  const rev = project.revisions[project.revisions.length - 1]?.rev ?? "";
+  return [
+    { label: "Project", value: info.title },
+    { label: "Date exported", value: exportDate(date) },
+    { label: "Panel", value: info.panelName },
+    { label: "Client", value: info.client },
+    { label: "Revision", value: rev },
+  ]
+    .map((l) => ({ ...l, value: (l.value ?? "").trim() }))
+    .filter((l) => l.value);
+}

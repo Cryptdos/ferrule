@@ -58,13 +58,10 @@ describe("E310: a selector's words read level", () => {
   });
 });
 
-describe("E311: the export's foot is the set's title block strip", () => {
-  test("its sheet is the page, its drawing ref. with label plates; plates stop above it", () => {
-    const tb = titleBlock(project, { ...project.pages[0]!, title: "Label plates" }, { sheet: "2 of 14", refSuffix: "label plates" });
-    expect(tb.cells.find((c) => c.label === "Sheet")!.value).toBe("2 of 14");
-    expect(tb.cells.find((c) => c.label === "Drawing ref.")!.value).toBe(`${project.project.drawingNo} label plates`);
-    expect(tb.cells.find((c) => c.label === "Sheet title")!.value).toBe("Label plates");
-    expect(PLATES_BOTTOM).toBeLessThan(TITLE_BLOCK_MM.y);
+describe("E311, turned round by E385: the export's head has the set's details, with no title block at its foot", () => {
+  test("plates run down to the border's margin, below where a title block would start", () => {
+    expect(PLATES_BOTTOM).toBeGreaterThan(TITLE_BLOCK_MM.y);
+    void titleBlock;
   });
 });
 
