@@ -4614,7 +4614,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's backplate: relays on an upright rail, turned; a transformer screwed to the plate; each one's arrow.
 
-- [ ] **E379. A DIN rail and a trunking are pulled from either end.** *Tweak. Layout. The rail's and trunking's size handle. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E379. A DIN rail and a trunking are pulled from either end.** *Built: PR 426.* *Tweak. Layout. The rail's and trunking's size handle. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* enable pulling DIN rail and trunking from both ends. One end has a handle; to lengthen the other, it's moved and then stretched.
 
@@ -4630,7 +4630,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A layout, a schematic and Place parts tiled: clicking between the two sheets, Place parts still there.
 
-- [ ] **E381. A layout shows names in place of tags, by a toggle.** *Tweak. Layout. The layout's toolbar (beside *Guides* and colour), a device's text on a layout. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E381. A layout shows names in place of tags, by a toggle.** *Built: PR 426.* *Tweak. Layout. The layout's toolbar (beside *Guides* and colour), a device's text on a layout. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remark:* labels in the GA need a toggle, like the colour toggle, so when I'm building I can see the human readable name for each component; then I can switch it back to the tags for printing. On `ATS-01` the names were typed onto each device by hand (*Grid Iso*, *POS1 PRI MCB*).
 

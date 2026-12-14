@@ -143,7 +143,7 @@
     | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
     | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string }
-    | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView }
+    | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView; fromStart?: boolean; at0?: Vec }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
     | { kind: "table"; coil: string; start: Vec; at: Vec; delta: Vec; row: number; movable: boolean; moved: boolean }
@@ -597,6 +597,20 @@
    *  dragged (v0.8 E190). */
   const handleAt = (it: Pick<GaItem, "kind" | "upright">, r: { x: number; y: number; w: number; h: number }): Vec =>
     it.kind === "trunking" ? (it.upright ? [r.x + r.w / 2, r.y + r.h] : [r.x + r.w, r.y + r.h / 2]) : [r.x + r.w, r.y + r.h];
+
+  /** A rail or trunking pulled from its start by `d` mm (v0.8 E379): its start moves, its far end stays; 5 mm at least. */
+  function startSized(it: GaItem, size: Vec, at0: Vec, d: Vec): GaItem {
+    if (it.upright) {
+      const h = Math.max(5, size[1] - d[1]);
+      return { ...it, y: at0[1] + size[1] - h, h };
+    }
+    const w = Math.max(5, size[0] - d[0]);
+    return { ...it, x: at0[0] + size[0] - w, w };
+  }
+
+  /** A rail's or trunking's handle at its start (v0.8 E379): the middle of its left end, or of its top where it's upright. */
+  const startHandleAt = (it: Pick<GaItem, "kind" | "upright">, r: { x: number; y: number; w: number; h: number }): Vec | null =>
+    it.kind === "trunking" || it.kind === "rail" ? (it.upright ? [r.x + r.w / 2, r.y] : [r.x, r.y + r.h / 2]) : null;
 
   /** The one selected GA item's corner handle, for sizing rails, trunking, devices and label plates. */
   function gaCorner(): { it: GaItem; at: Vec } | null {
@@ -1150,6 +1164,12 @@
       gesture = { kind: "gasize", id: corner.it.id, start: mm, size: [corner.it.w, corner.it.h], delta: [0, 0] };
       return;
     }
+    // A rail or trunking pulled from its start (v0.8 E379): its far end stays where it is, and what's on it too.
+    const startAt = corner ? startHandleAt(corner.it, gaRect(corner.it)!) : null;
+    if (corner && startAt && Math.abs(pt[0] - startAt[0]) < 0.9 && Math.abs(pt[1] - startAt[1]) < 0.9) {
+      gesture = { kind: "gasize", id: corner.it.id, start: mm, size: [corner.it.w, corner.it.h], delta: [0, 0], fromStart: true, at0: [corner.it.x, corner.it.y] };
+      return;
+    }
     const hit = hitGa(pt);
     // Shift and drag (v0.8 E182): a box from wherever it starts, over a part or not, moving nothing, adding what's
     // wholly inside it; Shift and click still adds or takes away the one part.
@@ -1211,6 +1231,8 @@
       // Each by its own way (v0.8 E190, E286), not its longer side.
       const tw = (it?.kind === "trunking" || rail) && !!it!.upright;
       const th = (it?.kind === "trunking" || rail) && !it!.upright;
+      // From its start (v0.8 E379): its start moves, its far end stays.
+      if (it && g.fromStart && g.at0) return new Map([[it.id, startSized(it, g.size, g.at0, g.delta)]]);
       return it ? new Map([[it.id, { ...it, w: tw ? it.w : Math.max(5, g.size[0] + g.delta[0]), h: th ? it.h : Math.max(5, g.size[1] + g.delta[1]) }]]) : null;
     }
     return null;
@@ -2002,6 +2024,12 @@
       if (pushed) editor.flash(pushed);
       else if (ok && midNow && g.ids.length === 1) editor.flash(midwayLine(midNow.m.gap, midNow.m.pair));
       if (ok && gap && now && was && (Math.abs(now.x - was.x) > 0.6 || Math.abs(now.y - was.y) > 0.6)) offerCloseUp(pid, gap);
+    } else if (g.kind === "gasize" && g.fromStart && g.at0 && (g.delta[0] || g.delta[1])) {
+      const it = (page.gaItems ?? []).find((x) => x.id === g.id);
+      if (it) {
+        const n = startSized(it, g.size, g.at0, g.delta);
+        editor.apply((p) => updateGaItem(p, g.pageId ?? editor.pageId, g.id, it.upright ? { y: n.y, h: n.h } : { x: n.x, w: n.w }));
+      }
     } else if (g.kind === "gasize" && (g.delta[0] || g.delta[1])) {
       const w = Math.max(5, g.size[0] + g.delta[0]);
       const h = Math.max(5, g.size[1] + g.delta[1]);
@@ -2720,6 +2748,7 @@
     ops={simOps}
     positions={simPositions}
     colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
+    gaNames={editor.gaNames && !!page.ga}
     {gaPreview}
     focus={sim || page.ga ? null : bench}
     {litLamps}
@@ -2832,6 +2861,9 @@
             {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it)}
               {@const at = handleAt(it, r)}
               <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
+              <!-- A rail's or trunking's second handle, at its start (v0.8 E379). -->
+              {@const st = startHandleAt(it, r)}
+              {#if st}<rect class="handle" x={st[0] - 0.5} y={st[1] - 0.5} width="1" height="1" />{/if}
             {/if}
           {/if}
         {/if}
