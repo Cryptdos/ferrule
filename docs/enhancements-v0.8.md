@@ -3515,7 +3515,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
 - ~~**E355. Renumber gives a field wire no number, so it doesn't take a panel wire's.**~~ *Withdrawn 13 Dec 2026, the day it was raised: field wires do need their numbers, for the marker schedule and the rest. Renumber numbers them as it does now; a wire that's to have none is locked blank by hand (E354).*
 
-- [ ] **E356. More room between two wires' text where the second is stepped down beside the first.** *Tweak. Drawing. `wires.ts` (a wire's label placed by itself, line 548: upright beside a vertical run on its left, where its texts are clear, `sheetRoom`; `BESIDE`), v0.8 E153, E238, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: 1-30 *Bn* and, just under it, 1-32 *Bu*, on two poles' wires side by side). **For the next fix build.***
+- [x] **E356. More room between two wires' text where the second is stepped down beside the first.** *Built: PR 415.* *Tweak. Drawing. `wires.ts` (a wire's label placed by itself, line 548: upright beside a vertical run on its left, where its texts are clear, `sheetRoom`; `BESIDE`), v0.8 E153, E238, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: 1-30 *Bn* and, just under it, 1-32 *Bu*, on two poles' wires side by side). **For the next fix build.***
 
   **What's wrong.** *Your remark:* we need to increase the default vertical padding between tags drawn offset when default placement. Two upright wires side by side each print a number on the left and a colour on the right. The second's number has no room beside the first's colour, so it's stepped down; but only just clear of it: *1-32* sits hard under *Bn*, and the two labels read as one block.
 
@@ -3568,7 +3568,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Feeds*: the plant's wires EL and EN up to the breaker, brown and blue, the rail's beyond it; the incomer's L and N through its isolator; a *Power in/out* point given a supply; Check with two sources joined.
 
-- [ ] **E360. A wire's colour prints once, not on every leg after a split.** *Tweak. Drawing. `wires.ts` (`showsColourByDefault`, line 688: a leg prints its colour where it differs from its feed's, **or where its feed can't be told**; asked leg by leg), `feedSideColours`, v0.8 E268, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (your drawing: *Bn* and *Bu* on every drop from the rails, and on each leg either side of a tee). **For the next fix build.***
+- [x] **E360. A wire's colour prints once, not on every leg after a split.** *Built: PR 415.* *Tweak. Drawing. `wires.ts` (`showsColourByDefault`, line 688: a leg prints its colour where it differs from its feed's, **or where its feed can't be told**; asked leg by leg), `feedSideColours`, v0.8 E268, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (your drawing: *Bn* and *Bu* on every drop from the rails, and on each leg either side of a tee). **For the next fix build.***
 
   **What's wrong.** *Your remark:* colour is being printed all the time, for every conductor and split; I'm having to hide it a lot of the time. E268 prints a colour where it says something new: where it differs from what feeds it. But it's asked of each leg, and a wire whose feed can't be told prints on every one: each drop from a rail, and both legs after a tee. A bus fed from plant, or back through a breaker, has no feed Ferrule can tell, so nearly every leg prints.
 

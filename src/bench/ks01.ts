@@ -18,6 +18,7 @@
  * A later fix that's a case on a drawing adds its case here, in the PR that
  * builds it.
  */
+import { routeOf } from "../core/wires";
 import { PLATE_SYMBOLS } from "../core/plates";
 import { addNetwork, placeNetworkSheet, putOnNetwork, updateNetwork } from "../core/network";
 import { addNetSet, pasteNetSetNames, placeSetBlock, setBlockListing, setGroups, setNetSetTags, updateNetSet } from "../core/runs";
@@ -53,6 +54,7 @@ import {
   connect,
   linkContact,
   pairLinkEnds,
+  splitSegment,
   setConductorNumber,
   placePlantView,
   setBoundary,
@@ -1789,8 +1791,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // end, on from its partner to a lamp; joined after both were drawn, the far leg takes the brown across the link.
   const blank = sheet("Locked blank, a link's colour");
   page = blank;
-  const bInc = add("supply", 10, 8, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
-  const bQ = add("isolator", 10, 16, { label: "LOCAL", params: { poles: 2 } });
+  const bInc = add("supply", 10, 14, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
+  const bQ = add("isolator", 10, 22, { label: "LOCAL", params: { poles: 2 } });
   wires.blankL = w([bInc, "L"], [bQ, "1"]);
   wires.blankN = w([bInc, "N"], [bQ, "3"]);
   for (const leg of [wires.blankL, wires.blankN]) setConductorNumber(p, leg.conductor, "", true);
@@ -1806,6 +1808,33 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   pairLinkEnds(p, bOut.id, bIn.id);
   parts.acrossOut = bOut;
   parts.acrossIn = bIn;
+  // E360: a brown rail, three drops and a tee. The drops are the rail's brown: no colour prints. The third is grey by
+  // hand, and split by a tee on to a fourth lamp: grey prints once, on the leg its number's on.
+  const cRail = rail(L!.id, 84, 50, 56);
+  const cN = rail(N!.id, 84, 84, 56);
+  const cLamps = [90, 104, 118].map((x) => add("lamp", x, 66, { label: "DROP" }));
+  const cDrops = cLamps.map((l) => w([cRail, String(l.pos[0] - 84)], [l, "+V"]));
+  for (const l of cLamps) w([l, "-V"], [cN, String(l.pos[0] - 84)]);
+  setWireColour(p, page.id, [cDrops[2]!.id], "Gy");
+  const cr = routeOf(page, cDrops[2]!);
+  const cTee = splitSegment(p, page.id, cDrops[2]!.id, [cr[0]![0], cr[0]![1] + 6]);
+  const cFour = add("lamp", 132, 66, { label: "TEE" });
+  w([cTee, "j"], [cFour, "+V"]);
+  w([cFour, "-V"], [cN, "48"]);
+  wires.dropsGrey = cDrops[2]!;
+  // E356: two poles' wires side by side, 3 units apart, each its number on the left and its colour, set by hand, on
+  // the right. The second's number has no room beside the first's colour: it's stepped down a clear line under it.
+  const sQ = add("isolator", 30, 62, { label: "SIDE", params: { poles: 2 } });
+  const sL = add("lamp", 30, 82, { label: "LEFT" });
+  const sR = add("lamp", 33, 76, { label: "RIGHT" });
+  wires.sideA = w([sQ, "2"], [sL, "+V"]);
+  wires.sideB = w([sQ, "4"], [sR, "+V"]);
+  setWireColour(p, page.id, [wires.sideA.id], "Bn");
+  setWireColour(p, page.id, [wires.sideB.id], "Bu");
+  sR.labelAt = [10, 0];
+  wires.sideRet = w([sR, "-V"], [sL, "-V"]);
+  setWireColour(p, page.id, [wires.sideRet.id], "Bu");
+  parts.sideQ = sQ;
   note(80, 20, [
     "LOCKED BLANK (E354): LOCAL's two legs from the incoming",
     "supply are locked with no number: through Renumber they",
@@ -1815,6 +1844,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "ACROSS (E358): the far leg to BROWN takes the brown of",
     "LOCAL's L across the link, as Properties says (Auto Bn).",
     "Unlink the ends: it loses it. Link them: it's back.",
+    "ONCE (E360): the brown rail's drops print no colour;",
+    "the grey one, split by a tee to TEE, prints Gy once.",
+    "SIDE (E356): out of its two poles, the right wire's",
+    "number is a clear line under the left wire's colour.",
   ]);
   renumber(p);
   refreshConductors(p);
