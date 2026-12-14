@@ -16,7 +16,7 @@
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
-  import { DRIVEN_SIGNALS, PORT_KINDS, READ_SIGNALS, type PortKind } from "../../core/model";
+  import { DRIVEN_SIGNALS, OUTPUT_TYPES, PORT_KINDS, READ_SIGNALS, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
@@ -79,7 +79,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "channelCaps" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -413,6 +413,20 @@
           <label class="row">BACnet profile <input value={c.bacnetProfile ?? ""} placeholder="e.g. B-BC" onchange={(e) => setComms({ bacnetProfile: e.currentTarget.value })} /></label>
           <label class="tick"><input type="checkbox" checked={c.bbmd === true} onchange={(e) => setComms({ bbmd: e.currentTarget.checked })} /> Can be a BBMD</label>
           <label class="tick"><input type="checkbox" checked={c.router === true} onchange={(e) => setComms({ router: e.currentTarget.checked })} /> Can route between networks</label>
+        </section>
+      {/if}
+      {#if dev.kind === "module" || dev.module}
+        <!-- A controller module's outputs (v0.8 E338, E339): held here, they govern every module that's this device (R46). -->
+        <section>
+          <h4>Outputs <span class="hint">set here, every module that's this device takes them; empty, each module's own stand</span></h4>
+          <label class="row" title="A relay's contact, or a transistor, which switches DC only">Digital outputs
+            <select value={dev.doType ?? ""} onchange={(e) => save({ doType: (e.currentTarget.value || undefined) as "relay" | "transistor" | undefined })}>
+              <option value="">Not said</option>
+              {#each OUTPUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+            </select>
+          </label>
+          <label class="row" title="The most each digital output can switch">Max current <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.doMaxA ?? ""} placeholder="–" onchange={(e) => save({ doMaxA: num(e.currentTarget.value) || undefined })} /> A a channel</span></label>
+          <label class="row" title="The most its power output (a 24 V out for field devices) can give">24 V out <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.outMaxA ?? ""} placeholder="–" onchange={(e) => save({ outMaxA: num(e.currentTarget.value) || undefined })} /> A at most</span></label>
         </section>
       {/if}
       {#if uniNames.length || dev.channelCaps}

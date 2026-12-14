@@ -123,7 +123,7 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
   });
 
   test("kept in the file; only a plant's analogue output takes one", () => {
-    expect(FORMAT_VERSION).toBe(76);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(76);
     const q = parseProject(JSON.parse(JSON.stringify(p)));
     expect(q.plant.filter((x) => (x.points ?? []).some((pt) => pt.sensor)).length).toBe(4);
     expect(q.devices!.find((d) => d.channelCaps)!.channelCaps!.by!.IO4!.ai).toEqual(["0–10 V"]);

@@ -27,7 +27,7 @@ import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/add
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
-import { allocate, setPlantDesign, updateDesignPoint } from "../core/design";
+import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
@@ -2082,6 +2082,65 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
   note(10, 70, [
     "ANALOGUE CHECKS (E340, E341): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. Check warns: IO1's active sensor has no supply; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
+  ]);
+  // ---------------------------------------------------------------- 34. Controller outputs (v0.8.x16, step 19)
+  // E338: a DO-4 generated as relay outputs of 2 A each; E339: a power supply module's 24 V out of 0.2 A. Each with
+  // what it switches or feeds: one quiet, the rest over a limit or the wrong kind.
+  const outs = sheet("Controller outputs");
+  page = outs;
+  const doMod = addModule(p, ctrl.id, { type: "do", channels: 4, pattern: { ids: "C NO", group: "DO#", form: "contact", roles: { C: "common", NO: "no" }, outType: "relay", maxA: 2 } });
+  plant.doMod = doMod;
+  const psuOut = addModule(p, ctrl.id, { type: "psu", pattern: { channels: 0, ids: "24V 0V", group: "24V out", form: "supply-out", roles: { "24V": "+v", "0V": "0v" }, maxA: 0.2 } });
+  plant.psuOut = psuOut;
+  const doV = placePlantView(p, outs.id, doMod.id, [10, 18], 4);
+  const psuV = placePlantView(p, outs.id, psuOut.id, [86, 18]);
+  parts.doMod = doV;
+  parts.psuOut = psuV;
+  const doPins = (ch: string) => (doMod.points ?? []).find((q) => q.name === ch)!.pins;
+  const oL = rail(L!.id, 4, 34, 74);
+  const oN = rail(N!.id, 4, 36, 74);
+  const o24 = rail(V24!.id, 4, 38, 74);
+  const o0 = rail(V0!.id, 4, 40, 74);
+  const tap = (r: Element, at: Element, pin: string) => w([r, String(Math.round(terminalPoint(at, pin)![0] - r.pos[0]))], [at, pin]);
+  // DO1: an interposing relay's coil on 24 V AC, 0.05 A: quiet.
+  const ik = add("coil", 13, 60, { label: "INTERPOSING" });
+  tap(o24, doV, doPins("DO1")[0]!);
+  w([doV, doPins("DO1")[1]!], [ik, "A1"]);
+  tap(o0, ik, "A2");
+  // Its contact switches a heater like DO2's, on 230 V: the right way round.
+  const ikc = add("contact", 20, 46, { params: { contact: "no" } });
+  linkContact(p, ikc.id, ik.id);
+  tap(oL, ikc, "13");
+  const heater1 = addPlant(p, "", "Panel heater, through a relay", ["L", "N"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } }], power: "panel", powerPoints: ["Power"] });
+  const heater1V = placePlantView(p, outs.id, heater1.id, [24, 54]);
+  w([ikc, "14"], [heater1V, "L"]);
+  tap(oN, heater1V, "N");
+  setDevices(p, [`el:${ik.id}`], addProjectDevice(p, { name: "Relay 24 V AC, interposing", maker: "Maker A", part: "IR-24", kind: "relay", w: 6.2, h: 90, d: 70, va: 1.2 }).id);
+  // DO2: a 690 W heater straight on the output, 3 A on 230 V: over its 2 A (CK-107).
+  const heater2 = addPlant(p, "", "Panel heater", ["L", "N"], { prefix: "E", points: [{ name: "Power", form: "supply-in", pins: ["L", "N"], roles: { L: "line", N: "neutral" } }], power: "panel", powerPoints: ["Power"] });
+  const heaterV = placePlantView(p, outs.id, heater2.id, [40, 54]);
+  setDevices(p, [`plant:${heater1.id}`, `plant:${heater2.id}`], addProjectDevice(p, { name: "Panel heater 690 W", maker: "Maker A", part: "PH-690", kind: "plant", w: 60, h: 120, d: 60, va: 690 }).id);
+  tap(oL, doV, doPins("DO2")[0]!);
+  w([doV, doPins("DO2")[1]!], [heaterV, "L"]);
+  tap(oN, heaterV, "N");
+  // DO3: set apart as a transistor output, lighting a 24 V AC lamp: AC on a transistor (CK-108).
+  updateChannel(p, doMod.id, "DO3", { outType: "transistor" });
+  const acLamp = add("lamp", 62, 52, { label: "AC LAMP" });
+  tap(o24, doV, doPins("DO3")[0]!);
+  w([doV, doPins("DO3")[1]!], [acLamp, "+V"]);
+  tap(o0, acLamp, "-V");
+  // The power supply module's 24 V out (E339): four transmitters of 0.06 A each on it, 0.24 A, over its 0.2 A (CK-109).
+  setDevices(p, [`plant:${psuOut.id}`], addProjectDevice(p, { name: "Power supply module 24 V DC", maker: "Maker A", part: "PSM-24", kind: "module", w: 35, h: 90, d: 60, gives: { v: 24, ac: false } }).id);
+  const txDev = addProjectDevice(p, { name: "Transmitter 24 V DC", maker: "Maker A", part: "TX-24", kind: "plant", w: 40, h: 60, d: 40, va: 1.44, takes: { v: 24, kind: "dc" } });
+  for (let i = 0; i < 4; i++) {
+    const tx = addPlant(p, "", `Transmitter ${i + 1}`, ["+", "-"], { prefix: "B", points: [{ name: "Power", form: "supply-in", pins: ["+", "-"], roles: { "+": "+v", "-": "0v" } }] });
+    setDevices(p, [`plant:${tx.id}`], txDev.id);
+    const v = placePlantView(p, outs.id, tx.id, [84 + i * 14, 50]);
+    w([psuV, "1"], [v, "+"]);
+    w([psuV, "2"], [v, "-"]);
+  }
+  note(10, 70, [
+    "CONTROLLER OUTPUTS (E338, E339): the DO-4 is Relay, 2 A a channel (from Generate). DO1's interposing relay is quiet, its contact switching a heater; DO2 switches a 690 W heater straight, 3 A: warned, switch it through a relay. DO3 is set apart as Transistor and lights a 24 V AC lamp: warned, DC only. The power supply module's 24 V out is 0.2 A; its four transmitters take 0.24 A: warned. Simulate shows each over its limit when on.",
   ]);
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;

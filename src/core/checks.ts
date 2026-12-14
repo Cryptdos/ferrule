@@ -12,7 +12,9 @@ import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
 import { suppliedNodes } from "./feed";
-import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
+import { ampsText, highestPole, supplyLoads } from "./supplyload";
+import { ampsRating } from "./devices";
+import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pinWithRole, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
@@ -1263,6 +1265,50 @@ function signalChecks(project: Project, nets: Nets): Finding[] {
   return out;
 }
 
+/** Names in a list as a finding says them: *A, B and C*. */
+const listed = (names: string[]): string => (names.length < 2 ? (names[0] ?? "nothing") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/**
+ * A controller's outputs against their limits (v0.8 E338, E339; turning R33 round for them, R50): a digital output
+ * whose load, worked out from the drawing and the devices at its max (R35: running current, no inrush), is over its
+ * most (CK-107); a transistor output switching an AC load (CK-108); a module's power output giving more than its
+ * most to what's wired to it (CK-109). A load with no draw set counts as nothing, and says nothing for itself.
+ * Nothing is worked out where no output has a kind or a most.
+ */
+function outputChecks(project: Project): Finding[] {
+  const limited = project.plant.some((it) => it.module && (it.points ?? []).some((pt) => !!outputLimit(project, it, pt)?.maxA || !!outputLimit(project, it, pt)?.type));
+  if (!limited) return [];
+  const L = supplyLoads(project, compile(project));
+  const out: Finding[] = [];
+  const at = (id: string) => {
+    const m = /^plant:([^:]+):(.+)$/.exec(id);
+    const item = m ? project.plant.find((x) => x.id === m[1]) : undefined;
+    return item ? { ids: viewsOf(project, item.id).map((v) => v.el.id), design: { plant: item.id, point: m![2]! } } : { ids: [] };
+  };
+  const relay = "switch it through a relay (an interposing relay's coil on the output, its contact switching the load)";
+  for (const d of L.devices) {
+    if (!d.output) continue;
+    const hi = highestPole(d.poles.worst);
+    if (d.ratedA && !Number.isNaN(hi) && hi > d.ratedA + 1e-9) out.push({ level: "warning", message: `${d.name} switches ${listed(d.output.feeds)}: ${ampsText(hi)} at most, over its ${ampsRating(d.ratedA)}: ${relay}`, ...at(d.id) });
+    if (d.output.type === "transistor" && d.output.ac) out.push({ level: "warning", message: `${d.name} is a transistor output, which switches DC only; it switches ${listed(d.output.feeds)} on AC`, ...at(d.id) });
+  }
+  for (const x of L.supplies) {
+    if (!x.output) continue;
+    const amps = x.volts ? x.worstVa / x.volts : Number.NaN;
+    if (!Number.isNaN(amps) && amps > x.output.maxA + 1e-9) {
+      out.push({
+        level: "warning",
+        message: x.output.digital
+          ? `${x.name} switches ${listed(x.output.feeds)}: ${ampsText(amps)} at most, over its ${ampsRating(x.output.maxA)}: ${relay}`
+          : `${x.name} gives ${ampsText(amps)} at most to ${listed(x.output.feeds)}, over its ${ampsRating(x.output.maxA)}: feed them from the panel's own 24 V instead`,
+        ...at(x.id),
+      });
+    }
+    if (x.output.digital && x.output.type === "transistor" && x.output.ac) out.push({ level: "warning", message: `${x.name} is a transistor output, which switches DC only; it switches ${listed(x.output.feeds)} on AC`, ...at(x.id) });
+  }
+  return out;
+}
+
 /** A sensor's kind as a finding says it (v0.8 E341): *an active 0–10 V sensor*, *a loop-powered 4–20 mA sensor*. */
 function sensorWords(pt: IoPoint): string {
   const sig = pt.signal ? ` ${pt.signal}` : "";
@@ -1440,6 +1486,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
   out.push(...signalChecks(project, nets));
   out.push(...analogueChecks(project));
+  out.push(...outputChecks(project));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {
     if (pg.ga || pg.spare) continue;

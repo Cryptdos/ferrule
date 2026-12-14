@@ -3349,6 +3349,17 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (patch.ownPlate === true) dev.ownPlate = true;
     else delete dev.ownPlate;
   }
+  // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
+  if ("doType" in patch) {
+    if (patch.doType === "relay" || patch.doType === "transistor") dev.doType = patch.doType;
+    else delete dev.doType;
+  }
+  for (const k of ["doMaxA", "outMaxA"] as const) {
+    if (!(k in patch)) continue;
+    const v = patch[k];
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) dev[k] = v;
+    else delete dev[k];
+  }
   // What its universal channels can be (v0.8 E340, E341): as read from a file, or nothing (every channel takes everything).
   if ("channelCaps" in patch) {
     const c = parseChannelCaps(patch.channelCaps);

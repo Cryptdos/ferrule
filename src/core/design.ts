@@ -5,8 +5,8 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
-import { moduleType } from "./modules";
-import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
+import { isDigitalOut, moduleType } from "./modules";
+import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { tidyRoles } from "./points";
@@ -510,6 +510,10 @@ export interface PointDesign {
   goesTo?: "channel" | "relay" | "panel";
   /** A plant's analogue output's sensor kind (v0.8 E341); empty clears it. */
   sensor?: SensorKind | "";
+  /** A module's digital output's kind (v0.8 E338); empty clears it. */
+  outType?: OutputType | "";
+  /** A module's digital output's or power output's most, amps (v0.8 E338, E339); 0 clears it. */
+  maxA?: number;
 }
 
 /** Add a point with no pins (design-v0.4 §2, `+ Point`): a form, a name and a signal. */
@@ -593,6 +597,19 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     else p.sensor = patch.sensor;
   }
   if (p.sensor && p.form !== "analogue-out") delete p.sensor;
+  // A module's output's own kind and most (v0.8 E338, E339), each overridden from what Generate gave.
+  if (patch.outType !== undefined) {
+    if (!patch.outType) delete p.outType;
+    else if (!it.module || !isDigitalOut(p.form)) throw new OpError(`${p.name} isn't a controller's digital output`);
+    else p.outType = patch.outType;
+  }
+  if (patch.maxA !== undefined) {
+    if (!(patch.maxA > 0)) delete p.maxA;
+    else if (!it.module || (!isDigitalOut(p.form) && p.form !== "supply-out")) throw new OpError(`${p.name} isn't a controller's output`);
+    else if (!Number.isFinite(patch.maxA)) throw new OpError("Give a number of amps");
+    else p.maxA = patch.maxA;
+  }
+  if (p.outType && !isDigitalOut(p.form)) delete p.outType;
   // What it now is: a channel that can't take it lets it go.
   if (p.channel) {
     const m = project.plant.find((x) => x.id === p.channel!.module);

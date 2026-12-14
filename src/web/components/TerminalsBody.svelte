@@ -5,13 +5,13 @@
    * module, Generate sits above the list. On a plant's page in Equipment (v0.8 E277), and in the Terminals window
    * a module's *Terminals…* opens in Controller.
    */
-  import { FORM_GROUPS, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
+  import { FORM_GROUPS, OUTPUT_TYPES, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
   import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
-  import { defaultPattern, generateAdds, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
+  import { defaultPattern, generateAdds, isDigitalOut, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
   import type { Editor } from "../editor.svelte";
 
   /** `id`: the plant item or module whose terminals these are. */
@@ -144,6 +144,20 @@
               <option value="in">Universal inputs: DI or AI</option>
               <option value="io">Universal IO: any</option>
             </select>
+          </label>
+        {/if}
+        <!-- A controller's outputs (v0.8 E338, E339): their kind and the most each switches, given to every output made. -->
+        {#if isDigitalOut(pattern.form)}
+          <label title="A relay's contact, or a transistor, which switches DC only: given to every output it makes, each overridable">Type
+            <select value={pattern.outType ?? ""} onchange={(e) => pattern && (pattern.outType = (e.currentTarget.value || undefined) as ModulePattern["outType"])}>
+              <option value="">Not said</option>
+              {#each OUTPUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if isDigitalOut(pattern.form) || pattern.form === "supply-out"}
+          <label title={pattern.form === "supply-out" ? "The most it can give, amps: Simulate and Check read what's wired to it against it" : "The most each output can switch, amps: Simulate and Check read what it switches against it"}>Max current
+            <input type="number" min="0" step="any" value={pattern.maxA ?? ""} placeholder="–" onchange={(e) => pattern && (pattern.maxA = Number(e.currentTarget.value) > 0 ? Number(e.currentTarget.value) : undefined)} /> A
           </label>
         {/if}
       </div>

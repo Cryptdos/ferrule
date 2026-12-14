@@ -4,7 +4,7 @@
  * uses one, so a project file always has the sizes it needs.
  */
 
-import type { IoPoint, ModuleType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
+import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
 import { DRIVEN_SIGNALS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_SIGNALS, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
@@ -222,6 +222,11 @@ export interface DeviceEntry {
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
    */
   channelCaps?: ChannelCapsSet;
+  /** A controller module's digital outputs (v0.8 E338): their kind and the most each can switch, amps; governing its modules' (R46). */
+  doType?: OutputType;
+  doMaxA?: number;
+  /** A controller module's power output, its 24 V out (v0.8 E339): the most it can give, amps; governing its modules'. */
+  outMaxA?: number;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -380,6 +385,11 @@ export interface ProjectDevice {
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
    */
   channelCaps?: ChannelCapsSet;
+  /** A controller module's digital outputs (v0.8 E338): their kind and the most each can switch, amps; governing its modules' (R46). */
+  doType?: OutputType;
+  doMaxA?: number;
+  /** A controller module's power output, its 24 V out (v0.8 E339): the most it can give, amps; governing its modules'. */
+  outMaxA?: number;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -422,7 +432,7 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "channelCaps" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -440,6 +450,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(o.mounting === "din" || o.mounting === "backplate" || o.mounting === "door" ? { mounting: o.mounting } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
+    ...(o.doType === "relay" || o.doType === "transistor" ? { doType: o.doType } : {}),
+    ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
+    ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),

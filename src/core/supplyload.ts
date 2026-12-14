@@ -18,7 +18,8 @@
  * three-phase supply also gives what each phase carries (v0.8 E101). Parts
  * with no draw count as nothing, and are counted.
  */
-import type { Element, IoPoint, PlantItem, Project } from "./model";
+import type { Element, IoPoint, OutputType, PlantItem, Project } from "./model";
+import { outputLimit } from "./modules";
 import { toNeutral } from "./model";
 import { ampsRating, type Gives } from "./devices";
 import { type Circuit, type SimState } from "./sim";
@@ -49,6 +50,11 @@ export interface DeviceLoad {
   ratedA?: number;
   /** A fused or switched fuse terminal: its load read against its rating as any device's is (v0.8 E167, turning round E107). */
   fusedTerminal: boolean;
+  /**
+   * A controller's digital output (v0.8 E338): its rating is its most (`outputLimit`), and its kind; what it feeds,
+   * by name, at its max; and whether that's on an AC supply (a transistor switches DC only).
+   */
+  output?: { type?: OutputType; feeds: string[]; ac?: boolean };
   /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
   why?: string;
 }
@@ -72,6 +78,11 @@ export interface SupplyLoad {
   dead?: true;
   /** Why its amps can't be given, where no voltage is known (v0.8 E118): said on hovering *-- A*. */
   why?: string;
+  /**
+   * A controller module's power output or digital output putting out a voltage, with its most set (v0.8 E338, E339):
+   * its rating is that most at its voltage, and this the most in amps, a digital output's kind, and what it feeds.
+   */
+  output?: { maxA: number; digital: boolean; type?: OutputType; feeds: string[]; ac?: boolean };
 }
 
 /**
@@ -235,6 +246,23 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     if (!id || voltsOf(id)) return undefined;
     const el = els.get(id);
     return el?.symbol === "transformer" || pointOf(id) ? NO_VOLTS_GIVES : NO_VOLTS_SUPPLY;
+  };
+
+  /**
+   * Whether a supply is AC (v0.8 E338: a transistor output switches DC only): what its device gives where it says,
+   * else the supply its phase belongs to (DC only by its system); unknown where neither says.
+   */
+  const acOf = (id: string): boolean | undefined => {
+    const g = givesOfSupply(id);
+    if (g && typeof g.ac === "boolean") return g.ac;
+    const s = c.supplies.find((x) => x.el === id);
+    for (const ph of s?.phases ?? []) {
+      const cond = project.conductors.find((x) => x.id === ph.split("~")[0]);
+      const d = cond ? supplyOf(project, cond) : undefined;
+      const sup = d ? project.supplies?.find((x) => x.id === d.supply) : undefined;
+      if (sup) return sup.system !== "dc";
+    }
+    return undefined;
   };
 
   const solve = (mode: "worst" | "live") => {
@@ -403,8 +431,12 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const gives = givesOfSupply(s.el);
     const volts = voltsOf(s.el);
     // An Incoming supply is the site's: it has no rating (v0.5 A72).
-    const ratingVa = el ? (el.symbol === "transformer" ? positive(deviceOf(project, el.device)?.ratingVa) : undefined) : positive(deviceOf(project, p?.item.device)?.ratingVa);
+    // A controller module's power output or voltage output with its most set (v0.8 E338, E339): rated at it.
+    const lim = p?.item.module ? outputLimit(project, p.item, p.pt) : undefined;
+    const outA = positive(lim?.maxA);
+    const ratingVa = outA && volts ? outA * volts : el ? (el.symbol === "transformer" ? positive(deviceOf(project, el.device)?.ratingVa) : undefined) : positive(deviceOf(project, p?.item.device)?.ratingVa);
     const ph = worst.phases.get(s.el);
+    const fed = outA ? [...worst.byLoad].filter(([, sup]) => sup === s.el).map(([l]) => c.names.get(l) ?? l) : [];
     out.push({
       id: s.el,
       name: c.names.get(s.el) ?? s.el,
@@ -415,6 +447,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       worstVa: worst.totals.get(s.el) ?? 0,
       ...(ph ? { phases: { worst: ph, ...(live ? { live: live.phases.get(s.el) ?? [0, 0, 0] } : {}) } } : {}),
       ...(whyOf(s.el) ? { why: whyOf(s.el)! } : {}),
+      ...(outA ? { output: { maxA: outA, digital: !lim!.power, ...(lim!.type ? { type: lim!.type } : {}), feeds: fed, ...(acOf(s.el) !== undefined ? { ac: acOf(s.el)! } : {}) } } : {}),
     });
   }
   // Each protective or switching device's load (v0.8 E107), in drawing order.
@@ -426,7 +459,9 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
     const supply = w.supply ? c.supplies.find((x) => x.el === w.supply) : undefined;
     const volts = w.supply ? voltsOf(w.supply) : undefined;
     // A fused terminal (v0.8 E167): its strip's device's rated current, else its typed rating, as a fuse's is read.
-    const ratedA = !el ? undefined : dev.kind === "rated" ? positive(ratingDevice(project, el)?.ratedA) : positive(ratingDevice(project, el)?.ratedA) ?? typedAmps(String(el.params.rating ?? ""));
+    const op = dev.kind === "output" ? pointOf(id) : undefined;
+    const lim = op ? outputLimit(project, op.item, op.pt) : undefined;
+    const ratedA = op ? positive(lim?.maxA) : !el ? undefined : dev.kind === "rated" ? positive(ratingDevice(project, el)?.ratedA) : positive(ratingDevice(project, el)?.ratedA) ?? typedAmps(String(el.params.rating ?? ""));
     const strip = el?.symbol === "terminal" ? String(el.params.strip ?? "X1") : "";
     devicesOut.push({
       id,
@@ -438,6 +473,7 @@ export function supplyLoads(project: Project, c: Circuit, state?: SimState): { s
       poles: { worst: w.amps, ...(l ? { live: l.amps } : {}) },
       ...(ratedA ? { ratedA } : {}),
       fusedTerminal: dev.kind === "fusedTerminal",
+      ...(op ? { output: { ...(lim?.type ? { type: lim.type } : {}), feeds: [...w.carried].map((l) => c.names.get(l) ?? l), ...(w.supply && acOf(w.supply) !== undefined ? { ac: acOf(w.supply)! } : {}) } } : {}),
       ...(whyOf(w.supply) ? { why: whyOf(w.supply)! } : {}),
     });
   }

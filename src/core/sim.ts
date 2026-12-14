@@ -24,7 +24,7 @@ import { withDevice } from "./drives";
 import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
-import { viewsOf } from "./modules";
+import { outputLimit, viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
@@ -139,7 +139,7 @@ export interface Circuit {
    * protection breaker's or contactor's main poles, a fuse's, a fused or switched fuse terminal's,
    * each its two nodes and its link, for the load through it. Its kind says whether its rating is read.
    */
-  poles?: Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>;
+  poles?: Map<string, { kind: "rated" | "fusedTerminal" | "output"; poles: Link[] }>;
   /** Contactors with a coil, pushed in at their poles (v0.8 E119): each one's coil. */
   pushable?: Map<string, string>;
   /** Whether each thing a condition can name is on, by ref. */
@@ -240,7 +240,7 @@ export function compile(project: Project): Circuit {
   const timers = new Map<string, { delay: number; mode: TimerMode }>();
   const names = new Map<string, string>();
   const viewGroups = new Map<string, string>();
-  const poles = new Map<string, { kind: "rated" | "fusedTerminal"; poles: Link[] }>();
+  const poles = new Map<string, { kind: "rated" | "fusedTerminal" | "output"; poles: Link[] }>();
   /** A contactor with a coil, pushed in at its poles (v0.8 E119): its coil, whose flag pushing it gives. */
   const pushable = new Map<string, string>();
   /** A protective or switching part's pole (v0.8 E107): the link just made. */
@@ -536,6 +536,13 @@ export function compile(project: Project): Circuit {
         const { c, no, nc } = contactPins(pt);
         if (c && no) links.push({ a: pn(c), b: pn(no), el: key, src: key, closed: on });
         if (c && nc) links.push({ a: pn(c), b: pn(nc), el: key, src: key, closed: (s) => !on(s) });
+        // A controller's digital output with a kind or a most set (v0.8 E338): its contact's load is worked out as a
+        // protective device's is (E107), and read against its most. Unset, nothing is judged, and nothing is added.
+        const lim = item.module ? outputLimit(project, item, pt) : undefined;
+        if (lim && (lim.maxA || lim.type) && c && (no || nc)) {
+          const mine = links.slice(-(no && nc ? 2 : 1));
+          poles.set(key, { kind: "output", poles: mine });
+        }
       } else {
         // A digital, analogue or power output is a source while it's on: Signal against Return, or Line
         // against Neutral, +V against 0V (v0.6 E27); a digital or analogue output with no Return, against

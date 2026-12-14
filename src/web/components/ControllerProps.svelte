@@ -8,8 +8,8 @@
   import { allocate, channelLabel, channelTypes, pointOnChannel, signalsFor, updateChannel } from "../../core/design";
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
-  import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, slotAddress, viewsOf } from "../../core/modules";
-  import { FORM_GROUPS, POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
+  import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
+  import { FORM_GROUPS, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
   import { plantLabel, setDevices, updatePlant, updatePoint } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
   import type { Editor } from "../editor.svelte";
@@ -93,6 +93,23 @@
             </optgroup>
           {/each}
         </select>
+      </label>
+    {/if}
+    <!-- A digital output's kind and most, a power output's most (v0.8 E338, E339): its own, or its device's where it holds one. -->
+    {#if outputLimit(editor.project, module, point)}
+      {@const lim = outputLimit(editor.project, module, point)!}
+      {#if !lim.power}
+        <label title={lim.typeFromDevice ? "Its module's device says, for all its digital outputs" : "A relay's contact, or a transistor, which switches DC only: Check warns where one switches AC"}>Type
+          <select value={lim.typeFromDevice ? lim.type : (point.outType ?? "")} disabled={lim.typeFromDevice} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: e.currentTarget.value as "relay" | "transistor" | "" }))}>
+            <option value="">Not said</option>
+            {#each OUTPUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+          </select>
+          {#if lim.typeFromDevice}<span class="hint">From its device</span>{/if}
+        </label>
+      {/if}
+      <label title={lim.maxFromDevice ? "Its module's device says" : lim.power ? "The most it can give, amps: Simulate and Check read what's wired to it against it" : "The most it can switch, amps: Simulate and Check read what it switches against it"}>Max current
+        <span class="amps"><input type="number" min="0" step="any" value={lim.maxA ?? ""} placeholder="–" disabled={lim.maxFromDevice} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { maxA: Number(e.currentTarget.value) || 0 }))} /> A</span>
+        {#if lim.maxFromDevice}<span class="hint">From its device</span>{/if}
       </label>
     {/if}
     <div class="wide pterms"><PointTerminals {editor} item={module} {point} /></div>
