@@ -17,12 +17,14 @@ What the user found drafting a real panel on 0.8.204, a changeover board fed fro
 
 - R3 (generate, don't type: E372), R6, R32, R36, R39 (Check gets only the findings the entries name), R40, R42 and R43 (the format moves where a step changes what a file holds; the examples rebuilt), R45, R47.
 - **Rules and built calls turned round, each by its entry:** R33 (loads and ratings are Simulate's alone: E338, E339; struck through in `docs/rules.md` with their numbers); v0.7 E4 and v0.8 E15 (a terminal's id in its box: E352); E337's *Columns* (E345: only *Rows*); E265 (Parts a tab of Equipment: E348). A field wire is still a field wire by where it's drawn; E353 adds plant that isn't in the panel.
+- **Rules reworded or added to, each by its entry and in the PR that builds it** (the sweep of 14 Dec 2026; the old line struck through in `docs/rules.md`, never deleted): **R13** (a door device's text: its *Legend* where typed, E375); **R49** and **R12** (Design's fly-out on every view; the library read when *Parts*' *Library* opens: E348); **R41** gains two rows (a Text dragged freely, E357; Shift and a click steps a selector back in Simulate, E365, with its reason); **R9** has one exception by entry (a new contactor's 2 poles, E369); **R33**'s replacement takes the next number, R50.
+- **Rules that stand, where an entry came near them:** R22 (E381's *Names* and E378's arrow are the screen's: a layout prints as it did, and there's no print tick); R23 (E363's poles by their number, E369's pole names held and not drawn); R26; R6 (a door device is one by its part: E378); R15, R19, R21 (E348); R31 (E376: a detail is its item's); R46 and R48 (E338's and E339's limits and E363's table can be held on the device; taken by hand).
 - **A supply's tag still ends at the first part.** Nothing in this build carries a tag through an isolator or a fuse: that's E359, benched.
 - **Three builds** (this plan's own, for this build only): one when each part's last step is merged or parked. Each as `CLAUDE.md`'s *Builds* says, with its own `qa-v0.8.<n>.md`.
 - **A change log with each release, from here on** (ruled 12 Dec 2026): step 0 adds it.
 - **A bug not yet seen failing is made to fail first** (E361, E371, E374 above all); one that can't be is parked with what was tried.
 - **A stepped fly-out is for a set-up where each answer narrows the next** (a point, a channel, a plant, a part's device, a network); a short form stays a form (E350's *New supply*; ruled 13 Dec 2026).
-- **R40 gains,** as the entries name them: E346's and E347's steps; E348's *Start from*, *Like these*, *Built in*; *Primary at*; *Normally closed main poles*; *Label from its coil*; *Range*, *Separate AC and DC*; *Legend*; *Has its own legend plate*; *Mounting* and its three; *Names*, *Print with names*; *Cut list*; *Export build pack…*; a selector's positions table.
+- **R40 gains,** as the entries name them: E346's and E347's steps; E348's *Start from*, *Like these*, *Built in*; *Primary at*; *Normally closed main poles*; *Range*, *Separate AC and DC*; *Legend*; *Has its own legend plate*; *Mounting* and its three; *Names*; *Cut list*; *Export build pack…*; *Driven by* (a contact's, in place of *Driven by coil*, from E363) and a selector's positions table. *Changeover* (E291's) is struck.
 
 ## 2a. Read against the code
 
@@ -37,6 +39,10 @@ Written by the builder at step 0, before step 1: for each entry, where its code 
 - **E353.** `fieldEnd` (`wires.ts`): by a part's `zone`, never by `PlantItem.inPanel`.
 - **E352.** `symbols.ts` about line 4516: with numbers hidden, the id goes in the box at the number's size.
 - **E357.** `moveElements` snaps every part to whole units; a Text is a part.
+- **E369.** *Main poles* already takes 1 to 4 for every function, starting at 3 (`symbols.ts`, line 1218, since the first milestone). The user hadn't tried a four pole one: a test, not a hunt.
+- **E378.** A door device is one by its part's kind (`doorDevicePart`, `ga.ts`): lamp, push button, selector, handle. A device holds no mounting today.
+- **E363.** A selector's device holds *Positions* and *Changeover* (`devices.ts`, E291); its part `pole1` to `pole4`.
+- **E348.** The library is read in `DevicesWindow.svelte`, when it opens (R12).
 
 **Where each entry's code is at 0.8.212** (read at step 0, PR 409: every name each entry points to was found in `src/`; the fixtures an entry touches are left out, as cases, not code). Each step reads its entries' code in full before building; what it finds that the entry didn't say goes in §6.
 
@@ -93,7 +99,10 @@ Written by the builder at step 0, before step 1: for each entry, where its code 
 - **E351 with E370:** both are a device's *Takes*; one PR.
 - **E366 before E363:** wires that survive a terminal's renaming come first.
 - **E369 before E362 and E363:** a contactor's poles, then what's printed by its contacts.
-- **E362 and E363** both add a line under a contact (its coil's label; its switch's position): each on its own line, the label first.
+- **E362 and E363** both add text by a contact: its coil's label (E362, a contact driven by a coil only) and its position's short code beside it (E363, a contact driven by a switch only). No contact has both.
+- **E361 before E363:** E363 takes the selector's *Pole* lists away; E361's fix and its test are on lists that stay.
+- **E365 and E363:** the click in Simulate is the switch's; from E363 its contacts on every sheet follow it.
+- **E375 before E377, E381 and E383:** a legend's text, then where it's read.
 - **E378 and E382 before E383.** **E375 before E381** (*Names* reads a legend). **E373 before E374** (a height that seems to do nothing may be the fit).
 - **E353 and E354:** a wire to field plant becomes a field wire and keeps its number; one locked blank stays blank.
 - **E340 and E341 before E346:** the point's *Sensor* step and a channel's *why not* come from them. **E338 and E339** with them: a channel's settings are in E348's Controller page.
@@ -151,7 +160,8 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 - **Step 12, E363.** As ruled 14 Dec 2026: the switch drawn once with its head on its first pole; further contacts ordinary Contacts driven by it; nothing new for a contactor but its Properties saying so and Check's count. 12a moves the format.
 - **Step 17, E383.** The pack reads the layouts and changes none. Its dimensions are made by a function of its own, tested on KS-01's backplate without a browser.
 - **Step 18.** The format moves (a channel's capabilities on its device; a point's sensor kind). Every new finding E341 raises on the examples is listed in §6, and each is right or the check is wrong.
-- **Step 19.** R33 is struck through in `docs/rules.md` with E338 and E339, and its replacement written with the next number.
+- **Step 19.** R33 is struck through in `docs/rules.md` with E338 and E339, and its replacement written as R50. The limits can be held on the module's device (R46).
+- **Steps 13, 21.** R13 (step 13, E375), then R49 and R12 (step 21, E348) are struck through and reworded as their entries say.
 - **Step 21, E348.** 21a: `DesignView`'s four views and bar, each view keeping its pick (E349's, carried over), nothing else moved. 21b: each view's list and page (type badges, cards, the plant's terminals still folded). 21c: the set-ups as steps, the windows folded in one at a time (each its own commit, so one can be backed out), the colour swatches. Looked at at 1920 × 1080 and in a 1280 window, in each theme, after each.
 - **Steps 22 and 23.** In E348's fly-out. The old point panel and the Expectations window go only when their replacements pass their entries' *To look at*.
 
@@ -162,20 +172,22 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 1. **E371:** whatever is built if the cause isn't confirmed on CI.
 2. **E360:** a wire's colour once a sheet, on the leg with its number; none where it's its feed's colour.
 3. **E353:** wires to field plant dashed, and still numbered.
-4. **E362:** *Label from its coil* ticked by default on main contacts only.
-5. **E363:** the short codes over poles on the switch (I, II), the positions in full on a contact apart, the table.
-6. **E365:** a click turns back at the end; Shift-click the other way.
+4. **E362:** main contacts print their coil's label where their own is empty; no setting.
+5. **E363:** the short code beside each pole (I, II, 0 + II), on the switch and on a contact apart alike; the table on the sheet, read only; the same table in Properties to set it. With it, the symbol follows the dots: closed in the rest position is drawn normally closed.
+6. **E365:** a click turns back at the end; Shift-click the other way (Shift, not R41's Alt: say if it should be Alt).
 7. **E373:** text that still won't fit is drawn, amber, with its line in Properties and Check.
-8. **E378:** the three mountings; the arrow on screen always, printed by a tick.
-9. **E381:** prints with tags unless *Print with names* is ticked.
+8. **E378:** the three mountings (*Door* read from the part for a lamp, push button, selector and handle); the arrow on screen and in the build pack, not on a layout's print.
+9. **E381:** *Names* is the screen's; print and PDF are with tags, always.
 10. **E383:** the pages' order, and where each dimension is taken from.
+11. **E369:** a new contactor's 2 poles (3 today).
+12. **E338, E339:** their limits held on the module's device where it has them.
 
 ## 6. Changed during build
 
 *(The builder's: each call, with its step and PR.)*
 
 - **Step 0 (PR 409): the change log's kinds.** An entry's kind files it: *Feature* and *Missing* under *Features*, *Tweak* under *Tweaks*, *Fix*, *Bug* and *Docs* under *Fixes* (the first word decides: *Fix and tweak* is a fix; a fixture or a test case goes under *Tweaks*). *Parked* takes the bullets in this section that start `**Parked` (so a parked entry is written here as `- **Parked: E361** (step 10, PR n): why.`), and *Rules turned round* takes each built entry that says *Turns round R<n>*. The job reads from the last release's tag, so Build A's log also holds E344 (PR 408), built after 0.8.211.
-- **Step 0 (PR 409): two builds, three.** The plan's step 0 said `CLAUDE.md` takes "its two builds"; it's three (A, B and C), and it says so.
+- **Step 0 and step 1 (PRs 409, 410): the folder's later word.** The plan and the list were swept in the folder at 06:28 on 14 Dec 2026, after step 0 had brought them in (E362 with no setting; E363's poles by number and its table; E369's four poles a test; R13, R49, R12, R41 and R50). Step 1's PR brings both in again, the list as the folder has it and this plan with §2a's table and this section kept.
 
 ## 7. What follows
 
