@@ -122,6 +122,8 @@
   );
   /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's on one of its three tabs. */
   let setUp = $state(false);
+  let onlyCheck = $state(false);
+  const flaggedNets = $derived(nets.filter((n) => !!netFlag(n.id)).length + equipment.filter((q) => flags.has(q.id)).length);
   let tab: "setup" | "devices" | "sets" = $state("setup");
   const flags = $derived(plantFlags(editor.project, editor.findings));
   /** A network's Check dot (v0.8 E348): what Check says of its addresses, as *Devices on it* lists it. */
@@ -154,8 +156,13 @@
     <!-- Network's own, from the bar (v0.8 E348): + Network, with its list. -->
     {#if listActions}<div class="acts">{@render listActions()}</div>{/if}
     <div class="scroll">
+      <!-- Its Check chip (v0.8 E348): only what Check flags. -->
+      <div class="chiprow" role="group" aria-label="Show">
+        <button class="lchip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
+        <button class="lchip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The networks and equipment Check flags">Check {flaggedNets}</button>
+      </div>
       <div class="ghead">▾ Networks · {nets.length}</div>
-      {#each nets as n (n.id)}
+      {#each nets.filter((x) => !onlyCheck || netFlag(x.id)) as n (n.id)}
         {@const nf = netFlag(n.id)}
         <div class="row" class:picked={!eqPick && n.id === net?.id} role="button" tabindex="-1" onclick={() => ((editor.networkPick = n.id), (equipPick = null))} onkeydown={() => {}}>
           <strong>{n.name}</strong>
@@ -167,7 +174,7 @@
         <p class="hint pad">No networks yet. <strong>+ Network</strong> adds one; then put comms plant on it, here or in the plant's Set up.</p>
       {/each}
       <div class="ghead">▾ Network equipment · {equipment.length}</div>
-      {#each equipment as q (q.id)}
+      {#each equipment.filter((x) => !onlyCheck || flags.has(x.id)) as q (q.id)}
         {@const qf = flags.get(q.id)}
         <div class="row" class:picked={q.id === eqPick?.id} role="button" tabindex="-1" onclick={() => (equipPick = q.id)} onkeydown={() => {}}>
           <strong>{plantLabel(q)}</strong>
@@ -585,6 +592,24 @@
 {/snippet}
 
 <style>
+  .chiprow {
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .lchip {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 8px;
+    font-size: 12px;
+    background: none;
+  }
+  .lchip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
   .chips {
     display: flex;
     flex-wrap: wrap;

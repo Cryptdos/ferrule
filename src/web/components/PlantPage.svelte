@@ -97,6 +97,12 @@
     editor.mode = "draft";
     editor.open.todraw = true;
   }
+  /** Check's dot on its terminals' line (v0.8 E348): a finding about this plant that names a terminal. */
+  const termFlag = $derived.by(() => {
+    if (!plant) return undefined;
+    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === plant.id && /terminal/i.test(f.message));
+    return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", text: fs.map((f) => f.message).join("\n") } : undefined;
+  });
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
 </script>
 
@@ -176,6 +182,7 @@
         <span class="caret">{termsOpen ? "▾" : "▸"}</span>
         <span class="tk">Terminals</span>
         <span class="n">{termsSaid}</span>
+        {#if termFlag}<span class="tdot {termFlag.level}" title={termFlag.text}></span>{/if}
         {#if !termsOpen}
           <span class="chips">{#each plant.terminals.slice(0, 24) as t (t)}<span class="chip">{t}</span>{/each}{#if plant.terminals.length > 24}<span class="more">+{plant.terminals.length - 24}</span>{/if}</span>
         {/if}
@@ -206,6 +213,18 @@
 </div>
 
 <style>
+  .tdot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+  }
+  .tdot.error {
+    background: var(--error);
+  }
+  .tdot.warning {
+    background: var(--warn);
+  }
   .nd {
     color: var(--warn);
   }

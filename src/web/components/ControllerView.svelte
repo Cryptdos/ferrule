@@ -107,6 +107,8 @@
     return m?.module ? m : undefined;
   });
   const flags = $derived(plantFlags(editor.project, editor.findings));
+  let onlyCheck = $state(false);
+  const flaggedMods = $derived(editor.project.plant.filter((p) => p.module && flags.has(p.id)).length);
   /** A channel's own Check findings (v0.8 E348): those about it in Design. */
   const chFlag = (m: PlantItem, ch: string) => {
     const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === m.id && f.design.point === ch);
@@ -152,6 +154,11 @@
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
     <div class="scroll">
+      <!-- Its Check chip (v0.8 E348): only the modules Check flags. -->
+      <div class="chiprow" role="group" aria-label="Show">
+        <button class="chip" class:on={!onlyCheck} onclick={() => (onlyCheck = false)}>All</button>
+        <button class="chip" class:on={onlyCheck} onclick={() => (onlyCheck = true)} title="The modules Check flags">Check {flaggedMods}</button>
+      </div>
       <div class="urow" class:some={left.length > 0} title="Drag a point here to take it off its channel">
         <span><strong>Unallocated</strong><span class="dim">&nbsp;· drag here to take off</span></span>
         <span class="count" class:zero={!left.length}>{left.length}</span>
@@ -187,7 +194,7 @@
         </button>
         {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
           {@const m = mods.find((x) => x.id === sl.module)}
-          {#if m}
+          {#if m && (!onlyCheck || flags.has(m.id))}
             {@const flag = flags.get(m.id)}
             <div class="mrow" data-module={m.id} role="button" tabindex="-1" class:picked={shown?.id === m.id} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}}>
               <strong>{plantLabel(m)}</strong>
@@ -195,7 +202,7 @@
               <span class="dim">{moduleTypeName(m.module!)}{outLine(m) ? ` · ${outLine(m)}` : ""}</span>
               {#if flag}<span class="dot {flag.level}" title="Check: {flag.n}">{flag.n}</span>{/if}
             </div>
-          {:else}
+          {:else if !m && !onlyCheck}
             <div class="mrow spare" role="button" tabindex="-1" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === i} onclick={() => (editor.designPick = { plant: [], controller: c.id, slot: i })} onkeydown={() => {}}>
               <strong>—</strong><span></span><span class="dim">Spare slot</span>
             </div>
@@ -374,6 +381,24 @@
 </div>
 
 <style>
+  .chiprow {
+    display: flex;
+    gap: 4px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chip {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 8px;
+    font-size: 12px;
+    background: none;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
   .cview {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
