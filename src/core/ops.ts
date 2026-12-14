@@ -8,7 +8,7 @@ import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, isSerial, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3236,7 +3236,8 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.colour;
   }
   if ("takes" in patch) {
-    if (patch.takes && patch.takes.v > 0) dev.takes = { v: patch.takes.v, ...(patch.takes.kind ? { kind: patch.takes.kind } : {}) };
+    const t = parseTakes(patch.takes);
+    if (t) dev.takes = t;
     else delete dev.takes;
   }
   if ("gives" in patch) {

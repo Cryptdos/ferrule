@@ -551,3 +551,12 @@ describe("KS-01 sheet 4: a selector's wire numbered from the column of the termi
     expect(numberOf(wires.selectorPole!)).toBe(`4-${Number(col) + 1}`);
   });
 });
+
+describe("KS-01 sheet 17: a device that takes a range (v0.8.x16, E370)", () => {
+  test("TIMED B's timer takes 12 to 240 V, AC or DC: fed 24 V, Check says nothing of what it takes", () => {
+    const d = ks.project.devices!.find((x) => x.id === ks.parts.timedB!.device)!;
+    expect(d.takes).toEqual({ v: 12, to: 240, kind: "both" });
+    expect(checkProject(ks.project).filter((f) => / takes /.test(f.message) && f.message.includes("TIMED B"))).toEqual([]);
+  });
+});
+

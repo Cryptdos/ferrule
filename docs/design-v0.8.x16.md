@@ -193,6 +193,8 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 
 - **Step 2 (PR 412): E349, Controller's own op for a channel.** Controller set a channel's signal through `updateDesignPoint`, the op the entry has refuse a module; so Controller has its own, `updateChannel` (a module only, the same edit), and v0.5's adapter test (`v05step8.test.ts`), which set an adapter's point by Equipment's op, now sets it by Controller's. Each view's pick is kept by one change in the editor (`designPick` the showing view's), so nothing that sets a pick moved.
 
+- **Step 3 (PR 413): E351 and E370 as built.** The order of a kind and a voltage is in two pure functions (`editTakes`, `editGives`, tested), the boxes holding a kind picked first until the voltage is typed. *Range* and *Separate AC and DC* are small ticks under *Takes*; *Range* ticked with no top yet shows its *to* box, empty. A top not over the bottom isn't held. A range's plain *Either* reads *AC/DC*; one voltage's still reads *AC or DC*, as before, so no schedule moves but KS-01's. **KS-01's case:** sheet 17's TIMED B timer device is now *Timer relay 12-240 V, interval*, taking 12 to 240 V Either: no *takes* finding on its 24 V, and Check's *loads don't say* count goes from 50 to 49 (the snapshot moved with it). The file holds a range as optional fields of *Takes*: nothing it must hold changed, so the format doesn't move.
+
 ## 7. What follows
 
 The seventeenth fix build: what testing these three builds finds. E359 when the numbering is ruled. Round one closes on the user's word.

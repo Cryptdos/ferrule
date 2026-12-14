@@ -188,8 +188,62 @@ export interface DeviceEntry {
  * none is kept, shown in amber, and left out of every check until it's picked.
  */
 export interface Takes {
+  /** Its voltage; with *Range* (v0.8 E370), the lowest. */
   v: number;
+  /** *Range* (v0.8 E370): the highest it takes. Unset, it takes `v` alone. */
+  to?: number;
   kind?: "ac" | "dc" | "both";
+  /** *Separate AC and DC* (v0.8 E370), with *Either* only: what it takes on DC; `v` and `to` are then AC's. */
+  dc?: { v: number; to?: number };
+}
+
+/** A device's *Takes* as held (v0.8 E370): a voltage, or a range low to high, and a kind; anything else is dropped. */
+export function parseTakes(t: unknown): Takes | undefined {
+  const pos = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0;
+  if (!t || typeof t !== "object") return undefined;
+  const o = t as Record<string, unknown>;
+  if (!pos(o.v)) return undefined;
+  const kind = o.kind === "ac" || o.kind === "dc" || o.kind === "both" ? o.kind : undefined;
+  const span = (v: number, to: unknown) => (pos(to) && to > v ? { to } : {});
+  const dc = kind === "both" && o.dc && typeof o.dc === "object" && pos((o.dc as Record<string, unknown>).v) ? (o.dc as Record<string, unknown>) : undefined;
+  return {
+    v: o.v,
+    ...span(o.v, o.to),
+    ...(kind ? { kind } : {}),
+    ...(dc ? { dc: { v: dc.v as number, ...span(dc.v as number, dc.to) } } : {}),
+  };
+}
+
+/**
+ * *Takes* edited from its boxes (v0.8 E351): a kind picked before the voltage is held (`first`) and saved with the
+ * voltage when it's typed, so either order ends the same; the voltage cleared clears both.
+ */
+export function editTakes(s: { held?: Takes; first?: Takes["kind"] }, e: { v: number } | { kind: Takes["kind"] }): { held?: Takes; first?: Takes["kind"] } {
+  if ("v" in e) {
+    if (!(e.v > 0)) return {};
+    const kind = s.held?.kind ?? s.first;
+    return { held: { ...(s.held ?? {}), v: e.v, ...(kind ? { kind } : {}) } };
+  }
+  if (!s.held) return { first: e.kind };
+  const { kind: _k, dc, ...rest } = s.held;
+  // *Separate AC and DC* is Either's alone (v0.8 E370).
+  return { held: { ...rest, ...(e.kind ? { kind: e.kind } : {}), ...(e.kind === "both" && dc ? { dc } : {}) } };
+}
+
+/** *Gives* edited from its boxes (v0.8 E351), as *Takes* is: AC or DC picked first is saved with the voltage. */
+export function editGives(s: { held?: Gives; first?: boolean }, e: { v: number } | { ac: boolean | undefined }): { held?: Gives; first?: boolean } {
+  if ("v" in e) {
+    if (!(e.v > 0)) return {};
+    const ac = s.held ? s.held.ac : s.first;
+    return { held: { v: e.v, ...(ac === undefined ? {} : { ac }) } };
+  }
+  if (!s.held) return { first: e.ac };
+  return { held: { v: s.held.v, ...(e.ac === undefined ? {} : { ac: e.ac }) } };
+}
+
+/** A supply a device takes (v0.8 E370): a voltage, or a range `v` to `to`, AC or DC. */
+export interface Taken extends SupplyType {
+  to?: number;
 }
 
 /** What a device gives (v0.6 E30): a voltage, and AC or DC, nothing picked to start with. */
@@ -199,9 +253,12 @@ export interface Gives {
 }
 
 /** The supplies a device can take, as supply types: Either is two; nothing picked, none. */
-export function takesList(t: Takes | undefined): SupplyType[] {
+export function takesList(t: Takes | undefined): Taken[] {
   if (!t?.kind) return [];
-  return t.kind === "both" ? [{ v: t.v, ac: true }, { v: t.v, ac: false }] : [{ v: t.v, ac: t.kind === "ac" }];
+  const at = (v: number, to: number | undefined, ac: boolean): Taken => ({ v, ...(to ? { to } : {}), ac });
+  if (t.kind !== "both") return [at(t.v, t.to, t.kind === "ac")];
+  // Either: the same on both, or (*Separate AC and DC*, v0.8 E370) each its own.
+  return [at(t.v, t.to, true), t.dc ? at(t.dc.v, t.dc.to, false) : at(t.v, t.to, false)];
 }
 
 /** What a device gives, once AC or DC is picked (v0.6 E30): until then nothing is checked against it. */
@@ -308,7 +365,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
   const g = o.gives as Record<string, unknown> | undefined;
   return {
     ...(pos(o.va) ? { va: o.va as number } : {}),
-    ...(t && typeof t === "object" && pos(t.v) ? { takes: { v: t.v as number, ...(t.kind === "ac" || t.kind === "dc" || t.kind === "both" ? { kind: t.kind } : {}) } } : {}),
+    ...(parseTakes(t) ? { takes: parseTakes(t)! } : {}),
     ...(g && typeof g === "object" && pos(g.v) ? { gives: { v: g.v as number, ...(typeof g.ac === "boolean" ? { ac: g.ac } : {}) } } : {}),
     ...(pos(o.ratingVa) ? { ratingVa: o.ratingVa as number } : {}),
     ...(pos(o.efficiency) && (o.efficiency as number) <= 1 ? { efficiency: o.efficiency as number } : {}),
@@ -456,7 +513,13 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
 export const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
 
 /** "24 V AC", "24 V DC", "24 V AC or DC"; with nothing picked, "24 V". */
-export const formatTakes = (t: Takes) => `${t.v} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;
+export const formatTakes = (t: Takes): string => {
+  const span = (v: number, to?: number) => (to ? `${v}–${to}` : `${v}`);
+  // A range (v0.8 E370): *12–240 V AC/DC*; AC and DC apart, *24–240 V AC · 24–48 V DC*.
+  if (t.kind === "both" && t.dc) return `${span(t.v, t.to)} V AC · ${span(t.dc.v, t.dc.to)} V DC`;
+  if (t.kind === "both" && t.to) return `${span(t.v, t.to)} V AC/DC`;
+  return `${span(t.v, t.to)} V${t.kind ? ` ${t.kind === "both" ? "AC or DC" : t.kind.toUpperCase()}` : ""}`;
+};
 
 /** A transformer's rating as printed from its device (v0.8 E135): *400/24V 50VA*, as a typed one is written. */
 export function transformerRatingText(d: Pick<ProjectDevice, "takes" | "gives" | "ratingVa"> | undefined): string | undefined {
