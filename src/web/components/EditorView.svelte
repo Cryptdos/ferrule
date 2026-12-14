@@ -674,7 +674,9 @@
       editor.placeSymbol = null;
     } else if (e.key.startsWith("Arrow") && ids.length) {
       e.preventDefault();
-      const step = held(e, "nudge-big") ? 2 : 1;
+      // A Text by itself nudges in half units, as it's placed freely (v0.8 E357); anything else in whole units.
+      const texts = ids.every((id) => editor.page.elements.find((x) => x.id === id)?.symbol === "text");
+      const step = held(e, "nudge-big") ? 2 : texts ? 0.5 : 1;
       const d: [number, number] =
         e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : e.key === "ArrowUp" ? [0, -step] : [0, step];
       editor.apply((p) => moveElements(p, pageId, ids, d));

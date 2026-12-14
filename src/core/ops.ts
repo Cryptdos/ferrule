@@ -166,10 +166,14 @@ export function addElement(
   return el;
 }
 
-/** Move elements by a delta, snapped to the grid and kept on the page. */
+/**
+ * Move elements by a delta, snapped to the grid and kept on the page. A Text, or several, moved by itself moves
+ * freely, as a label does (v0.8 E357): held to a hundredth; moved with anything else, in whole units.
+ */
 export function moveElements(project: Project, pageId: string, ids: string[], delta: Vec): void {
   const page = getPage(project, pageId);
-  const d = snapVec(delta);
+  const free = ids.length > 0 && ids.every((id) => getElement(page, id).symbol === "text");
+  const d: Vec = free ? [Math.round(delta[0] * 100) / 100, Math.round(delta[1] * 100) / 100] : snapVec(delta);
   const moving = new Set(ids);
   for (const id of ids) {
     const el = getElement(page, id);
@@ -389,6 +393,8 @@ export function updateElement(project: Project, pageId: string, id: string, patc
     else delete el.codesAt;
   }
   const wasColour = isBar(el) ? barColour(project, el) : "";
+  // As it was, to carry its wires to the terminals now in the same places (v0.8 E366).
+  const before: Element | null = patch.params ? { ...el, params: { ...el.params } } : null;
   if (patch.params) el.params = normaliseParams(el.symbol, { ...el.params, ...patch.params });
   if (patch.params) pickedSupply(project, el);
   // A block or rail given a colour, or a distribution: its wires with none take it, and its *Auto* wires follow (v0.6 E4, v0.8 E92).
@@ -414,9 +420,29 @@ export function updateElement(project: Project, pageId: string, id: string, patc
       const top = Math.max(0, ...wired);
       if (top > (typeof el.params.terminals === "number" ? el.params.terminals : 2)) el.params = normaliseParams(el.symbol, { ...el.params, terminals: top });
     }
-    const gone = new Set(wiresOffPart(page, el).map((s) => s.id));
-    if (gone.size) {
-      page.segments = page.segments.filter((s) => !gone.has(s.id));
+    // A setting that renames its terminals without moving them (NO to NC, a pole's kind, changeover) keeps each wire
+    // on the terminal now in the same place; one whose terminal is gone is left with a free end where it was, a link
+    // end, not deleted (v0.8 E366, E367). A wire's number, colour and route are untouched; Renumber isn't run.
+    const off = wiresOffPart(page, el);
+    if (off.length && before) {
+      for (const sg of off) {
+        for (const end of ["from", "to"] as const) {
+          const [id, name] = sg[end];
+          if (id !== el.id || terminalPoint(el, name)) continue;
+          const at = terminalPoint(before, name);
+          const now = at && terminalNames(el).find((t) => {
+            const q = terminalPoint(el, t);
+            return !!q && q[0] === at[0] && q[1] === at[1];
+          });
+          if (now) sg[end] = [el.id, now];
+          else if (at) {
+            const free = addElement(project, pageId, "link", at);
+            const q = terminalPoint(free, "1");
+            if (q) free.pos = [free.pos[0] + at[0] - q[0], free.pos[1] + at[1] - q[1]];
+            sg[end] = [free.id, "1"];
+          }
+        }
+      }
       refreshConductors(project);
     }
   }
@@ -529,7 +555,7 @@ export function deleteSegments(project: Project, pageId: string, ids: string[]):
   const followers = colourFollowers(project, page.segments.filter((s) => gone.has(s.id)));
   page.segments = page.segments.filter((s) => !gone.has(s.id));
   dropOrphanJunctions(page);
-  dropOrphanLinkEnds(project, page);
+  // A link end at the end of a wire deleted stays, with its name and its partner, to be drawn to again (v0.8 E367).
   refreshConductors(project);
   refillFollowers(project, followers);
 }
@@ -801,7 +827,7 @@ function dropOrphanJunctions(page: Page): void {
   }
 }
 
-/** A link end left with no wire goes too (A27): a link end is always the end of a wire. */
+/** A link end left with no wire goes too (A27) when a part is deleted; a wire deleted leaves it (v0.8 E367). */
 function dropOrphanLinkEnds(project: Project, page: Page): void {
   const gone = new Set(page.elements.filter((e) => e.symbol === "link" && !page.segments.some((s) => s.from[0] === e.id || s.to[0] === e.id)).map((e) => e.id));
   if (!gone.size) return;

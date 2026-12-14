@@ -28,6 +28,7 @@ export type KeyContext =
   | "wire"
   | "wire-text"
   | "label"
+  | "text"
   | "terminal"
   | "placing"
   | "drawing-wire"
@@ -77,7 +78,7 @@ export const KEYS = [
   { id: "layout-box", bench: ["layout"], on: ["layout-item", "sheet"], key: "Shift+drag", does: "a selection box, moving nothing", mods: ["shift"] },
   { id: "layout-pick-add", bench: ["layout"], on: ["layout-item"], key: "Shift or Ctrl+click", does: "add to or take from the selection", mods: ["shift", "ctrl"] },
   // --- Ctrl, fine control ---------------------------------------------------------------------------------------
-  { id: "label-snap", bench: ["draft", "annotate"], on: ["label", "coil-tag", "rail", "coil"], key: "Ctrl", does: "half-unit steps while dragging a label, name or table", mods: ["ctrl"] },
+  { id: "label-snap", bench: ["draft", "annotate"], on: ["label", "coil-tag", "rail", "coil", "text"], key: "Ctrl", does: "half-unit steps while dragging a label, name, table or Text", mods: ["ctrl"] },
   { id: "rail-code-snap", bench: ["draft", "annotate"], on: ["rail-code"], key: "Ctrl", does: "half-unit steps along the rail", mods: ["ctrl"] },
   { id: "wire-text-snap", bench: ["draft", "annotate"], on: ["wire-text"], key: "Ctrl", does: "half-unit steps along the wire", mods: ["ctrl"] },
   { id: "mark-snap", bench: ["draft"], on: ["plant"], key: "Ctrl", does: "half-unit steps sliding a plant's mark", mods: ["ctrl"] },
