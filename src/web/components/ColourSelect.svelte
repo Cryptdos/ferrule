@@ -16,11 +16,11 @@
    * its swatch, in the box and in the list, which a browser's drop-down can't draw. `stripe={false}` for a colour alone
    * (a block's or rail's own).
    */
-  import { WIRE_COLOURS, coreCode, coreParts } from "../../core/wirecolours";
+  import { WIRE_COLOURS, colourName, coreCode, coreParts } from "../../core/wirecolours";
   import { dismiss } from "../dismiss";
   import { popAt } from "../popat";
   import { portal } from "../portal";
-  import Swatch, { colourName } from "./Swatch.svelte";
+  import Swatch from "./Swatch.svelte";
 
   let {
     value,

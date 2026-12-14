@@ -19,7 +19,10 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
     expect(m).toContain('<Flyout title="Set up: {plantLabel(shown)}"');
     expect(m).toContain('<div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>');
     const p = markup(props);
-    for (const t of ["<label>Type", "<label>Device", ">← Move</button>", ">Move →</button>", ">Terminals…</button>", ">Delete</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
+    // Its Type and Device are steps since v0.8 E348 (their labels in its script).
+    expect(props).toContain('{ key: "type", label: "Type"');
+    expect(props).toContain('{ key: "device", label: "Device"');
+    for (const t of [">← Move</button>", ">Move →</button>", ">Terminals…</button>", ">Delete</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);

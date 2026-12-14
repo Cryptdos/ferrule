@@ -1,17 +1,3 @@
-<script lang="ts" module>
-  import { WIRE_COLOURS, coreParts } from "../../core/wirecolours";
-  /** A colour code said in words (v0.8 E348): *Red*, *Blue / White* with its stripe, *Green-yellow*; as typed where it's not one of the list. */
-  export function colourName(code: string | undefined): string {
-    if (!code) return "None";
-    const { main, stripe } = coreParts(code);
-    const word = (c: string) => {
-      const n = WIRE_COLOURS.find((x) => x.code === c)?.name.replace(" (earth)", "");
-      return n ? n.charAt(0).toUpperCase() + n.slice(1) : c;
-    };
-    return stripe ? `${word(main)} / ${word(stripe)}` : word(main);
-  }
-</script>
-
 <script lang="ts">
   /**
    * A wire's or a conductor's colour, shown as its colour (v0.8 E348, ruled 13 Dec 2026: the name is the information,

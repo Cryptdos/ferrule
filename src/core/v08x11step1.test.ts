@@ -41,8 +41,10 @@ describe("E282: Design's bar", () => {
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
-  test("Devices… is on the bar once, not again in Parts' own buttons", () => {
-    expect(bar.match(/>Devices…<\/button>/g)?.length).toBe(1);
+  test("Devices… is on the bar once, not again in Parts' own buttons; in Design it's Parts' Devices (v0.8 E348)", () => {
+    expect(bar.match(/>Devices…<\/button>/g)).toBeNull();
+    expect(bar.match(/>Devices<\/button>/g)?.length).toBe(1);
+    expect(bar).toContain('onclick={() => (editor.partsShow = "devices")}');
   });
 });
 

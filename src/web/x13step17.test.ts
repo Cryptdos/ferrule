@@ -31,18 +31,10 @@ describe("E320: a plant's terminals fold away at the foot of its page", () => {
     expect(page).toContain("(plant.points ?? []).some((q) => q.form !== \"none\" && !q.pins.length)");
     expect(page).toContain("termsHand?.id === plant.id ? termsHand.open : termsAuto");
   });
-  test("the settings one row of boxes, its device's line under it; Power's points only with Power from the panel", () => {
-    const m = markup(props);
-    const row = m.indexOf('<div class="prow">');
-    const quiet = m.indexOf('<p class="quiet">');
-    expect(row).toBeGreaterThan(0);
-    expect(quiet).toBeGreaterThan(row);
-    for (const l of ["<label>Device", "<label>Tag", "<label>System", "<label>Connects by", ">Mark", ">Power", ">Information"]) {
-      const i = m.indexOf(l, row);
-      expect(i).toBeGreaterThan(row);
-      expect(i).toBeLessThan(quiet);
-    }
-    expect(m.indexOf('{#if plant.power === "panel"}')).toBeGreaterThan(quiet);
+  test("the settings as steps since v0.8 E348 (E320's one row of boxes before); Power's points only with Power from the panel", () => {
+    const setup = src("PlantSetUp.svelte");
+    for (const l of ['label: "Device"', 'label: "Tag"', 'label: "System"', 'label: "Connects by"', 'label: "Mark"', 'label: "Power"', 'label: "Information"']) expect(setup).toContain(l);
+    expect(setup.indexOf('{:else if k === "power"}')).toBeLessThan(setup.indexOf('{#if plant.power === "panel"}'));
   });
 });
 

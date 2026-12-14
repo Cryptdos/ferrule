@@ -133,3 +133,14 @@ export function coreCode(main: string, stripe: string): string {
   if (!main) return "";
   return stripe && main !== "GnYe" && stripe !== main ? main + stripe : main;
 }
+
+/** A colour code said in words (v0.8 E348): *Red*, *Blue / White* with its stripe, *Green-yellow*; as typed where it's not one of the list. */
+export function colourName(code: string | undefined): string {
+  if (!code) return "None";
+  const { main, stripe } = coreParts(code);
+  const word = (c: string) => {
+    const n = WIRE_COLOURS.find((x) => x.code === c)?.name.replace(" (earth)", "");
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : c;
+  };
+  return stripe ? `${word(main)} / ${word(stripe)}` : word(main);
+}

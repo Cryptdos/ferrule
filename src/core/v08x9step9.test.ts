@@ -17,7 +17,9 @@ describe("E222: the Devices window docks into a tile and comes out again", () =>
   });
   test("its sync rundown stays a pop-up over it: inside its window, which makes what it opens float", () => {
     const win = src("components/DevicesWindow.svelte");
-    expect(win.indexOf("<RundownDialog")).toBeLessThan(win.indexOf("</Modal>"));
+    // Inside the window's content, drawn in its Modal (or, in Design, in Parts' Devices, v0.8 E348).
+    expect(win).toContain("<Modal title=\"Devices\" store=\"devices\" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>");
+    expect(win.indexOf("<RundownDialog")).toBeGreaterThan(win.indexOf("{#snippet content()}"));
     expect(src("components/Modal.svelte")).toContain('setContext("ferrule.window", undefined);');
   });
 });
