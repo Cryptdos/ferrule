@@ -92,7 +92,7 @@ describe("E363 (12a): a contact driven by a switch", () => {
     expect(checkProject(p).map((f) => f.message).filter((m) => /uses \d+ poles/.test(m))).toEqual([expect.stringMatching(/uses 6 poles and its device, Contactor, has 5$/)]);
   });
   test("the file's format moves on", () => {
-    expect(FORMAT_VERSION).toBe(74);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(74);
   });
 });
 

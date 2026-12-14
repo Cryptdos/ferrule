@@ -1684,9 +1684,23 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // none, so it's 22.3 round. Read only in Layout, *From its device*; Check, the door and the export read 30.
   setDevices(p, [`el:${filterLamps[0]!.id}`], addProjectDevice(p, { name: "Lamp 24 V AC, 30 mm", maker: "Maker A", part: "LMP-24-30", kind: "lamp", w: 30, h: 30, d: 60, takes: { v: 24, kind: "ac" }, cutout: "30" }).id);
   const plateDetails = addGaPage(p, "Plate details", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" });
-  const filtersDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, filtersPlate)!, text: plateTag(filtersPlate) });
+  // Made as the Detail tool's click on it makes it: the plate's, following it (v0.8 E376).
+  const filtersDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, filtersPlate)!, text: plateTag(filtersPlate), around: filtersPlate.id });
   const pdsp = detailSpace();
   addGaItem(p, plateDetails.id, { kind: "frame", detail: filtersDetail.id, x: pdsp.x + 5, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 1.5 });
+  // v0.8.x16, step 13, under the symbols: E373, a plate whose line wraps at its space (BUS ENERGISED on two lines) and
+  // one whose word won't fit (drawn, amber on screen; Properties and Check say so); E374, three plates at 3, 5 and 8 mm,
+  // their second lines half that; E376, a plate made wider after its detail, the detail and its frame wider with it.
+  plateAt(20, 430, 50, 30, "BUS ENERGISED", 5);
+  plateAt(90, 430, 40, 15, "UNINTERRUPTIBLE", 5);
+  for (const [i, mm] of [3, 5, 8].entries()) {
+    const pl = plateAt(150 + i * 90, 430, 80, 40, "FIRST LINE\nSECOND", mm);
+    updateGaItem(p, platesSheet.id, pl.id, { text2Mm: mm / 2 });
+  }
+  const widened = plateAt(430, 430, 120, 40, "WIDENED", 6);
+  const widenedDetail = addGaItem(p, platesSheet.id, { kind: "detail", ...detailAround(p, platesSheet, widened)!, text: plateTag(widened), around: widened.id });
+  updateGaItem(p, platesSheet.id, widened.id, { w: 180 });
+  addGaItem(p, plateDetails.id, { kind: "frame", detail: widenedDetail.id, x: pdsp.x + 165, y: pdsp.y + 5, w: 1, h: 1, zoom: 1 / 2 });
 
   // ---------------------------------------------------------------- 25. Legend plates (E296)
   // Five lamps for sheet 21's door: four with their legend through their plate, one on each side, the lamp's hole where
@@ -1957,6 +1971,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   w([kmNc, "22"], [lOff, "+V"]);
   w([lOn, "-V"], [sw0, "96"]);
   w([lOff, "-V"], [sw0, "108"]);
+  // E375: a lamp whose legend reads otherwise than its label: the sheet POS2 SUPPLY AVAILABLE, the door AVAILABLE.
+  const lAvail = add("lamp", 56, 56, { label: "POS2 SUPPLY AVAILABLE", params: { legend: "AVAILABLE" } });
+  parts.availLamp = lAvail;
+  w([sw24, "52"], [lAvail, "+V"]);
+  w([lAvail, "-V"], [sw0, "52"]);
   note(6, 74, [
     "SOURCE (E363): drawn once, its head on pole 1; each pole reads",
     "the position that makes it (I, II), the legend under its head",
@@ -1966,6 +1985,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   ]);
   // Its two contacts apart, on sheet 30 under its note, unwired (Check says so): /3 made in OFF and GEN (drawn
   // closed), /4 in MAINS.
+  addGaItem(p, platesSheet.id, { kind: "device", x: 700, y: 60, w: 22, h: 22, refs: [lAvail.id] });
   page = below;
   const apartOff = add("contact", 112, 66, { params: { contact: "nc" } });
   const apartMains = add("contact", 124, 66, { params: { contact: "no" } });

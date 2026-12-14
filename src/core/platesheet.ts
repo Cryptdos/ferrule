@@ -204,6 +204,8 @@ export function plateNote(p: PlateToMake): string {
   if (p.symbol) parts.push(`${p.symbol.name.toLowerCase()} ${Math.round(p.symbol.size)} high, at the left`);
   if (p.holes.at.length) parts.push(`${p.holes.at.length} fixing holes Ø${p.holes.d}, ${2 * p.holes.d} in`);
   else parts.push(p.fixing.toLowerCase());
+  // Its text too big for it (v0.8 E373), listed with the plate.
+  if (p.tooBig) parts.push(p.tooBig.toUpperCase());
   return parts.join(" · ");
 }
 

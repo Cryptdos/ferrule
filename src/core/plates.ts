@@ -195,3 +195,67 @@ export function legendPlateBox(it: Pick<GaItem, "legendPlate">, box: { x: number
   const pts: [number, number][] = f === "2" ? [[i, b.h / 2], [b.w - i, b.h / 2]] : [[i, i], [b.w - i, i], [i, b.h - i], [b.w - i, b.h - i]];
   return { ...b, holes: pts.map(([x, y]) => [b.x + x, b.y + y, d]) };
 }
+
+/**
+ * A plate's text fitted (v0.8 E373), in mm on the plate: each typed line wrapped at its spaces to the plate's width
+ * (a line break typed is kept), each piece at its line's engraved height. `fits` where its widest line and its lines
+ * together sit inside the box (9/10 of it, as the drawing keeps); where not, it's drawn as it is and said, with the
+ * width and height it needs.
+ */
+export function fitPlateText(
+  typed: string[],
+  sizes: number[],
+  box: { w: number; h: number },
+  measure: (s: string, size: number) => number,
+): { lines: string[]; sizes: number[]; fits: boolean; needW: number; needH: number; roomW: number; roomH: number } {
+  const roomW = box.w * 0.92;
+  const roomH = box.h * 0.92;
+  const lines: string[] = [];
+  const out: number[] = [];
+  typed.forEach((line, i) => {
+    const size = sizes[i] ?? sizes[sizes.length - 1] ?? 5;
+    const words = line.split(/ +/).filter((w, k, all) => w || all.length === 1);
+    let cur = "";
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && measure(next, size) > roomW) {
+        lines.push(cur);
+        out.push(size);
+        cur = w;
+      } else cur = next;
+    }
+    lines.push(cur);
+    out.push(size);
+  });
+  const needW = Math.max(0, ...lines.map((l, i) => measure(l, out[i]!)));
+  const needH = out.reduce((a, s) => a + s * 1.25, 0);
+  return { lines, sizes: out, fits: needW <= roomW + 1e-6 && needH <= roomH + 1e-6, needW, needH, roomW, roomH };
+}
+
+/**
+ * What's said where a plate's text won't fit (v0.8 E373): *Too big for the plate: 52 mm wide, the plate has 40*, with
+ * what would fit (a smaller height, or a wider or taller plate). Empty where it fits.
+ */
+export function plateFitNote(f: ReturnType<typeof fitPlateText>, textMm: number, plate: { w: number; h: number }): string {
+  if (f.fits) return "";
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const k = Math.min(f.roomW / Math.max(f.needW, 1e-6), f.roomH / Math.max(f.needH, 1e-6));
+  const smaller = Math.floor(textMm * k * 2) / 2;
+  const wide = f.needW > f.roomW;
+  const head = wide ? `Too big for the plate: ${r(f.needW)} mm wide, the plate has ${r(f.roomW)}` : `Too big for the plate: ${r(f.needH)} mm tall, the plate has ${r(f.roomH)}`;
+  const bigger = wide ? `a plate ${Math.ceil(plate.w + (f.needW - f.roomW) / 0.92)} mm wide` : `a plate ${Math.ceil(plate.h + (f.needH - f.roomH) / 0.92)} mm tall`;
+  return `${head} (it fits ${smaller >= 1 ? `at ${smaller} mm, or on ` : "on "}${bigger})`;
+}
+
+/**
+ * The room a plate's words have (v0.8 E312, E373): past its symbol and clear of its fixing holes at the sides, its
+ * full height; given as the box the fit keeps 9/10 of, so a line fits it exactly as Check has always judged.
+ */
+export function plateRoom(pl: Pick<GaItem, "w" | "h" | "symbol" | "fixing" | "holeMm">, back = false): { w: number; h: number } {
+  const tb = plateTextBox(pl, back);
+  const f = plateFixing(pl, back);
+  const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : 4;
+  const clear = f === "adhesive" ? 0 : 2.5 * d;
+  const left = Math.max(tb.x, clear);
+  return { w: Math.max(1, pl.w - clear - left) / 0.92, h: pl.h / 0.92 };
+}

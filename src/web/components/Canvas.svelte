@@ -2010,6 +2010,7 @@
       // A detail: the dashed box as dragged, lettered (design-v0.3 §6). A click on an item makes one round it, 5 mm
       // clear each side (v0.8 E185); a click on bare sheet makes none.
       let title = "";
+      let around = "";
       let x = Math.min(g.start[0], g.cur[0]);
       let y = Math.min(g.start[1], g.cur[1]);
       let w = Math.max(10, Math.abs(g.cur[0] - g.start[0]));
@@ -2024,9 +2025,11 @@
         ({ x, y, w, h } = r);
         // Round a label plate, titled with its tag (v0.8 E4): *A · LP2*.
         if (on.kind === "label") title = plateTag(on);
+        around = on.id;
       }
       let id = "";
-      editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "detail", x, y, w, h, text: title }).id));
+      // Made on an item, it's the item's (v0.8 E376): it follows it as it moves or changes size.
+      editor.apply((p) => (id = addGaItem(p, editor.pageId, { kind: "detail", x, y, w, h, text: title, ...(around ? { around } : {}) }).id));
       if (id) {
         editor.selection = [id];
         editor.tool = "select";

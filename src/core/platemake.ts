@@ -21,7 +21,7 @@ import {
   throughPlate,
 } from "./ga";
 import type { GaItem, Page, Project } from "./model";
-import { FIXING_NAMES, plateColours, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, type PlateArrow } from "./plates";
+import { FIXING_NAMES, fitPlateText, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, type PlateArrow } from "./plates";
 import { displayTag } from "./tags";
 import { textWidth } from "./textwidth";
 
@@ -55,6 +55,8 @@ export interface PlateToMake {
   symbol?: { value: string; name: string; arrow?: PlateArrow; x: number; y: number; size: number };
   /** Its own words, each line at its height. */
   lines: PlateText[];
+  /** Where its text won't fit it (v0.8 E373): what's said, *Too big for the plate: …*. */
+  tooBig?: string;
   /** What's engraved for the devices on it: their legends, a selector's words. */
   captions: PlateText[];
   cutouts: { at: [number, number]; d?: number; w?: number; h?: number; of: string }[];
@@ -94,9 +96,12 @@ export function platesToMake(project: Project): PlateToMake[] {
 
 function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   const back = page.ga?.view === "door-back";
-  const words = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
-  const sizes = plateLineSizes(pl, words.length);
+  const typed = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
   const tb = plateTextBox(pl, back);
+  // Wrapped at its spaces to the plate (v0.8 E373); where it still won't fit, made as it is and said.
+  const fitted = fitPlateText(typed, plateLineSizes(pl, typed.length), plateRoom(pl, back), textWidth);
+  const words = fitted.lines;
+  const sizes = fitted.sizes;
   const lay = plateLinesLayout(pl.textAt, tb, sizes, Math.max(1, Math.max(...sizes) * 0.5));
   const sb = symbolBox(pl, back);
   const captions: PlateText[] = [];
@@ -133,6 +138,7 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
     colour: plateColours(pl),
     ...(sb && pl.symbol ? { symbol: { value: pl.symbol, name: symbolName(pl.symbol), ...(pl.arrow ? { arrow: pl.arrow } : {}), ...sb } } : {}),
     lines: words.map((t, i) => ({ text: t, mm: sizes[i]!, at: [lay.x, lay.ys[i]!] as [number, number], anchor: lay.anchor })),
+    ...(fitted.fits ? {} : { tooBig: plateFitNote(fitted, plateLineSizes(pl, 1)[0]!, pl) }),
     captions,
     cutouts,
     holes: plateHoles(pl, back),
@@ -299,4 +305,12 @@ export function heightsText(p: PlateToMake): string {
   const own = [...new Set(p.lines.map((l) => l.mm))].join("; ");
   const cap = [...new Set(p.captions.map((c) => c.mm))];
   return [own, cap.length ? `captions ${cap.join("; ")}` : ""].filter(Boolean).join("; ");
+}
+
+/** What's said of a label plate whose text won't fit it (v0.8 E373): empty where it fits. Properties and Check. */
+export function plateTooBig(project: Project, page: Page, pl: GaItem): string {
+  if (pl.kind !== "label") return "";
+  const typed = (resolveFields(pl.text || "LABEL", project, { page }) || "LABEL").split("\n");
+  const fitted = fitPlateText(typed, plateLineSizes(pl, typed.length), plateRoom(pl, page.ga?.view === "door-back"), textWidth);
+  return plateFitNote(fitted, plateLineSizes(pl, 1)[0]!, pl);
 }

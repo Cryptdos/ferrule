@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { SUITS, bareTerminalSize, deviceById, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
-import { plateFixing, plateHoles, plateLineSizes, plateTextBox, symbolBox } from "./plates";
+import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
@@ -421,6 +421,7 @@ function checkAll(project: Project): Finding[] {
       });
   }
   out.push(...polesChecks(project));
+  out.push(...plateTagChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
 
@@ -760,6 +761,17 @@ export function supplyJoinChecks(project: Project): Finding[] {
  * Check warns when its contacts use more. A contact is a pole; a contactor's
  * main contacts count each of their poles and auxiliaries.
  */
+/** Label plates' tags (v0.8 E372): two with one, should a file ever hold them (each is given the next, never reused). */
+export function plateTagChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const byTag = new Map<number, { it: GaItem; page: Page }[]>();
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) if (it.kind === "label" && it.plateNo) byTag.set(it.plateNo, [...(byTag.get(it.plateNo) ?? []), { it, page }]);
+  for (const [no, all] of byTag)
+    if (all.length > 1) out.push({ level: "warning", message: `Label plates: ${all.length} have the tag LP${no} (sheets ${[...new Set(all.map((x) => x.page.number))].join(", ")})`, pageId: all[0]!.page.id, ids: all.map((x) => x.it.id) });
+  return out;
+}
+
 export function polesChecks(project: Project): Finding[] {
   const out: Finding[] = [];
   for (const page of project.pages) {
@@ -1332,10 +1344,11 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     const clear = f === "adhesive" ? 0 : 2.5 * d;
     const left = Math.max(tb.x, clear);
     const room = { w: pl.w - clear - left, h: pl.h };
-    const wide = Math.max(...words.map((t, i) => textWidth(t, sizes[i]!)));
-    const tall = sizes.reduce((a, v) => a + v, 0) + (sizes.length - 1) * Math.max(...sizes) * 0.25;
-    const too = wide > room.w + 0.05 ? "wider" : tall > room.h + 0.05 ? "taller" : "";
-    if (too) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}'s words are ${too} than its plate`, pageId: page.id, ids: [pl.id] });
+    // Wrapped at their spaces first (v0.8 E373), as they're drawn and made: only what still won't fit is said, with
+    // what it needs and what would fit.
+    const big = plateFitNote(fitPlateText(words, sizes, plateRoom(pl, back), textWidth), sizes[0]!, pl);
+    if (big) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}'s words are too big for its plate: ${big.replace(/^Too big for the plate: /, "")}`, pageId: page.id, ids: [pl.id] });
+    void room;
   }
   const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
   if (view === "door-front") {

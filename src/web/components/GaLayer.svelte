@@ -51,7 +51,7 @@
   import { textUnits } from "../../core/geometry";
   import { textWidth } from "../../core/textwidth";
   import { displayTag } from "../../core/tags";
-  import { legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
+  import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
   import { deviceById, lampColourOf } from "../../core/ga";
@@ -375,7 +375,9 @@
               <rect class="legend" x={X(lb.x)} y={Y(lb.y)} width={u(lb.w)} height={u(lb.h)} style:fill={it.legendPlate?.colour ? lpc.fill : undefined} />
               {#each lb.holes as q, i (i)}<circle class="phole" cx={X(q[0])} cy={Y(q[1])} r={Math.max(0.1, u(q[2]) / 2)} style:stroke={lpc.text} />{/each}
             {/if}
-            {#each legendText(ga.scale).words ? lines : [] as line, i (i)}
+            <!-- Never left without its words (v0.8 E373): at a scale too small for 1.8 mm on paper, at their engraved size,
+                 to scale, as a plate's are (E374). -->
+            {#each lines as line, i (i)}
               <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
             {/each}
           {/if}
@@ -434,7 +436,8 @@
                 {@const a = (t.angle * Math.PI) / 180}
                 <line class="tick" x1={cx + Math.sin(a) * r} y1={cy - Math.cos(a) * r} x2={cx + Math.sin(a) * r * 1.35} y2={cy - Math.cos(a) * r * 1.35} />
               {/each}
-              {#if sp.shown}
+              <!-- Its words always (v0.8 E373): at its engraved size, to scale, where the layout is small. -->
+              {#if true}
                 {#each sp.words as wd, i (i)}
                   {#if wd.text}<text class="tag" x={X(wd.at[0])} y={Y(wd.at[1])} font-size={u(sp.textMm)} text-anchor="middle" dominant-baseline="central" transform="rotate({wd.angle} {X(wd.at[0])} {Y(wd.at[1])})">{wd.text}</text>{/if}
                 {/each}
@@ -548,14 +551,18 @@
     {@const tb = plateTextBox(it, ga.view === "door-back")}
     {@const tx = X(it.x + tb.x)}
     {@const tw = u(tb.w)}
-    {@const sizes = plateLineSizes(it, words.length).map((m) => Math.max(SMALLEST, u(m)))}
-    {@const showWords = plateShowsText(words, Math.max(...sizes), tw, h, textWidth) && sizes.reduce((a, b) => a + b * 1.25, 0) <= h * 0.92}
-    {@const lines = showWords ? words : [plateTag(it)]}
+    <!-- Wrapped at its spaces to the plate (v0.8 E373), each line at its engraved height, to scale (E374): a drawing of
+         what's made, so under 1.8 mm on paper where the layout is small, as a detail shows it larger. Where it won't fit
+         the plate it's drawn anyway, amber on screen. Its tag is no longer drawn in its words' place. -->
+    {@const fitted = fitPlateText(words, plateLineSizes(it, words.length), plateRoom(it, ga.view === "door-back"), textWidth)}
+    {@const sizes = fitted.sizes.map((m) => u(m))}
+    {@const showWords = true}
+    {@const lines = showWords ? fitted.lines : [plateTag(it)]}
     {@const fit = showWords ? { size: sizes[0]!, halo: false } : fitLabel(lines[0]!, tw * 0.92, h, SMALLEST)}
     {@const lineSizes = showWords ? sizes : [fit.size]}
     {@const at = plateLinesLayout(showWords ? it.textAt : undefined, { x: tx, y, w: tw, h }, lineSizes, Math.max(0.6, Math.min(Math.max(...lineSizes) * 0.5, tw * 0.1, h * 0.1)))}
     {#each lines as line, i (i)}
-      <text class="tag" class:halo={fit.halo} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={plateColours(it).text} style:stroke={plateColours(it).fill}>{line}</text>
+      <text class="tag" class:halo={fit.halo} class:overfit={!fitted.fits} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={fitted.fits ? plateColours(it).text : undefined} style:stroke={plateColours(it).fill}>{line}</text>
     {/each}
   {/each}
   {#each frameDims as it (it.id)}
@@ -570,6 +577,13 @@
 </g>
 
 <style>
+  /* A plate's text too big for it (v0.8 E373): amber on screen, black when printed. */
+  .ga text.overfit {
+    fill: var(--warn);
+  }
+  :global(body.printing) .ga text.overfit {
+    fill: #000;
+  }
   .ga .earth {
     fill: url(#ga-gnye);
     stroke: none;

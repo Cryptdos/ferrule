@@ -47,6 +47,7 @@
   import { api } from "../api";
   import { deviceLibrary } from "../devices.svelte";
   import { displayTag } from "../../core/tags";
+  import { plateTooBig } from "../../core/platemake";
   import type { Editor } from "../editor.svelte";
 
   /** Layout workbench (GA sheets), right side: the selected item, or the sheet's enclosure and the size library. */
@@ -179,11 +180,8 @@
       </p>
     {/if}
     {#if one.kind === "label"}
-      <!-- Its tag (v0.8 E1): given when it's placed, never typed, never reused. -->
-      <label title="Given when the plate is placed, counting on: it's never reused, so it can't come to mean another plate">
-        Tag
-        <input value={plateTag(one)} readonly />
-      </label>
+      <!-- Its tag (v0.8 E1, E372): given when it's placed, never typed, never reused; shown, not a box to type in. -->
+      <div class="devline" title="Given when the plate is placed, counting on: it's never reused, so it can't come to mean another plate">Tag: <b>{plateTag(one)}</b> (given, never reused)</div>
       <label>
         Text (a line break for a second line)
         <!-- With the picker (v0.8 E306): a field (its serial number, say) or a drafting character where the caret is. -->
@@ -200,6 +198,10 @@
           <input type="number" min="1" step="0.5" value={one.text2Mm ?? ""} placeholder={String(one.textMm ?? 5)} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text2Mm: e.currentTarget.value ? num(e.currentTarget.value) : undefined }))} />
         </label>
       </div>
+      <!-- Its words too big for it (v0.8 E373): drawn anyway, amber, and said here with what would fit. -->
+      {@const big = plateTooBig(editor.project, editor.page, one)}
+      {#if big}<p class="warn">{big}</p>{/if}
+      <p class="hint">Long lines wrap at their spaces to fit. Its lines are drawn at their heights, to scale, on the layout, in a detail and in the export.</p>
       <!-- Its colours (v0.8 E23): the back picked, its text black or white by it, shown, never set. -->
       {@const pc = plateColours(one)}
       <div class="pair2">

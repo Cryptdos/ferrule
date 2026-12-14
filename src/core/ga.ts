@@ -1534,6 +1534,23 @@ export function detailLabel(project: Project, detail: GaItem): string {
 /** Frames keep the size of their detail at their scale. Returns whether anything changed. */
 export function syncDetailFrames(project: Project): boolean {
   let changed = false;
+  // A detail made on an item keeps its margin round it as it moves or changes size (v0.8 E376); its item gone, it's
+  // its own.
+  for (const pg of project.pages)
+    for (const it of pg.gaItems ?? []) {
+      if (it.kind !== "detail" || !it.around) continue;
+      const of = pg.gaItems!.find((x) => x.id === it.around);
+      const r = of ? detailAround(project, pg, of) : null;
+      if (!r) {
+        delete it.around;
+        changed = true;
+        continue;
+      }
+      if (r.x !== it.x || r.y !== it.y || r.w !== it.w || r.h !== it.h) {
+        Object.assign(it, r);
+        changed = true;
+      }
+    }
   for (const { it } of allFrames(project)) {
     const d = detailOf(project, it);
     if (!d) continue;
@@ -1714,9 +1731,13 @@ export function syncDoorDevices(project: Project): boolean {
   return changed;
 }
 
-/** What a door device's legend says (v0.8 E184): its part's label from the schematic, one line, else its tag. */
+/**
+ * What a door device's legend says (v0.8 E184, E375): its part's *Legend* where one is typed, else its label from the
+ * schematic, one line, else its tag.
+ */
 export function doorLegendText(project: Project, el: Element): string {
-  const l = el.label?.trim();
+  const own = typeof el.params.legend === "string" ? el.params.legend.trim() : "";
+  const l = own || el.label?.trim();
   return l ? resolveFields(l, project).replace(/\s*\n\s*/g, " ") : displayTag(el, project);
 }
 

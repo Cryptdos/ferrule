@@ -82,8 +82,9 @@ export const FORMAT = "ferrule";
  * 73: v0.8.x16 step 10 (E345), a block's `list` holds each set's *Rows* in place of its *Columns*.
  * 74: v0.8.x16 step 12a (E363), a selector's poles as its positions table (`made`), no *Changeover*; a contact
  *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
+ * 75: v0.8.x16 step 13 (E376), a detail made on an item keeps it (`around`).
  */
-export const FORMAT_VERSION = 74;
+export const FORMAT_VERSION = 75;
 
 export type ParamValue = string | number | boolean;
 
@@ -387,6 +388,8 @@ export interface GaItem {
   holeMm?: number;
   /** A label plate's second line's engraved height, mm (v0.8 E23): unset the first's. */
   text2Mm?: number;
+  /** A detail made by clicking an item (v0.8 E376): that item's, keeping its margin round it until it's moved or sized by hand. */
+  around?: string;
   /**
    * A lamp's or push button's legend through its plate (v0.8 E296): one plate the device goes through, its legend on
    * its side of the hole, held by the device (adhesive, no holes). Unset: the legend a plate of its own beside it.

@@ -34,7 +34,8 @@ describe("E307: a lamp's own legend plate is set where the lamp is", () => {
 describe("E312: Check warns of a plate too small for its words", () => {
   test("KS-01's LP5 warns; widened, it goes", () => {
     const { project } = buildKs01(null);
-    const lp5 = () => checkProject(project).filter((f) => /LP5's words are wider than its plate/.test(f.message));
+    // Since v0.8 E373, judged after wrapping at its spaces, and said with what it needs.
+    const lp5 = () => checkProject(project).filter((f) => /LP5's words are too big for its plate: /.test(f.message));
     expect(lp5().length).toBe(1);
     const page = project.pages.find((p) => (p.gaItems ?? []).some((i) => i.kind === "label" && i.plateNo === 5))!;
     const it = page.gaItems!.find((i) => i.kind === "label" && i.plateNo === 5)!;
