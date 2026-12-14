@@ -353,7 +353,7 @@
     editor.designPick = given && key ? { plant: [], row: key } : { plant: [], device: id };
   }
   /** The devices that suit every ticked row, for Set picked to…. */
-  const tickedRows = $derived(editor.mode === "design" && editor.designView === "equipment" && editor.equipList === "parts" ? deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)) : []);
+  const tickedRows = $derived(editor.mode === "design" && editor.designView === "parts" ? deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)) : []);
   const forTicked = $derived((editor.project.devices ?? []).filter((d) => tickedRows.length && tickedRows.every((r) => deviceSuits(d, r))).sort((a, b) => a.name.localeCompare(b.name)));
   function setTicked(value: string) {
     if (!value) return;
@@ -365,7 +365,7 @@
     if (took.length) editor.flash(took.length === 1 ? tookTerminalsText(took[0]!) : `${took.length} plant took their device's terminals: ${took.map((t) => t.plant).join(", ")}`);
   }
   /** The types in the view, with how many of each (v0.8 E108). */
-  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "equipment" && editor.equipList === "parts" ? rowTypes(deviceRows(editor.project).filter((r) => r.group !== "plant")) : []);
+  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "parts" ? rowTypes(deviceRows(editor.project).filter((r) => r.group !== "plant")) : []);
   /** Tick every row of a type, added to what's ticked (v0.8 E108). */
   function pickType(type: string) {
     if (!type) return;
@@ -767,57 +767,17 @@
         <span class="sep"></span>
       {/if}
       {#if editor.mode === "design"}
-        <!-- Design's views, drawn as tabs (v0.8 E263, E265): Equipment, Controller and Network. -->
+        <!-- Design's bar (v0.8 E348, after E263, E265 and E282): the four views on the left, *Check* and *Schedules* on the
+             right, and nothing else. Each view's own buttons are with what they act on: its list's head or its page's. -->
         <div class="viewtabs" role="tablist" aria-label="Design view">
-          <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Plant and parts: systems, plant and their points, and every drawn part with the real device it is">Equipment</button>
+          <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Systems, plant and their points">Equipment</button>
+          <button role="tab" aria-selected={editor.designView === "parts"} class:on={editor.designView === "parts"} onclick={() => (editor.designView = "parts")} title="Every drawn part with the real device it is">Parts</button>
           <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
           <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN or a bus off the controller">Network</button>
         </div>
-        <!-- Design's bar (v0.8 E282), the same on each of its views: Check, To draw | Schedules | Devices, Templates |
-             Import points, then the view's own buttons after a last rule. -->
+        <span class="grow"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
-        <!-- To draw (v0.8 E262): a window, from Design as from Draft; picking a line goes to Draft on the sheet last open. -->
-        <LabelButton icon="plant" label="To draw…" active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here" />
-        <span class="sep"></span>
         <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
-        <span class="sep"></span>
-        <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
-        <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
-        <span class="sep"></span>
-        <!-- A points schedule in Ferrule's layout (v0.7 E21): shown first, applied as one undo step. -->
-        <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
-        {#if editor.designView === "network"}
-          <span class="sep"></span>
-          <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
-          <button onclick={() => void exportPdf(true)} disabled={exporting} title={exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
-          <AddNetworkMenu {editor} />
-        {:else if editor.designView === "equipment" && editor.equipList === "parts"}
-          <span class="sep"></span>
-          <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project: edit it in Properties" : "A device made in this project: edit it in the Devices window"}>New device</button>
-          <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
-            setTicked(e.currentTarget.value);
-            e.currentTarget.value = "";
-          }} title={tickedRows.length ? "Give every ticked row the same device" : "Tick rows, or a whole group, first"}>
-            <option value="">{tickedRows.length ? `Set ${tickedRows.length} picked to…` : "Set picked to…"}</option>
-            {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-            <option value="-">No device</option>
-          </select>
-          <select class="picktype" value="" onchange={(e) => {
-            pickType(e.currentTarget.value);
-            e.currentTarget.value = "";
-          }} title="Tick every row of a type, added to what's ticked">
-            <option value="">Pick by type ▾</option>
-            {#each devicesTypes as t (t.type)}<option value={t.type}>{t.type} ({t.n})</option>{/each}
-          </select>
-          {#if tickedRows.length}<button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Untick all</button>{/if}
-        {:else if editor.designView === "controller"}
-          <span class="sep"></span>
-          <AddModuleMenu {editor} />
-          <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
-          <span class="sep"></span>
-          <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
-        {/if}
-        <!-- New system, New plant and New point are on the list and the page (v0.8 E265); Duplicate ×n… is on the plant's page (E278). -->
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
       <button class="icon" onclick={split} title="Split: the active tile in two, side by side, both showing its sheet. Each tile has its own bar to split right or down and to close"><Icon name="split" /></button>
@@ -889,7 +849,7 @@
   </header>
   <main>
     {#if editor.mode === "design"}
-      <div class="pane"><DesignView {editor} /></div>
+      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} {networkActions} {networkPageActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -1003,6 +963,46 @@
     <CharsWindow {editor} onclose={() => toggle("chars")} />
   {/if}
 {/snippet}
+<!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. The windows they open
+     (To draw, Templates, Import points, Devices) stay windows until they're folded into the views. -->
+{#snippet plantActions()}
+  <button class:active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here">To draw…</button>
+  <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
+  <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
+{/snippet}
+{#snippet partsActions()}
+  <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
+  <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
+  <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
+    setTicked(e.currentTarget.value);
+    e.currentTarget.value = "";
+  }} title={tickedRows.length ? "Give every ticked row the same device" : "Tick rows, or a whole group, first"}>
+    <option value="">{tickedRows.length ? `Set ${tickedRows.length} picked to…` : "Set picked to…"}</option>
+    {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+    <option value="-">No device</option>
+  </select>
+  <select class="picktype" value="" onchange={(e) => {
+    pickType(e.currentTarget.value);
+    e.currentTarget.value = "";
+  }} title="Tick every row of a type, added to what's ticked">
+    <option value="">Pick by type ▾</option>
+    {#each devicesTypes as t (t.type)}<option value={t.type}>{t.type} ({t.n})</option>{/each}
+  </select>
+  {#if tickedRows.length}<button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Untick all</button>{/if}
+{/snippet}
+{#snippet controllerActions()}
+  <AddModuleMenu {editor} />
+  <button disabled={!pickedAllocated} onclick={unallocate} title={pickedAllocated ? "Take the picked point off its channel" : "Pick an allocated point first"}>Unallocate</button>
+  <button class:active={!!editor.open.designSuggest} disabled={!editor.project.controllers?.length} onclick={() => (editor.open.designSuggest = !editor.open.designSuggest)} title="Propose channels for the points still to allocate: accept, change or throw away. Nothing is allocated until you accept">Suggest…</button>
+{/snippet}
+{#snippet networkActions()}
+  <AddNetworkMenu {editor} />
+{/snippet}
+{#snippet networkPageActions()}
+  <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
+  <button onclick={() => void exportPdf(true)} disabled={exporting} title={exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
+{/snippet}
+
 {#snippet charsButton()}
   <!-- *Characters and fields* (v0.8 E334): after Fit, Split and Colour check; in Design, after Undo and Redo. -->
   <button class="icon" class:active={!!open.chars} onclick={() => toggle("chars")} title="Characters and fields: click one to copy it, then paste it with Ctrl+V"><Icon name="chars" /></button>

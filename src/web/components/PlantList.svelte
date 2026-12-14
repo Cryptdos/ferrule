@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   /**
    * Equipment's *Plant* list (v0.8 E265): plant grouped by system, a line each with its tag, description, points, and
    * whether it's drawn and has a device. *New system* and *New plant* on its heading; each system has a menu: Rename,
@@ -13,7 +14,7 @@
   import type { PlantItem } from "../../core/model";
   import type { Editor } from "../editor.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
   let q = $state("");
   let filter: "" | "nodevice" | "notdrawn" = $state("");
@@ -68,6 +69,8 @@
   <div class="bar">
     <button onclick={newSystem} title="A name that groups plant: Chilled water, Ventilation">New system</button>
     <button onclick={() => newPlant()} title="An empty plant row, in the picked system (or the picked plant's)">New plant</button>
+    <!-- Equipment's own, from the bar (v0.8 E348): with the list they act on. -->
+    {#if actions}{@render actions()}{/if}
   </div>
   <div class="bar">
     <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
@@ -143,10 +146,14 @@
   }
   .bar {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     align-items: center;
     padding: 8px 10px;
     border-bottom: 1px solid var(--line);
+  }
+  .bar :global(button) {
+    white-space: nowrap;
   }
   .bar input[type="search"] {
     flex: 1;

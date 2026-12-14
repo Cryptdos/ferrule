@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   /**
    * The Network view (design-v0.4 §7): drawn from the comms rows of the
    * table, as the network sheet prints it. Networks at the side: name,
@@ -17,7 +18,7 @@
   import { addNetSet, addNetSetName, countedField, devicesOfSets, moveNetSet, moveNetSetName, netSetDevices, pasteNetSetNames, removeNetSet, removeNetSetName, setAddresses, setDeviceNames, setNetSetAddress, setNetSetTags, setTags, updateNetSet, updateNetSetName } from "../../core/runs";
   import type { NetSet, PlantItem } from "../../core/model";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, listActions, pageActions }: { editor: Editor; listActions?: Snippet; pageActions?: Snippet } = $props();
 
   // Network equipment (v0.8 E324): made and kept here.
   const equipment = $derived(equipmentOf(editor.project));
@@ -107,6 +108,8 @@
 
 <div class="nview">
   <div class="panel draw">
+    <!-- Its page's own (v0.8 E348): Place as sheet, Export PDF. -->
+    {#if pageActions}<div class="phead">{@render pageActions()}</div>{/if}
     <div class="dscroll" style:padding-bottom={devOpen && net ? `${devH + 12}px` : null}>
       <!-- Interface, not sheet (v0.8 E275): its lines and text in the theme's text on its panel. *Place as sheet* still makes ink on paper.
            The picked network's prims in the accent (v0.8 E326). -->
@@ -340,7 +343,7 @@
         </div>
       {/if}
     </div>
-    <div class="head"><span class="title">Networks</span></div>
+    <div class="head"><span class="title">Networks</span>{#if listActions}<span class="acts">{@render listActions()}</span>{/if}</div>
     <div class="body">
       {#if nets.length}
         <table>
@@ -602,6 +605,22 @@
     display: block;
   }
   .head {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  /* Its list's and its page's own (v0.8 E348). */
+  .acts,
+  .phead {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .phead {
+    justify-content: flex-end;
     padding: 8px 12px;
     border-bottom: 1px solid var(--line);
   }

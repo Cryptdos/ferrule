@@ -56,7 +56,8 @@ describe("E349: each of Design's views keeps its own pick", () => {
   test("the editor keeps a pick a view, and designPick is the showing view's", () => {
     const e = web("editor.svelte.ts");
     expect(e).toContain('designPicks: Record<DesignPickView, DesignPick> = $state({ plant: { plant: [] }, parts: { plant: [] }, controller: { plant: [] }, network: { plant: [] } });');
-    expect(e).toContain('return this.designView === "equipment" ? this.equipList : this.designView;');
+    // Parts a view of its own since v0.8 E348: Equipment's pick is its plant's.
+    expect(e).toContain('return this.designView === "equipment" ? "plant" : this.designView;');
     expect(e).toMatch(/get designPick\(\): DesignPick \{\s*return this\.designPicks\[this\.designPickView\];/);
     expect(e).toMatch(/set designPick\(v: DesignPick\) \{\s*this\.designPicks\[this\.designPickView\] = v;/);
   });

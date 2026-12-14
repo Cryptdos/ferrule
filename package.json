@@ -1,6 +1,6 @@
 {
   "name": "ferrule",
-  "version": "0.8.234",
+  "version": "0.8.235",
   "private": true,
   "type": "module",
   "scripts": {

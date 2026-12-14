@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   /**
    * The Controller view (design-v0.4 §4): the panel's controller, its
    * modules in rail order with each channel and the point on it, and the
@@ -19,7 +20,7 @@
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
   const controllers = $derived(editor.project.controllers ?? []);
   const left = $derived(unallocated(editor.project));
@@ -116,6 +117,8 @@
     }}
   >
     <div class="head"><span class="title">Unallocated ({left.length})</span></div>
+    <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
+    {#if actions}<div class="acts">{@render actions()}</div>{/if}
     <div class="scroll">
       {#each left as u (u.plant.id + "\u0000" + u.point.name)}
         {@const t = pointType(u.point.form)}
@@ -370,6 +373,14 @@
     display: flex;
     justify-content: space-between;
     gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  /* Its list's own (v0.8 E348): + Module, Unallocate, Suggest…. */
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--line);
   }
