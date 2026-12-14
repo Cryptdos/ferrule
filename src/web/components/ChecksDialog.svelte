@@ -7,7 +7,19 @@
   import Modal from "./Modal.svelte";
   import { onDestroy } from "svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
+  /**
+   * In Design (v0.8 E348), Check is in the fly-out's place: *Show* on a Design finding picks the thing and opens its
+   * fly-out (its set-up, on the step the finding is about), the finding over the view with *Back to Check*.
+   */
+  function showInDesign(f: Finding, plant: string, point?: string) {
+    if (editor.project.plant.find((p) => p.id === plant)?.module) editor.designView = "controller";
+    else editor.designView = "equipment";
+    editor.designPick = { plant: [plant], ...(point ? { point } : {}) };
+    if (!point) editor.setUpAsk = plant;
+    editor.checkBack = { message: f.message, level: f.level };
+    onclose();
+  }
 
   /** Worked out by the editor a moment after an edit (v0.6 E31). */
   const every = $derived(editor.findings);
@@ -87,10 +99,12 @@
           onclose();
         }}>Show</button
       >
-    {:else if f.design && !f.ids.length}
+    {:else if f.design && (inline || !f.ids.length)}
+      <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
       <button
         onclick={() => {
+          if (inline) return showInDesign(f, d.plant, d.point);
           editor.mode = "design";
           // A module's finding opens Controller with it picked, as *Go to module* does (v0.8 E349).
           if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";
@@ -125,7 +139,13 @@
   </li>
 {/snippet}
 
-<Modal title="Checks" {onclose} wide>
+{#if inline}
+  <div class="inline">{@render body()}</div>
+{:else}
+  <Modal title="Checks" {onclose} wide>{@render body()}</Modal>
+{/if}
+
+{#snippet body()}
   <div class="tabs counts" role="group" aria-label="Show">
     {#each KINDS as [k, name] (k)}
       {@const n = k === "all" ? all.length : counts[k]}
@@ -162,9 +182,42 @@
   {/each}
   <!-- Always there, so Check isn't taken for a design verification (v0.7 E32). -->
   <p class="limits">Check compares the drawing with itself and the devices picked. It doesn't verify the design, or the panel as built.</p>
-</Modal>
+{/snippet}
 
 <style>
+  /* In the fly-out's place (v0.8 E348): the levels as chips, Errors tinted red and Warnings amber; each finding's level a pill. */
+  .inline .counts {
+    flex-wrap: wrap;
+  }
+  .inline .counts button {
+    border-radius: 14px;
+    padding: 2px 10px;
+  }
+  .inline .counts button.error {
+    background: var(--error-bg);
+    color: var(--error);
+  }
+  .inline .counts button.warning {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .inline li {
+    align-items: flex-start;
+  }
+  .inline .lvl {
+    width: auto;
+    flex: none;
+    border-radius: 9px;
+    padding: 0 7px;
+    background: var(--raised);
+    text-transform: none;
+  }
+  .inline .error .lvl {
+    background: var(--error-bg);
+  }
+  .inline .warning .lvl {
+    background: var(--warn-bg);
+  }
   ul {
     list-style: none;
     padding: 0;

@@ -172,6 +172,10 @@ export class Editor {
     this.designView = "parts";
     this.partsShow = "devices";
   }
+  /** A plant whose *Set up* fly-out is to open (v0.8 E348: Check's *Show*), taken by its page. Not saved. */
+  setUpAsk: string = $state("");
+  /** The finding Check's *Show* came from (v0.8 E348), over the view with *Back to Check* until it's dismissed. */
+  checkBack: { message: string; level: string } | null = $state(null);
   /** Parts' list of drawn parts, or its devices (v0.8 E348: *Devices…* is the Parts view). Not saved. */
   partsShow: "parts" | "devices" = $state("parts");
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
