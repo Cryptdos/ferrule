@@ -4502,7 +4502,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: T14-6 picked in Equipment, A5-6A in Controller, then *Equipment*: T14-6 still picked, its page open; back to *Controller*: A5-6A still picked.
 
-- [ ] **E350. The Supplies window: its layout fixed, and set out as Design is.** *Tweak, with fixes. Draft. `SuppliesDialog.svelte`, `ColourSelect.svelte`, `Modal.svelte`; v0.6 E29, E49, v0.7 E33, v0.8 E102, E123, E149, E232, E348, R36, R40. Raised and ruled 13 Dec 2026, on build 0.8.204, with the mock-ups (*Supplies, in the same style*, on the design canvas). **For the next fix build.***
+- [x] **E350. The Supplies window: its layout fixed, and set out as Design is.** *Built: PR 437.* *Tweak, with fixes. Draft. `SuppliesDialog.svelte`, `ColourSelect.svelte`, `Modal.svelte`; v0.6 E29, E49, v0.7 E33, v0.8 E102, E123, E149, E232, E348, R36, R40. Raised and ruled 13 Dec 2026, on build 0.8.204, with the mock-ups (*Supplies, in the same style*, on the design canvas). **For the next fix build.***
 
   **What's wrong.** *Your remarks:* the layout on Supplies needs fixing, and the window's config and visual style could better match the rest of the design. It stays a window, opened from Draft. On 0.8.211, KS-01 at 1920 wide:
   - *Size*'s box runs into *Sheets*: its hint and the sheet numbers overlap (*mm²1, 7, 9, 14*), on every row of every supply.
