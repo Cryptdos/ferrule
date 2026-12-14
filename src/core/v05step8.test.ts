@@ -1,7 +1,7 @@
 /** v0.5 step 8: the Design workbench (design-design-workbench.md). */
 import { describe, expect, test } from "bun:test";
 import { newProject } from "./model";
-import { addDesignPlant, addDesignPoint, needsChannel, pointType, updateDesignPoint } from "./design";
+import { addDesignPlant, addDesignPoint, needsChannel, pointType, updateChannel, updateDesignPoint } from "./design";
 import { parseProject } from "./validate";
 import { compile } from "./sim";
 
@@ -76,7 +76,8 @@ describe("step 8c: adapters and marks (A68, A66)", () => {
     updatePin(p, a.id, "3", { point: "Supply out" });
     expect(a.points!.map((q) => q.form)).toEqual(["none", "none"]);
     // Whatever a point's form, a module with no channels has none.
-    updateDesignPoint(p, a.id, "Supply out", { form: "contact" });
+    // A module's point is Controller's to change (v0.8 E349): Equipment's updateDesignPoint refuses it.
+    updateChannel(p, a.id, "Supply out", { form: "contact" });
     expect(channelsOf(p).some((ch) => ch.module.id === a.id)).toBe(false);
     expect(moduleGaSize(p, a)).toEqual({ w: 22.5, h: 90 });
     const back = parseProject(JSON.parse(JSON.stringify(p)));

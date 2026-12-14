@@ -92,8 +92,12 @@
       <button
         onclick={() => {
           editor.mode = "design";
-          editor.designView = "equipment";
-          editor.equipList = "plant";
+          // A module's finding opens Controller with it picked, as *Go to module* does (v0.8 E349).
+          if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";
+          else {
+            editor.designView = "equipment";
+            editor.equipList = "plant";
+          }
           editor.designPick = { plant: [d.plant], ...(d.point ? { point: d.point } : {}) };
           onclose();
         }}>Show</button

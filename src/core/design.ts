@@ -329,8 +329,19 @@ export interface PlantDesign {
 }
 
 /** Set a plant item's Design fields; an empty value clears one. */
-export function setPlantDesign(project: Project, id: string, patch: PlantDesign): void {
+const MODULE_NOT_PLANT = "A module's points are its channels: change them in the controller";
+
+/**
+ * Plant, never a module (v0.8 E349): what Equipment edits a plant with refuses a module, as
+ * `addDesignPoint` always has. What Controller edits a module with is its own.
+ */
+function plantOnly(project: Project, id: string): PlantItem {
   const it = getPlant(project, id);
+  if (it.module) throw new OpError(MODULE_NOT_PLANT);
+  return it;
+}
+export function setPlantDesign(project: Project, id: string, patch: PlantDesign): void {
+  const it = plantOnly(project, id);
   for (const k of ["system", "protocol", "network"] as const) {
     const v = patch[k];
     if (v === undefined) continue;
@@ -420,8 +431,7 @@ export interface PointDesign {
 /** Add a point with no pins (design-v0.4 §2, `+ Point`): a form, a name and a signal. */
 /** A point on a plant (A69): `+ Point` adds an empty one, its form not chosen yet, named Point n. */
 export function addDesignPoint(project: Project, plantId: string, p: { name?: string; form?: PointForm; signal?: string } = {}): IoPoint {
-  const it = getPlant(project, plantId);
-  if (it.module) throw new OpError("A module's points are its channels: change them in the controller");
+  const it = plantOnly(project, plantId);
   const have = new Set((it.points ?? []).map((q) => q.name));
   let name = (p.name ?? "").trim();
   if (name && have.has(name)) throw new OpError(`${plantLabelOf(it)} already has a point "${name}"`);
@@ -439,7 +449,21 @@ const plantLabelOf = (it: PlantItem) => plantLabel(it);
 
 /** Change a point's Design fields. Renaming follows its references; a form or goes-to its channel can't serve lets the channel go. */
 export function updateDesignPoint(project: Project, plantId: string, name: string, patch: PointDesign): void {
-  const it = getPlant(project, plantId);
+  editDesignPoint(project, plantOnly(project, plantId), name, patch);
+}
+
+/**
+ * A module's channel, as Controller edits it (its signal; v0.8 E349): the same as `updateDesignPoint`, for a module
+ * only. Equipment's op refuses a module; this one refuses plant.
+ */
+export function updateChannel(project: Project, moduleId: string, name: string, patch: PointDesign): void {
+  const it = getPlant(project, moduleId);
+  if (!it.module) throw new OpError(`${plantLabelOf(it)} isn't a module`);
+  editDesignPoint(project, it, name, patch);
+}
+
+function editDesignPoint(project: Project, it: PlantItem, name: string, patch: PointDesign): void {
+  const plantId = it.id;
   const p = it.points?.find((q) => q.name === name);
   if (!p) throw new OpError(`No point "${name}"`);
   if (patch.name !== undefined) {
@@ -490,7 +514,7 @@ export function updateDesignPoint(project: Project, plantId: string, name: strin
 
 /** Remove a point; references to it are left for Check, as when one goes in Draft. */
 export function deleteDesignPoint(project: Project, plantId: string, name: string): void {
-  const it = getPlant(project, plantId);
+  const it = plantOnly(project, plantId);
   it.points = (it.points ?? []).filter((q) => q.name !== name);
   if (!it.points.length) delete it.points;
   tidyDesign(project);
@@ -607,7 +631,9 @@ function plain<T>(v: T): T {
 /** Plant rows by id, in table order. */
 function rowsOf(project: Project, ids: string[]): PlantItem[] {
   const set = new Set(ids);
-  const rows = project.plant.filter((p) => set.has(p.id) && !p.module);
+  // Duplicate ×n and Save as template are Equipment's: a module among the picked is refused (v0.8 E349).
+  if (project.plant.some((p) => set.has(p.id) && p.module)) throw new OpError(MODULE_NOT_PLANT);
+  const rows = project.plant.filter((p) => set.has(p.id));
   if (!rows.length) throw new OpError("Pick plant rows first");
   return rows;
 }

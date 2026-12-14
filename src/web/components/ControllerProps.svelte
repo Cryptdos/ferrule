@@ -5,7 +5,7 @@
    * `part="point"` is a module's channel or point, in the strip at the foot of the view that Equipment's points use.
    * A module's terminals are in the Terminals window.
    */
-  import { allocate, channelLabel, channelTypes, pointOnChannel, signalsFor, updateDesignPoint } from "../../core/design";
+  import { allocate, channelLabel, channelTypes, pointOnChannel, signalsFor, updateChannel } from "../../core/design";
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, slotAddress, viewsOf } from "../../core/modules";
@@ -77,7 +77,7 @@
       {/if}
       <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
       <label>Signal
-        <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateDesignPoint(p, module.id, point.name, { signal: e.currentTarget.value }))}>
+        <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value }))}>
           <option value="">Not set</option>
           {#each signalsFor(module, point) as s (s)}<option value={s}>{s}</option>{/each}
         </select>
