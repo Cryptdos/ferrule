@@ -8,7 +8,9 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addDesignPlant, addSystem, deleteSystem, moveSystem, renameSystem, systemGroups } from "../../core/design";
+  import { addDesignPlant, addSystem, deleteSystem, goesTo, moveSystem, needsChannel, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { isPowerForm } from "../../core/points";
+  import { plantFlags } from "../checkdots";
   import { viewsOf } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import type { PlantItem } from "../../core/model";
@@ -17,11 +19,18 @@
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
   let q = $state("");
-  let filter: "" | "nodevice" | "notdrawn" = $state("");
+  /** Its filter chips (v0.8 E348): *To draw*, *Unallocated*, *Check*, and *No device* as before. */
+  let filter: "" | "nodevice" | "notdrawn" | "unallocated" | "check" = $state("");
   const drawn = (p: PlantItem) => viewsOf(editor.project, p.id).length > 0;
+  const unallocated = (p: PlantItem) => (p.points ?? []).some((q) => needsChannel(q) && !q.channel);
+  const flags = $derived(plantFlags(editor.project, editor.findings));
+  const field = $derived(editor.project.plant.filter((p) => !p.module));
+  const counts = $derived({ notdrawn: field.filter((p) => !drawn(p)).length, unallocated: field.filter(unallocated).length, check: field.filter((p) => flags.has(p.id)).length, nodevice: field.filter((p) => !p.device).length });
   const passes = (p: PlantItem) => {
     if (filter === "nodevice" && p.device) return false;
     if (filter === "notdrawn" && drawn(p)) return false;
+    if (filter === "unallocated" && !unallocated(p)) return false;
+    if (filter === "check" && !flags.has(p.id)) return false;
     const t = q.trim().toLowerCase();
     return !t || [plantLabel(p), p.description, ...(p.points ?? []).map((x) => x.name)].join(" ").toLowerCase().includes(t);
   };
@@ -63,6 +72,27 @@
     if (editor.apply((p) => renameSystem(p, from, n))) editor.designPick = { plant: [], system: n };
   }
   let menu = $state("");
+
+  /**
+   * A plant's badges (v0.8 E348): a badge for each kind of point it has, from the controller's side (*DI*, *DO*,
+   * *AI*, *AO* blue; *PWR*, *COMMS* grey), solid where it goes to a channel, dashed where it's panel only, *×2* for two
+   * alike; hovering names them.
+   */
+  function badges(p: PlantItem): { kind: string; grey: boolean; dashed: boolean; n: number; names: string[] }[] {
+    const out: { kind: string; grey: boolean; dashed: boolean; n: number; names: string[] }[] = [];
+    for (const q of p.points ?? []) {
+      const t = pointType(q.form);
+      const kind = t ?? (isPowerForm(q.form) ? "PWR" : q.form === "comms" ? "COMMS" : "");
+      if (!kind) continue;
+      const dashed = !!t && goesTo(q) === "panel";
+      const at = out.find((b) => b.kind === kind && b.dashed === dashed);
+      if (at) {
+        at.n++;
+        at.names.push(q.name);
+      } else out.push({ kind, grey: !t, dashed, n: 1, names: [q.name] });
+    }
+    return out;
+  }
 </script>
 
 <div class="plist">
@@ -74,11 +104,14 @@
   </div>
   <div class="bar">
     <input type="search" placeholder="Find plant…" bind:value={q} aria-label="Find plant" />
-    <select bind:value={filter} aria-label="Show">
-      <option value="">All</option>
-      <option value="nodevice">No device</option>
-      <option value="notdrawn">Not drawn</option>
-    </select>
+  </div>
+  <!-- Its filters as chips (v0.8 E348), each with how many. -->
+  <div class="bar chips" role="group" aria-label="Show">
+    <button class="chip" class:on={filter === ""} onclick={() => (filter = "")}>All</button>
+    <button class="chip" class:on={filter === "notdrawn"} onclick={() => (filter = "notdrawn")} title="Not drawn yet: To draw places them">To draw {counts.notdrawn}</button>
+    <button class="chip" class:on={filter === "unallocated"} onclick={() => (filter = "unallocated")} title="A point that goes to a channel and has none">Unallocated {counts.unallocated}</button>
+    <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
+    <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")} title="No device yet">No device {counts.nodevice}</button>
   </div>
   <div class="scroll">
     {#if !editor.project.plant.some((p) => !p.module)}
@@ -121,13 +154,14 @@
       {#if !folded(gk)}
         {#each g.shown as p (p.id)}
           {@const isDrawn = drawn(p)}
+          {@const flag = flags.get(p.id)}
           <div class="row" class:picked={editor.designPick.plant.includes(p.id)} data-plant={p.id} role="button" tabindex="-1" onclick={(e) => pick(e, p.id)} onkeydown={() => {}}>
-            <span class="tag">{plantLabel(p)}</span>
+            <!-- Its tag on one line, its description under it, and its points' badges (v0.8 E348); Check's dot at its right. -->
+            <span class="tag">{plantLabel(p)}{#if !isDrawn}<span class="off" title="Not drawn yet: To draw places it"> · not drawn</span>{/if}</span>
+            {#if flag}<span class="dot {flag.level}" title="Check: {flag.n} {flag.level === 'error' ? 'error' : 'warning'}{flag.n === 1 ? '' : 's'}">{flag.n}</span>{/if}
             <span class="what">{p.description || "–"}</span>
-            <span class="facts">
-              <span>{p.points?.length ?? 0} point{p.points?.length === 1 ? "" : "s"}</span>
-              <span class:off={!isDrawn} title={isDrawn ? "Drawn on a sheet" : "Not drawn yet: To draw places it"}>{isDrawn ? "drawn" : "not drawn"}</span>
-              <span class:off={!p.device} title={p.device ? "It has a device" : "No device yet: give it one on its page"}>{p.device ? "device" : "no device"}</span>
+            <span class="badges">
+              {#each badges(p) as b (b.kind + b.dashed)}<span class="tb" class:grey={b.grey} class:dashed={b.dashed} title="{b.names.join(', ')}{b.dashed ? ' (panel only)' : ''}">{b.kind}{b.n > 1 ? ` ×${b.n}` : ""}</span>{/each}
             </span>
           </div>
         {/each}
@@ -243,11 +277,12 @@
   .items .danger {
     color: var(--error);
   }
+  /* A plant's row (v0.8 E348): its tag on one line with Check's dot at the right, its description under it, its badges under that. */
   .row {
     display: grid;
-    grid-template-columns: 70px 1fr;
-    gap: 2px 8px;
-    padding: 5px 10px 5px 26px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1px 8px;
+    padding: 6px 10px 6px 26px;
     border-bottom: 1px solid var(--line);
     cursor: pointer;
     font-size: 13px;
@@ -257,24 +292,77 @@
   }
   .row.picked {
     background: var(--picked);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .tag {
     font-weight: 600;
   }
+  .tag .off {
+    font-weight: normal;
+    font-size: 12px;
+    color: var(--text-3);
+  }
   .what {
+    grid-column: 1 / -1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .facts {
-    grid-column: 2;
-    display: flex;
-    gap: 10px;
+    color: var(--text-2);
     font-size: 12px;
-    color: var(--text-3);
   }
-  .facts .off {
-    color: var(--warn);
+  .badges {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  /* Its points' badges (v0.8 E348): blue for a channel's type, grey for power and comms; dashed, panel only. */
+  .tb {
+    font-size: 10px;
+    padding: 0 4px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    color: var(--accent);
+    line-height: 15px;
+  }
+  .tb.grey {
+    border-color: var(--line-strong);
+    color: var(--text-2);
+  }
+  .tb.dashed {
+    border-style: dashed;
+  }
+  /* Check's dot (v0.8 E348, R36): red an error, amber a warning, with how many. */
+  .dot {
+    align-self: start;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--on-accent);
+  }
+  .dot.error {
+    background: var(--error);
+  }
+  .dot.warning {
+    background: var(--warn);
+  }
+  .chips {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .chip {
+    border-radius: 12px;
+    padding: 1px 9px;
+    font-size: 12px;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
   }
 </style>

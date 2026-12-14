@@ -39,9 +39,9 @@
   import CharsWindow from "./CharsWindow.svelte";
   import GaProps from "./GaProps.svelte";
   import PlacePartsDialog from "./PlacePartsDialog.svelte";
-  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
+  import { addProjectDevice, closeUpGap, deleteGaItems, duplicateGaItems, nudgeGaItems, moveGaItems, rotateGaItems, setDevices } from "../../core/ops";
   import { duplicable, rowGap } from "../../core/ga";
-  import { deviceRows, deviceSuits, newDeviceFor, rowTypes } from "../../core/devicerows";
+  import { deviceRows, newDeviceFor } from "../../core/devicerows";
   import { alignElements, alignGaItems, distributeElements, distributeGaItems, type AlignHow, type DistributeHow } from "../../core/align";
   import { isTyping } from "../typing";
   import type { Editor } from "../editor.svelte";
@@ -352,27 +352,6 @@
     if (!ok) return;
     editor.designPick = given && key ? { plant: [], row: key } : { plant: [], device: id };
   }
-  /** The devices that suit every ticked row, for Set picked to…. */
-  const tickedRows = $derived(editor.mode === "design" && editor.designView === "parts" ? deviceRows(editor.project).filter((r) => editor.deviceTicks.includes(r.key)) : []);
-  const forTicked = $derived((editor.project.devices ?? []).filter((d) => tickedRows.length && tickedRows.every((r) => deviceSuits(d, r))).sort((a, b) => a.name.localeCompare(b.name)));
-  function setTicked(value: string) {
-    if (!value) return;
-    const keys = tickedRows.map((r) => r.key);
-    // Setting ticked rows lets them go (v0.8 E109).
-    let took: TookTerminals[] = [];
-    if (editor.apply((p) => (took = setDevices(p, keys, value === "-" ? null : value)))) editor.deviceTicks = [];
-    // Plant given a device with terminals took them (v0.8 E267): a toast says what was done.
-    if (took.length) editor.flash(took.length === 1 ? tookTerminalsText(took[0]!) : `${took.length} plant took their device's terminals: ${took.map((t) => t.plant).join(", ")}`);
-  }
-  /** The types in the view, with how many of each (v0.8 E108). */
-  const devicesTypes = $derived(editor.mode === "design" && editor.designView === "parts" ? rowTypes(deviceRows(editor.project).filter((r) => r.group !== "plant")) : []);
-  /** Tick every row of a type, added to what's ticked (v0.8 E108). */
-  function pickType(type: string) {
-    if (!type) return;
-    const keys = deviceRows(editor.project).filter((r) => r.type === type).map((r) => r.key);
-    editor.deviceTicks = [...new Set([...editor.deviceTicks, ...keys])];
-  }
-
   /** The point picked in Design, when it's on a channel. */
   const pickedAllocated = $derived.by(() => {
     const pk = editor.designPick;
@@ -973,22 +952,6 @@
 {#snippet partsActions()}
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
   <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
-  <select class="setpicked" value="" disabled={!tickedRows.length} onchange={(e) => {
-    setTicked(e.currentTarget.value);
-    e.currentTarget.value = "";
-  }} title={tickedRows.length ? "Give every ticked row the same device" : "Tick rows, or a whole group, first"}>
-    <option value="">{tickedRows.length ? `Set ${tickedRows.length} picked to…` : "Set picked to…"}</option>
-    {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-    <option value="-">No device</option>
-  </select>
-  <select class="picktype" value="" onchange={(e) => {
-    pickType(e.currentTarget.value);
-    e.currentTarget.value = "";
-  }} title="Tick every row of a type, added to what's ticked">
-    <option value="">Pick by type ▾</option>
-    {#each devicesTypes as t (t.type)}<option value={t.type}>{t.type} ({t.n})</option>{/each}
-  </select>
-  {#if tickedRows.length}<button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Untick all</button>{/if}
 {/snippet}
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />

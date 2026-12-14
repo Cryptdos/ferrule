@@ -15,7 +15,9 @@
   import DesignProps from "./DesignProps.svelte";
   import DesignTable from "./DesignTable.svelte";
   import TerminalsBody from "./TerminalsBody.svelte";
-  import PointPanel from "./PointPanel.svelte";
+  import Flyout from "./Flyout.svelte";
+  import Icon from "./Icon.svelte";
+  import { dismiss } from "../dismiss";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -59,34 +61,54 @@
   const termsSaid = $derived(
     plant ? `${plant.terminals.length}${dev?.terminals?.length ? (differs ? " · not as its device's" : " · the same as its device's") : ""}${pointBare ? " · a point has none" : ""}` : "",
   );
-  /** Where the point's panel starts: under the page's heading (v0.8 E321). */
-  let headEl: HTMLDivElement | undefined = $state();
-  let headBottom = $state(0);
-  $effect(() => {
-    void plant;
-    void point;
-    if (headEl) headBottom = headEl.offsetTop + headEl.offsetHeight + 6;
-  });
+  /**
+   * *Set up* (v0.8 E348): the plant's settings in the fly-out, for the plant it was opened on; a point picked takes
+   * the fly-out's place.
+   */
+  let setUpFor = $state("");
+  const setUp = $derived(!!plant && setUpFor === plant.id && !point);
+  let menu = $state(false);
+  /** The line under its tag (v0.8 E348): what it is, its system, its points. */
+  const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
 </script>
 
+<div class="prow">
 <div class="ppage" class:withfoot={!!plant}>
   <div class="scroll">
     {#if plant}
-      <div class="phead" bind:this={headEl}>
-        <strong class="tag">{plantLabel(plant)}</strong>
-        <!-- It prints on the plant's views: with the picker (v0.8 E306). -->
-        <span class="desc"><FieldInput {editor} fields={false} value={plant.description} placeholder="Description" onchange={(v) => editor.apply((p) => updatePlant(p, plant.id, { description: v }))} /></span>
+      <!-- Its head (v0.8 E348): its tag, a line saying what it is, and its icon buttons. -->
+      <div class="phead">
+        <span class="tile"><Icon name="plant" size={18} /></span>
+        <div class="ptitle">
+          <strong class="tag">{plantLabel(plant)}</strong>
+          <span class="sub">{said}</span>
+        </div>
         <span class="grow"></span>
-        <!-- Once, here, in this order (v0.8 E278). -->
-        <button onclick={() => (editor.open.designDuplicate = true)} title="Copy it n times, tags stepping on">Duplicate ×n…</button>
-        <button onclick={() => (editor.open.designTemplates = true)} title="Keep it as a template to add again">Save as template…</button>
-        <button class="danger" onclick={remove}>Delete</button>
+        <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
+        <button class="icon" class:active={termsOpen} onclick={() => (termsHand = { id: plant.id, open: !termsOpen })} title="Terminals: open its table at the page's foot"><Icon name="terminals" /></button>
+        <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
+          <button class="icon" aria-label="More" title="Duplicate, save as a template, delete" onclick={() => (menu = !menu)}><Icon name="more" /></button>
+          {#if menu}
+            <span class="items" role="menu">
+              <!-- Once, here, in this order (v0.8 E278). -->
+              <button role="menuitem" onclick={() => ((menu = false), (editor.open.designDuplicate = true))}>Duplicate ×n…</button>
+              <button role="menuitem" onclick={() => ((menu = false), (editor.open.designTemplates = true))}>Save as template…</button>
+              <button role="menuitem" class="danger" onclick={() => ((menu = false), remove())}>Delete</button>
+            </span>
+          {/if}
+        </span>
       </div>
-      <!-- Its settings, a block under its name (v0.8 E292): its device first. -->
-      <div class="block"><DesignProps {editor} part="plant" /></div>
-      <!-- Its points: the table has its own heading; *New point* over it. -->
-      <div class="shead"><span class="grow"></span><button onclick={newPoint} title="An empty point, picked to fill in in its strip">New point</button></div>
-      <div class="points"><DesignTable {editor} only={[plant.id]} /></div>
+      <!-- Its points (v0.8 E348): a card, its own table not saying the plant's tag again. -->
+      <div class="card points">
+        <div class="chead">
+          <span class="tile sm"><Icon name="points" size={14} /></span>
+          <strong>Points</strong>
+          <span class="q" title="Each point the plant has: what it is, its signal, the controller's side it needs, and the channel it's on. Pick one to set it up in the fly-out">?</span>
+          <span class="grow"></span>
+          <button onclick={newPoint} title="An empty point, picked to set up in the fly-out">+ New point</button>
+        </div>
+        <DesignTable {editor} only={[plant.id]} bare />
+      </div>
     {:else if many.length > 1}
       <div class="phead">
         <strong class="tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
@@ -132,16 +154,32 @@
       </button>
     </div>
   {/if}
+</div>
   {#if plant && point}
-    <!-- The picked point's settings, in a panel at the right over the page (v0.8 E321): the table keeps its width. -->
-    <PointPanel title="Point: {point.name}" hint="of {plantLabel(plant)} · click another point to change which is open · Esc closes it" top={headBottom} onclose={closePoint}>
+    <!-- The picked point's settings, in the fly-out (v0.8 E348; E321's panel): beside the page where there's room. -->
+    <Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · another point changes it · Esc closes it" icon="points" onclose={closePoint}>
       <DesignProps {editor} part="point" />
-    </PointPanel>
+    </Flyout>
+  {:else if plant && setUp}
+    <!-- Set up (v0.8 E348): its settings, in the fly-out. -->
+    <Flyout title="Set up: {plantLabel(plant)}" hint="its settings · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+      <label class="dlabel">Description <FieldInput {editor} fields={false} value={plant.description} placeholder="Description" onchange={(v) => editor.apply((p) => updatePlant(p, plant.id, { description: v }))} /></label>
+      <DesignProps {editor} part="plant" />
+    </Flyout>
   {/if}
 </div>
 
 <style>
+  /* The page and its fly-out (v0.8 E348): a row; the fly-out beside it, or over it in a narrow window. */
+  .prow {
+    position: relative;
+    display: flex;
+    height: 100%;
+    min-height: 0;
+  }
   .ppage {
+    flex: 1;
+    min-width: 0;
     position: relative;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
@@ -168,9 +206,88 @@
   .tag {
     font-size: 16px;
   }
-  .desc {
-    flex: 0 1 320px;
-    min-width: 120px;
+  .ptitle {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  /* Icon tiles only on heads (v0.8 E348): accent on picked. */
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--picked);
+    color: var(--accent);
+    flex: none;
+  }
+  .tile.sm {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .chead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  /* What a card is, on hover (v0.8 E348, R21): a hint, nothing opened. */
+  .q {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--text-3);
+    cursor: help;
+  }
+  .menu {
+    position: relative;
+  }
+  .items {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    min-width: 170px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px var(--shadow);
+  }
+  .items button {
+    text-align: left;
+    border: none;
+    background: none;
+  }
+  .items button:hover {
+    background: var(--hover);
+  }
+  .dlabel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--text-2);
+    margin-bottom: 8px;
   }
   .who {
     color: var(--text-2);
@@ -192,23 +309,6 @@
   .k {
     color: var(--text-2);
     font-size: 12px;
-  }
-  /* A section's heading (v0.8 E292): Points, Terminals. */
-  .shead {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-2);
-    margin-top: 4px;
-  }
-  .shead button {
-    text-transform: none;
-    letter-spacing: 0;
-    font-weight: normal;
   }
   .points {
     min-height: 160px;

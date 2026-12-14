@@ -13,17 +13,18 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
     expect(view).toContain("grid-template-columns: 300px minmax(0, 1fr);");
     expect(markup(view)).not.toContain('<div class="side">');
   });
-  test("a picked module, slot or the controller: one strip under the rail", () => {
+  test("a picked module's settings: its Set up fly-out (v0.8 E348); the controller's or a slot's, a card on the page", () => {
     const m = markup(view);
-    expect(m.indexOf('<div class="mstrip"><ControllerProps {editor} part="strip" /></div>')).toBeGreaterThan(m.indexOf('<div class="rail"'));
-    expect(m.indexOf('<div class="mstrip">')).toBeLessThan(m.indexOf('<div class="mods"'));
+    expect(m.indexOf('<div class="rail"')).toBeLessThan(m.indexOf('<div class="phead">'));
+    expect(m).toContain('<Flyout title="Set up: {plantLabel(shown)}"');
+    expect(m).toContain('<div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>');
     const p = markup(props);
     for (const t of ["<label>Type", "<label>Device", ">← Move</button>", ">Move →</button>", ">Terminals…</button>", ">Delete</button>", ">Remove slot</button", ">Delete controller</button"]) expect(p).toContain(t);
   });
-  test("a channel or a point: a panel from the right (since v0.8.x13, E321), Equipment's for a field plant's point", () => {
+  test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);
     expect(m).toContain('{#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}');
-    expect(m.indexOf("<PointPanel")).toBeGreaterThan(m.indexOf('<div class="mscroll">'));
+    expect(m.indexOf("<Flyout")).toBeGreaterThan(m.indexOf('<div class="cpage">'));
     expect(m).toContain("onclose={");
   });
   test("R49 is written in, under G", () => {

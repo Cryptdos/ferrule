@@ -27,11 +27,11 @@
       {#if n.spare[t] < 0}
         <span class="pill short" title="Not enough {t} channels for the points that need them">{t} short {-n.spare[t]}</span>
       {:else if n.have[t] || n.needs[t]}
-        <span class="pill">{t} {n.spare[t]}</span>
+        <span class="pill" class:zero={n.spare[t] === 0}>{t} {n.spare[t]}</span>
       {/if}
     {/each}
-    {#if n.have.UI}<span class="pill" title="Universal inputs left after covering a shortfall of DI or AI">UI {n.spare.UI}</span>{/if}
-    {#if n.have.UIO}<span class="pill" title="Universal channels left after covering any shortfall">UIO {n.spare.UIO}</span>{/if}
+    {#if n.have.UI}<span class="pill" class:zero={n.spare.UI === 0} title="Universal inputs left after covering a shortfall of DI or AI">UI {n.spare.UI}</span>{/if}
+    {#if n.have.UIO}<span class="pill" class:zero={n.spare.UIO === 0} title="Universal channels left after covering any shortfall">UIO {n.spare.UIO}</span>{/if}
   {:else}
     <span class="hint">No controller yet: these are the channels the panel needs.</span>
   {/if}
@@ -65,6 +65,11 @@
     border-radius: 10px;
     background: var(--good-bg);
     color: var(--good);
+  }
+  /* None spare (v0.8 E348): grey, not green: colour carries meaning. */
+  .pill.zero {
+    background: var(--raised);
+    color: var(--text-2);
   }
   .pill.short {
     background: var(--error-bg);

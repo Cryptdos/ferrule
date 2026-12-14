@@ -1,18 +1,22 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   /**
-   * The Controller view (design-v0.4 §4): the panel's controller, its
-   * modules in rail order with each channel and the point on it, and the
-   * points still to allocate. A point goes on a channel when you drag it
-   * there (or pick the channel in the table); nothing is allocated for you,
-   * and a channel only takes a point of a type it serves.
+   * The Controller view (design-v0.4 §4; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is
+   * *Unallocated*, one row until something's in it, then the controller's modules in rail order with how full each is.
+   * The page keeps the rail on top (pick a module, or drag it along); under it the picked module, its head and its
+   * channels as a table, each with the point on it. A point goes on a channel when you drag it there (or pick the
+   * channel in the table); nothing is allocated for you, and a channel only takes a point of a type it serves. A
+   * channel picked opens in the fly-out; the module's settings are its *Set up*.
    */
   import { allocate, channelKind, channelRefuses, channelTypes, noChannelReason, takenTypes, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
   import { addController, moveSlot } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
   import DesignProps from "./DesignProps.svelte";
-  import PointPanel from "./PointPanel.svelte";
+  import Flyout from "./Flyout.svelte";
+  import Icon from "./Icon.svelte";
+  import { outputLimit } from "../../core/modules";
+  import { plantFlags } from "../checkdots";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import { formLabel } from "../../core/points";
@@ -95,18 +99,47 @@
       for (const el of view?.querySelectorAll(`[data-module="${id}"]`) ?? []) el.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
   });
-  /** Where a point's panel starts (v0.8 E321): under the rail and the module's strip, beside the module cards. */
-  let modsEl: HTMLDivElement | undefined = $state();
-  let panelTop = $state(0);
-  $effect(() => {
-    void picked;
-    void editor.designPick;
-    if (modsEl) panelTop = modsEl.offsetTop;
-  });
   const modulePicked = (id: string) => editor.designPick.plant.length === 1 && editor.designPick.plant[0] === id && !editor.designPick.point;
+  /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
+  const shown = $derived.by(() => {
+    const id = editor.designPick.plant[0];
+    const m = id ? editor.project.plant.find((p) => p.id === id) : undefined;
+    return m?.module ? m : undefined;
+  });
+  const flags = $derived(plantFlags(editor.project, editor.findings));
+  /** A channel's own Check findings (v0.8 E348): those about it in Design. */
+  const chFlag = (m: PlantItem, ch: string) => {
+    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === m.id && f.design.point === ch);
+    return fs.length ? (fs.some((f) => f.level === "error") ? "error" : "warning") : undefined;
+  };
+  /** How full a module is (v0.8 E348): its channels used, or its points. */
+  function fill(m: PlantItem): string {
+    const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length);
+    if (!chans.length) return `${(m.points ?? []).length} point${(m.points ?? []).length === 1 ? "" : "s"}`;
+    return `${chans.filter((q) => pointOnChannel(editor.project, { module: m.id, point: q.name })).length} of ${chans.length}`;
+  }
+  /** Its outputs' kind and most, as its line says (*relay, 2 A*): the most of its channels', where they have one. */
+  function outputs(m: PlantItem): { type?: string; maxA?: number } {
+    const ls = (m.points ?? []).map((q) => outputLimit(editor.project, m, q)).filter((l) => !!l && !l.power);
+    const common = <T,>(xs: (T | undefined)[]) => {
+      const n = new Map<T, number>();
+      for (const x of xs) if (x !== undefined) n.set(x, (n.get(x) ?? 0) + 1);
+      return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+    };
+    return { type: common(ls.map((l) => l!.type)), maxA: common(ls.map((l) => l!.maxA)) };
+  }
+  const outLine = (m: PlantItem) => {
+    const o = outputs(m);
+    return [o.type, o.maxA ? `${o.maxA} A` : ""].filter(Boolean).join(", ");
+  };
+  /** *Set up* (v0.8 E348): the module's settings in the fly-out, for the module it was opened on. */
+  let setUpFor = $state("");
+  const setUp = $derived(!!shown && setUpFor === shown.id && !picked);
+  let ctrlSetUp = $state(false);
 </script>
 
 <div class="cview" bind:this={view}>
+  <!-- Its list (v0.8 E348): Unallocated, one row until something's in it; then the modules in rail order. -->
   <div
     class="panel left"
     role="list"
@@ -116,10 +149,13 @@
       dropBack();
     }}
   >
-    <div class="head"><span class="title">Unallocated ({left.length})</span></div>
     <!-- Controller's own, from the bar (v0.8 E348): + Module, Unallocate, Suggest…, with its list. -->
     {#if actions}<div class="acts">{@render actions()}</div>{/if}
     <div class="scroll">
+      <div class="urow" class:some={left.length > 0} title="Drag a point here to take it off its channel">
+        <span><strong>Unallocated</strong><span class="dim">&nbsp;· drag here to take off</span></span>
+        <span class="count" class:zero={!left.length}>{left.length}</span>
+      </div>
       {#each left as u (u.plant.id + "\u0000" + u.point.name)}
         {@const t = pointType(u.point.form)}
         {@const why = noChannelReason(editor.project, u.point)}
@@ -141,152 +177,199 @@
           {#if t}<TypeBadge type={t} />{/if}
         </div>
       {/each}
-      {#if !left.length}<p class="hint">Every point that goes to a channel has one.</p>{/if}
       {#if picked && pickedReason}
         <p class="err">No channel takes {plantLabel(picked.plant)} {picked.point.name}: {pickedReason}.</p>
       {/if}
-      <p class="hint">
-        Drag a point onto a channel, or pick the channel in the table. Drag one back here to take it off. Nothing is allocated for you, and a channel only takes a point
-        of a type it serves (a universal channel takes any).
-      </p>
+      {#each controllers as c (c.id)}
+        {@const mods = modulesOf(editor.project, c)}
+        <button class="crow" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === undefined && !editor.designPick.plant.length} onclick={() => ((editor.designPick = { plant: [], controller: c.id }), (ctrlSetUp = true))} title="The controller itself: its description and prefix">
+          ▾ {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
+        </button>
+        {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
+          {@const m = mods.find((x) => x.id === sl.module)}
+          {#if m}
+            {@const flag = flags.get(m.id)}
+            <div class="mrow" data-module={m.id} role="button" tabindex="-1" class:picked={shown?.id === m.id} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}}>
+              <strong>{plantLabel(m)}</strong>
+              <span class="dim fill">{fill(m)}</span>
+              <span class="dim">{moduleTypeName(m.module!)}{outLine(m) ? ` · ${outLine(m)}` : ""}</span>
+              {#if flag}<span class="dot {flag.level}" title="Check: {flag.n}">{flag.n}</span>{/if}
+            </div>
+          {:else}
+            <div class="mrow spare" role="button" tabindex="-1" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === i} onclick={() => (editor.designPick = { plant: [], controller: c.id, slot: i })} onkeydown={() => {}}>
+              <strong>—</strong><span></span><span class="dim">Spare slot</span>
+            </div>
+          {/if}
+        {/each}
+      {/each}
     </div>
   </div>
 
   <div class="panel main">
-    <div class="mscroll">
-    {#if !controllers.length}
-      <div class="head"><span class="title">Controller</span></div>
-      <div class="empty">
-        <p>This panel has no controller yet. A panel has one: anything outside it is plant.</p>
-        <button onclick={newController}>Add the controller</button>
-        <p class="hint">Then add its modules in rail order with <strong>+ Module</strong>.</p>
-      </div>
-    {/if}
-    {#each controllers as c (c.id)}
-      {@const mods = modulesOf(editor.project, c)}
-      <div class="head">
-        <button class="title ctrl" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === undefined} onclick={() => (editor.designPick = { plant: [], controller: c.id })} title="The controller itself: its description and prefix">{controllerTag(editor.project, c)} {c.description || "Controller"}</button>
-        <span class="hint">{c.slots.length} module{c.slots.length === 1 ? "" : "s"} in rail order{controllers.length > 1 ? " · a file from before v0.4 with more than one controller" : ""}</span>
-      </div>
-      <!-- Every module on the rail, in order: pick one, or drag it along (A67). -->
-      <div class="rail" role="list">
-        {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
-          {@const m = mods.find((x) => x.id === sl.module)}
-          <div
-            class="slot"
-            data-module={m?.id}
-            role="button"
-            class:spare={!m}
-            class:picked={m ? modulePicked(m.id) : editor.designPick.controller === c.id && editor.designPick.slot === i}
-            class:over={railOver === i}
-            draggable="true"
-            ondragstart={(e) => {
-              railDrag = { ctrl: c.id, from: i };
-              e.dataTransfer?.setData("text/plain", "slot");
-            }}
-            ondragend={() => ((railDrag = null), (railOver = null))}
-            ondragover={(e) => {
-              if (railDrag) {
-                e.preventDefault();
-                railOver = i;
-              }
-            }}
-            ondrop={(e) => {
-              e.preventDefault();
-              railDrop(c.id, i);
-            }}
-            onclick={() => (editor.designPick = m ? { plant: [m.id] } : { plant: [], controller: c.id, slot: i })}
-            onkeydown={() => {}}
-            tabindex="0"
-            title={m ? `${plantLabel(m)}: drag along the rail to move it` : "Spare slot"}
-          >
-            <strong>{m ? moduleTypeName(m.module) : "Spare"}</strong>
-            <span>{slotAddress(editor.project, c, i)}</span>
+    <div class="prow">
+      <div class="cpage">
+        {#if !controllers.length}
+          <div class="empty">
+            <p>This panel has no controller yet. A panel has one: anything outside it is plant.</p>
+            <button onclick={newController}>Add the controller</button>
+            <p class="hint">Then add its modules in rail order with <strong>+ Module</strong>.</p>
           </div>
-        {/each}
-      </div>
-      <!-- What's picked on the rail, its settings on one line under it (v0.8 E292, option B): no card changes size. -->
-      {#if (pick.plant.length === 1 && mods.some((x) => x.id === pick.plant[0])) || (pick.controller === c.id && !pick.plant.length)}
-        <div class="mstrip"><ControllerProps {editor} part="strip" /></div>
-      {/if}
-      <div class="mods" bind:this={modsEl}>
-        {#each mods as m (m.id)}
-          {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
-          <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
-          {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
-          {@const used = chans.filter((q) => pointOnChannel(editor.project, { module: m.id, point: q.name })).length}
-          <div class="mod" data-module={m.id}>
-            <div class="mhead" class:picked={modulePicked(m.id)} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}} role="button" tabindex="-1"><span><strong>{plantLabel(m)}</strong> {moduleTypeName(m.module!)}</span><span class="dim">{chans.length ? `${used} of ${chans.length} used` : `${others.length} point${others.length === 1 ? "" : "s"}`}</span></div>
-            {#each chans as ch (ch.name)}
-              {@const on = pointOnChannel(editor.project, { module: m.id, point: ch.name })}
-              {@const kind = channelKind(m, ch)}
-              {@const k = key(m.id, ch.name)}
+        {/if}
+        {#each controllers as c (c.id)}
+          {@const mods = modulesOf(editor.project, c)}
+          <!-- The rail on top (v0.8 E348): every module in order; pick one, or drag it along (A67). -->
+          <div class="rail" role="list">
+            {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
+              {@const m = mods.find((x) => x.id === sl.module)}
               <div
-                class="ch"
+                class="slot"
+                data-module={m?.id}
                 role="button"
-                tabindex="-1"
-                class:ok={dragging && canTake(m, ch.name)}
-                class:no={dragging && !canTake(m, ch.name)}
-                class:over={over === k}
-                class:picked={(!!on && picked?.point === on.point) || (editor.designPick.plant[0] === m.id && editor.designPick.point === ch.name)}
+                class:spare={!m}
+                class:picked={m ? shown?.id === m.id : editor.designPick.controller === c.id && editor.designPick.slot === i}
+                class:over={railOver === i}
+                draggable="true"
+                ondragstart={(e) => {
+                  railDrag = { ctrl: c.id, from: i };
+                  e.dataTransfer?.setData("text/plain", "slot");
+                }}
+                ondragend={() => ((railDrag = null), (railOver = null))}
                 ondragover={(e) => {
-                  if (canTake(m, ch.name)) {
+                  if (railDrag) {
                     e.preventDefault();
-                    over = k;
+                    railOver = i;
                   }
                 }}
-                ondragleave={() => over === k && (over = null)}
                 ondrop={(e) => {
                   e.preventDefault();
-                  e.stopPropagation();
-                  drop(m, ch.name);
+                  railDrop(c.id, i);
                 }}
-                onclick={() => (editor.designPick = { plant: [m.id], point: ch.name })}
+                onclick={() => (editor.designPick = m ? { plant: [m.id] } : { plant: [], controller: c.id, slot: i })}
                 onkeydown={() => {}}
+                tabindex="0"
+                title={m ? `${plantLabel(m)}: drag along the rail to move it` : "Spare slot"}
               >
-                <span class="cname">{ch.name}</span>
-                <span class="badges">{#if kind === "UI" || kind === "UIO"}<span class="uio" title={kind === "UI" ? "A universal input: takes a DI or an AI" : "A universal channel: takes any of the four"}>{kind}</span>{:else if kind}<TypeBadge type={kind} />{/if}</span>
-                {#if on}
-                  <span
-                    class="on"
-                    role="listitem"
-                    draggable="true"
-                    ondragstart={(e) => startDrag(e, on.plant, on.point.name)}
-                    ondragend={() => ((dragging = null), (over = null))}
-                    title="Drag it to another channel, or back to Unallocated">{plantLabel(on.plant)} {on.point.name}</span>
-                {:else}
-                  <span class="spare">{ch.label ? `spare · ${ch.label}` : "spare"}</span>
-                {/if}
+                <strong>{m ? moduleTypeName(m.module) : "Spare"}</strong>
+                <span>{slotAddress(editor.project, c, i)}</span>
               </div>
             {/each}
-            {#each others as q (q.name)}
-              <div class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} role="button" tabindex="-1" onclick={() => (editor.designPick = { plant: [m.id], point: q.name })} onkeydown={() => {}}>
-                <span class="cname">{q.name}</span><span></span><span class="dim">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}</span>
-              </div>
-            {/each}
-            {#if !chans.length && !others.length}
-              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its line under the rail groups them.` : "No terminals yet: Terminals… in its line under the rail."}</p>
-            {/if}
           </div>
+          {#if shown && mods.some((x) => x.id === shown.id)}
+            {@const m = shown}
+            {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
+            <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
+            {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
+            <!-- Its head (v0.8 E348): its tag, a line saying what it is with its few numbers, and its icon buttons. -->
+            <div class="phead">
+              <span class="tile"><Icon name="controllers" size={18} /></span>
+              <div class="ptitle">
+                <strong class="tag">{plantLabel(m)}</strong>
+                <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}</span>
+              </div>
+              <span class="grow"></span>
+              <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : m.id), picked && (editor.designPick = { plant: [m.id] }))} title="Set up: its type, channels, address, device, and its terminals, moves and delete"><Icon name="setup" /></button>
+            </div>
+            {#if chans.length}
+              <div class="card" data-module={m.id}>
+                <div class="chead">
+                  <span class="tile sm"><Icon name="channel" size={14} /></span>
+                  <strong>Channels</strong><span class="dim">{chans.length}</span>
+                  <span class="q" title="Its channels, each with the point on it: drag a point from Unallocated onto one, or pick one to set it up in the fly-out">?</span>
+                </div>
+                <table class="chans">
+                  <thead><tr><th>Channel</th><th>Type</th><th>Point</th><th>Signal</th><th>Output</th><th>Max</th><th></th></tr></thead>
+                  <tbody>
+                    {#each chans as ch (ch.name)}
+                      {@const on = pointOnChannel(editor.project, { module: m.id, point: ch.name })}
+                      {@const kind = channelKind(m, ch)}
+                      {@const k = key(m.id, ch.name)}
+                      {@const lim = outputLimit(editor.project, m, ch)}
+                      {@const odd = !!lim && !lim.power && ((outputs(m).type && lim.type !== outputs(m).type) || (outputs(m).maxA && lim.maxA !== outputs(m).maxA))}
+                      {@const cf = chFlag(m, ch.name)}
+                      <tr
+                        class="ch"
+                        class:ok={dragging && canTake(m, ch.name)}
+                        class:no={dragging && !canTake(m, ch.name)}
+                        class:over={over === k}
+                        class:picked={(!!on && picked?.point === on.point) || (editor.designPick.plant[0] === m.id && editor.designPick.point === ch.name)}
+                        ondragover={(e) => {
+                          if (canTake(m, ch.name)) {
+                            e.preventDefault();
+                            over = k;
+                          }
+                        }}
+                        ondragleave={() => over === k && (over = null)}
+                        ondrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          drop(m, ch.name);
+                        }}
+                        onclick={() => (editor.designPick = { plant: [m.id], point: ch.name })}
+                      >
+                        <td class="cname">{ch.name}</td>
+                        <td>{#if kind === "UI" || kind === "UIO"}<span class="uio" title={kind === "UI" ? "A universal input: takes a DI or an AI" : "A universal channel: takes any of the four"}>{kind}</span>{:else if kind}<TypeBadge type={kind} />{/if}</td>
+                        <td>
+                          {#if on}
+                            <span class="on" role="listitem" draggable="true" ondragstart={(e) => startDrag(e, on.plant, on.point.name)} ondragend={() => ((dragging = null), (over = null))} title="Drag it to another channel, or back to Unallocated">{plantLabel(on.plant)} {on.point.name}</span>
+                          {:else}
+                            <span class="pill">spare</span>{#if ch.label}<span class="dim"> · {ch.label}</span>{/if}
+                          {/if}
+                        </td>
+                        <td class="dim">{(on ? on.point.signal : ch.signal) ?? ""}</td>
+                        <!-- Its kind (v0.8 E338): an override of its module's marked amber. -->
+                        <td>{#if lim?.type}<span class="pill" class:amber={odd}>{lim.type}{odd ? " · set here" : ""}</span>{/if}</td>
+                        <td class="dim">{lim?.maxA ? `${lim.maxA} A` : ""}</td>
+                        <td class="end">{#if cf}<span class="dot {cf}" title="Check flags it"></span>{/if}<Icon name="setup" size={14} /></td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {/if}
+            {#if others.length}
+              <div class="card">
+                <div class="chead"><strong>Its other points</strong><span class="q" title="A power input, a power output, a comms port: points that aren't channels">?</span></div>
+                <table class="chans">
+                  <tbody>
+                    {#each others as q (q.name)}
+                      <tr class="ch" class:picked={editor.designPick.plant[0] === m.id && editor.designPick.point === q.name} onclick={() => (editor.designPick = { plant: [m.id], point: q.name })}>
+                        <td class="cname">{q.name}</td>
+                        <td class="dim" colspan="5">{q.form === "none" ? "no form yet" : formLabel(q.form).toLowerCase()}{q.pins.length ? ` · ${q.pins.map((t) => terminalLabel(m, t)).join(" ")}` : ""}</td>
+                        <td class="end"><Icon name="setup" size={14} /></td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                </table>
+              </div>
+            {/if}
+            {#if !chans.length && !others.length}
+              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Set up groups them.` : "No terminals yet: Terminals… in its Set up."}</p>
+            {/if}
+          {:else if editor.designPick.controller === c.id && !editor.designPick.plant.length}
+            <!-- The controller itself, or a spare slot: its settings. -->
+            <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
+          {:else}
+            <p class="hint pad">Pick a module in the list or on the rail to see its channels. {#if !mods.length}No modules yet: add them in rail order with <strong>+ Module</strong>.{/if}</p>
+          {/if}
         {/each}
-        {#if !mods.length}<p class="hint pad">No modules yet: add them in rail order with <strong>+ Module</strong>.</p>{/if}
       </div>
-    {/each}
-
+      {#if picked}
+        <!-- A channel's or a point's details, in the fly-out (v0.8 E348; E321's panel): a field plant's point (picked from
+             Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
+        <Flyout
+          title="{plantPointPicked ? 'Point' : channelTypes(picked.plant, picked.point).length ? 'Channel' : 'Point'}: {picked.point.name}"
+          hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
+          icon={plantPointPicked ? "points" : "channel"}
+          onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
+        >
+          {#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}
+        </Flyout>
+      {:else if shown && setUp}
+        <Flyout title="Set up: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+          <ControllerProps {editor} part="strip" />
+        </Flyout>
+      {/if}
     </div>
-    {#if picked}
-      <!-- A channel's or a point's details, in a panel at the right over the rail and its modules (v0.8 E321), as
-           Equipment's: a field plant's point (picked from Unallocated) as its own, a module's channel or point as the
-           channel's. The module's strip under the rail stays. ✕ or Esc closes it. -->
-      <PointPanel
-        title="{plantPointPicked ? 'Point' : channelTypes(picked.plant, picked.point).length ? 'Channel' : 'Point'}: {picked.point.name}"
-        hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
-        top={panelTop}
-        onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
-      >
-        {#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}
-      </PointPanel>
-    {/if}
   </div>
 </div>
 
@@ -308,36 +391,170 @@
     border-radius: 6px;
     overflow: hidden;
   }
-  .mscroll {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
+  .panel.main {
+    background: none;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
   }
-  /* A module's, a slot's or the controller's line under the rail (v0.8 E292). */
-  .mstrip {
-    margin: 0 10px 8px;
+  /* Its list's own (v0.8 E348): + Module, Unallocate, Suggest…. */
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
     padding: 8px 12px;
-    border: 1px solid var(--accent);
-    border-radius: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .scroll {
+    overflow: auto;
+    flex: 1;
+  }
+  /* Unallocated (v0.8 E348): one row until something's in it. */
+  .urow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .urow.some {
     background: var(--raised);
   }
-  button.ctrl {
-    border: none;
-    background: none;
-    padding: 0;
-    cursor: pointer;
-    text-align: left;
+  .count {
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--warn);
+    color: var(--on-accent);
+    font-size: 11px;
+    text-align: center;
   }
-  button.ctrl.picked {
+  .count.zero {
+    background: var(--raised);
+    color: var(--text-3);
+    border: 1px solid var(--line);
+  }
+  .pt {
+    display: grid;
+    grid-template-columns: 6em 1fr auto;
+    gap: 6px;
+    align-items: center;
+    padding: 5px 12px 5px 20px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    cursor: grab;
+  }
+  .pt.picked {
+    background: var(--picked);
+  }
+  .pt.stuck {
+    background: var(--error-bg);
+    cursor: default;
+  }
+  .crow {
+    display: block;
+    width: 100%;
+    padding: 8px 12px 6px;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .crow.picked {
     color: var(--accent);
+  }
+  .mrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 1px 8px;
+    padding: 6px 10px 6px 20px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .mrow > .dim:last-of-type {
+    grid-column: 1 / 3;
+    font-size: 12px;
+  }
+  .mrow .fill {
+    font-size: 12px;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .mrow .dot {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .mrow:hover {
+    background: var(--hover);
+  }
+  .mrow.picked {
+    background: var(--picked);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .mrow.spare {
+    color: var(--text-3);
+  }
+  .dot {
+    align-self: start;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--on-accent);
+    display: inline-block;
+  }
+  td .dot {
+    min-width: 8px;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .dot.error {
+    background: var(--error);
+  }
+  .dot.warning {
+    background: var(--warn);
+  }
+  /* The page and its fly-out (v0.8 E348). */
+  .prow {
+    position: relative;
+    display: flex;
+    height: 100%;
+    min-height: 0;
+  }
+  .cpage {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 2px 10px;
+    overflow: auto;
+    min-height: 0;
   }
   .rail {
     display: flex;
     flex-wrap: wrap;
     gap: 0;
     padding: 10px 12px 12px;
-    border-bottom: 1px solid var(--line);
-    background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px) left calc(100% - 6px) / 100% 4px no-repeat;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px) left calc(100% - 6px) / 100% 4px no-repeat, var(--panel);
   }
   .slot {
     display: flex;
@@ -366,99 +583,128 @@
   .slot.over {
     box-shadow: inset 3px 0 0 var(--accent);
   }
-  .mhead.picked {
-    background: var(--picked);
-  }
-  .head {
+  .phead {
     display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
-  }
-  /* Its list's own (v0.8 E348): + Module, Unallocate, Suggest…. */
-  .acts {
-    display: flex;
+    align-items: center;
+    gap: 8px;
     flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--line);
   }
-  .title {
+  .tag {
+    font-size: 16px;
+  }
+  .ptitle {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .sub {
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text);
+    color: var(--text-2);
   }
-  .scroll {
-    overflow: auto;
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--picked);
+    color: var(--accent);
+    flex: none;
+  }
+  .tile.sm {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+  }
+  .grow {
     flex: 1;
   }
-  .pt {
-    display: grid;
-    grid-template-columns: 6em 1fr auto;
-    gap: 6px;
-    align-items: center;
-    padding: 5px 12px;
-    border-bottom: 1px solid var(--line);
-    font-size: 13px;
-    cursor: grab;
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    overflow: hidden;
   }
-  .pt.picked {
-    background: var(--picked);
+  .cbody {
+    padding: 10px 12px;
   }
-  .pt.stuck {
-    background: var(--error-bg);
-    cursor: default;
-  }
-  .mods {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    align-content: start;
-  }
-  .mod {
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-  }
-  .mhead {
+  .chead {
     display: flex;
-    justify-content: space-between;
-    padding: 6px 12px;
-    background: var(--raised);
-    font-size: 13px;
-  }
-  .ch {
-    display: grid;
-    grid-template-columns: 4.5em 3.4em 1fr;
-    gap: 6px;
     align-items: center;
-    padding: 4px 12px;
-    border-top: 1px solid var(--line);
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .q {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--text-3);
+    cursor: help;
+  }
+  table.chans {
+    width: 100%;
+    border-collapse: collapse;
     font-size: 13px;
   }
-  .ch.ok {
+  .chans th {
+    text-align: left;
+    font-weight: 600;
+    font-size: 11px;
+    color: var(--text-3);
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chans td {
+    padding: 4px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chans td.end {
+    text-align: right;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  tr.ch {
+    cursor: pointer;
+  }
+  tr.ch:hover {
+    background: var(--hover);
+  }
+  tr.ch.ok {
     background: var(--raised);
   }
-  .ch.no {
+  tr.ch.no {
     opacity: 0.45;
   }
-  .ch.over {
+  tr.ch.over {
     background: var(--good-bg);
     outline: 2px solid var(--good);
     outline-offset: -2px;
   }
-  .ch.picked {
+  tr.ch.picked {
     background: var(--picked);
   }
   .cname {
     color: var(--text-2);
+    font-weight: 600;
   }
   .on {
     cursor: grab;
   }
-  .spare {
-    color: var(--text-3);
+  .pill {
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 0 7px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .pill.amber {
+    border-color: var(--warn);
+    color: var(--warn);
   }
   .uio {
     font-size: 11px;
@@ -486,5 +732,17 @@
   }
   .empty {
     padding: 16px;
+  }
+  button.icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+  }
+  button.icon.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--picked);
   }
 </style>

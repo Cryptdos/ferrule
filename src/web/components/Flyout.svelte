@@ -1,0 +1,115 @@
+<script lang="ts">
+  /**
+   * The picked thing's fly-out (v0.8 E348, R49; after E321's point panel): the third column of every Design view, a
+   * list, a page and this. Where the window is wide enough for all three (1460 px: the list, a page of 720 and this),
+   * it stands beside the page and makes it narrower, never covering it, so a row's columns stay in sight while it's
+   * set up; in a narrower window it lies over the page's right, shadowed, the list still in sight. Its head is an
+   * icon tile (`accent` on `picked`), its title and a line under it; ✕ or Esc closes it.
+   * The page it's in is a row (`display: flex`, `position: relative`) with the page's own column first.
+   */
+  import type { Snippet } from "svelte";
+  import Icon from "./Icon.svelte";
+  import type { IconName } from "../icons";
+
+  let { title, hint = "", icon = "setup", onclose, children, tabs }: { title: string; hint?: string; icon?: IconName; onclose: () => void; children: Snippet; tabs?: Snippet } = $props();
+  /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
+  const FLYOUT_BESIDE = 1460;
+  let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
+  /** Esc closes it, and nothing else (v0.8 E348): a window open over Design closes first, as Esc always had it; a box
+   *  being typed in keeps its Esc. Caught before EditorView's, so the thing it's for stays picked. */
+  $effect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('.window[role="dialog"]:not(.away)')) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      onclose();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  });
+</script>
+
+<svelte:window bind:innerWidth={w} />
+
+<aside class="fly" class:over={w < FLYOUT_BESIDE} role="region" aria-label={title}>
+  <div class="fhead">
+    <span class="tile"><Icon name={icon} size={16} /></span>
+    <div class="ftitle">
+      <strong>{title}</strong>
+      {#if hint}<span class="fhint">{hint}</span>{/if}
+    </div>
+    <button class="x" title="Close (Esc)" onclick={onclose}>✕</button>
+  </div>
+  {#if tabs}<div class="ftabs">{@render tabs()}</div>{/if}
+  <div class="fbody">{@render children()}</div>
+</aside>
+
+<style>
+  .fly {
+    flex: none;
+    width: 380px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
+    border-left: 2px solid var(--accent);
+  }
+  /* A narrower window: over the page's right, shadowed (v0.8 E348). */
+  .fly.over {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 90%);
+    z-index: 5;
+    box-shadow: -6px 0 16px var(--shadow);
+  }
+  .fhead {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px 6px;
+  }
+  /* Icon tiles only on heads (v0.8 E348): `accent` on `picked`. */
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--picked);
+    color: var(--accent);
+    flex: none;
+  }
+  .ftitle {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .fhint {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .ftabs {
+    display: flex;
+    gap: 2px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .fbody {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 12px 12px;
+  }
+  .x {
+    border: none;
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+</style>
