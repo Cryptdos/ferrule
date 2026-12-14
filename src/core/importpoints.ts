@@ -21,7 +21,23 @@ export const IMPORT_COLS = [
   ["signal", "Signal"],
   ["type", "Type"],
 ] as const;
-type Col = (typeof IMPORT_COLS)[number][0];
+export type Col = (typeof IMPORT_COLS)[number][0];
+/** Which of the file's columns each of Ferrule's is read from (v0.8 E348): an index into its first line, or -1 for none. */
+export type ColumnMap = Record<Col, number>;
+
+/** A file's first line, its headings as written. */
+export function fileHeadings(text: string): string[] {
+  return (parseCsv(text)[0] ?? []).map((h) => h.trim());
+}
+
+/** Each of Ferrule's columns found by its heading (any case); -1 where the file has none of that name. */
+export function guessColumns(headings: string[]): ColumnMap {
+  const low = headings.map((h) => h.toLowerCase());
+  return Object.fromEntries(IMPORT_COLS.map(([k, h]) => [k, low.indexOf(h.toLowerCase())])) as ColumnMap;
+}
+
+/** The columns a read can't go without: a row is matched by its tag. */
+export const NEEDED_COLS: Col[] = ["tag"];
 
 /** *Get points template*: an empty CSV with Ferrule's own columns. */
 export function pointsTemplate(): string {
@@ -83,18 +99,22 @@ function formOf(text: string): PointForm | "comms" | undefined {
   return POINT_FORMS.find((f) => f.label.toLowerCase() === t || f.value === t)?.value;
 }
 
-/** Read a points file. Only Ferrule's layout: the seven headings must be there (others, as the schedule exports them, are passed over). */
-export function readPointsFile(text: string): { rows: ImportRow[]; problems: { line: number; text: string }[] } {
+/**
+ * Read a points file. With no `map`, Ferrule's layout: the seven headings must be there (others, as the schedule exports
+ * them, are passed over). With a `map` (v0.8 E348, *which column is which*), each of Ferrule's columns is read from the
+ * file's column it names, and one set to none is read as empty; only *Tag* can't be none.
+ */
+export function readPointsFile(text: string, map?: ColumnMap): { rows: ImportRow[]; problems: { line: number; text: string }[] } {
   const all = parseCsv(text);
-  const head = (all[0] ?? []).map((h) => h.trim().toLowerCase());
-  const at = Object.fromEntries(IMPORT_COLS.map(([k, h]) => [k, head.indexOf(h.toLowerCase())])) as Record<Col, number>;
-  const missing = IMPORT_COLS.filter(([k]) => at[k] < 0).map(([, h]) => h);
-  if (missing.length) throw new OpError(`This isn't Ferrule's points layout: it has no ${missing.join(", ")} column${missing.length === 1 ? "" : "s"}. Paste the schedule into the points template.`);
+  const at = map ?? guessColumns((all[0] ?? []).map((h) => h.trim()));
+  const missing = (map ? IMPORT_COLS.filter(([k]) => NEEDED_COLS.includes(k)) : IMPORT_COLS).filter(([k]) => at[k] < 0).map(([, h]) => h);
+  if (missing.length)
+    throw new OpError(map ? `Pick the file's column for ${missing.join(", ")}: a row is matched by its tag` : `This isn't Ferrule's points layout: it has no ${missing.join(", ")} column${missing.length === 1 ? "" : "s"}. Paste the schedule into the points template.`);
   const rows: ImportRow[] = [];
   const problems: { line: number; text: string }[] = [];
   all.slice(1).forEach((cells, i) => {
     const line = i + 2;
-    const get = (k: Col) => (cells[at[k]] ?? "").trim();
+    const get = (k: Col) => (at[k] < 0 ? "" : (cells[at[k]] ?? "")).trim();
     const tag = get("tag");
     if (!tag) return void problems.push({ line, text: "No tag: a row is matched by its tag" });
     if (/\?$/.test(tag)) return void problems.push({ line, text: `${tag} isn't numbered yet: type a tag` });

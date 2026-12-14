@@ -1,0 +1,217 @@
+<script lang="ts" module>
+  /** One step of a set-up (v0.8 E348, E346): what it asks, and what's answered. */
+  export type StepDef = {
+    key: string;
+    label: string;
+    /** Under its label while it's to come or open: what it asks (*Hardwired, Comms, or both*). */
+    hint?: string;
+    /** What's set, folded to its line; empty or undefined, it's still to answer. */
+    answer?: string;
+    /** Set by itself (one choice left, or from what's above): its line says so. */
+    auto?: boolean;
+    /** Check's finding about it, by its step (amber or red banner when open, a dot when folded). */
+    flag?: { level: "error" | "warning"; text: string };
+  };
+</script>
+
+<script lang="ts">
+  /**
+   * A set-up as steps (v0.8 E348, after E346's point): one step open at a time, numbered; an answered step folds to a
+   * line with what's set and *Change*; a step to come is grey, its number in a grey circle. Answering the open step
+   * opens the next one still to answer. *n of m set* and its bar at the top. What each step holds is the caller's: the
+   * `body` snippet is drawn for the open step's key.
+   */
+  import type { Snippet } from "svelte";
+  import { untrack } from "svelte";
+
+  let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
+
+  const answered = (s: StepDef) => s.answer !== undefined && s.answer !== "";
+  const done = $derived(steps.filter(answered).length);
+  /** Opened with nothing chosen: the first step still to answer. */
+  $effect(() => {
+    if (!open || !steps.some((s) => s.key === open)) untrack(() => (open = steps.find((s) => !answered(s))?.key ?? steps[0]?.key ?? ""));
+  });
+  /** The open step answered after it opened: on to the next one still to answer. */
+  let wasAnswered = $state<{ key: string; was: boolean }>({ key: "", was: false });
+  $effect(() => {
+    const s = steps.find((x) => x.key === open);
+    if (!s) return;
+    const now = answered(s);
+    const w = untrack(() => wasAnswered);
+    if (w.key !== open) {
+      wasAnswered = { key: open, was: now };
+      return;
+    }
+    if (now && !w.was) {
+      wasAnswered = { key: open, was: true };
+      const i = steps.indexOf(s);
+      const next = [...steps.slice(i + 1), ...steps.slice(0, i)].find((x) => !answered(x));
+      if (next) untrack(() => (open = next.key));
+    } else if (!now && w.was) wasAnswered = { key: open, was: false };
+  });
+</script>
+
+<div class="steps">
+  {#if progress}
+    <div class="prog" title="{done} of {steps.length} set">
+      <span class="bar"><span class="fill" style:width="{steps.length ? (100 * done) / steps.length : 0}%"></span></span>
+      <span class="n">{done} of {steps.length} set</span>
+    </div>
+  {/if}
+  {#each steps as s, i (s.key)}
+    {@const isOpen = s.key === open}
+    {@const ok = answered(s)}
+    <div class="step" class:open={isOpen} class:done={ok && !isOpen} data-step={s.key}>
+      {#if isOpen}
+        <div class="shead">
+          <span class="num on">{i + 1}</span>
+          <strong>{s.label}</strong>
+          {#if s.hint}<span class="hint">{s.hint}</span>{/if}
+        </div>
+        {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
+        <div class="sbody">{@render body(s.key)}</div>
+      {:else}
+        <button class="line" onclick={() => (open = s.key)} title={ok ? `Change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
+          {#if ok}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
+          <span class="lbl">{s.label}</span>
+          <span class="val" class:todo={!ok}>{ok ? s.answer : (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
+          {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{/if}
+          {#if ok}<span class="chg">Change</span>{/if}
+        </button>
+      {/if}
+    </div>
+  {/each}
+</div>
+
+<style>
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .prog {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--raised);
+    overflow: hidden;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--good);
+  }
+  .prog .n {
+    font-size: 12px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .step {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .step.open {
+    border-color: var(--accent);
+    padding: 8px 10px 10px;
+  }
+  .shead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .shead .hint {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .line {
+    display: grid;
+    grid-template-columns: 22px 9em minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .line:hover {
+    background: var(--hover);
+  }
+  .step:not(.done) .lbl {
+    color: var(--text-2);
+  }
+  .val {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .val.todo {
+    color: var(--text-3);
+  }
+  .auto {
+    color: var(--text-3);
+  }
+  .chg {
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .num {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    background: var(--raised);
+    color: var(--text-3);
+  }
+  .num.on {
+    background: var(--accent);
+    color: var(--on-accent);
+    align-self: center;
+  }
+  .num.tick {
+    background: var(--good);
+    color: var(--on-accent);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .dot.error {
+    background: var(--error);
+  }
+  .dot.warning {
+    background: var(--warn);
+  }
+  /* Check's, by its step (v0.8 E348): a tinted banner, amber or red. */
+  .banner {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+  }
+  .banner.error {
+    background: var(--error-bg);
+    color: var(--error);
+  }
+  .banner.warning {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+</style>

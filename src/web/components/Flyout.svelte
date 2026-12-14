@@ -11,7 +11,7 @@
   import Icon from "./Icon.svelte";
   import type { IconName } from "../icons";
 
-  let { title, hint = "", icon = "setup", onclose, children, tabs }: { title: string; hint?: string; icon?: IconName; onclose: () => void; children: Snippet; tabs?: Snippet } = $props();
+  let { title, hint = "", icon = "setup", onclose, children, tabs, foot }: { title: string; hint?: string; icon?: IconName; onclose: () => void; children: Snippet; tabs?: Snippet; foot?: Snippet } = $props();
   /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
   const FLYOUT_BESIDE = 1460;
   let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
@@ -45,6 +45,7 @@
   </div>
   {#if tabs}<div class="ftabs">{@render tabs()}</div>{/if}
   <div class="fbody">{@render children()}</div>
+  {#if foot}<div class="ffoot">{@render foot()}</div>{/if}
 </aside>
 
 <style>
@@ -105,6 +106,14 @@
     min-height: 0;
     overflow: auto;
     padding: 8px 12px 12px;
+  }
+  /* Its own buttons at its foot (v0.8 E348: *New plant*'s *Done*), in sight however long its body. */
+  .ffoot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
   }
   .x {
     border: none;

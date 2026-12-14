@@ -16,6 +16,7 @@
   import NetworkView from "./NetworkView.svelte";
   import PlantList from "./PlantList.svelte";
   import PlantPage from "./PlantPage.svelte";
+  import NewPlant from "./NewPlant.svelte";
   import PartPage from "./PartPage.svelte";
 
   let { editor, plantActions, partsActions, controllerActions, networkActions, networkPageActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet; networkPageActions?: Snippet } = $props();
@@ -34,7 +35,7 @@
   {:else}
     <div class="views equip">
       <div class="panel list"><PlantList {editor} actions={plantActions} /></div>
-      <div class="panel page"><PlantPage {editor} /></div>
+      <div class="panel page">{#if editor.newPlant}<NewPlant {editor} />{:else}<PlantPage {editor} />{/if}</div>
     </div>
   {/if}
   <NeedsLine {editor} />
