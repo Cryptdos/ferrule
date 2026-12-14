@@ -6,7 +6,7 @@
 
 import type { IoPoint, ModuleType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { POINT_FORMS, POINT_ROLES, PORT_KINDS, clone } from "./model";
+import { DRIVEN_SIGNALS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_SIGNALS, clone } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS } from "./ga";
 
@@ -24,6 +24,47 @@ export interface ModuleTemplate {
 }
 
 const MODULE_TYPES = new Set<string>(TYPES.map((t) => t.value));
+
+/**
+ * What a universal channel can be (v0.8 E340): a digital input, a digital output, an analogue input reading the
+ * signals ticked, an analogue output driving those ticked; and whether, as an analogue input, it powers a 4–20 mA
+ * loop (E341). An input excites a passive sensor where it reads a resistance (PT1000, NTC 10k), and reads a driven
+ * one where it reads a voltage or a current.
+ */
+export interface ChannelCaps {
+  di: boolean;
+  do: boolean;
+  ai: string[];
+  ao: string[];
+  loop: boolean;
+}
+/** A module device's channel capabilities (v0.8 E340): for all its universal channels, and any channel apart. */
+export interface ChannelCapsSet {
+  all: ChannelCaps;
+  by?: Record<string, ChannelCaps>;
+}
+/** Everything ticked: what a channel with nothing set takes. */
+export const everyCap = (): ChannelCaps => ({ di: true, do: true, ai: [...READ_SIGNALS], ao: [...DRIVEN_SIGNALS], loop: true });
+/** The signals an analogue input reads by exciting a passive sensor (E341): a resistance. */
+export const PASSIVE_SIGNALS = ["PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"];
+
+function parseCaps(v: unknown): ChannelCaps | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const o = v as Record<string, unknown>;
+  const list = (x: unknown, from: string[]) => (Array.isArray(x) ? from.filter((s) => x.includes(s)) : []);
+  return { di: o.di === true, do: o.do === true, ai: list(o.ai, READ_SIGNALS), ao: list(o.ao, DRIVEN_SIGNALS), loop: o.loop === true };
+}
+
+/** A device's channel capabilities as read from a file or the library: all of them, and any channel apart. */
+export function parseChannelCaps(v: unknown): ChannelCapsSet | undefined {
+  if (typeof v !== "object" || v === null) return undefined;
+  const o = v as Record<string, unknown>;
+  const all = parseCaps(o.all);
+  if (!all) return undefined;
+  const by: Record<string, ChannelCaps> = {};
+  if (typeof o.by === "object" && o.by !== null) for (const [k, c] of Object.entries(o.by as Record<string, unknown>)) if (k.trim() && parseCaps(c)) by[k] = parseCaps(c)!;
+  return Object.keys(by).length ? { all, by } : { all };
+}
 const FORM_SET = new Set<string>(POINT_FORMS.map((f) => f.value));
 
 export function parseModuleTemplate(v: unknown): ModuleTemplate | undefined {
@@ -176,6 +217,11 @@ export interface DeviceEntry {
   mounting?: "din" | "backplate" | "door";
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
+  /**
+   * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
+   * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
+   */
+  channelCaps?: ChannelCapsSet;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -329,6 +375,11 @@ export interface ProjectDevice {
   mounting?: "din" | "backplate" | "door";
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
+  /**
+   * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
+   * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
+   */
+  channelCaps?: ChannelCapsSet;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -371,7 +422,7 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "channelCaps" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -388,6 +439,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
     ...(o.mounting === "din" || o.mounting === "backplate" || o.mounting === "door" ? { mounting: o.mounting } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
+    ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),

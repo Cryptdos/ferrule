@@ -11,9 +11,10 @@ import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, pl
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
+import { suppliedNodes } from "./feed";
 import { controllerName, modulesOf, moduleTypeName, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
-import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
+import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pinWithRole, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
@@ -27,7 +28,7 @@ import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
 import { isMaster, isSlave, isSwitch, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
-import { drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
+import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { Nets, wiringOf } from "./wiring";
 
@@ -1262,6 +1263,111 @@ function signalChecks(project: Project, nets: Nets): Finding[] {
   return out;
 }
 
+/** A sensor's kind as a finding says it (v0.8 E341): *an active 0–10 V sensor*, *a loop-powered 4–20 mA sensor*. */
+function sensorWords(pt: IoPoint): string {
+  const sig = pt.signal ? ` ${pt.signal}` : "";
+  switch (pt.sensor) {
+    case "passive":
+      return `a passive${sig} sensor`;
+    case "active-v":
+      return `an active${sig || " voltage"} sensor`;
+    case "active-i":
+      return `an active${sig || " current"} sensor`;
+    default:
+      return `a loop-powered${sig || " 4–20 mA"} sensor`;
+  }
+}
+
+/**
+ * Analogue wiring (v0.8 E340, E341), read from the conductors as they're worked out now, never from values: a point
+ * on a channel its device doesn't take it on (CK-103, CK-104: its kind), an active sensor whose Supply reaches no
+ * supply and a loop-powered one whose loop nothing powers (CK-105), and an analogue signal whose Return, or with none
+ * its plant common, doesn't reach its channel's common (CK-106). A sensor's own reference is its loop, so a
+ * loop-powered one isn't judged by the last.
+ */
+function analogueChecks(project: Project): Finding[] {
+  type Pair = { plant: PlantItem; pt: IoPoint; module?: PlantItem; ch?: IoPoint };
+  const pairs: Pair[] = [];
+  for (const plant of project.plant) {
+    if (plant.module) continue;
+    for (const pt of plant.points ?? []) {
+      if (pt.form !== "analogue-in" && pt.form !== "analogue-out" && !(pt.channel && needsChannel(pt))) continue;
+      const module = pt.channel ? project.plant.find((x) => x.id === pt.channel!.module) : undefined;
+      const ch = module?.points?.find((q) => q.name === pt.channel!.point);
+      pairs.push({ plant, pt, ...(module && ch ? { module, ch } : {}) });
+    }
+  }
+  if (!pairs.length) return [];
+  const out: Finding[] = [];
+  const idsOf = (...items: (PlantItem | undefined)[]) => items.flatMap((it) => (it ? viewsOf(project, it.id).map((v) => v.el.id) : []));
+  // A channel that doesn't take what's on it (E340), or the sensor's kind (E341): it stays on, and this says so.
+  for (const { plant, pt, module, ch } of pairs) {
+    if (!module || !ch) continue;
+    const no = channelRefuses(project, module, ch, pt);
+    if (!no) continue;
+    const message = no.kind
+      ? `${pointName(project, plant, pt)} is ${sensorWords(pt)} on ${pointName(project, module, ch)}, which ${no.says}`
+      : `${pointName(project, plant, pt)} is on ${pointName(project, module, ch)}, which ${no.says}`;
+    out.push({ level: "warning", message, ids: idsOf(plant, module), design: { plant: plant.id, point: pt.name } });
+  }
+  const analogue = pairs.filter((x) => x.pt.form === "analogue-in" || x.pt.form === "analogue-out");
+  if (!analogue.length) return out;
+  const c = compile(project);
+  const fed = suppliedNodes(c);
+  const join = new Map<string, string>();
+  const find = (x: string): string => {
+    let r = x;
+    while (join.has(r) && join.get(r) !== r) r = join.get(r)!;
+    return r;
+  };
+  for (const l of c.links) {
+    const a = find(l.a);
+    const b = find(l.b);
+    if (a !== b) join.set(a, b);
+  }
+  const shown = (it: PlantItem, pins: string[]) => viewsOf(project, it.id).some((v) => String(v.el.params.show ?? "").split(",").some((t) => pins.includes(t)));
+  for (const { plant, pt, module, ch } of analogue) {
+    if (!shown(plant, pt.pins)) continue;
+    const name = pointName(project, plant, pt);
+    // Its loop supply (E341): an active sensor by its Supply; a loop-powered one by its loop, from its channel where
+    // the channel's device powers the loop (nothing set: it may), or a supply wired into the loop.
+    if (pt.form === "analogue-out" && (pt.sensor === "active-v" || pt.sensor === "active-i")) {
+      const supply = pinWithRole(pt, "supply");
+      if (!supply || !fed.has(pinNode(plant.id, supply)))
+        out.push({ level: "warning", message: `${name} is ${sensorWords(pt)}; ${supply ? "its Supply isn't wired to a supply" : "none of its terminals is its Supply, to be wired to a supply"}`, ids: idsOf(plant), design: { plant: plant.id, point: pt.name } });
+    }
+    if (pt.form === "analogue-out" && pt.sensor === "loop" && module && ch) {
+      const caps = channelCaps(project, module, ch);
+      const fromChannel = caps ? caps.loop : true;
+      if (!fromChannel && !pt.pins.some((t) => fed.has(pinNode(plant.id, t))))
+        out.push({
+          level: "warning",
+          message: `${name} is ${sensorWords(pt)}; nothing powers its loop: ${pointName(project, module, ch)} doesn't, and no supply is wired into it`,
+          ids: idsOf(plant, module),
+          design: { plant: plant.id, point: pt.name },
+        });
+    }
+    // Its reference (E341): its Return, or with none its plant common, reaching its channel's common or 0 V.
+    if (!module || !ch || pt.sensor === "loop") continue;
+    const ret = signalPins(pt).ret;
+    const mine = ret ? [ret] : plantCommons(plant);
+    const theirs = [signalPins(ch).ret, ...ch.pins.filter((t) => ch.roles?.[t] === "common" || ch.roles?.[t] === "0v")].filter((t): t is string => !!t);
+    const refs = theirs.length ? theirs : [...plantCommons(module), ...(module.module?.commons ?? []).flat()];
+    if (!refs.length) continue;
+    const ends = new Set(refs.map((t) => find(pinNode(module.id, t))));
+    if (mine.some((t) => ends.has(find(pinNode(plant.id, t))))) continue;
+    out.push({
+      level: "warning",
+      message: mine.length
+        ? `${name}'s signal has no reference: ${ret ? "its Return" : "its plant common"} doesn't reach ${pointName(project, module, ch)}'s common or 0 V`
+        : `${name}'s signal has no reference: it has no Return or plant common to reach ${pointName(project, module, ch)}'s common or 0 V`,
+      ids: idsOf(plant, module),
+      design: { plant: plant.id, point: pt.name },
+    });
+  }
+  return out;
+}
+
 export function designChecks(project: Project, opts: { oneHop?: boolean } = {}): Finding[] {
   const oneHop = opts.oneHop ?? true;
   const out: Finding[] = [];
@@ -1333,6 +1439,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   for (const f of addressChecks(project, (it) => devices.find((d) => d.id === it.device)?.comms))
     out.push({ level: f.level, message: f.message, ids: f.plant.flatMap((id) => viewsOf(project, id).map((v) => v.el.id)), ...(f.plant[0] ? { design: { plant: f.plant[0] } } : {}) });
   out.push(...signalChecks(project, nets));
+  out.push(...analogueChecks(project));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {
     if (pg.ga || pg.spare) continue;

@@ -27,11 +27,11 @@ import { setAddress, setNetworkAddressing, setNetworkSetting } from "../core/add
 import { fillDevicesFromParts } from "./devicefill";
 import type { Avoid } from "libavoid-js";
 import { addController, addModule } from "../core/controllers";
-import { allocate, setPlantDesign } from "../core/design";
+import { allocate, setPlantDesign, updateDesignPoint } from "../core/design";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
 import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
-import { EARTH_DIST, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
+import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
 import {
@@ -2015,6 +2015,74 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   page = cutSheet;
   parts.cutList = add("cutlist", 10, 14);
   note(10, 74, ["CUT LIST (E382): every rail, trunking and earth bar on the layouts by section and length, numbered as the layouts number them on screen. The two 150 mm rails inside the door (sheet 22) are one row, 2 of them."]);
+  // ---------------------------------------------------------------- 33. Analogue checks (v0.8.x16, step 18)
+  // E340, E341: a second universal module, its device taking only driven signals on its inputs (no 4–20 mA on IO4),
+  // 0–10 V out, and not powering a loop. Each case on one channel; the points allocated first, then the device's
+  // capabilities set, so those it doesn't take stay on and Check says so.
+  const ana = sheet("Analogue checks");
+  page = ana;
+  const uio2 = addModule(p, ctrl.id, { type: "uio", channels: 8, pattern: uioPattern });
+  plant.uio2 = uio2;
+  const chIn = (ch: string) => (uio2.points ?? []).find((q) => q.name === ch)!.pins;
+  for (const ch of ["IO1", "IO2", "IO3", "IO4", "IO5"]) updatePoint(p, uio2.id, ch, { form: "analogue-in", roles: { [chIn(ch)[0]!]: "signal", [chIn(ch)[1]!]: "return" } });
+  updatePoint(p, uio2.id, "IO6", { form: "analogue-out", roles: { [chIn("IO6")[0]!]: "signal", [chIn("IO6")[1]!]: "return" } });
+  const uio2V = placePlantView(p, ana.id, uio2.id, [12, 22], 8);
+  parts.uio2 = uio2V;
+  const a24r = rail(V24!.id, 4, 38, 96);
+  const a0r = rail(V0!.id, 4, 40, 96);
+  const onRail = (r: Element, at: Element, pin: string) => w([r, String(Math.round(terminalPoint(at, pin)![0] - r.pos[0]))], [at, pin]);
+  const sensorAt = (desc: string, pins: string[], pt: IoPoint[], x: number) => {
+    const it = addPlant(p, "", desc, pins, { prefix: "B", points: pt });
+    return { it, v: placePlantView(p, ana.id, it.id, [x, 52]) };
+  };
+  const wire3 = (signal: string): IoPoint[] => [{ name: "Value", form: "analogue-out", pins: ["S", "G0", "G"], roles: { S: "signal", G0: "return", G: "supply" }, signal }];
+  // IO1: a 3-wire active 0–10 V sensor, its Supply (G) wired to nothing: warned.
+  const aOff = sensorAt("Active sensor, unpowered", ["G", "G0", "S"], wire3("0–10 V"), 8);
+  // IO2: the same, its Supply on the 24V rail: quiet.
+  const aOn = sensorAt("Active sensor, powered", ["G", "G0", "S"], wire3("0–10 V"), 24);
+  // IO3: a 2-wire 4–20 mA loop-powered transmitter, + to nothing, on an input that doesn't power the loop: warned.
+  const loopT = sensorAt("Loop transmitter", ["+", "-"], [{ name: "Value", form: "analogue-out", pins: ["-", "+"], roles: { "-": "signal", "+": "supply" }, signal: "4–20 mA" }], 40);
+  // IO4: a 4–20 mA transmitter on IO4, set apart to take 0–10 V only: Check says IO4 doesn't take it (E340).
+  const mA = sensorAt("Pressure transmitter", ["G", "G0", "S"], wire3("4–20 mA"), 54);
+  // IO5: a PT1000 on an input that reads only driven signals: warned (E341, kind against channel).
+  const pt1000 = sensorAt("PT1000 sensor", ["1", "2"], [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "PT1000" }], 70);
+  // IO6: an analogue output to a valve, the valve's Return (G0) wired to nothing: warned (its reference).
+  const valve = addPlant(p, "", "Valve actuator", ["G", "G0", "Y"], {
+    prefix: "M",
+    points: [
+      { name: "Power", form: "supply-in", pins: ["G", "G0"], roles: { G: "line", G0: "neutral" } },
+      { name: "Control", form: "analogue-in", pins: ["Y", "G0"], roles: { Y: "signal", G0: "return" }, signal: "0–10 V" },
+    ],
+  });
+  const valveV = placePlantView(p, ana.id, valve.id, [84, 52]);
+  for (const [it, ch] of [[aOff.it, "IO1"], [aOn.it, "IO2"], [loopT.it, "IO3"], [mA.it, "IO4"], [pt1000.it, "IO5"]] as const) allocate(p, it.id, "Value", { module: uio2.id, point: ch });
+  allocate(p, valve.id, "Control", { module: uio2.id, point: "IO6" });
+  for (const [it, sens] of [[aOff.it, "active-v"], [aOn.it, "active-v"], [loopT.it, "loop"], [pt1000.it, "passive"]] as const) updateDesignPoint(p, it.id, "Value", { sensor: sens });
+  // The wiring: each signal to its channel; the active sensors' returns on 0V, the powered one's G on 24V; the
+  // PT1000 across its channel; the pressure transmitter powered; the valve powered, its G0 left off.
+  w([aOff.v, "S"], [uio2V, chIn("IO1")[0]!]);
+  onRail(a0r, aOff.v, "G0");
+  w([aOn.v, "S"], [uio2V, chIn("IO2")[0]!]);
+  onRail(a0r, aOn.v, "G0");
+  onRail(a24r, aOn.v, "G");
+  w([loopT.v, "-"], [uio2V, chIn("IO3")[0]!]);
+  w([mA.v, "S"], [uio2V, chIn("IO4")[0]!]);
+  onRail(a0r, mA.v, "G0");
+  onRail(a24r, mA.v, "G");
+  w([pt1000.v, "1"], [uio2V, chIn("IO5")[0]!]);
+  w([pt1000.v, "2"], [uio2V, chIn("IO5")[1]!]);
+  w([valveV, "Y"], [uio2V, chIn("IO6")[0]!]);
+  onRail(a24r, valveV, "G");
+  // The module's commons for IO1 to IO4 on 0V; IO5's is the PT1000's, IO6's left off for the valve's case.
+  for (const c of new Set(["IO1", "IO2", "IO3", "IO4"].map((ch) => chIn(ch)[1]!))) onRail(a0r, uio2V, c);
+  // Its device: inputs 0–10 V and 4–20 mA, no loop power, outputs 0–10 V, no digital output; IO4 0–10 V only.
+  const limited = addProjectDevice(p, { name: "Universal IO 8, driven inputs only", maker: "Maker A", part: "UIO-8D", kind: "module", w: 70, h: 90, d: 60 });
+  setDevices(p, [`plant:${uio2.id}`], limited.id);
+  const caps = { di: true, do: false, ai: ["0–10 V", "4–20 mA"], ao: ["0–10 V"], loop: false };
+  updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
+  note(10, 70, [
+    "ANALOGUE CHECKS (E340, E341): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. Check warns: IO1's active sensor has no supply; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
+  ]);
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
   renumber(p);

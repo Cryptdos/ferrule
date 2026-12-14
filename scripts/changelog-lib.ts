@@ -15,7 +15,8 @@
 export interface BuiltEntry {
   id: string; // "E371"
   title: string;
-  pr: number;
+  /** The PRs that built it: one, or several where a step was split (*Built: PRs 422, 423.*). */
+  prs: number[];
   kind: "Features" | "Tweaks" | "Fixes";
   rules: string[]; // rules it turns round, e.g. ["R33"]
 }
@@ -46,15 +47,17 @@ export function builtEntries(list: string, prs: number[]): BuiltEntry[] {
   for (const line of list.split("\n")) {
     const m = /^- \[x\] \*\*(E\d+)\. (.+?)\*\*(.*)$/.exec(line);
     if (!m) continue;
-    const pr = /\*Built: PR (\d+)\.?\*/.exec(m[3]);
-    if (!pr || !want.has(Number(pr[1]))) continue;
+    // One PR, or several where a step was split (*Built: PRs 422, 423.*, *… 422 and 423.*): each read.
+    const built = /\*Built: PRs? ([\d, and]+?)\.?\*/.exec(m[3]);
+    const prs = built ? [...built[1]!.matchAll(/\d+/g)].map((x) => Number(x[0])) : [];
+    if (!prs.some((n) => want.has(n))) continue;
     // The kind is the first word after the tick (`*Fix and tweak.*` is a Fix).
-    const kind = /\*Built: PR \d+\.?\*\s*\*(\w+)[ .,]/.exec(m[3]);
+    const kind = /\*Built: PRs? [\d, and]+?\.?\*\s*\*(\w+)[ .,]/.exec(m[3]);
     const rules = [...m[3].matchAll(/Turns? round (R\d+)\b/g)].map((r) => r[1]);
     out.push({
       id: m[1],
       title: m[2].replace(/\s+$/, ""),
-      pr: Number(pr[1]),
+      prs,
       kind: KINDS[kind?.[1] ?? ""] ?? "Tweaks",
       rules: [...new Set(rules)],
     });
@@ -79,7 +82,7 @@ export function changeLog(entries: BuiltEntry[], parkedLines: string[]): string 
   for (const kind of ["Features", "Tweaks", "Fixes"] as const) {
     const these = entries.filter((e) => e.kind === kind);
     if (!these.length) continue;
-    out.push(`### ${kind}`, "", ...these.map((e) => `- ${e.id}: ${e.title} (#${e.pr})`), "");
+    out.push(`### ${kind}`, "", ...these.map((e) => `- ${e.id}: ${e.title} (${e.prs.map((n) => `#${n}`).join(", ")})`), "");
   }
   if (parkedLines.length) out.push("### Parked", "", ...parkedLines.map((l) => `- ${l}`), "");
   const rules = entries.flatMap((e) => e.rules.map((r) => `- ${r}, by ${e.id}`));

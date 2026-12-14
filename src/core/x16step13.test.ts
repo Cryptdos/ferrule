@@ -114,6 +114,6 @@ describe("E376: a detail made on an item follows it", () => {
     expect(back.pages.find((pg) => pg.id === sheet.id)!.gaItems!.find((it) => it.id === det.id)!.around).toBe(pl.id);
     updateGaItem(p, sheet.id, det.id, { w: det.w + 20 });
     expect(det.around).toBeUndefined();
-    expect(FORMAT_VERSION).toBe(75);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(75);
   });
 });

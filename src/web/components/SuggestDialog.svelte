@@ -6,7 +6,7 @@
    * it's accepted, and it never runs by itself.
    */
   import { untrack } from "svelte";
-  import { acceptSuggestion, channelTypes, pointType, suggestAllocation, type Proposed } from "../../core/design";
+  import { acceptSuggestion, channelRefuses, pointType, takenTypes, suggestAllocation, type Proposed } from "../../core/design";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
@@ -38,7 +38,7 @@
       for (const s of c.slots) {
         const m = s.module ? plantOf(s.module) : undefined;
         if (!m?.module) continue;
-        for (const ch of m.points ?? []) if (channelTypes(m, ch).includes(t) && !busy.has(key(m.id, ch.name))) out.push({ module: m.id, point: ch.name, label: `${plantLabel(m)} ${ch.name}` });
+        for (const ch of m.points ?? []) if (takenTypes(editor.project, m, ch).includes(t) && !channelRefuses(editor.project, m, ch, pt) && !busy.has(key(m.id, ch.name))) out.push({ module: m.id, point: ch.name, label: `${plantLabel(m)} ${ch.name}` });
       }
     return out;
   }

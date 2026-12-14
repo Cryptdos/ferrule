@@ -4337,7 +4337,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: a UI module's 24 V out given 0.2 A, three transmitters on it under it, then a fourth over it.
 
-- [ ] **E340. Universal channels: what each can be, ticked.** *Feature. E338. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.***
+- [x] **E340. Universal channels: what each can be, ticked.** *Built: PR 429.* *Feature. E338. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.***
 
   **What's wanted.** *Your remarks:* tick boxes for the capabilities a universal port supports, so one that can't do 4–20 mA isn't ticked for it, which limits what the point on it can be. Then (ruled the same day): set up on the device, not on the module itself, data driven; with nothing set on the device, the module can do everything, and it's only restricted by its device. On 0.8.211 a universal channel takes any input or output.
 
@@ -4347,7 +4347,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01's UI-16's device: its universal channels without *Digital output*, IO9 without *4–20 mA*; a 4–20 mA point not offered IO9, and *no channel* saying why; the device's ticks cleared, every channel offered again.
 
-- [ ] **E341. Analogue wiring checks: a sensor's kind, its loop supply, its reference.** *Feature. E338, E340, v0.6 E11, E41. Raised and ruled 12 Dec 2026, after build 0.8.211, from a research sweep into analogue signals (in `..\v0.9.0 Notes\analogue-signals.md`). **For the next fix build** (ruled: these needn't wait for v0.9).*
+- [x] **E341. Analogue wiring checks: a sensor's kind, its loop supply, its reference.** *Built: PR 429.* *Feature. E338, E340, v0.6 E11, E41. Raised and ruled 12 Dec 2026, after build 0.8.211, from a research sweep into analogue signals (in `..\v0.9.0 Notes\analogue-signals.md`). **For the next fix build** (ruled: these needn't wait for v0.9).*
 
   **What's wanted.** *Your remarks:* live analogue values are out of scope (the FAT tests real signals; Ferrule stays panel-building software); nothing that needs the field wiring (a loop's length, cable resistance); the half-wave transformer check dropped as uncommon. The panel-wiring checks go in, the loop check above all: *on a panel, an analogue sensor was taken to be a 2-wire passive sensor when it was a 3-wire active one, and it had no loop supply.* On 0.8.211 Check compares two ends' signal types only (`signalChecks`), and Simulate has an analogue signal there or not, with no values (both stay so).
 

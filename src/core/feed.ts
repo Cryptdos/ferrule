@@ -89,6 +89,14 @@ function closedCounts(c: Circuit): Map<string, number> {
   return dist;
 }
 
+/**
+ * The nodes a supply reaches with every part closed and every load on (v0.8 E341): those `closedCounts` counts, the
+ * wires and pins fed from a supply's phase along contacts, switches, fuses and joins, never through a load.
+ */
+export function suppliedNodes(c: Circuit): Set<string> {
+  return new Set(closedCounts(c).keys());
+}
+
 /** Each conductor's feed, by conductor id; none where it has no feed to find. */
 export function feeds(project: Project): Map<string, Feed> {
   const out = new Map<string, Feed>();

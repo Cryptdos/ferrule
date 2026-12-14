@@ -7,6 +7,7 @@ const LIST = [
   "- [x] **E3. A tweak.** *Built: PR 412.* *Tweak. Ruled 13 Dec 2026.*",
   "- [x] **E4. Missing until now.** *Built: PR 413.* *Missing. Ruled 13 Dec 2026.*",
   "- [x] **E8. Both.** *Built: PR 413.* *Fix and tweak. Ruled 13 Dec 2026.*",
+  "- [x] **E9. Split in two.** *Built: PRs 412, 413.* *Feature. Ruled 14 Dec 2026.*",
   "- [x] **E5. From an earlier build.** *Built: PR 300.* *Fix.*",
   "- [ ] **E6. Not built yet.** *Fix.*",
   "- ~~**E7. Withdrawn.**~~ *Withdrawn.*",
@@ -35,7 +36,10 @@ describe("change log (step 0 of v0.8.x16)", () => {
       ["E3", "Tweaks"],
       ["E4", "Features"],
       ["E8", "Fixes"],
+      ["E9", "Features"],
     ]);
+    // A step split in two (v0.8.x16, E363): both its PRs read, the entry once.
+    expect(got.find((e) => e.id === "E9")!.prs).toEqual([412, 413]);
     expect(got[1].rules).toEqual(["R33"]);
   });
 
@@ -51,6 +55,7 @@ describe("change log (step 0 of v0.8.x16)", () => {
         "",
         "- E2: A feature in this build. (#411)",
         "- E4: Missing until now. (#413)",
+        "- E9: Split in two. (#412, #413)",
         "",
         "### Tweaks",
         "",

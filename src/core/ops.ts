@@ -8,7 +8,7 @@ import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3348,6 +3348,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   if ("ownPlate" in patch) {
     if (patch.ownPlate === true) dev.ownPlate = true;
     else delete dev.ownPlate;
+  }
+  // What its universal channels can be (v0.8 E340, E341): as read from a file, or nothing (every channel takes everything).
+  if ("channelCaps" in patch) {
+    const c = parseChannelCaps(patch.channelCaps);
+    if (c) dev.channelCaps = c;
+    else delete dev.channelCaps;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
   for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "rating", "thread"] as const) {
