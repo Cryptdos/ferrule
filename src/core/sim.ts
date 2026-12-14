@@ -1052,7 +1052,8 @@ export function toggle(c: Circuit, s: SimState, el: string, back = false): SimSt
   if (!input.positions) return settle(c, { ...s, inputs: { ...s.inputs, [el]: cur === 1 ? 0 : 1 } });
   const face = input.face ?? input.positions.map((_, i) => i);
   const at = Math.max(0, face.indexOf(cur));
-  let dir: 1 | -1 = s.steps?.[el] ?? 1;
+  // Not stepped yet: from a middle position (a three position's 0) it goes to I first, as it always has.
+  let dir: 1 | -1 = s.steps?.[el] ?? (at > 0 ? -1 : 1);
   if (back) dir = dir === 1 ? -1 : 1;
   if (at + dir < 0 || at + dir >= face.length) dir = dir === 1 ? -1 : 1;
   const next = face[at + dir] ?? cur;

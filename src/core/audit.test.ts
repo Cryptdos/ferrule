@@ -100,10 +100,11 @@ describe("selector (33, 35, 75)", () => {
     expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([false, false]);
     s = toggle(c, s, s3.id); // I
     expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([true, false]);
+    // In the order on its face (v0.8 E365): I, then back through 0 to II.
+    s = toggle(c, s, s3.id); // 0
+    expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([false, false]);
     s = toggle(c, s, s3.id); // II
     expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([false, true]);
-    s = toggle(c, s, s3.id); // back to 0
-    expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([false, false]);
     expect(c.inputs.find((i) => i.el === s3.id)?.positions).toEqual(["0", "I", "II"]);
     // An NC pole numbers 11-12, an NO 13-14; up to four poles. Changeover is the whole switch (v0.5 A43): k1, k2, k4 on every pole.
     expect(terminalNames(add("selector", 80, 30, { poles: 4, pole1: "nc-I", pole2: "I", pole3: "I", pole4: "I" }))).toEqual(["11", "12", "23", "24", "33", "34", "43", "44"]);

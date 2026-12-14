@@ -89,7 +89,9 @@ describe("v0.5 step 4b: the Selector", () => {
     const c = compile(p);
     expect(c.inputs.find((i) => i.el === s.id)!.positions).toEqual(["1", "2", "3", "4"]);
     let st = initialState(c);
-    for (let i = 0; i < 4; i++) st = toggle(c, st, s.id);
-    expect(st.inputs[s.id]).toBe(0);
+    // Along its face and back (v0.8 E365): 1, 2, 3, 4, then 3, 2, 1; six clicks from 1 are back at 1.
+    const seen: number[] = [];
+    for (let i = 0; i < 6; i++) seen.push((st = toggle(c, st, s.id)).inputs[s.id]!);
+    expect(seen).toEqual([1, 2, 3, 2, 1, 0]);
   });
 });

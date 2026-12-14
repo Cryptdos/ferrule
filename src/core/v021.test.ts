@@ -113,6 +113,9 @@ describe("step 2b: Markdown, push buttons, selectors", () => {
     expect([st.energised[k1.id], st.energised[k2.id]]).toEqual([false, false]);
     st = toggle(c, st, s.id);
     expect([st.energised[k1.id], st.energised[k2.id]]).toEqual([true, false]);
+    // In the order on its face (v0.8 E365): back through 0 to II.
+    st = toggle(c, st, s.id);
+    expect([st.energised[k1.id], st.energised[k2.id]]).toEqual([false, false]);
     st = toggle(c, st, s.id);
     expect([st.energised[k1.id], st.energised[k2.id]]).toEqual([false, true]);
     // In Simulate the position it's in is boxed (and drawn bold).

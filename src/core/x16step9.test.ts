@@ -17,11 +17,11 @@ describe("E365: Simulate steps a selector in the order of its positions", () => 
       seq.push(s.inputs[sel.id]!);
     }
     for (let i = 1; i < seq.length; i++) expect(new Set([seq[i - 1], seq[i]])).not.toEqual(new Set([1, 2]));
-    // From 0 it goes on to II, back through 0 to I, and so on: the face's order, turning at the ends.
-    expect(seq).toEqual([0, 2, 0, 1, 0, 2, 0, 1, 0]);
+    // From 0 it goes to I first, back through 0 to II, and so on: the face's order, turning at the ends.
+    expect(seq).toEqual([0, 1, 0, 2, 0, 1, 0, 2, 0]);
     const back = sim.toggle(c, s, sel.id, true);
-    // The last step was I to 0, on towards II: back, it returns to I.
-    expect(back.inputs[sel.id]).toBe(1);
+    // The last step was II to 0, on towards I: back, it returns to II.
+    expect(back.inputs[sel.id]).toBe(2);
   });
 });
 

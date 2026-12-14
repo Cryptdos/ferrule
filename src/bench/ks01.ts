@@ -1880,16 +1880,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // no finding. E368: a timer whose label wraps to two lines, its time and code under them; another's dragged apart.
   const below = sheet("From below, a timer's line");
   page = below;
-  const lInc = add("supply", 10, 50, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
+  // The mains rails, on L and N (fed from sheet 1's incomer: a second incomer on them would be two sources on one).
   const lL = rail(L!.id, 6, 62, 50);
   const lN = rail(N!.id, 6, 65, 50);
-  w([lInc, "L"], [lL, "4"]);
-  w([lInc, "N"], [lN, "6"]);
   // Its secondary's two local rails, named and coloured by hand (no supply of their own: KS-01's supplies are as they were).
   const l24 = add("rail", 6, 14, { params: { name: "L24", colour: "Rd", length: 130 } });
   const l0 = add("rail", 6, 32, { params: { name: "L0", colour: "Bk", length: 130 } });
   const fbT = add("transformer", 40, 44, { label: "FROM BELOW", params: { primary: "bottom" } });
   parts.fromBelow = fbT;
+  fbT.device = transformer.id;
   w([fbT, "P1"], [lL, "34"]);
   w([fbT, "P2"], [lN, "37"]);
   w([fbT, "S1"], [l24, "34"]);
