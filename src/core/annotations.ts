@@ -618,6 +618,53 @@ export function bomTable(rows: string[][], size: number): { prims: Prim[]; w: nu
 }
 
 // ---------------------------------------------------------------------------
+// The cut list (v0.8 E382)
+
+export const CUT_COLUMNS = [
+  { title: "SECTION", w: 22 },
+  { title: "LENGTH, MM", w: 9 },
+  { title: "QTY", w: 4.5 },
+  { title: "PIECES", w: 14 },
+] as const;
+
+/**
+ * The cut list as a table on a sheet (v0.8 E382): a row a section at a length, then each section's total length. It
+ * grows with its rows, as the bill of materials does.
+ */
+export function cutTable(rows: string[][], size: number): { prims: Prim[]; w: number; h: number } {
+  const rowH = size * 1.8;
+  const cols = CUT_COLUMNS.map((c) => ({ ...c, w: c.w * size }));
+  const total = cols.reduce((a, c) => a + c.w, 0);
+  const all = rows.length ? rows : [["Nothing cut to length on a layout yet", "", "", ""]];
+  const prims: Prim[] = [txt(total / 2, rowH / 2 + (size * CAP_HEIGHT) / 2, "CUT LIST", size, true, "middle")];
+  const n = all.length + 2;
+  const mid = (r: number) => r * rowH + rowH / 2 + (size * CAP_HEIGHT) / 2;
+  let x = 0;
+  cols.forEach((c, ci) => {
+    prims.push(txt(x + size * 0.5, mid(1), c.title, size, true));
+    all.forEach((r, ri) => {
+      let s = r[ci] ?? "";
+      while (s && textWidth(s, size) > c.w - size) s = s.slice(0, -2) + "…";
+      if (s) prims.push(txt(x + size * 0.5, mid(ri + 2), s, size, r[0]?.startsWith("TOTAL") ?? false));
+    });
+    x += c.w;
+    prims.push(vline(x, rowH, n * rowH, ci === cols.length - 1 ? RULE : THIN));
+  });
+  prims.push(vline(0, 0, n * rowH, RULE), vline(total, 0, rowH, RULE));
+  for (let r = 0; r <= n; r++) prims.push(hline(0, total, r * rowH, r <= 2 || r === n ? RULE : THIN));
+  return { prims, w: total, h: n * rowH };
+}
+
+/** The cut list's rows for its table (v0.8 E382): a row a section at a length, then a total a section. */
+export function cutTableRows(list: { rows: { section: string; length: number; count: number; pieces: number[] }[]; totals: { section: string; length: number }[] }, numbers: (ns: number[]) => string): string[][] {
+  if (!list.rows.length) return [];
+  return [
+    ...list.rows.map((r) => [r.section, String(r.length), String(r.count), numbers(r.pieces)]),
+    ...list.totals.map((t) => [`TOTAL ${t.section}`, String(t.length), "", ""]),
+  ];
+}
+
+// ---------------------------------------------------------------------------
 // Symbol legend
 
 /** The params that make a part look different (and mean something different). */

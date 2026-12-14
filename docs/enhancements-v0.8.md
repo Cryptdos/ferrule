@@ -4641,7 +4641,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A backplate with *Names* on and off; printed with tags from either.
 
-- [ ] **E382. A cut list: every rail and trunking, its length, and how many.** *Feature. Layout. Schedules, `gaItems` of kind *rail* and *trunking*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E382. A cut list: every rail and trunking, its length, and how many.** *Built: PR 427.* *Feature. Layout. Schedules, `gaItems` of kind *rail* and *trunking*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remark:* dimensions are great, but you also need cut to length parts: 6 × DIN rail of 300 mm, trunking of this size, and so on. (The rest of that remark, drawings in build order for the builder, is in v0.9's ideas, with Verify's fit-out.)
 

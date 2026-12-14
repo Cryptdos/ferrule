@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "network" | "tests";
+  export type SchedulesTab = "terminals" | "cables" | "markers" | "points" | "io" | "plant" | "bom" | "cut" | "network" | "tests";
 </script>
 
 <script lang="ts">
-  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
+  import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
@@ -13,6 +13,8 @@
   let { editor, onclose, tab = $bindable("terminals") }: { editor: Editor; onclose: () => void; tab?: SchedulesTab } = $props();
 
   const bom = $derived(billOfMaterials(editor.project));
+  /** The cut list (v0.8 E382): rails, trunking and earth bars by section and length. */
+  const cut = $derived(cutList(editor.project));
   const terms = $derived(terminalSchedule(editor.project));
   /** Field cables, one row a cable with its cores under it (v0.6 E43). */
   const cables = $derived(cableSchedule(editor.project));
@@ -62,6 +64,7 @@
     <button class:active={tab === "io"} onclick={() => (tab = "io")} title="Every controller's points: the job's points list">IO points ({io.length})</button>
     <button class:active={tab === "plant"} onclick={() => (tab = "plant")} title="Plant's points and what they're wired to">Plant points ({plantPts.length})</button>
     <button class:active={tab === "bom"} onclick={() => (tab = "bom")} title="From the GA sheets and the device table">Bill of materials ({bom.length})</button>
+    <button class:active={tab === "cut"} onclick={() => (tab = "cut")} title="DIN rail, trunking and earth bars cut to length, by section and length, each piece numbered as the layouts show it">Cut list ({cut.rows.reduce((a, r) => a + r.count, 0)})</button>
     <button class:active={tab === "network"} onclick={() => (tab = "network")} title="Every device on each network, with its address">Network ({netSched.rows.length})</button>
     <button class:active={tab === "tests"} onclick={() => (tab = "tests")} title="The inspection and test of the built panel: sheets to print and fill in by hand">Test sheets</button>
     <span class="grow"></span>
@@ -91,6 +94,8 @@
       <button onclick={printTests} title="The set, A4 landscape, in a new tab to print or save as PDF">Print test sheets</button>
     {:else if tab === "network"}
       <button onclick={() => download(`${base} network.csv`, toCsv(networkCsvRows(netSched), NET_COLS as never))}>Download CSV</button>
+    {:else if tab === "cut"}
+      <button onclick={() => download(`${base} cut list.csv`, toCsv(cut.rows.map((r) => ({ ...r, pieces: pieceNumbers(r.pieces) })), [["section", "Section"], ["length", "Length, mm"], ["count", "Quantity"], ["pieces", "Pieces"]]))}>Download CSV</button>
     {:else if tab === "bom"}
       <button
         onclick={() =>
@@ -206,6 +211,21 @@
           <tr>{#each NET_COLS as [k] (k)}<td>{r[k]}</td>{/each}</tr>
         {:else}
           <tr><td colspan={NET_COLS.length} class="hint">No networks yet.</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {:else if tab === "cut"}
+    <!-- The cut list (v0.8 E382): a row a section at a length, then each section's total. -->
+    <table>
+      <thead><tr><th>Section</th><th>Length, mm</th><th>Qty</th><th>Pieces</th></tr></thead>
+      <tbody>
+        {#each cut.rows as r, i (i)}
+          <tr><td>{r.section}</td><td>{r.length}</td><td>{r.count}</td><td>{pieceNumbers(r.pieces)}</td></tr>
+        {:else}
+          <tr><td colspan="4" class="hint">Nothing cut to length on a layout yet.</td></tr>
+        {/each}
+        {#each cut.totals as t (t.section)}
+          <tr><td><b>Total {t.section}</b></td><td><b>{t.length}</b></td><td></td><td></td></tr>
         {/each}
       </tbody>
     </table>

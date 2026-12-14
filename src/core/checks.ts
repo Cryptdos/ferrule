@@ -978,7 +978,7 @@ const NOT_EQUIPMENT = new Set(["terminal", "plant-view", "junction", "link", "bu
  * drawn are in controllerChecks.
  */
 /** Parts whose body doesn't count as something a label can overlap: rails, blocks, annotations. */
-const NOT_A_BODY = new Set(["busbar", "rail", "terminal", "junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "revtable", "ctrlmap", "netmap", "legend", "bomtable", "strip-line", "screen"]);
+const NOT_A_BODY = new Set(["busbar", "rail", "terminal", "junction", "text", "box", "arrow", "highlight", "callout", "polygon", "image", "revtable", "ctrlmap", "netmap", "legend", "bomtable", "cutlist", "strip-line", "screen"]);
 
 /**
  * A hint, not a solver (v0.4.x T7): a part's label block that overlaps

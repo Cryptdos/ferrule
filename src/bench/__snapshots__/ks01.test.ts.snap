@@ -71,5 +71,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "info: Sheet 13, rail 1: 49.5 of 130 mm used (38%), 2 devices",
   "info: Sheet 13, rail 4: 77.5 of 100 mm used (78%), 1 device",
   "info: Sheet 13, rail 2: 94 of 96 mm used (98%), 3 devices",
+  "info: Sheet 22, rail 1: 0 of 150 mm used (0%), 0 devices",
+  "info: Sheet 22, rail 2: 0 of 150 mm used (0%), 0 devices",
 ]
 `;
