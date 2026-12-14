@@ -3526,7 +3526,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Wire text*: the new case, the second label a clear line below the first's; CP-02's power sheets.
 
-- [ ] **E357. Text on a sheet moves freely, as labels do.** *Tweak. Drawing. `ops.ts` (`moveElements`, line 172: every part moves in whole units), `Canvas.svelte` (the drag), E217 and its rule in `docs/rules.md` (Ctrl, fine control: everything dragged on a schematic sheet moves freely and snaps to half a unit with Ctrl; a Text isn't on its list). Raised 13 Dec 2026, on build 0.8.204 (a screenshot: a Text, *Local Controls Supply*, beside two links). **For the next fix build.***
+- [x] **E357. Text on a sheet moves freely, as labels do.** *Built: PR 418.* *Tweak. Drawing. `ops.ts` (`moveElements`, line 172: every part moves in whole units), `Canvas.svelte` (the drag), E217 and its rule in `docs/rules.md` (Ctrl, fine control: everything dragged on a schematic sheet moves freely and snaps to half a unit with Ctrl; a Text isn't on its list). Raised 13 Dec 2026, on build 0.8.204 (a screenshot: a Text, *Local Controls Supply*, beside two links). **For the next fix build.***
 
   **What's wrong.** *Your remark:* text, not able to move freely, only snapping. A Text is a part, so it moves a whole unit at a time, as a symbol does; a label, a tag or a wire's text moves freely (E217). It can't be lined up with what it's beside.
 
@@ -3638,7 +3638,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A three position selector clicked through: OFF between POS1 and POS2, every time.
 
-- [ ] **E366. Changing a contact between NO and NC keeps its wires.** *Fix. Drawing. `ops.ts` (a part's params changed: its terminals renamed, 13-14 to 21-22, and the wires on the old ones dropped). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E366. Changing a contact between NO and NC keeps its wires.** *Built: PR 418.* *Fix. Drawing. `ops.ts` (a part's params changed: its terminals renamed, 13-14 to 21-22, and the wires on the old ones dropped). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* changing from a NO to an NC contact deletes the wires feeding the terminals.
 
@@ -3650,7 +3650,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A wired NO contact set to NC and back: its wires and their numbers as they were.
 
-- [ ] **E367. Deleting a wire leaves its link end.** *Tweak. Drawing. `ops.ts` (deleting a segment takes the link end on it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E367. Deleting a wire leaves its link end.** *Built: PR 418.* *Tweak. Drawing. `ops.ts` (deleting a segment takes the link end on it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* deleting a wire should leave its link end orphaned, so you can readily reconnect a new wire to it. The link end goes with the wire, and with it its name and its pairing.
 

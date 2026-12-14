@@ -1590,7 +1590,8 @@
       const it = at ? hitGa(at) : null;
       return it ? (it.kind === "rail" ? ["layout-item", "layout-rail"] : ["layout-item"]) : [];
     }
-    if (g?.kind === "drag") return ["dragging"];
+    // A Text dragged by itself moves freely, Ctrl in half units (v0.8 E357).
+    if (g?.kind === "drag") return g.ids.length && g.ids.every((id) => page.elements.find((x) => x.id === id)?.symbol === "text") ? ["dragging", "text"] : ["dragging"];
     if (g?.kind === "labelblock" || g?.kind === "ratingblock" || g?.kind === "endname" || g?.kind === "table") return ["label"];
     if (g?.kind === "railcode") return ["rail-code"];
     if (g?.kind === "wiretext") return ["wire-text"];
@@ -1690,7 +1691,9 @@
       const k = view.w / box.w;
       view = { ...view, x: g.start.x - (e.clientX - g.client[0]) * k, y: g.start.y - (e.clientY - g.client[1]) * k };
     } else if (g.kind === "drag") {
-      let d = snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
+      // A Text dragged by itself moves freely, Ctrl snapping it to half units, as a label does (v0.8 E357).
+      const texts = g.ids.length > 0 && g.ids.every((id) => page.elements.find((x) => x.id === id)?.symbol === "text");
+      let d = texts ? labelDrag(held(e, "label-snap"), pointer, g.start) : snapVec([pointer[0] - g.start[0], pointer[1] - g.start[1]]);
       // Annotate places things freely: edges and centre lines snap to others' close by, a guide drawn (v0.8 E91).
       // Draft keeps its grid. Whole units, as a drag always moves.
       if (bench === "annotate" && guidesOn(e)) {

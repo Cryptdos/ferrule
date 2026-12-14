@@ -68,7 +68,7 @@ describe("step 7b: link ends in place of the link arrow (A27)", () => {
     expect(() => wire(p, pg, { free: [10, 10] }, { free: [12, 10] })).toThrow("terminal");
   });
 
-  test("a link end is the end of one wire: a second is refused, and it goes when its wire does", () => {
+  test("a link end is the end of one wire: a second is refused, and it stays when its wire goes (v0.8 E367)", () => {
     const { p, pg } = sheet();
     const k = addElement(p, pg, "contact", [20, 20]);
     const k2 = addElement(p, pg, "contact", [40, 20]);
@@ -81,8 +81,9 @@ describe("step 7b: link ends in place of the link arrow (A27)", () => {
     const far = links(p, pg2)[0]!;
     pairLinkEnds(p, end.id, far.id);
     deleteSegments(p, pg, [s.id]);
-    expect(links(p, pg)).toEqual([]);
-    expect(far.links).toEqual([]);
+    // Turned round by v0.8 E367: the link end stays, named and paired, to be drawn to again.
+    expect(links(p, pg).map((e) => e.id)).toEqual([end.id]);
+    expect(far.links).toEqual([end.id]);
     // Deleting the part its wire comes from takes the wire, and so the link end.
     deleteElements(p, pg2, [h.id]);
     expect(links(p, pg2)).toEqual([]);

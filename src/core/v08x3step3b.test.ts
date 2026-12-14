@@ -22,15 +22,17 @@ function wired(symbol: string, params: Record<string, string | number | boolean>
   return { p, pg: p.pages[0]!, el };
 }
 
-describe("v0.8 E76: a change that takes a terminal off a part takes the wires on it", () => {
+describe("v0.8 E76: a change that takes a terminal off a part takes the wires off it (since E366, left with a free end)", () => {
   const cases: [string, string, Record<string, string | number | boolean>, string[], Record<string, string | number | boolean>, string[]][] = [
     ["a breaker's poles, two to one", "isolator", { function: "breaker", poles: 2 }, ["1", "2", "3", "4"], { poles: 1 }, ["1", "2"]],
     ["an isolator's auxiliaries taken off", "isolator", { poles: 3, aux: 1 }, ["1", "13", "14"], { aux: 0 }, ["1"]],
     ["a fuse's poles, three to one", "fuse", { poles: 3 }, ["1", "5", "6"], { poles: 1 }, ["1"]],
     ["a push button's poles, two to one", "pushbutton", { poles: 2, pole2: "no" }, ["13", "14", "23", "24"], { poles: 1 }, ["13", "14"]],
     ["a selector's poles, two to one", "selector", { poles: 2 }, ["13", "14", "23", "24"], { poles: 1 }, ["13", "14"]],
-    ["a contact's kind, normally open to normally closed", "contact", { contact: "no" }, ["13", "14"], { contact: "nc" }, []],
-    ["a contact's kind, changeover to normally open: its 11 and 12 go", "contact", { contact: "co" }, ["11", "12", "14"], { contact: "no" }, ["14"]],
+    // Turned round by v0.8 E366: a terminal renamed in the same place keeps its wire (13-14 to 21-22; changeover's
+    // 11 is where normally open's 13 is); one that's gone leaves its wire with a free end, a link end, not on the part.
+    ["a contact's kind, normally open to normally closed: its wires carried to 21 and 22 (E366)", "contact", { contact: "no" }, ["13", "14"], { contact: "nc" }, ["21", "22"]],
+    ["a contact's kind, changeover to normally open: 11 carried to 13, 12 gone (E366)", "contact", { contact: "co" }, ["11", "12", "14"], { contact: "no" }, ["13", "14"]],
     ["a lamp's test terminal unticked", "lamp", { testPin: true }, ["+V", "-V", "LT"], { testPin: false }, ["+V", "-V"]],
   ];
   for (const [what, symbol, params, pins, change, left] of cases) {

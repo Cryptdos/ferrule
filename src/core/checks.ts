@@ -248,6 +248,10 @@ function checkAll(project: Project): Finding[] {
       if (isMaster(el) && slavesOf(project, el).length === 0) {
         out.push({ level: "warning", message: `Sheet ${page.number}: coil ${tag} has no contacts`, pageId: page.id, ids: [el.id] });
       }
+      // A link end left by a wire deleted (v0.8 E367) stays to be drawn to again: said, as an unpaired one is.
+      if (el.symbol === "link" && !page.segments.some((sg) => sg.from[0] === el.id || sg.to[0] === el.id)) {
+        out.push({ level: "warning", message: `Sheet ${page.number}: a link end has no wire`, pageId: page.id, ids: [el.id] });
+      }
       if (el.symbol === "link" && !partnerOf(project, el)) {
         out.push({ level: "warning", message: `Sheet ${page.number}: a link end isn't linked to another (struck through until it is)`, pageId: page.id, ids: [el.id] });
       }
