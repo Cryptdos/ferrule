@@ -58,6 +58,13 @@ export function partTag(el: Element, project: Project): string {
 }
 
 /** Everything an element needs to draw its texts. */
+/** The label a contactor's main contacts print from their coil (v0.8 E362): only where their own is empty. */
+export function mainContactsCoilLabel(project: Project, el: Element): string {
+  if (el.symbol !== "isolator" || el.params.function !== "contactor" || el.label.trim()) return "";
+  const m = masterOf(project, el);
+  return m?.el.label ? resolveFields(m.el.label, project, { el: m.el.id }) : "";
+}
+
 export function elementTexts(el: Element, project: Project): GeometryText {
   // Once a redraw for each part of a settled project (v0.8 E234): the canvas, the sheet and the text room all ask.
   return projectMemo(project, el, "texts", () => elementTextsOf(el, project));
@@ -66,6 +73,9 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
   const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project, { el: el.id }) };
+  // A contactor's main contacts print their coil's label where their own is empty, and follow it (v0.8 E362).
+  const coilLabel = mainContactsCoilLabel(project, el);
+  if (coilLabel) Object.assign(t, { label: coilLabel, fromCoil: true });
   if (isTimed(project, el)) {
     // Its coil's timing, from the coil's device where that sets one (v0.8 E291).
     const coil = withDevice(project, masterOf(project, el)!.el);

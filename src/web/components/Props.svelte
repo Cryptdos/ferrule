@@ -45,6 +45,8 @@
     conductorLabel,
     supplyTree,
     setPlantViewShows,
+    newPoles,
+    hasWires,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
@@ -52,7 +54,7 @@
   import { canFlip, canRotate, contactPole, isBar, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
-  import { displayTag, tagPrefix } from "../../core/tags";
+  import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
   import { supplyOf, wireSize } from "../../core/conductors";
   import { describeExpectation, formLabel, isInputForm, pointRef } from "../../core/points";
@@ -92,6 +94,9 @@
     const pageId = editor.pageId;
     // A block's or rail's colour passed on to its wires: ask whether they follow (v0.6 E4).
     if (isBar(one) && (key === "colour" || key === "dist")) return changeBar(editor, pageId, one, { [key]: value });
+    // An unwired isolator given a new function takes the poles last set for it (v0.8 E369): a contactor, 2 the first time.
+    if (one.symbol === "isolator" && key === "function" && !hasWires(editor.project, id))
+      return editor.apply((p) => updateElement(p, pageId, id, { params: { function: value, poles: newPoles(p, String(value), id) } }));
     editor.apply((p) => updateElement(p, pageId, id, { params: { [key]: value } }), merge ? { merge } : {});
   }
 
@@ -357,9 +362,11 @@
       {/if}
       <label>
         Label
+        <!-- A contactor's main contacts: the empty box shows their coil's label, which they print (v0.8 E362). -->
         <FieldInput
           {editor}
           value={one.label}
+          placeholder={mainContactsCoilLabel(editor.project, one) ? `from its coil: ${mainContactsCoilLabel(editor.project, one)}` : ""}
           onchange={(v) => patch({ label: v })}
         />
       </label>

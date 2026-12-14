@@ -167,6 +167,8 @@ export interface DeviceEntry {
   /** An isolator's or breaker's auxiliary poles, NO and NC (v0.8 E291). */
   aux?: number;
   auxNc?: number;
+  /** A contactor's normally closed main poles (v0.8 E369): Check compares its main contacts'. */
+  mainNc?: number;
   /** A selector's positions and whether its poles change over (v0.8 E291). */
   positions?: number;
   changeover?: boolean;
@@ -314,6 +316,8 @@ export interface ProjectDevice {
   /** An isolator's or breaker's auxiliary poles, NO and NC (v0.8 E291). */
   aux?: number;
   auxNc?: number;
+  /** A contactor's normally closed main poles (v0.8 E369): Check compares its main contacts'. */
+  mainNc?: number;
   /** A selector's positions and whether its poles change over (v0.8 E291). */
   positions?: number;
   changeover?: boolean;
@@ -383,7 +387,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
 }
 
 /** The fields a device sets on its part (v0.8 E291), by name. */
-export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread";
+export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "mainNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread";
 /** Each as read from a file or the library (v0.8 E291): a value it can be, or nothing. */
 export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, DrivenField> {
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -393,6 +397,7 @@ export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, Dr
     code: text(o.code),
     aux: count(o.aux, 0, 3),
     auxNc: count(o.auxNc, 0, 3),
+    mainNc: count(o.mainNc, 0, 4),
     positions: count(o.positions, 2, 4),
     changeover: typeof o.changeover === "boolean" ? o.changeover : undefined,
     testPin: typeof o.testPin === "boolean" ? o.testPin : undefined,
@@ -576,6 +581,7 @@ const FIELD_LABEL: Record<string, string> = {
   code: "Maker's function code",
   aux: "Auxiliary poles NO",
   auxNc: "Auxiliary poles NC",
+  mainNc: "Normally closed main poles",
   positions: "Positions",
   changeover: "Changeover",
   testPin: "Lamp test terminal (T)",

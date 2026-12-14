@@ -382,9 +382,10 @@ function coilBox(): Prim[] {
  * the label under that, at 1.8 mm (v0.8 E41), each ending against the part.
  * An empty cross-reference closes up.
  */
-function tagAndLabel(x: number, el: Element): Prim[] {
+function tagAndLabel(x: number, el: Element, t?: GeometryText): Prim[] {
   const out: Prim[] = [text(x, 0.5, "{tag}", TAG, "end", "tag"), { ...text(x, 1.75, "{xref}", DETAIL, "end", "xref"), block: true } as Prim];
-  if (el.label) out.push(text(x, LABEL_Y, "{label}", DETAIL, "end", "label"));
+  // A contactor's main contacts with no label of their own print their coil's (v0.8 E362): `t.label` is it.
+  if (el.label || (t?.fromCoil && t.label)) out.push(text(x, LABEL_Y, "{label}", DETAIL, "end", "label"));
   return out;
 }
 
@@ -1216,6 +1217,16 @@ const SYMBOLS: SymbolDef[] = [
         fixed: "From its device",
       },
       { key: "poles", label: "Main poles", type: "number", min: 1, max: 4, default: 3 },
+      // A contactor's last so many main poles made with its coil off (v0.8 E369): R1-R2, R3-R4.
+      {
+        key: "mainNc",
+        label: "Normally closed main poles",
+        type: "number",
+        min: 0,
+        max: 4,
+        default: 0,
+        when: (el) => str(el, "function", "isolator") === "contactor",
+      },
       { key: "aux", label: "Auxiliary poles NO", type: "number", min: 0, max: 3, default: 0 },
       { key: "auxNc", label: "Auxiliary poles NC", type: "number", min: 0, max: 3, default: 0 },
       {
@@ -1243,10 +1254,10 @@ const SYMBOLS: SymbolDef[] = [
       const gap = 3;
       const prims: Prim[] = [];
       const terminals: TerminalDef[] = [];
+      const mains = mainPoles(el);
       for (let i = 0; i < poles; i++) {
         const x = i * gap;
-        const a = `${2 * i + 1}`;
-        const b = `${2 * i + 2}`;
+        const { a, b, nc } = mains[i]!;
         // An overload relay's pole (v0.7 E23): the lead through its heater, the thermal mark in
         // the box. It has no contact of its own: tripped, it's its auxiliaries that change.
         if (fn === "overload") {
@@ -1262,7 +1273,8 @@ const SYMBOLS: SymbolDef[] = [
           terminals.push({ name: a, at: [x, -HALF], dir: "up" }, { name: b, at: [x, HALF], dir: "down" });
           continue;
         }
-        prims.push(...noContact(x, opOf(el)));
+        // A contactor's normally closed main pole (v0.8 E369): drawn as one, its fixed contact's arc kept.
+        prims.push(...(nc ? ncContact(x, opOf(el)) : noContact(x, opOf(el))));
         // A motor protection breaker (v0.7 E23): a breaker with the thermal mark on its pole.
         if (fn === "mpcb") prims.push(...thermalMark(x + 1.05, 0.9));
         if (fn === "isolator") prims.push(line([x - 0.5, -FIX], [x + 0.5, -FIX]));
@@ -1276,7 +1288,8 @@ const SYMBOLS: SymbolDef[] = [
       }
       const operated = opOf(el);
       let lastX = (poles - 1) * gap;
-      let lastMid = lastX + noMidX(operated);
+      // The link runs to the last pole's blade, where a normally closed one is drawn (v0.8 E369).
+      let lastMid = lastX + (mains[poles - 1]?.nc ? ncMidX(operated) : noMidX(operated));
       for (const [i, p] of isolatorAux(el).entries()) {
         const x = (poles + i) * gap + 1;
         prims.push(...(p.nc ? ncContact(x, operated) : noContact(x, operated)), term(x + 0.45, TN_TOP, p.a), term(x + 0.45, TN_BOT, p.b));
@@ -1309,7 +1322,7 @@ const SYMBOLS: SymbolDef[] = [
       // A door handle: the rotary head coupled through the door (a short bar across the shaft).
       if (op === "door") prims.push(line([hx + 0.6, -0.7], [hx + 0.6, 0.7]));
       if (op === "key") prims.push(...keyHead(hx));
-      prims.push(...tagAndLabel(op === "none" ? -1.6 : -3.2, el));
+      prims.push(...tagAndLabel(op === "none" ? -1.6 : -3.2, el, t));
       return { prims, terminals, body: { x: op === "none" ? -1.3 : -2.9, y: -1.3, w: lastX + (op === "none" ? 2.7 : 4.3), h: 2.3 } };
     },
   },
@@ -2894,6 +2907,21 @@ function railTerminals(el: Element): TerminalDef[] {
  * Numbered in sequence with the usual function digits: NO x3/x4, NC x1/x2
  * (e.g. 13/14, 23/24, 31/32).
  */
+/**
+ * An isolator's main poles, in order (v0.8 E369): 1-2, 3-4…; a contactor's last *Normally closed main poles* are made
+ * with its coil off and named R1-R2, R3-R4 (held, not drawn: R23).
+ */
+export function mainPoles(el: Pick<Element, "params">): { a: string; b: string; nc: boolean }[] {
+  const poles = num(el as Element, "poles", 3, 1, 4);
+  const nc = str(el as Element, "function", "isolator") === "contactor" ? Math.min(poles, num(el as Element, "mainNc", 0, 0, 4)) : 0;
+  const out: { a: string; b: string; nc: boolean }[] = [];
+  for (let i = 0; i < poles; i++) {
+    const k = i - (poles - nc);
+    out.push(k >= 0 ? { a: `R${2 * k + 1}`, b: `R${2 * k + 2}`, nc: true } : { a: `${2 * i + 1}`, b: `${2 * i + 2}`, nc: false });
+  }
+  return out;
+}
+
 export function isolatorAux(el: Element): { a: string; b: string; nc: boolean }[] {
   const no = num(el, "aux", 0, 0, 3);
   const nc = num(el, "auxNc", 0, 0, 3);
@@ -3470,6 +3498,8 @@ function primBounds(p: Prim): Rect | null {
 export interface GeometryText {
   /** Tag as drawn. */
   tag: string;
+  /** Its label is its coil's (v0.8 E362): a contactor's main contacts with none of their own. */
+  fromCoil?: boolean;
   /** Cross-reference under the tag (e.g. where the coil is). */
   xref?: string;
   /** What the part's device sets on it that changes no terminal (v0.8 E291): drawn in place of its own. */
@@ -3944,7 +3974,7 @@ export function poleMates(el: Element, terminal: string, project?: Project): str
       });
       break;
     case "isolator":
-      poles(typeof el.params.poles === "number" ? el.params.poles : 3);
+      for (const m of mainPoles(el)) pairs.push([m.a, m.b]);
       for (const a of isolatorAux(el)) pairs.push([a.a, a.b]);
       break;
     case "fuse":

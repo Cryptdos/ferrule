@@ -34,9 +34,10 @@ describe("E291: which properties each kind sets", () => {
     expect(byField("plugSocket")).toEqual(["ways*"]);
     expect(byField("transformer")).toEqual(["safety"]);
     expect(byField("motor")).toEqual(["rating"]);
-    // Relay and contactor coils have no part settings of their own: their poles are Check's (A70).
+    // Relay and contactor coils have no part settings of their own: their poles are Check's (A70). A contactor's
+    // normally closed main poles are its main contacts' (v0.8 E369), compared by Check.
     expect(byField("relay")).toEqual([]);
-    expect(byField("contactor")).toEqual([]);
+    expect(byField("contactor")).toEqual(["mainNc*"]);
     // Tag, label, places, flip, what drives a contact and a lamp's test feed are never a device's.
     expect(DRIVES.some((d) => ["tag", "label", "testRail", "operatedBy", "time", "etop", "horizontal"].includes(d.param))).toBe(false);
   });
