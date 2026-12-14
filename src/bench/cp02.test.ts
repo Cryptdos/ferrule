@@ -117,10 +117,15 @@ describe("CP-02 fixture", () => {
     expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B For construction", "C As built"]);
   });
 
-  test("checks: no errors; five warnings, the analogue signals' reference (v0.8 E341); its notes the ones the benchmark lists, the modules' spares one of them", () => {
+  test("checks: no errors; five warnings, the analogue signals' reference (v0.8 E341), and 25 unscreened (E342); its notes the ones the benchmark lists, the modules' spares one of them", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
-    const warnings = found.filter((m) => m.level === "warning").map((m) => m.message);
+    const all = found.filter((m) => m.level === "warning").map((m) => m.message);
+    // Every analogue signal out to the field through X3 and X6 with no cable screen (E342: right by the rule; plan §6).
+    const bare = all.filter((m) => / with no screen$/.test(m));
+    expect(bare).toHaveLength(25);
+    expect(bare.every((m) => /'s signal leaves the panel on X[36]:\d+-\d+, X[36]:\d+-\d+ with no screen$/.test(m))).toBe(true);
+    const warnings = all.filter((m) => !bare.includes(m));
     // The universal modules' commons are on the 24 V DC 0 V rail; the toilet fan's speed returns to the controls' 0 V,
     // and the 24 V AC pressure transmitters' signals to G0: nothing joins those to the DC 0 V on the drawing (E341,
     // right by the drawing; to rule, plan §6).

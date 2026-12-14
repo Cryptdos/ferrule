@@ -4362,7 +4362,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, a sheet of cases: a 3-wire active 0–10 V sensor with its Supply unwired (warned), then wired from the rails (quiet); a 2-wire 4–20 mA loop-powered transmitter on an AI that doesn't power the loop and no supply in its loop (warned); a PT1000 on an AI set for a driven signal (warned); an AO to a valve with its Return to nowhere (warned).
 
-- [ ] **E342. Analogue signals leaving the panel: screened, the screen on a boundary terminal.** *Feature. E341, CK-6. Raised and ruled 12 Dec 2026, after build 0.8.211, from the analogue sweep. **For the next fix build.***
+- [x] **E342. Analogue signals leaving the panel: screened, the screen on a boundary terminal.** *Built: PR 431.* *Feature. E341, CK-6. Raised and ruled 12 Dec 2026, after build 0.8.211, from the analogue sweep. **For the next fix build.***
 
   **What's wanted.** *Your remark:* screens on analogue cables, a good one; there should be boundary terminals connected to screens, so Check could say so. On 0.8.211 a cable screen (dashed, over the cores it crosses, its drain an end at either side) is drawn by hand, and Check says only that one isn't connected (CK-6).
 
@@ -4672,6 +4672,16 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - KS-01 and CP-02 make one in the built exe at a build's end, each checked for its pages.
 
   **To look at once built.** CP-02's build pack: each page readable on its own on A4, no page crowded; a rail's parts in order with their gaps; the door's cut-outs. `ATS-01`'s kind laid out in a scratch project and built from it.
+
+- [ ] **E384. With terminal numbers hidden, every terminal has an id.** *Tweak. Drawing, Design. E352. A plant's *Hide terminal numbers* (`hideNumbers`, `ops.ts`), the plant view's terminals (`symbols.ts`), Check. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231 (KS-01 sheet 29's METERS: COM1 and L bare, 3 in its box). **For this build**, last in Part C.*
+
+  **What's wanted.** *Your remark:* if terminal numbers are hidden, require all terminals to have an ID assigned; a box beside bare ids isn't desirable aesthetically.
+
+  - *Hide terminal numbers* can be ticked only once every terminal of the plant has an id; until then it's greyed, saying which have none.
+  - A plant hidden with a terminal that has no id (from a file, or an id cleared after): Check warns, naming the plant and the terminals; its numbers stay drawn, in their boxes, until they all have ids, so a box and a bare id are never drawn side by side.
+  - KS-01 sheet 29's METERS case: terminal 3 given an id.
+
+  **To look at once built.** KS-01 sheet 29: METERS with every terminal bare; a plant with a terminal with no id, *Hide terminal numbers* greyed with why.
 
 ## Simulate and plant
 

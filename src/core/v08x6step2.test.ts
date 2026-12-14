@@ -98,9 +98,13 @@ describe("E118: -- A stays, and says why", () => {
       ["Loop transmitter Value (B33-21)", NO_VOLTS_GIVES],
       ["Pressure transmitter Value (B33-28)", NO_VOLTS_GIVES],
       ["PT1000 sensor Value (B33-36)", NO_VOLTS_GIVES],
+      // Sheet 35's (v0.8 E342's cases).
+      ["Temperature sensor, unscreened Value (B35-11)", NO_VOLTS_GIVES],
+      ["Temperature sensor, screened to the strip Value (B35-26)", NO_VOLTS_GIVES],
+      ["Temperature sensor, screened to earth Value (B35-41)", NO_VOLTS_GIVES],
     ]);
     // What those analogue outputs feed (the actuator's Control, IO8) says it too; every other load's amps are known.
-    // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same.
-    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "Valve actuator Control (M33-43)"]);
+    // Sheet 33's inputs those feed (IO1 to IO5, and the valve's Control from IO6) the same, and sheet 35's IO1 to IO3.
+    expect(L.loads.filter((l) => l.why).map((l) => l.name).sort()).toEqual(["A33-7:IO1", "A33-7:IO2", "A33-7:IO3", "A33-7:IO4", "A33-7:IO5", "A35-6:IO1", "A35-6:IO2", "A35-6:IO3", "A5-6:IO8 (5-31)", "Damper actuator Control (M5-34)", "Valve actuator Control (M33-43)"]);
   });
 });

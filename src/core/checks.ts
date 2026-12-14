@@ -13,6 +13,7 @@ import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
+import { screenCrossings } from "./schedules";
 import { ampsRating } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel } from "./terminals";
@@ -29,7 +30,7 @@ import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
-import { isMaster, isSlave, isSwitch, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
+import { address, isMaster, isSlave, isSwitch, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { Nets, wiringOf } from "./wiring";
@@ -1309,6 +1310,69 @@ function outputChecks(project: Project): Finding[] {
   return out;
 }
 
+/**
+ * Analogue signals leaving the panel (v0.8 E342): an analogue signal on a channel (E341's: an AO to a plant's analogue
+ * input, a plant's analogue output to an AI) whose field cores, the wires from its plant's Signal and Return (or plant
+ * common) to terminals, cross no cable screen (CK-110); and a cable screen across field cores whose drain is wired but
+ * lands on no terminal (CK-111), its drain belonging in the strip. A screen with neither end wired stays CK-6's. Only
+ * analogue signals are judged; a field core is a wire between a terminal and a part outside the panel.
+ */
+function screenChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const screensOn = new Map<string, { el: Element; cores: Set<string>; segs: Set<string> }[]>();
+  const screens = (page: Page) => {
+    let s = screensOn.get(page.id);
+    if (!s) {
+      s = page.elements.filter((e) => e.symbol === "screen").map((el) => {
+        const x = screenCrossings(page, el);
+        return { el, cores: new Set(x.map((h) => h.conductor)), segs: new Set(x.map((h) => h.seg)) };
+      });
+      screensOn.set(page.id, s);
+    }
+    return s;
+  };
+  const termName = (el: Element) => `${el.params.strip ?? "X1"}:${displayTag(el, project)}`;
+  for (const plant of project.plant) {
+    if (plant.module) continue;
+    for (const pt of plant.points ?? []) {
+      if ((pt.form !== "analogue-in" && pt.form !== "analogue-out") || !pt.channel || !needsChannel(pt)) continue;
+      const { sig, ret } = signalPins(pt);
+      const pins = [sig, ...(ret ? [ret] : plantCommons(plant))].filter((t): t is string => !!t);
+      const bare: string[] = [];
+      const ids: string[] = [];
+      for (const v of viewsOf(project, plant.id)) {
+        if (v.el.zone !== "external") continue;
+        const byId = new Map(v.page.elements.map((e) => [e.id, e]));
+        for (const seg of v.page.segments) {
+          const mine = seg.from[0] === v.el.id ? seg.from : seg.to[0] === v.el.id ? seg.to : null;
+          if (!mine || !pins.includes(mine[1])) continue;
+          const other = byId.get((mine === seg.from ? seg.to : seg.from)[0]);
+          if (other?.symbol !== "terminal") continue;
+          if (screens(v.page).some((s) => s.segs.has(seg.id))) continue;
+          bare.push(termName(other));
+          ids.push(v.el.id, other.id);
+        }
+      }
+      if (bare.length) out.push({ level: "warning", message: `${pointName(project, plant, pt)}'s signal leaves the panel on ${[...new Set(bare)].join(", ")} with no screen`, ids: [...new Set(ids)], design: { plant: plant.id, point: pt.name } });
+    }
+  }
+  for (const page of project.pages) {
+    if (page.ga || page.boundaryY === null) continue;
+    const byId = new Map(page.elements.map((e) => [e.id, e]));
+    const field = (conductor: string) =>
+      page.segments.some((s) => s.conductor === conductor && [byId.get(s.from[0]), byId.get(s.to[0])].some((e) => e?.zone === "external" && e.symbol !== "terminal") && [byId.get(s.from[0]), byId.get(s.to[0])].some((e) => e?.symbol === "terminal"));
+    for (const { el, cores } of screens(page)) {
+      if (![...cores].some(field)) continue;
+      const drains = page.segments.filter((s) => s.from[0] === el.id || s.to[0] === el.id);
+      if (!drains.length) continue;
+      if (drains.some((s) => byId.get((s.from[0] === el.id ? s.to : s.from)[0])?.symbol === "terminal")) continue;
+      const cable = typeof el.params.cable === "string" && el.params.cable.trim() ? ` (${el.params.cable.trim()})` : "";
+      out.push({ level: "warning", message: `Sheet ${page.number}: the screen${cable} at ${address(page, el.pos)} has its drain on no terminal: land it on a screen or earth terminal in the strip`, pageId: page.id, ids: [el.id, ...drains.map((s) => s.id)] });
+    }
+  }
+  return out;
+}
+
 /** A sensor's kind as a finding says it (v0.8 E341): *an active 0–10 V sensor*, *a loop-powered 4–20 mA sensor*. */
 function sensorWords(pt: IoPoint): string {
   const sig = pt.signal ? ` ${pt.signal}` : "";
@@ -1487,6 +1551,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
   out.push(...signalChecks(project, nets));
   out.push(...analogueChecks(project));
   out.push(...outputChecks(project));
+  out.push(...screenChecks(project));
   // Equipment drawn below the panel boundary is field plant: it should be in the table (principle 1).
   for (const pg of project.pages) {
     if (pg.ga || pg.spare) continue;
