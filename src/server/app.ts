@@ -227,10 +227,13 @@ export function createApp({ storage, library, designs, devices, assets, version 
     // `?plates=1` (v0.8 E4): every plate for the engraver, named with *label plates* after it; none, and nothing's made.
     const network = c.req.query("network") === "1";
     const plates = !network && c.req.query("plates") === "1";
+    // `?pack=1` (v0.8 E383): the build pack, a stage a page, named with *build pack* after it.
+    const pack = !network && !plates && c.req.query("pack") === "1";
     if (plates && !platesToMake(project).length) return c.json({ error: "There are no label plates in this project to export" }, 400);
-    const what = network ? "the network diagram" : plates ? "the label plates" : "the sheets";
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : ""}`, what);
-    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : plates ? " label plates" : "") + ".pdf";
+    if (pack && !project.pages.some((pg) => pg.ga && pg.ga.view !== "detail")) return c.json({ error: "There's no layout in this project to build from" }, 400);
+    const what = network ? "the network diagram" : plates ? "the label plates" : pack ? "the build pack" : "the sheets";
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : ""}`, what);
+    const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : plates ? " label plates" : pack ? " build pack" : "") + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
         "content-type": "application/pdf",
@@ -328,7 +331,7 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const data = JSON.stringify(project).replace(/</g, "\\u003c");
     const auto = c.req.query("autoprint") === "1";
     const solo = Number(c.req.query("page")) || 0;
-    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.pages)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : "";
+    const only = alone ? `window.__FERRULE_ONLY__=${JSON.stringify(alone.pages)};` : c.req.query("plates") === "1" ? "window.__FERRULE_PLATES__=true;" : c.req.query("pack") === "1" ? "window.__FERRULE_PACK__=true;" : "";
     const inject = `<script>window.__FERRULE_PRINT__=${data};window.__FERRULE_AUTOPRINT__=${auto};window.__FERRULE_SOLO__=${solo};${only}</script>`;
     return c.html(html.replace("</head>", `${inject}</head>`));
   });

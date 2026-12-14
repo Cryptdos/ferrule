@@ -64,8 +64,8 @@ try {
   const plates = await fetch(`${base}/print/${ks.body.id}?plates=1`).then((r) => r.text());
   check(ks.status === 201 && /__FERRULE_PLATES__=true/.test(plates) && /"kind":"label"/.test(plates), "KS-01's label plates print for the engraver");
   // Each PDF made by the built Ferrule from KS-01 (v0.8 E371): the sheets, the network diagram and
-  // the label plates, each a PDF with pages. On Windows the browser is Edge, as on the user's PC.
-  for (const [what, q] of [["sheets", ""], ["network diagram", "?network=1"], ["label plates", "?plates=1"]] as const) {
+  // the label plates, each a PDF with pages, and its build pack (v0.8 E383). On Windows the browser is Edge, as on the user's PC.
+  for (const [what, q] of [["sheets", ""], ["network diagram", "?network=1"], ["label plates", "?plates=1"], ["build pack", "?pack=1"]] as const) {
     const r = await fetch(`${base}/api/projects/${encodeURIComponent(ks.body.id)}/pdf${q}`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     const head = new TextDecoder().decode(bytes.slice(0, 5));
@@ -74,8 +74,17 @@ try {
     check(r.ok && head === "%PDF-" && pages > 0, `KS-01's ${what} export as a PDF (${r.status}, ${pages} pages${said})`);
     console.log(`KS-01's ${what}: a PDF of ${pages} pages, ${bytes.length} bytes.`);
   }
+  // CP-02's build pack (v0.8 E383): a panel drawn as built, its pages made.
+  const cpName = examples.find((n) => /cp-?02/i.test(n));
+  check(!!cpName, "CP-02 is among the examples");
+  const cp = await json(`/api/examples/${cpName}`, { method: "POST" });
+  const cpPack = await fetch(`${base}/api/projects/${encodeURIComponent(cp.body.id)}/pdf?pack=1`);
+  const cpBytes = new Uint8Array(await cpPack.arrayBuffer());
+  const cpPages = (new TextDecoder("latin1").decode(cpBytes).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+  check(cp.status === 201 && cpPack.ok && cpPages > 1, `CP-02's build pack exports as a PDF (${cpPack.status}, ${cpPages} pages)`);
+  console.log(`CP-02's build pack: a PDF of ${cpPages} pages, ${cpBytes.length} bytes.`);
   const list = (await json("/api/projects")).body as { id: string; error?: string }[];
-  check(list.length === 3 && list.every((p) => !p.error), "the project list shows all three, none refused");
+  check(list.length === 4 && list.every((p) => !p.error), "the project list shows all four, none refused");
   // Run again while it's running: it points at this one and stops (v0.5 A5).
   const again = Bun.spawn([resolve(bin), "--projects", dir, "--no-open", "--host", "127.0.0.1", "--port", String(port)], { stdout: "pipe", stderr: "pipe" });
   const said = await Promise.race([new Response(again.stdout).text(), Bun.sleep(15_000).then(() => "")]);

@@ -413,12 +413,12 @@
   let exporting = $state(false);
 
   /** Print and Export PDF ask nothing (v0.8 E140, E152): one drawing, in black and white. */
-  async function exportPdf(network = false, plates = false) {
+  async function exportPdf(network = false, plates = false, pack = false) {
     exporting = true;
     try {
       await editor.saveNow();
-      // The network diagram by itself (v0.8 E294), the label plates (E4), or the set.
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : ""}`);
+      // The network diagram by itself (v0.8 E294), the label plates (E4), the build pack (E383), or the set.
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         pdfCommand = typeof body.command === "string" ? body.command : "";
@@ -433,14 +433,14 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (e) {
       pdfError = (e as Error).message;
-      pdfKind = network ? "network" : plates ? "plates" : "sheets";
+      pdfKind = network ? "network" : plates ? "plates" : pack ? "pack" : "sheets";
       pdfCopied = false;
     } finally {
       exporting = false;
     }
   }
   /** What a failed export was making, so its way round opens that (v0.8 E371), and the command it ran. */
-  let pdfKind = $state<"sheets" | "network" | "plates">("sheets");
+  let pdfKind = $state<"sheets" | "network" | "plates" | "pack">("sheets");
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
 
@@ -478,9 +478,9 @@
   }
 
   /** Print: the sheets, or (the way round a failed export, v0.8 E371) the network diagram or the label plates. */
-  async function print(kind: "sheets" | "network" | "plates" = "sheets") {
+  async function print(kind: "sheets" | "network" | "plates" | "pack" = "sheets") {
     await editor.saveNow();
-    const only = kind === "network" ? "&network=1" : kind === "plates" ? "&plates=1" : "";
+    const only = kind === "network" ? "&network=1" : kind === "plates" ? "&plates=1" : kind === "pack" ? "&pack=1" : "";
     window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${only}`, "_blank");
   }
 
@@ -873,6 +873,8 @@
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal and cable schedules, and the bill of materials" />
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
         <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
+        <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
+        <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
       {/if}
       {#if editor.mode === "ga" || editor.mode === "annotate"}
         <!-- Snap guides (v0.8 E178): Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
@@ -1060,7 +1062,7 @@
     <p>The PDF couldn't be made.</p>
     <p class="cause">{pdfError}</p>
     <p>
-      The print view makes the same {pdfKind === "plates" ? "label plates" : pdfKind === "network" ? "network diagram" : "A4 sheets"}:
+      The print view makes the same {pdfKind === "plates" ? "label plates" : pdfKind === "network" ? "network diagram" : pdfKind === "pack" ? "build pack" : "A4 sheets"}:
       choose <strong>Save as PDF</strong> as the printer.
     </p>
     {#if pdfCommand}
