@@ -90,7 +90,7 @@ Settled, and not to creep back.
   - *Waiting* (E203)
   - *Schedules*, Design's, in place of *Points schedule* (E282)
   - *Add terminal* (E277)
-  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, *Changeover*, *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
+  - *Take the device's* for a part (E291), and the settings a device gives its part: *Timing*, *Maker's function code*, *Auxiliary poles NO* and *NC*, *Positions*, ~~*Changeover*~~ (struck by E363: *Positions table* in its place), *Lamp test terminal (T)*, *Safety isolating*, *Rating*, *Thread* (E291)
   - *Set in the field (multifunction)*, a timer device's empty *Timing* (E319); *Door cut-out* on a door device's device, and *From its device* (E297); a door device's *Legend plate* block (E307); *Fields* and *Characters*, the picker's two parts (E306); *Levels*, *Conductor size*, *End plate*, *End clamp* and *Marker carrier*; *Terminals…*, *Terminal strip X1*, *Change device to…*, *Ends and markers*, *Terminal devices* and *On the bill of materials* in a strip's window; *Built of* in Layout (E316); *Terminal markers* (E317); *Every kind*, *Left to place*, *All*, *By tag*, *By label*, *By sheet*, *Largest first*, *placed ✓*, *picked up* and *next with Alt* in Place parts (E315)
   - *SPARE* (E144, E154)
   - *Auto*, *Across*, *Along*, a wire's *Number* (E238)
@@ -107,7 +107,7 @@ Settled, and not to creep back.
   - ***Characters and fields***, its tabs *Characters* and *Fields*, *Copied …* (E334); ~~*+ field*~~ goes (E176's, then E306's picker)
 
   There's no *Streamlined* (E152).
-  - *Primary at*, *Top*, *Bottom* (E364); *Range*, *Separate AC and DC* (E370); *no number (locked)* (E354); *a link end has no wire* (E367); *Pick a layout to place on* (E380); *Normally closed main poles* (E369); *from its coil: …* (E362)
+  - *Primary at*, *Top*, *Bottom* (E364); *Range*, *Separate AC and DC* (E370); *no number (locked)* (E354); *a link end has no wire* (E367); *Pick a layout to place on* (E380); *Normally closed main poles* (E369); *from its coil: …* (E362); ~~*Changeover*~~ goes, *Positions table*, *Positions table on the sheet*, *Made in*, *Driven by* (*Driven by coil* on main contacts) (E363)
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~
   - ~~**Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.~~
   - ~~**Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.~~

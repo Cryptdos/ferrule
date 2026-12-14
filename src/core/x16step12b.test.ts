@@ -1,0 +1,28 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
+
+describe("E363 (12b): the positions table to set, in Properties and Devices", () => {
+  test("Properties: the table to set, and a contact apart's own row", () => {
+    const props = src("components/Props.svelte");
+    expect(props).toContain('<div class="sub">Positions table</div>');
+    expect(props).toContain('<div class="sub">Made in</div>');
+    expect(props).toContain("or place a Contact driven by its coil wherever it's wanted");
+  });
+  test("the device's table, in Devices", () => {
+    const dev = src("components/DeviceProps.svelte");
+    expect(dev).toContain('{:else if d.field === "made"}');
+    expect(dev).toContain("<PositionsGrid");
+  });
+  test("a contact apart from its selector has no NO / NC list: its positions say it", async () => {
+    const { requireSymbol } = await import("./symbols");
+    const kind = requireSymbol("contact").params.find((x) => x.key === "contact")!;
+    expect(typeof kind.hideOff === "function" && kind.hideOff({ params: { made: "1" } } as never)).toBe(true);
+    expect(typeof kind.hideOff === "function" && kind.hideOff({ params: {} } as never)).toBe(false);
+  });
+  test("the grid: a column a position, a click on a cell", () => {
+    const grid = src("components/PositionsGrid.svelte");
+    expect(grid).toContain("onclick={() => r.toggle?.(h.pos)}");
+  });
+});

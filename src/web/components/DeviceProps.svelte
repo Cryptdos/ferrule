@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, type Drive } from "../../core/drives";
+  import { positionCode } from "../../core/symbols";
+  import PositionsGrid from "./PositionsGrid.svelte";
   import type { DrivenField } from "../../core/devices";
   import { EARTH_BAR_THREADS } from "../../core/model";
   import type { DeviceComms } from "../../core/addresses";
@@ -460,6 +462,20 @@
         </select>
       </span>
     </label>
+  {:else if d.field === "made"}
+    <!-- A selector's positions table on its device (v0.8 E363): a row a pole on it, a click makes or breaks it; the
+         empty row below adds a pole. Empty, what Draft sets stands. -->
+    {@const pos = (dev?.positions === 3 ? "3" : dev?.positions === 4 ? "4" : "2") as "2" | "3" | "4"}
+    {@const order = pos === "3" ? [1, 0, 2] : pos === "4" ? [0, 1, 2, 3] : [0, 1]}
+    {@const table = typeof v === "string" && v ? v.split(";").map((x) => x.split(",").filter(Boolean).map(Number)) : []}
+    {@const put = (rows: number[][]) => save({ made: rows.filter((r) => r.length).map((r) => [...r].sort((x, y) => x - y).join(",")).join(";") || undefined })}
+    <div class="row" title={tip}>{d.label}
+      {#if table.length}<button class="link" onclick={() => save({ made: undefined })}>Clear</button>{/if}
+    </div>
+    <PositionsGrid
+      heads={order.map((i) => ({ pos: i, code: positionCode(pos, i), name: "" }))}
+      rows={[...table, []].map((made, k) => ({ label: k < table.length ? `/${k + 1}` : "+", made, toggle: (i: number) => { const next = table.map((r) => [...r]); if (k >= next.length) next.push([]); next[k] = made.includes(i) ? made.filter((x) => x !== i) : [...made, i]; put(next); } }))}
+    />
   {:else}
     <label class="row" title={tip}>{d.label} <input value={String(v ?? "")} placeholder="–" onchange={(e) => save({ [d.field]: e.currentTarget.value.trim() || undefined })} /></label>
   {/if}
