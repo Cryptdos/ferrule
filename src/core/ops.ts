@@ -64,7 +64,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2689,7 +2689,7 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   if (it.kind === "trunking" || it.kind === "rail") {
     if (it.upright || (!("upright" in item) && it.h > it.w)) it.upright = true;
     else delete it.upright;
-  } else delete it.upright;
+  } else if (it.kind !== "device") delete it.upright;
   if (it.kind === "rail") {
     if (it.upright) {
       it.x = r(it.x + it.w / 2 - DIN_RAIL_MM / 2);
@@ -3058,10 +3058,13 @@ function setTrunkingWidthAs(project: Project, pageId: string, id: string, width:
  */
 export function placeGaDevice(project: Project, pageId: string, item: Omit<GaItem, "id">, opts: { free?: boolean } = {}): GaItem {
   const page = gaPage(project, pageId);
-  const at = railPlacement(page, item, { free: opts.free });
+  // Screwed to the backplate, it goes where it's put; on an upright rail, turned (v0.8 E378).
+  const at = placeOnRail(page, item, { free: opts.free, backplate: gaItemDevice(project, { ...item, id: "" } as GaItem)?.mounting === "backplate" });
   if ("error" in at) throw new OpError(at.error);
-  for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, 0]);
-  return addGaItem(project, pageId, { ...item, x: at.x, y: at.y });
+  for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
+  const it = addGaItem(project, pageId, { ...item, x: at.x, y: at.y, w: at.w, h: at.h });
+  if (at.turned) it.upright = true;
+  return it;
 }
 
 /** A device dragged on a layout (v0.8 E195): as placing, the one dragged left out of the row it's dropped into. */
@@ -3069,10 +3072,17 @@ export function dropGaDevice(project: Project, pageId: string, id: string, to: {
   const page = gaPage(project, pageId);
   const it = page.gaItems.find((x) => x.id === id);
   if (!it) throw new OpError(`No GA item "${id}"`);
-  const at = railPlacement(page, { x: to.x, y: to.y, w: it.w, h: it.h }, { free: opts.free, typed: opts.typed, ignore: [id] });
-  if ("error" in at) throw new OpError(at.error);
-  for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, 0]);
-  moveGaItems(project, pageId, [id], [at.x - it.x, at.y - it.y]);
+  // As it stands on a level rail, its width along it; turned onto an upright rail or back (v0.8 E378).
+  const level = it.upright ? { x: to.x + it.w / 2 - it.h / 2, y: to.y + it.h / 2 - it.w / 2, w: it.h, h: it.w } : { x: to.x, y: to.y, w: it.w, h: it.h };
+  const at = it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: gaItemDevice(project, it)?.mounting === "backplate" }) : null;
+  if (at && "error" in at) throw new OpError(at.error);
+  const go = at ?? { x: to.x, y: to.y, w: it.w, h: it.h, turned: !!it.upright, pushes: [] };
+  for (const p of go.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
+  moveGaItems(project, pageId, [id], [go.x - it.x, go.y - it.y]);
+  it.w = go.w;
+  it.h = go.h;
+  if (go.turned) it.upright = true;
+  else delete it.upright;
 }
 
 /** *Close up* (v0.8 E195): the run of devices touching the far side of a gap in a row moves back along the rail by it. */
@@ -3329,6 +3339,15 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (t && !CUTOUT_RE.test(t)) throw new OpError("Type a cut-out in mm: 22.3 round, or 92 x 92");
     if (t) dev.cutout = t;
     else delete dev.cutout;
+  }
+  // How it's mounted (v0.8 E378); its own legend plate (E377).
+  if ("mounting" in patch) {
+    if (patch.mounting === "din" || patch.mounting === "backplate" || patch.mounting === "door") dev.mounting = patch.mounting;
+    else delete dev.mounting;
+  }
+  if ("ownPlate" in patch) {
+    if (patch.ownPlate === true) dev.ownPlate = true;
+    else delete dev.ownPlate;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
   for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "rating", "thread"] as const) {

@@ -797,6 +797,48 @@ export function railUnder(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">)
   return best?.r ?? null;
 }
 
+/** The upright rail an item would go on (v0.8 E378): its middle near the rail's, along it. */
+export function uprightRailUnder(page: Page, item: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | null {
+  let best: { r: GaItem; d: number } | null = null;
+  for (const r of page.gaItems ?? []) {
+    if (r.kind !== "rail" || !runsUp(r)) continue;
+    const d = Math.abs(item.x + item.w / 2 - (r.x + r.w / 2));
+    const along = item.y + item.h > r.y && item.y < r.y + r.h;
+    if (along && d < 30 && (!best || d < best.d)) best = { r, d };
+  }
+  return best?.r ?? null;
+}
+
+/** A box turned about its diagonal: x for y, w for h (v0.8 E378, placing on an upright rail as on a level one). */
+const turnBox = <T extends { x: number; y: number; w: number; h: number }>(b: T): T => ({ ...b, x: b.y, y: b.x, w: b.h, h: b.w });
+
+/**
+ * Where a device goes (v0.8 E195, E378): on a level rail as `railPlacement` has it, along its width; on an upright
+ * one turned a quarter, its sizes changed over, worked out as on a level rail with the sheet turned about its diagonal.
+ * `item` is the device as it stands on a level rail (its width along it). `turned`: it's to be drawn turned. A device
+ * screwed to the backplate (`backplate`) goes where it's put.
+ */
+export function placeOnRail(
+  page: Page,
+  item: Pick<GaItem, "x" | "y" | "w" | "h">,
+  opts: { ignore?: string[]; free?: boolean; typed?: boolean; backplate?: boolean } = {},
+): { x: number; y: number; w: number; h: number; turned: boolean; pushes: { id: string; dx: number; dy: number }[] } | { error: string } {
+  if (opts.backplate) return { ...item, turned: false, pushes: [] };
+  const level = railUnder(page, item);
+  const turnedItem = { x: item.x + item.w / 2 - item.h / 2, y: item.y + item.h / 2 - item.w / 2, w: item.h, h: item.w };
+  const up = level ? null : uprightRailUnder(page, turnedItem);
+  if (!up) {
+    const at = railPlacement(page, item, opts);
+    if ("error" in at) return at;
+    return { x: at.x, y: at.y, w: item.w, h: item.h, turned: false, pushes: at.pushes.map((p) => ({ id: p.id, dx: p.dx, dy: 0 })) };
+  }
+  // The sheet turned about its diagonal: the upright rail level, its devices level on it.
+  const turnedPage = { ...page, gaItems: (page.gaItems ?? []).filter((it) => it.kind !== "rail" || it.id === up.id).map((it) => (it.id === up.id ? { ...turnBox(it), upright: undefined } : turnBox(it))) } as Page;
+  const at = railPlacement(turnedPage, turnBox(turnedItem), opts);
+  if ("error" in at) return at;
+  return { x: at.y, y: at.x, w: item.h, h: item.w, turned: true, pushes: at.pushes.map((p) => ({ id: p.id, dx: 0, dy: p.dx })) };
+}
+
 /** The devices on a rail, left to right: centred on it and along it. */
 export function railRow(page: Page, rail: GaItem, ignore: string[] = []): GaItem[] {
   const c = rail.y + rail.h / 2;
@@ -1862,10 +1904,13 @@ export function selectorPlate(project: Project, page: Page, it: GaItem, engraveM
   const angles = SELECTOR_ANGLES[names.length] ?? SELECTOR_ANGLES[2]!;
   const cx = it.x + it.w / 2;
   const cy = it.y + it.h / 2;
+  // Round its knob, at its cut-out's size where its face is larger (v0.8 E377): a 30 mm knob on a 64 mm face.
+  const cut = doorCutout(project, it);
+  const knob = Math.min(it.w, it.h, "d" in cut ? cut.d : Math.min(cut.w, cut.h));
   // Each position's word level (v0.8 E310, in place of along its direction), centred out along its direction just far
   // enough that it clears the switch and its neighbours. A word too long to sit beside the next goes onto two lines
   // before the plate grows. Its tick stays on the collar, along its direction.
-  const rr = it.w / 2 + LEGEND_GAP;
+  const rr = knob / 2 + LEGEND_GAP;
   const pad = legendPad(tm);
   const place = (blocks: string[][]) => {
     const size = blocks.map((ls) => ({ w: Math.max(...ls.map((l) => textWidth(l, tm))), h: ls.length * tm * 1.3 - tm * 0.3 }));
@@ -1918,16 +1963,18 @@ export function selectorPlate(project: Project, page: Page, it: GaItem, engraveM
   // Its label under it, onto more lines past the words' width (or 36 mm), as a legend's.
   const labels = legendLines(doorLegendText(project, dp.el), Math.max(it.w, 2 * (half - pad)), tm);
   half = Math.max(half, ...labels.map((l) => textWidth(l, tm) / 2 + pad));
-  const bottom = it.h / 2 + LEGEND_GAP + tm * (labels.length * 1.3 - 0.1) + pad;
+  const bottom = knob / 2 + LEGEND_GAP + tm * (labels.length * 1.3 - 0.1) + pad;
   const side = Math.max(half * 2, top + bottom);
   const y = cy - top - (side - top - bottom) / 2;
   const box = { x: cx - side / 2, y, w: side, h: side };
-  return { ...box, words, labels, labelAt: [cx, cy + it.h / 2 + LEGEND_GAP + tm * 0.6], textMm: tm, shown, onPlate: !!plateUnder(page, it, box), ticks: angles.map((angle) => ({ angle })) };
+  return { ...box, words, labels, labelAt: [cx, cy + knob / 2 + LEGEND_GAP + tm * 0.6], textMm: tm, shown, onPlate: !!plateUnder(page, it, box), ticks: angles.map((angle) => ({ angle })) };
 }
 
 /** A door device's legend box on the door, mm, as drawn on its sheet at `scale` (v0.8 E184); a selector's its plate (E192); none for a handle. */
 export function doorLegendBox(project: Project, it: GaItem, scale: number, page?: Page): { x: number; y: number; w: number; h: number } | null {
   const dp = doorDevicePart(project, it);
+  // With its own legend plate (v0.8 E377) nothing is added round it: its words are on its face.
+  if (dp && dp.kind !== "handle" && deviceById(project, dp.el.device)?.ownPlate === true) return null;
   if (dp?.kind === "selector" && page) {
     const sp = selectorPlate(project, page, it);
     return sp && !sp.onPlate ? { x: sp.x, y: sp.y, w: sp.w, h: sp.h } : null;

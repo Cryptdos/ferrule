@@ -4592,7 +4592,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plate with its detail, made wider: the detail and its frame wider with it.
 
-- [ ] **E377. A device with its own face plate: drawn by its face and its cut-out, and no legend made for it.** *Tweak. Layout and Design. A device's *w*, *h* and *cutout*, the selector's drawing on a door (`ga.ts`), `platesToMake`; E23, E114. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E377. A device with its own face plate: drawn by its face and its cut-out, and no legend made for it.** *Built: PR 425.* *Tweak. Layout and Design. A device's *w*, *h* and *cutout*, the selector's drawing on a door (`ga.ts`), `platesToMake`; E23, E114. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remarks:* I've added a switch, but the product already has a label plate: no need to add the one on the GA to the labels export. The cut-out is only 30 mm, but the label plate built into the product is 64 × 64; I've set the device to 64 × 64 and the cut-out to 30, and it hasn't made the selector smaller for its cut-out against the 64 × 64 back plate. A cam switch with a 64 mm square face is drawn as a knob 64 mm across; its legend (*S1-61 legend*, 80.4 × 80.4, adhesive) is in the plates to make.
 
@@ -4602,7 +4602,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A 64 × 64 selector with a 30 mm cut-out, its own plate ticked: a 30 mm knob on a 64 mm face, POS1, OFF and POS2 on the face, and no legend for it in the export.
 
-- [ ] **E378. How a device is mounted: on a DIN rail or not; turned with an upright rail; and which way is up.** *Tweak. Layout and Design. A device's size, `Place parts…`, a rail's `upright`; E114, E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E378. How a device is mounted: on a DIN rail or not; turned with an upright rail; and which way is up.** *Built: PR 425.* *Tweak. Layout and Design. A device's size, `Place parts…`, a rail's `upright`; E114, E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remarks:* some GA items are DIN rail mounted, some aren't: we need a way to account for this on devices. All heights for devices are based on a horizontal DIN rail; if a rail is turned vertical, the device would need to translate its dimensions to match. Devices could probably do with an up arrow to indicate orientation.
 

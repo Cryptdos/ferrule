@@ -172,6 +172,10 @@ export interface DeviceEntry {
   /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
   made?: string;
+  /** How it's mounted (v0.8 E378): on a DIN rail, screwed to the backplate, or on a door; empty, placed as before. */
+  mounting?: "din" | "backplate" | "door";
+  /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
+  ownPlate?: boolean;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -321,6 +325,10 @@ export interface ProjectDevice {
   /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
   made?: string;
+  /** How it's mounted (v0.8 E378): on a DIN rail, screwed to the backplate, or on a door; empty, placed as before. */
+  mounting?: "din" | "backplate" | "door";
+  /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
+  ownPlate?: boolean;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -363,7 +371,7 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -378,6 +386,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.prints === "string" && o.prints.trim() ? { prints: o.prints.trim() } : {}),
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
+    ...(o.mounting === "din" || o.mounting === "backplate" || o.mounting === "door" ? { mounting: o.mounting } : {}),
+    ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
