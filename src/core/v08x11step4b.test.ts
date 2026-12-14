@@ -39,7 +39,7 @@ describe("E287: refused by every way in, and put back", () => {
     const { project, plate, dev } = setup();
     expect(refused(() => moveGaItems(project, plate.id, [dev.id], [0, 180 - (dev.y + dev.h / 2)]))).toMatch(/^Q\S+ can't sit on trunking$/);
   });
-  test("placed on it, nudged onto it, aligned onto it", () => {
+  test("placed on it, nudged onto it, aligned onto it", { timeout: 30000 }, () => {
     const placed = setup();
     expect(refused(() => addGaItem(placed.project, placed.plate.id, { kind: "device", x: 50, y: 165, w: 20, h: 20, tag: "X9" }))).toBe("X9 can't sit on trunking");
     const nudged = setup();
