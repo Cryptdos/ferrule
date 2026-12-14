@@ -82,6 +82,13 @@
    * the fly-out's place.
    */
   let setUpFor = $state("");
+  // Check's Show (v0.8 E348): its set-up opened on the plant it picked.
+  $effect(() => {
+    if (editor.setUpAsk && plant?.id === editor.setUpAsk) {
+      setUpFor = editor.setUpAsk;
+      editor.setUpAsk = "";
+    }
+  });
   const setUp = $derived(!!plant && setUpFor === plant.id && !point);
   let menu = $state(false);
   /** The line under its tag (v0.8 E348): what it is, its system, its points. */
