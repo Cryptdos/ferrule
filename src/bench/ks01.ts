@@ -53,6 +53,7 @@ import {
   connect,
   linkContact,
   pairLinkEnds,
+  setConductorNumber,
   placePlantView,
   setBoundary,
   setGroupSide,
@@ -78,7 +79,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1782,6 +1783,39 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   page = fieldsSheet2;
   add("text", 6, 12, { label: `THIS SHEET: {sheet} OF {sheets}\nGATEWAY {plant:${gwId}.tag} ({plant:${gwId}.places})`, params: { width: 120 } });
   note(6, 60, ["The same codes as sheet 27: This sheet says 28 here."]);
+  // ---------------------------------------------------------------- 29. Locked blank; a link's colour (v0.8.x16)
+  // E354: an incoming supply's two legs into an isolator, locked with no number, so they take no place: the first
+  // panel wire under the isolator is the column's first, with no letter. E358: from the isolator's L out to a link
+  // end, on from its partner to a lamp; joined after both were drawn, the far leg takes the brown across the link.
+  const blank = sheet("Locked blank, a link's colour");
+  page = blank;
+  const bInc = add("supply", 10, 8, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
+  const bQ = add("isolator", 10, 16, { label: "LOCAL", params: { poles: 2 } });
+  wires.blankL = w([bInc, "L"], [bQ, "1"]);
+  wires.blankN = w([bInc, "N"], [bQ, "3"]);
+  for (const leg of [wires.blankL, wires.blankN]) setConductorNumber(p, leg.conductor, "", true);
+  const bLamp = add("lamp", 10, 40, { label: "FIRST" });
+  wires.blankFirst = w([bQ, "2"], [bLamp, "+V"]);
+  w([bLamp, "-V"], [bQ, "4"]);
+  const bOut = add("link", 30, 30, { label: "ACROSS", params: { labelWidth: 4 } });
+  const bIn = add("link", 50, 30, { label: "ACROSS", params: { labelWidth: 4 }, rot: 180 });
+  const bLamp2 = add("lamp", 60, 40, { label: "BROWN" });
+  w([bQ, "2"], [bOut, "1"]);
+  wires.acrossFar = w([bIn, "1"], [bLamp2, "+V"]);
+  w([bLamp2, "-V"], [bQ, "4"]);
+  pairLinkEnds(p, bOut.id, bIn.id);
+  parts.acrossOut = bOut;
+  parts.acrossIn = bIn;
+  note(80, 20, [
+    "LOCKED BLANK (E354): LOCAL's two legs from the incoming",
+    "supply are locked with no number: through Renumber they",
+    "stay blank, and FIRST's wire under LOCAL is the column's",
+    "first, with no letter. Their rows in the wire list have",
+    "no number, and they have no markers.",
+    "ACROSS (E358): the far leg to BROWN takes the brown of",
+    "LOCAL's L across the link, as Properties says (Auto Bn).",
+    "Unlink the ends: it loses it. Link them: it's back.",
+  ]);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1820,7 +1854,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2 },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank },
     ga,
     parts,
     wires,

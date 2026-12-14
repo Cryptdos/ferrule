@@ -257,7 +257,7 @@ export function renumber(project: Project): RenumberResult {
 
   const condItems: Item[] = [];
   const takenWires = new Set<string>();
-  for (const c of project.conductors) if (keepsNumber(project, c)) takenWires.add(c.number);
+  for (const c of project.conductors) if (keepsNumber(project, c) && c.number) takenWires.add(c.number);
   // 1. A wire on a supply carries the supply's number (v0.5 A23), through plain terminals; its name where its conductor
   // is ticked *Mark with name* (v0.8 E232).
   const fromTerminal = new Set<string>();

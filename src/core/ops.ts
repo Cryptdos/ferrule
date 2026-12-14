@@ -1056,6 +1056,11 @@ export function linkContact(project: Project, contactId: string, coilId: string 
 export function pairLinkEnds(project: Project, aId: string, bId: string | null): void {
   const a = locate(project, aId);
   if (!a || a.el.symbol !== "link") throw new OpError("That isn't a link end");
+  // The legs on every link end this touches, and their colours, before (v0.8 E358): joining fills the *Auto* legs
+  // across the pair, and parting clears and fills again those that had their colour through it.
+  const ends = new Set([aId, ...a.el.links, ...(bId ? [bId, ...(locate(project, bId)?.el.links ?? [])] : [])]);
+  const legs = project.pages.flatMap((pg) => pg.segments).filter((sg) => ends.has(sg.from[0]) || ends.has(sg.to[0]));
+  const had = new Map(legs.map((sg) => [sg.id, sg.colour ?? ""]));
   unlinkAll(project, a.el, () => false);
   if (bId) {
     const b = locate(project, bId);
@@ -1068,6 +1073,11 @@ export function pairLinkEnds(project: Project, aId: string, bId: string | null):
     if (src(a.el) === src(b.el)) b.el.params.source = !src(a.el);
   }
   refreshConductors(project);
+  // Parted from an end (its old partner, or both when unlinked): what had its colour through the link follows (E92).
+  const parted = legs.filter((sg) => !(bId ? [aId, bId] : []).includes(sg.from[0]) && !(bId ? [aId, bId] : []).includes(sg.to[0]));
+  for (const sg of bId ? parted : legs) refollow(project, { legs: [sg.id] }, had.get(sg.id) ?? "");
+  // Joined: the *Auto* legs either side with no colour fill from the other, as drawing a wire between them would.
+  if (bId) fillColours(project, { legs: legs.filter((sg) => !parted.includes(sg)).map((sg) => sg.id) });
 }
 
 /**
@@ -1085,7 +1095,8 @@ export function setConductorNumber(project: Project, conductorId: string, number
   const c = project.conductors.find((x) => x.id === conductorId);
   if (!c) throw new OpError(`No conductor "${conductorId}"`);
   c.number = number.trim();
-  if (locked && c.number) c.locked = true;
+  // A wire locked with no number is locked blank (v0.8 E354): Renumber leaves it so, and it takes no place.
+  if (locked) c.locked = true;
   else delete c.locked;
 }
 

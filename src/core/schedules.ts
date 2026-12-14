@@ -18,6 +18,7 @@ import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
 import { deviceRatingText } from "./devices";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { railFedTests, supplyOf, wireSize } from "./conductors";
+import { lockedBlank } from "./locks";
 import { conductorBand } from "./supplies";
 
 export interface TerminalRow {
@@ -346,6 +347,8 @@ export function wireMarkers(project: Project): MarkerRow[] {
       // The terminal it lands on: on this wire, else on its conductor (through tees and link ends).
       const onSeg = ends.filter((e) => e.el!.symbol === "terminal").map((e) => ({ el: e.el!, page }));
       const cond = project.conductors.find((c) => c.id === seg.conductor);
+      // Locked blank (v0.8 E354): it has no marker.
+      if (cond && lockedBlank(cond)) continue;
       const onCond = (cond?.terminals ?? []).map(([id]) => everywhere.get(id)).filter((x): x is { el: Element; page: Page } => x?.el.symbol === "terminal");
       const term = [...onSeg].sort(order)[0] ?? [...onCond].sort(order)[0];
       // A panel wire on a supply says the supply's number, terminal or not (v0.5 A23); a field core says its terminal.
