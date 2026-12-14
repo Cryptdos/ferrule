@@ -601,18 +601,18 @@ describe("KS-01 sheet 29: field plant drawn in the panel area (E353)", () => {
   });
 });
 
-describe("KS-01 sheet 29: a terminal's box holds its number only (E352)", () => {
-  test("numbers hidden: COM1 and L at the edge, the size they are with numbers shown, never turned; 3 keeps its box", () => {
+describe("KS-01 sheet 29: a terminal's box holds its number only (E352); every terminal has an id (E384)", () => {
+  test("numbers hidden: COM1, L and N at the edge, the size they are with numbers shown, never turned; no number drawn", () => {
     const viewOf = (id: string) => sheets.blank.elements.find((e) => e.symbol === "plant-view" && e.params.plant === id)!;
     const textsOf = (id: string) => localGeometry(viewOf(id), elementTexts(viewOf(id), p)).prims.filter((x): x is Extract<typeof x, { t: "text" }> => x.t === "text");
     const shown = textsOf(plant.idsShown!.id);
     const hidden = textsOf(plant.idsHidden!.id);
-    for (const id of ["COM1", "L"]) {
+    for (const id of ["COM1", "L", "N"]) {
       const h = hidden.find((t) => t.text === id)!;
       expect([h.size, !!h.vertical]).toEqual([shown.find((t) => t.text === id)!.size, false]);
     }
-    expect(hidden.some((t) => t.text === "1" || t.text === "2")).toBe(false);
-    expect(hidden.some((t) => t.text === "3")).toBe(true);
+    expect(hidden.some((t) => ["1", "2", "3"].includes(t.text))).toBe(false);
+    expect(viewOf(plant.idsHidden!.id).params.phide).toBe(true);
   });
 });
 

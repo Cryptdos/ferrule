@@ -16,7 +16,7 @@ import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
 import { ampsRating } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
-import { isBlankKey, terminalLabel } from "./terminals";
+import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pinWithRole, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
@@ -373,7 +373,7 @@ function checkAll(project: Project): Finding[] {
   // Under *Lock numbering* (v0.7 E27) what's unnumbered was added since; lockChecks says so.
   if (unnumbered && !numberingLocked(project)) out.push({ level: "info", message: `${unnumbered} items not numbered yet: press Renumber`, ids: [] });
   out.push(...lockChecks(project));
-  out.push(...terminalNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
+  out.push(...terminalNumberChecks(project), ...hiddenNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
   for (const d of allDetails(project))
     if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `Sheet ${d.page.number}: detail ${d.it.letter ?? "?"} isn't shown on a detail sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
@@ -710,6 +710,29 @@ export function supplyTagChecks(project: Project): Finding[] {
  * Ports that can't take one lead (CK-62, v0.6 E48): a wire whose two ends
  * (link ends and tees followed) are ports, Ethernet to USB or USB-A to USB-A.
  */
+/**
+ * Numbers hidden with a terminal that has no id (CK-112, v0.8 E384): from a file, or an id cleared after the tick.
+ * Its numbers stay drawn, in their boxes, until every terminal has an id; this says which have none.
+ */
+export function hiddenNumberChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const item of project.plant) {
+    if (!item.hideNumbers) continue;
+    const without = terminalsWithoutId(item);
+    if (!without.length) continue;
+    const views = project.pages.flatMap((pg) => pg.elements.filter((e) => e.symbol === "plant-view" && e.params.plant === item.id).map((e) => ({ pg, e })));
+    const first = views[0];
+    const names = without.map((t) => terminalName(item, t) || "–").join(", ");
+    out.push({
+      level: "warning",
+      message: `${plantLabel(item)} hides its terminal numbers but ${without.length === 1 ? `terminal ${names} has` : `terminals ${names} have`} no id: its numbers stay drawn, in their boxes, until every terminal has one`,
+      ...(first ? { pageId: first.pg.id } : {}),
+      ids: first ? views.filter((v) => v.pg === first.pg).map((v) => v.e.id) : [],
+    });
+  }
+  return out;
+}
+
 export function portChecks(project: Project): Finding[] {
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
   const out: Finding[] = [];

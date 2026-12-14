@@ -1875,11 +1875,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
   plant.fanOut = fanOut;
   plant.fanIn = fanIn;
-  // E352: a meter's view with its numbers shown, and its twin with them hidden. A long id (COM1), a short (L) and a
-  // terminal with none (3): hidden, the named two have no box, their ids at the edge as they're written when shown;
-  // 3 keeps its number in its box.
+  // E352: a meter's view with its numbers shown, and its twin with them hidden. A long id (COM1) and short ones (L, N):
+  // hidden, none has a box, each id at the edge as it's written when shown. With numbers hidden every terminal has an
+  // id (E384: 3 was given N, so a box is never beside a bare id).
   for (const [hidden, x] of [[false, 44], [true, 62]] as const) {
-    const m = addPlant(p, "", hidden ? "Meter, numbers hidden" : "Meter, numbers shown", ["1", "2", "3"], { prefix: "P", pins: { "1": { id: "COM1" }, "2": { id: "L" } } });
+    const m = addPlant(p, "", hidden ? "Meter, numbers hidden" : "Meter, numbers shown", ["1", "2", "3"], { prefix: "P", pins: { "1": { id: "COM1" }, "2": { id: "L" }, "3": { id: "N" } } });
     if (hidden) m.hideNumbers = true;
     placePlantView(p, page.id, m.id, [x, 10]);
     plant[hidden ? "idsHidden" : "idsShown"] = m;
@@ -1899,8 +1899,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "number is a clear line under the left wire's colour.",
     "OUT, IN (E353): OUT's fan isn't In the panel, so its",
     "wires are dashed, field wires; IN's is, so its are solid.",
-    "METERS (E352): numbers hidden, COM1 and L are at the",
-    "edge as when shown, no box; 3, with no id, keeps its box.",
+    "METERS (E352, E384): numbers hidden, COM1, L and N are at",
+    "the edge as when shown, no box: every terminal has an id.",
   ]);
   // ---------------------------------------------------------------- 30. From below; a timer's line (v0.8.x16, step 9)
   // E364: a transformer fed from below, *Primary at: Bottom*: the mains rails under it, its secondary's rails above,

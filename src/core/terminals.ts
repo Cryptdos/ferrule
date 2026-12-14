@@ -57,6 +57,16 @@ export function numberTerminals(
 /** A terminal's id, if it has one. */
 export const terminalId = (item: Pick<PlantItem, "pins">, key: string): string => item.pins?.[key]?.id?.trim() ?? "";
 
+/** A plant's terminals with no id (v0.8 E384): with any, its numbers can't be hidden. */
+export const terminalsWithoutId = (item: Pick<PlantItem, "pins" | "terminals">): string[] => item.terminals.filter((t) => !terminalId(item, t));
+
+/**
+ * Whether a plant's terminal numbers are hidden on its views (v0.8 E384): *Hide terminal numbers* ticked and every
+ * terminal with an id. One with none (from a file, or an id cleared after) keeps every number drawn, in its box, so a
+ * box and a bare id are never side by side; Check says why.
+ */
+export const numbersHidden = (item: Pick<PlantItem, "pins" | "terminals" | "hideNumbers">): boolean => item.hideNumbers === true && terminalsWithoutId(item).length === 0;
+
 /** A terminal's number as printed: none for a port kept under its name. */
 export const terminalNumber = (key: string): string => (isPortKey(key) ? "" : key);
 
@@ -82,7 +92,7 @@ export function terminalLabel(item: Pick<PlantItem, "pins" | "terminals" | "poin
   const shared = item.terminals.filter((t) => terminalId(item, t) === id).length > 1;
   if (!shared) return id;
   const group = item.pins?.[key]?.group || item.points?.find((p) => p.pins.includes(key))?.name || "";
-  const apart = item.hideNumbers ? group || terminalNumber(key) : terminalNumber(key) || group;
+  const apart = numbersHidden(item) ? group || terminalNumber(key) : terminalNumber(key) || group;
   return apart ? `${id} (${apart})` : id;
 }
 

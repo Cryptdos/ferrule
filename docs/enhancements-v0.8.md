@@ -4673,7 +4673,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-02's build pack: each page readable on its own on A4, no page crowded; a rail's parts in order with their gaps; the door's cut-outs. `ATS-01`'s kind laid out in a scratch project and built from it.
 
-- [ ] **E384. With terminal numbers hidden, every terminal has an id.** *Tweak. Drawing, Design. E352. A plant's *Hide terminal numbers* (`hideNumbers`, `ops.ts`), the plant view's terminals (`symbols.ts`), Check. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231 (KS-01 sheet 29's METERS: COM1 and L bare, 3 in its box). **For this build**, last in Part C.*
+- [x] **E384. With terminal numbers hidden, every terminal has an id.** *Built: PR 438.* *Tweak. Drawing, Design. E352. A plant's *Hide terminal numbers* (`hideNumbers`, `ops.ts`), the plant view's terminals (`symbols.ts`), Check. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231 (KS-01 sheet 29's METERS: COM1 and L bare, 3 in its box). **For this build**, last in Part C.*
 
   **What's wanted.** *Your remark:* if terminal numbers are hidden, require all terminals to have an ID assigned; a box beside bare ids isn't desirable aesthetically.
 
