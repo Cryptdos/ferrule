@@ -4420,7 +4420,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: a new point set up from Group to In Simulate without a drop-down; a resistance signal skipping Sensor; Change on Form clearing what no longer fits; the points table's three buttons and their dots, red on an interlock naming a part not drawn, amber on an expectation naming a point on no sheet; light and dark.
 
-- [ ] **E347. Interlocks and expectations, built step by step in the fly-out.** *Tweak. E346, v0.6 E16, v0.4.x T1, E172. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups. **For the next fix build**, with E346.*
+- [x] **E347. Interlocks and expectations, built step by step in the fly-out.** *Built: PR 436.* *Tweak. E346, v0.6 E16, v0.4.x T1, E172. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups. **For the next fix build**, with E346.*
 
   **What's wanted.** *Your remark:* improve the interlock and expectations workflow to follow the same progressive format. On 0.8.211 an interlock is a card (*Enable never on while* [searchable list] [on/off], *+ Condition*, *all of* / *any of*) and an expectation another (*… should be* [on/off] *when* [list] [state], *+ and/or…*, *Note*), both under the point's settings.
 
