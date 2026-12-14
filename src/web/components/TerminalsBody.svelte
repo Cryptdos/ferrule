@@ -8,7 +8,7 @@
   import { FORM_GROUPS, OUTPUT_TYPES, PORT_KINDS, POINT_FORMS, POINT_ROLES, type PinRole, type PointForm, type PortKind } from "../../core/model";
   import { addPin, autoNumberTerminals, clearTerminalNumbers, deletePin, isUnnumbered, movePin, nextPinNumber, pinGroups, plantLabel, portGroups, setGroupPort, setQuickEntry, updatePin, updatePlant } from "../../core/ops";
   import { formatQuickEntry, pointOfPin } from "../../core/points";
-  import { terminalLabel } from "../../core/terminals";
+  import { terminalLabel, terminalName, terminalsWithoutId } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
   import { defaultPattern, generateAdds, isDigitalOut, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
@@ -113,6 +113,8 @@
       if (it) pattern.first = Number(nextPinNumber(it)) || pattern.first;
     }
   }
+  /** Its terminals with no id (v0.8 E384): *Hide terminal numbers* waits on them. */
+  const noId = $derived(item ? terminalsWithoutId(item) : []);
 </script>
 
 {#if item}
@@ -236,9 +238,14 @@
     </tbody>
   </table>
   <datalist id={`pts-${item.id}`}>{#each item.points ?? [] as p (p.name)}<option value={p.name}></option>{/each}</datalist>
-  <!-- Hide terminal numbers (v0.7 E4): a terminal with an id shows its id alone; one with none still shows its number. -->
-  <label class="port" title="A terminal with an id shows its id alone on every view; one with no id still shows its number">
-    <input type="checkbox" checked={item.hideNumbers === true} onchange={(e) => editor.apply((p) => updatePlant(p, item.id, { hideNumbers: e.currentTarget.checked }))} /> Hide terminal numbers
+  <!-- Hide terminal numbers (v0.7 E4): every terminal shows its id alone. Ticked only once every terminal has one (v0.8 E384): greyed till then, saying which have none. -->
+  <label
+    class="port"
+    class:off={noId.length > 0 && !item.hideNumbers}
+    title={noId.length && !item.hideNumbers ? `Give ${noId.length === 1 ? "terminal" : "terminals"} ${noId.map((t) => terminalName(item, t) || "–").join(", ")} an id first: with numbers hidden, every terminal shows its id` : "Every terminal shows its id alone on every view, with no box"}
+  >
+    <input type="checkbox" checked={item.hideNumbers === true} disabled={noId.length > 0 && !item.hideNumbers} onchange={(e) => editor.apply((p) => updatePlant(p, item.id, { hideNumbers: e.currentTarget.checked }))} /> Hide terminal numbers
+    {#if noId.length && !item.hideNumbers}<span class="why">{noId.length === 1 ? "terminal" : "terminals"} {noId.map((t) => terminalName(item, t) || "–").join(", ")} {noId.length === 1 ? "has" : "have"} no id</span>{:else if noId.length}<span class="why warn">numbers still drawn: {noId.map((t) => terminalName(item, t) || "–").join(", ")} {noId.length === 1 ? "has" : "have"} no id</span>{/if}
   </label>
   <div class="line">
     <button onclick={addTerminal} title="A terminal numbered one more than the highest">Add terminal</button>
@@ -368,6 +375,17 @@
     border: none;
     background: none;
     color: var(--error);
+  }
+  .port.off {
+    color: var(--text-3);
+  }
+  .why {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--text-3);
+  }
+  .why.warn {
+    color: var(--warn);
   }
   .port {
     display: flex;

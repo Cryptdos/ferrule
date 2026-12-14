@@ -57,7 +57,7 @@ import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTermina
 import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
-import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
+import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xref";
@@ -1491,6 +1491,10 @@ export function updatePlant(
     else delete item.released;
   }
   if (patch.hideNumbers !== undefined) {
+    // Ticked only once every terminal has an id (v0.8 E384).
+    const after = { terminals: patch.terminals ?? item.terminals, pins: patch.pins ?? item.pins };
+    const without = patch.hideNumbers ? terminalsWithoutId(after) : [];
+    if (without.length) throw new OpError(`Give ${without.length === 1 ? "terminal" : "terminals"} ${without.map((t) => terminalName(after, t) || "–").join(", ")} an id first: with numbers hidden, every terminal shows its id`);
     if (patch.hideNumbers) item.hideNumbers = true;
     else delete item.hideNumbers;
   }
@@ -2068,8 +2072,8 @@ export function syncPlantViews(project: Project): void {
       el.params.ppins = item ? plantPinsParam(item, project, new Set(show)) : "[]";
       delete el.params.pgroups;
       el.params.pbo = item?.power === "others";
-      // Hide terminal numbers (v0.7 E4).
-      if (item?.hideNumbers) el.params.phide = true;
+      // Hide terminal numbers (v0.7 E4), only once every terminal has an id (v0.8 E384).
+      if (item && numbersHidden(item)) el.params.phide = true;
       else delete el.params.phide;
       // Plant not *In the panel* (v0.8 E353): its view's wires are field wires by themselves, wherever it's drawn.
       if (item && !item.module && !item.inPanel) el.params.pfield = true;

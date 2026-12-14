@@ -100,6 +100,8 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     expect(terminalLabel(r, "61")).toBe("RET (61)");
     expect(terminalLabel(r, "64")).toBe("S");
     expect(terminalLabel(r, "71")).toBe("71");
+    // Numbers hidden only once every terminal has an id (v0.8 E384).
+    updatePlant(p, r.id, { pins: { ...r.pins, "71": { id: "A" }, "72": { id: "B" } } });
     updatePlant(p, r.id, { hideNumbers: true });
     expect(terminalLabel(r, "62")).toBe("RET (IN 2)");
     expect(terminalName(r, "62")).toBe("RET");
