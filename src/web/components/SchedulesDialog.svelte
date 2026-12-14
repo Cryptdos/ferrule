@@ -6,6 +6,8 @@
   import { CABLE_COLS, NAMED_CABLE_COLS, POINTS_COLS, billOfMaterials, cutList, pieceNumbers, cableCsvRows, cableSchedule, namedCableCsvRows, namedCables, groupMarkers, ioSchedule, terminalMarkerRows, terminalMarkers, plantPointsSchedule, pointsSchedule, terminalSchedule, toCsv, wireMarkers } from "../../core/schedules";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
+  import Swatch from "./Swatch.svelte";
+  import { colourCode } from "../../core/wirecolours";
   import { networkCsvRows, networkSchedule } from "../../core/addresses";
   import { testHead, testSheetCsv, testSheets, testSheetsHtml } from "../../core/testsheets";
 
@@ -144,7 +146,7 @@
       {:else}
         <thead><tr><th>Marker</th><th>What</th><th>Wire</th><th>Colour</th><th>Size (mm²)</th><th>Sheet-col</th></tr></thead>
         <tbody>
-          {#each wires as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{r.colour}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
+          {#each wires as r, i (i)}<tr><td>{r.text}</td><td>{r.what}</td><td>{r.wire}</td><td>{#if r.colour}<span class="cw"><Swatch code={colourCode(r.colour)} /> {r.colour}</span>{/if}</td><td>{r.size}</td><td>{r.where}</td></tr>{/each}
         </tbody>
       {/if}
     </table>

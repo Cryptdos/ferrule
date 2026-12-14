@@ -129,6 +129,8 @@ export interface FieldChoice {
   now: string;
   /** The item it's of, where its group folds by item (a plant's fields, v0.8 E334): its tag. */
   of?: string;
+  /** A conductor's colour code (v0.8 E348): its line shows the colour as a swatch beside its name. */
+  colour?: string;
 }
 
 /**
@@ -165,6 +167,7 @@ export function fieldChoices(project: FieldProject & Pick<Project, "project">, a
     field: `{supply:${d.id}}`,
     name: `${project.supplies?.find((x) => x.id === d.supply)?.name ?? "Supply"} ${d.name}`,
     now: conductorLine(project, d),
+    ...(d.colour ? { colour: d.colour } : {}),
   }));
   return [
     { group: "Project", fields: proj },
