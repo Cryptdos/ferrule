@@ -2142,6 +2142,48 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(10, 70, [
     "CONTROLLER OUTPUTS (E338, E339): the DO-4 is Relay, 2 A a channel (from Generate). DO1's interposing relay is quiet, its contact switching a heater; DO2 switches a 690 W heater straight, 3 A: warned, switch it through a relay. DO3 is set apart as Transistor and lights a 24 V AC lamp: warned, DC only. The power supply module's 24 V out is 0.2 A; its four transmitters take 0.24 A: warned. Simulate shows each over its limit when on.",
   ]);
+  // ---------------------------------------------------------------- 35. Screens (v0.8.x16, step 20)
+  // E342: three NTC sensors on a UIO-4, each core out through X12 at the boundary. The first unscreened (warned); the
+  // second screened, its drain on an earth terminal in X12 (quiet); the third screened, its drain straight onto an
+  // earth rail in the field (warned), as sheet 3's temperature sensor's is.
+  const scrSheet = sheet("Screens");
+  page = scrSheet;
+  setBoundary(p, page.id, 44);
+  const uio3 = addModule(p, ctrl.id, { type: "uio", channels: 4, pattern: uioPattern });
+  plant.uio3 = uio3;
+  const u3 = (ch: string) => (uio3.points ?? []).find((q) => q.name === ch)!.pins;
+  for (const ch of ["IO1", "IO2", "IO3"]) updatePoint(p, uio3.id, ch, { form: "analogue-in", roles: { [u3(ch)[0]!]: "signal", [u3(ch)[1]!]: "return" } });
+  const u3V = placePlantView(p, scrSheet.id, uio3.id, [10, 16], 4);
+  parts.uio3 = u3V;
+  const scrRail = rail(EARTH_DIST, 60, 76, 60);
+  const cases: [string, string, number][] = [
+    ["Temperature sensor, unscreened", "IO1", 20],
+    ["Temperature sensor, screened to the strip", "IO2", 50],
+    ["Temperature sensor, screened to earth", "IO3", 80],
+  ];
+  const scrs: Element[] = [];
+  for (const [desc, ch, x] of cases) {
+    const it = addPlant(p, "", desc, ["1", "2"], { prefix: "B", points: [{ name: "Value", form: "analogue-out", pins: ["1", "2"], roles: { "1": "signal", "2": "return" }, signal: "NTC 10k" }] });
+    const v = placePlantView(p, scrSheet.id, it.id, [x, 58]);
+    allocate(p, it.id, "Value", { module: uio3.id, point: ch });
+    const xs = ["1", "2"].map((pin) => terminalPoint(v, pin)![0]);
+    const ts = xs.map((tx) => add("terminal", tx, 44, { params: { strip: "X12" } }));
+    // The panel's side white, the signals' colour (as KS-01's other panel signal wires).
+    const inPanel = [w([u3V, u3(ch)[0]!], [ts[0]!, "1"]), w([u3V, u3(ch)[1]!], [ts[1]!, "1"])];
+    setWireColour(p, scrSheet.id, inPanel.map((x) => x.id), "Wh");
+    w([ts[0]!, "2"], [v, "1"]);
+    w([ts[1]!, "2"], [v, "2"]);
+    if (ch !== "IO1") scrs.push(add("screen", xs[0]!, 50, { params: { span: xs[1]! - xs[0]!, cable: "2C 0.75 mm² SCREENED" } }));
+  }
+  // The second's drain on a terminal in X12 beside its cores (plain: it carries the screen to the panel's side); the third's on the earth rail below.
+  const scrTerm = add("terminal", terminalPoint(scrs[0]!, "E")![0] + 2, 44, { params: { strip: "X12" } });
+  w([scrs[0]!, "E"], [scrTerm, "2"]);
+  w([scrs[1]!, "E"], [scrRail, String(Math.round(terminalPoint(scrs[1]!, "E")![0] + 2 - scrRail.pos[0]))]);
+  parts.screenToStrip = scrs[0]!;
+  parts.screenToEarth = scrs[1]!;
+  note(10, 80, [
+    "SCREENS (E342): three NTC sensors out through X12. The first has no screen: warned. The second's screen drains to a terminal in X12: quiet. The third's drains straight onto the earth rail: warned, as sheet 3's temperature sensor's is.",
+  ]);
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
   renumber(p);

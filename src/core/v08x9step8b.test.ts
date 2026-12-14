@@ -13,12 +13,12 @@ const props = readFileSync(new URL("../web/components/GaProps.svelte", import.me
 describe("E230: the earth points a job needs are said", () => {
   test("in a bar's Properties and as Check's info line, always once one's drawn; short, the warning", () => {
     const { project: p, ga, sheets } = buildKs01(null);
-    expect(earthPointsLine(p)).toBe("4 earth connections on the drawing; the layout's bars have 5 ways");
+    expect(earthPointsLine(p)).toBe("5 earth connections on the drawing; the layout's bars have 5 ways");
     expect(props).toContain("{@const need = earthPointsLine(editor.project)}");
     const said = () => checkProject(p).filter((f) => /earth connection/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
-    expect(said()).toEqual([`info: Sheet ${sheets.doorPlate.number}: 4 earth connections on the drawing; the layout's bars have 5 ways`]);
+    expect(said()).toEqual([`info: Sheet ${sheets.doorPlate.number}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
     deleteGaItems(p, sheets.doorPlate.id, [ga.earthBar2!.id]);
-    expect(said()).toEqual([`warning: Sheet ${sheets.doorPlate.number}: 4 earth connections on the drawing; the layout's bars have 3 ways: 1 short`]);
+    expect(said()).toEqual([`warning: Sheet ${sheets.doorPlate.number}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
   });
   test("none drawn: nothing said", () => {
     expect(earthPointsLine(newProject("x"))).toBeNull();

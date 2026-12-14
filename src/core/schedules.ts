@@ -281,13 +281,21 @@ export function namedCables(project: Project): NamedCable[] {
  * route crosses its line, in order along it. Its own drain wires aren't cores.
  */
 export function screenCores(page: Page, el: Element): string[] {
+  return [...new Set(screenCrossings(page, el).map((h) => h.conductor))];
+}
+
+/**
+ * The wires a cable screen is drawn across, each once (v0.8 E342): its segment and its conductor, in order along it.
+ * Two cores of one conductor (a common shared by channels) are told apart by their wires.
+ */
+export function screenCrossings(page: Page, el: Element): { conductor: string; seg: string }[] {
   const span = typeof el.params.span === "number" ? el.params.span : 3;
   const [a, b] = [rotate([-1, 0], el.rot), rotate([span + 1, 0], el.rot)].map(([x, y]) => [x + el.pos[0], y + el.pos[1]] as Vec);
   const across = a![1] === b![1];
   const lo = across ? Math.min(a![0], b![0]) : Math.min(a![1], b![1]);
   const hi = across ? Math.max(a![0], b![0]) : Math.max(a![1], b![1]);
   const at = across ? a![1] : a![0];
-  const hits: { conductor: string; along: number }[] = [];
+  const hits: { conductor: string; seg: string; along: number }[] = [];
   for (const seg of page.segments) {
     if (seg.from[0] === el.id || seg.to[0] === el.id) continue;
     const pts = routeOf(page, seg);
@@ -297,12 +305,14 @@ export function screenCores(page: Page, el: Element): string[] {
       const [u, v1, v2] = across ? [p[0], p[1], q[1]] : [p[1], p[0], q[0]];
       const square = across ? p[0] === q[0] : p[1] === q[1];
       if (square && u > lo && u < hi && Math.min(v1, v2) <= at && Math.max(v1, v2) >= at) {
-        if (!hits.some((h) => h.conductor === seg.conductor)) hits.push({ conductor: seg.conductor, along: u });
+        if (!hits.some((h) => h.seg === seg.id)) hits.push({ conductor: seg.conductor, seg: seg.id, along: u });
         break;
       }
     }
   }
-  return hits.sort((x, y) => x.along - y.along).map((h) => h.conductor);
+  // Each wire once; screenCores gives each conductor once.
+  const sorted = hits.sort((x, y) => x.along - y.along);
+  return sorted.map(({ conductor, seg }) => ({ conductor, seg }));
 }
 
 export interface MarkerRow {

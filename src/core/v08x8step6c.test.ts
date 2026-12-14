@@ -170,18 +170,18 @@ describe("E149: an earth bar on the layout", () => {
 
 describe("E149: Check counts the earth connections against the bars' points (CK-84)", () => {
   const msgs = (q: Project) => checkProject(q).filter((m) => /earth connection/.test(m.message)).map((m) => `${m.level}: ${m.message}`);
-  test("KS-01: 4 earth connections, two bars of 3 and 2 points: said, as info (E230)", () => {
-    expect(earthConnections(ks)).toBe(4);
+  test("KS-01: 5 earth connections, two bars of 3 and 2 points: said, as info (E230)", () => {
+    expect(earthConnections(ks)).toBe(5); // With sheet 35's screen drained onto the earth rail (v0.8 E342).
     const pg = ks.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
-    expect(msgs(ks)).toEqual([`info: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 5 ways`]);
+    expect(msgs(ks)).toEqual([`info: Sheet ${pg.number}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
   });
   test("either bar alone is short; neither: no earth bar", () => {
     const q = copy(ks);
     const pg = q.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
     deleteGaItems(q, pg.id, [ga.earthBar2!.id]);
-    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 4 earth connections on the drawing; the layout's bars have 3 ways: 1 short`]);
+    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
     deleteGaItems(q, pg.id, [ga.earthBar1!.id]);
-    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 4 earth connections and no earth bar on the layout`]);
+    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 5 earth connections and no earth bar on the layout`]);
   });
   test("with no backplate laid out, the count still said (E230)", () => {
     const q = copy(ks);
@@ -189,7 +189,7 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
       pg.gaItems = (pg.gaItems ?? []).filter((it) => it.kind !== "earthbar");
       if (pg.ga?.view === "backplate") pg.ga.view = "door-back";
     }
-    expect(msgs(q)).toEqual(["info: 4 earth connections on the drawing; no backplate laid out yet for its earth bars"]);
+    expect(msgs(q)).toEqual(["info: 5 earth connections on the drawing; no backplate laid out yet for its earth bars"]);
   });
   test("a wire counts once, though both its ends are on earth", () => {
     const q = newProject("x");
