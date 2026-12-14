@@ -9,7 +9,8 @@ import type { ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
 import { deviceKeySuits, plantLabel } from "./ops";
-import { getSymbol } from "./symbols";
+import { getSymbol, isolatorAux } from "./symbols";
+import { slavesOf } from "./xref";
 import { displayTag } from "./tags";
 import { resolveFields } from "./fields";
 import { stripTerminals } from "./strips";
@@ -214,4 +215,39 @@ export function rowPlaced(project: Project, key: string): boolean {
     return onGa((refs) => refs.some((r) => views.has(r)));
   }
   return false;
+}
+
+/** How many poles a coil's contacts use (its symbol's own, and the Contacts it drives), as Check counts them (v0.8 E363). */
+export function polesUsed(project: Project, el: Element): number {
+  if (el.symbol !== "coil") return 0;
+  return slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + isolatorAux(s.el).length : 1), 0);
+}
+
+/** What the parts in some rows need of a device (v0.8 E348, a part's *Device* step): the poles the most of them use. */
+export function rowsNeed(project: Project, rows: readonly DeviceRow[]): { poles: number; by?: string } {
+  let poles = 0;
+  let by: string | undefined;
+  for (const r of rows) {
+    if (!r.key.startsWith("el:")) continue;
+    const id = r.key.slice(3);
+    const el = project.pages.flatMap((p) => p.elements).find((e) => e.id === id);
+    const n = el ? polesUsed(project, el) : 0;
+    if (n > poles) {
+      poles = n;
+      by = r.tag;
+    }
+  }
+  return { poles, ...(by ? { by } : {}) };
+}
+
+/**
+ * Why a device can't be given to these parts (v0.8 E348: *what isn't offered is shown with why*), or undefined where
+ * it can: a kind that isn't theirs, or fewer poles than one of them uses.
+ */
+export function whyNot(project: Project, rows: readonly DeviceRow[], d: Pick<ProjectDevice, "kind" | "poles">): string | undefined {
+  const off = rows.find((r) => !deviceSuits(d, r));
+  if (off) return `it's ${SUITS.find((s) => s.key === d.kind)?.label.toLowerCase() ?? d.kind}: not for ${off.type.toLowerCase()}`;
+  const need = rowsNeed(project, rows);
+  if (need.poles && typeof d.poles === "number" && d.poles < need.poles) return `${d.poles} pole${d.poles === 1 ? "" : "s"}: ${need.by} uses ${need.poles}`;
+  return undefined;
 }

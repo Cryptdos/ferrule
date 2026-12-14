@@ -9,6 +9,7 @@
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DeviceProps from "./DeviceProps.svelte";
+  import DeviceSetUp from "./DeviceSetUp.svelte";
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
 
@@ -25,6 +26,7 @@
   let setUpFor = $state("");
   const setUp = $derived(!!row && setUpFor === row.key);
   const allRows = $derived(deviceRows(editor.project));
+  let tab: "steps" | "edit" = $state("steps");
 </script>
 
 <div class="prow">
@@ -38,7 +40,7 @@
         <span class="sub">{[row.what || row.type, dev ? dev.name : "no device yet"].join(" · ")}</span>
       </div>
       <span class="grow"></span>
-      {#if dev}<button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up its device: edit it here"><Icon name="setup" /></button>{/if}
+      <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : row.key), (tab = "steps"))} title="Set up: its device, as steps"><Icon name="setup" /></button>
       {#if at}<button onclick={() => editor.goTo(at, { workbench: true })} title="Go to it on the drawing">Go to it</button>{/if}
     </div>
     <div class="card">
@@ -57,7 +59,7 @@
             <option value="">● none yet</option>
             {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
           </select>
-          {#if dev}<button class="link" onclick={() => (setUpFor = row.key)} title="Edit its device in the fly-out">Set up</button>{/if}
+          <button class="link" onclick={() => ((setUpFor = row.key), (tab = "steps"))} title="Its device as steps in the fly-out">Set up</button>
         </div>
         {#if dev}
           <!-- What its device says (v0.8 E265): read here, edited in the fly-out (v0.8 E348). -->
@@ -76,15 +78,40 @@
     <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set device</em> in the list's head gives them all one.{/if} Parts are made and deleted in Draft.</p>
   {/if}
 </div>
-{#if row && dev && setUp}
-  <!-- Its device, edited in the fly-out (v0.8 E348): the Devices window's page, here. -->
-  <Flyout title="Device: {dev.name}" hint="of {row.tag || row.type} · every part given it follows · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
-    <DeviceProps {editor} rows={allRows} pick={{ device: dev.id }} />
+{#if editor.ticksSetUp && editor.deviceTicks.length}
+  <!-- The ticked parts' device, set together (v0.8 E348: Set device), as steps. -->
+  <Flyout title="Set device: {editor.deviceTicks.length} picked" hint="every ticked part · Esc closes it" icon="devices" onclose={() => (editor.ticksSetUp = false)}>
+    <DeviceSetUp {editor} keys={editor.deviceTicks} />
+  </Flyout>
+{:else if row && setUp}
+  <!-- Its device as steps (v0.8 E348), and the device itself edited on its second tab. -->
+  <Flyout title="Set up: {row.tag || row.type}" hint="{row.what || row.type} · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
+    {#snippet tabs()}
+      <button class="ftab" class:on={tab === "steps"} onclick={() => (tab = "steps")}>Its device</button>
+      {#if dev}<button class="ftab" class:on={tab === "edit"} onclick={() => (tab = "edit")} title="Every part given it follows">Edit {dev.name}</button>{/if}
+    {/snippet}
+    {#if tab === "edit" && dev}
+      <DeviceProps {editor} rows={allRows} pick={{ device: dev.id }} />
+    {:else}
+      {#key row.key}<DeviceSetUp {editor} keys={[row.key]} />{/key}
+    {/if}
   </Flyout>
 {/if}
 </div>
 
 <style>
+  button.ftab {
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    padding: 6px 10px;
+    color: var(--text-2);
+  }
+  button.ftab.on {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
   /* The page and its fly-out (v0.8 E348). */
   .prow {
     position: relative;

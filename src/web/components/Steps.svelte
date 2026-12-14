@@ -28,9 +28,12 @@
 
   const answered = (s: StepDef) => s.answer !== undefined && s.answer !== "";
   const done = $derived(steps.filter(answered).length);
-  /** Opened with nothing chosen: the first step still to answer. */
+  /** Opened with nothing chosen: the first step still to answer; all answered, every one folded to its line. */
   $effect(() => {
-    if (!open || !steps.some((s) => s.key === open)) untrack(() => (open = steps.find((s) => !answered(s))?.key ?? steps[0]?.key ?? ""));
+    if (!open || !steps.some((s) => s.key === open)) {
+      const next = steps.find((s) => !answered(s))?.key ?? "";
+      if (untrack(() => open) !== next) untrack(() => (open = next));
+    }
   });
   /** The open step answered after it opened: on to the next one still to answer. */
   let wasAnswered = $state<{ key: string; was: boolean }>({ key: "", was: false });
