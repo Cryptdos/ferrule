@@ -204,6 +204,8 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 
 - **Step 6 (PR 416): E353.** A plant view carries `pfield` (set by `syncPlantViews` for plant, not a module, that isn't *In the panel*), read by `fieldEnd`; `setPlantDesign` resyncs on *In the panel*. Such a view is out of the panel for `isFieldLink` too, so a wire straight from a module to field plant stays one conductor (nine older tests drew exactly that and caught it; a tenth, v0.7's E26 colour through a *Through* point, now ticks its meter *In the panel*, since field plant's wires take no colour by themselves). **Sheets that move:** KS-01 5 (M5-34's wires from its module, dashed now; Check's two *no colour* warnings for them go, as a field core needs none) and 29 (its case, OUT and IN; IN's two uncoloured panel wires gain that warning). No other example has field plant wired above a boundary or on a sheet with none.
 
+- **Step 7 (PR 417): E352.** No example or KS-01 sheet hid its numbers, so no print moved but KS-01 29's new case (*METERS*: a meter's view shown and its twin hidden, COM1, L and a terminal with none, on the top edge; the view's other edges use the same code, read in the test). v0.7's and v0.8 E15's tests of the id in the box (`v07step3`, `v08step2`) now hold E352's rule. *To look at* asks for all four edges on *Plant and module views*: the case is on sheet 29 with the others, top edge only, as a view's edges are drawn by one rule.
+
 ## 7. What follows
 
 The seventeenth fix build: what testing these three builds finds. E359 when the numbering is ruled. Round one closes on the user's word.

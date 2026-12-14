@@ -4084,20 +4084,25 @@ export function viewLayout(el: Element) {
   // top, wrapping to two lines where it's long; beside it, across, on the left and right). With *Hide terminal
   // numbers* (v0.7 E4) the name takes the number's box: across where every name is one or two characters, else as
   // tall as the longest needs, each written across if it's one or two characters and up its box if longer (v0.8 E15).
+  // With *Hide terminal numbers* (v0.8 E352, turning round v0.7 E4's and E15's id in the box): a terminal with a name
+  // has no box, its name at the edge in the box's place, as it's written with numbers shown (small, up to two lines on
+  // the top and bottom, across on the left and right); one with none still shows its number in its box. The row is as
+  // deep as the names need, and a box's depth where one is drawn among them.
   const hide = bool(el, "phide", false);
   const ids = shown.map(pinId).filter(Boolean);
   const anyId = ids.length > 0;
-  const idsAcross = ids.every((i) => [...i].length <= 2);
-  const longest = Math.max(0, ...ids.map((i) => textWidth(i, TAG)));
-  const termLines = (t: string): string[] => (!hide && pinId(t) ? wrapText(pinId(t), DETAIL, P - 0.4).slice(0, 2) : []);
+  const hideIds = hide && anyId;
+  const boxed = !hide || shown.some((t) => !pinId(t));
+  const termLines = (t: string): string[] => (pinId(t) ? wrapText(pinId(t), DETAIL, P - 0.4).slice(0, 2) : []);
   const nameLines = Math.max(0, ...shown.map((t) => termLines(t).length));
-  const numH = hide && anyId ? 0 : B;
-  const idH = hide && anyId ? (idsAcross ? B : Math.max(B, Math.ceil((longest + 0.4) * 2) / 2)) : nameLines ? Math.ceil((nameLines * DETAIL * LINE + 0.5) * 2) / 2 : 0;
-  const rowH = numH + idH;
-  // Down the left and right the name stands beside its box, across.
-  const nameAcrossW = Math.max(0, ...shown.map((t) => (!hide && pinId(t) ? textWidth(pinId(t), DETAIL) : 0)));
-  const idW = hide && anyId ? Math.max(B, Math.ceil((longest + 0.8) * 2) / 2) : nameAcrossW ? Math.ceil((nameAcrossW + 0.8) * 2) / 2 : 0;
-  const rowW = numH + idW;
+  const linesH = nameLines ? Math.ceil((nameLines * DETAIL * LINE + 0.5) * 2) / 2 : 0;
+  const numH = hideIds ? 0 : B;
+  const idH = linesH;
+  const rowH = hideIds ? Math.max(linesH, boxed ? B : 0) : numH + idH;
+  // Down the left and right the name stands beside its box, across (at the edge, with numbers hidden).
+  const nameAcrossW = Math.max(0, ...shown.map((t) => (pinId(t) ? textWidth(pinId(t), DETAIL) : 0)));
+  const idW = nameAcrossW ? Math.ceil((nameAcrossW + 0.8) * 2) / 2 : 0;
+  const rowW = hideIds ? Math.max(idW, boxed ? B : 0) : numH + idW;
 
   // --- The top and bottom: each laid out as the usual view lays out its row, its first terminal at 0.
   // Names are measured at the group size, as the usual view always has.
@@ -4391,7 +4396,6 @@ export function viewLayout(el: Element) {
     rowH,
     idW,
     rowW,
-    idsAcross,
     bands: { top: dT, bottom: dB, left: dL, right: dR },
     nameBand: module ? { side: atSide, lines: atSide ? blockLines : bandLines, heading: headText, w: atSide ? blockW : 0, h: atSide ? blockH : bandH } : null,
     nameLines,
@@ -4510,49 +4514,46 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
   // Each terminal (v0.8 E144): its number in a square box on the edge, where the wire lands, at 2.5 mm where it fits
   // and 1.8 mm where it's longer; its name small beside it, inside the box: over it on the bottom edge, under it on the
   // top, up to two lines, and across beside it on the left and right. A port's symbol takes the number box's place
-  // (v0.6 E48). With *Hide terminal numbers* (v0.7 E4) the name is in the box at 2.5 mm, across, or up it where it's
-  // longer than two characters and any is (v0.8 E15).
-  const { numH, idH, rowH, idW, rowW, idsAcross } = lay;
+  // (v0.6 E48). With *Hide terminal numbers* (v0.8 E352) a terminal with a name has no box: its name is at the edge,
+  // written as it is with the number shown; one with none keeps its number in its box (v0.7 E4).
+  const { numH, rowH, rowW } = lay;
   const hide = bool(el, "phide", false);
-  // Text in a box: across, centred; or up it.
+  // Text in a box: across, centred.
   const across = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => text(cx, cy + (size * CAP_HEIGHT) / 2, s, size, "middle", role);
-  const up = (cx: number, cy: number, s: string, size: number, role: TextRole): Prim => ({ t: "text", at: [cx + size * CAP_HEIGHT * 0.5, cy], text: s, size, anchor: "middle", role, vertical: true });
-  const named = (cx: number, cy: number, s: string, role: TextRole) => (idsAcross || [...s].length <= 2 ? across(cx, cy, s, TAG, role) : up(cx, cy, s, TAG, role));
   const numSize = (s: string) => (textWidth(s, TAG) <= B - 0.3 ? TAG : DETAIL);
   const nameLh = DETAIL * LINE;
   for (const tm of lay.terms) {
     const a = tm.x;
     const id = tm.pinId;
-    const lines = !hide && id ? wrapText(id, DETAIL, PLANT.pitch - 0.4).slice(0, 2) : [];
+    // With numbers hidden, a named terminal's name starts at the edge, where its box would be (E352).
+    const off = hide && id ? 0 : numH;
+    const lines = id ? wrapText(id, DETAIL, PLANT.pitch - 0.4).slice(0, 2) : [];
     if (tm.side === "top" || tm.side === "bottom") {
       const onTop = tm.side === "top";
       const yAt = (from: number, depth: number) => (onTop ? top + from : bottom - from - depth);
-      if (hide && id) {
-        prims.push(rect(a - half, yAt(0, idH), B, idH), named(a, yAt(0, idH) + idH / 2, id, "term"));
-        continue;
+      if (!(hide && id)) {
+        if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
+        else prims.push(rect(a - half, yAt(0, B), B, B), across(a, yAt(0, B) + B / 2, tm.name, numSize(tm.name), "term"));
       }
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
-      else prims.push(rect(a - half, yAt(0, numH), B, numH), across(a, yAt(0, numH) + numH / 2, tm.name, numSize(tm.name), "term"));
       // The name beside the box, inside: its last line nearest the box on the bottom edge, its first on the top.
       lines.forEach((l, i) => {
-        const y = onTop ? top + numH + 0.25 + DETAIL * CAP_HEIGHT + i * nameLh : bottom - numH - 0.3 - (lines.length - 1 - i) * nameLh;
-        prims.push(text(a, y, l, DETAIL, "middle", "note"));
+        const y = onTop ? top + off + 0.25 + DETAIL * CAP_HEIGHT + i * nameLh : bottom - off - 0.3 - (lines.length - 1 - i) * nameLh;
+        prims.push(text(a, y, l, DETAIL, "middle", hide ? "term" : "note"));
       });
     } else {
       const onLeft = tm.side === "left";
       const xAt = (from: number, depth: number) => (onLeft ? left + from : right - from - depth);
-      if (hide && id) {
-        prims.push(rect(xAt(0, idW), a - half, idW, B), across(xAt(0, idW) + idW / 2, a, id, TAG, "term"));
-        continue;
+      if (!(hide && id)) {
+        if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
+        else prims.push(rect(xAt(0, B), a - half, B, B), across(xAt(0, B) + B / 2, a, tm.name, numSize(tm.name), "term"));
       }
-      if (tm.port) prims.push(...portPrims(tm.port, tm.at, tm.dir, tm.connector));
-      else prims.push(rect(xAt(0, numH), a - half, numH, B), across(xAt(0, numH) + numH / 2, a, tm.name, numSize(tm.name), "term"));
-      if (!hide && id) {
+      if (id) {
         const y = a + (DETAIL * CAP_HEIGHT) / 2;
-        prims.push(onLeft ? text(left + numH + 0.4, y, id, DETAIL, "start", "note") : text(right - numH - 0.4, y, id, DETAIL, "end", "note"));
+        prims.push(onLeft ? text(left + off + 0.4, y, id, DETAIL, "start", hide ? "term" : "note") : text(right - off - 0.4, y, id, DETAIL, "end", hide ? "term" : "note"));
       }
     }
   }
+  void rowW;
   // Each named group: its bracket beside its boxes, its name beyond it (v0.6 E1), the same on every side.
   const lh = (module ? DETAIL : PLANT.group) * LINE;
   for (const g of lay.groups) {

@@ -56,7 +56,7 @@ describe("v0.8 E8, E9, E13: every mark has an outline, and the outline is what's
 });
 
 describe("v0.8 E15: a terminal id that fits across is written across (with Hide terminal numbers, since v0.8 E144)", () => {
-  test("⊥ and –V across, Y40 up, on one view; the boxes as tall as Y40 needs", () => {
+  test("⊥, –V and Y40 all across at the edge, none turned (v0.8 E352)", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const bat = addPlant(p, "BAT-01", "", ["1", "2", "3"], { pins: { "1": { id: "Y40" }, "2": { id: "⊥" }, "3": { id: "–V" } } });
@@ -64,11 +64,11 @@ describe("v0.8 E15: a terminal id that fits across is written across (with Hide 
     const v = placePlantView(p, pg, bat.id, [30, 30]);
     syncPlantViews(p);
     const lay = viewLayout(v);
-    expect(lay.idsAcross).toBe(false);
-    expect(lay.idH).toBeGreaterThan(2);
+    // Turned round by v0.8 E352: with numbers hidden every id is at the edge, small, none turned on its side.
+    expect(lay.numH).toBe(0);
     const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
     const vert = (s: string) => !!ts.find((x) => x.text === s)!.vertical;
-    expect([vert("Y40"), vert("⊥"), vert("–V")]).toEqual([true, false, false]);
+    expect([vert("Y40"), vert("⊥"), vert("–V")]).toEqual([false, false, false]);
   });
 
   test("with its numbers shown (v0.8 E144), every name is written across, small, beside its number's box", () => {
