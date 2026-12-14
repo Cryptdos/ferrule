@@ -35,7 +35,8 @@ describe("E288: Dark's values are Dark+'s", () => {
     for (const n of ["good", "lit", "violet"]) expect(val(dark, `${n}-bg`)).toMatch(new RegExp(`^color-mix\\(in srgb, ${val(dark, n)} \\d+%, #252526\\)$`));
   });
   test("every filled button reads fill, not the accent", () => {
-    for (const f of ["RenumberDialog", "ToDrawView", "DesignTemplatesDialog", "DuplicateDialog", "EditorView", "SuggestDialog", "SimPanel", "PointTerminals"]) {
+    // The Templates window went into New plant's Start from (v0.8 E348).
+    for (const f of ["RenumberDialog", "ToDrawView", "DuplicateDialog", "EditorView", "SuggestDialog", "SimPanel", "PointTerminals"]) {
       const src = readFileSync(new URL(`../web/components/${f}.svelte`, import.meta.url), "utf8");
       expect(src, f).toContain("background: var(--fill);");
       expect(src, f).not.toMatch(/background: var\(--accent\);\s*(border-color: var\(--accent\);\s*)?color: var\(--on-accent\);/);

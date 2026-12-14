@@ -6,6 +6,8 @@ const web = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url),
 const view = web("components/DesignView.svelte");
 const page = web("components/PlantPage.svelte");
 const props = web("components/DesignProps.svelte");
+/** A plant's settings, as steps since v0.8 E348. */
+const setup = web("components/PlantSetUp.svelte");
 const markup = (s: string) => s.slice(s.indexOf("</script>"), s.indexOf("<style>"));
 
 describe("E292: Equipment has no Properties column", () => {
@@ -18,7 +20,7 @@ describe("E292: Equipment has no Properties column", () => {
     const m = markup(page);
     const fly = m.indexOf('<Flyout title="Set up: {plantLabel(plant)}"');
     expect(fly).toBeGreaterThan(0);
-    expect(m.indexOf('<DesignProps {editor} part="plant" />')).toBeGreaterThan(fly);
+    expect(m.indexOf("<PlantSetUp {editor} {plant} />")).toBeGreaterThan(fly);
     expect(m).toContain('<DesignProps {editor} part="point" />');
     expect(m).toContain('<div class="block"><DesignProps {editor} part="system" /></div>');
     // The fly-out after the page's own column, in its row.
@@ -30,8 +32,8 @@ describe("E292: Equipment has no Properties column", () => {
     expect(ev).toContain("if (editor.designPick.point && editor.designPick.plant.length) editor.designPick = { plant: editor.designPick.plant };");
   });
   test("the plant block starts with its device, and has no Properties chrome or buttons of its own", () => {
-    const m = markup(props);
-    expect(m.indexOf("<label>Device")).toBeLessThan(m.indexOf("<label>Tag"));
+    const m = markup(setup);
+    expect(setup.indexOf('key: "device", label: "Device"')).toBeLessThan(setup.indexOf('key: "tag",'));
     expect(m).not.toContain('<span class="title">Properties</span>');
     for (const t of ["Delete plant</button>", ">Duplicate ×n…</button>", ">Save as template…</button>", "editor.openTerminals(plant.id)"]) expect(m).not.toContain(t);
   });
@@ -71,11 +73,10 @@ describe("E277: a plant's terminals on its page, under its points", () => {
 
 describe("E279: with no device, the Devices window; no *Set on its device*", () => {
   test("the block's quiet line and a supply point's note", () => {
-    const m = markup(props);
-    expect(m).toContain('{#if plantDev}<button class="link" onclick={() => editor.goToDevice(plantDev.id)}');
-    expect(m).toContain('{:else}<button class="link" onclick={() => editor.openDevices([])}');
+    const m = markup(setup);
+    expect(m).toContain('{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])}');
     expect(m).not.toContain("editor.showDevice(");
-    expect(m).toContain("{#if pdev} Set on its device.");
+    expect(markup(props)).toContain("{#if pdev} Set on its device.");
   });
   test("a part's page with no device", () => {
     expect(web("components/PartPage.svelte")).toContain("onclick={() => editor.openDevices([])}");

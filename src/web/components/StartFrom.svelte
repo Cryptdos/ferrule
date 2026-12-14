@@ -202,7 +202,15 @@
         <label class="tick"><input type="radio" name="take" checked={mode === m.value} onchange={() => (mode = m.value)} /> {m.label}</label>
       {/each}
       <p class="hint">{read.rows.length} row{read.rows.length === 1 ? "" : "s"} read{read.problems.length ? `, ${read.problems.length} that can't be taken` : ""}. {summary}.</p>
-      {#each read.problems.slice(0, 6) as pr (pr.line)}<p class="err">Line {pr.line}: {pr.text}</p>{/each}
+      <!-- What it would do, row by row, before anything happens (DE-104). -->
+      <div class="plan">
+        <table>
+          <thead><tr><th>Line</th><th>What</th><th>Tag</th><th>Point</th><th></th></tr></thead>
+          <tbody>
+            {#each plan as st, i (i)}<tr class={st.what.replace(/[^a-z]+/g, "-")}><td>{st.line ?? ""}</td><td>{st.what}</td><td>{st.tag}</td><td>{st.point ?? ""}</td><td>{st.text}{#if st.warn}<span class="warnt"> · {st.warn}</span>{/if}</td></tr>{:else}<tr><td colspan="5" class="hint">Nothing to change: the project already has what the file says.</td></tr>{/each}
+          </tbody>
+        </table>
+      </div>
       <div class="row"><button onclick={() => (importStep = "columns")}>Back</button><button class="primary" disabled={!doing} onclick={applyFile}>{doing ? `Apply: ${summary}` : "Nothing to apply"}</button></div>
     {/if}
   </div>
@@ -217,6 +225,26 @@
 {/if}
 
 <style>
+  .plan {
+    max-height: 240px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+  }
+  .plan table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .plan th,
+  .plan td {
+    text-align: left;
+    padding: 2px 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .warnt {
+    color: var(--warn);
+  }
   .cards {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

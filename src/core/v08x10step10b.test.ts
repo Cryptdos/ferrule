@@ -6,10 +6,10 @@ const web = (p: string) => readFileSync(new URL(`../web/${p}`, import.meta.url),
 const bar = web("components/EditorView.svelte");
 
 describe("E262: To draw, a window", () => {
-  test("on Draft's row where Plant was, and on Design's; it tiles", () => {
-    // On Draft's row; on Design's, in Equipment's list head since v0.8 E348.
+  test("on Draft's row where Plant was (in Design, the plant list's chip since v0.8 E348); it tiles", () => {
     expect(bar.match(/label="To draw…" active=\{!!open\.todraw\} onclick=\{\(\) => toggle\("todraw"\)\}/g)?.length).toBe(1);
-    expect(bar).toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
+    expect(bar).not.toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
+    expect(readFileSync(new URL("../web/components/PlantPage.svelte", import.meta.url), "utf8")).toContain("Place it in Draft →");
     expect(bar).toContain('<Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>');
     expect(web("docking.svelte.ts")).toContain('export const DOCKABLE = ["todraw",');
   });
