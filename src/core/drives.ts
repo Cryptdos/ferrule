@@ -18,7 +18,7 @@ import { getSymbol, TIMER_FUNCTIONS } from "./symbols";
 /** One property a device can set on its part. */
 export interface Drive {
   /** The device's field. */
-  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "safety" | "testPin" | "ways" | "positions" | "changeover" | "rating";
+  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "mainNc" | "safety" | "testPin" | "ways" | "positions" | "changeover" | "rating";
   /** The part's param it sets. */
   param: string;
   /** As the device's page and the part's Properties name it. */
@@ -43,6 +43,7 @@ export const DRIVES: Drive[] = [
   { field: "poles", param: "poles", label: "Poles", kinds: ["mcb", "isolator", "fuse", "pushbutton", "selector"], symbols: ["isolator", "fuse", "pushbutton", "selector"], terminals: true, type: "number", min: 1, max: 4 },
   { field: "aux", param: "aux", label: "Auxiliary poles NO", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
   { field: "auxNc", param: "auxNc", label: "Auxiliary poles NC", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
+  { field: "mainNc", param: "mainNc", label: "Normally closed main poles", kinds: ["contactor"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 4 },
   { field: "positions", param: "positions", label: "Positions", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "select", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }, { value: "4", label: "4" }] },
   { field: "changeover", param: "changeover", label: "Changeover", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "bool" },
   { field: "testPin", param: "testPin", label: "Lamp test terminal (T)", kinds: ["lamp"], symbols: ["lamp"], terminals: true, type: "bool" },

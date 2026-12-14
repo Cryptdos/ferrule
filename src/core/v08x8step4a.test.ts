@@ -70,7 +70,8 @@ describe("E154: a coil's table names poles, not terminals", () => {
     expect(contactTable(p, parts.relay!).map((r) => `${r[0]} ${r[1]}`.trim())).toEqual(["/1 NO", "/2 NC", "/3 CO", "/4"]);
     expect(contactTable(p, parts.relay!)[3]![2]).toBe("SPARE");
     // A coil with no device lists the contacts drawn.
-    expect(contactTable(p, parts.contactor!).map((r) => r[0])).toEqual(["/1", "/2", "/3"]);
+    // Its two main contacts first (v0.8 E362, E369, KS-01 sheet 8), then its contacts.
+    expect(contactTable(p, parts.contactor!).map((r) => r[0] || r[1])).toEqual(["Main", "Main", "/1", "/2", "/3"]);
     // A contactor's main contacts first; its main poles counted among its device's.
     expect(contactTable(p, parts.runCoil!).map((r) => `${r[0]} ${r[1]} ${r[2]}`.trim().replace(/\s+/g, " "))).toEqual([
       expect.stringMatching(/^Main 1-\d+$/),

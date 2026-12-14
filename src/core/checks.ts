@@ -16,7 +16,7 @@ import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
-import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
@@ -766,6 +766,14 @@ export function polesChecks(project: Project): Finding[] {
     for (const el of page.elements) {
       if (el.symbol !== "coil" || !el.device) continue;
       const dev = project.devices?.find((d) => d.id === el.device);
+      // Its main contacts' normally closed poles against its device's (v0.8 E369).
+      if (dev && typeof dev.mainNc === "number")
+        for (const s of slavesOf(project, el)) {
+          if (s.el.symbol !== "isolator" || s.el.params.function !== "contactor") continue;
+          const own = mainPoles(s.el).filter((m) => m.nc).length;
+          if (own !== dev.mainNc)
+            out.push({ level: "warning", message: `Sheet ${s.page.number}: ${elementName(project, s.el)}: Normally closed main poles drawn ${own}, its device, ${dev.name}, has ${dev.mainNc}`, pageId: s.page.id, ids: [s.el.id] });
+        }
       if (!dev?.poles) continue;
       const used = slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + (Number(s.el.params.aux) || 0) : 1), 0);
       if (used > dev.poles)

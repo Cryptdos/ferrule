@@ -832,7 +832,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(6, 76, [
     "Each contact tagged with its pole, /1 to /3, and no terminal numbers; each table by pole, the relay's /4 SPARE.",
     "The wire list and terminal plans keep each end's terminal: K8-8/2:22, a lamp's C or S.",
+    "Q8-31's main contacts (E362, E369): three poles print its coil's label; four, the last two closed with it off, their own.",
   ]);
+  // E362, E369 (v0.8.x16, step 11): the contactor's main contacts, unwired, below its rail. Three poles with no label
+  // of their own print the coil's, CONTACTOR; four poles, the last two normally closed (R1-R2, R3-R4), print their own.
+  const fromCoil = add("isolator", 100, 82, { params: { function: "contactor", poles: 3 } });
+  const ownLabel = add("isolator", 124, 82, { label: "OWN LABEL", params: { function: "contactor", poles: 4, mainNc: 2 } });
+  for (const m of [fromCoil, ownLabel]) linkContact(p, m.id, parts.contactor!.id);
+  parts.mainFromCoil = fromCoil;
+  parts.mainOwnLabel = ownLabel;
 
   // ---------------------------------------------------------------- 9. In-line parts at 4 units (E95)
   // A plant page: the plant and its boundary terminals at the bottom, and between the rails an interlock chain

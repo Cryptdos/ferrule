@@ -25,7 +25,7 @@ import type { Condition, Element, Expectation, Project } from "./model";
 import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { viewsOf } from "./modules";
-import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
+import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
 import { masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
@@ -386,8 +386,9 @@ export function compile(project: Project): Circuit {
           if (coilDriven) pushable.set(el.id, master!.id);
           // Isolators and breakers start closed (on); toggling opens them.
           const closed = coilDriven ? operated : (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
-          for (let i = 0; i < poles; i++) {
-            link(el, String(2 * i + 1), String(2 * i + 2), closed);
+          // A contactor's normally closed main poles (v0.8 E369) are made with its coil off and open as the others close.
+          for (const m of mainPoles(el)) {
+            link(el, m.a, m.b, m.nc ? (s) => !closed(s) : closed);
             pole(el, "rated");
           }
           ops.set(el.id, closed);

@@ -126,6 +126,23 @@ function normaliseParams(symbol: string, params: Record<string, ParamValue>): Re
   return params;
 }
 
+/**
+ * The main poles a new isolator of a function takes (v0.8 E369): as the last of that function in the project (its
+ * sheets in order), or 2 the first time. `except` leaves one part out, the one being changed.
+ */
+export function newPoles(project: Project, fn: string, except?: string): number {
+  let last = 0;
+  for (const pg of project.pages)
+    for (const e of pg.elements)
+      if (e.symbol === "isolator" && e.id !== except && String(e.params.function ?? "isolator") === fn) last = typeof e.params.poles === "number" ? e.params.poles : 3;
+  return last || 2;
+}
+
+/** Whether a wire ends on a part (on its own sheet). */
+export function hasWires(project: Project, id: string): boolean {
+  return project.pages.some((pg) => pg.segments.some((s) => s.from[0] === id || s.to[0] === id));
+}
+
 export function addElement(
   project: Project,
   pageId: string,

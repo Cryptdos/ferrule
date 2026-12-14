@@ -49,6 +49,7 @@
     placeGaDevice,
     dropGaDevice,
     closeUpGap,
+    newPoles,
     type WireEnd,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
@@ -1358,6 +1359,8 @@
       let id = "";
       editor.apply((p) => {
         const at = clampToArea(snapVec(pt));
+        // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369).
+        if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));
         id =
           symbol === "plant-view"
             ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).

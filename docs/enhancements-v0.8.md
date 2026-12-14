@@ -3581,7 +3581,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Field wires and colour*: the new case, one *Bn* a wire; your drawing's kind, a bus with drops through breakers, no colour on a drop.
 
-- [ ] **E362. A contactor's main contacts can show their coil's label.** *Tweak. Drawing. `Props.svelte` (a contact's *Driven by coil*, *Label*), `symbols.ts` (a contact's label), `slavesOf` / `isMaster`; E27, E50. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: main contacts K3-70, *Contactor main contacts (Q), coil operated*, driven by coil K3-70 *INV. GRID PULL IN*, their own label empty). **For the next fix build.***
+- [x] **E362. A contactor's main contacts can show their coil's label.** *Built: PR 421.* *Tweak. Drawing. `Props.svelte` (a contact's *Driven by coil*, *Label*), `symbols.ts` (a contact's label), `slavesOf` / `isMaster`; E27, E50. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: main contacts K3-70, *Contactor main contacts (Q), coil operated*, driven by coil K3-70 *INV. GRID PULL IN*, their own label empty). **For the next fix build.***
 
   **What's wanted.** *Your remark:* contactor not showing the label of the coil it's pulled in by; this might be useful? The power sheet shows K3-70's poles with a tag and nothing to say what they are; what it does is written once, on its coil, sheets away.
 
@@ -3672,7 +3672,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Coils and timers*: a timer with a label wrapped to two lines; its time and code dragged to the coil's other side, the label then lengthened.
 
-- [ ] **E369. Contactors, isolators and breakers of up to four poles, a contactor's main poles normally closed where set; a new one takes the poles last used.** *Tweak. Drawing. `symbols.ts` (the isolator's `poles`), Properties' *Main poles*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E369. Contactors, isolators and breakers of up to four poles, a contactor's main poles normally closed where set; a new one takes the poles last used.** *Built: PR 421.* *Tweak. Drawing. `symbols.ts` (the isolator's `poles`), Properties' *Main poles*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remark:* support up to 4 pole contactors; contactors default to 2 pole or last used. The device here is a four pole contactor; its symbol stops short of it.
 
