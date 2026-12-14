@@ -12,7 +12,7 @@
    */
   import { SUITS } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
-  import { BUTTON_COLOURS, deviceSays, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { BUTTON_COLOURS, deviceSays, editGives, editTakes, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
   import { PORT_KINDS, type PortKind } from "../../core/model";
   import { updateProjectDevice } from "../../core/ops";
@@ -92,11 +92,64 @@
   /** Of those, what's electrical (v0.8 E290); the rest go in a block named for the kind. */
   const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating"]);
   /** What it takes: a value, with AC, DC or Either beside it, nothing picked to start with (v0.6 E30). */
-  function setTakes(v: number, kind: Takes["kind"]) {
-    save({ takes: v > 0 ? { v, ...(kind ? { kind } : {}) } : undefined });
+  /**
+   * A kind picked before the voltage is typed (v0.8 E351): held here, shown in its box, and saved with the voltage.
+   * Each device starts with none; clearing the voltage clears it, so the box never shows a kind that isn't held.
+   */
+  let takesKindFirst = $state<Takes["kind"]>(undefined);
+  let givesAcFirst = $state<boolean | undefined>(undefined);
+  /** *Range* ticked before its highest is typed (v0.8 E370). */
+  let rangeFirst = $state(false);
+  $effect(() => {
+    void dev?.id;
+    takesKindFirst = undefined;
+    givesAcFirst = undefined;
+    rangeFirst = false;
+  });
+  function setTakes(t: Takes | undefined) {
+    save({ takes: t && t.v > 0 ? t : undefined });
   }
-  function setGives(v: number, ac: boolean | undefined) {
-    save({ gives: v > 0 ? { v, ...(ac === undefined ? {} : { ac }) } : undefined });
+  /** Its voltage, or a range's lowest, and its kind, in either order (`editTakes`). Cleared, *Takes* goes. */
+  function takesV(v: number) {
+    const r = editTakes({ held: dev?.takes, first: takesKindFirst }, { v });
+    takesKindFirst = r.first;
+    if (!r.held) rangeFirst = false;
+    setTakes(r.held);
+  }
+  function takesKind(kind: Takes["kind"]) {
+    const r = editTakes({ held: dev?.takes, first: takesKindFirst }, { kind });
+    takesKindFirst = r.first;
+    if (r.held) setTakes(r.held);
+  }
+  function takesTo(to: number) {
+    const t = dev?.takes;
+    if (!t) return;
+    const { to: _t, ...rest } = t;
+    setTakes(to > t.v ? { ...rest, to } : rest);
+  }
+  function takesRange(on: boolean) {
+    rangeFirst = on;
+    const t = dev?.takes;
+    if (on || !t) return;
+    const { to: _t, dc, ...rest } = t;
+    setTakes({ ...rest, ...(dc ? { dc: { v: dc.v } } : {}) });
+  }
+  function takesSeparate(on: boolean) {
+    const t = dev?.takes;
+    if (!t) return;
+    const { dc: _d, ...rest } = t;
+    setTakes(on ? { ...rest, dc: { v: t.v, ...(t.to ? { to: t.to } : {}) } } : rest);
+  }
+  function takesDc(v: number, to: number | undefined) {
+    const t = dev?.takes;
+    if (!t || !(v > 0)) return;
+    setTakes({ ...t, dc: { v, ...(to && to > v ? { to } : {}) } });
+  }
+  /** *Gives*, its voltage and AC or DC, in either order (`editGives`). */
+  function editGivesBox(e: { v: number } | { ac: boolean | undefined }) {
+    const r = editGives({ held: dev?.gives, first: givesAcFirst }, e);
+    givesAcFirst = r.first;
+    if (r.held || "v" in e) save({ gives: r.held });
   }
 
   async function addFiles(e: DeviceEntry, files: File[]) {
@@ -164,11 +217,16 @@
         <section>
           <h4>Electrical</h4>
           {#if says.takes}
+            {@const tk = dev.takes}
+            {@const kind = tk?.kind ?? takesKindFirst}
+            {@const range = !!tk?.to || !!tk?.dc?.to || rangeFirst}
             <div class="row" title="What supply it takes. Check warns when it's fed from a supply that gives something else">
               <span>Takes</span>
               <span class="wh">
-                <input class="short" type="number" min="0" step="any" value={dev.takes?.v ?? ""} placeholder="–" onchange={(e) => setTakes(num(e.currentTarget.value), dev.takes?.kind)} />
-                <select value={dev.takes?.kind ?? ""} class:amber={!!dev.takes && !dev.takes.kind} aria-label="AC, DC or Either" onchange={(e) => dev.takes && setTakes(dev.takes.v, (e.currentTarget.value || undefined) as Takes["kind"])}>
+                {#if tk?.dc}<span class="sub">AC</span>{/if}
+                <input class="short" type="number" min="0" step="any" value={tk?.v ?? ""} placeholder={range ? "from" : "–"} aria-label={range ? "From" : "Voltage"} onchange={(e) => takesV(num(e.currentTarget.value))} />
+                {#if range}<span class="sub">to</span><input class="short" type="number" min="0" step="any" value={tk?.to ?? ""} placeholder="to" aria-label="To" disabled={!tk} onchange={(e) => takesTo(num(e.currentTarget.value))} />{/if}
+                <select value={kind ?? ""} class:amber={!!tk && !tk.kind} aria-label="AC, DC or Either" onchange={(e) => takesKind((e.currentTarget.value || undefined) as Takes["kind"])}>
                   <option value="">V –</option>
                   <option value="ac">V AC</option>
                   <option value="dc">V DC</option>
@@ -176,15 +234,36 @@
                 </select>
               </span>
             </div>
+            {#if tk?.dc}
+              {@const dc = tk.dc}
+              <div class="row">
+                <span></span>
+                <span class="wh">
+                  <span class="sub">DC</span>
+                  <input class="short" type="number" min="0" step="any" value={dc.v} aria-label={range ? "DC from" : "DC voltage"} onchange={(e) => takesDc(num(e.currentTarget.value), dc.to)} />
+                  {#if range}<span class="sub">to</span><input class="short" type="number" min="0" step="any" value={dc.to ?? ""} placeholder="to" aria-label="DC to" onchange={(e) => takesDc(dc.v, num(e.currentTarget.value))} />{/if}
+                  <span class="sub">V DC</span>
+                </span>
+              </div>
+            {/if}
+            <!-- Quiet until wanted (v0.8 E370): most devices take one voltage. -->
+            <div class="row ticks">
+              <span></span>
+              <span class="wh">
+                <label title="It takes a range of voltages, from one to another: Check passes it on any supply within it"><input type="checkbox" checked={range} onchange={(e) => takesRange(e.currentTarget.checked)} /> Range</label>
+                {#if kind === "both"}<label title="It takes one voltage or range on AC and another on DC"><input type="checkbox" checked={!!tk?.dc} disabled={!tk} onchange={(e) => takesSeparate(e.currentTarget.checked)} /> Separate AC and DC</label>{/if}
+              </span>
+            </div>
             {#if dev.takes && !dev.takes.kind}<p class="amber-note">Pick AC, DC or Either: until then it isn't checked.</p>{/if}
             <label class="row" title="Its expected draw from its data sheet, which Simulate adds up on the supply that feeds it">Draw <span class="wh"><input class="short" type="number" min="0" step="0.1" value={dev.va ?? ""} placeholder="–" onchange={(e) => save({ va: num(e.currentTarget.value) || 0 })} /> VA</span></label>
           {/if}
           {#if says.gives}
+            {@const gac = dev.gives ? dev.gives.ac : givesAcFirst}
             <div class="row" title="What it supplies, for a transformer or a power supply: Check compares it with what its loads take">
               <span>Gives</span>
               <span class="wh">
-                <input class="short" type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => setGives(num(e.currentTarget.value), dev.gives?.ac)} />
-                <select value={dev.gives?.ac === undefined ? "" : dev.gives.ac ? "ac" : "dc"} class:amber={!!dev.gives && dev.gives.ac === undefined} aria-label="AC or DC" onchange={(e) => dev.gives && setGives(dev.gives.v, e.currentTarget.value ? e.currentTarget.value === "ac" : undefined)}>
+                <input class="short" type="number" min="0" step="any" value={dev.gives?.v ?? ""} placeholder="–" onchange={(e) => editGivesBox({ v: num(e.currentTarget.value) })} />
+                <select value={gac === undefined ? "" : gac ? "ac" : "dc"} class:amber={!!dev.gives && dev.gives.ac === undefined} aria-label="AC or DC" onchange={(e) => editGivesBox({ ac: e.currentTarget.value ? e.currentTarget.value === "ac" : undefined })}>
                   <option value="">V –</option>
                   <option value="ac">V AC</option>
                   <option value="dc">V DC</option>
@@ -543,6 +622,24 @@
   select.amber {
     border-color: var(--warn);
     background: var(--warn-bg);
+  }
+  /* *Range* and *Separate AC and DC* (v0.8 E370): small, under Takes, quiet until wanted. */
+  .ticks label {
+    flex-direction: row;
+    font-size: 11px;
+    color: var(--text-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-right: 10px;
+  }
+  .ticks .wh input {
+    width: auto;
+    margin: 0;
+  }
+  .wh .sub {
+    font-size: 11px;
+    color: var(--text-3);
   }
   .amber-note {
     margin: -2px 0 0;

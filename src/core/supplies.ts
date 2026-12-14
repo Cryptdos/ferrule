@@ -17,7 +17,7 @@ import type { ConductorRole, Distribution, Element, PlantItem, Project, Supply, 
 import { roleFeeds, systemOf, toNeutral, voltageBand } from "./model";
 import { isBar, roleTerminal, supplyRoles, isProtective } from "./symbols";
 import { isFieldLink, netJoins } from "./conductors";
-import { givesOf, takesList } from "./devices";
+import { givesOf, takesList, type Taken } from "./devices";
 import { compile, type Circuit } from "./sim";
 
 /** The short list offered; any other can be typed. */
@@ -42,10 +42,12 @@ export function parseSupplies(text: string): SupplyType[] {
   return out;
 }
 
-export const formatSupply = (s: SupplyType) => `${s.v} V ${s.ac ? "AC" : "DC"}`;
-export const formatSupplies = (s: SupplyType[]) => s.map(formatSupply).join(", ");
+export const formatSupply = (s: SupplyType & { to?: number }) => `${s.v}${s.to ? `–${s.to}` : ""} V ${s.ac ? "AC" : "DC"}`;
+export const formatSupplies = (s: (SupplyType & { to?: number })[]) => s.map(formatSupply).join(", ");
 /** The same supply: AC or DC alike, and the voltage within 3% (400 V's 230.9 V to a line and Neutral is 230 V). */
 const same = (a: SupplyType, b: SupplyType) => a.ac === b.ac && Math.abs(a.v - b.v) <= 0.03 * Math.max(a.v, b.v);
+/** What's taken takes this supply (v0.8 E370): the same, or, for a range, AC or DC alike and the voltage within it (3% either side). */
+const takesIt = (t: Taken, b: SupplyType) => (t.to ? t.ac === b.ac && b.v >= t.v * 0.97 && b.v <= t.to * 1.03 : same(t, b));
 
 /** The supply an Incoming supply part picks (v0.6 E29). */
 export function pickedSupply(project: Project, el: Element): Supply | undefined {
@@ -306,11 +308,11 @@ export function supplyChecks(project: Project, c = compile(project)): SupplyFind
     const ids = /^plant:/.test(l.el) ? [] : [l.el];
     for (const x of fed) {
       const gives = { v: voltageAcross(x.s, x.a!, x.b!), ac: systemOf(x.s.system).ac };
-      if (takes.some((t) => same(t, gives))) continue;
+      if (takes.some((t) => takesIt(t, gives))) continue;
       out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${x.s.name}, ${formatSupply({ ...gives, v: Math.round(gives.v) })}`, ids });
     }
     for (const s of from) {
-      if (!s.gives || takes.some((t) => same(t, s.gives!))) continue;
+      if (!s.gives || takes.some((t) => takesIt(t, s.gives!))) continue;
       out.push({ level: "warning", message: `${who} takes ${formatSupplies(takes)}; it's fed from ${s.name}, ${formatSupply({ ...s.gives, v: Math.round(s.gives.v) })}`, ids });
     }
   }
@@ -342,8 +344,8 @@ function threeLineTakes(project: Project, c: Circuit, l: Circuit["loads"][number
   const toN = { v: toNeutral(S.voltage), ac };
   // Its own return: a Neutral on the supply's neutral. With none, its load's second end is its second line.
   const neutral = l.b !== l.lines![1] && at(l.b).some((x) => x.supply.id === S.id && x.dist.role === "neutral");
-  if (takes.some((t) => same(t, across))) return null;
-  if (takes.some((t) => same(t, toN))) {
+  if (takes.some((t) => takesIt(t, across))) return null;
+  if (takes.some((t) => takesIt(t, toN))) {
     if (neutral) return null;
     const who = c.names.get(l.el) ?? l.el;
     return { level: "warning", message: `${who} takes ${formatSupplies(takes)}; with no neutral it's across ${S.voltage} V`, ids: /^plant:/.test(l.el) ? [] : [l.el] };

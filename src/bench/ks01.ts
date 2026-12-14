@@ -1391,7 +1391,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const d24 = rail(V24!.id, 4, 10, 136);
   const d0 = rail(V0!.id, 4, 70, 136);
   const timedDev = dev({ name: "Timer relay 24 V AC, off delay", part: "TMR-OFF", kind: "timer", w: 18, h: 80, poles: 1, timing: "off", code: "B" });
-  const intervalDev = dev({ name: "Timer relay 24 V AC, interval", part: "TMR-INT", kind: "timer", w: 18, h: 80, poles: 1, timing: "interval" });
+  // A device that takes a range (v0.8 E370): TIMED B's timer takes 12 to 240 V, AC or DC, so it passes on this sheet's
+  // 24 V as it would on 230 V; it draws nothing, so the supplies' loads are as they were.
+  const intervalDev = dev({ name: "Timer relay 12-240 V, interval", part: "TMR-INT", kind: "timer", w: 18, h: 80, poles: 1, timing: "interval", takes: { v: 12, to: 240, kind: "both" } });
   const timedA = add("coil", 20, 40, { label: "TIMED A", params: { type: "timer", mode: "on", time: "5s" } });
   const timedB = add("coil", 66, 40, { label: "TIMED B", params: { type: "timer", mode: "on", time: "2s", code: "A" } });
   timedA.device = timedDev.id;

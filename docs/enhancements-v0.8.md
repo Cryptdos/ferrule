@@ -3685,7 +3685,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A four pole contactor; a second placed after it comes with four; one with two of its four normally closed, in Simulate, coil off and on.
 
-- [ ] **E370. A device that takes a range of voltages.** *Tweak. Design. `DeviceProps.svelte` (*Takes*), the devices' `takes`, the supply checks; E101, E114, E351. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E370. A device that takes a range of voltages.** *Built: PR 413.* *Tweak. Design. `DeviceProps.svelte` (*Takes*), the devices' `takes`, the supply checks; E101, E114, E351. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remark:* a timer switch which can take a range from 12 to 240 volts: maybe a way to support this range in devices? One timer is entered twice here, as a 24 V and a 230 V device, to pass Check on two supplies.
 
@@ -4524,7 +4524,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's Supplies at 1920 × 1080 and in a 1280-wide window, in each theme: every column readable, Controls' switched line LT with its pill, a new 230 V single-phase supply added and picked, Three phase's head line.
 
-- [ ] **E351. A device's *Takes* and *Gives*: AC or DC picked before the voltage is lost.** *Fix. `DeviceProps.svelte` (*Takes*, line 170; *Gives*, line 186; `setTakes`, `setGives`), E101, E114. Raised 13 Dec 2026, on build 0.8.204 (a screenshot). **For the next fix build.***
+- [x] **E351. A device's *Takes* and *Gives*: AC or DC picked before the voltage is lost.** *Built: PR 413.* *Fix. `DeviceProps.svelte` (*Takes*, line 170; *Gives*, line 186; `setTakes`, `setGives`), E101, E114. Raised 13 Dec 2026, on build 0.8.204 (a screenshot). **For the next fix build.***
 
   **What's wrong.** On a device with no voltage yet, pick *V AC* beside *Takes*, then type 230: the box still reads *V AC*, but under it is *Pick AC, DC or Either: until then it isn't checked.* Picking *V –* and then *V AC* again clears it. The pick is only kept once there's a voltage (`dev.takes && setTakes(…)`): made first, it's dropped, though the box goes on showing it; the voltage is then saved with no kind. *Gives* is written the same way and does the same.
 
