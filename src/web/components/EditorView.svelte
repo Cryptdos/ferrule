@@ -408,6 +408,7 @@
       const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
+        pdfCommand = typeof body.command === "string" ? body.command : "";
         throw new Error(body.error ?? res.statusText);
       }
       const blob = await res.blob();
@@ -419,10 +420,16 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (e) {
       pdfError = (e as Error).message;
+      pdfKind = network ? "network" : plates ? "plates" : "sheets";
+      pdfCopied = false;
     } finally {
       exporting = false;
     }
   }
+  /** What a failed export was making, so its way round opens that (v0.8 E371), and the command it ran. */
+  let pdfKind = $state<"sheets" | "network" | "plates">("sheets");
+  let pdfCommand = $state("");
+  let pdfCopied = $state(false);
 
   /** *Export label plates…* (v0.8 E4): every plate for the engraver as one PDF; none, and it says so and makes nothing. */
   let noPlates = $state(false);
@@ -457,9 +464,11 @@
     else open[name] = !open[name];
   }
 
-  async function print() {
+  /** Print: the sheets, or (the way round a failed export, v0.8 E371) the network diagram or the label plates. */
+  async function print(kind: "sheets" | "network" | "plates" = "sheets") {
     await editor.saveNow();
-    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1`, "_blank");
+    const only = kind === "network" ? "&network=1" : kind === "plates" ? "&plates=1" : "";
+    window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${only}`, "_blank");
   }
 
   const saveText = $derived(
@@ -1031,15 +1040,29 @@
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>
     <p>The PDF couldn't be made.</p>
     <p class="cause">{pdfError}</p>
-    <p>The print view makes the same A4 sheets: choose <strong>Save as PDF</strong> as the printer.</p>
+    <p>
+      The print view makes the same {pdfKind === "plates" ? "label plates" : pdfKind === "network" ? "network diagram" : "A4 sheets"}:
+      choose <strong>Save as PDF</strong> as the printer.
+    </p>
+    {#if pdfCommand}
+      <p>What Ferrule ran, to try by hand in a command prompt:</p>
+      <pre class="command">{pdfCommand}</pre>
+    {/if}
     <div class="buttons">
       <button
         onclick={() => {
           pdfError = "";
-          void print();
+          void print(pdfKind);
         }}>Print → Save as PDF</button
       >
-      <button onclick={() => (pdfError = "")}>Close</button>
+      {#if pdfCommand}
+        <button
+          onclick={() => {
+            void navigator.clipboard?.writeText(pdfCommand).then(() => (pdfCopied = true));
+          }}>{pdfCopied ? "Copied" : "Copy command"}</button
+        >
+      {/if}
+      <button onclick={() => ((pdfError = ""), (pdfCopied = false))}>Close</button>
     </div>
   </Modal>
 {/if}
@@ -1226,6 +1249,20 @@
     /* One row the height of the window: a table taller than it scrolls inside. */
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
+  }
+  /* The command a failed export ran (v0.8 E371): selectable, wrapped, never wider than the window. */
+  .command {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 9em;
+    overflow: auto;
+    user-select: text;
+    padding: 6px 8px;
+    background: var(--raised);
+    border: 1px solid var(--line);
+    border-radius: 4px;
   }
   .cause {
     font-family: ui-monospace, Consolas, monospace;

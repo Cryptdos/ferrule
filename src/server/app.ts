@@ -54,7 +54,8 @@ export function createApp({ storage, library, designs, devices, assets, version 
   app.onError((err, c) => {
     if (err instanceof StorageError) return c.json({ error: err.message }, err.status);
     if (err instanceof ProjectFormatError || err instanceof SyntaxError) return c.json({ error: err.message }, 400);
-    if (err instanceof PdfError) return c.json({ error: err.message }, 503);
+    // A failed export says what Ferrule ran, so it can be run by hand (v0.8 E371).
+    if (err instanceof PdfError) return c.json({ error: err.message, ...(err.command ? { command: err.command } : {}) }, 503);
     console.error(err);
     return c.json({ error: "Internal error" }, 500);
   });
@@ -227,7 +228,8 @@ export function createApp({ storage, library, designs, devices, assets, version 
     const network = c.req.query("network") === "1";
     const plates = !network && c.req.query("plates") === "1";
     if (plates && !platesToMake(project).length) return c.json({ error: "There are no label plates in this project to export" }, 400);
-    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : ""}`);
+    const what = network ? "the network diagram" : plates ? "the label plates" : "the sheets";
+    const bytes = await pdf.render(`${selfUrl()}/print/${encodeURIComponent(id)}${network ? "?network=1" : plates ? "?plates=1" : ""}`, what);
     const name = fileName(project.project.drawingNo || project.project.title || storage.fileName(id)) + (network ? " network" : plates ? " label plates" : "") + ".pdf";
     return new Response(new Blob([bytes as Uint8Array<ArrayBuffer>]), {
       headers: {
