@@ -39,7 +39,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet"]);
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour"]);
     for (const pg of p.pages.filter((x) => !x.ga && !x.spare)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(28);
+    expect(back.pages.length).toBe(29);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -560,3 +560,14 @@ describe("KS-01 sheet 17: a device that takes a range (v0.8.x16, E370)", () => {
   });
 });
 
+
+describe("KS-01 sheet 29: a wire locked blank (E354), a colour across a link (E358)", () => {
+  test("LOCAL's legs stay blank through Renumber; FIRST's wire is the column's first, with no letter", () => {
+    expect([numberOf(wires.blankL!), numberOf(wires.blankN!)]).toEqual(["", ""]);
+    expect(numberOf(wires.blankFirst!)).toMatch(/^29-\d+$/);
+  });
+  test("the far leg to BROWN takes the brown across the link", () => {
+    const far = sheets.blank.segments.find((s) => s.id === wires.acrossFar!.id)!;
+    expect([far.colour, far.colourSet]).toEqual(["Bn", undefined]);
+  });
+});

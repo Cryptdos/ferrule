@@ -25,9 +25,14 @@ export function keepsPlantTag(project: Pick<Project, "numberingLock">, item: Pla
 
 /** Does Renumber keep this wire's number? *Lock number*, or the project's lock and not released. */
 export function keepsNumber(project: Pick<Project, "numberingLock">, c: Conductor): boolean {
+  // Locked blank (v0.8 E354): kept with no number.
+  if (c.locked) return true;
   if (!c.number) return false;
-  return !!c.locked || (numberingLocked(project) && !c.released);
+  return numberingLocked(project) && !c.released;
 }
+
+/** A wire locked with no number (v0.8 E354): no number, no marker, and no place in the numbering. */
+export const lockedBlank = (c: Pick<Conductor, "locked" | "number">): boolean => !!c.locked && !c.number;
 
 /** Turn *Lock numbering* on, noting the latest revision's issue, or off, which clears every release: each item is as it was. */
 export function setNumberingLock(project: Project, on: boolean): void {

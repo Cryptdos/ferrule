@@ -189,8 +189,9 @@
           onchange={(e) => patch({ tag: e.currentTarget.value })}
         />
       </label>
-      <label class="check">
-        <input type="checkbox" checked={one.params.locked === true} onchange={(e) => setParam("locked", e.currentTarget.checked)} />
+      <!-- A tag is fixed only where there's one (v0.8 E354: the box only ever shows what's held; Renumber numbers a part with none). -->
+      <label class="check" title={one.tag ? "" : "Type its tag first: a part with no tag is numbered by Renumber"}>
+        <input type="checkbox" checked={one.params.locked === true && !!one.tag} disabled={!one.tag && one.params.locked !== true} onchange={(e) => setParam("locked", e.currentTarget.checked)} />
         Tag fixed (Renumber keeps it as it is)
       </label>
       <!-- Over the per-item lock (v0.7 E27): while the project's numbering is locked, a part can be let go. -->
@@ -884,7 +885,7 @@
         Wire number
         <input
           value={cond.number}
-          placeholder="set by Renumber"
+          placeholder={cond.locked ? "no number (locked)" : "set by Renumber"}
           onchange={(e) => {
             const v = e.currentTarget.value;
             const id = cond.id;
