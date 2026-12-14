@@ -15,7 +15,12 @@ await AvoidLib.load();
 const { project: p } = buildKs01(AvoidLib.getInstance());
 
 const onBar = (pg: Page, s: Segment) => [s.from[0], s.to[0]].some((id) => isBar(pg.elements.find((e) => e.id === id)));
-const drops = p.pages.flatMap((pg) => pg.segments.filter((s) => onBar(pg, s)).map((s) => ({ pg, s })));
+// A rail or block on a supply: one on none leaves a wire its own number (E152), as KS-01 sheet 30's local rails do.
+const onSupplyBar = (pg: Page, s: Segment) => [s.from[0], s.to[0]].some((id) => {
+  const el = pg.elements.find((e) => e.id === id);
+  return isBar(el) && !!el?.params.dist;
+});
+const drops = p.pages.flatMap((pg) => pg.segments.filter((s) => onSupplyBar(pg, s)).map((s) => ({ pg, s })));
 
 describe("E152: a drop onto a rail or block prints no number, on every drawing", () => {
   test("KS-01 has drops to try it on", () => {

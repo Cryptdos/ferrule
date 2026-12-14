@@ -184,7 +184,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Layout.
   [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Layout"],
   // Supplies and loads.
-  [/suppl|nothing supplies it|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
+  [/suppl|nothing supplies it|fed backwards|takes \d|takes .*; it's (fed|driven)|gives .*; its output|is joined to|is fed from .* returns to|on L\d|V and W|loads? .* say what|Mark with name|mark their wires|same tag|test feed|the feed .* has no rail|neutral|isn't wired to a supply|live conductor/, "Supplies and loads"],
   // Plant and controller.
   [/channel|[Cc]ontroller|Module|module|plant|Plant|in Design|confirmed by hand|confirm by hand|^Input |^Output |view shows|analogue point|Expectation|To draw|below the boundary|Dry input|Prefix|is drawn in the field|terminal .* (is shown on more than one sheet|not shown on any sheet)|isn't on any sheet/, "Plant and controller"],
   // Numbering and tags, the text that says them included.

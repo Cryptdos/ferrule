@@ -51,7 +51,8 @@ describe("E119: a contactor pushed in at its poles", () => {
 });
 
 describe("E124: a three-phase load on three different lines", () => {
-  const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message));
+  // Not *a power rail is on no supply* (KS-01 sheet 30's local rails, v0.8.x16): that's another finding.
+  const findings = checkProject(p).filter((f) => / isn't wired to a supply| aren't wired to a supply| (is|are) on | are (both|all) on /.test(f.message) && !/is on no supply/.test(f.message));
   test("KS-01's TWO ON L2: one warning, V and W both on L2; in Simulate it doesn't run", () => {
     const m = p.pages.flatMap((pg) => pg.elements).find((e) => e.id === parts.twoOnL2!.id)!;
     expect(findings.filter((f) => f.ids.includes(m.id)).map((f) => [f.level, f.message.replace(/^[^:]+: /, "")])).toEqual([["warning", "V and W are both on L2"]]);

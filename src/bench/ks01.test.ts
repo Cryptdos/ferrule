@@ -39,7 +39,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour"]);
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line"]);
     for (const pg of p.pages.filter((x) => !x.ga && !x.spare)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(29);
+    expect(back.pages.length).toBe(30);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -611,5 +611,19 @@ describe("KS-01 sheet 29: a terminal's box holds its number only (E352)", () => 
     }
     expect(hidden.some((t) => t.text === "1" || t.text === "2")).toBe(false);
     expect(hidden.some((t) => t.text === "3")).toBe(true);
+  });
+});
+
+describe("KS-01 sheet 30: a transformer from below (E364); a timer's line (E368)", () => {
+  test("FROM BELOW, Primary at Bottom, fed from below: nothing said about it or the Local controls rails", () => {
+    expect(checkProject(p).filter((f) => /fed backwards|Local controls|L24|L0 /.test(f.message)).map((f) => f.message)).toEqual([]);
+  });
+  test("POS1 ESTABLISHED wraps to two lines and its time and code sit under them", () => {
+    const k = parts.wrapTimer!;
+    const ts = localGeometry(k, elementTexts(k, p)).prims.filter((x): x is Extract<typeof x, { t: "text" }> => x.t === "text");
+    const labels = ts.filter((t) => t.role === "label");
+    const fn = ts.find((t) => t.text.includes("5s"))!;
+    expect(labels.length).toBe(2);
+    expect(fn.at[1]).toBeGreaterThan(Math.max(...labels.map((l) => l.at[1])));
   });
 });

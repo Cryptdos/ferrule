@@ -192,6 +192,9 @@ describe("CP-02 simulation", () => {
     expect(s.energised[X.kFR!.id] && s.energised[X.kES!.id]).toBe(true);
     s = turn(s, selOn(9), 1);
     expect(s.energised[X.ahu1run!.id]).toBe(true);
+    // On along its face (v0.8 E365): Hand, Off, then Auto.
+    s = turn(s, selOn(9), 1);
+    expect(s.energised[X.ahu1run!.id]).toBeFalsy();
     s = turn(s, selOn(9), 1);
     expect(s.energised[X.ahu1run!.id]).toBeFalsy();
     s = toggle(c, s, pt(ex.modules[9]!, "DO1"));

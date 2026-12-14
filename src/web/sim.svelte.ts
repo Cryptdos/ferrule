@@ -137,17 +137,22 @@ export class Simulator {
     return inputValue(this.circuit, this.state, id);
   }
 
-  /** Click on an input: flip it, or press and release a push button. */
-  operate(id: string): void {
+  /** Click on an input: flip it, or press and release a push button; `back` (Shift+click) steps a selector back (v0.8 E365). */
+  operate(id: string, back = false): void {
     const input = this.circuit.inputs.find((i) => i.el === id);
     if (!input) return;
     if (input.kind === "press") {
       this.state = press(this.circuit, this.state, id);
       this.log = [...this.log, { do: "press", el: id }];
     } else {
-      this.state = toggle(this.circuit, this.state, id);
-      this.log = [...this.log, { do: "toggle", el: id }];
+      this.state = toggle(this.circuit, this.state, id, back);
+      this.log = [...this.log, { do: "toggle", el: id, ...(back ? { back: true as const } : {}) }];
     }
+  }
+
+  /** Is this a selector, stepped through its positions (v0.8 E365)? */
+  isSelector(id: string): boolean {
+    return !!this.circuit.inputs.find((i) => i.el === id)?.positions;
   }
 
   /** Can this be flagged by hand (a coil or timer, v0.8 E22)? */

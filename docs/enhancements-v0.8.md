@@ -3618,7 +3618,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, *Contacts of a switch*; `ATS-01`'s kind redrawn in a scratch project: the selector's poles on the control sheets with no links, each reading its position.
 
-- [ ] **E364. A transformer drawn with its primary at the bottom.** *Tweak. Drawing. `symbols.ts` (the transformer: P1, P2 over S1, S2), the supply checks (*… feeds n parts and nothing supplies it*). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E364. A transformer drawn with its primary at the bottom.** *Built: PR 419.* *Tweak. Drawing. `symbols.ts` (the transformer: P1, P2 over S1, S2), the supply checks (*… feeds n parts and nothing supplies it*). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* a Check warning when trying to feed a transformer from the bottom; for drafting flexibility it would be good if the input and output were flexible. Currently I assume it always feeds out the bottom. Fed at its lower terminals, the mains is on its secondary: Check reports the 24 V conductors as fed by nothing (MCCT, M0V, LCCT, L0V each *feeds n parts and nothing supplies it*).
 
@@ -3628,7 +3628,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01: the case, fed from below, its secondary's rail above, no finding.
 
-- [ ] **E365. Simulate steps a selector in the order of its positions.** *Fix. Simulate. The selector's click in Simulate. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E365. Simulate steps a selector in the order of its positions.** *Built: PR 419.* *Fix. Simulate. The selector's click in Simulate. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* a three position switch goes POS1 - OFF - POS2, or the other way; pressing it goes POS1 - POS2 - OFF; this needs resolving. A real one can't go from I to II without passing 0.
 
@@ -3660,7 +3660,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A wire to a paired link end deleted: the end still there and still paired; a new wire drawn to it joins the other sheet's again.
 
-- [ ] **E368. A timer's time and code are a text of their own: under its label by default, and moved apart from it.** *Fix and tweak. Drawing. `symbols.ts` (the coil's label, wrapped at *Label width*; a timer's line of mode, time and code under it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E368. A timer's time and code are a text of their own: under its label by default, and moved apart from it.** *Built: PR 419.* *Fix and tweak. Drawing. `symbols.ts` (the coil's label, wrapped at *Label width*; a timer's line of mode, time and code under it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* timer label wrapping wraps over the time and function code. On K2-15, *POS1 ESTABLISHED* wrapped to two lines is drawn through *T(on) 5s (A)*.
 

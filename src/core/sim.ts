@@ -77,8 +77,10 @@ export interface Input {
   /** "toggle": a switch you leave; "press": a momentary push button; "select": 2 positions. */
   kind: "toggle" | "press" | "select";
   label: string;
-  /** A selector's positions, in the order it steps through them. */
+  /** A selector's positions, by its setting's value (0, 1, 2…). */
   positions?: string[];
+  /** A selector's positions in the order they're on its face (v0.8 E365): three are I, 0, II; it steps along them. */
+  face?: number[];
   /** Setting at the start: isolators and breakers start on (1), everything else off (0). */
   initial: 0 | 1;
 }
@@ -164,6 +166,8 @@ export interface SimState {
   t: number;
   /** Toggle and selector settings (0/1), and push buttons held down (1). */
   inputs: Record<string, number>;
+  /** Which way each selector last stepped along its face (v0.8 E365): 1 on, -1 back; unset, on. */
+  steps?: Record<string, 1 | -1>;
   /** Coils and timer coils energised. */
   energised: Record<string, boolean>;
   /**
@@ -362,7 +366,7 @@ export function compile(project: Project): Circuit {
             }
           });
           const pos = selectorPositions(el);
-          inputs.push({ el: el.id, kind: "select", label: el.label || "Selector", initial: 0, positions: pos === "4" ? ["1", "2", "3", "4"] : pos === "3" ? ["0", "I", "II"] : ["0", "I"] });
+          inputs.push({ el: el.id, kind: "select", label: el.label || "Selector", initial: 0, positions: pos === "4" ? ["1", "2", "3", "4"] : pos === "3" ? ["0", "I", "II"] : ["0", "I"], ...(pos === "3" ? { face: [1, 0, 2] } : {}) });
           break;
         }
         case "isolator": {
@@ -1036,14 +1040,24 @@ export function timerEvent(mode: TimerMode, delay: number, since: number | undef
   return since + delay > t + EPS ? since + delay : null;
 }
 
-/** Flip a switch, selector, isolator or field contact; or hold/release a push button. */
-export function toggle(c: Circuit, s: SimState, el: string): SimState {
+/**
+ * Flip a switch, isolator or field contact; or step a selector one position along (v0.8 E365): in the order its
+ * positions are on its face (I, 0, II), turning back at either end, so a three position never goes from I to II
+ * without passing 0. `back` (Shift+click) steps it the other way.
+ */
+export function toggle(c: Circuit, s: SimState, el: string, back = false): SimState {
   const input = c.inputs.find((i) => i.el === el);
   if (!input) return s;
   const cur = s.inputs[el] ?? input.initial;
-  // A selector steps to its next position; anything else turns over.
-  const next = input.positions ? (cur + 1) % input.positions.length : cur === 1 ? 0 : 1;
-  return settle(c, { ...s, inputs: { ...s.inputs, [el]: next } });
+  if (!input.positions) return settle(c, { ...s, inputs: { ...s.inputs, [el]: cur === 1 ? 0 : 1 } });
+  const face = input.face ?? input.positions.map((_, i) => i);
+  const at = Math.max(0, face.indexOf(cur));
+  // Not stepped yet: from a middle position (a three position's 0) it goes to I first, as it always has.
+  let dir: 1 | -1 = s.steps?.[el] ?? (at > 0 ? -1 : 1);
+  if (back) dir = dir === 1 ? -1 : 1;
+  if (at + dir < 0 || at + dir >= face.length) dir = dir === 1 ? -1 : 1;
+  const next = face[at + dir] ?? cur;
+  return settle(c, { ...s, inputs: { ...s.inputs, [el]: next }, ...(back ? {} : { steps: { ...s.steps, [el]: dir } }) });
 }
 
 /**
@@ -1119,7 +1133,7 @@ export function nextTimer(c: Circuit, s: SimState): number | null {
 // Expectations (controller.md §6), judged live as the panel is operated. Check logic went in v0.6 (E19).
 
 /** Something done by hand in Simulate, for Claude's simulate tool to report step by step. */
-export type Action = { do: "toggle"; el: string } | { do: "press"; el: string } | { do: "flag"; el: string; now?: true } | { do: "wait"; seconds: number };
+export type Action = { do: "toggle"; el: string; back?: true } | { do: "press"; el: string } | { do: "flag"; el: string; now?: true } | { do: "wait"; seconds: number };
 
 /**
  * Nothing is part-way through timing (a flasher doesn't count: it never
