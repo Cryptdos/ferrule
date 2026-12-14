@@ -369,6 +369,8 @@ export function setPlantDesign(project: Project, id: string, patch: PlantDesign)
       if (below) throw new OpError(`${it.tag || "It"} is drawn below the panel boundary on sheet ${below.number}: move it above, then mark it in the panel`);
       it.inPanel = true;
     } else delete it.inPanel;
+    // Its views' wires follow it (v0.8 E353): field wires out of the panel, panel wires in it, unless given a Kind.
+    syncPlantViews(project);
   }
   if (it.network && !(project.networks ?? []).some((n) => n.id === it.network)) throw new OpError("No such network");
   tidyDesign(project);

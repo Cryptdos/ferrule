@@ -1835,7 +1835,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   wires.sideRet = w([sR, "-V"], [sL, "-V"]);
   setWireColour(p, page.id, [wires.sideRet.id], "Bu");
   parts.sideQ = sQ;
-  note(80, 20, [
+  // E353: two fans, each to a lamp and back, on a sheet with no boundary. OUT isn't In the panel: its wires are field
+  // wires by themselves, dashed, numbered but not printing it. IN is ticked In the panel: solid.
+  const fanOut = addPlant(p, "", "Fan, out in the field", ["1", "2"], { prefix: "M" });
+  const fanIn = addPlant(p, "", "Fan, in the panel", ["1", "2"], { prefix: "M" });
+  setPlantDesign(p, fanIn.id, { inPanel: true });
+  for (const [it, x] of [[fanOut, 46], [fanIn, 64]] as const) {
+    const v = placePlantView(p, page.id, it.id, [x, 66]);
+    const l = add("lamp", x + 2, 56, { label: it === fanOut ? "OUT" : "IN" });
+    wires[it === fanOut ? "fanOut" : "fanIn"] = w([v, "1"], [l, "+V"]);
+    w([l, "-V"], [v, "2"]);
+  }
+  plant.fanOut = fanOut;
+  plant.fanIn = fanIn;
+  note(80, 10, [
     "LOCKED BLANK (E354): LOCAL's two legs from the incoming",
     "supply are locked with no number: through Renumber they",
     "stay blank, and FIRST's wire under LOCAL is the column's",
@@ -1848,6 +1861,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "the grey one, split by a tee to TEE, prints Gy once.",
     "SIDE (E356): out of its two poles, the right wire's",
     "number is a clear line under the left wire's colour.",
+    "OUT, IN (E353): OUT's fan isn't In the panel, so its",
+    "wires are dashed, field wires; IN's is, so its are solid.",
   ]);
   renumber(p);
   refreshConductors(p);

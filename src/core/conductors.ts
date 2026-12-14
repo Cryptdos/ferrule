@@ -208,7 +208,8 @@ export function isFieldLink(page: Page, seg: Segment, byId?: ReadonlyMap<string,
   const el = (id: string) => (byId ? byId.get(id) : page.elements.find((e) => e.id === id));
   const a = el(seg.from[0]);
   const b = el(seg.to[0]);
-  const inPanel = (x: Element | undefined) => !!x && x.zone !== "external" && x.symbol !== "supply" && x.symbol !== "link";
+  // A plant view whose plant isn't *In the panel* (v0.8 E353) is out in the field wherever it's drawn.
+  const inPanel = (x: Element | undefined) => !!x && x.zone !== "external" && x.symbol !== "supply" && x.symbol !== "link" && x.params.pfield !== true;
   if (!inPanel(a) || !inPanel(b)) return false;
   // Both ends in the panel: field only if set so, or an end on a boundary terminal's field side (E65).
   return seg.field !== undefined ? seg.field : fieldEnd(a, seg.from[1]) || fieldEnd(b, seg.to[1]);
