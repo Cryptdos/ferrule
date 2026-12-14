@@ -4,6 +4,7 @@ const CP02_TIMEOUT = 30_000;
 import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PdfError } from "./pdf";
 import { createApp } from "./app";
 import { Storage } from "./storage";
 
@@ -108,6 +109,35 @@ describe("PDF export", () => {
     expect([sheet.title, sheet.alone, sheet.elements[0].symbol]).toEqual(["Network diagram", true, "netmap"]);
     // Nothing is added to the project.
     expect((await storage.load("fan-panel")).pages.some((p) => p.title === "Network diagram")).toBe(false);
+  });
+
+  test("E371: a failed export says what it was making and the command it ran; the plates' print view opens by itself", async () => {
+    const storage = new Storage(dir);
+    const asked: (string | undefined)[] = [];
+    const pdfApp = createApp({
+      storage,
+      selfUrl: () => "http://127.0.0.1:9999",
+      pdf: {
+        async render(_url, what) {
+          asked.push(what);
+          throw new PdfError(`msedge.exe couldn't make ${what} as a PDF: it stopped with code 0 without writing a file.`, "msedge.exe --headless --no-proxy-server");
+        },
+      },
+    });
+    const res = await pdfApp.request("/api/projects/fan-panel/pdf?network=1");
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: "msedge.exe couldn't make the network diagram as a PDF: it stopped with code 0 without writing a file.",
+      command: "msedge.exe --headless --no-proxy-server",
+    });
+    await pdfApp.request("/api/projects/fan-panel/pdf");
+    expect(asked).toEqual(["the network diagram", "the sheets"]);
+    // The way round asks the print page for what was asked for, as Print → Save as PDF does.
+    const html = "<html><head></head><body></body></html>";
+    const a = createApp({ storage, assets: { get: async (path) => (path === "/index.html" ? new Response(html) : null) } });
+    const plates = await (await a.request("/print/fan-panel?autoprint=1&plates=1")).text();
+    expect(plates).toContain("window.__FERRULE_PLATES__=true;");
+    expect(plates).toContain("window.__FERRULE_AUTOPRINT__=true");
   });
 
   test("print page embeds the project", async () => {
