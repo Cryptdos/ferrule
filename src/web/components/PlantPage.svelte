@@ -20,7 +20,8 @@
   let { editor }: { editor: Editor } = $props();
 
   const pick = $derived(editor.designPick);
-  const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p) => !!p));
+  // Plant only (v0.8 E349): a module is never opened here; it's Controller's.
+  const many = $derived(pick.plant.map((id) => editor.project.plant.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && !p.module));
   const plant = $derived(many.length === 1 ? many[0] : undefined);
   const dev = $derived(plant?.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const point = $derived(plant && pick.point ? plant.points?.find((q) => q.name === pick.point) : undefined);

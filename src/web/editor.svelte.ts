@@ -28,6 +28,10 @@ const CHECK_DELAY_MS = 700;
 /** How long a toast that goes by itself shows (v0.8 E240): its time bar runs down over it. */
 export const TOAST_MS = 6000;
 
+/** What's picked in one of Design's views (v0.8 E349: each keeps its own). */
+export type DesignPick = { plant: string[]; point?: string; system?: string; controller?: string; slot?: number; row?: string; device?: string; libDevice?: string };
+export type DesignPickView = "plant" | "parts" | "controller" | "network";
+
 export class Editor {
   /**
    * The open project (v0.8 E234): held plain and replaced whole by every change, never changed in place, so what's
@@ -79,11 +83,23 @@ export class Editor {
   /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */
   devicePick: { device?: string; libDevice?: string } = $state({});
   /**
-   * What's picked in Design: plant (ids, in the order picked), a point of the
-   * first, a system by name; in the Controller view, the controller itself or
-   * a spare slot; in the Devices view, a row (its key) or a device by itself.
+   * What's picked in Design, **each view its own** (v0.8 E349): Equipment's *Plant* its plant (ids, in the order
+   * picked), a point of the first, a system by name; *Parts* a row (its key) or a device by itself; Controller a
+   * module (or a channel), the controller itself or a spare slot; Network what its *Show* sends. Picking in one
+   * never changes another's; going back to a view finds what it had.
    */
-  designPick: { plant: string[]; point?: string; system?: string; controller?: string; slot?: number; row?: string; device?: string; libDevice?: string } = $state({ plant: [] });
+  designPicks: Record<DesignPickView, DesignPick> = $state({ plant: { plant: [] }, parts: { plant: [] }, controller: { plant: [] }, network: { plant: [] } });
+  /** The view whose pick `designPick` is: Equipment's list, or Controller or Network. */
+  get designPickView(): DesignPickView {
+    return this.designView === "equipment" ? this.equipList : this.designView;
+  }
+  /** The pick of the view showing. Set a view (and Equipment's list) first, then this, to send it something. */
+  get designPick(): DesignPick {
+    return this.designPicks[this.designPickView];
+  }
+  set designPick(v: DesignPick) {
+    this.designPicks[this.designPickView] = v;
+  }
   /** The network picked in Design's Network view (its id). Not saved. */
   networkPick: string = $state("");
   /** Rows ticked in the Devices view (their keys), for *Set picked to…*. Not saved. */
