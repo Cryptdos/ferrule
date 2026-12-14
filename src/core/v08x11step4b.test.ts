@@ -60,7 +60,8 @@ describe("E287: refused by every way in, and put back", () => {
     const { project, plate, trunk1 } = setup();
     const bar = plate.gaItems!.find((i) => i.kind === "earthbar")!;
     expect(refused(() => moveGaItems(project, plate.id, [bar.id], [0, trunk1.y + 5 - bar.y]))).toBe("An earth bar can't sit on trunking");
-    expect(refused(() => addGaItem(project, plate.id, { kind: "trunking", x: 200, y: 100, w: 40, h: 80 }))).toBeNull();
+    // Clear of the upright rail's relays (v0.8.x16, E378).
+    expect(refused(() => addGaItem(project, plate.id, { kind: "trunking", x: 270, y: 100, w: 40, h: 80 }))).toBeNull();
   });
   test("one already on trunking (from a file) isn't moved, and isn't refused for staying there", () => {
     const { project, plate } = setup();

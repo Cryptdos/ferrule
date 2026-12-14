@@ -12,6 +12,7 @@ import {
   doorDeviceLayout,
   doorDevicePart,
   doorHoleCentre,
+  deviceById,
   doorLegendText,
   doorOwner,
   legendLines,
@@ -80,6 +81,8 @@ export function platesToMake(project: Project): PlateToMake[] {
     for (const it of own) {
       const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
       if (!dp || dp.kind === "handle") continue;
+      // With its own legend plate (v0.8 E377), none is made for it.
+      if (deviceById(project, dp.el.device)?.ownPlate === true) continue;
       if (dp.kind === "selector") {
         const sp = selectorPlate(project, page, it);
         if (sp && !sp.onPlate) legends.push(selectorLegendPlate(project, page, it));

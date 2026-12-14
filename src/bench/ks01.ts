@@ -72,6 +72,7 @@ import {
   setExpectation,
   updatePoint,
   setContactMade,
+  placeGaDevice,
 } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -1993,6 +1994,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   linkContact(p, apartMains.id, sw3.id);
   setContactMade(p, apartOff.id, [0, 2]);
   setContactMade(p, apartMains.id, [1]);
+  // E377 (v0.8.x16, step 14): SOURCE on sheet 21's door, a cam switch with a 64 mm square face and its own legend
+  // plate, its cut-out 30 mm: a 30 mm knob on its face, MAINS, OFF and GEN on it, and no legend plate made for it.
+  setDevices(p, [`el:${sw3.id}`], addProjectDevice(p, { name: "Cam switch 64 mm, own plate", maker: "Maker A", part: "CAM-64", kind: "selector", w: 64, h: 64, d: 80, cutout: "30", ownPlate: true }).id);
+  addGaItem(p, platesSheet.id, { kind: "device", x: 770, y: 30, w: 64, h: 64, refs: [sw3.id] });
+  // E378: on the backplate, an upright rail at the top, the relay and the timer from Contacts on it, turned, each with
+  // its arrow.
+  addGaItem(p, doorPlate!.id, { kind: "rail", x: 205, y: 20, w: 35, h: 130, upright: true });
+  for (const [k, y] of [[parts.relay!, 30], [parts.timer!, 80]] as const) {
+    const c = gaCandidates(p, () => "").find((x) => x.refs[0] === k.id)!;
+    placeGaDevice(p, doorPlate!.id, { kind: "device", x: 222.5 - c.w / 2, y, w: c.w, h: c.h, refs: c.refs });
+  }
+  // The transformer's device says it's screwed to the backplate (no room on this plate clear of its older cases).
+  updateProjectDevice(p, transformer.id, { mounting: "backplate" });
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
   renumber(p);

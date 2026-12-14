@@ -54,7 +54,7 @@
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
   import { lampGlow } from "../lamps";
-  import { deviceById, lampColourOf } from "../../core/ga";
+  import { deviceById, doorCutout, lampColourOf } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -154,6 +154,11 @@
     const vertical = up > flat + 0.05;
     const size = vertical ? up : flat;
     return { size: Math.max(SMALLEST, size), vertical, halo: size < SMALLEST };
+  }
+  /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits. */
+  function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
+    const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
+    return { size: Math.max(SMALLEST, size), vertical: true, halo: size < SMALLEST };
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
@@ -331,10 +336,18 @@
              push button's colour, or ES. A labelled device shows no tag (E184). -->
         {@const cx = x + w / 2}
         {@const cy = y + h / 2}
-        {@const r = (Math.min(w, h) / 2) * 0.95}
+        <!-- Its face and its cut-out (v0.8 E377): the item's box is its face; its lens, cap or knob at its cut-out's size
+             (never larger than its face), centred on it. -->
+        {@const cut = dp.kind === "handle" ? null : doorCutout(project, it)}
+        {@const cutD = cut ? ("d" in cut ? cut.d : Math.min(cut.w, cut.h)) : Math.min(it.w, it.h)}
+        {@const r = (Math.min(w, h, u(cutD)) / 2) * 0.95}
+        {@const ownPlate = dp.kind !== "handle" && deviceById(project, dp.el.device)?.ownPlate === true}
+        {@const bigFace = dp.kind !== "handle" && Math.min(it.w, it.h) > cutD + 2}
         {@const tm = legendTextMm(ga.scale)}
         {@const lines = dp.kind === "handle" || dp.kind === "selector" ? [] : legendLines(doorLegendText(project, dp.el), it.w, tm)}
-        {@const lgm = doorDeviceLayout(it, lines, tm).legend}
+        <!-- With its own legend plate (E377) its words go on its face, under its lens or cap: nothing round it. -->
+        {@const ownH = lines.length * tm * 1.3 + legendPad(tm) * 2 - tm * 0.3}
+        {@const lgm = ownPlate ? { x: it.x, y: it.y + it.h - ownH, w: it.w, h: ownH } : doorDeviceLayout(it, lines, tm).legend}
         <!-- What's written inside it (a lamp's code, PB, ES) as large as fits its lens or cap (E231), its capitals centred
              (E224); none where it won't fit at 1.8 mm: at a small scale the device is too small, and its detail shows it. -->
         <!-- Where it won't fit its lens or cap at 1.8 mm it may run over the rings, within the bezel, on its halo, as it did. -->
@@ -342,7 +355,8 @@
         <!-- The bezel's weight (E231), kept to a third of its radius on a small door so its lens still shows. -->
         {@const bezelW = Math.min(0.25, r * 0.33)}
         <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
-        {@const onPlate = !!plateUnder(page, it, lgm ? { x: lgm.x, y: lgm.y, w: lgm.w, h: lgm.h } : null)}
+        {@const onPlate = ownPlate || !!plateUnder(page, it, lgm ? { x: lgm.x, y: lgm.y, w: lgm.w, h: lgm.h } : null)}
+        {#if ownPlate || bigFace}<rect class="face" {x} {y} width={w} height={h} />{/if}
         {#if dp.kind === "handle"}
           <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
                tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
@@ -425,7 +439,7 @@
                  plate of its own, the words engraved on that one. -->
             {@const sp = selectorPlate(project, page, it)}
             {#if sp}
-              {#if !sp.onPlate}
+              {#if !sp.onPlate && !ownPlate}
                 {@const lpc = plateColours({ colour: it.legendPlate?.colour })}
                 {@const lb = legendPlateBox(it, sp)}
                 <rect class="legend" x={X(lb.x)} y={Y(lb.y)} width={u(lb.w)} height={u(lb.h)} style:fill={it.legendPlate?.colour ? lpc.fill : undefined} />
@@ -484,9 +498,18 @@
         {/if}
       {:else}
         {@const n = it.refs?.length ?? 0}
-        {@const fit = fitLabel(text, w, h)}
+        <!-- Turned onto an upright rail (v0.8 E378), its name reads up the rail. -->
+        {@const fit = it.upright ? fitUp(text, w, h) : fitLabel(text, w, h)}
         {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
         <rect class="device" {x} {y} width={w} height={h} />
+        <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
+             upright rail. On screen and in the build pack; not on a layout's own print. -->
+        {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}
+        {#if it.upright}
+          <polygon class="uparrow" points="{x + ah * 0.2},{y + h / 2} {x + ah},{y + h / 2 - ah * 0.5} {x + ah},{y + h / 2 + ah * 0.5}" />
+        {:else}
+          <polygon class="uparrow" points="{x + w / 2},{y + ah * 0.2} {x + w / 2 - ah * 0.5},{y + ah} {x + w / 2 + ah * 0.5},{y + ah}" />
+        {/if}
         {#if sp?.length}
           <!-- A strip as it's built (v0.8 E316): each piece at its width along it, an end, a marker or a plate shaded,
                earth blocks green-yellow; a block of levels is one piece. -->
@@ -577,12 +600,26 @@
 </g>
 
 <style>
+  /* The way up a device is fitted (v0.8 E378): on screen only, not on a layout's own print. */
+  .ga .uparrow {
+    fill: var(--accent);
+    stroke: none;
+  }
+  :global(body.printing) .ga .uparrow {
+    display: none;
+  }
   /* A plate's text too big for it (v0.8 E373): amber on screen, black when printed. */
   .ga text.overfit {
     fill: var(--warn);
   }
   :global(body.printing) .ga text.overfit {
     fill: #000;
+  }
+  /* A door device's face where it's larger than its cut-out, or carries its own plate (v0.8 E377). */
+  .ga .face {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.25;
   }
   .ga .earth {
     fill: url(#ga-gnye);

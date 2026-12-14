@@ -52,7 +52,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -336,6 +336,22 @@
             <!-- Its door cut-out (v0.8 E297): set, every door device given it takes it; empty, each one's own or 22.3 round. -->
             <label class="row" title="Set, every door device given this device has this cut-out on the door, in details, the label plates export and Check, read only in Layout. Empty, each one's own stands (22.3 round to start)">Door cut-out
               <input value={dev.cutout ?? ""} placeholder="22.3, or 92 x 92" onchange={(e) => save({ cutout: e.currentTarget.value.trim() || undefined })} />
+            </label>
+            <!-- Its own legend plate (v0.8 E377): its face is its width and height, its operator at its cut-out's size;
+                 its words on its face, and no legend plate made for it. -->
+            <label class="row check" title="Ticked: it comes with its own legend plate, its width and height its face. Its words are drawn on its face, nothing is added round it, and no plate is made for it in the export">
+              <input type="checkbox" checked={dev.ownPlate === true} onchange={(e) => save({ ownPlate: e.currentTarget.checked || undefined })} /> Has its own legend plate
+            </label>
+            <div class="row" title="A lamp, push button or selector is a door device by its part">Mounting <span>Door</span></div>
+          {:else}
+            <!-- How it's mounted (v0.8 E378): placed on a rail's places, where it's put on the backplate, or on a door. -->
+            <label class="row" title="DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: on a door. Empty: placed as before">Mounting
+              <select value={dev.mounting ?? ""} onchange={(e) => save({ mounting: (e.currentTarget.value || undefined) as "din" | "backplate" | "door" | undefined })}>
+                <option value="">–</option>
+                <option value="din">DIN rail</option>
+                <option value="backplate">Backplate</option>
+                <option value="door">Door</option>
+              </select>
             </label>
           {/if}
           {#if dev.kind === "pushbutton"}

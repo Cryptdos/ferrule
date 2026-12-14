@@ -6,7 +6,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { SUITS, bareTerminalSize, deviceById, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -422,6 +422,7 @@ function checkAll(project: Project): Finding[] {
   }
   out.push(...polesChecks(project));
   out.push(...plateTagChecks(project));
+  out.push(...mountingChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
 
@@ -761,6 +762,28 @@ export function supplyJoinChecks(project: Project): Finding[] {
  * Check warns when its contacts use more. A contact is a pole; a contactor's
  * main contacts count each of their poles and auxiliaries.
  */
+/**
+ * How devices are mounted (v0.8 E378): one on a DIN rail by its device that's on no rail, one screwed to the backplate
+ * that sits over a rail.
+ */
+export function mountingChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const page of project.pages)
+    for (const it of page.gaItems ?? []) {
+      if (it.kind !== "device") continue;
+      const m = gaItemDevice(project, it)?.mounting;
+      if (m !== "din" && m !== "backplate") continue;
+      const who = gaItemName(project, it) || "a device";
+      const up = it.upright ? uprightRailUnder(page, it) : null;
+      const lv = it.upright ? null : railUnder(page, it);
+      const onRail = up ? Math.abs(it.x + it.w / 2 - (up.x + up.w / 2)) < 1 : lv ? Math.abs(it.y + it.h / 2 - (lv.y + lv.h / 2)) < 1 : false;
+      if (m === "din" && !onRail) out.push({ level: "warning", message: `Sheet ${page.number}: ${who} is DIN rail mounted and on no rail`, pageId: page.id, ids: [it.id] });
+      const over = (page.gaItems ?? []).some((r) => r.kind === "rail" && r.x < it.x + it.w - 0.01 && it.x < r.x + r.w - 0.01 && r.y < it.y + it.h - 0.01 && it.y < r.y + r.h - 0.01);
+      if (m === "backplate" && over) out.push({ level: "warning", message: `Sheet ${page.number}: ${who} is screwed to the backplate and sits over a rail`, pageId: page.id, ids: [it.id] });
+    }
+  return out;
+}
+
 /** Label plates' tags (v0.8 E372): two with one, should a file ever hold them (each is given the next, never reused). */
 export function plateTagChecks(project: Project): Finding[] {
   const out: Finding[] = [];
