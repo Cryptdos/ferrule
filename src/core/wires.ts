@@ -5,6 +5,7 @@
  */
 import { projectMemo } from "./elementindex";
 import { feedSideColours } from "./feed";
+import { colourRuns } from "./legcolours";
 import { BLOCK_INSET } from "./blocks";
 import { textUnits, type Rect, type Vec } from "./geometry";
 import { EARTH_DIST, supplyMark, type Element, type Page, type Project, type Segment, type TerminalRef } from "./model";
@@ -686,9 +687,47 @@ export function impliedByTerminal(project: Project, page: Page): Set<string> {
  * the same as its feed's says nothing new and doesn't print. A field core prints one set by hand (E90).
  */
 export function showsColourByDefault(project: Project, page: Page, seg: Segment, fedColours?: Map<string, string>): boolean {
-  if (!colourByDefault(page, seg)) return false;
-  const fed = (fedColours ?? feedColoursOf(project)).get(seg.conductor);
-  return !fed || !seg.colour || colourCode(fed) !== colourCode(seg.colour);
+  return colourLegs(project, page, fedColours).has(seg.id);
+}
+
+/**
+ * The legs on a sheet that print their colour by default (v0.8 E360): **one a run a sheet**, a run being the legs of
+ * one colour joined through poles, terminals, tees and link ends (`colourRuns`), and none where a block, rail or
+ * arrow of that colour is on the run (it says it). Of a run's legs whose colour starts there (it differs from its
+ * feed's, or that can't be told, E268), the one its number prints on, else the first.
+ */
+function colourLegs(project: Project, page: Page, fedColours?: Map<string, string>): Set<string> {
+  const work = () => {
+    const fed = fedColours ?? feedColoursOf(project);
+    const runs = colourRunsOf(project);
+    const starts = (seg: Segment) => {
+      if (!colourByDefault(page, seg) || !seg.colour) return false;
+      const f = fed.get(seg.conductor);
+      return !f || colourCode(f) !== colourCode(seg.colour);
+    };
+    const numbered = legsShowingNumber(project, page, (s) => routeOf(page, s));
+    const best = new Map<string, Segment>();
+    const out = new Set<string>();
+    for (const seg of page.segments) {
+      if (!starts(seg)) continue;
+      const r = runs.get(seg.id);
+      // A field leg's own colour, set by hand, isn't in a run: it prints where it's set (E90).
+      if (!r) {
+        out.add(seg.id);
+        continue;
+      }
+      if (r.given) continue;
+      const b = best.get(r.run);
+      if (!b || (numbered.has(seg.id) && !numbered.has(b.id))) best.set(r.run, seg);
+    }
+    for (const seg of best.values()) out.add(seg.id);
+    return out;
+  };
+  return fedColours ? work() : projectMemo(project, page, "colourLegs", work);
+}
+/** Each leg's run of one colour (E360): kept for a settled project, or while an index is in force. */
+function colourRunsOf(project: Project): ReturnType<typeof colourRuns> {
+  return projectMemo(project, project, "colourRuns", () => colourRuns(project));
 }
 
 /** Each conductor's supply-side colour (E268): kept for a settled project, or while an index is in force. */
@@ -727,6 +766,8 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
   const bars = new Map(page.elements.filter((e) => isBar(e)).map((e) => [e.id, e]));
   // What each wire's supply side is coloured (v0.8 E268), worked out once for the sheet.
   const fed = feedColoursOf(project);
+  // Which legs print their colour by default: one a run a sheet (v0.8 E360).
+  const byDefault = colourLegs(project, page);
   // A wire whose number is its supply's (v0.5 A23) prints it at the tag size (v0.8 E220).
   const supplied = new Set<string>();
   for (const c of project.conductors) {
@@ -746,7 +787,7 @@ function legLabelsOf(project: Project, page: Page, route: (seg: Segment) => Vec[
     // Written as it prints: a stripe after a slash (Bu/Wh, v0.6 E47).
     // A field wire prints only a colour set on it by hand (v0.8 E90): its *Auto* is none, and one left from before it was a field wire isn't used.
     // Where its colour starts only, unless *Show colour* says otherwise (v0.8 E268).
-    const colour = !colourHidden && (s.showColour ?? showsColourByDefault(project, page, s, fed)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
+    const colour = !colourHidden && (s.showColour ?? byDefault.has(s.id)) && (!isFieldWire(page, s) || s.colourSet) ? colourText(s.colour) || undefined : undefined;
     const lead = cableLeg.get(s.conductor)?.id === s.id;
     const cab = lead ? cable.get(s.conductor) : undefined;
     const size = lead ? sized.get(s.conductor) : undefined;

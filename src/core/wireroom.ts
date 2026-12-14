@@ -119,8 +119,15 @@ function sheetWireTextsOf(
     if (a === undefined && ca === undefined && labelOnLinkEnd(page, seg, pts, label)) continue;
     // Its own wire's other runs are in the way too (v0.8.x10, with E238): the text is never put across a run of its own
     // wire. The run it's beside never meets it: it sits clear of that run by more than the run's box.
-    const room: Room = (r) => !near.some((o) => (o.hit.id !== seg.id || o.hit.kind === "wire") && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, q.r));
-    const texts = wireTexts(pts, { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), ...(ca !== undefined ? { colourAt: ca } : {}), ...(seg.numberWay ? { way: seg.numberWay } : {}), room });
+    // Another wire's text is cleared by a line of it above and below (v0.8 E356), where the label is placed by itself:
+    // stepped down beside another's, it sits a clear line under it, not hard against it. Where nowhere has that, the
+    // nearest place clear of it, as before.
+    const gapped = (q: Rect): Rect => ({ x: q.x, y: q.y - q.h, w: q.w, h: q.h * 3 });
+    const roomOf = (gap: boolean): Room => (r) => !near.some((o) => (o.hit.id !== seg.id || o.hit.kind === "wire") && over(r, o.r)) && !placed.some((q) => q.seg !== seg.id && over(r, gap ? gapped(q.r) : q.r));
+    const opts = { ...label, railFrom: onBar(seg.from), railTo: onBar(seg.to), ...(a !== undefined ? { labelAt: a } : {}), ...(ca !== undefined ? { colourAt: ca } : {}), ...(seg.numberWay ? { way: seg.numberWay } : {}) };
+    const byItself = a === undefined && ca === undefined;
+    let texts = wireTexts(pts, { ...opts, room: roomOf(byItself) });
+    if (byItself && !texts.every((t) => roomOf(true)(wireTextBox(t)))) texts = wireTexts(pts, { ...opts, room: roomOf(false) });
     for (const t of texts) placed.push({ r: wireTextBox(t), seg: seg.id });
     out.set(seg.id, texts);
   }

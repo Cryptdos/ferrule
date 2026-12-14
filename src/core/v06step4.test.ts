@@ -69,7 +69,8 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     const onRail = (s: (typeof page.segments)[number]) => s.from[0] === rail.id || s.to[0] === rail.id;
     const halves = page.segments.filter((s) => s.id !== tee.id);
     expect(halves.filter(onRail).map((s) => labels.get(s.id))).toEqual([{}]);
-    expect(halves.filter((s) => !onRail(s)).map((s) => labels.get(s.id))).toEqual([{ colour: "Wh" }]);
+    // The other half is the rail's white too, joined to it at the tee: the rail says it (v0.8 E360), so it prints none.
+    expect(halves.filter((s) => !onRail(s)).map((s) => labels.get(s.id))).toEqual([{}]);
   });
 
   test("the label prints once per sheet with its leg's colour; a leg of another colour prints its own", () => {
@@ -86,7 +87,8 @@ describe("v0.6 step 4: E4, a wire's colour is held by each leg", () => {
     const number = p.conductors.find((x) => x.id === tee.conductor)!.number;
     const same = legLabels(p, page);
     expect([...same.values()].filter((l) => l.number).length).toBe(1);
-    expect([...same.values()].every((l) => l.colour === "Rd")).toBe(true);
+    // Once a wire, a sheet (v0.8 E360): its red prints on the leg its number's on, not on each leg after the tee.
+    expect([...same.values()].filter((l) => l.colour).map((l) => [l.colour, !!l.number])).toEqual([["Rd", true]]);
     setWireColour(p, pg, [tee.id], "Bu");
     const own = legLabels(p, page);
     expect(own.get(tee.id)).toEqual({ number, colour: "Bu" });

@@ -33,7 +33,7 @@
  */
 import type { Project, Segment } from "./model";
 import { isBar, poleMates, requireSymbol } from "./symbols";
-import { barColour, supplyArrowColour } from "./wirecolours";
+import { barColour, colourCode, supplyArrowColour } from "./wirecolours";
 import { isFieldWire } from "./wires";
 
 /** A block's or rail's id, or an Incoming supply's arrow as `<id>#<terminal>` (v0.8 E29): what gives a colour. */
@@ -314,3 +314,37 @@ export function connectedOfColour(project: Project, seed: ColourSeed, colour: st
   // DR-28's question asks only about legs set by hand (v0.8 E92): *Auto* legs follow by themselves.
   return [...out].filter((id) => opts.only !== "hand" || g.legs.get(id)!.colourSet);
 }
+
+/**
+ * Runs of one colour (v0.8 E360): the legs of one colour joined to each other at their ends, through a pole (a
+ * contact, a switch, a fuse), a terminal, a tee or a pair of link ends, on any sheet. `given`: a block, rail or
+ * Incoming supply's arrow of that colour is on the run, so it says the colour. By leg id; a leg with no colour has none.
+ */
+export function colourRuns(project: Project): Map<string, { run: string; given: boolean }> {
+  const g = colourGraph(project);
+  const out = new Map<string, { run: string; given: boolean }>();
+  for (const [id, s] of g.legs) {
+    if (out.has(id) || !s.colour) continue;
+    const colour = colourCode(s.colour);
+    const run: string[] = [];
+    let given = false;
+    const queue = [id];
+    const seen = new Set<string>([id]);
+    while (queue.length) {
+      const leg = queue.pop()!;
+      run.push(leg);
+      for (const grp of g.ends.get(leg) ?? []) {
+        if (g.given.has(grp) && colourCode(g.given.get(grp)!) === colour) given = true;
+        for (const next of g.legsAt.get(grp) ?? []) {
+          const n = g.legs.get(next)!;
+          if (seen.has(next) || !n.colour || colourCode(n.colour) !== colour) continue;
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    for (const leg of run) out.set(leg, { run: id, given });
+  }
+  return out;
+}
+

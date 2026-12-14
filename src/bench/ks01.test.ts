@@ -571,3 +571,23 @@ describe("KS-01 sheet 29: a wire locked blank (E354), a colour across a link (E3
     expect([far.colour, far.colourSet]).toEqual(["Bn", undefined]);
   });
 });
+
+describe("KS-01 sheet 29: a colour prints once (E360)", () => {
+  test("the brown rail's drops print no colour; the grey drop, split by a tee, prints Gy once", () => {
+    // Leaving out SIDE's three wires (E356's case), whose colours are set by hand.
+    const side = new Set([wires.sideA!.id, wires.sideB!.id, wires.sideRet!.id]);
+    const shown = [...legLabels(p, sheets.blank).entries()].filter(([id, l]) => l.colour && !side.has(id)).map(([, l]) => l.colour);
+    expect(shown).toEqual(["Gy"]);
+  });
+});
+
+describe("KS-01 sheet 29: room between two wires' text (E356)", () => {
+  test("SIDE's left wire's number sits a clear line under the right wire's colour", async () => {
+    const { sheetWireTexts } = await import("../core/wireroom");
+    const { wireTextBox } = await import("../core/wires");
+    const texts = sheetWireTexts(p, sheets.blank);
+    const num = wireTextBox(texts.get(wires.sideA!.id)!.find((t) => t.role === "number")!);
+    const bu = wireTextBox(texts.get(wires.sideB!.id)!.find((t) => t.role === "colour")!);
+    expect(num.y - (bu.y + bu.h)).toBeGreaterThanOrEqual(bu.h - 0.01);
+  });
+});
