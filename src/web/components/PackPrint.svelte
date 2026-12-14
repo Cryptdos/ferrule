@@ -7,13 +7,11 @@
    */
   import type { Project } from "../../core/model";
   import { buildPack, PACK_LIST_ROWS, type PackPage } from "../../core/buildpack";
-  import TitleBlock from "./TitleBlock.svelte";
+  import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
   let { project }: { project: Project } = $props();
-  const titlePage = $derived(project.pages[0] ? { ...project.pages[0], title: "Build pack", alone: undefined } : null);
   const pages = $derived(buildPack(project));
-  const info = $derived(project.project);
   const T = 2.4;
   const LINE = T * 1.35;
   /** A column's lines: half the page's list, which `buildPack` keeps to two columns of nine. */
@@ -41,11 +39,8 @@
   {@const f = frame(pg)}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
-    <text class="title" x="10" y="15">{n + 1}. {pg.title}</text>
-    <text class="head" x="10" y="21">{info.title}{info.panelName ? ` · ${info.panelName}` : ""}{pg.of ? ` · ${pg.of}` : ""}</text>
-    <text class="head" x={PLATES_PAGE.w - 10} y="15" text-anchor="end">Build pack</text>
-    <line class="rule" x1="5" y1="24" x2={PLATES_PAGE.w - 5} y2="24" />
-    {#if titlePage}<TitleBlock {project} page={titlePage} sheet="{n + 1} of {pages.length}" refSuffix="build pack" />{/if}
+    <!-- The head (v0.8 E385): the page's number and title, the build pack and where it is, the set's details at the right. -->
+    <ExportHead {project} title="{n + 1}. {pg.title}" sub="Build pack{pg.of ? ` · ${pg.of}` : ''} · page {n + 1} of {pages.length}" width={PLATES_PAGE.w} />
 
     {#if pg.cut}
       <!-- What's in the box: the cut list, then the parts to fit, counted by device. -->
@@ -104,7 +99,6 @@
     font-family: var(--drawing-font);
   }
   .border,
-  .rule,
   .area {
     fill: none;
     stroke: #000;
@@ -112,13 +106,6 @@
   }
   text {
     fill: #000;
-  }
-  .title {
-    font-size: 5px;
-    font-weight: bold;
-  }
-  .head {
-    font-size: 2.8px;
   }
   .cell {
     font-size: 2.4px;

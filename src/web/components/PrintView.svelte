@@ -4,6 +4,10 @@
   import PlatesPrint from "./PlatesPrint.svelte";
   import PackPrint from "./PackPrint.svelte";
   import Sheet from "./Sheet.svelte";
+  import ExportHead from "./ExportHead.svelte";
+  import { EXPORT_HEAD_H } from "../../core/titleblock";
+  import { resolveFields } from "../../core/fields";
+  import { AREA_MM, TITLE_BLOCK_MM } from "../../core/geometry";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `only`: print those sheets alone (v0.8 E294: the network diagram's own PDF, a page a part since E325). */
@@ -33,6 +37,21 @@
   <PlatesPrint {project} />
 {:else if pack}
   <PackPrint {project} />
+{:else if only.length}
+  <!-- The network diagram by itself (v0.8 E294, E385): a head of the set's details in place of the title block, the
+       sheet's frame and drawing under it, at the scale that fits (all but 1:1). -->
+  {#each pages as page, n (page.id)}
+    {@const top = AREA_MM.y - 4}
+    {@const h = TITLE_BLOCK_MM.y - top}
+    <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{SHEET_MM.w}mm" height="{SHEET_MM.h}mm" viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}">
+      <rect x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} fill="#fff" />
+      <rect x="5" y="5" width={SHEET_MM.w - 10} height={SHEET_MM.h - 10} fill="none" stroke="#000" stroke-width="0.25" />
+      <ExportHead {project} title={resolveFields(page.title, project, { page }) || "Network diagram"} sub={pages.length > 1 ? `Page ${n + 1} of ${pages.length}` : ""} width={SHEET_MM.w} />
+      <svg x="0" y={EXPORT_HEAD_H + 1} width={SHEET_MM.w} height={SHEET_MM.h - EXPORT_HEAD_H - 4} viewBox="0 {top} {SHEET_MM.w} {h}" preserveAspectRatio="xMidYMin meet">
+        <Sheet {project} {page} bare />
+      </svg>
+    </svg>
+  {/each}
 {:else}
 {#each pages as page (page.id)}
   <svg

@@ -6,16 +6,13 @@
   import type { Project } from "../../core/model";
   import { platesToMake } from "../../core/platemake";
   import { symbolPaths } from "../../core/plates";
-  import TitleBlock from "./TitleBlock.svelte";
+  import ExportHead from "./ExportHead.svelte";
   import { cutoutLabel, layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
 
   let { project }: { project: Project } = $props();
-  /** The title block's page: the set's first sheet, titled *Label plates* (v0.8 E311). */
-  const titlePage = $derived(project.pages[0] ? { ...project.pages[0], title: "Label plates", alone: undefined } : null);
 
   const plates = $derived(platesToMake(project));
   const pages = $derived(layoutPlates(plates));
-  const info = $derived(project.project);
   const colX = SCHEDULE_COLUMNS.reduce<number[]>((a, c, i) => [...a, i ? a[i - 1]! + SCHEDULE_COLUMNS[i - 1]!.w : 10], []);
   const tableW = SCHEDULE_COLUMNS.reduce((a, c) => a + c.w, 0);
   const LINE = SCHEDULE_TEXT * 1.3;
@@ -25,14 +22,8 @@
 {#each pages as pg, n (n)}
   <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{PLATES_PAGE.w}mm" height="{PLATES_PAGE.h}mm" viewBox="0 0 {PLATES_PAGE.w} {PLATES_PAGE.h}">
     <rect class="border" x="5" y="5" width={PLATES_PAGE.w - 10} height={PLATES_PAGE.h - 10} />
-    <!-- The head: what it is and the set's project and panel. -->
-    <text class="title" x="10" y="15">Label plates</text>
-    <text class="head" x="10" y="21">{info.title}{info.panelName ? ` · ${info.panelName}` : ""}</text>
-    <text class="head" x={PLATES_PAGE.w - 10} y="15" text-anchor="end">{plates.length} {plates.length === 1 ? "plate" : "plates"}</text>
-    <line class="rule" x1="5" y1="24" x2={PLATES_PAGE.w - 5} y2="24" />
-    <!-- The foot: the set's title block strip, as on a drawing sheet (v0.8 E311), its sheet the page and its drawing
-         ref. with *label plates*; the serial under it. -->
-    {#if titlePage}<TitleBlock {project} page={titlePage} sheet="{n + 1} of {pages.length}" refSuffix="label plates" />{/if}
+    <!-- The head (v0.8 E385): what it is and how many, and the set's details at the right; no title block at the foot. -->
+    <ExportHead {project} title="Label plates" sub="{plates.length} {plates.length === 1 ? 'plate' : 'plates'} · page {n + 1} of {pages.length}" width={PLATES_PAGE.w} />
 
     {#if pg.schedule}
       {@const s = pg.schedule}
@@ -108,8 +99,7 @@
   .border,
   .tr,
   .th,
-  .col,
-  .rule {
+  .col {
     fill: none;
     stroke: #000;
     stroke-width: 0.25;
@@ -119,13 +109,6 @@
   }
   text {
     fill: #000;
-  }
-  .title {
-    font-size: 5px;
-    font-weight: bold;
-  }
-  .head {
-    font-size: 2.8px;
   }
   .cell {
     font-size: 2.5px;

@@ -7,14 +7,13 @@
 import type { PlateToMake } from "./platemake";
 import { cutoutsText, engravingText, heightsText } from "./platemake";
 import { textWidth } from "./textwidth";
-import { TITLE_BLOCK_MM } from "./geometry";
 
 export const PLATES_PAGE = { w: 297, h: 210 };
 const M = 10;
 /** Where the content starts under the head, and ends over the foot. */
 export const PLATES_TOP = 30;
-/** Above the set's title block strip at each page's foot (v0.8 E311), as on a drawing sheet. */
-export const PLATES_BOTTOM = TITLE_BLOCK_MM.y - 3;
+/** Down to the border's margin (v0.8 E385): the set's details are in the head, with no title block at the foot. */
+export const PLATES_BOTTOM = PLATES_PAGE.h - 10;
 /** The scales a plate is drawn at, the largest that fits (§5 point 10): 1:1, 1:2, 1:5, 1:10. */
 export const PLATE_SCALES = [1, 2, 5, 10] as const;
 
