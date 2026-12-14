@@ -80,8 +80,10 @@ export const FORMAT = "ferrule";
  * 71: v0.8.x14 step 3 (E329), a set's names and *List each on its block*.
  * 72: v0.8.x15 step 5b (E337), *List each* and *Columns* move from a set to its block (`list`).
  * 73: v0.8.x16 step 10 (E345), a block's `list` holds each set's *Rows* in place of its *Columns*.
+ * 74: v0.8.x16 step 12a (E363), a selector's poles as its positions table (`made`), no *Changeover*; a contact
+ *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
  */
-export const FORMAT_VERSION = 73;
+export const FORMAT_VERSION = 74;
 
 export type ParamValue = string | number | boolean;
 

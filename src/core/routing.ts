@@ -12,7 +12,7 @@ import type { Avoid, ConnRef } from "libavoid-js";
 import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Segment, TerminalRef } from "./model";
 import { benchOf, contactPole, isBar, linkEndTurn, localGeometry, textBounds, type Prim } from "./symbols";
-import { contactTableAt, contactTableRect, isMaster } from "./xref";
+import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
 import { endDir, endPoint, findElement, refitManual, removeLoops, simpleRoute, simplifyRoute } from "./wires";
 
 /** How far a wire runs straight out of a terminal before it may turn. */
@@ -108,9 +108,9 @@ function obstacleRect(el: Element): Rect | null {
  * round the coil keeps off it. Its rows are the coil's contacts, read from the coil alone.
  */
 function tableRect(el: Element): Rect | null {
-  if (!isMaster(el) || !el.links.length || benchOf(el) !== "draft") return null;
-  const rows = el.links.length;
-  const t = contactTableRect(rows, contactTableAt(el, localGeometry(el, "").body, rows));
+  if (!isMaster(el) || !tableRowsOf(el) || benchOf(el) !== "draft") return null;
+  const rows = tableRowsOf(el);
+  const t = contactTableRect(rows, contactTableAt(el, localGeometry(el, "").body, rows), contactTableW(el));
   return { x: el.pos[0] + t.x, y: el.pos[1] + t.y, w: t.w, h: t.h };
 }
 

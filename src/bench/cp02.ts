@@ -489,13 +489,14 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
    * Auto out to a digital output's contact and back. Its enabled lamp beside the relay.
    */
   const hoa = (x: number, feed: End, doKey: string, label: string, lampLabel = `${label.split("\n")[0]}\nENABLED`) => {
-    const sel = add("selector", x, 22, { label: `${label.split("\n")[0]}\nHAND-OFF-AUTO`, params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
-    setFlip(p, page.id, [sel.id], true);
-    w(feed, [sel, "2"]);
+    // Two poles (v0.8 E363, in place of a changeover): pole 1 made in Hand, pole 2 in Auto, both from the feed.
+    const sel = add("selector", x, 22, { label: `${label.split("\n")[0]}\nHAND-OFF-AUTO`, params: { positions: "3", poles: 2, made: "1;2", table: false, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+    w(feed, [sel, "13"]);
+    w(feed, [sel, "23"]);
     const k = coil(x - 2, label);
-    w([sel, "3"], [k, "A1"]);
+    w([sel, "14"], [k, "A1"]);
     // Auto's path out to the controller and back, left of the selector, clear of the lamp's label.
-    linkOut(`${doKey}-out`, [sel, "1"], x - 9, 30, "TO BMS");
+    linkOut(`${doKey}-out`, [sel, "24"], x - 9, 30, "TO BMS");
     linkIn(`${doKey}-back`, x - 9, 36, [k, "A1"], "FROM BMS");
     const h = lamp(x - 2 + LAMP_DX, lampLabel, "Gn");
     w([k, "A1"], [h, "+V"]);
@@ -652,20 +653,21 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // heating and cooling each through the flow switch; its fault.
   controlSheet("Heat pump 2");
   const hp2 = view(HP2, 80, F);
-  const selHOA2 = add("selector", 36, 18, { label: "HP-02\nHAND-OFF-AUTO", params: { positions: "3", changeover: true, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
-  setFlip(p, page.id, [selHOA2.id], true);
-  w(tap(R.pcct, 35), [selHOA2, "2"]);
-  const selMode = add("selector", 36, 28, { label: "HP-02\nHEAT-COOL", params: { positions: "2", changeover: true, pos1: "COOLING", pos0: "HEATING" } });
-  setFlip(p, page.id, [selMode.id], true);
-  const mt = [...localGeometry(selMode, "").terminals].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0]);
-  w([selHOA2, "3"], [selMode, mt[0]!.name]);
+  // Hand, Off, Auto and Heat, Cool as poles made in each position (v0.8 E363, in place of changeovers).
+  const selHOA2 = add("selector", 36, 18, { label: "HP-02\nHAND-OFF-AUTO", params: { positions: "3", poles: 2, made: "1;2", table: false, pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+  const hp2Feed = tap(R.pcct, 35);
+  w(hp2Feed, [selHOA2, "13"]);
+  w(hp2Feed, [selHOA2, "23"]);
+  const selMode = add("selector", 36, 28, { label: "HP-02\nHEAT-COOL", params: { positions: "2", poles: 2, made: "0;1", pos1: "COOLING", pos0: "HEATING" } });
+  w([selHOA2, "14"], [selMode, "11"]);
+  w([selHOA2, "14"], [selMode, "23"]);
   const kHeat = coil(30, "HP-02\nHEATING");
   const kCool = coil(44, "HP-02\nCOOLING");
-  w([selMode, mt[1]!.name], [kHeat, "A1"]);
-  w([selMode, mt[2]!.name], [kCool, "A1"]);
-  linkOut("do-hp2h-out", [selHOA2, "1"], 50, 16, "TO BMS");
+  w([selMode, "12"], [kHeat, "A1"]);
+  w([selMode, "24"], [kCool, "A1"]);
+  linkOut("do-hp2h-out", [selHOA2, "24"], 50, 16, "TO BMS");
   linkIn("do-hp2h-back", 50, 24, [kHeat, "A1"], "FROM BMS");
-  linkOut("do-hp2c-out", [selHOA2, "1"], 64, 16, "TO BMS");
+  linkOut("do-hp2c-out", [selHOA2, "24"], 64, 16, "TO BMS");
   linkIn("do-hp2c-back", 64, 24, [kCool, "A1"], "FROM BMS");
   const hHeat = lamp(58, "HP-02\nHEATING", "Gn");
   w([kHeat, "A1"], [hHeat, "+V"]);

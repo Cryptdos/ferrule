@@ -97,7 +97,7 @@
   import { getAvoid } from "../avoid";
   import { isTyping } from "../typing";
   import type { Simulator } from "../sim.svelte";
-  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, isMaster, isSlave, linkedTarget } from "../../core/xref";
+  import { contactRows, contactTableAt, contactTableRect, contactTableRowAt, contactTableW, isMaster, isSlave, linkedTarget } from "../../core/xref";
   import Sheet from "./Sheet.svelte";
   import ElementView from "./ElementView.svelte";
   import { lampGlow } from "../lamps";
@@ -395,9 +395,9 @@
       const rows = contactRows(editor.project, el).length;
       if (!g || !rows) continue;
       const at = contactTableAt(el, g.body, rows);
-      const r = contactTableRect(rows, at);
+      const r = contactTableRect(rows, at, contactTableW(el));
       const local: Vec = [pt[0] - el.pos[0], pt[1] - el.pos[1]];
-      if (pointInRect(local, r, 0.2)) return { coil: el, at, row: contactTableRowAt(rows, [local[0] - at[0], local[1] - at[1]]) };
+      if (pointInRect(local, r, 0.2)) return { coil: el, at, row: contactTableRowAt(rows, [local[0] - at[0], local[1] - at[1]], contactTableW(el)) };
     }
     return null;
   }
@@ -2420,7 +2420,7 @@
     const g = gesture as Gesture;
     const moving = g?.kind === "table" && g.coil === coil.id && !!(g.delta[0] || g.delta[1]);
     const at = contactTableAt(coil, geo.body, rows);
-    const r = contactTableRect(rows, moving ? [g.at[0] + g.delta[0], g.at[1] + g.delta[1]] : at);
+    const r = contactTableRect(rows, moving ? [g.at[0] + g.delta[0], g.at[1] + g.delta[1]] : at, contactTableW(coil));
     return { x: coil.pos[0] + r.x, y: coil.pos[1] + r.y, w: r.w, h: r.h, moving };
   });
 

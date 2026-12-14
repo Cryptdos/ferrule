@@ -25,22 +25,18 @@ describe("v0.5 step 4b: the Selector", () => {
     return { p, pg: p.pages[0]!.id };
   };
 
-  test("A41: a pole's choices fit the positions; changing 3 to 2 puts a 3 position choice back to the default", async () => {
+  test("A41, v0.8 E363: a pole keeps the positions its switch still has; changing 3 to 2 drops II", async () => {
     const { addElement, updateElement } = await import("./ops");
     const { requireSymbol, selectorPoles } = await import("./symbols");
     const { p, pg } = setup();
-    const s = addElement(p, pg, "selector", [40, 30], { params: { positions: "3", poles: 2, pole1: "I+II", pole2: "nc-II" } });
-    const pole1 = requireSymbol("selector").params.find((x) => x.key === "pole1")!;
-    expect(pole1.optionsFor!(s).map((o) => o.value)).toEqual(["I", "II", "I+II", "nc-I", "nc-II"]);
+    const s = addElement(p, pg, "selector", [40, 30], { params: { positions: "3", poles: 2, made: "1,2;0,2" } });
+    expect(selectorPoles(s).map((x) => [x.kind, x.closed])).toEqual([["no", [1, 2]], ["nc", [0, 2]]]);
     updateElement(p, pg, s.id, { params: { positions: "2" } });
-    expect(pole1.optionsFor!(s).map((o) => o.value)).toEqual(["I", "nc-I"]);
-    expect(s.params.pole1).toBeUndefined();
-    expect(s.params.pole2).toBeUndefined();
-    expect(selectorPoles(s).map((x) => [x.kind, x.closed])).toEqual([["no", [1]], ["no", [1]]]);
-    // Changeover leaves the pole list (A43): it's a tick box of its own.
+    expect(s.params.made).toBe("1;0");
+    expect(selectorPoles(s).map((x) => [x.kind, x.closed])).toEqual([["no", [1]], ["nc", [0]]]);
+    // No pole lists and no *Changeover* (v0.8 E363): the positions table sets it.
     const sel = requireSymbol("selector").params;
-    expect(sel.flatMap((x) => x.options ?? []).some((o) => /changeover/i.test(o.label))).toBe(false);
-    expect(sel.find((x) => x.key === "changeover")?.type).toBe("bool");
+    expect(sel.some((x) => x.key === "changeover" || x.key === "pole1")).toBe(false);
   });
 
   test("A42: in Simulate each pole is drawn from the positions it's set to", async () => {
@@ -85,7 +81,8 @@ describe("v0.5 step 4b: the Selector", () => {
     expect(s.params.changeover).toBeUndefined();
     expect(selectorPoles(s).map((x) => x.closed)).toEqual([[0], [1], [2], [3]]);
     expect(selectorNames(s).map((x) => x.name)).toEqual(["1", "2", "AUTO", "4"]);
-    expect(localGeometry(s, "S1").terminals.map((t) => t.name)).toEqual(["13", "14", "23", "24", "33", "34", "43", "44"]);
+    // Pole 1 is made in 1, its rest position: drawn normally closed (v0.8 E363).
+    expect(localGeometry(s, "S1").terminals.map((t) => t.name)).toEqual(["11", "12", "23", "24", "33", "34", "43", "44"]);
     const c = compile(p);
     expect(c.inputs.find((i) => i.el === s.id)!.positions).toEqual(["1", "2", "3", "4"]);
     let st = initialState(c);

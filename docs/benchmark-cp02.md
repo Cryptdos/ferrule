@@ -48,7 +48,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | 2 | The door-interlocked isolator, the panel live lamp, TX1 with a breaker on each side onto CCT and 0 V, control circuit healthy; the fire alarm and emergency stop relays (the stop in the field, E24's head) and their lamps; FCCT, PCCT; the lamp test |
 | 3 | The pressurisation units' healthy relays and lamps; the smoke extract's running relay |
 | 4–6 | Seven lifts' faults, a relay and a lamp each |
-| 7, 8 | The heat pumps: hand-off-auto on PCCT, Auto through a digital output; enabled through the flow switches; HP-02's heating or cooling selector |
+| 7, 8 | The heat pumps: hand-off-auto on PCCT, Auto through a digital output; enabled through the flow switches; HP-02's heating or cooling selector. Each hand-off-auto two poles, *I* to Hand and *II* to Auto, both fed (v0.8.x16, E363, in place of a changeover; its positions table left off); the heating or cooling selector a closed pole in 0 to heating and an open one in I to cooling |
 | 9, 10 | The air handling units: hand-off-auto on FCCT, enable, fault, three filter switches |
 | 11, 12 | The extract fans and the door curtain: hand-off-auto on FCCT through the smoke extract's relay (stopped while it runs), enable, fault, flow failed |
 | 13 | Trace heating faults |

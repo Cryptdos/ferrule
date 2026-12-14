@@ -71,6 +71,7 @@ import {
   setWireLabelAt,
   setExpectation,
   updatePoint,
+  setContactMade,
 } from "../core/ops";
 import { pointRef } from "../core/points";
 import { renumber } from "../core/renumber";
@@ -496,7 +497,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A selector's wire numbered from the column of the terminal it's fed from (E93): AUTO, its second pole,
   // stands a column right of the selector's tag, and the wire on to the coil takes that pole's column, as
   // E34 has it, not the tag's. Not seen as an issue; here to be judged.
-  const sel = add("selector", 38, 24, { label: "MODE", params: { positions: "3", poles: 2, pole1: "I", pole2: "II", pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
+  const sel = add("selector", 38, 24, { label: "MODE", params: { positions: "3", poles: 2, made: "1;2", pos1: "HAND", pos0: "OFF", pos2: "AUTO" } });
   const ka = add("coil", 41, 44, { label: "AUTO" });
   parts.modeSelector = sel;
   parts.autoCoil = ka;
@@ -1655,7 +1656,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     w([fl24, String(x - 4)], [l, "+V"]);
     w([l, "-V"], [fl0, String(x - 4)]);
   }
-  const fanSel = add("selector", 116, 24, { label: "FANS", params: { positions: "2", poles: 1, pole1: "I", pos0: "OFF", pos1: "ON" } });
+  const fanSel = add("selector", 116, 24, { label: "FANS", params: { positions: "2", poles: 1, made: "1", pos0: "OFF", pos1: "ON" } });
   const fanCoil = add("coil", 116, 46, { label: "FANS ON" });
   w([fl24, String(Math.round(terminalPoint(fanSel, "13")?.[0] ?? 116) - 4)], [fanSel, "13"]);
   w([fanSel, "14"], [fanCoil, "A1"]);
@@ -1923,6 +1924,57 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "time and code under them. ENABLE's time and code are",
     "dragged to the coil's right; they stay as the label changes.",
   ]);
+  // ---------------------------------------------------------------- 31. Contacts of a switch (v0.8.x16, step 12)
+  // E363: a three position selector drawn once, its head on its first pole, two poles on it (I and II), its positions
+  // table by it; two contacts apart driven by it on sheet 30, each reading its positions; a contactor with its
+  // auxiliaries apart, driven by its coil. Each table gives where its contacts are; each contact, its switch.
+  const ofSwitch = sheet("Contacts of a switch");
+  page = ofSwitch;
+  const sw24 = rail(V24!.id, 4, 10, 140);
+  const sw0 = rail(V0!.id, 4, 70, 140);
+  const sw3 = add("selector", 20, 26, { label: "SOURCE", params: { positions: "3", poles: 2, made: "1;2", pos1: "MAINS", pos0: "OFF", pos2: "GEN" } });
+  parts.switch3 = sw3;
+  const lMains = add("lamp", 20, 56, { label: "ON MAINS" });
+  const lGen = add("lamp", 34, 56, { label: "ON GEN" });
+  w([sw24, "16"], [sw3, "13"]);
+  w([sw24, "19"], [sw3, "23"]);
+  w([sw3, "14"], [lMains, "+V"]);
+  w([sw3, "24"], [lGen, "+V"]);
+  w([lMains, "-V"], [sw0, "16"]);
+  w([lGen, "-V"], [sw0, "34"]);
+  const kTr = add("coil", 80, 40, { label: "TRANSFER", params: { type: "contactor" } });
+  parts.transfer = kTr;
+  w([sw24, "76"], [kTr, "A1"]);
+  w([kTr, "A2"], [sw0, "76"]);
+  const kmNo = add("contact", 100, 30, { params: { contact: "no" } });
+  const kmNc = add("contact", 112, 30, { params: { contact: "nc" } });
+  for (const c of [kmNo, kmNc]) linkContact(p, c.id, kTr.id);
+  const lOn = add("lamp", 100, 56, { label: "TRANSFERRED" });
+  const lOff = add("lamp", 112, 56, { label: "NOT TRANSFERRED" });
+  w([sw24, "96"], [kmNo, "13"]);
+  w([sw24, "108"], [kmNc, "21"]);
+  w([kmNo, "14"], [lOn, "+V"]);
+  w([kmNc, "22"], [lOff, "+V"]);
+  w([lOn, "-V"], [sw0, "96"]);
+  w([lOff, "-V"], [sw0, "108"]);
+  note(6, 74, [
+    "SOURCE (E363): drawn once, its head on pole 1; each pole reads",
+    "the position that makes it (I, II), the legend under its head",
+    "what the codes are. Its table gives its two contacts apart on",
+    "sheet 30, /3 and /4, each reading its own. TRANSFER: its",
+    "auxiliaries apart, each with its pole and where its coil is.",
+  ]);
+  // Its two contacts apart, on sheet 30 under its note, unwired (Check says so): /3 made in OFF and GEN (drawn
+  // closed), /4 in MAINS.
+  page = below;
+  const apartOff = add("contact", 112, 66, { params: { contact: "nc" } });
+  const apartMains = add("contact", 124, 66, { params: { contact: "no" } });
+  linkContact(p, apartOff.id, sw3.id);
+  linkContact(p, apartMains.id, sw3.id);
+  setContactMade(p, apartOff.id, [0, 2]);
+  setContactMade(p, apartMains.id, [1]);
+  parts.apartOff = apartOff;
+  parts.apartMains = apartMains;
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).

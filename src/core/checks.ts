@@ -16,7 +16,7 @@ import { isBlankKey, terminalLabel } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
-import { benchOf, codeRects, contactKind, contactOperator, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
+import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
 import { numberingTerminal } from "./renumber";
 import { railFedTests, supplyOf, withElementIndex } from "./conductors";
 import { wireTextHits } from "./wireroom";
@@ -26,7 +26,7 @@ import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
-import { isMaster, isSlave, masterOf, partnerOf, slavesOf } from "./xref";
+import { isMaster, isSlave, isSwitch, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { Nets, wiringOf } from "./wiring";
@@ -245,7 +245,8 @@ function checkAll(project: Project): Finding[] {
       if (isSlave(el) && el.symbol !== "isolator" && !contactOperator(el) && !masterOf(project, el)) {
         out.push({ level: "warning", message: `Sheet ${page.number}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
       }
-      if (isMaster(el) && slavesOf(project, el).length === 0) {
+      // A switch with no contacts apart is just drawn whole (v0.8 E363): only a coil needs some.
+      if (el.symbol === "coil" && slavesOf(project, el).length === 0) {
         out.push({ level: "warning", message: `Sheet ${page.number}: coil ${tag} has no contacts`, pageId: page.id, ids: [el.id] });
       }
       // A link end left by a wire deleted (v0.8 E367) stays to be drawn to again: said, as an unpaired one is.
@@ -764,6 +765,25 @@ export function polesChecks(project: Project): Finding[] {
   for (const page of project.pages) {
     if (page.ga) continue;
     for (const el of page.elements) {
+      // A switch's contacts, on it and apart (v0.8 E363): a pole used twice, one its device hasn't got, more than it has.
+      if (isSwitch(el)) {
+        const own = switchPoles(el);
+        const apart = slavesOf(project, el);
+        const tag = elementName(project, el);
+        const seen = new Map<number, number>();
+        for (let k = 1; k <= own; k++) seen.set(k, 1);
+        for (const s of apart) seen.set(contactPole(s.el, false), (seen.get(contactPole(s.el, false)) ?? 0) + 1);
+        for (const [pole, n] of seen) if (n > 1) out.push({ level: "warning", message: `Sheet ${page.number}: ${tag}: pole /${pole} is used ${n} times`, pageId: page.id, ids: [el.id, ...apart.filter((s) => contactPole(s.el, false) === pole).map((s) => s.el.id)] });
+        const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
+        if (dev?.poles) {
+          for (const s of apart) {
+            const pole = contactPole(s.el, false);
+            if (pole > dev.poles) out.push({ level: "warning", message: `Sheet ${s.page.number}: ${elementName(project, s.el)}: ${tag}'s device, ${dev.name}, has no pole ${pole}`, pageId: s.page.id, ids: [s.el.id] });
+          }
+          if (own + apart.length > dev.poles) out.push({ level: "warning", message: `Sheet ${page.number}: ${tag} has ${own + apart.length} contacts and its device, ${dev.name}, has ${dev.poles}`, pageId: page.id, ids: [el.id] });
+        }
+        continue;
+      }
       if (el.symbol !== "coil" || !el.device) continue;
       const dev = project.devices?.find((d) => d.id === el.device);
       // Its main contacts' normally closed poles against its device's (v0.8 E369).
@@ -775,7 +795,8 @@ export function polesChecks(project: Project): Finding[] {
             out.push({ level: "warning", message: `Sheet ${s.page.number}: ${elementName(project, s.el)}: Normally closed main poles drawn ${own}, its device, ${dev.name}, has ${dev.mainNc}`, pageId: s.page.id, ids: [s.el.id] });
         }
       if (!dev?.poles) continue;
-      const used = slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + (Number(s.el.params.aux) || 0) : 1), 0);
+      // A contactor's auxiliaries on its symbol, NO and NC, and the Contacts driven by its coil (v0.8 E363).
+      const used = slavesOf(project, el).reduce((n, s) => n + (s.el.symbol === "isolator" ? (Number(s.el.params.poles) || 1) + isolatorAux(s.el).length : 1), 0);
       if (used > dev.poles)
         out.push({
           level: "warning",

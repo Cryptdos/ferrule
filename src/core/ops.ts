@@ -53,14 +53,14 @@ import {
   newId,
   plantLabel,
 } from "./model";
-import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
+import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, terminalById, terminalNumber, terminalLabel } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
-import { isMaster, isSlave, locate } from "./xref";
+import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
@@ -166,6 +166,8 @@ export function addElement(
     links: [],
   };
   if (symbol !== "plant-view") for (const k of PLANT_VIEW_KEYS) delete el.params[k];
+  // A selector's positions table on the sheet (v0.8 E363): ticked to start where it has more than two positions.
+  if (symbol === "selector" && opts.params?.table === undefined) el.params.table = selectorPositions(el) !== "2";
   // A Wire sizes table starts with one row of its own, Signals, deleted like any other (v0.8 E38).
   if (symbol === "wiresizes") el.sizeRows = (opts.sizeRows ?? [{ name: "Signals", colour: "", size: "" }]).map((r) => ({ name: r.name, colour: r.colour ? colourCode(r.colour) : "", size: r.size }));
   // A label written on lines wraps at its widest line instead (v0.2.1 note 18).
@@ -1098,12 +1100,44 @@ export function linkContact(project: Project, contactId: string, coilId: string 
   unlinkAll(project, c.el, (o) => !isMaster(o));
   if (!coilId) return;
   const m = locate(project, coilId);
-  if (!m || !isMaster(m.el)) throw new OpError("That isn't a coil");
+  if (!m || !isMaster(m.el)) throw new OpError("That isn't a coil or a switch");
+  // A contactor's main contacts are its coil's alone; a contact can be a switch's too (v0.8 E363).
+  if (isSwitch(m.el) && c.el.symbol !== "contact") throw new OpError("Only a Contact is driven by a switch");
   c.el.links.push(m.el.id);
   if (!m.el.links.includes(c.el.id)) m.el.links.push(c.el.id);
   c.el.tag = "";
   // Its coil works it now, not a quantity (v0.7 E25).
   delete c.el.params.operatedBy;
+  // Driven by a selector (v0.8 E363): made in the positions it says, I to start; drawn closed where that's its rest.
+  if (m.el.symbol === "selector") setContactMade(project, c.el.id, contactMade(project, c.el));
+  else delete c.el.params.made;
+}
+
+/**
+ * The positions a contact driven by a selector is made in (v0.8 E363): it's drawn normally closed where that takes in
+ * its rest position (0, or 1 on a 4 position), normally open otherwise.
+ */
+export function setContactMade(project: Project, id: string, made: number[]): void {
+  const c = locate(project, id);
+  const m = c ? masterOf(project, c.el) : null;
+  if (!c || c.el.symbol !== "contact" || m?.el.symbol !== "selector") throw new OpError("That isn't a contact driven by a selector");
+  const kept = parseMade(made.join(","), selectorPositions(m.el), []);
+  if (!kept.length) throw new OpError("A contact is made in one position at least");
+  // NO to NC renames its terminals: its wires stay where they're drawn (E366).
+  updateElement(project, c.page.id, id, { params: { made: kept.join(","), contact: kept.includes(0) ? "nc" : "no" } });
+}
+
+/** The positions one of a selector's own poles is made in (v0.8 E363). */
+export function setSelectorPole(project: Project, id: string, pole: number, made: number[]): void {
+  const s = locate(project, id);
+  if (!s || s.el.symbol !== "selector") throw new OpError("That isn't a selector");
+  const kept = parseMade(made.join(","), selectorPositions(s.el), []);
+  if (!kept.length) throw new OpError("A pole is made in one position at least");
+  if (pole < 1 || pole > selectorPoles(s.el).length) throw new OpError(`It has no pole ${pole}`);
+  // Made at rest or not decides its terminals (k1-k2 or k3-k4): its wires go to the new ones in the same places (E366).
+  const all = selectorPoles(s.el).map((p) => p.closed.join(","));
+  all[pole - 1] = kept.join(",");
+  updateElement(project, s.page.id, id, { params: { made: all.join(";") } });
 }
 
 /** Pair two link ends (or unpair, with null). Their wires become one conductor. */
@@ -3292,7 +3326,7 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     else delete dev.cutout;
   }
   // What it sets on its part (v0.8 E291): a value it can be, or nothing (cleared, the part's own stands).
-  for (const k of ["timing", "code", "aux", "auxNc", "positions", "changeover", "testPin", "safety", "rating", "thread"] as const) {
+  for (const k of ["timing", "code", "aux", "auxNc", "mainNc", "positions", "made", "testPin", "safety", "rating", "thread"] as const) {
     if (!(k in patch)) continue;
     const v = drivenFields({ [k]: patch[k] })[k];
     if (v === undefined) delete dev[k];
