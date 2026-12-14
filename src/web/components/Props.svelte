@@ -389,6 +389,14 @@
           onchange={(v) => patch({ label: v })}
         />
       </label>
+      {#if one.symbol === "lamp" || one.symbol === "pushbutton" || one.symbol === "selector"}
+        <!-- Its legend on the door (v0.8 E375): empty, it reads the label; typed, the door, a detail and the plates' export
+             read this, and the schematic, schedules and cross-references keep the label. -->
+        <label title="What its legend on the door reads. Empty: its label">
+          Legend
+          <FieldInput {editor} value={typeof one.params.legend === "string" ? one.params.legend : ""} placeholder={one.label ? `as its label: ${one.label}` : "as its label"} onchange={(v) => setParam("legend", v.trim())} />
+        </label>
+      {/if}
         <!-- Longer labels wrap onto more lines at this width (28); shown before there's a label, so it's found. -->
         <label>
           Label width (units, 0: one line)

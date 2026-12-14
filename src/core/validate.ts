@@ -801,6 +801,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "label" && (it.fixing === "4" || it.fixing === "adhesive") ? { fixing: it.fixing } : {}),
       ...(it.kind === "label" && typeof it.holeMm === "number" && it.holeMm > 0 && it.holeMm !== 4 ? { holeMm: it.holeMm } : {}),
       ...(it.kind === "label" && typeof it.text2Mm === "number" && it.text2Mm > 0 ? { text2Mm: it.text2Mm } : {}),
+      ...(it.kind === "detail" && typeof it.around === "string" && it.around ? { around: it.around } : {}),
       ...(it.kind === "label" && typeof it.plateNo === "number" && Number.isInteger(it.plateNo) && it.plateNo > 0 ? { plateNo: it.plateNo } : {}),
       ...(it.kind === "device" && (it.legend === "below" || it.legend === "left" || it.legend === "right") ? { legend: it.legend as DoorLegend } : {}),
       ...(it.kind === "detail" && typeof it.letter === "string" && it.letter.trim() ? { letter: it.letter.trim() } : {}),

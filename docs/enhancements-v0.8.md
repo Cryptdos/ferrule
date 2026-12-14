@@ -4543,7 +4543,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A selector's *Pole 1* list opened, a click on the window's blank space: closed, nothing picked.
 
-- [ ] **E372. A label plate's tag is generated, not typed.** *Fix. Layout. The label plate's *Tag* in Properties, `plateNo`, `plateTags`; E4, E23, R3. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E372. A label plate's tag is generated, not typed.** *Built: PR 424.* *Fix. Layout. The label plate's *Tag* in Properties, `plateNo`, `plateTags`; E4, E23, R3. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* label plate tags can be edited? Aren't they supposed to be auto incremented and unique? *Tag* is a box that can be typed in.
 
@@ -4552,7 +4552,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plate's Properties: its tag read-only; a plate deleted and another made, the old number not reused.
 
-- [ ] **E373. Text that won't fit a plate or a legend wraps at a space, and says so where it still won't; never left blank without a word.** *Fix. Layout. The plate's and the legend's text fit (v0.8 round one, E35: no text where it won't fit), `ga.ts`; E4, E23. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E373. Text that won't fit a plate or a legend wraps at a space, and says so where it still won't; never left blank without a word.** *Built: PR 424.* *Fix. Layout. The plate's and the legend's text fit (v0.8 round one, E35: no text where it won't fit), `ga.ts`; E4, E23. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remarks:* my legends have no text? Plate text not updating: ah, it's because the text wouldn't fit on the plate without a new line. If the text won't fit, automatically split it on a space or give a warning that it won't fit. A lamp's legend (*BUS ENERGISED*) and a plate's text are drawn blank where a line is wider than the plate, and nothing says why.
 
@@ -4563,7 +4563,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A 30 mm legend with *BUS ENERGISED*: on two lines; one long word at 5 mm: drawn, amber, and its line in Properties and Check.
 
-- [ ] **E374. A label plate's text heights change what's drawn.** *Fix. Layout. *Engraved text height* and *Second line* in the plate's Properties (`textMm`, `text2Mm`), the plate's drawing in `ga.ts`; E4. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E374. A label plate's text heights change what's drawn.** *Built: PR 424.* *Fix. Layout. *Engraved text height* and *Second line* in the plate's Properties (`textMm`, `text2Mm`), the plate's drawing in `ga.ts`; E4. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* text height options for label plates don't visually do anything. On `ATS-01`, a plate set to 1 mm and 4.5 mm is listed so in the export's table, and drawn as it was.
 
@@ -4572,7 +4572,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A plate's first line at 3, 5 and 8 mm, and its second at half that: each drawn so.
 
-- [ ] **E375. A part's legend can read differently from its label.** *Tweak. Layout and Drawing. A lamp's, push button's and selector's legend on the door, taken from its *Label*; E23, E184. Turns round R13 in part (a door device's text is its part's label and nothing else): its *Legend* where one is typed. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E375. A part's legend can read differently from its label.** *Built: PR 424.* *Tweak. Layout and Drawing. A lamp's, push button's and selector's legend on the door, taken from its *Label*; E23, E184. Turns round R13 in part (a door device's text is its part's label and nothing else): its *Legend* where one is typed. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wanted.** *Your remark:* we need to be able to change the label that prints for a lamp on the legend plate. I need the label to read POS2 SUPPLY AVAILABLE on the draft so I can tell which lamp is which, but on the GA it's on a label plate titled POSITION 2 SUPPLY, so I want the legend for the lamp to read just AVAILABLE.
 
@@ -4582,7 +4582,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A lamp labelled *POS2 SUPPLY AVAILABLE* with the legend *AVAILABLE*: the sheet reads the first, the door the second.
 
-- [ ] **E376. A detail made on an item follows it.** *Fix. Layout. The Detail tool clicked on an item (`gaItems` of kind *detail*), `frameView`; E4, E95. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E376. A detail made on an item follows it.** *Built: PR 424.* *Fix. Layout. The Detail tool clicked on an item (`gaItems` of kind *detail*), `frameView`; E4, E95. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* a detail box that was created by clicking directly onto a label plate doesn't size along with the label plate when its size changes.
 

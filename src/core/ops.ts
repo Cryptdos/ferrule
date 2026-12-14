@@ -2841,6 +2841,8 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     partnerFollows(project, gaPage(project, pageId), [it], [(patch.x !== undefined ? r(patch.x) : it.x) - it.x, (patch.y !== undefined ? r(patch.y) : it.y) - it.y]);
   if (patch.x !== undefined) it.x = r(patch.x);
   if (patch.y !== undefined) it.y = r(patch.y);
+  // A detail moved or sized by hand is its own again (v0.8 E376).
+  if (it.kind === "detail" && (patch.x !== undefined || patch.y !== undefined || patch.w !== undefined || patch.h !== undefined) && !("around" in patch)) delete it.around;
   // A door device is its device's size, and has no text of its own (v0.8 E184, E189).
   const door = !!doorDevicePart(project, it);
   if (door && (patch.w !== undefined || patch.h !== undefined)) throw new OpError("A door device is its device's size: change it in Devices");
@@ -2991,6 +2993,8 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
   partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 2) / 2, Math.round(d[1] * 2) / 2]);
   for (const it of page.gaItems) {
     if (!ids.includes(it.id)) continue;
+    // A detail moved without its item is its own again (v0.8 E376); moved with it, it stays its.
+    if (it.kind === "detail" && it.around && !ids.includes(it.around)) delete it.around;
     if (it.dim) {
       // A dimension moves its line, across its axis; its points stay on what they measure.
       it.dim.at = Math.round((it.dim.at + (it.dim.axis === "h" ? d[1] : d[0])) * 2) / 2;
@@ -3098,6 +3102,7 @@ export function nudgeGaItems(project: Project, pageId: string, ids: string[], d:
   const page = gaPage(project, pageId);
   // A rail nudged takes its kit (v0.8 E253): what's on a rail that moves with it isn't held to it.
   const all = withRailKit(page, ids);
+  for (const it of page.gaItems) if (it.kind === "detail" && it.around && all.includes(it.id) && !all.includes(it.around)) delete it.around;
   const moving = page.gaItems.filter((i) => all.includes(i.id) && !i.dim);
   const railed = moving.filter((i) => {
     const r = i.kind === "device" ? railUnder(page, i) : null;
