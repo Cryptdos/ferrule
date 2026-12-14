@@ -1,5 +1,6 @@
 /** v0.7 step 4: parts and plant (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
+import { setPlantDesign } from "./design";
 import { newProject } from "./model";
 import { addElement, addPlant, connect, linkContact, placePlantView, updateDistribution, updateElement } from "./ops";
 import { refreshConductors } from "./conductors";
@@ -219,6 +220,8 @@ describe("v0.7 step 4: E26, a plant point that passes power through", () => {
     const { cct } = controlBusbars(p, pg, 10, 80);
     updateDistribution(p, cct.params.dist as string, { colour: "Rd" });
     const meter = addPlant(p, "EM1", "Energy meter", ["1", "2"], { points: [{ name: "L", form: "through", pins: ["1", "2"], roles: { "1": "in", "2": "out" } }] });
+    // In the panel (v0.8 E353: plant that isn't has field wires, which take no colour by themselves, E90).
+    setPlantDesign(p, meter.id, { inPanel: true });
     const view = placePlantView(p, pg, meter.id, [40, 30]);
     const lamp = addElement(p, pg, "lamp", [80, 55]);
     connect(p, pg, [cct.id, "40"], [view.id, "1"]);
