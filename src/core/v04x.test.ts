@@ -1112,7 +1112,8 @@ describe("step 13: stamp links, Duplicate's step, label plate text (T6, T8, T12)
     // the modules' sheet taken off first, so what's listed is the contacts alone (and the arrow, below).
     const src = p.pages.find((pg) => pg.title.includes(plant.DMP1!.id))!;
     const toLinks = new Set(src.elements.filter((e) => e.symbol === "link").map((e) => e.id));
-    deleteSegments(p, src.id, src.segments.filter((x) => toLinks.has(x.from[0]) || toLinks.has(x.to[0])).map((x) => x.id));
+    // The link ends themselves, with their wires (a wire deleted leaves its link end since v0.8 E367).
+    deleteElements(p, src.id, [...toLinks]);
     const outside = src.elements.filter((e) => masterOf(p, e) && !src.elements.some((x) => x.id === masterOf(p, e)!.el.id));
     expect(outside.length).toBe(2);
     const t = saveSheetTemplate(p, src.id, "Drives");

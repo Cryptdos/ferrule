@@ -423,28 +423,39 @@ export function updateElement(project: Project, pageId: string, id: string, patc
     // A setting that renames its terminals without moving them (NO to NC, a pole's kind, changeover) keeps each wire
     // on the terminal now in the same place; one whose terminal is gone is left with a free end where it was, a link
     // end, not deleted (v0.8 E366, E367). A wire's number, colour and route are untouched; Renumber isn't run.
-    const off = wiresOffPart(page, el);
-    if (off.length && before) {
-      for (const sg of off) {
+    // Every wire on it is carried by place: to the terminal now where its own was, else by its name where that's
+    // still there, else left with a free end where it was (a terminal moved, like a changeover's 14, follows its place).
+    const names = new Set(terminalNames(el));
+    let moved = false;
+    if (before) {
+      for (const sg of page.segments) {
         for (const end of ["from", "to"] as const) {
           const [id, name] = sg[end];
-          if (id !== el.id || terminalPoint(el, name)) continue;
+          if (id !== el.id) continue;
           const at = terminalPoint(before, name);
-          const now = at && terminalNames(el).find((t) => {
+          const here = at && terminalNames(el).find((t) => {
             const q = terminalPoint(el, t);
             return !!q && q[0] === at[0] && q[1] === at[1];
           });
-          if (now) sg[end] = [el.id, now];
-          else if (at) {
+          if (here) {
+            if (here !== name) {
+              sg[end] = [el.id, here];
+              moved = true;
+            }
+          } else if (!names.has(name) && at) {
             const free = addElement(project, pageId, "link", at);
             const q = terminalPoint(free, "1");
             if (q) free.pos = [free.pos[0] + at[0] - q[0], free.pos[1] + at[1] - q[1]];
             sg[end] = [free.id, "1"];
+            moved = true;
           }
         }
       }
-      refreshConductors(project);
     }
+    // Any still on a terminal it hasn't got, its place unknown, goes as before (E76).
+    const stray = new Set(wiresOffPart(page, el).map((sg) => sg.id));
+    if (stray.size) page.segments = page.segments.filter((sg) => !stray.has(sg.id));
+    if (moved || stray.size) refreshConductors(project);
   }
 }
 
