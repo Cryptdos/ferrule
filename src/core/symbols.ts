@@ -877,6 +877,8 @@ const SYMBOLS: SymbolDef[] = [
           { value: "co", label: "Changeover (11-12/14)" },
         ],
         default: "no",
+        // Driven by a selector, its positions say it (v0.8 E363): *Made in* sets it.
+        hideOff: (el) => typeof el.params.made === "string",
       },
       instantParam,
       // A switch in the panel worked by a quantity (v0.7 E25): only on a contact no coil works.

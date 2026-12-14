@@ -47,11 +47,14 @@
     setPlantViewShows,
     newPoles,
     hasWires,
+    setContactMade,
+    setSelectorPole,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
-  import { address, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
-  import { canFlip, canRotate, contactPole, isBar, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
+  import { address, contactMade, contactMarksIn, linkPlace, contactType, isMaster, isSlave, isTimed, masterOf, partnerOf, printedTerminal, slavesOf } from "../../core/xref";
+  import PositionsGrid from "./PositionsGrid.svelte";
+  import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
@@ -98,6 +101,11 @@
     if (one.symbol === "isolator" && key === "function" && !hasWires(editor.project, id))
       return editor.apply((p) => updateElement(p, pageId, id, { params: { function: value, poles: newPoles(p, String(value), id) } }));
     editor.apply((p) => updateElement(p, pageId, id, { params: { [key]: value } }), merge ? { merge } : {});
+  }
+
+  /** A selector's positions in order, each its code and name, for its table (v0.8 E363). */
+  function positionHeads(el: import("../../core/model").Element): { pos: number; code: string; name: string }[] {
+    return selectorNames(el).map((n) => ({ pos: n.pos, code: positionCode(selectorPositions(el), n.pos), name: n.name }));
   }
 
   /** Every coil in the project, for the contact link dropdown. */
@@ -147,7 +155,8 @@
     {@const master = masterOf(editor.project, one)}
     {#if isSlave(one)}
       <label>
-        Driven by coil
+        <!-- A Contact can be driven by a selector or a push button as by a coil (v0.8 E363). -->
+        {one.symbol === "contact" ? "Driven by" : "Driven by coil"}
         <select
           value={master?.el.id ?? ""}
           onchange={(e) => {
@@ -157,13 +166,23 @@
           }}
         >
           <option value="">Not linked</option>
-          {#each coils as c (c.el.id)}
+          {#each coils.filter((c) => one.symbol === "contact" || c.el.symbol === "coil") as c (c.el.id)}
             <option value={c.el.id}>{c.label}</option>
           {/each}
         </select>
       </label>
       {#if master}
-        <button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to coil {displayTag(master.el, editor.project)} →</button>
+        <button class="link-btn" onclick={() => editor.goTo(master.el.id)}>Go to {master.el.symbol === "coil" ? "coil" : "switch"} {displayTag(master.el, editor.project)} →</button>
+        {#if master.el.symbol === "selector" && one.symbol === "contact"}
+          <!-- Its own row of its switch's positions table (v0.8 E363): a click makes or breaks it there. -->
+          {@const made = contactMade(editor.project, one)}
+          {@const cid = one.id}
+          <div class="sub">Made in</div>
+          <PositionsGrid
+            heads={positionHeads(master.el)}
+            rows={[{ label: `/${contactPole(one, false)}`, made, toggle: (pos) => editor.apply((p) => setContactMade(p, cid, made.includes(pos) ? made.filter((x) => x !== pos) : [...made, pos])) }]}
+          />
+        {/if}
         {#if one.symbol === "contact"}
           <!-- Its pole, as its tag says it (v0.8 E151): set by Renumber, or here by hand, and then kept. -->
           <label title="The pole of its coil's device it's on: its tag says it after a slash, and its terminals are numbered from it">
@@ -609,10 +628,28 @@
         <button onclick={() => { const id = one.id; editor.apply((p) => takeDevice(p, editor.pageId, id)); }} title="Redraw the part as its device has it: wires on terminals that stay keep their place; one on a terminal that goes is left loose">Take the device's</button>
       </div>
     {/if}
+    {#if one.symbol === "selector"}
+      <!-- Its positions table (v0.8 E363): a row a pole, its own and those drawn apart, a click makes or breaks it. -->
+      {@const sid = one.id}
+      {@const own = selectorPoles(one)}
+      <div class="sub">Positions table</div>
+      <PositionsGrid
+        heads={positionHeads(one)}
+        rows={[
+          ...own.map((p, i) => ({ label: `/${i + 1}`, made: p.closed, toggle: (pos: number) => editor.apply((pr) => setSelectorPole(pr, sid, i + 1, p.closed.includes(pos) ? p.closed.filter((x) => x !== pos) : [...p.closed, pos])) })),
+          ...slavesOf(editor.project, one).map((s) => {
+            const made = contactMade(editor.project, s.el);
+            const cid = s.el.id;
+            return { label: `/${contactPole(s.el, false)}`, made, where: address(s.page, s.el.pos), go: () => editor.goTo(cid), toggle: (pos: number) => editor.apply((pr) => setContactMade(pr, cid, made.includes(pos) ? made.filter((x) => x !== pos) : [...made, pos])) };
+          }),
+        ]}
+      />
+      <p class="hint">A pole made in its rest position is drawn closed. For more, place a Contact and pick this switch under “Driven by”: it takes the next pole, wherever it's drawn.</p>
+    {/if}
     {#if one.symbol === "isolator"}
       <p class="hint">
         {#if one.params.function === "contactor"}
-          Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply.
+          Worked by its coil: pick the coil under “Driven by coil”. The handle doesn't apply. Its auxiliaries can be on it, or place a Contact driven by its coil wherever it's wanted.
         {:else if one.params.function === "breaker" || one.params.function === "rcd"}
           A breaker trips and resets by hand on its own toggle, so no operator is drawn.
         {:else}
