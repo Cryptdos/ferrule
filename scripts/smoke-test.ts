@@ -63,6 +63,17 @@ try {
   const ks = await json(`/api/examples/${ksName}`, { method: "POST" });
   const plates = await fetch(`${base}/print/${ks.body.id}?plates=1`).then((r) => r.text());
   check(ks.status === 201 && /__FERRULE_PLATES__=true/.test(plates) && /"kind":"label"/.test(plates), "KS-01's label plates print for the engraver");
+  // Each PDF made by the built Ferrule from KS-01 (v0.8 E371): the sheets, the network diagram and
+  // the label plates, each a PDF with pages. On Windows the browser is Edge, as on the user's PC.
+  for (const [what, q] of [["sheets", ""], ["network diagram", "?network=1"], ["label plates", "?plates=1"]] as const) {
+    const r = await fetch(`${base}/api/projects/${encodeURIComponent(ks.body.id)}/pdf${q}`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    const head = new TextDecoder().decode(bytes.slice(0, 5));
+    const pages = (new TextDecoder("latin1").decode(bytes).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    const said = r.ok ? "" : `: ${new TextDecoder().decode(bytes).slice(0, 600)}`;
+    check(r.ok && head === "%PDF-" && pages > 0, `KS-01's ${what} export as a PDF (${r.status}, ${pages} pages${said})`);
+    console.log(`KS-01's ${what}: a PDF of ${pages} pages, ${bytes.length} bytes.`);
+  }
   const list = (await json("/api/projects")).body as { id: string; error?: string }[];
   check(list.length === 3 && list.every((p) => !p.error), "the project list shows all three, none refused");
   // Run again while it's running: it points at this one and stops (v0.5 A5).
