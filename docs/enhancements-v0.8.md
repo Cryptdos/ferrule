@@ -4693,7 +4693,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01's label plates PDF, build pack and network diagram PDF: each page's head with its details, no title block, more room for the drawing; the set's sheets as before.
 
-- [ ] **E386. The build pack as numbered steps: a few things a step, each placed by dimensions.** *Feature. Output. E383. `buildpack.ts`, `PackPrint.svelte`. Turns round E383's page a stage. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a step-by-step assembly manual sent as the idea (never in the repo).*
+- [x] **E386. The build pack as numbered steps: a few things a step, each placed by dimensions.** *Built: PR 440.* *Feature. Output. E383. `buildpack.ts`, `PackPrint.svelte`. Turns round E383's page a stage. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a step-by-step assembly manual sent as the idea (never in the repo).*
 
   **What's wanted.** *Your remarks:* there's no dimensions on the build guide; we'd need dimensions relative to other components, relative to the back of the build plate, corners of the door and so on, for locating build items in the right places. Happy for it to be one at a time, so that each drawing adds only a single or a few items.
 
