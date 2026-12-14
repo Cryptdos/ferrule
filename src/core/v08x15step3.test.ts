@@ -26,7 +26,8 @@ describe("E335: more short codes", () => {
     const { project: p, plant } = ks();
     const gw = plant.mbusGateway!;
     const places = resolveFields(`{plant:${gw.id}.places}`, p);
-    expect(places).toMatch(/^\d+-\d+$/);
+    // Its tag and its places together (v0.8 E343): *U18-60 (18-60)*.
+    expect(places).toMatch(/^\S+ \(\d+-\d+\)$/);
     expect(resolveFields(`{plant:${gw.id}.device}`, p)).toBe("Maker A GW-MB");
     expect(resolveFields(`{plant:${gw.id}.network}`, p)).toContain("LAN through a switch · 192.168.30.12");
     // Its sheet moved: the places say where it is now.
@@ -34,7 +35,7 @@ describe("E335: more short codes", () => {
     const [pg] = p.pages.splice(at, 1);
     p.pages.unshift(pg!);
     p.pages.forEach((x, i) => (x.number = i + 1));
-    expect(resolveFields(`{plant:${gw.id}.places}`, p)).toMatch(/^1-\d+$/);
+    expect(resolveFields(`{plant:${gw.id}.places}`, p)).toMatch(/ \(1-\d+\)$/);
   });
   test("a network's line and a supply's conductor; gone, they stay as typed", () => {
     const { project: p } = ks();

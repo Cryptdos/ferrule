@@ -50,7 +50,11 @@ export function conductorLine(project: FieldProject, d: Distribution): string {
 function plantField(project: FieldProject, p: PlantItem, field: string): string {
   if (field === "tag") return plantLabel(p);
   if (field === "description") return p.description;
-  if (field === "places") return project.pages ? [...new Set(viewsOf(project as Project, p.id).map((v) => v.address))].join(", ") : "";
+  // Its tag with its places after it, as a view's tag line prints them (v0.8 E343): *U18-60 (18-60)*.
+  if (field === "places") {
+    const at = project.pages ? [...new Set(viewsOf(project as Project, p.id).map((v) => v.address))].join(", ") : "";
+    return at ? `${plantLabel(p)} (${at})` : plantLabel(p);
+  }
   if (field === "device") {
     const d = (project.devices as ProjectDevice[] | undefined)?.find((x) => x.id === p.device);
     return d ? [d.maker, d.part].filter(Boolean).join(" ") || d.name : "";

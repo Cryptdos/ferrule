@@ -377,7 +377,7 @@
         </label>
     {/if}
     {#if one.symbol === "run"}
-      <!-- A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Columns*. -->
+      <!-- A Networked Devices block's own settings (v0.8 E337): a row a set on it, *List each* and its *Rows* (E345). -->
       {@const found = findGroup(editor.project, String(one.params.run ?? ""))}
       {@const listing = blockListing(one)}
       {@const elId = one.id}
@@ -393,9 +393,9 @@
               }} /> <span>List each <span class="settags">{setTags(set)}</span></span>
             </label>
             {#if listing.has(set.id)}
-              <label class="check cols" title="Empty: Auto, twelve down then a new column. A number: split that many ways">
-                Columns
-                <input type="number" min="1" max="6" step="1" placeholder="Auto" value={listing.get(set.id) || ""} onchange={(e) => {
+              <label class="check cols" title="How many down a column; the columns follow. Empty: twelve">
+                Rows
+                <input type="number" min="1" step="1" placeholder="12" value={listing.get(set.id) || ""} onchange={(e) => {
                   const n = Number(e.currentTarget.value) || 0;
                   const pageId = editor.pageId;
                   editor.apply((p) => setBlockListing(p, pageId, elId, set.id, n));

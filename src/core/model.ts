@@ -79,8 +79,9 @@ export const FORMAT = "ferrule";
  * 70: v0.8.x14 step 2 (E330), equipment kinds, a port's connector and power.
  * 71: v0.8.x14 step 3 (E329), a set's names and *List each on its block*.
  * 72: v0.8.x15 step 5b (E337), *List each* and *Columns* move from a set to its block (`list`).
+ * 73: v0.8.x16 step 10 (E345), a block's `list` holds each set's *Rows* in place of its *Columns*.
  */
-export const FORMAT_VERSION = 72;
+export const FORMAT_VERSION = 73;
 
 export type ParamValue = string | number | boolean;
 
