@@ -29,9 +29,12 @@ describe("E274, E275: the sheet's drawing in the theme's text where it's interfa
 });
 
 describe("E282: Design's bar", () => {
-  test("Check, To draw | Schedules | Devices, Templates | Import points, then the view's own after a rule", () => {
-    const o = order(bar, "<!-- Design's bar (v0.8 E282)", "{#if editor.designView === \"network\"}");
-    expect(o).toEqual(["Check", "To draw…", "|", "Schedules", "|", "Devices…", "Templates…", "|", "Import points…"]);
+  test("(v0.8 E348, after E282) the views, then Check and Schedules at the right, and nothing else", () => {
+    const at = bar.indexOf("<!-- Design's bar (v0.8 E348");
+    const seg = bar.slice(at, bar.indexOf("{:else}", at));
+    expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules"]);
+    expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…|Place as sheet/);
   });
   test("Points schedule is Schedules, still opening on its Points tab; Duplicate ×n… is off the bar", () => {
     expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab}');

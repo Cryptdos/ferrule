@@ -11,16 +11,16 @@ const bar = web("components/EditorView.svelte");
 const editor = web("editor.svelte.ts");
 
 describe("E265: Equipment, three columns", () => {
-  test("Design's views are Equipment, Controller and Network; Plant and Devices views are gone", () => {
-    expect(editor).toContain('designView: "equipment" | "controller" | "network" = $state("equipment");');
+  test("Design's views are Equipment, Parts (a view of its own since v0.8 E348), Controller and Network; Plant and Devices views are gone", () => {
+    expect(editor).toContain('designView: "equipment" | "parts" | "controller" | "network" = $state("equipment");');
     expect(bar).toContain(">Equipment</button>");
     expect(bar).not.toContain('onclick={() => (editor.designView = "plant")}');
     expect(bar).not.toContain('onclick={() => (editor.designView = "devices")}');
   });
-  test("the list (Plant or Parts), the page (its Properties column gone since v0.8 E292)", () => {
+  test("the list (Plant, or Parts as a view of its own since v0.8 E348), the page (its Properties column gone since v0.8 E292)", () => {
     expect(view).toContain("grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);");
-    expect(view).toContain('{#if editor.equipList === "plant"}<PlantList {editor} />{:else}<DevicesView {editor} />{/if}');
-    expect(view).toContain('{#if editor.equipList === "plant"}<PlantPage {editor} />{:else}<PartPage {editor} />{/if}');
+    expect(view).toContain('<div class="panel list"><DevicesView {editor} actions={partsActions} /></div>');
+    expect(view).toContain('<div class="panel list"><PlantList {editor} actions={plantActions} /></div>');
   });
   test("Plant: New system and New plant head the list; a system's menu; filters No device and Not drawn", () => {
     const list = web("components/PlantList.svelte");

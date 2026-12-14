@@ -7,13 +7,15 @@ const bar = web("components/EditorView.svelte");
 
 describe("E262: To draw, a window", () => {
   test("on Draft's row where Plant was, and on Design's; it tiles", () => {
-    expect(bar.match(/label="To draw…" active=\{!!open\.todraw\} onclick=\{\(\) => toggle\("todraw"\)\}/g)?.length).toBe(2);
+    // On Draft's row; on Design's, in Equipment's list head since v0.8 E348.
+    expect(bar.match(/label="To draw…" active=\{!!open\.todraw\} onclick=\{\(\) => toggle\("todraw"\)\}/g)?.length).toBe(1);
+    expect(bar).toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
     expect(bar).toContain('<Modal title="To draw" store="todraw" width={760} away={editor.todrawAway} onclose={() => toggle("todraw")}>');
     expect(web("docking.svelte.ts")).toContain('export const DOCKABLE = ["todraw",');
   });
   test("it leaves Design's tabs; Draft's Plant window is gone", () => {
     expect(bar).not.toContain('editor.designView = "todraw"');
-    expect(web("editor.svelte.ts")).toContain('designView: "equipment" | "controller" | "network" = $state("equipment");');
+    expect(web("editor.svelte.ts")).toContain('designView: "equipment" | "parts" | "controller" | "network" = $state("equipment");');
     expect(existsSync(new URL("../web/components/PlantDialog.svelte", import.meta.url))).toBe(false);
     expect(bar).not.toContain('toggle("plant")');
   });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   /**
    * Equipment's *Parts* list (v0.8 E265, once Design's Devices view, v0.5 A70): everything drawn that needs a device,
    * grouped by kind (plant has its own list, *Plant*). A device is picked in a line's drop-down, or for the ticked lines
@@ -9,7 +10,7 @@
   import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
 
   /** Every row but plant, which is Equipment's *Plant* list (v0.8 E265). */
   const every = $derived(deviceRows(editor.project).filter((r) => r.group !== "plant"));
@@ -61,6 +62,8 @@
 </script>
 
 <div class="plist">
+  <!-- Parts' own, from the bar (v0.8 E348): with the list they act on. -->
+  {#if actions}<div class="bar acts">{@render actions()}</div>{/if}
   <div class="bar">
     <input type="search" placeholder="Find a part…" bind:value={q} aria-label="Find a part" />
     <select bind:value={filter} aria-label="Show">
@@ -123,6 +126,9 @@
     align-items: center;
     padding: 8px 10px;
     border-bottom: 1px solid var(--line);
+  }
+  .bar.acts {
+    flex-wrap: wrap;
   }
   .bar input[type="search"] {
     flex: 1;

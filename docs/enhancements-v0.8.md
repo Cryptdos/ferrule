@@ -4683,6 +4683,27 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 29: METERS with every terminal bare; a plant with a terminal with no id, *Hide terminal numbers* greyed with why.
 
+- [ ] **E385. Every PDF export but the drawing set: a header of the set's details, no title block.** *Tweak. Output. E4, E311, E294, E383. The plates' print (`PlatesPrint.svelte`), the pack's (`PackPrint.svelte`), the network diagram's by itself (E294), `TitleBlock.svelte`. Turns round E311 (the plates' foot the set's title block strip). Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a sketch. **For this build**, last in Part C.*
+
+  **What's wanted.** *Your remarks:* remove the title block at each page's foot on these exports, the labels and the build guide; I meant to put snippets of valuable information from the title block into the header, not in the title block's layout. It takes too much space on the page.
+
+  - Each page's head: its title at the left (*4. DIN rails*, *Label plates*), and at the right a small block of the set's details, one a line: *Project*, *Date exported*, *Panel*, *Client*, *Revision*. A detail left empty in the set leaves its line out.
+  - No title block at the foot; the drawing and its list take the room.
+  - Every PDF export that isn't the drawing set takes it: the label plates, the build pack and the network diagram by itself (*Any PDF export that isn't the schematic drawing can have the condensed version in the header only; we're only keeping the title block for the drawing package*, ruled 14 Dec 2026). The set's sheets, the network's placed as a sheet among them, keep the title block.
+
+  **To look at once built.** KS-01's label plates PDF, build pack and network diagram PDF: each page's head with its details, no title block, more room for the drawing; the set's sheets as before.
+
+- [ ] **E386. The build pack as numbered steps: a few things a step, each placed by dimensions.** *Feature. Output. E383. `buildpack.ts`, `PackPrint.svelte`. Turns round E383's page a stage. Raised and ruled 14 Dec 2026 in chat, on build 0.8.231, with a step-by-step assembly manual sent as the idea (never in the repo).*
+
+  **What's wanted.** *Your remarks:* there's no dimensions on the build guide; we'd need dimensions relative to other components, relative to the back of the build plate, corners of the door and so on, for locating build items in the right places. Happy for it to be one at a time, so that each drawing adds only a single or a few items.
+
+  - **Steps, not stages:** the pack is numbered steps, one a page, in E383's build order (trunking, rails, what's screwed down, what clips to each rail, the door's cut-outs, then what's fitted to it, the plates). A step adds one thing, or a few alike side by side (the next terminals of one strip together, a row of breakers alike, the door's lamps of one row); E383's stage is the heading over its steps.
+  - **Each step's box, at its top left: what to take for it,** each thing with its number, its tag and name, and its size or cut length (the cut-list piece by its number).
+  - **The drawing:** the plate (or door) as it stands, what's fitted already grey, this step's things heavy, each **dimensioned by dimension lines with their figures (mm)**: trunking from the plate's left and top edges; a rail from the trunking over it (or the plate's top edge) and from the plate's left edge; a part on a rail from the one before it, the first from its rail's end; what's screwed down from the plate's edges or the nearest thing fitted; a door's cut-outs from the door's left and top edges to their centres; a plate from the edges it's near. Figures that would touch are pushed apart (E308).
+  - *What's in the box* stays the first page.
+
+  **To look at once built.** KS-01's and CP-02's build packs: each page one step, its box, its few things dimensioned and readable; following them in order builds the plate.
+
 ## Simulate and plant
 
 - [ ] **E2. A power point both ways, and "fed from elsewhere".** *Missing. DE-12 onwards, SM-17. From point 47. Build 0.7.19. Ruled 30 Nov 2026.*

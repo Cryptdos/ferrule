@@ -76,10 +76,18 @@ export class Editor {
   tool: Tool = $state("select");
   /** Workbench: Design (what the panel has, design-v0.4), drafting the electrics, annotating, the panel layout (GA), or simulating. */
   mode: "design" | "draft" | "annotate" | "ga" | "simulate" = $state("draft");
-  /** Which of Design's views is showing (v0.8 E265, E263: *Equipment*, *Controller* and *Network*, drawn as tabs). */
-  designView: "equipment" | "controller" | "network" = $state("equipment");
-  /** Equipment's list (v0.8 E265): its *Plant* or its *Parts*. */
-  equipList: "plant" | "parts" = $state("plant");
+  /**
+   * Which of Design's views is showing (v0.8 E348, turning E265 round: *Equipment*, *Parts*, *Controller* and
+   * *Network*, the bar's tabs; Parts was a tab of Equipment's list).
+   */
+  designView: "equipment" | "parts" | "controller" | "network" = $state("equipment");
+  /** Equipment's *Plant* or the *Parts* view, as Equipment's list was (v0.8 E265): set, it shows that view. */
+  get equipList(): "plant" | "parts" {
+    return this.designView === "parts" ? "parts" : "plant";
+  }
+  set equipList(v: "plant" | "parts") {
+    this.designView = v === "parts" ? "parts" : "equipment";
+  }
   /** What the Devices window has picked (v0.8 E246, E266): its own, so opening it never moves Design. */
   devicePick: { device?: string; libDevice?: string } = $state({});
   /**
@@ -91,7 +99,7 @@ export class Editor {
   designPicks: Record<DesignPickView, DesignPick> = $state({ plant: { plant: [] }, parts: { plant: [] }, controller: { plant: [] }, network: { plant: [] } });
   /** The view whose pick `designPick` is: Equipment's list, or Controller or Network. */
   get designPickView(): DesignPickView {
-    return this.designView === "equipment" ? this.equipList : this.designView;
+    return this.designView === "equipment" ? "plant" : this.designView;
   }
   /** The pick of the view showing. Set a view (and Equipment's list) first, then this, to send it something. */
   get designPick(): DesignPick {

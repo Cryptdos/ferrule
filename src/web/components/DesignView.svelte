@@ -1,12 +1,14 @@
 <script lang="ts">
   /**
    * The Design workbench (design-v0.4): what the panel has, before and beside what's drawn. Its views are *Equipment*,
-   * *Controller* and *Network* (v0.8 E265, E263), drawn as tabs; they share the Needs line along the bottom.
+   * *Parts*, *Controller* and *Network* (v0.8 E348, turning E265 round: Parts was a tab of Equipment's list), the
+   * bar's tabs; they share the Needs line along the bottom.
    *
-   * *Equipment* (v0.8 E265) is two columns: a list, its *Plant* or its *Parts*, and the picked thing's page, where it's
-   * edited in place (v0.8 E292: Design has no Properties column; a plant's settings are a block on its page, a point's a
-   * strip at the page's foot).
+   * Each view's own actions live with what they act on (v0.8 E348): its list's head (*New plant*, *New device*,
+   * *+ Module*, *+ Network*, *Suggest…*), or its page's (*Place as sheet*, *Export PDF*). The bar has the views, and
+   * *Check* and *Schedules*, and nothing else.
    */
+  import type { Snippet } from "svelte";
   import type { Editor } from "../editor.svelte";
   import DevicesView from "./DevicesView.svelte";
   import NeedsLine from "./NeedsLine.svelte";
@@ -16,27 +18,23 @@
   import PlantPage from "./PlantPage.svelte";
   import PartPage from "./PartPage.svelte";
 
-  let { editor }: { editor: Editor } = $props();
+  let { editor, plantActions, partsActions, controllerActions, networkActions, networkPageActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet; networkPageActions?: Snippet } = $props();
 </script>
 
 <div class="design">
   {#if editor.designView === "controller"}
-    <div class="views one"><ControllerView {editor} /></div>
+    <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
-    <div class="views one"><NetworkView {editor} /></div>
+    <div class="views one"><NetworkView {editor} listActions={networkActions} pageActions={networkPageActions} /></div>
+  {:else if editor.designView === "parts"}
+    <div class="views equip">
+      <div class="panel list"><DevicesView {editor} actions={partsActions} /></div>
+      <div class="panel page"><PartPage {editor} /></div>
+    </div>
   {:else}
     <div class="views equip">
-      <div class="panel list">
-        <!-- The list's *Plant* and *Parts* (v0.8 E265). -->
-        <div class="ltabs" role="tablist" aria-label="Equipment's list">
-          <button role="tab" class:on={editor.equipList === "plant"} aria-selected={editor.equipList === "plant"} onclick={() => ((editor.equipList = "plant"), (editor.designPick = { plant: [] }))}>Plant</button>
-          <button role="tab" class:on={editor.equipList === "parts"} aria-selected={editor.equipList === "parts"} onclick={() => ((editor.equipList = "parts"), (editor.designPick = { plant: [] }))}>Parts</button>
-        </div>
-        {#if editor.equipList === "plant"}<PlantList {editor} />{:else}<DevicesView {editor} />{/if}
-      </div>
-      <div class="panel page">
-        {#if editor.equipList === "plant"}<PlantPage {editor} />{:else}<PartPage {editor} />{/if}
-      </div>
+      <div class="panel list"><PlantList {editor} actions={plantActions} /></div>
+      <div class="panel page"><PlantPage {editor} /></div>
     </div>
   {/if}
   <NeedsLine {editor} />
@@ -73,26 +71,5 @@
     border: 1px solid var(--line);
     border-radius: 6px;
     overflow: hidden;
-  }
-  .ltabs {
-    display: flex;
-    gap: 2px;
-    padding: 6px 8px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .ltabs button {
-    border: 1px solid transparent;
-    border-bottom: none;
-    background: none;
-    padding: 4px 14px;
-    border-radius: 4px 4px 0 0;
-    color: var(--text-2);
-  }
-  .ltabs button.on {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--text);
-    font-weight: 600;
-    margin-bottom: -1px;
   }
 </style>
