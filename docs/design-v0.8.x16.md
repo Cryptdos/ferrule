@@ -1,0 +1,182 @@
+# v0.8.x16: the sixteenth fix build of round one (43 entries, in three parts)
+
+*Written 14 Dec 2026, from `main` at 0.8.212 (the user tested 0.8.204). The list is `docs/enhancements-v0.8.md` (`enhancements.md` in the folder); where it and this plan disagree, the list wins and this plan is corrected.*
+
+What the user found drafting a real panel on 0.8.204, a changeover board fed from the mains and from an inverter: faults in the export, the wires and their text; contacts that belong to a switch; label plates; and what a builder needs from a layout. With them, what was ruled on 12 and 13 Dec: a controller's outputs and analogue checks, and Design set out one way. It's one build, by the user's ruling of 14 Dec 2026 (every entry its own PR or step, so any can be rolled back), in three parts in the order they depend on each other, with a build published at the end of each part so there's always the latest to test.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R49).
+2. The list, in full, before step 1: **Part A** E343, E345, E349, E351 to E354, E356 to E358, E360, E361, E364 to E368, E370, E371, E380; **Part B** E362, E363, E369, E372 to E379, E381 to E383; **Part C** E338 to E342, E346 to E348, E350. With them the built entries each names.
+3. **Not in this build:** E359, benched until the numbering is workshopped (`numbering-workshop.md` in the folder, never in the repo); E355, withdrawn.
+4. `docs/design-v0.8.x15.md` §6, and `docs/design-wire-numbering.md` if it's in the repo (the supply's tag ends at the first part: E353 and E354 don't change it).
+5. `docs/functional-specification.md`: the statements each entry's code pointers lead to.
+6. The pictures: `mockups\x16\` in the folder, a PNG a board of the design canvas (the point's set-up, the points table, interlocks and expectations, Design's four views, New plant, Check, Supplies, a selector's positions). Stage them to look at; **none comes into the repo**, nor the canvas's link. Where a picture and its entry disagree the entry wins: the pictures show Controller's tiles purple and E348 says `accent`. The user's project, `ATS-01`, is never in the repo: its cases are rebuilt on KS-01 and in scratch projects.
+
+## 2. Ground rules
+
+- R3 (generate, don't type: E372), R6, R32, R36, R39 (Check gets only the findings the entries name), R40, R42 and R43 (the format moves where a step changes what a file holds; the examples rebuilt), R45, R47.
+- **Rules and built calls turned round, each by its entry:** R33 (loads and ratings are Simulate's alone: E338, E339; struck through in `docs/rules.md` with their numbers); v0.7 E4 and v0.8 E15 (a terminal's id in its box: E352); E337's *Columns* (E345: only *Rows*); E265 (Parts a tab of Equipment: E348). A field wire is still a field wire by where it's drawn; E353 adds plant that isn't in the panel.
+- **A supply's tag still ends at the first part.** Nothing in this build carries a tag through an isolator or a fuse: that's E359, benched.
+- **Three builds** (this plan's own, for this build only): one when each part's last step is merged or parked. Each as `CLAUDE.md`'s *Builds* says, with its own `qa-v0.8.<n>.md`.
+- **A change log with each release, from here on** (ruled 12 Dec 2026): step 0 adds it.
+- **A bug not yet seen failing is made to fail first** (E361, E371, E374 above all); one that can't be is parked with what was tried.
+- **A stepped fly-out is for a set-up where each answer narrows the next** (a point, a channel, a plant, a part's device, a network); a short form stays a form (E350's *New supply*; ruled 13 Dec 2026).
+- **R40 gains,** as the entries name them: E346's and E347's steps; E348's *Start from*, *Like these*, *Built in*; *Primary at*; *Normally closed main poles*; *Label from its coil*; *Range*, *Separate AC and DC*; *Legend*; *Has its own legend plate*; *Mounting* and its three; *Names*, *Print with names*; *Cut list*; *Export build pack…*; a selector's positions table.
+
+## 2a. Read against the code
+
+Written by the builder at step 0, before step 1: for each entry, where its code is at 0.8.212 and what was found, as the fifteenth's §2a. The entries' own pointers were read on 13 and 14 Dec 2026 and are a start, not a design. Known already:
+
+- **E371.** `pdf.ts` looks for the file the moment the browser's process ends; the same project's plates PDF is made on Linux. On the user's PC every export fails (*stopped with code 0 without writing a file*). Cause not confirmed: found on CI's Windows job first.
+- **E349.** `PlantPage.svelte` takes `designPick.plant` with no test for a module; `setPlantDesign`, `updateDesignPoint` and `deleteDesignPoint` don't refuse one (`addDesignPoint` does).
+- **E351.** `DeviceProps.svelte`: the kind is saved only where there's a voltage (`dev.takes && setTakes(…)`).
+- **E354.** `ops.ts`, `setConductorNumber`: locked only where it has a number. `renumber.ts` numbers every conductor, field wires too.
+- **E358.** `pairLinkEnds` fills no colours; `fillColours` runs when a wire is drawn.
+- **E360.** `showsColourByDefault`: prints where the feed's colour differs **or can't be told**, leg by leg.
+- **E353.** `fieldEnd` (`wires.ts`): by a part's `zone`, never by `PlantItem.inPanel`.
+- **E352.** `symbols.ts` about line 4516: with numbers hidden, the id goes in the box at the number's size.
+- **E357.** `moveElements` snaps every part to whole units; a Text is a part.
+
+**Where each entry's code is at 0.8.212** (read at step 0, PR 409: every name each entry points to was found in `src/`; the fixtures an entry touches are left out, as cases, not code). Each step reads its entries' code in full before building; what it finds that the entry didn't say goes in §6.
+
+| Entry | Where |
+|---|---|
+| E371 | `server/app.ts`, `server/pdf.ts` |
+| E349 | `core/design.ts`, `web/components/ChecksDialog.svelte`, `web/components/DesignView.svelte`, `web/components/PlantPage.svelte`, `web/editor.svelte.ts` |
+| E351 | `web/components/DeviceProps.svelte` |
+| E370 | `web/components/DeviceProps.svelte` |
+| E354 | `core/locks.ts`, `core/ops.ts`, `core/renumber.ts`, `web/components/Props.svelte` |
+| E358 | `core/legcolours.ts`, `core/ops.ts` |
+| E360 | `core/feed.ts`, `core/wires.ts` |
+| E356 | `core/wires.ts` |
+| E353 | `core/ops.ts`, `core/schedules.ts`, `core/wires.ts` |
+| E352 | `core/symbols.ts`, `core/terminals.ts` |
+| E357 | `core/ops.ts`, `web/components/Canvas.svelte` |
+| E367 | `core/ops.ts` |
+| E366 | `core/ops.ts` |
+| E364 | `core/symbols.ts` |
+| E368 | `core/symbols.ts` |
+| E365 | `core/sim.ts` (a selector's positions in the order it steps, about line 80; the click at about line 1044), `web/components/SimPanel.svelte` |
+| E343 | `core/fields.ts`, `core/symbols.ts` |
+| E345 | `core/annotations.ts`, `core/runs.ts`, `core/symbols.ts`, `web/components/Props.svelte` |
+| E361 | `core/symbols.ts`, `web/components/Dockable.svelte`, `web/components/FloatBox.svelte`, `web/components/Props.svelte` |
+| E380 | `web/components/Tiles.svelte`, `web/tiles.ts` |
+| E369 | `core/symbols.ts` |
+| E362 | `core/symbols.ts`, `core/xref.ts`, `web/components/Props.svelte` |
+| E363 | `core/devices.ts`, `core/drives.ts`, `core/symbols.ts`, `core/xref.ts` |
+| E372 | `core/model.ts`, `core/ops.ts`, `core/validate.ts` |
+| E373 | `core/ga.ts` |
+| E374 | `core/ga.ts` |
+| E375 | `core/ga.ts`, `core/platemake.ts`, `core/model.ts` (a legend is read from the part's label today) |
+| E376 | `core/ga.ts`, `core/model.ts`, `core/ops.ts`, `core/validate.ts` |
+| E377 | `core/ga.ts`, `core/platemake.ts` |
+| E378 | `core/ga.ts`, `core/devices.ts`, `core/model.ts` (a device's size; DIN rail placing in Layout) |
+| E379 | `core/ga.ts`, `core/ops.ts`, `web/components/Canvas.svelte` (a rail's and a trunking's drag handles) |
+| E381 | `core/ga.ts`, `web/components/Canvas.svelte`, `web/components/Props.svelte` (what a layout prints by a device) |
+| E382 | `core/model.ts`, `core/ops.ts`, `core/validate.ts` |
+| E383 | `core/model.ts`, `core/ops.ts`, `core/validate.ts`, `server/pdf.ts` |
+| E340 | `core/design.ts`, `core/devices.ts`, `core/drives.ts`, `core/modules.ts`, `core/ops.ts`, `server/devices.ts`, `web/components/DeviceProps.svelte` |
+| E341 | `core/checks.ts`, `core/conductors.ts`, `core/devices.ts`, `core/model.ts`, `core/points.ts`, `core/sim.ts`, `server/devices.ts` |
+| E338 | `core/checks.ts`, `core/controllers.ts`, `core/devices.ts`, `core/equipment.ts`, `core/model.ts`, `core/modules.ts`, `core/simpanel.ts`, `core/supplyload.ts`, `server/devices.ts`, `server/mcp-tools.ts` |
+| E339 | `core/controllers.ts`, `core/supplyload.ts` |
+| E342 | `core/checks.ts`, `core/model.ts`, `core/ops.ts`, `core/symbols.ts`, `core/templates.ts` |
+| E348 | `core/design.ts`, `web/components/ChecksDialog.svelte`, `web/components/ColourSelect.svelte`, `web/components/ControllerProps.svelte`, `web/components/ControllerView.svelte`, `web/components/DesignProps.svelte`, `web/components/DesignTemplatesDialog.svelte`, `web/components/DesignView.svelte`, `web/components/DevicesView.svelte`, `web/components/ExpectationsDialog.svelte`, `web/components/ImportPointsDialog.svelte`, `web/components/NeedsLine.svelte`, `web/components/NetworkView.svelte`, `web/components/PartPage.svelte`, `web/components/PlantList.svelte`, `web/components/PlantPage.svelte`, `web/components/PointPanel.svelte`, `web/components/Props.svelte`, `web/components/SchedulesDialog.svelte`, `web/components/ToDrawView.svelte` |
+| E346 | `core/checks.ts`, `core/design.ts`, `web/components/ControllerView.svelte`, `web/components/DesignProps.svelte`, `web/components/PlantPage.svelte`, `web/components/PointPanel.svelte`, `web/components/PointTerminals.svelte` |
+| E347 | `core/design.ts`, `core/interlocks.ts`, `core/points.ts`, `web/components/Conditions.svelte`, `web/components/DesignProps.svelte`, `web/components/ExpectationCard.svelte` |
+| E350 | `web/components/ColourSelect.svelte`, `web/components/Modal.svelte`, `web/components/SuppliesDialog.svelte` |
+
+**Where entries meet**
+
+- **E371 before E383** (the build pack is a PDF export) and before either build's own check of exports.
+- **E360 before E356:** fewer colours print, then the gap is set on what's left.
+- **E351 with E370:** both are a device's *Takes*; one PR.
+- **E366 before E363:** wires that survive a terminal's renaming come first.
+- **E369 before E362 and E363:** a contactor's poles, then what's printed by its contacts.
+- **E362 and E363** both add a line under a contact (its coil's label; its switch's position): each on its own line, the label first.
+- **E378 and E382 before E383.** **E375 before E381** (*Names* reads a legend). **E373 before E374** (a height that seems to do nothing may be the fit).
+- **E353 and E354:** a wire to field plant becomes a field wire and keeps its number; one locked blank stays blank.
+- **E340 and E341 before E346:** the point's *Sensor* step and a channel's *why not* come from them. **E338 and E339** with them: a channel's settings are in E348's Controller page.
+- **E348 before E346, E347 and E350:** the frame, then what's in its fly-out; E350 takes E348's colour and cards. **E349** (Part A) is E348's rule for a pick, built first on today's views.
+- **E351 and E370 before E348's part's device set-up:** *Takes* as they leave it.
+
+## 3. The order of work
+
+| Step | Entries | Moves on a print |
+|---|---|---|
+| 0 | The plan, the list, `CLAUDE.md`, the change log's script and the publish job | None |
+| **Part A** | | |
+| 1 | E371 | None |
+| 2 | E349 | None |
+| 3 | E351, E370 | None (schedules where a device's *Takes* reads as a range: KS-01's case only) |
+| 4 | E354, E358 | KS-01's new cases; any sheet where a link end's far leg takes its colour |
+| 5 | E360, then E356 | Every sheet with wire colours printed: listed in §6 with the count before and after |
+| 6 | E353 | Sheets with field plant drawn above a boundary or on a sheet without one: listed in §6 |
+| 7 | E352 | Sheets with a view that hides its numbers |
+| 8 | E357, E367, E366 | KS-01's cases |
+| 9 | E364, E368, E365 | KS-01's cases; a timer with a wrapped label |
+| 10 | E343, E345, E361, E380 | E345: a set's block where its rows change it |
+| A | **Build A** | |
+| **Part B** | | |
+| 11 | E369, E362 | Sheets with main contacts driven by a labelled coil |
+| 12a, 12b | E363: a contact driven by a switch; then the positions, the table and the cross-references | KS-01's new sheet; a selector of more than two positions gains its table |
+| 13 | E372, E373, E374, E375, E376 | Layouts with a plate or a legend whose text didn't fit |
+| 14 | E377, E378 | Layouts with a door device with a cut-out; an upright rail's devices |
+| 15 | E379, E381 | None printed |
+| 16 | E382 | KS-01's and CP-02's new sheet, where placed |
+| 17 | E383 | None (a new export) |
+| B | **Build B** | |
+| **Part C** | | |
+| 18 | E340, E341 | None (Check's findings; KS-01's cases) |
+| 19 | E338, E339 | None |
+| 20 | E342 | None |
+| 21a, 21b, 21c | E348: the four views, the bar and each view's pick; lists and pages; the set-ups, the windows folded in, colours shown as colours | None printed |
+| 22 | E346 | None |
+| 23 | E347 | None |
+| 24 | E350 | None |
+| C | **Build C** | |
+
+Twenty-eight PRs and three builds. A step split in two is a, b, and no more PRs than the table has but by a split noted in §6.
+
+## 4. The steps
+
+Each step: its entries as written; tests for its rules, a failing one first where it's a fix; KS-01's case in the PR that builds it; the specification, `docs/rules.md` (R40) and the benchmarks moved with it; entries ticked with the PR. Only what's particular is said here.
+
+- **Step 0.** Bring in this plan and the list (E345 to E383). `CLAUDE.md` brought up to date: the sixteenth build, its plan, its three builds, the entries' count, the folder table (`design-v0.8.x16.md`; `kickoff-v0.8.x16.md` and `numbering-workshop.md` never brought in), and under *Builds*: **each release carries a change log**. A script, `scripts/changelog.ts`, reads the list for the entries ticked *Built: PR n* within the build's PRs and writes, under the release's first line: *Features*, *Tweaks*, *Fixes* (a line an entry: its number, its title, its PR), *Parked* with why, and any rule turned round. Titles only: no remarks, no names. The publish job puts it in the release's notes. Write §2a.
+- **Step 1, E371.** First, CI's Windows job runs Ferrule's own command against KS-01 and shows the fault, or doesn't. Then one difference at a time (§2a). The failure's message carries the command. The way round opens what was asked for. CI's Windows job then makes a sheets, a network and a plates PDF each run. If it can't be made to fail on CI: build the wait for the file, `--no-proxy-server`, the message with its command and the right way round; say in §6 that the cause is unconfirmed; and ask the user for the command's result on his PC in the QA document.
+- **Step 4, E354.** A wire locked with no number: decide in §6 whether the file's format moves (a `locked` conductor with no number may already be valid).
+- **Step 5.** Count the colours printed on each example before and after; put the counts in §6.
+- **Step 8, E366.** Before building: the table in §6 of every setting on every part that renames or removes a terminal, and what becomes of its wires.
+- **Step 10, E361.** Parked if it can't be made to fail in a browser here; the QA document asks which browser and which lists.
+- **Step 12, E363.** As ruled 14 Dec 2026: the switch drawn once with its head on its first pole; further contacts ordinary Contacts driven by it; nothing new for a contactor but its Properties saying so and Check's count. 12a moves the format.
+- **Step 17, E383.** The pack reads the layouts and changes none. Its dimensions are made by a function of its own, tested on KS-01's backplate without a browser.
+- **Step 18.** The format moves (a channel's capabilities on its device; a point's sensor kind). Every new finding E341 raises on the examples is listed in §6, and each is right or the check is wrong.
+- **Step 19.** R33 is struck through in `docs/rules.md` with E338 and E339, and its replacement written with the next number.
+- **Step 21, E348.** 21a: `DesignView`'s four views and bar, each view keeping its pick (E349's, carried over), nothing else moved. 21b: each view's list and page (type badges, cards, the plant's terminals still folded). 21c: the set-ups as steps, the windows folded in one at a time (each its own commit, so one can be backed out), the colour swatches. Looked at at 1920 × 1080 and in a 1280 window, in each theme, after each.
+- **Steps 22 and 23.** In E348's fly-out. The old point panel and the Expectations window go only when their replacements pass their entries' *To look at*.
+
+## 5. Built as drafted, to be judged in testing
+
+*Part C's:* E348's fly-out beside the page from about 1460 px and over it below; Check in the fly-out's place; Schedules still a window; the order of each set-up's steps; E338's and E339's findings and what Simulate shows; E341's three checks on the examples (the plan's §6 lists every new finding they raise on CP-01, CP-02 and KS-01).
+
+1. **E371:** whatever is built if the cause isn't confirmed on CI.
+2. **E360:** a wire's colour once a sheet, on the leg with its number; none where it's its feed's colour.
+3. **E353:** wires to field plant dashed, and still numbered.
+4. **E362:** *Label from its coil* ticked by default on main contacts only.
+5. **E363:** the short codes over poles on the switch (I, II), the positions in full on a contact apart, the table.
+6. **E365:** a click turns back at the end; Shift-click the other way.
+7. **E373:** text that still won't fit is drawn, amber, with its line in Properties and Check.
+8. **E378:** the three mountings; the arrow on screen always, printed by a tick.
+9. **E381:** prints with tags unless *Print with names* is ticked.
+10. **E383:** the pages' order, and where each dimension is taken from.
+
+## 6. Changed during build
+
+*(The builder's: each call, with its step and PR.)*
+
+- **Step 0 (PR 409): the change log's kinds.** An entry's kind files it: *Feature* and *Missing* under *Features*, *Tweak* under *Tweaks*, *Fix*, *Bug* and *Docs* under *Fixes* (the first word decides: *Fix and tweak* is a fix; a fixture or a test case goes under *Tweaks*). *Parked* takes the bullets in this section that start `**Parked` (so a parked entry is written here as `- **Parked: E361** (step 10, PR n): why.`), and *Rules turned round* takes each built entry that says *Turns round R<n>*. The job reads from the last release's tag, so Build A's log also holds E344 (PR 408), built after 0.8.211.
+- **Step 0 (PR 409): two builds, three.** The plan's step 0 said `CLAUDE.md` takes "its two builds"; it's three (A, B and C), and it says so.
+
+## 7. What follows
+
+The seventeenth fix build: what testing these three builds finds. E359 when the numbering is ruled. Round one closes on the user's word.

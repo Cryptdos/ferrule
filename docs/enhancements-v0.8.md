@@ -3471,6 +3471,240 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - **Left for later:** pasting a device schedule in (no format settled).
   - Generic examples only in code, docs and fixtures (R45): no real maker or model.
 
+- [ ] **E352. A terminal's box holds its number only; with numbers hidden, its id stays as it is.** *Tweak. Drawing. `symbols.ts` (the plant view's terminals, line 4516: `hide && id`; its layout, line 4087: `numH`, `idH`, `idW`, `idsAcross`), `terminals.ts` (`terminalLabel`); turns round v0.7 E4 and v0.8 E15 (with numbers hidden, the id in the box, across, or up it where it's long). Raised 13 Dec 2026, on build 0.8.204 (a screenshot: a view with L, N, E under boxes 1 to 6). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* only show numbers in the squares; if numbers are hidden, only show the ids as they are. Now, when numbers are hidden the ids inherit the numbers' layout, so the way id terminals are laid out isn't consistent. With *Hide terminal numbers* ticked, a terminal's id moves into the box at the number's size: across where it fits, up the box where any id is longer than two characters, the boxes made deeper or wider to suit. So the same ids are drawn one way on one view and another on the next, and a terminal with no id still shows its number among them.
+
+  - A terminal's box holds its number, nothing else.
+  - **With numbers hidden, the box isn't drawn, and the id moves out to the edge in its place, keeping its formatting** (ruled 13 Dec 2026): the same size as with numbers shown, up to two lines on the top and bottom edges, across on the left and right. No id is turned on its side, and none is drawn at the number's size.
+  - A terminal with no id still shows its number in its box (v0.7 E4, kept). A port keeps its symbol.
+  - The row of terminals is as deep as its ids need, without the box's depth; where a terminal with no id shows its number in its box among them, the ids still sit at the edge.
+  - `terminalLabel` (what the wire list and the schedules call it) is unchanged.
+  - KS-01: the case on *Plant and module views* is redrawn; its *What to check* says so. Prints move on every sheet with a view that hides its numbers.
+
+  **To look at once built.** KS-01, *Plant and module views*: a view with numbers shown and its twin with them hidden, the ids the same size on both and at the edge on the hidden one, on all four edges; a long id (*COM1*) and a short (*L*) side by side.
+
+- [ ] **E353. A wire to plant that isn't in the panel is a field wire by itself.** *Tweak. Drawing. `wires.ts` (`fieldEnd`, `isFieldWire`, line 221: a field end is a part below the boundary, an incoming supply, or the field side of a boundary terminal), `ops.ts` (a part's `zone`, from where it is against the boundary; all *internal* on a sheet with none), `PlantItem.inPanel`; v0.8 E65, E82, E90, E261. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: an isolator wired straight to a plant view's L and N, drawn solid). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* by default the wires out to a terminal on plant that's marked as not being in the panel (being in the field) should presumably be field dashed. A wire is a field wire only by where its end is drawn: below the sheet's boundary. Plant that isn't *In the panel*, with its view drawn above the boundary or on a sheet with none, gets solid wires, numbered and coloured as panel wires are, though they're a field cable's cores.
+
+  - A wire with an end on a plant view whose plant isn't ticked *In the panel* is a field wire by itself, wherever the view is drawn: dashed, and with a field wire's defaults (no number, no colour unless set by hand, E90).
+  - A module's view, and plant that is *In the panel*, are as now.
+  - *Kind* set by hand on the wire still wins, either way.
+  - Ticking or unticking *In the panel* changes its wires with it; one given a *Kind* by hand keeps it.
+  - Renumber numbers it as it does any field wire: it keeps a number, for the markers, and doesn't print it. Check gets no new finding (R39).
+  - KS-01: a case on *Field wires and colour*: field plant drawn above the boundary, its wires dashed; the same plant ticked *In the panel*, solid. Prints move on any sheet where field plant is wired above a boundary or on a sheet without one; the plan lists them.
+
+  **To look at once built.** KS-01, *Field wires and colour*: the new case; a wire's *Kind* set to *Panel* by hand on one of them staying solid.
+
+- [ ] **E354. A wire can be locked with no number: Renumber leaves it blank, and it takes no place.** *Fix and tweak. Drawing. `ops.ts` (`setConductorNumber`, line 1088: locked only where it has a number), `renumber.ts` (`keepsNumber`; wire numbers, line 253), `Props.svelte` (the wire's *Lock number*, line 896), v0.7 E27, E261. Raised and ruled 13 Dec 2026, on build 0.8.204 (your case: an incoming supply's legs into Q1-6). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* lock number not staying locked; I'm trying to lock it to blank. Field wires do need assignments, for the marker schedule, but these don't need a tag for this panel; they're stealing the 1-6 tag, so my first wire in 1-6 is 1-6A. What if you can just set a wire to blank by hand. A wire is locked only where it has a number: tick *Lock number (Renumber keeps it)* on one with none and nothing is kept, with no message. And Renumber numbers every wire by where it is, a field wire too, though it prints none: the supply's two legs take 1-6 and the next, unseen, and the first panel wire below gets what's left.
+
+  - *Lock number* holds on a wire with no number: it's locked blank. The box reads *no number (locked)* in place of *set by Renumber*.
+  - Renumber leaves a wire locked blank as it is, and it takes no place in the numbering: the first panel wire in the column is 1-6.
+  - It has no marker, and the wire list and the schedules show it with no number; Check doesn't report it as unnumbered (R39: no new finding).
+  - Lock numbering (the project's) keeps it blank as it keeps any number; *Released* lets Renumber number it again.
+  - The box only ever shows what's held (as E351, for a device's *Takes*). A part's *Tag fixed* is looked at for the same fault and fixed with it if it has it.
+  - Any wire can be locked blank, not only a field wire. Renumber's numbering of field wires is otherwise as it is.
+  - A test, made to fail first: an incoming supply's legs into an isolator, locked blank, and a panel wire below; after Renumber the legs still blank and the panel wire the column's first.
+  - KS-01: the case on *Numbers*; its *What to check* says the legs are locked blank.
+
+  **To look at once built.** KS-01, *Numbers*: the supply's legs locked blank through Renumber, the first panel wire under the isolator without a letter; the wire list's rows for them.
+
+- ~~**E355. Renumber gives a field wire no number, so it doesn't take a panel wire's.**~~ *Withdrawn 13 Dec 2026, the day it was raised: field wires do need their numbers, for the marker schedule and the rest. Renumber numbers them as it does now; a wire that's to have none is locked blank by hand (E354).*
+
+- [ ] **E356. More room between two wires' text where the second is stepped down beside the first.** *Tweak. Drawing. `wires.ts` (a wire's label placed by itself, line 548: upright beside a vertical run on its left, where its texts are clear, `sheetRoom`; `BESIDE`), v0.8 E153, E238, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: 1-30 *Bn* and, just under it, 1-32 *Bu*, on two poles' wires side by side). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* we need to increase the default vertical padding between tags drawn offset when default placement. Two upright wires side by side each print a number on the left and a colour on the right. The second's number has no room beside the first's colour, so it's stepped down; but only just clear of it: *1-32* sits hard under *Bn*, and the two labels read as one block.
+
+  - Where a label placed by itself is moved along its wire to clear another wire's text, it clears it by a set gap (about one line of that text; the plan gives the figure), not by a hair.
+  - Only default placement: a label slid by hand stays where it was put.
+  - Where the wire is too short for the gap, the nearest clear place as now.
+  - KS-01: a case on *Wire text*: two poles' wires side by side, numbers and colours shown. Prints move wherever a label was stepped clear of another; the plan lists the sheets.
+
+  **To look at once built.** KS-01, *Wire text*: the new case, the second label a clear line below the first's; CP-02's power sheets.
+
+- [ ] **E357. Text on a sheet moves freely, as labels do.** *Tweak. Drawing. `ops.ts` (`moveElements`, line 172: every part moves in whole units), `Canvas.svelte` (the drag), E217 and its rule in `docs/rules.md` (Ctrl, fine control: everything dragged on a schematic sheet moves freely and snaps to half a unit with Ctrl; a Text isn't on its list). Raised 13 Dec 2026, on build 0.8.204 (a screenshot: a Text, *Local Controls Supply*, beside two links). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* text, not able to move freely, only snapping. A Text is a part, so it moves a whole unit at a time, as a symbol does; a label, a tag or a wire's text moves freely (E217). It can't be lined up with what it's beside.
+
+  - A Text (and its box, where it has one) is dragged freely, and snaps to half a unit with Ctrl, as E217's are. The arrow keys nudge it as they nudge a label.
+  - Dragged together with parts, it moves with them, in their whole units.
+  - Its place in Properties (*column · (x, y)*) shows what it holds.
+  - Nothing else about a part's snapping changes: symbols, terminals and wires stay on the grid.
+  - The rule's list gains *a Text*.
+
+  **To look at once built.** KS-01, *Text on the sheet*: a Text dragged to sit level with a link's number; with Ctrl, in half units; dragged with a symbol, on the grid.
+
+- [ ] **E358. A wire's colour isn't carried across a link until it's set by hand.** *Fix. Drawing. `ops.ts` (`pairLinkEnds`, line 1056: joins two link ends and fills no colours; `fillColours` is called when a wire is drawn, line 522, and nowhere a join is made later), `legcolours.ts` (`fillColours`, `refollow`, `autoColourOfLeg`: what Properties shows as *Auto · Bn*), v0.6 E4, v0.8 E92. Raised 13 Dec 2026, on build 0.8.204 (screenshots: a link *EL (2-6)* off a brown wire on sheet 1; on sheet 2 the wire from its other end drawn black, its *Core colour* reading *Auto · Bn*). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* colour not inherited through a link arrow? It appears to be inherited in Properties but it's not shown on the drawing; I've had to press it by hand to update it. A leg's *Auto* colour is written on it when it's drawn, or when what it's joined to changes colour. Two link ends joined afterwards connect legs that were drawn apart, and nothing fills them: the far sheet's leg stays with no colour, though Properties works out *Auto · Bn* for it there and then. The drawing and Properties disagree until the colour is picked again.
+
+  - Joining two link ends fills the *Auto* legs on each side from the other, as drawing a wire between them would; it carries on through what they're joined to.
+  - Parting them, or joining one to another end, clears and fills again the *Auto* legs that had their colour through the link (`refollow`), as when a leg goes.
+  - The same for anything else that joins legs after they're drawn, looked for in the build and listed in the plan: a link end renamed onto a pair, a terminal moved onto a block, a part dropped onto a wire.
+  - What Properties shows as *Auto* and what's drawn are the same thing: a test over KS-01 and the examples that no *Auto* leg is drawn in a colour other than the one Properties gives it.
+  - A colour set by hand is never changed by it.
+  - A test, made to fail first: two sheets, a brown wire to a link end on one, a wire from the other end drawn before they're joined; joined, it's brown.
+
+  **To look at once built.** KS-01, *Field wires and colour*: the case; unjoin the ends and the far leg loses its colour, join them and it's back.
+
+- [ ] **E359. (Benched: not for a build until the numbering is workshopped.) Power in from plant is a supply: its wires carry the supply's name, through its isolator.** *Benched 13 Dec 2026, the day it was raised (your remark: fusing each supply after its isolator changes the numbering again; we need a consistent system and haven't got it down yet, so bench the ruling and workshop it). The options are in `numbering-workshop.md` in this folder. Nothing of it is built until an entry replaces it.* *Feature. Design and Drawing. `renumber.ts` (wire numbers, step 1: a wire on a supply carries its tag, through plain terminals; `supplyOf`), `wires.ts` (`fromIncomer`), `legcolours.ts` (an Incoming supply's arrow gives its conductor's colour), the point's forms (*Power output*, *Power in/out*), `SuppliesDialog.svelte`; v0.5 A23, v0.6 E29, E49, v0.8 E112, E261, E346, E353, E354. Turns round A23's and E261's stop at the first part (a supply's tag carried through plain terminals only, and an incoming supply's starting at its rail). Raised 13 Dec 2026, on build 0.8.204 (your drawing: a bus fed from the mains or from an inverter's output, changed over between them).*
+
+  **What's wanted.** *Your remarks:* I don't want to be placing supply blocks on wires to inherit their tags. Power in from a plant is a supply: it could be assigned one. Power in/out as well: because it can feed the bus it counts as a supply, though it also takes from it; it can provide its own potential, so I'd like it GL, GN, to show it's its own potential on the wiring in the panel. Q1-30A is straight in from the plant, as Q1-6 is straight from the mains, so we'd keep the supply's tag there (L, EL), which goes against the current rule; it's different because it's from a supply, a feeder. On 0.8.211 a wire carries a supply's tag only where a rail or a block is on it; the wires from an incoming supply's arrow, and from plant that gives power, are numbered by where they are (1-6, 1-30), and you typed L, N, EL, EN, GL and GN on them by hand and locked them.
+
+  - **A plant's point that gives power to the panel can be given a supply:** a point of the form *Power output* or *Power in/out* has *Supply*, picked from the project's supplies (none by default). In its set-up (E346) it's a step after *Form*. *Power input* (it only takes) has none.
+  - **Its terminals are the supply's conductors by their roles** (*Line*, *Neutral*, L1 to L3, +V, 0V): where a role has no conductor in that supply, the step says so.
+  - **The wires from those terminals are on that conductor,** as a wire off a rail is: its tag, or its name where *Mark with name* is ticked; its colour and its size by *Auto*; its voltage and system for what Check and Simulate already ask of a wire on a supply.
+  - **An Incoming supply's arrow does the same** for the supply it's assigned to: its legs and what follows carry the supply's tag, with no rail needed.
+  - **From a source, the tag carries through what only disconnects** (to confirm in testing; the entry's call): an isolator and a fuse, as well as plain terminals, so the wire beyond the incomer's isolator (Q1-6) or the plant's (Q1-30A) is still L, or EL. It stops at the next part of any other kind (a breaker, a contactor, a contact), or at a rail or block on another conductor. Only from a source: a wire off a rail through an isolator is numbered as now.
+  - A number typed by hand and locked is kept, as ever; a wire locked blank stays blank (E354). A field tail to the plant carries the tag too, and prints it or not as a field wire does.
+  - Two sources on one conductor (their wires joined with no part between) is a Check error, naming both.
+  - The Supplies window (E350) shows, on a supply's page, what gives it: its Incoming supply's arrow, or the plant and point.
+  - What Simulate makes of two sources on one bus, and a changeover between them, is not this entry's: *Never both* (an expectation) says the changeover today.
+  - The file's format moves on (a point's supply). KS-01: a case on *Feeds*: plant with a *Power output* given a supply, through an isolator to a breaker and a rail on another supply; an Incoming supply the same.
+
+  **To look at once built.** KS-01, *Feeds*: the plant's wires EL and EN up to the breaker, brown and blue, the rail's beyond it; the incomer's L and N through its isolator; a *Power in/out* point given a supply; Check with two sources joined.
+
+- [ ] **E360. A wire's colour prints once, not on every leg after a split.** *Tweak. Drawing. `wires.ts` (`showsColourByDefault`, line 688: a leg prints its colour where it differs from its feed's, **or where its feed can't be told**; asked leg by leg), `feedSideColours`, v0.8 E268, E272, E276. Raised 13 Dec 2026, on build 0.8.204 (your drawing: *Bn* and *Bu* on every drop from the rails, and on each leg either side of a tee). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* colour is being printed all the time, for every conductor and split; I'm having to hide it a lot of the time. E268 prints a colour where it says something new: where it differs from what feeds it. But it's asked of each leg, and a wire whose feed can't be told prints on every one: each drop from a rail, and both legs after a tee. A bus fed from plant, or back through a breaker, has no feed Ferrule can tell, so nearly every leg prints.
+
+  - **Once a wire, a sheet:** by default a wire's colour prints on one leg of it on a sheet, the leg its number prints on (or its first, where it has none), not on each leg after a tee.
+  - **Where its feed can't be told,** it still prints once, on that leg; never on every leg for want of a feed.
+  - **A drop off a rail** in the rail's own colour prints none (the rail says it); one in another colour prints it.
+  - **Through a contact or a link, the same colour says nothing new** (your second example, 13 Dec 2026: an orange rail, two drops through links and contacts to a joint, *Og* printed seven times, on 1-64, 2-51, 2-58, 2-58A and three legs with no number). A wire past a contact, a switch or a pair of link ends in the colour of the wire before it prints none, as E268 meant; the feed is followed through them to tell. On that drawing no *Og* prints: the rail says it.
+  - *Show colour* ticked by hand on a leg prints it there, and unticked hides it, as now.
+  - KS-01: the cases on *Field wires and colour* are looked at again, and one added: a rail, three drops and a tee. Prints move wherever a colour printed on more than one leg; the plan lists the sheets.
+
+  **To look at once built.** KS-01, *Field wires and colour*: the new case, one *Bn* a wire; your drawing's kind, a bus with drops through breakers, no colour on a drop.
+
+- [ ] **E362. A contactor's main contacts can show their coil's label.** *Tweak. Drawing. `Props.svelte` (a contact's *Driven by coil*, *Label*), `symbols.ts` (a contact's label), `slavesOf` / `isMaster`; E27, E50. Raised 13 Dec 2026, on build 0.8.204 (a screenshot: main contacts K3-70, *Contactor main contacts (Q), coil operated*, driven by coil K3-70 *INV. GRID PULL IN*, their own label empty). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* contactor not showing the label of the coil it's pulled in by; this might be useful? The power sheet shows K3-70's poles with a tag and nothing to say what they are; what it does is written once, on its coil, sheets away.
+
+  - A contact driven by a coil has *Label from its coil* in Properties. Ticked, and its own *Label* empty, it prints its coil's label where its own would be, and follows it when the coil's changes.
+  - Its own *Label*, where typed, is printed instead, as now. The *Label* box shows the coil's as its hint (*from its coil: INV. GRID PULL IN*).
+  - **By default** (the entry's call, to confirm in testing): ticked on main contacts (the function *Contactor main contacts*), unticked on every other contact, so a relay's auxiliary contacts across the sheets don't each gain a line of text.
+  - Nothing else about a contact's tag, its pole numbers or the coil's table of contacts changes.
+  - KS-01: a case on *Contacts*: main contacts with the coil's label, one with its own, an auxiliary contact with none. Prints move on sheets with main contacts driven by a labelled coil; the plan lists them.
+
+  **To look at once built.** KS-01, *Contacts*: the case; the coil's label changed, the main contacts' following it.
+
+- [ ] **E363. A switch's contacts drawn where they're needed, each tied to its switch; and a selector says which position closes each pole.** *Feature. Drawing. `symbols.ts` (the selector, its poles and `pole1` to `pole4`, line 502; the isolator's `aux` and `auxNc`; the contact and its *Driven by coil*), `slavesOf`, the coil's table of contacts; E27, E50, E362. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* this is how I need to go about linking contacts that belong to different switches or contactors (aux) across sheets, and it's not ideal: we need a proper solution for cross linking contacts; it gets messy fast. We're drawing based on the part, but practically you draw based on the schematic: you should be able to place that contact wherever you want it; something like a switch, and then a contact you draw that's related to that switch. And on a three position switch it's not clear in what position the contacts close: all are drawn normally open, but two close in position 1 and two in position 2, and that can't be discerned from the drawing. On `ATS-01`, S1-61's four poles and each contactor's auxiliary contacts sit on sheet 1 with the part, and sixteen link ends carry them to the control sheets where they're used.
+
+  - **Ruled 14 Dec 2026, talking it through:**
+    - A contactor needs nothing new: a Contact *Driven by coil* its coil already takes its tag and its next pole, drawn wherever it's wanted. Its auxiliaries on the power symbol stay as a choice, for where they're wanted shown as one unit. Properties on the contactor says so (*or place a Contact driven by its coil*), since nothing told you.
+    - A switch is drawn once, with its head on its first pole (today's selector, with one pole or more): never a head alone, and never a switch that's on no sheet. Its tag comes from there, and it's the home of its label, its device, its place on the door, its table and its click in Simulate. No list of switches is kept anywhere else.
+    - Every further contact is an ordinary Contact driven by that switch, as blocks stacked on its back: NO or NC, and the position that works it.
+  - **A contact can be driven by a switch as it can by a coil:** *Driven by* on a Contact offers selectors and push buttons as well as coils. It takes the switch's tag and the next terminal numbers (13-14, 21-22), says NO or NC and which position or positions close it, and is drawn wherever it's wanted, on any sheet.
+  - **Its device says how many contacts it carries:** a number, or left empty for one whose blocks stack without a set limit. Check counts the contacts on the symbol and those drawn apart together against it; a contactor's auxiliaries on its symbol and the Contacts driven by its coil the same.
+  - **A contact apart shows what it belongs to and when it's closed** (your remark, 14 Dec 2026: it's impossible to know from the drawing what position closes a contact; that's information the builder can't see). It keeps its own symbol, NO or NC, since that's the block that's fitted and its terminals; under its switch's tag and its terminals it reads the position or positions it's closed in, by their names (*POS1*, *POS1 + POS2*). The poles still on the switch read the same way.
+  - **A selector prints its positions** (ticked by default where it has more than two): a small table by it, as a coil's table of contacts: a row a pole (its terminals, and where it's drawn where it's apart), a column a position by its name, a mark where it's closed. So a pole still drawn on the switch is read too.
+  - **Cross-references both ways,** as a coil and its contacts have: the switch's table gives each apart contact's sheet and column; the contact gives its switch's.
+  - **Simulate:** the switch operated, its contacts everywhere follow. **Interlocks and expectations** name the switch, as now.
+  - **Check:** a pole used twice, a contact naming a pole its switch hasn't got, a switch with more contacts than its device has.
+  - The file's format moves on. KS-01: a sheet, *Contacts of a switch*: a three position selector with two poles on it and two apart on another sheet, a contactor with its auxiliaries apart, their tables and cross-references.
+
+  **To look at once built.** KS-01, *Contacts of a switch*; `ATS-01`'s kind redrawn in a scratch project: the selector's poles on the control sheets with no links, each reading its position.
+
+- [ ] **E364. A transformer drawn with its primary at the bottom.** *Tweak. Drawing. `symbols.ts` (the transformer: P1, P2 over S1, S2), the supply checks (*… feeds n parts and nothing supplies it*). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* a Check warning when trying to feed a transformer from the bottom; for drafting flexibility it would be good if the input and output were flexible. Currently I assume it always feeds out the bottom. Fed at its lower terminals, the mains is on its secondary: Check reports the 24 V conductors as fed by nothing (MCCT, M0V, LCCT, L0V each *feeds n parts and nothing supplies it*).
+
+  - A transformer has *Primary at*: *Top* (as now) or *Bottom*: its windings, terminals and their names change places; its earth screen and its mark stay where they read.
+  - A transformer wired with a supply on its secondary and none on its primary is a Check warning that says so (*T2-7 looks fed backwards: Primary at Bottom turns it*), in place of four findings on what it should feed.
+  - KS-01: a case on *Supplies*.
+
+  **To look at once built.** KS-01: the case, fed from below, its secondary's rail above, no finding.
+
+- [ ] **E365. Simulate steps a selector in the order of its positions.** *Fix. Simulate. The selector's click in Simulate. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* a three position switch goes POS1 - OFF - POS2, or the other way; pressing it goes POS1 - POS2 - OFF; this needs resolving. A real one can't go from I to II without passing 0.
+
+  - A click moves it one position along, in the order they're on its face (I, 0, II; a four position's as drawn), and back again at the end: I, 0, II, 0, I. Shift-click goes the other way.
+  - Its position shows by its name beside it, as now.
+  - A test: three clicks from I never leave I and II made together.
+
+  **To look at once built.** A three position selector clicked through: OFF between POS1 and POS2, every time.
+
+- [ ] **E366. Changing a contact between NO and NC keeps its wires.** *Fix. Drawing. `ops.ts` (a part's params changed: its terminals renamed, 13-14 to 21-22, and the wires on the old ones dropped). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* changing from a NO to an NC contact deletes the wires feeding the terminals.
+
+  - Where a change to a part renames its terminals without moving them (NO to NC, a pole's number, changeover on a pole that keeps its common), each wire stays on the terminal in the same place.
+  - Only a terminal that's gone loses its wire, and then the wire is left with a free end where it was (E367), not deleted.
+  - **Its reach is kept small and set out first** (your remark, 14 Dec 2026: that feels like it might have knock-on effects; investigate how far the change goes). A wire still holds its terminal by name, as now; only the moment a part's setting renames its terminals is changed, by carrying each wire to the terminal now in the same place. The plan lists every setting on every part that renames or removes a terminal (a contact's kind and pole, a selector's poles, changeover, an isolator's poles and auxiliaries, a coil's kind, a plant view's terminals) and what becomes of the wires in each, before any is built.
+  - A wire's number, colour and route are untouched by it; Renumber isn't run.
+  - A test, made to fail first: a contact wired both sides, set to NC, both wires still on it.
+
+  **To look at once built.** A wired NO contact set to NC and back: its wires and their numbers as they were.
+
+- [ ] **E367. Deleting a wire leaves its link end.** *Tweak. Drawing. `ops.ts` (deleting a segment takes the link end on it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* deleting a wire should leave its link end orphaned, so you can readily reconnect a new wire to it. The link end goes with the wire, and with it its name and its pairing.
+
+  - A wire deleted, the link end at its end stays where it is, with its name and its partner; a new wire is drawn onto it.
+  - Check reports a link end with no wire, as it does an unpaired one.
+  - Deleting the link end itself is as now.
+
+  **To look at once built.** A wire to a paired link end deleted: the end still there and still paired; a new wire drawn to it joins the other sheet's again.
+
+- [ ] **E368. A timer's time and code are a text of their own: under its label by default, and moved apart from it.** *Fix and tweak. Drawing. `symbols.ts` (the coil's label, wrapped at *Label width*; a timer's line of mode, time and code under it). Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* timer label wrapping wraps over the time and function code. On K2-15, *POS1 ESTABLISHED* wrapped to two lines is drawn through *T(on) 5s (A)*.
+
+  - **Ruled 14 Dec 2026:** the time-and-code line is its own text, dragged apart from the label, as a rating is (E217; Ctrl for half a unit). *Your remark:* a short name like ENABLE I tuck under the relay's bottom right corner; tied to the timer's line, I couldn't.
+  - Left where it's put by default, it sits under the label's last line and is shunted down as the label wraps to more lines, never over it.
+  - Moved by hand, it stays where it was put, whatever the label does. *Reset position* on the part puts it back under the label.
+  - The label moved by hand and the timer's line not: the line keeps under the label where the label now is.
+  - Nothing of a part's own text is drawn over another of its texts by default: a test over KS-01 for a timer with a one, two and three line label.
+
+  **To look at once built.** KS-01, *Coils and timers*: a timer with a label wrapped to two lines; its time and code dragged to the coil's other side, the label then lengthened.
+
+- [ ] **E369. Contactors, isolators and breakers of up to four poles, a contactor's main poles normally closed where set; a new one takes the poles last used.** *Tweak. Drawing. `symbols.ts` (the isolator's `poles`), Properties' *Main poles*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* support up to 4 pole contactors; contactors default to 2 pole or last used. The device here is a four pole contactor; its symbol stops short of it.
+
+  - *Main poles* goes to 4, for each function (isolator, breaker, contactor), with their terminal numbers (1-2 to 7-8). All four are plain poles: none is treated as a neutral (ruled 14 Dec 2026).
+  - **A contactor has *Normally closed main poles*** (ruled 14 Dec 2026, as far as it's a small change): a number, none by default; the last so many of its main poles are drawn normally closed and marked R1-R2, R3-R4, as its auxiliaries have *NO* and *NC*. Simulate has them made with the coil off and open as the others close. Its device holds the same, and Check compares them.
+  - A changeover switch (a three position selector with poles made in I and others made in II) needs nothing here: it's a selector and its contacts, E363.
+  - A new one is placed with the poles last set for that function in this project; 2 the first time.
+  - A device's poles and its symbol's are compared by Check, as now.
+
+  **To look at once built.** A four pole contactor; a second placed after it comes with four; one with two of its four normally closed, in Simulate, coil off and on.
+
+- [ ] **E370. A device that takes a range of voltages.** *Tweak. Design. `DeviceProps.svelte` (*Takes*), the devices' `takes`, the supply checks; E101, E114, E351. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* a timer switch which can take a range from 12 to 240 volts: maybe a way to support this range in devices? One timer is entered twice here, as a 24 V and a 230 V device, to pass Check on two supplies.
+
+  - **Ruled 14 Dec 2026:** it mustn't get in the way of the ninety-nine devices in a hundred that take one voltage. *Takes* stays as it is: a voltage and AC, DC or Either. Under it, two small ticks, quiet until wanted:
+    - *Range*: ticked, the voltage box becomes *from* and *to* (12 to 240 V).
+    - *Separate AC and DC*: shown only where *Either* is picked. Ticked, there's a line for AC and a line for DC, each a voltage, or a range where *Range* is ticked (24 to 240 V AC; 24 to 48 V DC).
+  - Check passes a part on any supply within what it takes for that supply's kind; its load is worked at the supply's voltage.
+  - Its line in the device list and the schedules reads *12–240 V AC/DC*, or *24–240 V AC · 24–48 V DC*.
+  - *Gives* is left as it is.
+
+  **To look at once built.** One timer device, 12 to 240 V Either, on a 24 V AC coil and a 230 V AC one: no finding on either. A device of 24 to 240 V AC and 24 to 48 V DC on 110 V DC: a finding. A plain 24 V device: its *Takes* looking as it does now.
+
+- [ ] **E371. PDF export on Windows: wait for the file; and the way round opens what was asked for.** *Fix. Files. `src/server/pdf.ts` (`headlessBrowserRenderer`: the file is looked for the moment the browser's process ends), `app.ts` (`/pdf`, `?plates=1`), the Export PDF window's *Print → Save as PDF*; E4, E140, E294. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* Export label plates failed (*msedge.exe … couldn't make the PDF: it stopped with code 0 without writing a file*), then gave me the button to fall over to printing out the sheets, not the label plates. PDF export isn't working for label plates, which is quite a problem; a test print of a local file with the same msedge worked. Read 14 Dec 2026: the same project's plates export makes its PDF here (Linux, Chrome), so the page is sound. *Stopped with code 0 without writing a file* is what's seen where the browser's first process hands on to another and ends before the PDF is written: the file arrives a moment later, and Ferrule has already given up and deleted the folder. To be made to fail first on Windows (CI's `exe` job), and the cause confirmed there.
+
+  - **Known 14 Dec 2026:** on the user's PC every export fails so, the sheets' as the plates'; the same msedge prints a local page to PDF from a command line. Edge is given no file by Ferrule: it's given the address of Ferrule's own print page and a place to write. So what differs from the command that worked is: the page comes from Ferrule's server; `--user-data-dir` in the temporary folder; `--virtual-time-budget`; the PDF written to the temporary folder; and Ferrule looking for the file the moment the process ends.
+  - **Found first, on Windows, one difference at a time,** each tried in CI's Windows job and on the user's PC with the command Ferrule runs, written out in the failure's message in full (*Copy command*), so it can be run by hand: which of them stops the file being written is named in the plan's §6 before the fix is chosen.
+  - **An error status was seen with it** (your remark, 14 Dec 2026: in the browser's network tab, a 200, then a 502 *I think* on `/api/projects/…/pdf`). On that address Ferrule's own answer to a failed export is a **503**, and it sends no 502: most likely it was that 503, which says only what the window said. If it was a 502, something between the browser and Ferrule answered (a proxy or a filter), and that's looked at first. Either way the headless browser is started with `--no-proxy-server`, the page being on the same PC: one of the differences tried.
+  - Edge is the browser on Windows, always there; the others stay as they are, a way round that costs nothing (your remark: no need to lean on them).
+  - After the browser ends, the file is waited for (until it's there and has stopped growing, up to the time allowed) before it's called a failure; the folder isn't removed under a browser still writing.
+  - If that isn't the cause on Windows: the browser is driven over its debugging port (the same Edge, asked for the PDF and answered when it's done), not by its command line. No other PDF engine: the sheets are drawn once, by the browser (see the plan's §6 for what was looked at).
+  - The failure's message says what was being made (*the label plates*), and *Print → Save as PDF* opens that: the plates' print view for plates, the network's for the network, the sheets' for the sheets.
+  - CI's Windows job makes a sheets PDF, a network PDF and a plates PDF from KS-01 in the built exe, each checked for its pages.
+
+  **To look at once built.** On Windows: KS-01's label plates exported; the sheets; the network. With the browser renamed away: the message, and its button opening the plates' print view.
+
 ## Layout
 
 - [x] **E1. Label plates: a tag each, and no text where it won't fit.** *Built: PR 203.* *Tweak. LA-9, LA-10. From point 46. Build 0.7.19. Ruled 30 Nov 2026.*
@@ -4148,6 +4382,277 @@ Statements such as `LA-26` are from the functional specification, `docs/function
   - Code to check: `cp01.ts`, the meters sheet's `addPage` (after `mapSheet`); its benchmark doc and tests.
 
   **To look at once built.** CP-01: sheet 25 *Meters bus*; sheet 23's COM B link ends say 25-…; 37 sheets as before.
+
+- [ ] **E345. A listed set's block: *Rows* in place of *Columns*.** *Tweak. E337, E333. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.** Turns round E337's *Columns*: rows are the driving figure.*
+
+  **What's wanted.** *Your rulings:* max rows defaults to 12; for 20 devices you could have 5 rows and 4 columns. Then: it makes more sense if only the row count is set, and the columns are automatic: rows are the driving metric. On 0.8.211 a listed set has *Columns* (1 to 6, Auto empty) and its rows follow from it.
+
+  - Beside each listed set in the block's Properties (E337): ***Rows***, empty for **12** (as now), or any whole number from 1. ***Columns* goes.**
+  - The set fills that many rows a column, top to bottom, and takes as many columns as it needs (20 at 5 rows: 4 columns; 9 at 3: 3).
+  - Each column still as wide as what's in it (E333); the block as wide as its widest set.
+  - Code to check: `blockListing` and `setBlockListing` (`runs.ts`, the `list` param: rows in place of columns), `perCol` in `drawRun` (`symbols.ts`), the block's Properties (`Props.svelte`); KS-01's VAV block (at 3 rows in place of 2 columns).
+
+  **To look at once built.** KS-01 sheet 20: the VAV controllers at 3 rows (two columns); a scratch set of 20 at 5 rows (four columns); Rows cleared, twelve down again.
+
+- [ ] **E346. A point's set-up: a drill-down in its fly-out, and three buttons on its row.** *Tweak. E321, E320, R49, E338 to E341. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups (*Ferrule mock-ups: points UI*, a design canvas). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* the points UI is a bit hard to get along with and isn't very transparent to the user. Not plain words: the technical terms ruled before stay. The presentation and the drilling down to the option needed must be well established and simple: in the fly-out, with no other prompts or windows, each answer narrowing the options that follow and getting you closer to the setup needed. On 0.8.211 the point's panel (DE-19, E321) has *Form* as one drop-down of eleven, each a sentence cut off at the box's edge; three lines explaining it under it; *Signal*, *Goes to* and *Channel* drop-downs apart from the wired line; the terminals' roles as drop-downs; and interlocks and expectations below, in the same narrow panel.
+
+  - **Set up, step by step, in the point's fly-out** (the panel of E321): **Group** (*From the plant*, *To the plant*, *Power*, *Other*) → **Form** (only that group's) → **Signal** (only its form's list, grouped *Voltage*, *Current*, *Resistance*) → **Sensor** (E341, an analogue output only) → **Goes to** (*Channel*, *Channel, via relay*, *Panel only*) → **Channel** (only free channels that take it: its type, its signal, the channel's capabilities from its device, E340, and its sensor, E341) → **Terminals** (each terminal's role, from its form's roles) → **In Simulate** (an output's *Clicked* or *Follows*). A step that doesn't apply isn't shown (a Power point has no Signal, Goes to or Channel).
+  - **One step open at a time.** An answer folds to one line, its name and what's set, with *Change*; the next opens with only the options that fit what's above it, as buttons and chips in the fly-out: no drop-down, pop-up or other window. A step with one option left is set by itself and shown answered (a resistance signal sets *Sensor* to *Passive*). *Change* on a line reopens it; what's below it that no longer fits is cleared and its step reopens. Free channels that don't take it are folded under the list, each with why (*no 0–10 V*, *no active sensor*).
+  - **Its head:** the point's name and plant, the set-up so far as one line of what's set (*Analogue output · 0–10 V · Active voltage → A24-25 AI2*), and how many steps are set (*6 of 8 set*). Check's findings on the point are in the fly-out by the step they're about.
+  - **Three sections, as tabs at the fly-out's head:** *Set up*, *Expectations*, *Interlocks* (E347), each with its dot, so you move between them without closing it.
+  - **On each point's row in the points table, three icon buttons** (the name on hover, as the top bar's): *Set up*, *Expectations* and *Interlocks*, each opening the fly-out on its section, the open one outlined in the accent. *Interlocks* is on every point but *Comms* and *Through* (a blank there).
+  - **A dot on each, as Check's badge, smaller:** on *Set up*, amber with the steps still to set (none once it's set up); on *Expectations* and *Interlocks*, how many the point has, **blue**, turning **red** where Check has an error on one (CK-25) and **amber** where it warns (CK-59), as R36 has it; grey with none. Hovering says what Check found.
+  - The same fly-out in Controller for a plant point picked from Unallocated; a module's channel keeps its own panel, with E338's and E340's settings.
+  - Names: the ruled ones (R40): forms, groups, *Goes to*'s, roles; the steps' names are this entry's.
+  - Code to check: `DesignProps.svelte` (the point's part), `PointPanel.svelte`, `PointTerminals.svelte`, `ChannelSelect`, the points table in `PlantPage.svelte`, `ControllerView.svelte`; `POINT_FORMS`, `FORM_GROUPS`, `GOES_TO`, `signalsFor`, `channelsFor`, `noChannelReason`; Check's findings by point (`checks.ts`).
+
+  **To look at once built.** CP-01: a new point set up from Group to In Simulate without a drop-down; a resistance signal skipping Sensor; Change on Form clearing what no longer fits; the points table's three buttons and their dots, red on an interlock naming a part not drawn, amber on an expectation naming a point on no sheet; light and dark.
+
+- [ ] **E347. Interlocks and expectations, built step by step in the fly-out.** *Tweak. E346, v0.6 E16, v0.4.x T1, E172. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups. **For the next fix build**, with E346.*
+
+  **What's wanted.** *Your remark:* improve the interlock and expectations workflow to follow the same progressive format. On 0.8.211 an interlock is a card (*Enable never on while* [searchable list] [on/off], *+ Condition*, *all of* / *any of*) and an expectation another (*… should be* [on/off] *when* [list] [state], *+ and/or…*, *Note*), both under the point's settings.
+
+  - **In the fly-out's *Interlocks* and *Expectations* sections** (E346), each existing one is one line as it reads (*Never on while AHU-01-DMP-01 Open is off*), with *Change* and ✕, and Check's finding on it under it.
+  - **A new one is built a step at a time, as Set up is:**
+    - **Interlock:** **Condition**: what (a search and chips, grouped *Points*, *Coils*, *Contacts*, *Push buttons* and the rest: only what can be on or off, never this point, never one already in it) → **Its state** (its kind's words: *energised* / *de-energised*, *closed* / *open*, *on* / *off*) → **Another?** (*Done*, *+ all of*, *+ any of*; a second's join set once for all).
+    - **Expectation:** **Kind** (narrowed by the point: *Should be … when* on an input, *Never both* on an output; with one, set by itself) → **Should be** (*on* / *off*, for *Should be*) → **When**: what → **Its state** → **Another?** (*Done*, *+ and*, *+ or*) → **Note** (why; optional).
+  - Each answer folds to a line with *Change*; *As it reads* under the steps shows the sentence as it's built. *Done* folds the whole to its line.
+  - What an interlock and an expectation are, and how Simulate judges them, are unchanged; only how they're made and shown.
+  - Code to check: `DesignProps.svelte` (interlocks and expectations), `Conditions.svelte`, `ExpectationCard.svelte`, `ThingPicker`, `interlocks.ts` (`updateInterlock`, `describeInterlock`), `points.ts` (`things`, a thing's on and off words), CK-25 and CK-59.
+
+  **To look at once built.** CP-01: AHU-01-SF Enable, a new interlock on K12-5's coil, *de-energised*, then *+ any of*; a new expectation on an input (Kind set by itself) and on an output (*Never both*); an existing one's *Change*; light and dark.
+
+- [ ] **E348. Design, one way: a list, a page and its fly-out on every view; colour that carries meaning.** *Tweak. E346, E347, E265, E263, E292, E320, E338, E340, R36, R40. Turns round E265 (Parts a tab of Equipment). Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups (*Ferrule mock-ups: points UI and Design*, a design canvas). **For the next fix build**, with E346 and E347.*
+
+  **What's wrong.** *Your remarks:* bring all of Design into a consistent and manageable approach, in line with the fly-out concepts (E346, E347). On 0.8.211 each view is laid out its own way: Network a picture and a column of settings, Equipment a list and a page with a fly-out over it, Controller a column and a grid of module cards, and the rest windows (Check, To draw…, Schedules, Devices…, Templates…, Import points…, Expectations…). The second bar mixes the view tabs, six buttons that open windows and the view's own buttons tacked on the end, so it changes from view to view. The point's fly-out covers the table's Signal, Type and Channel. Parts puts a device drop-down on every row. Controller's PSU and Host cards fill whole cells, mostly blank. Unallocated keeps a full column at 0. On the plant page eleven drop-downs are cut short, and the points table repeats the plant's own tag and description on every row.
+
+  - **Four views:** *Equipment*, *Parts*, *Controller*, *Network*. *Parts* becomes a view of its own: Equipment's *Plant* / *Parts* tabs (E265) go.
+  - **Each view is the same three columns:** a list, the picked thing's page, and its fly-out. Where the window is wide enough for all three (about 1460 px: the list, a page of 720, the fly-out), the fly-out makes the page narrower and never covers it, so a row's columns stay in sight while it's set up. In a narrower window it lies over the page's right, shadowed, the list still in sight (ruled 12 Dec 2026: the smallest screen it's used on is a 14-inch 1920 × 1080 laptop at 100%).
+  - **The bar:** the four views on the left; *Check* (with Check's dot: its errors and warnings, coloured by the worst) and *Schedules* on the right; nothing else.
+  - **Each action lives with what it acts on:**
+    - *+ New plant*, *+ New device*, *+ Module* and *+ Network* go in their list's head; *Suggest…* in Controller's list.
+    - A thing's own buttons go in its page head as icon buttons: *Set up*, *Terminals*, and *···* for *Duplicate*, *Save as template* and *Delete*.
+    - *Place as sheet* and *Export PDF* go in Network's page head.
+  - **The windows go** but *Schedules* (a report across Design and Draft):
+    - *Templates…* and *Import points…* are *New plant*'s first step, *Start from*: *Blank*, *A template*, *Import points* (its file, then which column is which, a step each) or *A copy* of a plant picked in the list.
+    - *Devices…* is the *Parts* view.
+    - *To draw…* is a filter chip on the plant list.
+    - *Expectations…* is the fly-out's *Expectations* tab (E346).
+    - *Check* opens in the fly-out's place on any view. Its levels are filter chips (*Errors* tinted red, *Warnings* amber), and each finding carries its level as a pill. *Show* picks the thing and opens its fly-out on the step the finding is about, the finding beside it; *Back* returns to Check.
+  - **Everything is set up as a point is (E346):** one step open at a time, an answered step folded to a line with *Change*, options narrowed by what's above, set by itself when one is left, Check's finding by its step. This covers:
+    - **a plant** (*New plant* and *Set up*): *Start from*, *Device*, *Tag* (prefix and letters, the number the next free, shown free), *System* (set by the prefix), *Connects by*, *Protocol*, *Network*, *Mark*, *Power*, *Information*. The page fills in as it's answered; *Done* adds it to the list, picked.
+    - **a part's device**, for one part or all those picked: *Kind*, then what that kind says (for a relay: *Coil*, *Contacts*, at least what the parts use), then *Device*, from the library's that fit, or *+ New device*. What isn't offered is shown with why.
+    - **a module and a channel** (E338, E340): *Output*, *Max current*, *Point*; an override of the module's is marked on the channel's row.
+    - **a network:** *Protocol*, *Kind*, *Port*, *Baud rate*, *Parity and stop bits*, *Addresses*, *Return leg*; its *Devices* and *Sets* as tabs.
+  - **Lists:**
+    - **Equipment:** systems as groups; each plant's tag on one line, its description under it, and under that a badge for each of its points' types, from the controller's side (*DI*, *DO*, *AI*, *AO*, *UIO* blue; *PWR*, *COMMS* grey). Solid goes to a channel, dashed is panel only, *×2* for two alike; hover names them.
+    - **Parts:** each row says its device as text, with no drop-down; ticking parts shows *n picked · Set device · Like these · Clear* in the list's head.
+    - **Controller:** the modules in rail order with how full each is; *Unallocated* is one row until something's in it.
+    - **Network:** its networks, then its network equipment.
+    - Every list carries Check's dot on a thing Check flags and a *Check* filter chip (and Equipment's *To draw* and *Unallocated*).
+  - **Pages:**
+    - The head is the thing's tag, a line under it saying what it is with its few numbers (*3 points*; *relay, 2 A · 7 of 8 used*; *0 of 3 addressed*), and its icon buttons.
+    - Under the head are its sections as cards (*Points*, *Terminals*, *Its contacts*, *Channels*, *Devices on it*), each with a ? that says what it is on hover, in place of the grey sentences.
+    - Tables don't repeat the page's own tag.
+    - A plant's *Terminals* stays folded at its page's foot (E320; ruled 12 Dec 2026: they're set once): its line shows its count, its terminals' names, and Check's dot where Check flags one. A terminal's role is set in its point's *Terminals* step (E346).
+    - Controller's page keeps the module strip on top; under it is one module, with its channels as a table, as a plant's points are.
+    - Network's page is the picture, then *Devices on it*, each row with its address.
+  - **Colour and icons** (after a reference the user liked, held back):
+    - Colour only carries meaning: green done or OK, blue a count or a link, amber and red Check's (R36). Nothing tinted to decorate, and no summary tiles.
+    - Every colour is a palette name (E260), so each theme has it: green `good`, blue `accent` and `picked`, amber `warn`, red `error`, grey `raised` and `text-2`; nothing new is added to the palette.
+    - Icon tiles only on heads: the page, its cards, the fly-out. Each is `accent` on `picked`; the icon says what kind it is. Check's takes its worst finding's colour. (The mock-ups' purple for Controller isn't used: `violet` already means an analogue output or a timing.)
+    - Tables stay plain: pills only for a status (*confirmed* green, a network blue, *Panel only* and *spare* grey, an override amber), and no tinted rows but the picked one.
+    - Steps are numbered: a green tick answered, a blue number open, grey to come.
+    - Choices that need a line each are cards with an icon (channels with their module and whether free; *Start from*'s four); short ones stay chips.
+    - Notes are tinted banners with an icon: blue to say, amber and red for Check.
+    - **Where the information is a colour, the colour is shown** (ruled 13 Dec 2026: the name is the explicit information, the swatch the evidence; nobody reads text to find a colour). Wherever the interface names a wire's or a conductor's colour, in a box, a list's entries or a line of text, it reads as its name with its swatch beside it (*Red* ●; a stripe as a two-colour swatch; green-yellow as its two halves): `ColourSelect` everywhere it's used (a wire's colour in Properties, *Auto · Red* ● with what Auto gives; a conductor's in Supplies, E350), the conductor picker on a block or a rail (each conductor with its swatch), the wire list and Schedules on screen, and a supply's or conductor's line in *Characters and fields*. A list that can't show a swatch in its entries becomes Ferrule's own. Prints, PDFs and the drawing keep the codes (*Bn*, *Rd*): a print may be black and white. The swatch's colours are the wire colours' own, the same in every theme, with an edge so black and white read on either ground.
+  - **The Needs line stays;** a spare of 0 is grey, not green.
+  - **Names:** the ruled ones (R40); *Start from*, *Like these* and the steps' names are this entry's.
+  - **Code to check:** `DesignView.svelte` and the Design bar; `PlantList.svelte`, `PlantPage.svelte`, `DesignProps.svelte`, `PointPanel.svelte`; `DevicesView.svelte`, `PartPage.svelte`; `ControllerView.svelte`, `ControllerProps.svelte`; `NetworkView.svelte`; `ChecksDialog.svelte`, `ToDrawView.svelte`, `DesignTemplatesDialog.svelte`, `ImportPointsDialog.svelte`, `ExpectationsDialog.svelte`, `SchedulesDialog.svelte`; `NeedsLine.svelte`; `ColourSelect.svelte`, `wirecolours.ts` (`WIRE_COLOURS`), the conductor pickers in `Props.svelte`.
+
+  **To look at once built.** CP-01 at 1920×1080 and in a window of 1280 wide, in each theme: each view's three columns with a fly-out open, the row's columns in sight at 1920 and the fly-out over the page at 1280; the bar the same on every view; a new plant from a template, and from Import points; three coils given a device together; DO3 set to transistor on a module of relays, its row and Check's banner; a network's baud set; Check opened from Controller, *Show* on an error landing on its step; the plant list's type badges, solid and dashed.
+
+- [ ] **E349. A module picked in Controller takes Equipment's pick, and opens there as plant.** *Fix. `PlantPage.svelte` (`plant` from `designPick`, line 23), `DesignView.svelte`, `ChecksDialog.svelte` (*Show*, line 97), `editor.svelte.ts` (`showDevice`, which already sends a module to Controller), `design.ts` (`setPlantDesign`, `updateDesignPoint`, `deleteDesignPoint`), E265, E292. Raised 12 Dec 2026, on build 0.8.211 (a screenshot of KS-01); widened 13 Dec 2026 (your remark: having a module picked overrode the picked plant). **For the next fix build.***
+
+  **What's wrong.** Design keeps one pick across its views. With a plant picked in Equipment, pick a module in Controller (KS-01: A5-6A, *Digital inputs*), then click *Equipment*: the plant you had is gone, and its page opens the module as though it were plant. Its eight channels show as points, *dry input* → DO with no channel; above them are a plant's settings (Device *None yet*, Prefix *Other…*, Connects by, Mark, Power), with *Duplicate ×n…*, *Save as template…* and *Delete*. The plant list shows nothing picked, since modules aren't in it. It isn't only shown: what's changed there is written to the module, a channel's form or the module itself (*Delete*). Check's *Show* goes the same way: it always opens Equipment's plant, even for a finding on a module.
+
+  - **Each view keeps its own pick:** going back to Equipment finds the plant (and point) it had, and its row picked in the list; going back to Controller finds the module (or channel) it had. Picking in one view never changes another's, but where a view is sent to on purpose with something picked (*Go to plant*, *Go to module*, Check's *Show*, *To draw…*'s *Show*), it takes that.
+  - Equipment's page shows plant only: a module is never opened there.
+  - **A module can't be edited as plant by any route** (your remark, 13 Dec 2026: it isn't valid to edit A5-6A through Equipment's interface). The ops that are plant's alone refuse a module, as `addDesignPoint` already does (*A module's points are its channels: change them in the controller*): `setPlantDesign` (its device, prefix, system, connects by, mark, power), `updateDesignPoint` (a point's form, signal, goes to), `deleteDesignPoint`, and *Duplicate ×n…* and *Save as template…* from Equipment. What Controller edits a module with is left as it is.
+  - Check's *Show* on a finding about a module opens Controller with it picked, as *Go to module* and `showDevice` do.
+  - Tests: each of those ops refuses a module, with the same message; a plant picked in Equipment, a module in Controller, back to Equipment finds the plant, back to Controller the module; *Show* on a module's finding lands on Controller.
+  - E348's four views keep their own picks the same way (Parts its part or parts picked, Network its network).
+
+  **To look at once built.** KS-01: T14-6 picked in Equipment, A5-6A in Controller, then *Equipment*: T14-6 still picked, its page open; back to *Controller*: A5-6A still picked.
+
+- [ ] **E350. The Supplies window: its layout fixed, and set out as Design is.** *Tweak, with fixes. Draft. `SuppliesDialog.svelte`, `ColourSelect.svelte`, `Modal.svelte`; v0.6 E29, E49, v0.7 E33, v0.8 E102, E123, E149, E232, E348, R36, R40. Raised and ruled 13 Dec 2026, on build 0.8.204, with the mock-ups (*Supplies, in the same style*, on the design canvas). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* the layout on Supplies needs fixing, and the window's config and visual style could better match the rest of the design. It stays a window, opened from Draft. On 0.8.211, KS-01 at 1920 wide:
+  - *Size*'s box runs into *Sheets*: its hint and the sheet numbers overlap (*mm²1, 7, 9, 14*), on every row of every supply.
+  - *Colour*'s two boxes are cut short: the core reads *Bn b…*, the stripe *N*.
+  - The columns are spread unevenly: *Name* and *Tag* wide, a gap under *Mark with name*, *Colour* and *Size* crammed at the right.
+  - A switched line's ✕ floats under *Sheets*.
+  - The voltage band floats beside *System*, under it in one supply and beside it in another.
+  - Two grey paragraphs open the window, and *+ New supply* is one row of boxes at its foot, their hints cut short (*Voltag…*).
+
+  - **Inside the window, a list and a page** (E348's, without a fly-out):
+    - **The list:** *Built in*: *E*, Earth, no voltage and no load, with a lock (nothing to set up); then *Supplies*: each its name, a dot of each conductor's colour, and its voltage and system under it. *+ New supply* is in its head.
+    - **The page,** for the supply picked: its head is its name, a line saying what it is (*AC control: +V, 0V · 24 V · extra-low voltage: rails drawn light*, and for three phase the volts between lines and to neutral), and icon buttons: *Set up* (its name, system and voltage, inline) and *···* for *Delete supply*. Under it, *Conductors* as a card with a ? saying what a conductor is (in place of the two paragraphs), and *+ Switched line* in the card's head.
+    - The table's columns are fixed and fit what's in them: *Role*, *Name*, *Tag*, *Mark with name*, *Colour* (the core with its swatch and full name, and the stripe beside it), *Size*, *Sheets* (as text), and the ✕ for a switched line on its own row.
+    - A switched line sits under the line it's switched from, and what switches it is a pill under it: green *Switched by S1-43 LAMP TEST, from the drawing*; amber where it's wired straight, or nothing on the drawing switches it (R36).
+  - **New supply is a short form, not steps** (ruled 13 Dec 2026: everything needed to start one, the rest set inline as normal): *+ New supply* opens a card at the top of the list with its *Name*, *System*, and the system's usual voltages as chips (*Other…* for any), saying which conductors come with it and their next free tags, then *Add* and *Cancel*. *Add* puts it in the list, picked, its conductors ready to set.
+  - Colour, tiles, pills and banners as E348 has them: palette names only.
+  - What a supply is, and what changing its system does to its conductors (the question when one goes), are unchanged.
+  - Names: the ruled ones; *Built in* is this entry's.
+
+  **To look at once built.** KS-01's Supplies at 1920 × 1080 and in a 1280-wide window, in each theme: every column readable, Controls' switched line LT with its pill, a new 230 V single-phase supply added and picked, Three phase's head line.
+
+- [ ] **E351. A device's *Takes* and *Gives*: AC or DC picked before the voltage is lost.** *Fix. `DeviceProps.svelte` (*Takes*, line 170; *Gives*, line 186; `setTakes`, `setGives`), E101, E114. Raised 13 Dec 2026, on build 0.8.204 (a screenshot). **For the next fix build.***
+
+  **What's wrong.** On a device with no voltage yet, pick *V AC* beside *Takes*, then type 230: the box still reads *V AC*, but under it is *Pick AC, DC or Either: until then it isn't checked.* Picking *V –* and then *V AC* again clears it. The pick is only kept once there's a voltage (`dev.takes && setTakes(…)`): made first, it's dropped, though the box goes on showing it; the voltage is then saved with no kind. *Gives* is written the same way and does the same.
+
+  - The pick made first is kept: typing the voltage saves it with the kind the box shows. Either order gives the same result, for *Takes* and for *Gives*.
+  - The box never shows a kind that isn't held: with the voltage cleared, it goes back to *V –*.
+  - A test for each: the kind, then the voltage; the voltage, then the kind; the voltage cleared.
+
+  **To look at once built.** A new device: *V AC* then 230 beside *Takes*, no amber line; the same for *Gives* on a power supply.
+
+- [ ] **E361. A list open in Properties doesn't close on a click in the window's blank space.** *Fix. Interface. `Props.svelte` (a selector's *Pole* lists, `symbols.ts` line 502), `Dockable.svelte`, `FloatBox.svelte` (only its bar takes the pointer). Raised 13 Dec 2026, on build 0.8.204 (a screenshot: *Pole 1*'s list open, *NO, closed in I* and the rest). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* clicking in blank space on the Properties window doesn't close this dropdown. The list is the browser's own, which closes on a click anywhere else; here it stays open. Nothing found in the code that takes the click: to be made to fail first, in the browser the user runs (to ask), and parked with what was tried if it can't be.
+
+  - A click anywhere outside an open list closes it, in Properties docked and floating, and in every other panel and window; Esc closes it too.
+  - Looked for with it: whether the same holds for the other lists in Properties, or only a selector's poles.
+
+  **To look at once built.** A selector's *Pole 1* list opened, a click on the window's blank space: closed, nothing picked.
+
+- [ ] **E372. A label plate's tag is generated, not typed.** *Fix. Layout. The label plate's *Tag* in Properties, `plateNo`, `plateTags`; E4, E23, R3. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* label plate tags can be edited? Aren't they supposed to be auto incremented and unique? *Tag* is a box that can be typed in.
+
+  - A plate's tag (LP1, LP2…) is shown, not edited: the next free number when it's made, kept for its life, never given again in the project (R3).
+  - Check reports two plates with one tag, should a file ever hold them.
+
+  **To look at once built.** A plate's Properties: its tag read-only; a plate deleted and another made, the old number not reused.
+
+- [ ] **E373. Text that won't fit a plate or a legend wraps at a space, and says so where it still won't; never left blank without a word.** *Fix. Layout. The plate's and the legend's text fit (v0.8 round one, E35: no text where it won't fit), `ga.ts`; E4, E23. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* my legends have no text? Plate text not updating: ah, it's because the text wouldn't fit on the plate without a new line. If the text won't fit, automatically split it on a space or give a warning that it won't fit. A lamp's legend (*BUS ENERGISED*) and a plate's text are drawn blank where a line is wider than the plate, and nothing says why.
+
+  - A line too wide for its plate is wrapped at its spaces to fit, by itself; a line break typed by hand is kept.
+  - Where it still won't fit (a word too long, or too many lines for the height), it's drawn as far as it goes at the height set, in the warning colour on screen, and Properties says *Too big for the plate: n mm wide, the plate has m* with what would fit (a smaller height, a wider plate).
+  - Check reports each plate and legend whose text doesn't fit; the plates' export lists it.
+  - A test: no plate or legend with text is ever drawn with none.
+
+  **To look at once built.** A 30 mm legend with *BUS ENERGISED*: on two lines; one long word at 5 mm: drawn, amber, and its line in Properties and Check.
+
+- [ ] **E374. A label plate's text heights change what's drawn.** *Fix. Layout. *Engraved text height* and *Second line* in the plate's Properties (`textMm`, `text2Mm`), the plate's drawing in `ga.ts`; E4. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* text height options for label plates don't visually do anything. On `ATS-01`, a plate set to 1 mm and 4.5 mm is listed so in the export's table, and drawn as it was.
+
+  - The plate is drawn with its lines at the heights set, to scale, on the layout, in a detail and in the export.
+  - To be made to fail first; if it's the fit (E373) drawing it at another height, that's said in Properties.
+
+  **To look at once built.** A plate's first line at 3, 5 and 8 mm, and its second at half that: each drawn so.
+
+- [ ] **E375. A part's legend can read differently from its label.** *Tweak. Layout and Drawing. A lamp's, push button's and selector's legend on the door, taken from its *Label*; E23. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* we need to be able to change the label that prints for a lamp on the legend plate. I need the label to read POS2 SUPPLY AVAILABLE on the draft so I can tell which lamp is which, but on the GA it's on a label plate titled POSITION 2 SUPPLY, so I want the legend for the lamp to read just AVAILABLE.
+
+  - A part that has a legend has *Legend* in Properties, under *Label*: empty, the legend is its label, as now; typed, the legend reads that, on the door, in a detail and in the plates' export.
+  - The schematic, the schedules and the cross-references keep the label.
+
+  **To look at once built.** A lamp labelled *POS2 SUPPLY AVAILABLE* with the legend *AVAILABLE*: the sheet reads the first, the door the second.
+
+- [ ] **E376. A detail made on an item follows it.** *Fix. Layout. The Detail tool clicked on an item (`gaItems` of kind *detail*), `frameView`; E4, E95. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* a detail box that was created by clicking directly onto a label plate doesn't size along with the label plate when its size changes.
+
+  - A detail made by clicking an item is that item's: it keeps its margin round it as the item moves or changes size, and its frame on the details sheet follows.
+  - Dragged or sized by hand, it's its own again.
+
+  **To look at once built.** A plate with its detail, made wider: the detail and its frame wider with it.
+
+- [ ] **E377. A device with its own face plate: drawn by its face and its cut-out, and no legend made for it.** *Tweak. Layout and Design. A device's *w*, *h* and *cutout*, the selector's drawing on a door (`ga.ts`), `platesToMake`; E23, E114. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remarks:* I've added a switch, but the product already has a label plate: no need to add the one on the GA to the labels export. The cut-out is only 30 mm, but the label plate built into the product is 64 × 64; I've set the device to 64 × 64 and the cut-out to 30, and it hasn't made the selector smaller for its cut-out against the 64 × 64 back plate. A cam switch with a 64 mm square face is drawn as a knob 64 mm across; its legend (*S1-61 legend*, 80.4 × 80.4, adhesive) is in the plates to make.
+
+  - A door device is drawn by two sizes: its **face** (its width and height: the plate or bezel seen on the door) and its **cut-out** (the hole): the operator, lens or knob at the cut-out's size, centred on the face.
+  - A device has *Has its own legend plate*. Ticked: its positions and name are drawn on its face, nothing is added round it, and no plate is made for it in the export.
+  - The drilling and the cut-outs' schedule use the cut-out, as now.
+
+  **To look at once built.** A 64 × 64 selector with a 30 mm cut-out, its own plate ticked: a 30 mm knob on a 64 mm face, POS1, OFF and POS2 on the face, and no legend for it in the export.
+
+- [ ] **E378. How a device is mounted: on a DIN rail or not; turned with an upright rail; and which way is up.** *Tweak. Layout and Design. A device's size, `Place parts…`, a rail's `upright`; E114, E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remarks:* some GA items are DIN rail mounted, some aren't: we need a way to account for this on devices. All heights for devices are based on a horizontal DIN rail; if a rail is turned vertical, the device would need to translate its dimensions to match. Devices could probably do with an up arrow to indicate orientation.
+
+  - A device has *Mounting*: *DIN rail*, *Backplate* (screwed down) or *Door*. Place parts offers a rail's places to DIN rail devices only; a backplate device goes where it's put, clear of rails and trunking; a door device on a door.
+  - A device's width is along its rail and its height across it. On an upright rail it's drawn turned a quarter, its sizes changed over, its name reading up the rail.
+  - Each device on a layout has a small arrow at its top edge, the way up it's fitted; turned with it. On screen always; printed by a tick on the layout.
+  - Check: a DIN rail device on no rail, a backplate device over one.
+
+  **To look at once built.** KS-01's backplate: relays on an upright rail, turned; a transformer screwed to the plate; each one's arrow.
+
+- [ ] **E379. A DIN rail and a trunking are pulled from either end.** *Tweak. Layout. The rail's and trunking's size handle. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* enable pulling DIN rail and trunking from both ends. One end has a handle; to lengthen the other, it's moved and then stretched.
+
+  - A handle at each end; pulling one leaves the other where it is. What's on a rail stays where it is on the plate.
+
+  **To look at once built.** A rail with parts on it lengthened from its left end: the parts not moved.
+
+- [ ] **E380. A tiled Place parts stays when another tile is clicked.** *Fix. Interface. `tiles.ts`, `Tiles.svelte`, the Place parts window as a tile. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wrong.** *Your remark:* if I tile the Place parts window from a GA, then click onto the draft tile, the Place parts tile closes. This is undesirable: I want to switch from one tile to the other and still have the tiled Place parts.
+
+  - A tiled Place parts stays until it's closed. With a sheet that isn't a layout in front, it stays, greyed, saying *Pick a layout to place on*, and comes back to life on the layout's tile.
+
+  **To look at once built.** A layout, a schematic and Place parts tiled: clicking between the two sheets, Place parts still there.
+
+- [ ] **E381. A layout shows names in place of tags, by a toggle.** *Tweak. Layout. The layout's toolbar (beside *Guides* and colour), a device's text on a layout. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* labels in the GA need a toggle, like the colour toggle, so when I'm building I can see the human readable name for each component; then I can switch it back to the tags for printing. On `ATS-01` the names were typed onto each device by hand (*Grid Iso*, *POS1 PRI MCB*).
+
+  - *Names* on a layout's bar: on, each device reads its part's label (or its legend, E375; its tag where it has neither); off, its tag, as now.
+  - It's how the screen shows it, as colour is: kept with the project, and the print and the PDF follow a tick beside it, *Print with names*, off by default.
+  - Text typed on a device by hand is kept, and shown either way.
+
+  **To look at once built.** A backplate with *Names* on and off; printed with tags.
+
+- [ ] **E382. A cut list: every rail and trunking, its length, and how many.** *Feature. Layout. Schedules, `gaItems` of kind *rail* and *trunking*; E296. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+
+  **What's wanted.** *Your remark:* dimensions are great, but you also need cut to length parts: 6 × DIN rail of 300 mm, trunking of this size, and so on. (The rest of that remark, drawings in build order for the builder, is in v0.9's ideas, with Verify's fit-out.)
+
+  - Schedules gains *Cut list*: DIN rail and trunking grouped by section (35 mm rail; trunking by its width and depth) and length: how many of each, and the total length of each section. Each piece numbered, its number shown on the layout by a tick.
+  - Earth bars and anything else cut to length come in as they're made.
+  - It's a sheet that can be placed, and exports with the schedules.
+
+  **To look at once built.** KS-01's backplate: its cut list; two rails of one length counted together.
+
+- [ ] **E383. A build pack: a PDF that walks the builder through the panel, a stage a page.** *Feature. Layout. The layouts' `gaItems`, the cut list (E382), a device's *Mounting* (E378), the dimension tool, `pdf.ts` and the print page (as the plates' and the network's exports, E371). Raised 13 Dec 2026 and brought into v0.8 by your ruling of 14 Dec 2026 (it was in v0.9's ideas, with Verify's fit-out: it doesn't rely on Verify, so get it in ahead, to test laying out a panel and exporting its build order). **For the next fix build**, after E378 and E382.*
+
+  **What's wanted.** *Your remarks:* as I was building a layout I realised: how would you build it? When you draft the layout you could go through and put dimensions on everything; that's a lot of work, and it's very messy. Better a layout PDF that walks you through, step by step, how to build the Lego set that is the panel: 6 × DIN rail of 300 mm, trunking of this size, then a rough build order of where to place each thing, dimensions based off the backplate.
+
+  - ***Export build pack…*** on a layout's bar, beside *Export label plates…*: one PDF for the panel, named with *build pack* after it.
+  - **Its pages, in build order** (the entry's order, to judge in testing):
+    1. **What's in the box:** the cut list (E382), each piece numbered, and the parts to fit, counted by device.
+    2. **Trunking.**
+    3. **DIN rails.**
+    4. **What's screwed to the backplate** (*Mounting*: *Backplate*).
+    5. **What clips to each rail,** in order along it, a rail at a time where there are many.
+    6. **The door:** its cut-outs and drilling, then what's fitted to it.
+    7. **Label plates and legends.**
+    A stage with nothing in it has no page; a second backplate or door has its own.
+  - **Each page shows the plate as it stands by then:** what's already fitted drawn light, what's fitted in this stage drawn heavy and numbered, with a short list under it: number, what it is (its tag, or its name with *Names*, E381), its size or cut length.
+  - **The dimensions are made, not drawn:** each thing new in the stage is dimensioned to its fixing edge from the backplate's left and top edges, or from something already fitted where that's nearer (a device from its rail's end; a rail from the trunking beside it). Dimensions drawn by hand on the layout aren't needed for it, and aren't shown on it unless ticked.
+  - Parts on a rail are given in order with the gap before each, not each from the edge.
+  - Nothing of it changes the layout sheets; it reads them. Verify's fit-out (v0.9) is to use the same stages.
+  - KS-01 and CP-02 make one in the built exe at a build's end, each checked for its pages.
+
+  **To look at once built.** CP-02's build pack: each page readable on its own on A4, no page crowded; a rail's parts in order with their gaps; the door's cut-outs. `ATS-01`'s kind laid out in a scratch project and built from it.
 
 ## Simulate and plant
 

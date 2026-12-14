@@ -79,10 +79,23 @@ jobs:
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     steps:
+      # The change log is read from the list (scripts/changelog.ts): the
+      # entries ticked in the PRs merged since the last release.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
+      - name: Change log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LAST=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName -q '.[0].tagName')
+          if [ -n "$LAST" ]; then bun scripts/changelog.ts "$LAST" > changelog.md; else echo "The first release." > changelog.md; fi
+          cat changelog.md
       - name: Publish as a pre-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,6 +103,8 @@ jobs:
         run: |
           cat > notes.md <<NOTES
           A test build of Ferrule ${V}, made at ${GITHUB_SHA::7}. It's a pre-release, for testing.
+
+          $(cat changelog.md)
 
           - **Windows:** unzip \`ferrule-windows-v${V}.zip\` anywhere and double-click \`ferrule.exe\`.
           - **Linux:** \`chmod +x ferrule-linux-v${V}\`, then run it. To serve it to the network, see *Running it on a server* in the README.
