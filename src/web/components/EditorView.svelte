@@ -938,7 +938,7 @@
      New plant's Start from, and To draw the plant list's chip (Draft keeps its To draw). -->
 {#snippet partsActions()}
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
-  <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>
+  <button onclick={() => (editor.partsShow = "devices")} title="Every device, the project's and the shared library's: edit, duplicate, and sync the two by hand">Devices</button>
 {/snippet}
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />
