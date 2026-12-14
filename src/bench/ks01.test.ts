@@ -591,3 +591,10 @@ describe("KS-01 sheet 29: room between two wires' text (E356)", () => {
     expect(num.y - (bu.y + bu.h)).toBeGreaterThanOrEqual(bu.h - 0.01);
   });
 });
+
+describe("KS-01 sheet 29: field plant drawn in the panel area (E353)", () => {
+  test("OUT's fan isn't In the panel: its wires are field wires; IN's is: panel wires", () => {
+    expect(isFieldWire(sheets.blank, wires.fanOut!)).toBe(true);
+    expect(isFieldWire(sheets.blank, wires.fanIn!)).toBe(false);
+  });
+});

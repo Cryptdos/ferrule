@@ -224,6 +224,8 @@ export function fieldEnd(el: Element | undefined, terminal: string): boolean {
   if (el.zone === "external") return true;
   // An incoming supply's arrow (v0.8 E261): the incoming cable, which goes into an isolator, is a field core.
   if (el.symbol === "supply") return true;
+  // A plant view whose plant isn't *In the panel* (v0.8 E353): its wires are a field cable's cores, wherever it's drawn.
+  if (el.symbol === "plant-view" && el.params.pfield === true) return true;
   if (el.symbol === "terminal" && el.params.onBlock === true) {
     const at = terminalPoint(el, terminal);
     return !!at && at[1] > el.pos[1];

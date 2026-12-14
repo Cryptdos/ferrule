@@ -1983,6 +1983,9 @@ export function syncPlantViews(project: Project): void {
       // Hide terminal numbers (v0.7 E4).
       if (item?.hideNumbers) el.params.phide = true;
       else delete el.params.phide;
+      // Plant not *In the panel* (v0.8 E353): its view's wires are field wires by themselves, wherever it's drawn.
+      if (item && !item.module && !item.inPanel) el.params.pfield = true;
+      else delete el.params.pfield;
       if (item?.mark) el.params.pmark = item.mark;
       else delete el.params.pmark;
       if (item?.mark === "other" && item.markText) el.params.pmarkt = item.markText;
