@@ -8,6 +8,7 @@
    */
   import { DEVICE_GROUPS, deviceRows, deviceSuits, rowHasDevice, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
+  import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
 
   let { editor, actions }: { editor: Editor; actions?: Snippet } = $props();
@@ -16,11 +17,16 @@
   const every = $derived(deviceRows(editor.project).filter((r) => r.group !== "plant"));
   /** Find, and *No device* or *Not placed* (v0.8 E265). */
   let q = $state("");
-  let filter: "" | "nodevice" | "notplaced" = $state("");
+  let filter: "" | "nodevice" | "notplaced" | "check" = $state("");
+  /** Check's dot on a part (v0.8 E348): a finding that picks it. */
+  const flags = $derived(elementFlags(editor.findings));
+  const flagOf = (r: DeviceRow) => (r.key.startsWith("el:") ? flags.get(r.key.slice(3)) : undefined);
+  const counts = $derived({ nodevice: every.filter((r) => !rowHasDevice(r)).length, notplaced: every.filter((r) => !rowPlaced(editor.project, r.key)).length, check: every.filter((r) => flagOf(r)).length });
   const rows = $derived(
     every.filter((r) => {
       if (filter === "nodevice" && rowHasDevice(r)) return false;
       if (filter === "notplaced" && rowPlaced(editor.project, r.key)) return false;
+      if (filter === "check" && !flagOf(r)) return false;
       const t = q.trim().toLowerCase();
       return !t || [r.tag, r.what, r.type, r.device?.name ?? ""].join(" ").toLowerCase().includes(t);
     }),
@@ -50,28 +56,52 @@
   function pickRow(r: DeviceRow) {
     editor.designPick = { plant: [], row: r.key };
   }
-  function setOne(r: DeviceRow, value: string) {
+  /**
+   * The ticked rows (v0.8 E348): *n picked · Set device · Like these · Clear* in the list's head. *Set device* gives them
+   * all one device (those that suit every ticked row); *Like these* ticks every row of a type ticked; *Clear* lets go.
+   */
+  const tickedRows = $derived(every.filter((r) => ticked(r.key)));
+  const forTicked = $derived(devices.filter((d) => tickedRows.length && tickedRows.every((r) => deviceSuits(d, r))));
+  function setTicked(value: string) {
+    if (!value) return;
     let took: TookTerminals[] = [];
-    editor.apply((p) => (took = setDevices(p, [r.key], value || null)));
-    editor.designPick = { plant: [], row: r.key };
+    // Setting ticked rows lets them go (v0.8 E109).
+    if (editor.apply((p) => (took = setDevices(p, tickedRows.map((r) => r.key), value === "-" ? null : value)))) editor.deviceTicks = [];
     // A plant given a device with terminals took them (v0.8 E267): a toast says what was done.
     if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
   }
-  /** The devices offered in a row: those that suit it, and the one it has. */
-  const offered = (r: DeviceRow) => devices.filter((d) => deviceSuits(d, r) || d.id === r.device?.id);
+  function likeThese() {
+    const types = new Set(tickedRows.map((r) => r.type));
+    editor.deviceTicks = [...new Set([...editor.deviceTicks, ...every.filter((r) => types.has(r.type)).map((r) => r.key)])];
+  }
 </script>
 
 <div class="plist">
   <!-- Parts' own, from the bar (v0.8 E348): with the list they act on. -->
   {#if actions}<div class="bar acts">{@render actions()}</div>{/if}
+  {#if tickedRows.length}
+    <!-- The ticked rows (v0.8 E348): set together, or more like them ticked. -->
+    <div class="bar picked">
+      <strong>{tickedRows.length} picked</strong>
+      <select value="" onchange={(e) => (setTicked(e.currentTarget.value), (e.currentTarget.value = ""))} title="Give every ticked row the same device: those that suit them all">
+        <option value="">Set device ▾</option>
+        {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+        <option value="-">No device</option>
+      </select>
+      <button onclick={likeThese} title="Tick every row of the kinds ticked">Like these</button>
+      <button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Clear</button>
+    </div>
+  {/if}
   <div class="bar">
     <input type="search" placeholder="Find a part…" bind:value={q} aria-label="Find a part" />
-    <select bind:value={filter} aria-label="Show">
-      <option value="">All</option>
-      <option value="nodevice">No device</option>
-      <option value="notplaced">Not placed</option>
-    </select>
     <span class="hint">{left} left of {every.length}</span>
+  </div>
+  <!-- Its filters as chips (v0.8 E348). -->
+  <div class="bar chips" role="group" aria-label="Show">
+    <button class="chip" class:on={filter === ""} onclick={() => (filter = "")}>All</button>
+    <button class="chip" class:on={filter === "nodevice"} onclick={() => (filter = "nodevice")}>No device {counts.nodevice}</button>
+    <button class="chip" class:on={filter === "notplaced"} onclick={() => (filter = "notplaced")}>Not placed {counts.notplaced}</button>
+    <button class="chip" class:on={filter === "check"} onclick={() => (filter = "check")} title="Check flags them">Check {counts.check}</button>
   </div>
   <div class="scroll">
     {#if !every.length}
@@ -101,11 +131,10 @@
                 >{rowHasDevice(r) ? (r.device?.name ?? "Terminals…") : "● Terminals…"}</button
               >
             {:else}
-              <select class:none={!r.device} value={r.device?.id ?? ""} onclick={(e) => e.stopPropagation()} onchange={(e) => setOne(r, e.currentTarget.value)}>
-                <option value="">● none yet</option>
-                {#each offered(r) as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-              </select>
+              <!-- Its device as text (v0.8 E348): picked on its page. -->
+              <span class="dev" class:none={!r.device} title={r.device ? r.device.name : "No device yet: pick one on its page, or tick it and Set device"}>{r.device ? r.device.name : "● none yet"}</span>
             {/if}
+            {#if flagOf(r)}<span class="dot {flagOf(r)}" title="Check flags it"></span>{/if}
           </div>
         {/each}
       {/if}
@@ -173,21 +202,28 @@
     color: var(--error);
     font-size: 12px;
   }
+  /* A part's row (v0.8 E348): its tick, its tag, what it is under it, then its device as text; Check's dot at its right. */
   .row {
     display: grid;
-    grid-template-columns: 22px minmax(7em, 12em) minmax(0, 1fr) minmax(12em, 18em);
+    grid-template-columns: 22px minmax(0, 1fr) auto;
     align-items: center;
-    gap: 8px;
-    padding: 4px 12px 4px 34px;
+    gap: 1px 8px;
+    padding: 5px 12px 5px 26px;
     border-bottom: 1px solid var(--line);
     font-size: 13px;
     cursor: pointer;
+  }
+  .row > input[type="checkbox"] {
+    grid-row: 1 / span 3;
+    align-self: start;
+    margin-top: 3px;
   }
   .row.ticked {
     background: var(--raised);
   }
   .row.picked {
     background: var(--picked);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .tag {
     font-weight: 600;
@@ -195,20 +231,58 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .what {
-    color: var(--text-2);
+  .what,
+  .dev,
+  button.strip {
+    grid-column: 2 / -1;
+    font-size: 12px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  select.none,
+  .what {
+    color: var(--text-2);
+  }
+  .dev {
+    color: var(--text);
+  }
+  .dev.none,
   button.strip.none {
-    color: var(--error);
+    color: var(--warn);
   }
   button.strip {
     text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    justify-self: start;
+  }
+  .dot {
+    grid-column: 3;
+    grid-row: 1;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .dot.error {
+    background: var(--error);
+  }
+  .dot.warning {
+    background: var(--warn);
+  }
+  .bar.picked {
+    background: var(--picked);
+    flex-wrap: wrap;
+  }
+  .chips {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .chip {
+    border-radius: 12px;
+    padding: 1px 9px;
+    font-size: 12px;
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
   }
 </style>

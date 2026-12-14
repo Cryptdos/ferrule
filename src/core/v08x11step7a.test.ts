@@ -14,13 +14,15 @@ describe("E292: Equipment has no Properties column", () => {
     expect(view).not.toContain("<DesignProps");
     expect(view).not.toContain("<DeviceProps");
   });
-  test("a plant's settings are a block under its name; a point's in a panel from the right (since v0.8.x13, E321); a system's on its page", () => {
+  test("a plant's settings are its Set up fly-out (v0.8 E348); a point's the fly-out too (E321's panel); a system's on its page", () => {
     const m = markup(page);
-    expect(m).toContain('<div class="block"><DesignProps {editor} part="plant" /></div>');
+    const fly = m.indexOf('<Flyout title="Set up: {plantLabel(plant)}"');
+    expect(fly).toBeGreaterThan(0);
+    expect(m.indexOf('<DesignProps {editor} part="plant" />')).toBeGreaterThan(fly);
     expect(m).toContain('<DesignProps {editor} part="point" />');
     expect(m).toContain('<div class="block"><DesignProps {editor} part="system" /></div>');
-    // The panel after the scrolled page, over it, so the table under it keeps its width.
-    expect(m.indexOf("<PointPanel")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
+    // The fly-out after the page's own column, in its row.
+    expect(m.indexOf("<Flyout")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
     expect(m).toContain("onclose={closePoint}");
   });
   test("Esc closes the strip first, its plant still picked", () => {

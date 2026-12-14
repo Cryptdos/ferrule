@@ -29,8 +29,10 @@ describe("E326: the picked network stands out", () => {
   });
   test("the view passes the picked network; the sheet and the PDF never do", () => {
     const view = src("components/NetworkView.svelte");
-    expect(view).toContain("<Prims prims={diagram.prims} pick={net?.id} />");
-    expect(view).toMatch(/tr\.on td:first-child \{\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
+    // A piece of equipment picked (v0.8 E348): no network stands out.
+    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />");
+    // The picked row in its list (v0.8 E348): tinted, an accent edge.
+    expect(view).toMatch(/\.row\.picked \{\s*background: var\(--picked\);\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
     const prims = src("components/Prims.svelte");
     expect(prims).toMatch(/\.hl \{\s*--prim-ink: var\(--accent\);/);
     // Nothing else draws with a pick.
@@ -44,18 +46,17 @@ describe("E326: the picked network stands out", () => {
   });
 });
 
-describe("E327: a network's devices fold away at the foot", () => {
+describe("E327, turned round by E348: a network's devices are a card under the picture", () => {
   const view = src("components/NetworkView.svelte");
-  test("one line at the drawing's foot, folded to start, opening upward over the drawing", () => {
-    expect(view).toContain("let devOpen = $state(false);");
-    expect(view).toContain('<span class="dk">Devices on it</span>');
-    expect(view).toMatch(/\.dpanel \{[^}]*position: absolute;[^}]*bottom: 100%;/);
-    // The table is inside the fold, under the drawing's own scroll.
-    expect(view.indexOf('<div class="dscroll">')).toBeLessThan(view.indexOf('<div class="dfoot"'));
-    expect(view.indexOf('<div class="dfoot"')).toBeLessThan(view.indexOf('<table class="addr">'));
+  test("Devices on it under the picture, on the page; no fold", () => {
+    expect(view).not.toContain("devOpen");
+    expect(view).not.toContain('class="dfoot"');
+    expect(view).toContain("<strong>Devices on it</strong>");
+    expect(view.indexOf('<div class="picture">')).toBeLessThan(view.indexOf("<strong>Devices on it</strong>"));
+    expect(view.indexOf("<strong>Devices on it</strong>")).toBeLessThan(view.indexOf('<table class="addr">'));
   });
-  test("Add set opens it", () => {
-    expect(view).toMatch(/addNetSet\(p, net\.id\)\.id\)\); if \(id\) \{ opened = \[\.\.\.opened, id\]; devOpen = true; \}/);
+  test("Add set opens it in the table", () => {
+    expect(view).toMatch(/addNetSet\(p, net\.id\)\.id\)\); if \(id\) \{ opened = \[\.\.\.opened, id\]; \}/);
   });
 });
 

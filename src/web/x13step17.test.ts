@@ -6,7 +6,6 @@ const src = (f: string) => readFileSync(new URL(`./components/${f}`, import.meta
 const markup = (s: string) => s.slice(s.indexOf("</script>"), s.indexOf("<style>"));
 const page = src("PlantPage.svelte");
 const ctrl = src("ControllerView.svelte");
-const panel = src("PointPanel.svelte");
 const props = src("DesignProps.svelte");
 const rules = readFileSync(new URL("../../docs/rules.md", import.meta.url), "utf8");
 
@@ -47,26 +46,28 @@ describe("E320: a plant's terminals fold away at the foot of its page", () => {
   });
 });
 
-describe("E321: a point opens in a panel from the right", () => {
-  test("over the page, at the right, there only while a point is open; ✕ closes it", () => {
-    expect(panel).toMatch(/\.ppanel \{[^}]*position: absolute;[^}]*right: 0;[^}]*bottom: 0;/);
-    expect(markup(panel)).toContain('<button class="x" title="Close (Esc)" onclick={onclose}>✕</button>');
-    expect(markup(page)).toContain("{#if plant && point}\n    <!-- The picked point's settings, in a panel at the right over the page (v0.8 E321)");
-    expect(page).toMatch(/\.ppage \{[^}]*position: relative;/);
+describe("E321, turned round by E348: a point opens in the fly-out", () => {
+  const fly = src("Flyout.svelte");
+  test("beside the page where there's room, over it where there isn't; ✕ and Esc close it", () => {
+    expect(fly).toContain("const FLYOUT_BESIDE = 1460;");
+    expect(fly).toMatch(/\.fly\.over \{[^}]*position: absolute;[^}]*right: 0;[^}]*bottom: 0;/);
+    expect(markup(fly)).toContain('<button class="x" title="Close (Esc)" onclick={onclose}>✕</button>');
+    expect(fly).toContain('window.addEventListener("keydown", key, true);');
+    expect(page).toMatch(/\.prow \{[^}]*position: relative;[^}]*display: flex;/);
+    expect(markup(page)).toContain("<Flyout");
+    expect(markup(page)).not.toContain("<PointPanel");
   });
-  test("it starts under the page's heading", () => {
-    expect(page).toContain("headBottom = headEl.offsetTop + headEl.offsetHeight + 6;");
-    expect(markup(page)).toContain("top={headBottom}");
-  });
-  test("the same in Controller for a channel; the module's strip under the rail stays", () => {
+  test("the same in Controller for a channel; no strip under the rail", () => {
     const m = markup(ctrl);
-    expect(m).toContain("<PointPanel");
-    expect(m).toContain('<div class="mstrip"><ControllerProps {editor} part="strip" /></div>');
-    expect(m).not.toContain('<div class="strip"');
-    expect(ctrl).toMatch(/\.panel \{[^}]*position: relative;/);
+    expect(m).toContain("<Flyout");
+    expect(m).not.toContain("<PointPanel");
+    expect(m).not.toContain('<div class="mstrip">');
+    expect(m).toContain('<ControllerProps {editor} part="strip" />');
   });
   test("R49 says so", () => {
-    expect(rules).toContain("A picked point's settings are a panel at the right, over the page, there only while a point is open");
-    expect(rules).toContain("its terminals a line at the page's foot that folds open");
+    expect(rules).toContain("Every Design view is a list, a page and its fly-out.");
+    expect(rules).toContain("A plant's terminals stay a line at its page's foot that folds open.");
+    expect(rules).toContain("not in a strip under the rail");
   });
 });
+

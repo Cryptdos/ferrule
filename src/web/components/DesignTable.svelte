@@ -14,7 +14,8 @@
   import ChannelSelect from "./ChannelSelect.svelte";
 
   /** `only` (v0.8 E265): a plant's page in Equipment shows its own points, as its rows of this table. */
-  let { editor, only }: { editor: Editor; only?: string[] } = $props();
+  /** `bare` (v0.8 E348): on its plant's page, in its *Points* card, the table neither heads itself nor says the page's tag. */
+  let { editor, only, bare = false }: { editor: Editor; only?: string[]; bare?: boolean } = $props();
 
   const groups = $derived(only ? [{ name: "", panel: undefined as true | undefined, plant: editor.project.plant.filter((p) => only.includes(p.id)) }] : systemGroups(editor.project));
   const onlyUnnamed = $derived(!!only || (groups.length === 1 && !groups[0]!.name));
@@ -61,14 +62,16 @@
 </script>
 
 <div class="dtable">
-  <div class="head">
-    <span class="title">{only ? "Points" : "Plant and points"}</span>
-    <span class="hint">this panel only</span>
-  </div>
+  {#if !bare}
+    <div class="head">
+      <span class="title">{only ? "Points" : "Plant and points"}</span>
+      <span class="hint">this panel only</span>
+    </div>
+  {/if}
   <div class="scroll" bind:this={scroller}>
     <table>
       <thead>
-        <tr><th>Tag</th><th>Description</th><th>By</th><th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th></tr>
+        <tr>{#if !bare}<th>Tag</th><th>Description</th><th>By</th>{/if}<th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th></tr>
       </thead>
       <tbody>
         {#each groups as g (g.panel ? "\u0000panel" : g.name)}
@@ -98,9 +101,11 @@
                 {@const pointPicked = picked && !!pt && editor.designPick.point === pt.name && editor.designPick.plant.length === 1}
                 <tr class="row" class:first={i === 0} data-plant={i === 0 ? p.id : undefined} onclick={(e) => pickPlant(e, p.id, pt?.name)}>
                   <!-- The tag and description pick the plant itself (A69). -->
-                  <td class="tag" class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? plantLabel(p) : ""}</td>
-                  <td class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? p.description : ""}</td>
-                  <td class="dim" class:picked={plantPicked && i === 0}>{i === 0 ? by(p) : ""}</td>
+                  {#if !bare}
+                    <td class="tag" class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? plantLabel(p) : ""}</td>
+                    <td class:picked={plantPicked && i === 0} onclick={(e) => (e.stopPropagation(), pickPlant(e, p.id))}>{i === 0 ? p.description : ""}</td>
+                    <td class="dim" class:picked={plantPicked && i === 0}>{i === 0 ? by(p) : ""}</td>
+                  {/if}
                   <td class:ptpick={pointPicked}>{#if pt?.form === "none"}<span class="new" title="No form yet: pick one in Properties">●</span>{/if}{pt?.name ?? ""}{#if pt && !pt.pins.length && pt.form !== "none"}<span class="nopins" title="No terminals yet: they come when the plant is specified or drawn">○</span>{/if}</td>
                   <td class="dim" class:ptpick={pointPicked}>{pt ? (pt.form === "none" ? "–" : formLabel(pt.form)) : ""}</td>
                   <td class="dim" class:ptpick={pointPicked}>{pt?.signal ?? ""}</td>

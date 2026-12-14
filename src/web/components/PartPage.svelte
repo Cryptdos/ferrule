@@ -8,6 +8,9 @@
   import { deviceCell, kindColumns, sizeText, DEVICE_COL_LABELS } from "../../core/devices";
   import { setDevices } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
+  import DeviceProps from "./DeviceProps.svelte";
+  import Flyout from "./Flyout.svelte";
+  import Icon from "./Icon.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -18,65 +21,147 @@
   const says = $derived(dev ? kindColumns(dev.kind, [dev]).map((c) => ({ label: DEVICE_COL_LABELS[c], cell: deviceCell(dev, c, dev.kind) })) : []);
   const at = $derived(row ? rowTarget(editor.project, row.key) : undefined);
   const ticked = $derived(editor.deviceTicks.length);
+  /** *Set up* (v0.8 E348): its device in the fly-out, for the part it was opened on. */
+  let setUpFor = $state("");
+  const setUp = $derived(!!row && setUpFor === row.key);
+  const allRows = $derived(deviceRows(editor.project));
 </script>
 
+<div class="prow">
 <div class="ppage">
   {#if row}
+    <!-- Its head (v0.8 E348): its tag, a line saying what it is and its device, and its icon buttons. -->
     <div class="phead">
-      <div class="who"><strong>{row.tag || row.type}</strong> <span>{row.what || row.type}</span></div>
+      <span class="tile"><Icon name="devices" size={18} /></span>
+      <div class="ptitle">
+        <strong class="tag">{row.tag || row.type}</strong>
+        <span class="sub">{[row.what || row.type, dev ? dev.name : "no device yet"].join(" · ")}</span>
+      </div>
       <span class="grow"></span>
+      {#if dev}<button class="icon" class:active={setUp} onclick={() => (setUpFor = setUp ? "" : row.key)} title="Set up its device: edit it here"><Icon name="setup" /></button>{/if}
       {#if at}<button onclick={() => editor.goTo(at, { workbench: true })} title="Go to it on the drawing">Go to it</button>{/if}
     </div>
-    <div class="line">
-      <span class="k">Device</span>
-      <select value={dev?.id ?? ""} onchange={(e) => {
-        const v = e.currentTarget.value;
-        const key = row.key;
-        editor.apply((p) => setDevices(p, [key], v || null));
-      }}>
-        <option value="">● none yet</option>
-        {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-      </select>
-      {#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{/if}
-    </div>
-    {#if dev}
-      <!-- What its device says (v0.8 E265): read here, edited in the Devices window. -->
-      <div class="says">
-        {#each says as s (s.label)}<div class="kv"><span class="k">{s.label}</span><span class:unset={s.cell.unset}>{s.cell.text || "–"}</span></div>{/each}
-        <div class="kv"><span class="k">Size mm</span><span>{sizeText(dev)}</span></div>
-        {#if dev.colour}<div class="kv"><span class="k">Colour</span><span>{dev.colour}</span></div>{/if}
-        {#if dev.maker || dev.part}<div class="kv"><span class="k">Maker · Part</span><span>{[dev.maker, dev.part].filter(Boolean).join(" · ")}</span></div>{/if}
+    <div class="card">
+      <div class="chead">
+        <span class="tile sm"><Icon name="devices" size={14} /></span>
+        <strong>Device</strong>
+        <span class="q" title="The real device it is: its size on the layout, what it takes and draws in Simulate, what it sets on the part. Pick one that suits it">?</span>
       </div>
-    {:else}
-      <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set picked to…</em>. A device is made in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
-    {/if}
+      <div class="cbody">
+        <div class="line">
+          <select value={dev?.id ?? ""} onchange={(e) => {
+            const v = e.currentTarget.value;
+            const key = row.key;
+            editor.apply((p) => setDevices(p, [key], v || null));
+          }}>
+            <option value="">● none yet</option>
+            {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+          </select>
+          {#if dev}<button class="link" onclick={() => (setUpFor = row.key)} title="Edit its device in the fly-out">Set up</button>{/if}
+        </div>
+        {#if dev}
+          <!-- What its device says (v0.8 E265): read here, edited in the fly-out (v0.8 E348). -->
+          <div class="says">
+            {#each says as s (s.label)}<div class="kv"><span class="k">{s.label}</span><span class:unset={s.cell.unset}>{s.cell.text || "–"}</span></div>{/each}
+            <div class="kv"><span class="k">Size mm</span><span>{sizeText(dev)}</span></div>
+            {#if dev.colour}<div class="kv"><span class="k">Colour</span><span>{dev.colour}</span></div>{/if}
+            {#if dev.maker || dev.part}<div class="kv"><span class="k">Maker · Part</span><span>{[dev.maker, dev.part].filter(Boolean).join(" · ")}</span></div>{/if}
+          </div>
+        {:else}
+          <p class="hint">No device yet: pick one, or tick several in the list and use <em>Set device</em>. A device is made with <em>New device</em> in the list's head, or in the Devices window: <!-- With no device, the Devices window itself (v0.8 E279). --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button></p>
+        {/if}
+      </div>
+    </div>
   {:else}
-    <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set picked to…</em> gives them all one.{/if} Parts are made and deleted in Draft.</p>
+    <p class="hint">Pick a part in the list to see its page: its device, and what its device says. {#if ticked}{ticked} ticked: <em>Set device</em> in the list's head gives them all one.{/if} Parts are made and deleted in Draft.</p>
   {/if}
+</div>
+{#if row && dev && setUp}
+  <!-- Its device, edited in the fly-out (v0.8 E348): the Devices window's page, here. -->
+  <Flyout title="Device: {dev.name}" hint="of {row.tag || row.type} · every part given it follows · Esc closes it" icon="devices" onclose={() => (setUpFor = "")}>
+    <DeviceProps {editor} rows={allRows} pick={{ device: dev.id }} />
+  </Flyout>
+{/if}
 </div>
 
 <style>
+  /* The page and its fly-out (v0.8 E348). */
+  .prow {
+    position: relative;
+    display: flex;
+    height: 100%;
+    min-height: 0;
+  }
   .ppage {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     padding: 10px 12px;
     overflow: auto;
-    height: 100%;
   }
   .phead {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding-bottom: 6px;
+    gap: 8px;
+  }
+  .ptitle {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .tag {
+    font-size: 16px;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  /* Icon tiles only on heads (v0.8 E348): accent on picked. */
+  .tile {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: var(--picked);
+    color: var(--accent);
+    flex: none;
+  }
+  .tile.sm {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .chead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
     border-bottom: 1px solid var(--line);
   }
-  .who strong {
-    font-size: 15px;
+  .cbody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px;
   }
-  .who span {
-    color: var(--text-2);
-    margin-left: 4px;
+  .q {
+    display: inline-grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    font-size: 11px;
+    color: var(--text-3);
+    cursor: help;
   }
   .grow {
     flex: 1;
