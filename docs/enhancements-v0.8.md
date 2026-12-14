@@ -4312,7 +4312,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 20 in Draft: pick the VAV block, its two rows in Properties, the controllers in two columns, the sensors one line; the heat meters at Auto, then *Columns* 3 (two rows, then one). The Network view's set with no *List each on its block*.
 
-- [ ] **E338. A controller's digital outputs: relay or transistor, and what each can switch.** *Feature. E107, E164. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 (loads and ratings are Simulate's alone) for a controller's digital outputs: Check warns of one over its limit, as R34 did for fused terminals.*
+- [x] **E338. A controller's digital outputs: relay or transistor, and what each can switch.** *Built: PR 430.* *Feature. E107, E164. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 (loads and ratings are Simulate's alone) for a controller's digital outputs: Check warns of one over its limit, as R34 did for fused terminals.*
 
   **What's wanted.** *Your remarks:* digital outputs on controllers are of two types, transistor or relay (coil based); you'd pick which for the digital outputs, and the most current a digital output can switch. Simulate already watches what an output feeds, so it can check that what a digital output switches is under what the controller can switch; and Check can warn where a lot is switched through a digital output, so the drafter knows to change over to a relay: the digital output switches the relay's coil, and the relay switches the equipment.
 
@@ -4326,7 +4326,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: a DO-8 given *Relay*, 2 A; an interposing relay's coil on a channel (quiet), then a load drawn straight on one over 2 A (Check warns; Simulate's fault when it's on). A transistor output switching 230 V AC.
 
-- [ ] **E339. A controller module's 24 V out: what it can give.** *Feature. E338, E107. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 for a module's 24 V out, as E338 does for its digital outputs.*
+- [x] **E339. A controller module's 24 V out: what it can give.** *Built: PR 430.* *Feature. E338, E107. Raised and ruled 12 Dec 2026, after build 0.8.211. **For the next fix build.** Turns round R33 for a module's 24 V out, as E338 does for its digital outputs.*
 
   **What's wanted.** *Your remark:* a limit on 24 V outputs, where a module has 24 V terminals to feed field devices. On 0.8.211 a module's power output feeds its loads with no limit of its own.
 

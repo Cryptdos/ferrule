@@ -9,7 +9,7 @@
  */
 import { columnOf } from "./geometry";
 import { POINT_FORMS, plantLabel } from "./model";
-import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
+import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
 
 export const MODULE_TYPES: {
   value: ModuleType;
@@ -73,6 +73,36 @@ export interface ModulePattern {
   roles?: Record<string, PinRole>;
   /** Each channel is a universal input or a universal IO (v0.6 E24), on a host. */
   universal?: "in" | "io";
+  /** Its digital outputs' kind and the most each can switch, amps (v0.8 E338); a power output's most, amps (E339). */
+  outType?: OutputType;
+  maxA?: number;
+}
+
+/** A form a digital output has (v0.8 E338): a contact, or a voltage it puts out. */
+export const isDigitalOut = (f: PointForm): boolean => f === "contact" || f === "powered-out";
+
+/**
+ * A controller module's output as it's judged (v0.8 E338, E339): a digital output's kind and the most it can switch,
+ * or a power output's most, amps; each its module's device's where the device holds it (R46), else its own. None for
+ * plant, or a point that isn't an output.
+ */
+export function outputLimit(project: Project, item: PlantItem, pt: IoPoint): { type?: OutputType; maxA?: number; typeFromDevice: boolean; maxFromDevice: boolean; power: boolean } | undefined {
+  if (!item.module) return undefined;
+  const power = pt.form === "supply-out";
+  if (!power && !isDigitalOut(pt.form)) return undefined;
+  const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
+  const devType = power ? undefined : dev?.doType;
+  const devMax = power ? dev?.outMaxA : dev?.doMaxA;
+  const type = devType ?? (power ? undefined : pt.outType);
+  const maxA = devMax ?? pt.maxA;
+  return { ...(type ? { type } : {}), ...(maxA ? { maxA } : {}), typeFromDevice: !!devType, maxFromDevice: !!devMax, power };
+}
+
+/** What a pattern gives each output it makes (v0.8 E338, E339): a digital output its kind and most; a power output its most. */
+function outputSettings(p: Pick<ModulePattern, "form" | "outType" | "maxA">): Pick<IoPoint, "outType" | "maxA"> {
+  const a = typeof p.maxA === "number" && p.maxA > 0 ? { maxA: p.maxA } : {};
+  if (isDigitalOut(p.form)) return { ...(p.outType ? { outType: p.outType } : {}), ...a };
+  return p.form === "supply-out" ? a : {};
 }
 
 /**
@@ -135,7 +165,7 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       mine.push(num);
       if (p.roles?.[id]) roles[num] = p.roles[id]!;
     }
-    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...(p.universal ? { universal: p.universal } : {}) });
+    if (mine.length) points.push({ name: group || `Ch${ch}`, form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...(p.universal ? { universal: p.universal } : {}), ...outputSettings(p) });
   }
   // No channels (a power supply or host): one point of the ids, if any.
   if (!n && ids.length) {
@@ -148,7 +178,7 @@ export function generatePins(p: ModulePattern): { terminals: string[]; pins: Rec
       if (p.roles?.[id]) roles[num] = p.roles[id]!;
       return [num];
     });
-    points.push({ name: p.group || POINT_FORMS.find((f) => f.value === p.form)?.label || "Pins", form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}) });
+    points.push({ name: p.group || POINT_FORMS.find((f) => f.value === p.form)?.label || "Pins", form: p.form, pins: mine, ...(Object.keys(roles).length ? { roles } : {}), ...outputSettings(p) });
   }
   return { terminals, pins, points };
 }

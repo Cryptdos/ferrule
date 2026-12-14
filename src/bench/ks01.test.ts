@@ -39,7 +39,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks"]);
+    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs"]);
     for (const pg of p.pages.filter((x) => !x.ga && !x.spare)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +58,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(33);
+    expect(back.pages.length).toBe(34);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });
@@ -195,13 +195,14 @@ describe("KS-01 sheet 1: loads with devices (E100, E101, E103, E106, E111)", () 
     const t = by(parts.tx!);
     expect(t.volts).toBe(24);
     expect(t.ratingVa).toBe(100);
-    // Seven 24 V lamps, FAULT's and ALARM's relays and RUN's contactor: 35 + 4 + 8 VA at most.
-    expect(t.worstVa).toBeCloseTo(47, 6);
+    // Seven 24 V lamps, FAULT's and ALARM's relays and RUN's contactor: 35 + 4 + 8 VA at most; and sheet 34's
+    // interposing relay on DO1 (v0.8 E338), 1.2 VA.
+    expect(t.worstVa).toBeCloseTo(48.2, 6);
     // Lit at rest: lamps 1 to 3, ON 1, ON 2 and FUSED; RUN on.
     expect(t.liveVa).toBeCloseTo(38, 6);
-    expect(supplyFigureLines(t, "A")).toEqual(["1.58 A · max 1.96 A of 4.17 A"]);
-    // And sheet 14's power supply (E174): the lamp's 6 VA and the UPS's 4 VA at 90%.
-    expect(by(parts.inc!).worstVa).toBeCloseTo(47 + 230 + 10 / 0.9, 6);
+    expect(supplyFigureLines(t, "A")).toEqual(["1.58 A · max 2.01 A of 4.17 A"]);
+    // And sheet 14's power supply (E174): the lamp's 6 VA and the UPS's 4 VA at 90%; and sheet 34's two 690 W heaters.
+    expect(by(parts.inc!).worstVa).toBeCloseTo(48.2 + 230 + 10 / 0.9 + 1380, 6);
   });
 });
 
@@ -212,12 +213,13 @@ describe("KS-01: the load at each protective or switching device (E107)", () => 
   const by = (el: Element) => devices.find((x) => x.id === el.id)!;
   test("the secondary breaker is over its 1.5 A rating at rest: a warning, its figure amber; its rating printed from its device", () => {
     const f = by(parts.secondary!);
-    expect(deviceFigureLines(f, "A")).toEqual(["1.58 A · max 1.96 A of 1.5 A"]);
+    expect(deviceFigureLines(f, "A")).toEqual(["1.58 A · max 2.01 A of 1.5 A"]);
     expect(deviceOver(f)).toEqual({ live: true, max: true });
     expect(elementTexts(parts.secondary!, p).rating).toBe("1.5 A type C");
   });
   test("the incomer carries the transformer, the service socket and sheet 14's power supply; the fused terminal's load is read against its 2 A (E167, turning round E107)", () => {
-    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("1.21 A · max 1.25 A of 20 A");
+    // Its max with sheet 34's two heaters (v0.8 E338), 6 A.
+    expect(deviceFigureLines(by(parts.incomer!), "A")[0]).toBe("1.21 A · max 7.26 A of 20 A");
     const xf = by(parts.fusedTerminal!);
     expect(xf.fusedTerminal).toBe(true);
     expect(xf.ratedA).toBe(2);

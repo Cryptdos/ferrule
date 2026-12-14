@@ -234,7 +234,8 @@
       for (const d of loadsOn.devices) {
         const amps = (a: number) => (Number.isNaN(a) ? "-- A" : ampsText(a));
         const t = overText(d.name, deviceOver(d), amps(highestPole(d.poles.live)), amps(highestPole(d.poles.worst)), ampsRating(d.ratedA ?? 0));
-        if (t) out.push({ key: `over:${d.id}`, red: false, text: `Warning: ${t}.`, at: d.id });
+        // A controller's output (v0.8 E338) is a module's point: shown at its view.
+        if (t) out.push({ key: `over:${d.id}`, red: false, text: `Warning: ${t}.`, at: d.id.startsWith("plant:") ? pointView(editor.project, d.id)?.el.id : d.id });
       }
       // Loads with no draw (v0.8 E118): one amber line counting them. They count as 0. Those with a device whose draw
       // isn't set open the Devices window on it (v0.8 E164); those with no device at all are counted apart and picked

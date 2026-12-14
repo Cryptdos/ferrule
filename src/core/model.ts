@@ -84,7 +84,7 @@ export const FORMAT = "ferrule";
  *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
  * 75: v0.8.x16 step 13 (E376), a detail made on an item keeps it (`around`).
  */
-export const FORMAT_VERSION = 76;
+export const FORMAT_VERSION = 77;
 
 export type ParamValue = string | number | boolean;
 
@@ -949,6 +949,16 @@ export interface IoPoint {
    * all universal IO, set or not.
    */
   universal?: "in" | "io";
+  /**
+   * A controller module's digital output's kind (v0.8 E338): a relay's contact or a transistor (which switches DC
+   * only). Set at Generate and on each output; its module's device's governs where it holds one (R46).
+   */
+  outType?: OutputType;
+  /**
+   * The most current a module's digital output can switch, or its power output give, amps (v0.8 E338, E339): what
+   * Simulate reads its load against, and Check warns over. Set at Generate and on each; its device's governs (R46).
+   */
+  maxA?: number;
   // Design (design-v0.4 §2, §4). A point made in Design may have no pins yet.
   /** Its signal (v0.6 E41), from the list for its form (`signalsFor()`): Volt-free, 24 V DC, 0–10 V, NTC 10k. */
   signal?: string;
@@ -988,6 +998,13 @@ export const GOES_TO: { value: "channel" | "relay" | "panel"; label: string; hin
  * and what it drives, a plant's analogue input or a controller's AO.
  */
 export const VOLT_FREE = "Volt-free";
+
+/** A controller's digital output (v0.8 E338): a relay's contact, or a transistor, which switches DC only. */
+export type OutputType = "relay" | "transistor";
+export const OUTPUT_TYPES: { value: OutputType; label: string }[] = [
+  { value: "relay", label: "Relay" },
+  { value: "transistor", label: "Transistor" },
+];
 
 /** A sensor's kind (v0.8 E341), on a plant's analogue output: what Check judges its loop and its input by. */
 export type SensorKind = "passive" | "active-v" | "active-i" | "loop";
