@@ -11,7 +11,7 @@
   import { updateDesignPoint } from "../../core/design";
   import type { Editor } from "../editor.svelte";
   import { expectationDot, interlockDot, interlocksApply, stepsLeft, type Dot } from "../pointstatus";
-  import DesignProps from "./DesignProps.svelte";
+  import RuleSection from "./RuleSection.svelte";
   import Flyout from "./Flyout.svelte";
   import PointSetUp from "./PointSetUp.svelte";
 
@@ -47,9 +47,9 @@
     {#key point.name}<PointSetUp {editor} {plant} {point} />{/key}
     <div class="end"><button class="danger" onclick={remove}>Delete point</button></div>
   {:else if tab === "expectations"}
-    <DesignProps {editor} part="expectations" />
+    <RuleSection {editor} mode="expectation" {plant} {point} />
   {:else}
-    <DesignProps {editor} part="interlocks" />
+    <RuleSection {editor} mode="interlock" {plant} {point} />
   {/if}
 </Flyout>
 

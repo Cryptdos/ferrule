@@ -9,7 +9,7 @@ import { isDigitalOut, moduleType } from "./modules";
 import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
-import { tidyRoles } from "./points";
+import { things, tidyRoles } from "./points";
 import { PASSIVE_SIGNALS, type ChannelCaps } from "./devices";
 
 /** What the controller needs for a point (design-v0.4 §2, Type): shown, never stored. */
@@ -981,12 +981,20 @@ export const needsPins = (item: PlantItem): boolean => !item.terminals.length ||
 export const interlockable = (form: PointForm): boolean => !["comms", "through", "none"].includes(form);
 
 /** A condition an interlock can name: a point already in the table, that can be on or off. */
+/**
+ * A condition an interlock can name: a field plant's point that can be on or off, or (v0.8 E347) a part on the drawing
+ * that can (a coil, a contact, a push button, a selector, an isolator, a fuse, a lamp), as an expectation can name.
+ */
 function checkCondition(project: Project, c: Condition, self: string): void {
-  const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
-  const plant = m && project.plant.find((p) => p.id === m[1] && !p.module);
-  const point = plant?.points?.find((q) => q.name === m![2]);
-  if (!point || !interlockable(point.form)) throw new OpError("Pick a point in the table for the condition");
   if (c.ref === self) throw new OpError("A point can't be interlocked against itself");
+  const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
+  if (!m) {
+    if (!things(project).some((t) => t.kind === "part" && t.ref === c.ref)) throw new OpError("Pick a point or a part that can be on or off for the condition");
+    return;
+  }
+  const plant = project.plant.find((p) => p.id === m[1] && !p.module);
+  const point = plant?.points?.find((q) => q.name === m[2]);
+  if (!point || !interlockable(point.form)) throw new OpError("Pick a point in the table for the condition");
 }
 
 /** Add an interlock to a plant item: its point, never on while the condition holds. */

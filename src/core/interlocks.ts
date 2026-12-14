@@ -8,7 +8,7 @@
  * expectation; nothing proves them (v0.6 E19).
  */
 import { newId, type Condition, type Expectation, type Interlock, type PlantItem, type Project, plantLabel } from "./model";
-import { pointName } from "./points";
+import { pointName, things } from "./points";
 
 /** The point's ref, as conditions name it. */
 const ref = (plant: PlantItem, point: string) => `plant:${plant.id}:${point}`;
@@ -62,8 +62,13 @@ export function describeInterlock(project: Project, plant: PlantItem, il: Interl
   };
   const name = (c: Condition) => {
     const m = /^plant:([^:]+):(.+)$/.exec(c.ref);
-    const other = m && project.plant.find((p) => p.id === m[1]);
-    const what = other ? said(other, m![2]!) : "(missing)";
+    if (!m) {
+      // A part (v0.8 E347): its own words, *K12-5 de-energised*.
+      const t = things(project).find((x) => x.ref === c.ref);
+      return t ? `${t.name} ${c.on ? t.onWord : t.offWord}` : "(missing)";
+    }
+    const other = project.plant.find((p) => p.id === m[1]);
+    const what = other ? said(other, m[2]!) : "(missing)";
     return c.on ? what : `${what} off`;
   };
   return `${said(plant, il.point)} never on while ${il.when.map(name).join(il.join === "and" ? " and " : " or ")}`;
