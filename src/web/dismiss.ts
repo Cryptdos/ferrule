@@ -4,10 +4,12 @@
  * Put `use:dismiss={close}` on the element that holds both the button and the menu; `close` is called only
  * while `isOpen()` says it's open, so a closed menu never takes the key or the click.
  */
-export function dismiss(node: HTMLElement, opts: { isOpen: () => boolean; close: () => void }) {
+export function dismiss(node: HTMLElement, opts: { isOpen: () => boolean; close: () => void; also?: () => (HTMLElement | undefined)[] }) {
   let o = opts;
   const down = (e: PointerEvent) => {
-    if (o.isOpen() && !node.contains(e.target as Node)) o.close();
+    // `also`: a list drawn elsewhere in the page (v0.8 E348's colour lists, put on the body) counts as inside.
+    const t = e.target as Node;
+    if (o.isOpen() && !node.contains(t) && !(o.also?.() ?? []).some((x) => x?.contains(t))) o.close();
   };
   const key = (e: KeyboardEvent) => {
     if (o.isOpen() && e.key === "Escape") o.close();

@@ -15,6 +15,7 @@
   import { DRAFTING_CHARACTERS, fieldChoices, type FieldChoice } from "../../core/fields";
   import type { Editor } from "../editor.svelte";
   import Modal from "./Modal.svelte";
+  import Swatch from "./Swatch.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
@@ -105,11 +106,11 @@
   {#if canCopy}
     <button class="field" title="Click to copy {f.field}" onclick={() => void copy(f.field)}>
       <span class="name">{f.of && f.name.startsWith(`${f.of} `) ? f.name.slice(f.of.length + 1) : f.name}</span>
-      <span class="now">{f.now || "–"}</span>
+      <span class="now">{#if f.colour}<Swatch code={f.colour} /> {/if}{f.now || "–"}</span>
     </button>
   {:else}
     <label class="field">
-      <span class="name">{f.of && f.name.startsWith(`${f.of} `) ? f.name.slice(f.of.length + 1) : f.name}<span class="now">&nbsp;· {f.now || "–"}</span></span>
+      <span class="name">{f.of && f.name.startsWith(`${f.of} `) ? f.name.slice(f.of.length + 1) : f.name}<span class="now">&nbsp;· {#if f.colour}<Swatch code={f.colour} /> {/if}{f.now || "–"}</span></span>
       <input class="box" readonly value={f.field} onclick={selectAll} onfocus={selectAll} />
     </label>
   {/if}

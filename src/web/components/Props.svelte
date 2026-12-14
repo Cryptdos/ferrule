@@ -56,6 +56,7 @@
   import PositionsGrid from "./PositionsGrid.svelte";
   import { canFlip, canRotate, contactPole, isBar, positionCode, selectorNames, selectorPoles, selectorPositions, localGeometry, paramApplies, partName, parsePlantPins, requireSymbol, textDown, viewLayout, viewLeastWidth, viewSides, viewWidth, type ViewSide } from "../../core/symbols";
   import ColourSelect from "./ColourSelect.svelte";
+  import ConductorSelect from "./ConductorSelect.svelte";
   import { changeBar, changeWireColour, wireColourToAuto } from "../colourask";
   import { displayTag, mainContactsCoilLabel, tagPrefix } from "../../core/tags";
   import { EARTH_DIST, WIRE_SIZES, voltageBand, type ParamValue } from "../../core/model";
@@ -495,18 +496,8 @@
       <!-- Picks a supply's conductor, listed by supply (v0.6 E29): Controls: CCT. -->
       <label>
         Supply
-        <select value={String(one.params.dist ?? "")} onchange={(e) => setParam("dist", e.currentTarget.value)}>
-          <option value="">None (local: joins nothing, gives no number)</option>
-          <!-- The panel's one Earth (v0.8 E149), built in. -->
-          <option value={EARTH_DIST}>Earth (E)</option>
-          {#each editor.project.supplies as s (s.id)}
-            <optgroup label={s.name}>
-              {#each supplyTree(editor.project, s.id) as { d } (d.id)}
-                <option value={d.id}>{conductorLabel(editor.project, d)}{d.tag !== undefined ? ` ${d.tag}` : ""}</option>
-              {/each}
-            </optgroup>
-          {/each}
-        </select>
+        <!-- Each conductor with its colour's swatch (v0.8 E348): Ferrule's own list. The panel's one Earth (v0.8 E149), built in. -->
+        <ConductorSelect project={editor.project} value={String(one.params.dist ?? "")} onchange={(v) => setParam("dist", v)} top={[{ value: "", label: "None (local: joins nothing, gives no number)" }, { value: EARTH_DIST, label: "Earth (E)", colour: "GnYe" }]} />
       </label>
       {#if !editor.project.supplies.length && one.params.dist !== EARTH_DIST}
         <p class="hint">The project's supplies are set up under Supplies in the top bar.</p>
@@ -1219,17 +1210,7 @@
         <!-- A lamp's test feed (v0.8 E142): Wired, or From a rail by its conductor's name, no wire drawn; several set together. -->
         {@const feed = sel.every((e) => e.params.testRail === sel[0]!.params.testRail) ? String(sel[0]!.params.testRail ?? "") : "~"}
         <label title="Wired: a wire from its dot. From a rail: the rail's name over its stub, and no wire">Test feed
-          <select value={feed} onchange={(e) => { const ids = sel.map((x) => x.id); const v = e.currentTarget.value; if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }}>
-            {#if feed === "~"}<option value="~">Mixed</option>{/if}
-            <option value="">Wired</option>
-            {#each editor.project.supplies as s (s.id)}
-              <optgroup label="From a rail: {s.name}">
-                {#each supplyTree(editor.project, s.id) as { d } (d.id)}
-                  <option value={d.id}>{conductorLabel(editor.project, d)}{d.tag !== undefined ? ` ${d.tag}` : ""}</option>
-                {/each}
-              </optgroup>
-            {/each}
-          </select>
+          <ConductorSelect project={editor.project} value={feed} prefix="From a rail: " top={[{ value: "", label: "Wired" }]} onchange={(v) => { const ids = sel.map((x) => x.id); if (v === "~") return; editor.apply((p) => setLampTestFeed(p, editor.pageId, ids, v || null)); }} />
         </label>
       {/if}
       {#if sel.every((e) => canFlip(e))}
