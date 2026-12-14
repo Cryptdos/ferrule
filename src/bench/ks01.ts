@@ -1641,6 +1641,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const rating = addGaItem(p, insideDoor.id, { kind: "label", x: 20, y: 20, w: 170, h: 50, text: "S/N {project:serialNo}\nRATED 230 V AC 10 A", textMm: 6 });
   updateGaItem(p, insideDoor.id, rating.id, { text2Mm: 5 });
   addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });
+  // E382 (v0.8.x16, step 16): two DIN rails of one length inside the door, counted together in the cut list.
+  for (const y of [300, 380]) addGaItem(p, insideDoor.id, { kind: "rail", x: 20, y, w: 150, h: 35 });
 
   // ---------------------------------------------------------------- 23. Filter lamps, and 24 a plate's detail (E4)
   // Three lamps and a selector, drawn here to sit on a label plate on sheet 21's door: FILTERS, behind a triangle of the
@@ -2007,6 +2009,12 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
   // The transformer's device says it's screwed to the backplate (no room on this plate clear of its older cases).
   updateProjectDevice(p, transformer.id, { mounting: "backplate" });
+  // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
+  // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
+  const cutSheet = sheet("Cut list");
+  page = cutSheet;
+  parts.cutList = add("cutlist", 10, 14);
+  note(10, 74, ["CUT LIST (E382): every rail, trunking and earth bar on the layouts by section and length, numbered as the layouts number them on screen. The two 150 mm rails inside the door (sheet 22) are one row, 2 of them."]);
   parts.apartOff = apartOff;
   parts.apartMains = apartMains;
   renumber(p);

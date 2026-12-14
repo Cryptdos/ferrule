@@ -11,7 +11,8 @@ import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
-import { billOfMaterials } from "./schedules";
+import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
+import { cutTableRows } from "./annotations";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
 import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
@@ -143,6 +144,8 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   if (el.symbol === "revtable") t.rows = revisionRows(project);
   else if (el.symbol === "wiresizes") t.rows = wireSizeRows(project, el);
   else if (el.symbol === "bomtable") t.bom = billOfMaterials(project).map((r) => [r.sheet, r.item, r.maker, r.part, String(Math.round(r.quantity * 100) / 100), r.unit, r.tags]);
+  // The cut list (v0.8 E382), kept up as the bill of materials is.
+  else if (el.symbol === "cutlist") t.cut = cutTableRows(cutList(project), pieceNumbers);
   else if (el.symbol === "legend") t.legend = legendEntries(project);
   else if (isBar(el)) {
     // On a supply: a block or rail is named after it, with its tag (CCT 4, design-wire-numbering §2).

@@ -195,7 +195,7 @@ describe("examples", () => {
     const { buildCp02 } = await import("../bench/cp02");
     const a = createApp({ storage: new Storage(dir), examples: { "db-01": async () => buildDb01(null).project, "cp-02": async () => buildCp02(null).project } });
     expect(await (await a.request("/api/examples")).json()).toEqual(["db-01", "cp-02"]);
-    for (const [name, sheets] of [["db-01", 14], ["cp-02", 33]] as const) {
+    for (const [name, sheets] of [["db-01", 14], ["cp-02", 34]] as const) {
       const res = await a.request(`/api/examples/${name}`, { method: "POST" });
       expect(res.status).toBe(201);
       const { id } = await res.json();

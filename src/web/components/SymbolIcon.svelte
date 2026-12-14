@@ -40,6 +40,14 @@
       { t: "poly", pts: [[0.2, 0.2], [1.6, 0.2], [1.6, 1], [0.2, 1]], fill: false },
       line([-0.6, 0.6], [0.2, 0.6]),
     ],
+    // A ruled list with a heading row and a bar under it: a cut list (v0.8 E382).
+    cutlist: [
+      { t: "poly", pts: [[-3, -2.5], [3, -2.5], [3, 2.5], [-3, 2.5]], fill: false },
+      line([-3, -1.3], [3, -1.3]),
+      line([-3, 0], [3, 0]),
+      line([0.5, -1.3], [0.5, 2.5]),
+      line([-2.4, 1.3], [-0.2, 1.3]),
+    ],
     // A ruled list with a heading row: a bill of materials.
     bomtable: [
       { t: "poly", pts: [[-3, -2.5], [3, -2.5], [3, 2.5], [-3, 2.5]], fill: false },

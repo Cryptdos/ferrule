@@ -11,7 +11,7 @@
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
-import { bomTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
+import { bomTable, cutTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import { NET_SHEET_H, networkDiagram, type NetworkData } from "./networkdraw";
 import {
   type Dir,
@@ -2396,6 +2396,30 @@ const SYMBOLS: SymbolDef[] = [
     },
   },
   {
+    // The cut list (v0.8 E382): what's cut to length on the layouts, as the Schedules tab lists it.
+    id: "cutlist",
+    turnsText: true,
+    bench: "annotate",
+    name: "Cut list",
+    group: "Tables",
+    palette: true,
+    params: [
+      {
+        key: "size",
+        label: "Size",
+        type: "select",
+        default: "detail",
+        options: TEXT_SIZE_OPTIONS,
+      },
+    ],
+    kind: () => null,
+    draw(el, t) {
+      const size = TEXT_SIZES[str(el, "size", "detail")] ?? TEXT_SIZES.detail!;
+      const r = cutTable(t?.cut ?? [], size);
+      return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
+    },
+  },
+  {
     id: "legend",
     turnsText: true,
     bench: "annotate",
@@ -3536,6 +3560,8 @@ export interface GeometryText {
   legend?: LegendEntry[];
   /** The bill of materials table's rows (v0.5 A71). */
   bom?: string[][];
+  /** A cut list's rows (v0.8 E382). */
+  cut?: string[][];
 }
 
 /**

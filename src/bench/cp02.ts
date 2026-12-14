@@ -1228,6 +1228,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   colourTheRest(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
+  // The cut list on a sheet of its own (v0.8 E382): the backplate's five rails of one length, its trunking and earth bar.
+  const cutSheet = addPage(p, "Cut list");
+  addElement(p, cutSheet.id, "cutlist", [10, 14]);
   return {
     project: p,
     plant: { UPS, PSU, NSW, DSP, FAI, SEF, PU1: PU[0]!, PU2: PU[1]!, HP1, HP2, AHU1: AHU[0]!, AHU2: AHU[1]!, EF1, EF2: EF[1]!, EF3: EF[2]!, DC, ATS, ...Object.fromEntries(LIFT.map((l, i) => [`LIFT${i + 1}`, l])) },

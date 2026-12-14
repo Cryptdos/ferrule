@@ -3,7 +3,7 @@
  */
 import { plantLabel, supplyMark } from "./model";
 import { colourText } from "./wirecolours";
-import type { Element, IoPoint, Page, PlantItem, Project, Segment } from "./model";
+import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment } from "./model";
 import { rotate, type Vec } from "./geometry";
 import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
@@ -774,4 +774,78 @@ export function pointsSchedule(project: Project): PointsRow[] {
     }
   }
   return rows;
+}
+
+// ---------------------------------------------------------------------------
+// The cut list (v0.8 E382): what's cut to length on the layouts.
+
+/** A piece cut to length on a layout (v0.8 E382): its number, its section and its length, mm. */
+export interface CutPiece {
+  no: number;
+  id: string;
+  page: string;
+  sheet: number;
+  section: string;
+  length: number;
+}
+
+/** A row of the cut list (v0.8 E382): a section at a length, how many, and the pieces' numbers. */
+export interface CutRow {
+  section: string;
+  length: number;
+  count: number;
+  pieces: number[];
+}
+
+/** An item's section and its cut length, or nothing where it isn't cut (v0.8 E382). */
+function cutOf(it: GaItem): { section: string; length: number } | null {
+  const up = !!it.upright;
+  const len = Math.round((up ? it.h : it.w) * 2) / 2;
+  if (it.kind === "rail") return { section: "DIN rail 35 mm", length: len };
+  if (it.kind === "trunking") return { section: `Trunking ${Math.round((up ? it.w : it.h) * 2) / 2} mm wide`, length: len };
+  if (it.kind === "earthbar") return { section: `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`, length: Math.round(Math.max(it.w, it.h) * 2) / 2 };
+  return null;
+}
+
+/**
+ * Every piece cut to length (v0.8 E382), numbered in build order: the layout sheets in turn (a detail sheet's frames
+ * aren't pieces), trunking first, then DIN rails, then earth bars, each top to bottom and left to right.
+ */
+export function cutPieces(project: Project): CutPiece[] {
+  const out: CutPiece[] = [];
+  const order = { trunking: 0, rail: 1, earthbar: 2 } as Record<string, number>;
+  for (const pg of project.pages) {
+    if (!pg.ga || pg.ga.view === "detail") continue;
+    const items = (pg.gaItems ?? []).filter((it) => cutOf(it)).sort((a, b) => order[a.kind]! - order[b.kind]! || a.y - b.y || a.x - b.x);
+    for (const it of items) out.push({ no: out.length + 1, id: it.id, page: pg.id, sheet: pg.number, ...cutOf(it)! });
+  }
+  return out;
+}
+
+/** The cut list (v0.8 E382): grouped by section and length, how many of each and their numbers; the total of each section. */
+export function cutList(project: Project): { rows: CutRow[]; totals: { section: string; length: number }[] } {
+  const rows: CutRow[] = [];
+  for (const p of cutPieces(project)) {
+    const r = rows.find((x) => x.section === p.section && x.length === p.length);
+    if (r) {
+      r.count++;
+      r.pieces.push(p.no);
+    } else rows.push({ section: p.section, length: p.length, count: 1, pieces: [p.no] });
+  }
+  const sections = [...new Set(rows.map((r) => r.section))];
+  rows.sort((a, b) => sections.indexOf(a.section) - sections.indexOf(b.section) || b.length - a.length);
+  const totals = sections.map((section) => ({ section, length: rows.filter((r) => r.section === section).reduce((a, r) => a + r.length * r.count, 0) }));
+  return { rows, totals };
+}
+
+/** The pieces' numbers as a range where they run on: *1–3, 7*. */
+export function pieceNumbers(ns: number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < ns.length; i++) {
+    let j = i;
+    while (j + 1 < ns.length && ns[j + 1] === ns[j]! + 1) j++;
+    out.push(j > i ? `${ns[i]}–${ns[j]}` : String(ns[i]));
+    i = j;
+  }
+  return out.join(", ");
 }

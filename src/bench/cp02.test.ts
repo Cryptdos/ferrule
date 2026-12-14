@@ -38,7 +38,7 @@ describe("CP-02 fixture", () => {
     expect(out).toEqual([]);
   });
 
-  test("33 sheets: the original's 31 in order, a module over two sheets for the valves, and the door's legend plates in a detail", () => {
+  test("34 sheets: the original's 31 in order, a module over two sheets for the valves, the door's legend plates in a detail, and the cut list (v0.8 E382)", () => {
     expect(p.pages.map((pg) => resolveFields(pg.title, p))).toEqual([
       "Cover sheet",
       "Power and control supplies",
@@ -73,6 +73,7 @@ describe("CP-02 fixture", () => {
       "General arrangement: door",
       "Door: legend plates",
       "General arrangement: backplate",
+      "Cut list",
     ]);
   });
 

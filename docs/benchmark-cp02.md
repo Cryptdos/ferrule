@@ -62,6 +62,7 @@ The controller: a power supply module on 24 V AC, a host (three RS-485 ports, tw
 | 31 | The door: the display, every lamp, push button and selector at its device's size with its legend above it (v0.8 E184, E189), the name and danger plates, the panel data |
 | 32 | Detail A: the legends at 1:5 (the original's label sheet) |
 | 33 | The backplate: the controller on the top rail, the rest below, the earth bar under the last rail (v0.8 E149) |
+| 34 | The cut list (v0.8.x16, E382): the backplate's five 830 mm DIN rails as one row, pieces 1–5, and its earth bar; each section's total |
 
 ## Where it differs from the original
 
