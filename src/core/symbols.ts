@@ -1409,12 +1409,17 @@ const SYMBOLS: SymbolDef[] = [
           // What it does, under the tag: the function (with the maker's code) and the time.
           const fn = [mode.short, time, code ? `(${code})` : ""].filter(Boolean).join(" ");
           const tx = bx - 0.5;
+          // What it does is a text of its own (v0.8 E368), dragged by itself as a rating is (`ratingAt`). Left where
+          // it's put by default, it sits under the label's last line however many lines the label wraps to, and keeps
+          // under it when the label is moved by hand; moved by hand itself, it stays where it was put.
+          const width = typeof el.params.labelWidth === "number" && el.params.labelWidth > 0 ? el.params.labelWidth : 0;
+          const lines = !el.label ? 0 : width ? wrapText(el.label, DETAIL, width).length : el.label.split("\n").length;
+          const [lx, ly] = !el.ratingAt && el.labelAt ? el.labelAt : [0, 0];
           const prims: Prim[] = [
             ...coilBox(),
             ...mark,
-            // Its label, then what it does under it (the function, with the maker's code, and the time): one block.
             ...(el.label ? [text(tx, 0.5, "{label}", DETAIL, "end", "label")] : []),
-            { ...(text(tx, el.label ? 1.75 : 0.5, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), block: true },
+            { ...(text(tx + lx, 0.5 + lines * DETAIL * 1.25 + ly, fn, DETAIL, "end", "note") as Extract<Prim, { t: "text" }>), rating: true },
           ];
           return { prims, terminals: vterms("A1", "A2"), body: { x: bx, y: -COIL_H / 2, w: COIL_W / 2 - bx, h: COIL_H } };
       }
@@ -1797,6 +1802,8 @@ const SYMBOLS: SymbolDef[] = [
     params: [
       // A check for whoever buys and fits it (v0.6 E7): the mark for a safety isolating transformer, IEC 60417-5222.
       { key: "safety", label: "Safety isolating transformer", type: "bool", default: false },
+      // Fed from below (v0.8 E364): its windings' terminals and their names change places; its earth and mark stay.
+      { key: "primary", label: "Primary at", type: "select", default: "top", options: [{ value: "top", label: "Top" }, { value: "bottom", label: "Bottom" }] },
       { key: "rating", label: "Rating", type: "text", default: "", placeholder: "e.g. 230/24V 100VA", when: (el, project) => !project || !ratedByDevice(project, el), fixed: "From its device" },
     ],
     kind: () => "transformer",
@@ -1808,6 +1815,8 @@ const SYMBOLS: SymbolDef[] = [
       // 5 units right of P1, unnamed. An earth symbol of whichever type is drawn off it.
       // From its device where it has a rating (v0.8 E135), else as typed.
       const rating = t?.rating ?? str(el, "rating", "");
+      // *Primary at: Bottom* (v0.8 E364): P1 and P2 below, S1 and S2 above.
+      const up = str(el, "primary", "top") === "bottom";
       const arcs = (y: number, sweep: 0 | 1): Prim[] =>
         [0, 1, 2].map((k) => ({ t: "arc", from: [k, y] as Vec, to: [k + 1, y] as Vec, r: 0.5, sweep }) as Prim);
       const prims: Prim[] = [
@@ -1821,10 +1830,10 @@ const SYMBOLS: SymbolDef[] = [
         line([-0.3, 0.2], [3.3, 0.2]),
         line([3.3, 0], [5, 0]),
         circle(5, 0, 0.16, true),
-        term(-0.45, -3.2, "P1", "end"),
-        term(3.45, -3.2, "P2"),
-        term(-0.45, 3.9, "S1", "end"),
-        term(3.45, 3.9, "S2"),
+        term(-0.45, up ? 3.9 : -3.2, "P1", "end"),
+        term(3.45, up ? 3.9 : -3.2, "P2"),
+        term(-0.45, up ? -3.2 : 3.9, "S1", "end"),
+        term(3.45, up ? -3.2 : 3.9, "S2"),
         ...tagAndLabel(-1.2, el),
       ];
       // The safety isolating mark at the lower right, only when ticked: two circles in a shield.
@@ -1844,10 +1853,10 @@ const SYMBOLS: SymbolDef[] = [
       return {
         prims,
         terminals: [
-          { name: "P1", at: [0, -4], dir: "up" },
-          { name: "P2", at: [3, -4], dir: "up" },
-          { name: "S1", at: [0, 4], dir: "down" },
-          { name: "S2", at: [3, 4], dir: "down" },
+          { name: "P1", at: [0, up ? 4 : -4], dir: up ? "down" : "up" },
+          { name: "P2", at: [3, up ? 4 : -4], dir: up ? "down" : "up" },
+          { name: "S1", at: [0, up ? -4 : 4], dir: up ? "up" : "down" },
+          { name: "S2", at: [3, up ? -4 : 4], dir: up ? "up" : "down" },
           { name: "E", at: [5, 0], dir: "right" },
         ],
         body: { x: -0.3, y: -1.5, w: 3.6, h: 3 },

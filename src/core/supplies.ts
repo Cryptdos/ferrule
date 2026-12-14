@@ -559,6 +559,20 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
   const out: SupplyFinding[] = [];
   const r = reach(project, c);
   const fed = new Set(r.supplies.flatMap((s) => [...s.phases, ...s.rets]));
+  // A transformer fed backwards (v0.8 E364): another supply on its secondary and none on its primary. One warning,
+  // in place of what its primary's side would say it should feed.
+  const backFed = new Set<string>();
+  for (const s of c.supplies) {
+    if (!s.primary) continue;
+    const sec = new Set([...s.phases, ...s.ret].map((n) => r.uf.find(n)));
+    const pri = s.primary.map((n) => r.uf.find(n));
+    const others = r.supplies.filter((x) => x.el !== s.el);
+    const onSec = others.some((x) => [...x.phases, ...x.rets].some((n) => sec.has(n)));
+    const onPri = others.some((x) => [...x.phases, ...x.rets].some((n) => pri.includes(n)));
+    if (!onSec || onPri) continue;
+    for (const n of pri) backFed.add(n);
+    out.push({ level: "warning", message: `${c.names.get(s.el) ?? s.el} looks fed backwards: Primary at Bottom turns it`, ids: [s.el] });
+  }
   for (const d of project.distributions) {
     // A switched line (E49) is fed through its switch: what CK-63 says if nothing switches it.
     if (d.from) continue;
@@ -569,7 +583,7 @@ export function distributionChecks(project: Project, c = compile(project)): Supp
         if (el.params.dist !== d.id) continue;
         for (const cd of project.conductors) if (cd.terminals.some(([id]) => id === el.id)) comps.add(r.uf.find(cd.id));
       }
-    if (!comps.size || [...comps].some((x) => fed.has(x))) continue;
+    if (!comps.size || [...comps].some((x) => fed.has(x) || backFed.has(x))) continue;
     const loads = new Set(c.loads.filter((l) => comps.has(r.uf.find(l.a)) || comps.has(r.uf.find(l.b))).map((l) => l.el));
     if (!loads.size) continue;
     out.push({ level: "warning", message: `${d.name} feeds ${loads.size} part${loads.size === 1 ? "" : "s"} and nothing supplies it`, ids: [...loads].filter((x) => !/^plant:/.test(x)) });

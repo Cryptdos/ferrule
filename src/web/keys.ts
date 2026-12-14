@@ -38,6 +38,7 @@ export type KeyContext =
   | "layout-dragging"
   | "number-box"
   | "sim-button"
+  | "sim-selector"
   | "sim-contactor"
   | "sim-timer"
   | "sim-coil"
@@ -92,6 +93,8 @@ export const KEYS = [
   { id: "rail-alone", bench: ["layout"], on: ["layout-rail"], key: "Alt+drag", does: "move the rail alone, leaving what's on it (v0.8 E253)", mods: ["alt"] },
   { id: "layout-fine-free", bench: ["layout"], on: ["layout-dragging"], key: "Ctrl+Alt", does: "1 mm steps with the helpers off", both: ["ctrl", "alt"] },
   { id: "sim-latch", bench: ["simulate"], on: ["sim-button"], key: "Alt+click", does: "latch it in; again to let it out", mods: ["alt"] },
+  // Shift, not R41's Alt (v0.8 E365): the same step backwards, as Shift+Tab is; Alt and a click already latches a button.
+  { id: "sim-step-back", bench: ["simulate"], on: ["sim-selector"], key: "Shift+click", does: "one position the other way", mods: ["shift"] },
   { id: "sim-push-in", bench: ["simulate"], on: ["sim-contactor"], key: "Alt+click", does: "leave it pushed in", mods: ["alt"] },
   { id: "sim-flag-now", bench: ["simulate"], on: ["sim-timer"], key: "Alt+click", does: "flag it over at once, its time skipped", mods: ["alt"] },
   // --- Shift, the bigger step -----------------------------------------------------------------------------------
@@ -111,6 +114,7 @@ export const KEYS = [
   { id: "wire-finish", bench: ["draft"], on: ["drawing-wire"], key: "Click a terminal", does: "finish the wire there" },
   { id: "wire-bare", bench: ["draft"], on: ["drawing-wire"], key: "Double-click", does: "end on bare paper: a link end" },
   { id: "sim-hold", bench: ["simulate"], on: ["sim-button"], key: "Click", does: "held while the mouse is down" },
+  { id: "sim-step", bench: ["simulate"], on: ["sim-selector"], key: "Click", does: "one position along, turning back at the end" },
   { id: "sim-push", bench: ["simulate"], on: ["sim-contactor"], key: "Click", does: "pushed in while the mouse is down" },
   { id: "sim-flag", bench: ["simulate"], on: ["sim-timer", "sim-coil"], key: "Click", does: "flag it by hand" },
   // --- What the mouse does: every double-click Ferrule reads (v0.8 E236) -------------------------------------------

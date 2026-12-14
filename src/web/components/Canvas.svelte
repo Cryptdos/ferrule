@@ -1300,7 +1300,8 @@
       } else if (input && sim.isPress(input)) {
         sim.hold(input, sim.value(input) !== 1);
       } else if (input) {
-        sim.operate(input);
+        // A selector steps along its face; Shift and a click, the other way (v0.8 E365).
+        sim.operate(input, sim.isSelector(input) && held(e, "sim-step-back"));
       } else if (hit && sim.pushCoil(hit.id)) {
         // A contactor pushed in at its poles (v0.8 E119): its coil's flag. Held while the mouse is down;
         // Alt+click (v0.8 E206) leaves it in until it's clicked again; one pulled in already isn't pushed further.
@@ -1480,7 +1481,8 @@
     // The selected part's rating moves by itself (v0.8 E40).
     const rb = selectedRatingBlock();
     if (rb && pointInRect(pt, rb.r, 0.2)) {
-      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? [0, 0], delta: [0, 0] };
+      // A timer's line left where it's put follows its label's place (v0.8 E368): it's dragged on from there.
+      gesture = { kind: "ratingblock", id: rb.el.id, start: pt, from: rb.el.ratingAt ?? (isTimerCoil(rb.el) && rb.el.labelAt ? rb.el.labelAt : [0, 0]), delta: [0, 0] };
       return;
     }
     // The selected part's label block moves as one (v0.4.x T14).
@@ -1578,6 +1580,7 @@
       if (!hit) return [];
       const input = simInputAt(hit, at);
       if (input && sim.isPress(input)) return ["sim-button"];
+      if (input && sim.isSelector(input)) return ["sim-selector"];
       if (sim.pushCoil(hit.id)) return ["sim-contactor"];
       if (sim.isFlaggable(hit.id)) return [isTimerCoil(hit) ? "sim-timer" : "sim-coil"];
       // Double-clicks are read as in Draft (v0.8 E236).

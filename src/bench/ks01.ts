@@ -81,7 +81,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -1875,6 +1875,46 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "METERS (E352): numbers hidden, COM1 and L are at the",
     "edge as when shown, no box; 3, with no id, keeps its box.",
   ]);
+  // ---------------------------------------------------------------- 30. From below; a timer's line (v0.8.x16, step 9)
+  // E364: a transformer fed from below, *Primary at: Bottom*: the mains rails under it, its secondary's rails above,
+  // no finding. E368: a timer whose label wraps to two lines, its time and code under them; another's dragged apart.
+  const below = sheet("From below, a timer's line");
+  page = below;
+  const lInc = add("supply", 10, 50, { label: "230V 1PH 50Hz", params: { supply: mains.id } });
+  const lL = rail(L!.id, 6, 62, 50);
+  const lN = rail(N!.id, 6, 65, 50);
+  w([lInc, "L"], [lL, "4"]);
+  w([lInc, "N"], [lN, "6"]);
+  // Its secondary's two local rails, named and coloured by hand (no supply of their own: KS-01's supplies are as they were).
+  const l24 = add("rail", 6, 14, { params: { name: "L24", colour: "Rd", length: 130 } });
+  const l0 = add("rail", 6, 32, { params: { name: "L0", colour: "Bk", length: 130 } });
+  const fbT = add("transformer", 40, 44, { label: "FROM BELOW", params: { primary: "bottom" } });
+  parts.fromBelow = fbT;
+  w([fbT, "P1"], [lL, "34"]);
+  w([fbT, "P2"], [lN, "37"]);
+  w([fbT, "S1"], [l24, "34"]);
+  w([fbT, "S2"], [l0, "37"]);
+  const lLamp = add("lamp", 70, 23, { label: "LOCAL ON" });
+  w([l24, "64"], [lLamp, "+V"]);
+  w([lLamp, "-V"], [l0, "64"]);
+  const wrapT = add("coil", 96, 23, { label: "POS1 ESTABLISHED", params: { type: "timer", mode: "on", time: "5s", code: "A", labelWidth: 6 } });
+  const dragT = add("coil", 122, 23, { label: "ENABLE", params: { type: "timer", mode: "off", time: "2s" } });
+  dragT.ratingAt = [10, 2];
+  for (const k of [wrapT, dragT]) {
+    w([l24, String(k.pos[0] - 6)], [k, "A1"]);
+    w([k, "A2"], [l0, String(k.pos[0] - 6)]);
+  }
+  parts.wrapTimer = wrapT;
+  parts.dragTimer = dragT;
+  note(80, 44, [
+    "FROM BELOW (E364): fed at its lower terminals, Primary",
+    "at Bottom: P1, P2 below, S1, S2 above to its local rails,",
+    "L24 and L0. No finding (set it to Top: one warning,",
+    "looks fed backwards).",
+    "TIMERS (E368): POS1 ESTABLISHED wraps to two lines, its",
+    "time and code under them. ENABLE's time and code are",
+    "dragged to the coil's right; they stay as the label changes.",
+  ]);
   renumber(p);
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
@@ -1913,7 +1953,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below },
     ga,
     parts,
     wires,
