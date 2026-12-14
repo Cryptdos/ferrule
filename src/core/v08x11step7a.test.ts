@@ -21,7 +21,7 @@ describe("E292: Equipment has no Properties column", () => {
     const fly = m.indexOf('<Flyout title="Set up: {plantLabel(plant)}"');
     expect(fly).toBeGreaterThan(0);
     expect(m.indexOf("<PlantSetUp {editor} {plant} />")).toBeGreaterThan(fly);
-    expect(m).toContain('<DesignProps {editor} part="point" />');
+    expect(m).toContain("<PointFly {editor} {plant} {point} onclose={closePoint} />");
     expect(m).toContain('<div class="block"><DesignProps {editor} part="system" /></div>');
     // The fly-out after the page's own column, in its row.
     expect(m.indexOf("<Flyout")).toBeGreaterThan(m.indexOf('<div class="scroll">'));
@@ -76,7 +76,8 @@ describe("E279: with no device, the Devices window; no *Set on its device*", () 
     const m = markup(setup);
     expect(m).toContain('{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])}');
     expect(m).not.toContain("editor.showDevice(");
-    expect(markup(props)).toContain("{#if pdev} Set on its device.");
+    // A supply point's note, in its set-up since v0.8 E346.
+    expect(markup(web("components/PointSetUp.svelte"))).toContain("{#if pdev} Set on its device.");
   });
   test("a part's page with no device", () => {
     expect(web("components/PartPage.svelte")).toContain("onclick={() => editor.openDevices([])}");

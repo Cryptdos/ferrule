@@ -26,7 +26,9 @@ describe("E292: Controller has no Properties column; its layout stays", () => {
   });
   test("a channel or a point: the fly-out (v0.8 E348; E321's panel), Equipment's for a field plant's point", () => {
     const m = markup(view);
-    expect(m).toContain('{#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}');
+    // A field plant's point has its own fly-out since v0.8 E346; a channel the ControllerProps one.
+    expect(m).toContain("<PointFly {editor} plant={picked.plant} point={picked.point}");
+    expect(m).toContain('<ControllerProps {editor} part="point" />');
     expect(m.indexOf("<Flyout")).toBeGreaterThan(m.indexOf('<div class="cpage">'));
     expect(m).toContain("onclose={");
   });

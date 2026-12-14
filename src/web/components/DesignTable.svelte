@@ -15,6 +15,8 @@
 
   /** `only` (v0.8 E265): a plant's page in Equipment shows its own points, as its rows of this table. */
   /** `bare` (v0.8 E348): on its plant's page, in its *Points* card, the table neither heads itself nor says the page's tag. */
+  import Icon from "./Icon.svelte";
+  import { expectationDot, interlockDot, interlocksApply, stepsLeft } from "../pointstatus";
   let { editor, only, bare = false }: { editor: Editor; only?: string[]; bare?: boolean } = $props();
 
   const groups = $derived(only ? [{ name: "", panel: undefined as true | undefined, plant: editor.project.plant.filter((p) => only.includes(p.id)) }] : systemGroups(editor.project));
@@ -71,7 +73,7 @@
   <div class="scroll" bind:this={scroller}>
     <table>
       <thead>
-        <tr>{#if !bare}<th>Tag</th><th>Description</th><th>By</th>{/if}<th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th></tr>
+        <tr>{#if !bare}<th>Tag</th><th>Description</th><th>By</th>{/if}<th>Point</th><th>Form</th><th>Signal</th><th title="The controller's side: the channel a point needs">Type</th><th>Channel</th>{#if bare}<th class="acts" title="Set up, Expectations, Interlocks">Set up · Exp · Int</th>{/if}</tr>
       </thead>
       <tbody>
         {#each groups as g (g.panel ? "\u0000panel" : g.name)}
@@ -116,6 +118,21 @@
                       {:else}<ChannelSelect {editor} plant={p} point={pt} compact />{#if goesTo(pt) === "relay"}<span class="dim"> via relay</span>{/if}{/if}
                     {/if}
                   </td>
+                  {#if bare}
+                    <!-- Its three buttons (v0.8 E346): each opens its fly-out on its section, the open one outlined; a dot each. -->
+                    <td class="acts" class:ptpick={pointPicked}>
+                      {#if pt}
+                        {@const left = stepsLeft(p, pt).left}
+                        {@const ed = expectationDot(editor.project, p, pt, editor.findings)}
+                        {@const id = interlockDot(editor.project, p, pt, editor.findings)}
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{left ? `: ${left} still to set` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if left}<span class="d warning">{left}</span>{/if}</button>
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "expectations"} title="Expectations: {ed.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "expectations"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="expectations" size={14} />{#if ed.n}<span class="d {ed.level}">{ed.n}</span>{/if}</button>
+                        {#if interlocksApply(pt)}
+                          <button class="ib" class:open={pointPicked && editor.pointTab === "interlocks"} title="Interlocks: {id.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "interlocks"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="interlock" size={14} />{#if id.n}<span class="d {id.level}">{id.n}</span>{/if}</button>
+                        {:else}<span class="ib blank"></span>{/if}
+                      {/if}
+                    </td>
+                  {/if}
                 </tr>
               {/each}
             {/each}
@@ -132,6 +149,56 @@
 </div>
 
 <style>
+  th.acts,
+  td.acts {
+    white-space: nowrap;
+    text-align: right;
+  }
+  .ib {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 24px;
+    padding: 0;
+    margin-left: 2px;
+    border: 1px solid transparent;
+    background: none;
+    color: var(--text-2);
+    vertical-align: middle;
+  }
+  .ib:hover {
+    border-color: var(--line);
+  }
+  .ib.open {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .ib.blank {
+    border: none;
+  }
+  /* Its dot (v0.8 E346), as Check's badge, smaller: amber steps to set; blue a count, red or amber Check's. */
+  .d {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 12px;
+    color: var(--on-accent);
+  }
+  .d.warning {
+    background: var(--warn);
+  }
+  .d.error {
+    background: var(--error);
+  }
+  .d.count {
+    background: var(--accent);
+  }
   .side {
     color: var(--accent);
     font-size: 12px;

@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * What's picked in Equipment, edited in place (v0.8 E292; once Design's Properties, design-v0.4 §2, v0.5 A69):
-   * `part` says which. *point*: the point's settings in the fly-out (the one place a point is edited), the same Controller
-   * opens for a field plant's point. *system*: a system's name and order. A plant's own are `PlantSetUp`'s steps
-   * (v0.8 E348). Every field saves when you leave it.
+   * `part` says which. *interlocks* and *expectations*: a point's, its fly-out's two sections beside *Set up*
+   * (v0.8 E346; its set-up is `PointSetUp`'s steps). *system*: a system's name and order. A plant's own are
+   * `PlantSetUp`'s steps (v0.8 E348). Every field saves when you leave it.
    */
   import {
     deleteDesignPoint,
@@ -44,7 +44,7 @@
   import FollowDelay from "./FollowDelay.svelte";
   import { SUPPLY_CHOICES, formatSupplies, formatSupply } from "../../core/supplies";
 
-  let { editor, part }: { editor: Editor; part: "point" | "system" } = $props();
+  let { editor, part }: { editor: Editor; part: "interlocks" | "expectations" | "system" } = $props();
   const pick = $derived(editor.designPick);
   const plant = $derived(pick.plant.length === 1 ? editor.project.plant.find((p) => p.id === pick.plant[0]) : undefined);
   /** The point picked, when a point row was picked rather than its plant's tag or description. */
@@ -110,107 +110,10 @@
 
 <div class="dprops">
   <div class="body">
-    {#if part === "point" && plant && point}
+    {#if part === "interlocks" && plant && point}
       {@const pt = point}
-      {@const t = pointType(pt.form)}
-      <label>Name
-        <input value={pt.name} onchange={(e) => setPoint(pt.name, { name: e.currentTarget.value })} />
-      </label>
-      <label>Form
-        <select value={pt.form} onchange={(e) => setPoint(pt.name, { form: e.currentTarget.value as PointForm })} class:unset={pt.form === "none"}>
-          {#if pt.form === "none"}<option value="none" disabled>Choose its form…</option>{/if}
-          {#each FORM_GROUPS as g (g.value)}
-            <optgroup label={g.label}>
-              {#each POINT_FORMS.filter((f) => f.group === g.value) as f (f.value)}
-                <option value={f.value}>{f.label}: {f.hint.charAt(0).toLowerCase() + f.hint.slice(1)}{f.side ? `  → ${f.side}` : ""}</option>
-              {/each}
-            </optgroup>
-          {/each}
-        </select>
-      </label>
-      {#if pt.form !== "none"}
-        {@const fo = formOf(pt.form)}
-        <div class="hint formhint">
-          <div>{fo?.hint}.</div>
-          <div>In Simulate: {fo ? fo.simulate.charAt(0).toLowerCase() + fo.simulate.slice(1) : ""}.</div>
-          <div>Controller: {#if t}needs a <TypeBadge type={t} />, unless it goes to the panel only.{:else}needs no channel.{/if}</div>
-        </div>
-      {:else}
-        <p class="hint formhint unsetnote">No form yet: pick one, and the channel it needs follows.</p>
-      {/if}
-      {@const sigs = signalsFor(plant, pt)}
-      {#if sigs.length}
-        <!-- From the list for its form (v0.6 E41), never typed: Check compares the two ends of a signal. -->
-        <label>Signal
-          <select value={pt.signal ?? ""} onchange={(e) => setPoint(pt.name, { signal: e.currentTarget.value })}>
-            <option value="">Not set</option>
-            {#each sigs as s (s)}<option value={s}>{s}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      {#if pt.form === "analogue-out"}
-        <!-- What it is as a sensor (v0.8 E341): what its signal says first, never forced. Check judges its loop by it. -->
-        <label title="What kind of sensor it is: Check judges its supply, its loop and the input it's on by this; not set, nothing is judged">Sensor
-          <select value={pt.sensor ?? ""} onchange={(e) => setPoint(pt.name, { sensor: e.currentTarget.value as PointDesign["sensor"] })}>
-            <option value="">Not set</option>
-            {#each sensorKindsFor(pt.signal) as k (k.value)}<option value={k.value} title={k.hint}>{k.label}{k.says ? ` (its ${pt.signal})` : ""}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      {#if t}
-        <div class="pair">
-          <label>Goes to
-            <select value={goesTo(pt)} onchange={(e) => setPoint(pt.name, { goesTo: e.currentTarget.value as PointDesign["goesTo"] })}>
-              {#each GOES_TO as g (g.value)}<option value={g.value} title={g.hint}>{g.label}</option>{/each}
-            </select>
-          </label>
-          {#if goesTo(pt) !== "panel"}<label>Channel <ChannelSelect {editor} {plant} point={pt} /></label>{/if}
-        </div>
-        {#if pt.channel}
-          {@const w = wiringOf(editor.project, plant, pt)}
-          <div class="wired {w.kind}">
-            {#if w.kind === "direct"}✓ Wired straight to its channel
-            {:else if w.kind === "via"}✓ Wired to its channel via {w.relay}
-            {:else if w.kind === "confirmed"}✓ Wired: confirmed by hand <button class="link" title="Take the confirmation off: the point is to review again" onclick={() => editor.apply((p) => confirmWiring(p, plant.id, pt.name, false))}>Back to review</button>
-            {:else if w.kind === "review"}Not wired straight to its channel: check the drawing <button onclick={() => editor.apply((p) => confirmWiring(p, plant.id, pt.name))}>Confirm by hand</button>
-            {:else if w.kind === "not-drawn"}Not drawn yet: its wiring is checked once it and its channel are on a sheet{/if}
-          </div>
-        {/if}
-      {/if}
-      {#if pt.form === "supply-out" || pt.form === "powered-out" || pt.form === "supply-in" || pt.form === "powered-in" || pt.form === "supply-io"}
-        <!-- No voltages or loads here (v0.5 A38): they're the plant's device's. -->
-        {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
-        {@const out = pt.form === "supply-out" || pt.form === "powered-out"}
-        <p class="hint">What it {pt.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}.{#if pdev} Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): the Devices window itself. --><button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it for the plant">Devices →</button>{/if}</p>
-      {/if}
-      <div class="pterms"><PointTerminals {editor} item={plant} point={pt} /></div>
-      {#if pt.form === "supply-io" && !(plant.points ?? []).some((q) => q.form === "supply-in")}
-        <!-- A power in/out (v0.8 E174) gives from its item's power input: with none, it never gives. -->
-        <p class="hint">It has no power input yet (its battery), so it never gives.</p>
-      {/if}
-      {#if isOutputForm(pt.form)}
-        <div class="section">In Simulate</div>
-        <label class="tick"><input type="radio" checked={!pt.follows?.length} onchange={() => simPoint(pt.name, { follows: null })} /> Clicked</label>
-        <label class="tick">
-          <input
-            type="radio"
-            checked={!!pt.follows?.length}
-            onchange={() => {
-              const first = list.find((x) => x.ref !== pointRef(plant.id, pt.name));
-              if (first) simPoint(pt.name, { follows: [{ ref: first.ref, on: true }] });
-            }}
-          /> Follows
-        </label>
-        {#if pt.follows?.length}
-          <Conditions {list} value={pt.follows} join={pt.join ?? "and"} exclude={pointRef(plant.id, pt.name)} onchange={(v, join) => simPoint(pt.name, { follows: v, join })} />
-          <FollowDelay point={pt} onchange={(patch) => simPoint(pt.name, patch)} />
-        {/if}
-      {/if}
-      {#if pt.form !== "through"}
-      <div class="section">Interlocks and expectations</div>
+      <!-- Its interlocks (v0.8 E346: the point's fly-out's *Interlocks* section; E347 makes them steps). -->
       {@const mine = (plant.interlocks ?? []).filter((il) => il.point === pt.name)}
-      <!-- Its expectations, edited here (v0.6 E16): one about this input, or a never that names it; an interlock's own are its. -->
-      {@const exps = editor.project.expectations.filter((x) => !x.interlock && (x.point === pointRef(plant.id, pt.name) || (x.kind === "never" && x.when.some((c) => c.ref === pointRef(plant.id, pt.name)))))}
       {#each mine as il (il.id)}
         <div class="interlock">
           <div class="line">
@@ -240,19 +143,24 @@
           {/if}
         </div>
       {/each}
-      {#each exps as x (x.id)}<ExpectationCard {editor} e={x} {list} {inputs} compact />{/each}
-      {#if !mine.length && !exps.length}<p class="hint">None on this point.</p>{/if}
+      {#if !mine.length}<p class="hint">None on this point.</p>{/if}
       <div class="actions">
         {#if interlockable(pt.form) && tablePoints.length > 1}
           <button onclick={newInterlock} title="This point is never on while a condition holds: a hardwired interlock, judged in Simulate as the panel is operated">+ Interlock</button>
-        {/if}
+        {:else}<p class="hint">{interlockable(pt.form) ? "No other point to name yet." : "It can't be on or off, so it can't be interlocked."}</p>{/if}
+      </div>
+    {:else if part === "expectations" && plant && point}
+      {@const pt = point}
+      <!-- Its expectations (v0.6 E16; v0.8 E346: the fly-out's *Expectations* section): one about this input, or a never that names it; an interlock's own are its. -->
+      {@const exps = editor.project.expectations.filter((x) => !x.interlock && (x.point === pointRef(plant.id, pt.name) || (x.kind === "never" && x.when.some((c) => c.ref === pointRef(plant.id, pt.name)))))}
+      {#each exps as x (x.id)}<ExpectationCard {editor} e={x} {list} {inputs} compact />{/each}
+      {#if !exps.length}<p class="hint">None on this point.</p>{/if}
+      <div class="actions">
         {#if canExpect(pt)}
           <button onclick={() => newExpectation(pt.name)} title={isInputForm(pt.form) ? "This input should be on (or off) when a condition holds: green or red in Simulate" : "This point is never on while something else is: judged in Simulate as the panel is operated"}>+ Expectation</button>
         {/if}
         <button onclick={() => (editor.open.expectations = true)} title="The whole panel's expectations, in plain words">Expectations…</button>
       </div>
-      {/if}
-      <div class="actions end"><button class="danger" onclick={removePoint}>Delete point</button></div>
     {:else if part === "system" && pick.system}
       {@const name = pick.system}
       <label>Name
@@ -291,13 +199,6 @@
   .body > label:not(.tick):not(.wide) {
     grid-column: auto;
   }
-  .body > .pair {
-    display: contents;
-  }
-  /* Which terminal each of its roles is on (v0.8 E292): picked in the point's strip, its own layout. */
-  .pterms {
-    max-width: 640px;
-  }
   label {
     display: flex;
     flex-direction: column;
@@ -305,50 +206,16 @@
     font-size: 12px;
     color: var(--text-2);
   }
-  label.tick {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-  }
-  .mono {
-    font-family: ui-monospace, Consolas, monospace;
-  }
-  .section {
-    margin-top: 6px;
-    font-size: 12px;
-    color: var(--text-2);
-    border-top: 1px solid var(--line);
-    padding-top: 8px;
-  }
-  .point {
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .point.picked {
-    border-color: var(--accent);
-    background: var(--raised);
-  }
   .line {
     display: flex;
     gap: 4px;
     align-items: center;
-  }
-  .pname {
-    font-weight: 600;
   }
   .x {
     border: none;
     background: none;
     color: var(--error);
     padding: 0 4px;
-  }
-  .pins {
-    font-size: 11px;
-    color: var(--text-3);
   }
   .interlock {
     border: 1px solid var(--line);
@@ -367,26 +234,6 @@
     flex: none !important;
     width: 5em;
   }
-  .wired {
-    font-size: 12px;
-    color: var(--text-3);
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .wired.direct,
-  .wired.via,
-  .wired.confirmed {
-    color: var(--good);
-  }
-  .wired.review {
-    color: var(--warn);
-  }
-  .wired button {
-    font-size: 12px;
-    padding: 1px 6px;
-  }
   .actions {
     display: flex;
     gap: 6px;
@@ -397,30 +244,5 @@
     font-size: 12px;
     color: var(--text-3);
   }
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .formhint {
-    margin: -4px 0 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
 
-  .unsetnote,
-  select.unset {
-    color: var(--error);
-  }
-  .actions.end {
-    border-top: 1px solid var(--line);
-    padding-top: 8px;
-  }
-  .powerpts {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: -2px 0 2px 8px;
-  }
 </style>
