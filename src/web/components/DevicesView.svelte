@@ -6,8 +6,7 @@
    * at once with *Set picked to…*; a line picked shows its page. Parts are made and deleted in Draft only. The devices
    * themselves are in the Devices window (v0.8 E266).
    */
-  import { DEVICE_GROUPS, deviceRows, deviceSuits, rowHasDevice, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
-  import { setDevices, tookTerminalsText, type TookTerminals } from "../../core/ops";
+  import { DEVICE_GROUPS, deviceRows, rowHasDevice, rowPlaced, type DeviceGroup, type DeviceRow } from "../../core/devicerows";
   import { elementFlags } from "../checkdots";
   import type { Editor } from "../editor.svelte";
 
@@ -61,15 +60,6 @@
    * all one device (those that suit every ticked row); *Like these* ticks every row of a type ticked; *Clear* lets go.
    */
   const tickedRows = $derived(every.filter((r) => ticked(r.key)));
-  const forTicked = $derived(devices.filter((d) => tickedRows.length && tickedRows.every((r) => deviceSuits(d, r))));
-  function setTicked(value: string) {
-    if (!value) return;
-    let took: TookTerminals[] = [];
-    // Setting ticked rows lets them go (v0.8 E109).
-    if (editor.apply((p) => (took = setDevices(p, tickedRows.map((r) => r.key), value === "-" ? null : value)))) editor.deviceTicks = [];
-    // A plant given a device with terminals took them (v0.8 E267): a toast says what was done.
-    if (took.length) editor.flash(took.map(tookTerminalsText).join("; "));
-  }
   function likeThese() {
     const types = new Set(tickedRows.map((r) => r.type));
     editor.deviceTicks = [...new Set([...editor.deviceTicks, ...every.filter((r) => types.has(r.type)).map((r) => r.key)])];
@@ -83,11 +73,7 @@
     <!-- The ticked rows (v0.8 E348): set together, or more like them ticked. -->
     <div class="bar picked">
       <strong>{tickedRows.length} picked</strong>
-      <select value="" onchange={(e) => (setTicked(e.currentTarget.value), (e.currentTarget.value = ""))} title="Give every ticked row the same device: those that suit them all">
-        <option value="">Set device ▾</option>
-        {#each forTicked as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-        <option value="-">No device</option>
-      </select>
+      <button class:active={editor.ticksSetUp} onclick={() => (editor.ticksSetUp = !editor.ticksSetUp)} title="Give every ticked part the same device, as steps in the fly-out: its kind, what it says, then the device">Set device</button>
       <button onclick={likeThese} title="Tick every row of the kinds ticked">Like these</button>
       <button onclick={() => (editor.deviceTicks = [])} title="Let go of every ticked row">Clear</button>
     </div>
