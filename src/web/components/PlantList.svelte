@@ -8,7 +8,7 @@
    */
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addDesignPlant, addSystem, deleteSystem, goesTo, moveSystem, needsChannel, pointType, renameSystem, systemGroups } from "../../core/design";
+  import { addSystem, deleteSystem, goesTo, moveSystem, needsChannel, pointType, renameSystem, systemGroups } from "../../core/design";
   import { isPowerForm } from "../../core/points";
   import { plantFlags } from "../checkdots";
   import { viewsOf } from "../../core/modules";
@@ -24,9 +24,12 @@
   const drawn = (p: PlantItem) => viewsOf(editor.project, p.id).length > 0;
   const unallocated = (p: PlantItem) => (p.points ?? []).some((q) => needsChannel(q) && !q.channel);
   const flags = $derived(plantFlags(editor.project, editor.findings));
-  const field = $derived(editor.project.plant.filter((p) => !p.module));
+  /** A plant still being set up (v0.8 E348) isn't in the list until *Done*. */
+  const settingUp = $derived(editor.newPlant?.id);
+  const field = $derived(editor.project.plant.filter((p) => !p.module && p.id !== settingUp));
   const counts = $derived({ notdrawn: field.filter((p) => !drawn(p)).length, unallocated: field.filter(unallocated).length, check: field.filter((p) => flags.has(p.id)).length, nodevice: field.filter((p) => !p.device).length });
   const passes = (p: PlantItem) => {
+    if (p.id === settingUp) return false;
     if (filter === "nodevice" && p.device) return false;
     if (filter === "notdrawn" && drawn(p)) return false;
     if (filter === "unallocated" && !unallocated(p)) return false;
@@ -40,6 +43,13 @@
   const fold = (k: string) => (editor.designFolded = folded(k) ? editor.designFolded.filter((n) => n !== k) : [...editor.designFolded, k]);
 
   function pick(e: MouseEvent, id: string) {
+    // A new plant being set up (v0.8 E348): another picked ends it, one made kept in the list, none made nothing.
+    const np = editor.newPlant;
+    if (np) {
+      editor.newPlant = null;
+      const made = np.id ? editor.project.plant.find((p) => p.id === np.id) : undefined;
+      if (made) editor.flash(`${plantLabel(made)} kept: it's in the list`);
+    }
     const cur = editor.designPick;
     if (held(e, "select-add")) {
       const has = cur.plant.includes(id);
@@ -53,15 +63,12 @@
       renaming = name;
     }
   }
+  /** *New plant* (v0.8 E348): set up in its fly-out, *Start from* first; added to the list on *Done*. */
   function newPlant(system?: string) {
     const pick = editor.designPick;
     const after = system === undefined ? pick.plant[pick.plant.length - 1] : undefined;
     const sys = system ?? pick.system ?? editor.project.plant.find((p) => p.id === after)?.system ?? "";
-    let id = "";
-    if (editor.apply((p) => (id = addDesignPlant(p, sys, after).id))) {
-      editor.designPick = { plant: [id] };
-      editor.designFolded = editor.designFolded.filter((n) => n !== sys);
-    }
+    editor.newPlant = { system: sys, ...(after ? { after } : {}) };
   }
   /** A system being renamed in place (its menu's *Rename*). */
   let renaming = $state("");
@@ -130,7 +137,7 @@
         {:else}
           <span class="gname none">{g.panel ? "Panel" : "No system"}</span>
         {/if}
-        <span class="n">{g.plant.length}</span>
+        <span class="n">{g.plant.filter((x) => x.id !== settingUp).length}</span>
         {#if named}
           <span class="menu" use:dismiss={{ isOpen: () => menu === g.name, close: () => (menu = "") }}>
             <button class="dots" aria-label="{g.name}: its menu" title="Rename, move, new plant in it, delete" onclick={() => (menu = menu === g.name ? "" : g.name)}>⋯</button>

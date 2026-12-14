@@ -63,8 +63,6 @@
   import TableView from "./TableView.svelte";
   import DesignView from "./DesignView.svelte";
   import DuplicateDialog from "./DuplicateDialog.svelte";
-  import DesignTemplatesDialog from "./DesignTemplatesDialog.svelte";
-  import ImportPointsDialog from "./ImportPointsDialog.svelte";
   import SuggestDialog from "./SuggestDialog.svelte";
   import { allocate } from "../../core/design";
   import { placeNetworkSheet } from "../../core/network";
@@ -855,12 +853,6 @@
     {#if editor.mode === "design" && editor.open.designSuggest}
       <SuggestDialog {editor} onclose={() => (editor.open.designSuggest = false)} />
     {/if}
-    {#if editor.mode === "design" && editor.open.importPoints}
-      <ImportPointsDialog {editor} onclose={() => (editor.open.importPoints = false)} />
-    {/if}
-    {#if editor.mode === "design" && editor.open.designTemplates}
-      <DesignTemplatesDialog {editor} onclose={() => (editor.open.designTemplates = false)} />
-    {/if}
     {#if editor.linking}
       <div class="linkbar">
         Linking from {editor.linking.address}: click the link end to link to, or bare paper to carry the wire on there, on
@@ -946,8 +938,6 @@
      (To draw, Templates, Import points, Devices) stay windows until they're folded into the views. -->
 {#snippet plantActions()}
   <button class:active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here">To draw…</button>
-  <button class:active={!!editor.open.designTemplates} onclick={() => (editor.open.designTemplates = !editor.open.designTemplates)} title="Your Design templates: insert one, or save the picked rows as one">Templates…</button>
-  <button class:active={!!editor.open.importPoints} onclick={() => (editor.open.importPoints = !editor.open.importPoints)} title="Add plant and points from a CSV in Ferrule's points layout: see what it would do first">Import points…</button>
 {/snippet}
 {#snippet partsActions()}
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>

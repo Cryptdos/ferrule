@@ -1,5 +1,4 @@
 <script lang="ts">
-  import FieldInput from "./FieldInput.svelte";
   /**
    * A plant's page in Equipment (v0.8 E265), edited in place (v0.8 E292): its heading (tag, description, and
    * *Duplicate ×n…*, *Save as template…*, *Delete*, E278); a block of its settings, its device first; its points, each
@@ -8,11 +7,13 @@
    * point has none. A point picked opens in a panel at the right, over the page (E321; ✕ or Esc closes it); the table
    * keeps its width. Several picked: what can be done to them all. A system picked: its name and its plant.
    */
-  import { addDesignPoint, setPlantDesign } from "../../core/design";
+  import { addDesignPoint, designTemplateOf, setPlantDesign } from "../../core/design";
+  import { api } from "../api";
   import { viewsOf } from "../../core/modules";
-  import { deletePlant, plantDiffersFromDevice, plantLabel, updatePlant } from "../../core/ops";
+  import { deletePlant, plantDiffersFromDevice, plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
   import DesignProps from "./DesignProps.svelte";
+  import PlantSetUp from "./PlantSetUp.svelte";
   import DesignTable from "./DesignTable.svelte";
   import TerminalsBody from "./TerminalsBody.svelte";
   import Flyout from "./Flyout.svelte";
@@ -42,6 +43,21 @@
     const id = plant.id;
     let name = "";
     if (editor.apply((p) => (name = addDesignPoint(p, id).name))) editor.designPick = { plant: [id], point: name };
+  }
+  /** Save as template (v0.8 E348): in the fly-out, in place of the Templates window. */
+  let saving = $state(false);
+  let tplName = $state("");
+  async function saveTemplate(e: SubmitEvent) {
+    e.preventDefault();
+    try {
+      const t = designTemplateOf($state.snapshot(editor.project) as typeof editor.project, many.map((p) => p.id), tplName);
+      await api.saveDesignTemplate(t);
+      editor.flash(`Saved "${t.name}" as a template: New plant's A template makes plant from it`);
+      saving = false;
+      tplName = "";
+    } catch (err) {
+      editor.flash((err as Error).message);
+    }
   }
   function moveTo(system: string) {
     const ids = many.map((p) => p.id);
@@ -92,7 +108,7 @@
             <span class="items" role="menu">
               <!-- Once, here, in this order (v0.8 E278). -->
               <button role="menuitem" onclick={() => ((menu = false), (editor.open.designDuplicate = true))}>Duplicate ×n…</button>
-              <button role="menuitem" onclick={() => ((menu = false), (editor.open.designTemplates = true))}>Save as template…</button>
+              <button role="menuitem" onclick={() => ((menu = false), (saving = true))}>Save as template…</button>
               <button role="menuitem" class="danger" onclick={() => ((menu = false), remove())}>Delete</button>
             </span>
           {/if}
@@ -114,7 +130,7 @@
         <strong class="tag">{many.length} plant picked</strong> <span class="who">{many.map(plantLabel).join(", ")}</span>
         <span class="grow"></span>
         <button onclick={() => (editor.open.designDuplicate = true)}>Duplicate ×n…</button>
-        <button onclick={() => (editor.open.designTemplates = true)}>Save as template…</button>
+        <button onclick={() => (saving = true)}>Save as template…</button>
         <button class="danger" onclick={remove}>Delete</button>
       </div>
       <div class="block line">
@@ -155,21 +171,41 @@
     </div>
   {/if}
 </div>
-  {#if plant && point}
+  {#if saving && many.length}
+    <!-- Save as template (v0.8 E348, once in the Templates window): its name, kept in the library for every project. -->
+    <Flyout title="Save as template" hint="{many.map(plantLabel).join(', ')} · Esc closes it" icon="points" onclose={() => (saving = false)}>
+      <form class="save" onsubmit={saveTemplate}>
+        <label class="k">Its name <input bind:value={tplName} placeholder="e.g. Pump pair, flow proved" /></label>
+        <p class="hint">Its points, device and settings, without channels, module or system. Kept in the library beside your projects, for every project: New plant's <strong>A template</strong> makes plant from it, and renames or deletes it.</p>
+        <button class="primary" type="submit" disabled={!tplName.trim()}>Save</button>
+      </form>
+    </Flyout>
+  {:else if plant && point}
     <!-- The picked point's settings, in the fly-out (v0.8 E348; E321's panel): beside the page where there's room. -->
     <Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · another point changes it · Esc closes it" icon="points" onclose={closePoint}>
       <DesignProps {editor} part="point" />
     </Flyout>
   {:else if plant && setUp}
-    <!-- Set up (v0.8 E348): its settings, in the fly-out. -->
-    <Flyout title="Set up: {plantLabel(plant)}" hint="its settings · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
-      <label class="dlabel">Description <FieldInput {editor} fields={false} value={plant.description} placeholder="Description" onchange={(v) => editor.apply((p) => updatePlant(p, plant.id, { description: v }))} /></label>
-      <DesignProps {editor} part="plant" />
+    <!-- Set up (v0.8 E348): its settings as steps, in the fly-out. -->
+    <Flyout title="Set up: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
+      {#key plant.id}<PlantSetUp {editor} {plant} />{/key}
     </Flyout>
   {/if}
 </div>
 
 <style>
+  .save {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .save label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+  }
   /* The page and its fly-out (v0.8 E348): a row; the fly-out beside it, or over it in a narrow window. */
   .prow {
     position: relative;
@@ -280,14 +316,6 @@
   }
   .items button:hover {
     background: var(--hover);
-  }
-  .dlabel {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 12px;
-    color: var(--text-2);
-    margin-bottom: 8px;
   }
   .who {
     color: var(--text-2);

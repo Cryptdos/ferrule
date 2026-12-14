@@ -110,6 +110,11 @@ export class Editor {
   }
   /** The network picked in Design's Network view (its id). Not saved. */
   networkPick: string = $state("");
+  /**
+   * A plant being set up (v0.8 E348, *New plant*): where it's to go, and, once *Start from* is answered, the plant made
+   * for it. The list leaves it out until *Done*; ✕ throws it away. Not saved.
+   */
+  newPlant: { system: string; after?: string; id?: string; from?: "blank" | "template" | "import" | "copy"; said?: string } | null = $state(null);
   /** Rows ticked in the Devices view (their keys), for *Set picked to…*. Not saved. */
   deviceTicks: string[] = $state([]);
   /** To draw folded away while a view picked from it is placed (v0.8 E280): back once it's placed or the placing ends. */
