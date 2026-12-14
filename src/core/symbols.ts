@@ -194,8 +194,8 @@ function drawRun(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Ter
   const parts = t?.runParts;
   const ROWS = 12;
   // Each listed set's column as wide as what's in it (v0.8 E333): the box, its widest tag, a gap, its widest address.
-  // Rows a column: twelve (Auto), or as many as its *Columns* split it into (v0.8 E337).
-  const perCol = (p: { rows: unknown[]; cols?: number }) => (p.cols ? Math.max(1, Math.ceil(p.rows.length / p.cols)) : ROWS);
+  // Rows a column: its *Rows* (v0.8 E345, in place of E337's *Columns*), twelve where it's empty; the columns follow.
+  const perCol = (p: { rows: unknown[]; perCol?: number }) => p.perCol || ROWS;
   const colW = (p: { rows: { tag: string; address: string }[] }) => {
     const tagW = Math.max(0, ...p.rows.map((r) => textWidth(r.tag, DETAIL)));
     const addrW = Math.max(0, ...p.rows.map((r) => (r.address ? textWidth(r.address, DETAIL) : 0)));
@@ -3525,7 +3525,7 @@ export interface GeometryText {
   /** A run's block's lines (v0.8 E295): its tags, what it is and where, its protocol and addresses. */
   run?: string[];
   /** A block's parts where a set is ticked *List each on its block* (v0.8 E329): a set's line, or its heading and rows. */
-  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[]; cols?: number })[];
+  runParts?: ({ line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number })[];
   /** Revision list rows (revision table). */
   rows?: string[][];
   /** One of each part used (symbol legend). */

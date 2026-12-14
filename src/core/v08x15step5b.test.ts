@@ -39,27 +39,27 @@ describe("E337: List each and Columns are the block's", () => {
     setBlockListing(p, p.pages[0]!.id, block.id, set.id, null);
     expect(block.params.list).toBeUndefined();
   });
-  test("given fewer columns than Auto would use, a column runs past twelve", () => {
+  test("given more rows than twelve, a column runs past twelve (v0.8 E345: *Rows*, the columns follow)", () => {
     const p = newProject("t");
     const net = addNetwork(p, "bus", "M-Bus");
     const set = addNetSet(p, net.id, { device: "Heat meter", count: 40, tagFrom: "HM-01", firstAddress: "1" });
-    const parts = blockParts(p, setGroups(p, net)[0]!.id, new Map([[set.id, 2]]));
-    expect(parts[0]).toMatchObject({ cols: 2 });
+    const parts = blockParts(p, setGroups(p, net)[0]!.id, new Map([[set.id, 20]]));
+    expect(parts[0]).toMatchObject({ perCol: 20 });
     const block = placeSetBlock(p, p.pages[0]!.id, setGroups(p, net)[0]!.id, [10, 10]);
-    setBlockListing(p, p.pages[0]!.id, block.id, set.id, 2);
+    setBlockListing(p, p.pages[0]!.id, block.id, set.id, 20);
     const xs = new Set(tagsAt(localGeometry(block, elementTexts(block, p)).prims, /^HM-\d\d$/).map((a) => a[0]));
     expect(xs.size).toBe(2);
   });
-  test("its param reads back; bad numbers are Auto", () => {
-    expect(listingParam(blockListing({ params: { list: "a=0,b=3,c=9" } }))).toBe("a=0,b=3,c=0");
+  test("its param reads back; bad numbers are twelve (since v0.8 E345 it holds *Rows*, any whole number from 1)", () => {
+    expect(listingParam(blockListing({ params: { list: "a=0,b=3,c=9,d=-1,e=x" } }))).toBe("a=0,b=3,c=9,d=0,e=0");
   });
-  test("KS-01: the VAV block lists its controllers over two columns, its sensors a line; the meters at Auto", () => {
+  test("KS-01: the VAV block lists its controllers at three rows (two columns, v0.8 E345), its sensors a line; the meters at twelve", () => {
     const { project: p, parts } = buildKs01(null);
     const vav = parts.runBlock!;
     const bus = p.networks!.find((n) => n.name === "Bus with sets")!;
-    expect(blockListing(vav)).toEqual(new Map([[bus.sets![0]!.id, 2]]));
+    expect(blockListing(vav)).toEqual(new Map([[bus.sets![0]!.id, 3]]));
     const bp = blockParts(p, String(vav.params.run), blockListing(vav));
-    expect(bp.map((x) => ("rows" in x ? `rows ${x.rows.length} cols ${x.cols}` : "line"))).toEqual(["rows 6 cols 2", "line", "line"]);
+    expect(bp.map((x) => ("rows" in x ? `rows ${x.rows.length} a column ${x.perCol}` : "line"))).toEqual(["rows 6 a column 3", "line", "line"]);
     const xs = new Set(tagsAt(localGeometry(vav, elementTexts(vav, p)).prims, /^VAV-S-00[1-6]$/).map((a) => a[0]));
     expect(xs.size).toBe(2);
     expect(blockListing(parts.meterBlock!).size).toBe(1);
@@ -70,7 +70,7 @@ describe("E337: List each and Columns are the block's", () => {
   test("the tick is in the block's Properties, not the Network view", () => {
     const props = readFileSync(new URL("../web/components/Props.svelte", import.meta.url), "utf8");
     expect(props).toContain("List each");
-    expect(props).toContain("Columns");
+    expect(props).toContain("Rows");
     const view = readFileSync(new URL("../web/components/NetworkView.svelte", import.meta.url), "utf8");
     expect(view).not.toContain("> List each on its block</label>");
   });

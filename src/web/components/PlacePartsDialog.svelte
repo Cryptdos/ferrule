@@ -190,6 +190,9 @@
 </script>
 
 <Modal title={view === "detail" ? "Place detail" : "Place parts"} store="place-parts" width={view === "detail" ? 740 : 480} {onclose}>
+  <!-- Tiled, it stays off a layout (v0.8 E380): greyed, and back to life on the layout's tile. -->
+  {#if !page.ga}<p class="off">Pick a layout to place on</p>{/if}
+  <div class="parts" class:greyed={!page.ga} inert={!page.ga}>
   <input class="search" type="search" placeholder={view === "detail" ? "Find a detail…" : "Find a part…"} bind:value={q} />
   {#if view === "detail"}
     <div class="table">
@@ -266,9 +269,17 @@
   {/if}
   <!-- What's left for the other kind of sheet is in the head line (v0.8 E315). -->
   {#if view !== "detail"}<p class="hint">Sizes are generic until you pick a real device for a part from the device table (in its properties).</p>{/if}
+  </div>
 </Modal>
 
 <style>
+  .off {
+    margin: 0 0 8px;
+    color: var(--text-3);
+  }
+  .greyed {
+    opacity: 0.45;
+  }
   .search {
     width: 100%;
     box-sizing: border-box;

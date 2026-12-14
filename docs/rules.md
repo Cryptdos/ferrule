@@ -103,11 +103,11 @@ Settled, and not to creep back.
   - *Tags*, *Counted*, *Named*, *Add row*, *Paste a column…*, a set's, and ~~*List each on its block*~~ (E329; it's the block's since E337)
   - *Serial converter*, *Pulse converter*, *DALI converter*, *Media converter*; *Pulse / digital input*, *DALI* (ports); *Powers it*; *Connector*, *SFP*, *SC duplex*, *LC duplex* (E330)
   - *This sheet*, *Revision date*, *Revision by*, *Revision description*, and a plant's *places*, *device* and *network and address*; the field groups *Sheet*, *Revision*, *Networks*, *Supplies* (E335)
-  - *List each* and *Columns* (*Auto* empty), a *Networked Devices* block's, in Draft's Properties (E337)
+  - *List each* and ~~*Columns* (*Auto* empty)~~ *Rows* (*12* empty, E345), a *Networked Devices* block's, in Draft's Properties (E337)
   - ***Characters and fields***, its tabs *Characters* and *Fields*, *Copied …* (E334); ~~*+ field*~~ goes (E176's, then E306's picker)
 
   There's no *Streamlined* (E152).
-  - *Primary at*, *Top*, *Bottom* (E364); *Range*, *Separate AC and DC* (E370); *no number (locked)* (E354); *a link end has no wire* (E367)
+  - *Primary at*, *Top*, *Bottom* (E364); *Range*, *Separate AC and DC* (E370); *no number (locked)* (E354); *a link end has no wire* (E367); *Pick a layout to place on* (E380)
 - ~~**R41. What the modifier keys mean,** wherever they're used. *E206 (to build) turns this round: Ctrl for fine control, Alt for the alternative, Shift for the bigger step and selecting, and keys people already know keeping their meaning. Rewritten when it's built.* A new use fits one of these, or an entry says why not.~~
   - ~~**Shift:** a bigger step (a nudge: 2 units in Draft, 5 mm in Layout). Adds to or takes from a selection. In Layout, drag a box. Latches a push button in Simulate.~~
   - ~~**Ctrl:** a finer step while dragging a label, a rail's colour code or a coil's table (half units; a quarter for a code). Adds to a selection. While placing, places this one and picks up the next.~~

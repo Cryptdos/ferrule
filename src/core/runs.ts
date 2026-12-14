@@ -192,19 +192,19 @@ export function blockLines(project: Project, groupId: string): string[] {
 }
 
 /** One part of a block (v0.8 E329): a set's line, or a set ticked *List each on its block*, its heading and a row a device. */
-export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; cols?: number };
+export type BlockPart = { line: string } | { head: string; rows: { tag: string; address: string }[]; perCol?: number };
 
 /**
- * A block's listing (v0.8 E337): the sets it lists, each with its *Columns* (0: Auto), kept on the block as its
- * `list` param, `set=columns` by commas (`s1=0,s2=3`). A set not in it is a line.
+ * A block's listing (v0.8 E337): the sets it lists, each with its *Rows* (v0.8 E345, in place of *Columns*; 0: twelve),
+ * kept on the block as its `list` param, `set=rows` by commas (`s1=0,s2=5`). A set not in it is a line.
  */
 export function blockListing(el: Pick<Element, "params">): Map<string, number> {
   const out = new Map<string, number>();
   for (const part of String(el.params.list ?? "").split(",")) {
     const [id, n] = part.split("=");
     if (!id) continue;
-    const c = Math.floor(Number(n));
-    out.set(id, c >= 1 && c <= 6 ? c : 0);
+    const r = Math.floor(Number(n));
+    out.set(id, r >= 1 && r <= 999 ? r : 0);
   }
   return out;
 }
@@ -226,19 +226,19 @@ export function blockParts(project: Project, groupId: string, listing: Map<strin
   const out: BlockPart[] = shown.map((s, i) => {
     if (!listing.has(s.id)) return { line: lines[i]! };
     const rows = devicesOfSets(net, [s]).map((d) => ({ tag: d.tag, address: counted ? (d.address[counted] ?? "") : "" }));
-    const cols = listing.get(s.id)!;
-    return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows, ...(cols ? { cols } : {}) };
+    const perCol = listing.get(s.id)!;
+    return { head: [`${s.count} × ${s.device || "device"}`, s.description ?? ""].filter(Boolean).join(" · "), rows, ...(perCol ? { perCol } : {}) };
   });
   return [...out, ...lines.slice(shown.length).map((line) => ({ line }))];
 }
 
-/** List a set on its block, or not (`null`), with its *Columns* (0: Auto) (v0.8 E337): the block's, in Draft. */
-export function setBlockListing(project: Project, pageId: string, elId: string, setId: string, cols: number | null): void {
+/** List a set on its block, or not (`null`), with its *Rows* (0: twelve) (v0.8 E337, E345): the block's, in Draft. */
+export function setBlockListing(project: Project, pageId: string, elId: string, setId: string, rows: number | null): void {
   const el = project.pages.find((p) => p.id === pageId)?.elements.find((e) => e.id === elId);
   if (!el || el.symbol !== "run") throw new OpError("That isn't a Networked Devices block");
   const m = blockListing(el);
-  if (cols === null) m.delete(setId);
-  else m.set(setId, Math.max(0, Math.min(6, Math.floor(cols))));
+  if (rows === null) m.delete(setId);
+  else m.set(setId, Math.max(0, Math.min(999, Math.floor(rows))));
   const v = listingParam(m);
   if (v) el.params.list = v;
   else delete el.params.list;

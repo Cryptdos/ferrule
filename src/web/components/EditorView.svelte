@@ -237,13 +237,12 @@
       sim = null;
     }
   });
-  // Place parts… has nothing to place onto off a GA sheet: it closes when the sheet in view stops being one (A59).
+  // Place parts… has nothing to place onto off a GA sheet: floating, it closes when the sheet in view stops being one
+  // (A59); tiled, it stays until it's closed, greyed with *Pick a layout to place on* (v0.8 E380). What was picked goes.
   $effect(() => {
     if (open.place && !editor.page.ga) {
-      const tile = editor.windowTile("place");
-      if (tile) editor.closeTile(tile);
-      open.place = false;
       editor.gaPlace = null;
+      if (!editor.windowTile("place")) open.place = false;
     }
   });
 

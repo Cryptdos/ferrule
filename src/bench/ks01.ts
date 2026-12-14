@@ -1567,9 +1567,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // E329 (v0.8.x14): the gateway's named heat meters, a row each with a box to tick, below the boundary at the sheet's right.
   parts.meterBlock = placeSetBlock(p, runSheet.id, setGroups(p, mbus)[0]!.id, [104, 58]);
   // E337 (v0.8.x15): what a block lists is the block's. The heat meters listed, Auto; on the VAV block, the six VAV
-  // controllers listed over two columns, the four room sensors left as their line.
+  // controllers listed at three rows (two columns), the four room sensors left as their line.
   setBlockListing(p, runSheet.id, parts.meterBlock.id, meters.id, 0);
-  setBlockListing(p, runSheet.id, runBlock.id, bus.sets![0]!.id, 2);
+  // Three rows (v0.8 E345, in place of two columns): its five VAV controllers in two columns.
+  setBlockListing(p, runSheet.id, runBlock.id, bus.sets![0]!.id, 3);
   note(104, 24, ["Heat meters off the gateway (E329):", "named one by one, five pasted in,", "listed on their block, a box to", "tick each; on the diagram one box,", "HM-CHW-01 … HM-DHW-01."]);
   page = runSheet;
   const xo = ["+", "-", "G"].map((_, i) => add("terminal", 56 + 3 * i, 50, { params: { strip: "X20" } }));
@@ -1763,7 +1764,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     label: [
       "THIS SHEET: {sheet} OF {sheets}",
       "LATEST REVISION: {rev}, {rev:date}, BY {rev:by}: {rev:description}",
-      `GATEWAY {plant:${gwId}.tag} ({plant:${gwId}.places})`,
+      `GATEWAY {plant:${gwId}.places}`,
       `ITS DEVICE: {plant:${gwId}.device}`,
       `ON: {plant:${gwId}.network}`,
       `A BUS: {network:${bus.id}}`,
@@ -1783,7 +1784,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   ]);
   const fieldsSheet2 = sheet("Fields, a second sheet");
   page = fieldsSheet2;
-  add("text", 6, 12, { label: `THIS SHEET: {sheet} OF {sheets}\nGATEWAY {plant:${gwId}.tag} ({plant:${gwId}.places})`, params: { width: 120 } });
+  add("text", 6, 12, { label: `THIS SHEET: {sheet} OF {sheets}\nGATEWAY {plant:${gwId}.places}`, params: { width: 120 } });
   note(6, 60, ["The same codes as sheet 27: This sheet says 28 here."]);
   // ---------------------------------------------------------------- 29. Locked blank; a link's colour (v0.8.x16)
   // E354: an incoming supply's two legs into an isolator, locked with no number, so they take no place: the first

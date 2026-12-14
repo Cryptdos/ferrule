@@ -4373,7 +4373,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01, E341's sheet: a 0–10 V sensor out through X-terminals with no screen (warned); screened, its drain to a screen terminal in the strip (quiet); the drain straight to the earth bar (warned). CP-01's screened fan cables stay quiet.
 
-- [ ] **E343. A plant's places code gives its tag and places together.** *Tweak. E335. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.***
+- [x] **E343. A plant's places code gives its tag and places together.** *Built: PR 420.* *Tweak. E335. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.***
 
   **What's wanted.** *Your ruling:* one code that does the whole thing is more consistent; there are many places you'd want the whole of it. On 0.8.211 `{plant:…places}` gives the places alone (*18-60*, *2-25, 4-10*), so a tag line takes two codes and brackets typed by hand.
 
@@ -4393,7 +4393,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** CP-01: sheet 25 *Meters bus*; sheet 23's COM B link ends say 25-…; 37 sheets as before.
 
-- [ ] **E345. A listed set's block: *Rows* in place of *Columns*.** *Tweak. E337, E333. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.** Turns round E337's *Columns*: rows are the driving figure.*
+- [x] **E345. A listed set's block: *Rows* in place of *Columns*.** *Built: PR 420.* *Tweak. E337, E333. Raised and ruled 12 Dec 2026, on build 0.8.211 (its QA's calls). **For the next fix build.** Turns round E337's *Columns*: rows are the driving figure.*
 
   **What's wanted.** *Your rulings:* max rows defaults to 12; for 20 devices you could have 5 rows and 4 columns. Then: it makes more sense if only the row count is set, and the columns are automatic: rows are the driving metric. On 0.8.211 a listed set has *Columns* (1 to 6, Auto empty) and its rows follow from it.
 
@@ -4622,7 +4622,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** A rail with parts on it lengthened from its left end: the parts not moved.
 
-- [ ] **E380. A tiled Place parts stays when another tile is clicked.** *Fix. Interface. `tiles.ts`, `Tiles.svelte`, the Place parts window as a tile. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
+- [x] **E380. A tiled Place parts stays when another tile is clicked.** *Built: PR 420.* *Fix. Interface. `tiles.ts`, `Tiles.svelte`, the Place parts window as a tile. Raised 13 Dec 2026, on build 0.8.204 (your ATS drawing, `ATS-01`, never in the repo). **For the next fix build.***
 
   **What's wrong.** *Your remark:* if I tile the Place parts window from a GA, then click onto the draft tile, the Place parts tile closes. This is undesirable: I want to switch from one tile to the other and still have the tiled Place parts.
 
