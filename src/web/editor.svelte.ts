@@ -154,7 +154,8 @@ export class Editor {
    */
   goToDevice(id: string): void {
     this.devicePick = { device: id };
-    this.open.devices = true;
+    if (this.mode === "design") this.showPartsDevices();
+    else this.open.devices = true;
   }
   /**
    * The Devices window opened where you are (v0.8 E164: over Simulate), on some of the project's devices: sorted to
@@ -163,8 +164,16 @@ export class Editor {
   openDevices(ids: string[]): void {
     this.devicesFirst = ids;
     this.devicePick = ids.length ? { device: ids[0]! } : {};
-    this.open.devices = true;
+    if (this.mode === "design") this.showPartsDevices();
+    else this.open.devices = true;
   }
+  /** In Design, the devices are Parts' (v0.8 E348): its *Devices*, in the view, not a window. */
+  showPartsDevices(): void {
+    this.designView = "parts";
+    this.partsShow = "devices";
+  }
+  /** Parts' list of drawn parts, or its devices (v0.8 E348: *Devices…* is the Parts view). Not saved. */
+  partsShow: "parts" | "devices" = $state("parts");
   /** Devices the Devices window lists first (v0.8 E164), until it's closed. */
   devicesFirst: string[] = $state([]);
   /** Systems folded in Design's table (by name; "" is the unnamed group). Not saved. */

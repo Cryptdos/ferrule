@@ -23,7 +23,7 @@
   import DeviceProps from "./DeviceProps.svelte";
   import GroupedList, { type ListGroup } from "./GroupedList.svelte";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
 
   const useLib = $derived(editor.project.useDeviceLibrary !== false);
   let tab: "project" | "library" = $state("project");
@@ -331,7 +331,14 @@
   const count = (n: number) => (n > 1 ? ` (${n})` : "");
 </script>
 
-<Modal title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>
+<!-- In Design, Parts' devices (v0.8 E348: *Devices…* is the Parts view): the same list and page, in the view, not a window. -->
+{#if inline}
+  <div class="inline">{@render content()}</div>
+{:else}
+  <Modal title="Devices" store="devices" width={1240} onclose={() => ((editor.devicesFirst = []), onclose())}>{@render content()}</Modal>
+{/if}
+
+{#snippet content()}
   <!-- A list and a page (v0.8 E266): the list on the left, the picked device's page on the right, where it's made,
        copied, sent to the library, synced and deleted. -->
   <div class="split">
@@ -422,9 +429,15 @@
   {#if steps.length}
     <RundownDialog {editor} {steps} onclose={() => (steps = [])} />
   {/if}
-</Modal>
+{/snippet}
 
 <style>
+  .inline {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
   .tabs {
     display: flex;
     gap: 2px;
