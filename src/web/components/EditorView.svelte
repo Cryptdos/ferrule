@@ -826,7 +826,7 @@
   </header>
   <main>
     {#if editor.mode === "design"}
-      <div class="pane"><DesignView {editor} {plantActions} {partsActions} {controllerActions} {networkActions} {networkPageActions} /></div>
+      <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} {networkPageActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -934,11 +934,8 @@
     <CharsWindow {editor} onclose={() => toggle("chars")} />
   {/if}
 {/snippet}
-<!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. The windows they open
-     (To draw, Templates, Import points, Devices) stay windows until they're folded into the views. -->
-{#snippet plantActions()}
-  <button class:active={!!open.todraw} onclick={() => toggle("todraw")} title="What Design has that isn't on a sheet yet, then what is: place it from here">To draw…</button>
-{/snippet}
+<!-- Each Design view's own buttons (v0.8 E348), drawn in its list's or its page's head. Templates and Import points are
+     New plant's Start from, and To draw the plant list's chip (Draft keeps its To draw). -->
 {#snippet partsActions()}
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
   <button class:active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in one window: edit, duplicate, and sync the two by hand">Devices…</button>

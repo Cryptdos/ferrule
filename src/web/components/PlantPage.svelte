@@ -85,6 +85,11 @@
   const setUp = $derived(!!plant && setUpFor === plant.id && !point);
   let menu = $state(false);
   /** The line under its tag (v0.8 E348): what it is, its system, its points. */
+  /** Not drawn (v0.8 E348: To draw is the list's chip in Design): placed from Draft's To draw, opened from here. */
+  function placeIt() {
+    editor.mode = "draft";
+    editor.open.todraw = true;
+  }
   const said = $derived(plant ? [plant.description, plant.system, `${plant.points?.length ?? 0} point${plant.points?.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ") : "");
 </script>
 
@@ -97,7 +102,7 @@
         <span class="tile"><Icon name="plant" size={18} /></span>
         <div class="ptitle">
           <strong class="tag">{plantLabel(plant)}</strong>
-          <span class="sub">{said}</span>
+          <span class="sub">{said}{#if plant && !sheets.length} · <span class="nd">not drawn</span> <button class="link" onclick={placeIt} title="Draft's To draw, to place its view on a sheet">Place it in Draft →</button>{/if}</span>
         </div>
         <span class="grow"></span>
         <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : plant.id), point && (editor.designPick = { plant: [plant.id] }))} title="Set up: its description, device, tag, system and the rest"><Icon name="setup" /></button>
@@ -194,6 +199,17 @@
 </div>
 
 <style>
+  .nd {
+    color: var(--warn);
+  }
+  .link {
+    border: none;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 12px;
+  }
   .save {
     display: flex;
     flex-direction: column;
