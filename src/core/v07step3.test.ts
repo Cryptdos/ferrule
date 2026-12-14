@@ -43,7 +43,7 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     const v = placePlantView(p, pg, g.id, [20, 20]);
     const lay = viewLayout(v);
     // The number's box on the edge; the id's line beside it inside.
-    expect([lay.numH, lay.idH, lay.idsAcross]).toEqual([2, 2, true]);
+    expect([lay.numH, lay.idH]).toEqual([2, 2]);
     const ts = texts(localGeometry(v, elementTexts(v, p)).prims);
     const one = ts.find((x) => x.text === "1")!;
     const l = ts.find((x) => x.text === "L")!;
@@ -76,7 +76,8 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
 
   test("an id longer than two characters is written up its box, the short ones across (v0.8 E15); the view grows taller for it", () => {
     const { p, pg } = sheet();
-    // With *Hide terminal numbers*: the id is in the box (v0.8 E144).
+    // With *Hide terminal numbers*: the id is at the edge, as it's written with numbers shown (v0.8 E352, turning
+    // round E144's and E15's id in the box): small, never turned, a long one and a short one alike.
     const short = addPlant(p, "U1", "", ["11", "12", "14"], { pins: { "11": { id: "C" }, "12": { id: "NC" }, "14": { id: "NO" } } });
     const long = addPlant(p, "U2", "", ["11", "12", "14"], { pins: { "11": { id: "COM" }, "12": { id: "NC" }, "14": { id: "NO" } } });
     short.hideNumbers = true;
@@ -84,11 +85,11 @@ describe("v0.7 step 3: E4, a terminal's number and id", () => {
     const a = viewLayout(placePlantView(p, pg, short.id, [20, 20]));
     const vb = placePlantView(p, pg, long.id, [60, 20]);
     const b = viewLayout(vb);
-    expect([a.idsAcross, b.idsAcross]).toEqual([true, false]);
-    expect(b.h).toBeGreaterThan(a.h);
+    expect(b.h).toBe(a.h);
     const nc = texts(localGeometry(vb, "").prims).find((x) => x.text === "NC")!;
     const com = texts(localGeometry(vb, "").prims).find((x) => x.text === "COM")!;
-    expect([!!nc.vertical, !!com.vertical]).toEqual([false, true]);
+    expect([!!nc.vertical, !!com.vertical]).toEqual([false, false]);
+    expect(nc.size).toBe(com.size);
     // Boxes stay 2 wide and 3 apart.
     expect(b.terms.map((t) => t.x)).toEqual([0, 3, 6]);
   });

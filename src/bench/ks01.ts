@@ -1848,6 +1848,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   }
   plant.fanOut = fanOut;
   plant.fanIn = fanIn;
+  // E352: a meter's view with its numbers shown, and its twin with them hidden. A long id (COM1), a short (L) and a
+  // terminal with none (3): hidden, the named two have no box, their ids at the edge as they're written when shown;
+  // 3 keeps its number in its box.
+  for (const [hidden, x] of [[false, 44], [true, 62]] as const) {
+    const m = addPlant(p, "", hidden ? "Meter, numbers hidden" : "Meter, numbers shown", ["1", "2", "3"], { prefix: "P", pins: { "1": { id: "COM1" }, "2": { id: "L" } } });
+    if (hidden) m.hideNumbers = true;
+    placePlantView(p, page.id, m.id, [x, 10]);
+    plant[hidden ? "idsHidden" : "idsShown"] = m;
+  }
   note(80, 10, [
     "LOCKED BLANK (E354): LOCAL's two legs from the incoming",
     "supply are locked with no number: through Renumber they",
@@ -1863,6 +1872,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "number is a clear line under the left wire's colour.",
     "OUT, IN (E353): OUT's fan isn't In the panel, so its",
     "wires are dashed, field wires; IN's is, so its are solid.",
+    "METERS (E352): numbers hidden, COM1 and L are at the",
+    "edge as when shown, no box; 3, with no id, keeps its box.",
   ]);
   renumber(p);
   refreshConductors(p);
