@@ -137,6 +137,7 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
     expect(sensorKindsFor("0–10 V")[0]!.value).toBe("active-v");
     expect(sensorKindsFor(undefined).every((k) => !k.says)).toBe(true);
     expect(sensorKindsFor("PT1000")).toHaveLength(4);
-    expect(src("DesignProps.svelte")).toContain("Sensor");
+    // Its Sensor step since v0.8 E346.
+    expect(src("PointSetUp.svelte")).toContain("label: \"Sensor\"");
   });
 });

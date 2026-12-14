@@ -4404,7 +4404,7 @@ Statements such as `LA-26` are from the functional specification, `docs/function
 
   **To look at once built.** KS-01 sheet 20: the VAV controllers at 3 rows (two columns); a scratch set of 20 at 5 rows (four columns); Rows cleared, twelve down again.
 
-- [ ] **E346. A point's set-up: a drill-down in its fly-out, and three buttons on its row.** *Tweak. E321, E320, R49, E338 to E341. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups (*Ferrule mock-ups: points UI*, a design canvas). **For the next fix build.***
+- [x] **E346. A point's set-up: a drill-down in its fly-out, and three buttons on its row.** *Built: PR 435.* *Tweak. E321, E320, R49, E338 to E341. Raised and ruled 12 Dec 2026, after build 0.8.211, with the mock-ups (*Ferrule mock-ups: points UI*, a design canvas). **For the next fix build.***
 
   **What's wrong.** *Your remarks:* the points UI is a bit hard to get along with and isn't very transparent to the user. Not plain words: the technical terms ruled before stay. The presentation and the drilling down to the option needed must be well established and simple: in the fly-out, with no other prompts or windows, each answer narrowing the options that follow and getting you closer to the setup needed. On 0.8.211 the point's panel (DE-19, E321) has *Form* as one drop-down of eleven, each a sentence cut off at the box's edge; three lines explaining it under it; *Signal*, *Goes to* and *Channel* drop-downs apart from the wired line; the terminals' roles as drop-downs; and interlocks and expectations below, in the same narrow panel.
 

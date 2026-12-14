@@ -14,6 +14,7 @@
   import ControllerProps from "./ControllerProps.svelte";
   import DesignProps from "./DesignProps.svelte";
   import Flyout from "./Flyout.svelte";
+  import PointFly from "./PointFly.svelte";
   import Icon from "./Icon.svelte";
   import { outputLimit } from "../../core/modules";
   import { plantFlags } from "../checkdots";
@@ -360,7 +361,10 @@
           {/if}
         {/each}
       </div>
-      {#if picked}
+      {#if picked && plantPointPicked}
+        <!-- A field plant's point picked from Unallocated (v0.8 E346): its own fly-out, as on its page. -->
+        <PointFly {editor} plant={picked.plant} point={picked.point} onclose={() => (editor.designPick = { plant: [picked.plant.id] })} />
+      {:else if picked}
         <!-- A channel's or a point's details, in the fly-out (v0.8 E348; E321's panel): a field plant's point (picked from
              Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
         <Flyout
@@ -369,7 +373,7 @@
           icon={plantPointPicked ? "points" : "channel"}
           onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
         >
-          {#if plantPointPicked}<DesignProps {editor} part="point" />{:else}<ControllerProps {editor} part="point" />{/if}
+          <ControllerProps {editor} part="point" />
         </Flyout>
       {:else if shown && setUp}
         <Flyout title="Set up: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>

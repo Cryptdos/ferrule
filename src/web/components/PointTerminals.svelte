@@ -71,13 +71,11 @@
   <p class="hint">None yet.</p>
 {:else if offered.length}
   {#each point.pins as x (x)}
-    <label class="pinrole">
-      <span>{terminalName(x, point.name)}</span>
-      <select value={point.roles?.[x] ?? ""} class:none={!point.roles?.[x]} onchange={(e) => setRole(x, e.currentTarget.value as PinRole | "")}>
-        <option value="">– none –</option>
-        {#each offered as r (r.role)}<option value={r.role}>{r.label}</option>{/each}
-      </select>
-    </label>
+    <!-- Its role as chips (v0.8 E346: no drop-down in a set-up), from its form's roles; picked again, it's let go. -->
+    <div class="pinrole chips" role="group" aria-label="{terminalName(x, point.name)}'s role">
+      <span class="pin">{terminalName(x, point.name)}</span>
+      {#each offered as r (r.role)}<button type="button" class="chip" class:on={point.roles?.[x] === r.role} title={r.does} onclick={() => setRole(x, point.roles?.[x] === r.role ? "" : r.role)}>{r.label}</button>{/each}
+    </div>
   {/each}
   {@const sp = signalPins(point)}
   {@const commons = plantCommons(item)}
@@ -97,6 +95,30 @@
 {/if}
 
 <style>
+  .pinrole.chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 0;
+  }
+  .pinrole.chips .pin {
+    min-width: 4em;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .chip {
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    padding: 1px 9px;
+    font-size: 12px;
+    background: var(--panel);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
   .section {
     margin-top: 6px;
     font-size: 12px;
@@ -182,10 +204,6 @@
   .pinrole.ret {
     font-size: 12px;
     color: var(--text-2);
-  }
-  .pinrole select.none {
-    color: var(--text-3);
-    font-style: italic;
   }
   .amber {
     margin: 0;

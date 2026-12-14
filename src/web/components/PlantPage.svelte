@@ -14,6 +14,7 @@
   import type { Editor } from "../editor.svelte";
   import DesignProps from "./DesignProps.svelte";
   import PlantSetUp from "./PlantSetUp.svelte";
+  import PointFly from "./PointFly.svelte";
   import DesignTable from "./DesignTable.svelte";
   import TerminalsBody from "./TerminalsBody.svelte";
   import Flyout from "./Flyout.svelte";
@@ -201,9 +202,7 @@
     </Flyout>
   {:else if plant && point}
     <!-- The picked point's settings, in the fly-out (v0.8 E348; E321's panel): beside the page where there's room. -->
-    <Flyout title="Point: {point.name}" hint="of {plantLabel(plant)} · another point changes it · Esc closes it" icon="points" onclose={closePoint}>
-      <DesignProps {editor} part="point" />
-    </Flyout>
+    <PointFly {editor} {plant} {point} onclose={closePoint} />
   {:else if plant && setUp}
     <!-- Set up (v0.8 E348): its settings as steps, in the fly-out. -->
     <Flyout title="Set up: {plantLabel(plant)}" hint="{plant.description || 'its settings'} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>

@@ -172,6 +172,8 @@ export class Editor {
     this.designView = "parts";
     this.partsShow = "devices";
   }
+  /** The section a point's fly-out shows (v0.8 E346): its row's three buttons each open it on theirs. Not saved. */
+  pointTab: "setup" | "expectations" | "interlocks" = $state("setup");
   /** A plant whose *Set up* fly-out is to open (v0.8 E348: Check's *Show*), taken by its page. Not saved. */
   setUpAsk: string = $state("");
   /** The finding Check's *Show* came from (v0.8 E348), over the view with *Back to Check* until it's dismissed. */
