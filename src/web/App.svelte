@@ -18,6 +18,8 @@
   const only = (window as { __FERRULE_ONLY__?: string[] }).__FERRULE_ONLY__ ?? [];
   /** The label plates for the engraver (v0.8 E4: *Export label plates…*). */
   const plates = (window as { __FERRULE_PLATES__?: boolean }).__FERRULE_PLATES__ === true;
+  /** The build pack (v0.8 E383: *Export build pack…*). */
+  const pack = (window as { __FERRULE_PACK__?: boolean }).__FERRULE_PACK__ === true;
 
   let editor: Editor | null = $state(null);
   let error = $state("");
@@ -64,7 +66,7 @@
 />
 
 {#if printData}
-  <PrintView project={printData} {autoprint} {solo} {only} {plates} />
+  <PrintView project={printData} {autoprint} {solo} {only} {plates} {pack} />
 {:else if editor}
   <EditorView {editor} onclose={() => void open(null)} onopen={(id) => void open(id)} />
 {:else}
