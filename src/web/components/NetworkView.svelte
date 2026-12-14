@@ -16,6 +16,7 @@
   import type { Editor } from "../editor.svelte";
   import Prims from "./Prims.svelte";
   import Flyout from "./Flyout.svelte";
+  import Steps, { type StepDef } from "./Steps.svelte";
   import Icon from "./Icon.svelte";
   import { plantFlags } from "../checkdots";
   import ProtocolSelect from "./ProtocolSelect.svelte";
@@ -100,6 +101,25 @@
   const hostComms = $derived(net?.port ? editor.project.devices?.find((d) => d.id === editor.project.plant.find((p) => p.id === net.port!.plant)?.device)?.comms : undefined);
   /** What can go on it (v0.8 E328): only plant and equipment the network can take. */
   const candidates = $derived(net ? offeredFor(editor.project, net) : []);
+  let netOpen = $state("");
+  const netSteps: StepDef[] = $derived(
+    net
+      ? [
+          { key: "protocol", label: "Protocol", answer: net.protocol },
+          { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
+          { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
+          ...fields.network.map((f) => ({
+            key: `f:${f.key}`,
+            label: f.label,
+            hint: f.kind === "pick" ? (f.options ?? []).join(", ") : (f.usual ?? ""),
+            answer: net.settings?.[f.key] || undefined,
+            ...(fieldProblem(f, net.settings?.[f.key] ?? "") ? { flag: { level: "warning" as const, text: fieldProblem(f, net.settings?.[f.key] ?? "")! } } : {}),
+          })),
+          { key: "addresses", label: "Addresses", hint: "ours, or by others; used elsewhere", answer: [net.byOthers ? "By others" : "Ours", net.sitsOn ? "the controller sits on it" : "", net.usedElsewhere ? `used elsewhere ${net.usedElsewhere}` : ""].filter(Boolean).join(" · ") },
+          ...(net.kind === "bus" ? [{ key: "return", label: "Return leg", hint: "ends in the panel, or not", answer: net.returnInPanel ? "Ends in the panel" : "Not in the panel" }] : []),
+        ]
+      : [],
+  );
   /** Its fly-out (v0.8 E348): open by *Set up* on the page's head; a network's on one of its three tabs. */
   let setUp = $state(false);
   let tab: "setup" | "devices" | "sets" = $state("setup");
@@ -427,59 +447,9 @@
         <div class="sel">
           {#if tab === "setup"}
           <label>Name <input value={net.name} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { name: e.currentTarget.value }))} /></label>
-          <div class="pair">
-            <label>Protocol <ProtocolSelect value={net.protocol} onchange={(v) => editor.apply((p) => updateNetwork(p, net.id, { protocol: v }))} /></label>
-            <label>Kind
-              <select value={net.kind} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { kind: e.currentTarget.value as "lan" | "bus" }))}>
-                <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
-                <option value="lan">LAN</option>
-                <option value="bus">Bus</option>
-              </select>
-            </label>
-          </div>
-          <label>Port
-            <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
-              title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
-              <option value="">Not set</option>
-              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
-              {#each editor.project.plant.flatMap((it) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])].map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
-            </select>
-          </label>
-          <!-- Its settings (v0.7 E22): the protocol's network fields, each optional. -->
-          {#each fields.network as f (f.key)}
-            {@const v = net.settings?.[f.key] ?? ""}
-            <label title={fieldProblem(f, v) ?? ""}>{f.label}
-              {#if f.kind === "pick"}
-                <select value={v} onchange={(e) => editor.apply((p) => setNetworkSetting(p, net.id, f.key, e.currentTarget.value))}>
-                  <option value="">Not set</option>
-                  {#each f.options ?? [] as o (o)}<option value={o}>{o}</option>{/each}
-                </select>
-              {:else}
-                <input class:bad={!!fieldProblem(f, v)} value={v} placeholder={f.usual ?? (f.kind === "subnet" ? "e.g. 192.168.10.0/24" : f.kind === "ip" ? "e.g. 192.168.10.1" : "")} onchange={(e) => editor.apply((p) => setNetworkSetting(p, net.id, f.key, e.currentTarget.value))} />
-              {/if}
-            </label>
-          {/each}
-          <label class="tick"><input type="checkbox" checked={net.byOthers === true} onchange={(e) => editor.apply((p) => setNetworkAddressing(p, net.id, { byOthers: e.currentTarget.checked }))} /> Addresses by others</label>
-          <!-- The network the controller sits on (v0.8 E323): drawn above it on the diagram; one network at most. -->
-          <label class="tick" title="Drawn above the controller on the diagram, the controller hanging from it, dashed where its addresses are by others. One network at most"><input type="checkbox" checked={net.sitsOn === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { sitsOn: e.currentTarget.checked }))} /> The controller sits on this</label>
-          {#if net.sitsOn}
-            <label title="Typed: nothing past this network is drawn">Beyond it <input value={net.beyond ?? ""} placeholder="e.g. to the site WAN, by others" onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { beyond: e.currentTarget.value }))} /></label>
-          {/if}
-          <label title="On the job's other panels: a list or ranges, which Check treats as taken">Addresses used elsewhere
-            <input value={net.usedElsewhere ?? ""} placeholder="e.g. 192.168.10.1 to .20, 10000 to 10020" onchange={(e) => editor.apply((p) => setNetworkAddressing(p, net.id, { usedElsewhere: e.currentTarget.value }))} />
-          </label>
-          {#if hostComms}
-            <p class="hint">
-              {#if net.kind === "lan" && hostComms.ethernet?.length}Its port speaks {hostComms.ethernet.join(", ")}.{/if}
-              {#if net.kind === "bus" && hostComms.serial?.length}Its port speaks {hostComms.serial.join(", ")}.{/if}
-              {#if net.kind === "bus" && hostComms.busMax} It takes {hostComms.busMax} devices.{/if}
-              (From its port's owner's device.)
-            </p>
-          {/if}
-          {#if net.kind === "bus"}
-            <!-- The network's (v0.8 E299): its sets' blocks on a sheet take RETURN terminals. -->
-            <label class="tick"><input type="checkbox" checked={net.returnInPanel === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { returnInPanel: e.currentTarget.checked }))} /> Its return leg ends in the panel</label>
-          {/if}
+          <!-- Its settings as steps (v0.8 E348): Protocol, Kind, Port, its protocol's fields (Baud rate, Parity and stop
+               bits…), Addresses, Return leg on a bus. -->
+          <Steps steps={netSteps} bind:open={netOpen} body={netBody} />
             <div class="netbtns">
               <button class="danger" onclick={() => {
                 if (confirm(`Delete ${net.name}? Its devices stay, on no network.`)) editor.apply((p) => deleteNetwork(p, net.id));
@@ -555,7 +525,82 @@
   </div>
 </div>
 
+{#snippet netBody(k: string)}
+  {#if net}
+    {#if k === "protocol"}
+      <ProtocolSelect value={net.protocol} onchange={(v) => editor.apply((p) => updateNetwork(p, net.id, { protocol: v }))} />
+    {:else if k === "kind"}
+      <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
+      <div class="chips">
+        <button class="chip" class:on={net.kind === "lan"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" }))}>LAN</button>
+        <button class="chip" class:on={net.kind === "bus"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" }))}>Bus</button>
+      </div>
+    {:else if k === "port"}
+          <label>
+            <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
+              title={net.kind === "lan" ? "The switch's (or a device's) ports it's on: a group of Ethernet ports, or of terminals marked as a serial port, in Terminals…" : "The controller's (or a device's) serial port it's on: a group of terminals marked as a serial port in Terminals…"}>
+              <option value="">Not set</option>
+              <!-- A LAN can be on a group of Ethernet ports, a switch's (v0.6 E48). -->
+              {#each editor.project.plant.flatMap((it) => [...new Set([...portGroups(it), ...(net.kind === "lan" ? ethernetGroups(it) : [])])].map((g) => ({ it, g }))) as o (o.it.id + o.g)}<option value="{o.it.id}|{o.g}">{plantLabel(o.it)} {o.g}</option>{/each}
+            </select>
+          </label>
+    {:else if k.startsWith("f:")}
+      {@const f = fields.network.find((x) => `f:${x.key}` === k)}
+      {#if f}
+        {@const v = net.settings?.[f.key] ?? ""}
+        {#if f.kind === "pick"}
+          <div class="chips">
+            {#each f.options ?? [] as o (o)}<button class="chip" class:on={v === o} onclick={() => editor.apply((p) => setNetworkSetting(p, net.id, f.key, o))}>{o}</button>{/each}
+            <button class="chip" class:on={!v} onclick={() => editor.apply((p) => setNetworkSetting(p, net.id, f.key, ""))}>Not set</button>
+          </div>
+        {:else}
+          <input class:bad={!!fieldProblem(f, v)} title={fieldProblem(f, v) ?? ""} value={v} placeholder={f.usual ?? (f.kind === "subnet" ? "e.g. 192.168.10.0/24" : f.kind === "ip" ? "e.g. 192.168.10.1" : "")} onchange={(e) => editor.apply((p) => setNetworkSetting(p, net.id, f.key, e.currentTarget.value))} />
+        {/if}
+      {/if}
+    {:else if k === "addresses"}
+          <label class="tick"><input type="checkbox" checked={net.byOthers === true} onchange={(e) => editor.apply((p) => setNetworkAddressing(p, net.id, { byOthers: e.currentTarget.checked }))} /> Addresses by others</label>
+          <!-- The network the controller sits on (v0.8 E323): drawn above it on the diagram; one network at most. -->
+          <label class="tick" title="Drawn above the controller on the diagram, the controller hanging from it, dashed where its addresses are by others. One network at most"><input type="checkbox" checked={net.sitsOn === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { sitsOn: e.currentTarget.checked }))} /> The controller sits on this</label>
+          {#if net.sitsOn}
+            <label title="Typed: nothing past this network is drawn">Beyond it <input value={net.beyond ?? ""} placeholder="e.g. to the site WAN, by others" onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { beyond: e.currentTarget.value }))} /></label>
+          {/if}
+          <label title="On the job's other panels: a list or ranges, which Check treats as taken">Addresses used elsewhere
+            <input value={net.usedElsewhere ?? ""} placeholder="e.g. 192.168.10.1 to .20, 10000 to 10020" onchange={(e) => editor.apply((p) => setNetworkAddressing(p, net.id, { usedElsewhere: e.currentTarget.value }))} />
+          </label>
+          {#if hostComms}
+            <p class="hint">
+              {#if net.kind === "lan" && hostComms.ethernet?.length}Its port speaks {hostComms.ethernet.join(", ")}.{/if}
+              {#if net.kind === "bus" && hostComms.serial?.length}Its port speaks {hostComms.serial.join(", ")}.{/if}
+              {#if net.kind === "bus" && hostComms.busMax} It takes {hostComms.busMax} devices.{/if}
+              (From its port's owner's device.)
+            </p>
+          {/if}
+    {:else if k === "return"}
+          {#if net.kind === "bus"}
+            <!-- The network's (v0.8 E299): its sets' blocks on a sheet take RETURN terminals. -->
+            <label class="tick"><input type="checkbox" checked={net.returnInPanel === true} onchange={(e) => editor.apply((p) => updateNetwork(p, net.id, { returnInPanel: e.currentTarget.checked }))} /> Its return leg ends in the panel</label>
+          {/if}
+    {/if}
+  {/if}
+{/snippet}
+
 <style>
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 3px 12px;
+    background: var(--panel);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
   .nview {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);

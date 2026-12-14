@@ -17,6 +17,8 @@
   import TypeBadge from "./TypeBadge.svelte";
   import PointTerminals from "./PointTerminals.svelte";
   import FollowDelay from "./FollowDelay.svelte";
+  import Steps, { type StepDef } from "./Steps.svelte";
+  import { terminalLabel } from "../../core/terminals";
 
   let { editor, part }: { editor: Editor; part: "strip" | "point" } = $props();
 
@@ -47,6 +49,58 @@
     const id = module.id;
     if (editor.apply((p) => updatePoint(p, id, name, patch)) && patch.name) editor.designPick = { plant: [id], point: patch.name.trim() };
   };
+  /** A channel's steps (v0.8 E348): what's on it, its signal, its output's kind and most (E338), its terminals. */
+  let chanOpen = $state("");
+  type On = ReturnType<typeof pointOnChannel>;
+  function chanSteps(on: On): StepDef[] {
+    if (!module || !point) return [];
+    const lim = outputLimit(editor.project, module, point);
+    const mod = moduleOutputs(module);
+    const odd = (k: "type" | "maxA") => !!lim && !lim.power && mod[k] !== undefined && lim[k] !== mod[k];
+    const roles = point.pins.length ? point.pins.map((t) => terminalLabel(module, t)).join(" ") : "";
+    return [
+      { key: "point", label: "Point", hint: "drag one onto it from Unallocated", answer: on ? pointName(editor.project, on.plant, on.point) : point.label ? `spare · ${point.label}` : "spare" },
+      { key: "signal", label: "Signal", hint: "from the list for the types it takes", answer: point.signal || (on ? undefined : "Not set") },
+      ...(lim && !lim.power
+        ? [{ key: "output", label: "Output", hint: "a relay's contact, or a transistor", answer: lim.type ? `${OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}${lim.typeFromDevice ? " · its device's" : odd("type") ? " · set here" : ""}` : undefined }]
+        : []),
+      ...(lim ? [{ key: "max", label: "Max current", hint: "the most it can switch", answer: lim.maxA ? `${lim.maxA} A${lim.maxFromDevice ? " · its device's" : odd("maxA") ? " · set here" : ""}` : undefined }] : []),
+      { key: "terms", label: "Terminals", hint: "each with its role", answer: roles || undefined },
+    ];
+  }
+  /** Its digital outputs' kind and most as most of them have them: the module's, which a channel can differ from. */
+  function moduleOutputs(m: NonNullable<typeof module>): { type?: string; maxA?: number } {
+    const ls = (m.points ?? []).map((q) => outputLimit(editor.project, m, q)).filter((l) => !!l && !l.power);
+    const most = <T,>(xs: (T | undefined)[]) => {
+      const n = new Map<T, number>();
+      for (const x of xs) if (x !== undefined) n.set(x, (n.get(x) ?? 0) + 1);
+      return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+    };
+    return { type: most(ls.map((l) => l!.type)), maxA: most(ls.map((l) => l!.maxA)) };
+  }
+  let modOpen = $state("");
+  const outs = $derived(module ? (module.points ?? []).filter((q) => { const l = outputLimit(editor.project, module, q); return !!l && !l.power; }) : []);
+  const modOut = $derived(module ? moduleOutputs(module) : {});
+  const modSteps: StepDef[] = $derived(
+    module && ctrl
+      ? [
+          { key: "type", label: "Type", answer: moduleTypeName(module.module!) },
+          ...(moduleType(module.module!.type).channels ? [{ key: "channels", label: "Channels", answer: String(module.module!.channels ?? 8) }] : []),
+          { key: "address", label: "Address", hint: "rail order, or as its DIP switches", answer: `${slotAddress(editor.project, ctrl, slotIndex)}${module.module!.address ? " · set by hand" : " · rail order"}` },
+          { key: "device", label: "Device", hint: "the real module it is", answer: device?.name },
+          ...(outs.length
+            ? [{ key: "outputs", label: "Outputs", hint: "its digital outputs' kind and most", answer: [modOut.type ? OUTPUT_TYPES.find((t) => t.value === modOut.type)?.label : "", modOut.maxA ? `${modOut.maxA} A` : ""].filter(Boolean).join(", ") || undefined }]
+            : []),
+        ]
+      : [],
+  );
+  /** Every digital output given one kind or most (v0.8 E348): the module's, each channel still set apart after. */
+  function setOutputs(patch: { outType?: "relay" | "transistor" | ""; maxA?: number }) {
+    if (!module) return;
+    const id = module.id;
+    const names = outs.map((q) => q.name);
+    editor.apply((p) => names.forEach((n) => updateChannel(p, id, n, patch)));
+  }
   /** Its device, picked here (v0.8 E292), as a plant's is in its block. */
   const devRow = $derived(module ? deviceRows(editor.project).find((r) => r.key === `plant:${module.id}`) : undefined);
   const offered = $derived(devRow ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, devRow) || d.id === device?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
@@ -62,26 +116,10 @@
   {@const on = pointOnChannel(editor.project, { module: module.id, point: point.name })}
   <div class="grid">
     {#if types.length}
+      <!-- A channel as steps (v0.8 E348, E338, E340): Point, Signal, Output and Max current where it's a digital output,
+           Terminals. An output set here against its module's is marked on its row. -->
       <div class="line wide">Takes {#each types as t (t)}<TypeBadge type={t} />{/each}{#if types.length === 2}<span class="hint">(a universal input)</span>{:else if types.length === 4}<span class="hint">(a universal channel)</span>{/if}</div>
-      {#if on}
-        <div class="line wide">
-          <span>{pointName(editor.project, on.plant, on.point)}</span>
-          <button onclick={() => editor.apply((p) => allocate(p, on.plant.id, on.point.name, null))} title="Take the point off this channel">Unallocate</button>
-        </div>
-        <label>Label <input value={channelLabel(editor.project, module, point)} disabled title="It follows the point on this channel" /></label>
-      {:else}
-        <p class="hint wide">Spare: drag a point onto it from Unallocated.</p>
-        <label>Label
-          <input value={point.label ?? ""} placeholder="What it does on this job, e.g. SF-01 running" title="Printed along its wire under the module's terminals, and in the IO schedule" onchange={(e) => setPoint(point.name, { label: e.currentTarget.value })} />
-        </label>
-      {/if}
-      <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
-      <label>Signal
-        <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value }))}>
-          <option value="">Not set</option>
-          {#each signalsFor(module, point) as s (s)}<option value={s}>{s}</option>{/each}
-        </select>
-      </label>
+      <div class="wide"><Steps steps={chanSteps(on)} bind:open={chanOpen} body={chanBody} /></div>
     {:else}
       <label>Name <input value={point.name} onchange={(e) => setPoint(point.name, { name: e.currentTarget.value })} /></label>
       <label>Form
@@ -95,8 +133,8 @@
         </select>
       </label>
     {/if}
-    <!-- A digital output's kind and most, a power output's most (v0.8 E338, E339): its own, or its device's where it holds one. -->
-    {#if outputLimit(editor.project, module, point)}
+    <!-- A power output's most (v0.8 E339), on a point that isn't a channel: its own, or its device's. -->
+    {#if !types.length && outputLimit(editor.project, module, point)}
       {@const lim = outputLimit(editor.project, module, point)!}
       {#if !lim.power}
         <label title={lim.typeFromDevice ? "Its module's device says, for all its digital outputs" : "A relay's contact, or a transistor, which switches DC only: Check warns where one switches AC"}>Type
@@ -112,7 +150,7 @@
         {#if lim.maxFromDevice}<span class="hint">From its device</span>{/if}
       </label>
     {/if}
-    <div class="wide pterms"><PointTerminals {editor} item={module} {point} /></div>
+    {#if !types.length}<div class="wide pterms"><PointTerminals {editor} item={module} {point} /></div>{/if}
     {#if !types.length && isOutputForm(point.form)}
       <div class="section wide">In Simulate</div>
       <label class="tick wide"><input type="radio" checked={!point.follows?.length} onchange={() => setPoint(point.name, { follows: null })} /> Clicked</label>
@@ -136,51 +174,19 @@
   </div>
 {:else if part === "strip" && module && ctrl}
   {@const m = module.module!}
-  <!-- A module's settings, one line under the rail (v0.8 E292, option B). -->
-  <div class="strip">
-    <div class="who"><strong>{plantLabel(module)}</strong> <span class="hint">module {slotIndex + 1} of {ctrl.slots.length}</span></div>
-    <label>Type
-      <select value={m.type} onchange={(e) => editor.apply((p) => updateModule(p, module.id, { type: e.currentTarget.value as ModuleType }))}>
-        {#each MODULE_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
-      </select>
+  <!-- A module's set-up as steps (v0.8 E348, in place of E292's strip under the rail): Type, Channels, Address, Device, and
+       its digital outputs' kind and most, set for all of them at once (E338: a channel set apart is marked on its row). -->
+  <div class="who"><strong>{plantLabel(module)}</strong> <span class="hint">module {slotIndex + 1} of {ctrl.slots.length}</span></div>
+  <Steps steps={modSteps} bind:open={modOpen} body={modBody} />
+  <div class="links">
+    {#each viewsOf(editor.project, module.id) as v (v.el.id)}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}<span class="hint">not drawn yet</span>{/each}
+  </div>
+  {#if sharedPins(module).length > 1}
+    <label class="tick" title="Its commons (C, RET, 0 V) are joined inside the module, as its datasheet has it: one return carries them all, in Simulate and the wiring check, and its view shows the link">
+      <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside
     </label>
-    {#if moduleType(m.type).channels}
-      <label>Channels
-        <input class="short" type="number" min="1" max="64" value={m.channels ?? 8} title="The count: Generate in Terminals… makes its terminals" onchange={(e) => editor.apply((p) => updateModule(p, module.id, { channels: Number(e.currentTarget.value) }))} />
-      </label>
-    {/if}
-    <label title={m.address ? "Set by hand: clear it for rail order" : "Rail order"}>Address
-      <input
-        class="short"
-        type="number"
-        min="1"
-        max="255"
-        value={slotAddress(editor.project, ctrl, slotIndex)}
-        onchange={(e) => {
-          const v = e.currentTarget.value;
-          const c = ctrl.id;
-          const i = slotIndex;
-          editor.apply((p) => setSlotAddress(p, c, i, v === "" ? null : Number(v)));
-        }}
-      />
-    </label>
-    <label>Device
-      <select value={device?.id ?? ""} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is">
-        <option value="">None yet</option>
-        {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
-      </select>
-    </label>
-    <span class="links">
-      <!-- With no device, the Devices window itself (v0.8 E279). -->
-      {#if device}<button class="link" onclick={() => editor.goToDevice(device.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}
-      {#each viewsOf(editor.project, module.id) as v (v.el.id)}<button class="link" onclick={() => editor.goTo(v.el.id)} title="Go to it on the drawing">sheet {v.page.number}, column {v.address.split("-")[1]}</button>{:else}<span class="hint">not drawn yet</span>{/each}
-    </span>
-    {#if sharedPins(module).length > 1}
-      <label class="tick" title="Its commons (C, RET, 0 V) are joined inside the module, as its datasheet has it: one return carries them all, in Simulate and the wiring check, and its view shows the link">
-        <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside
-      </label>
-    {/if}
-    <span class="grow"></span>
+  {/if}
+  <div class="acts">
     <button disabled={slotIndex <= 0} onclick={() => move(-1)}>← Move</button>
     <button disabled={slotIndex >= ctrl.slots.length - 1} onclick={() => move(1)}>Move →</button>
     <button onclick={() => editor.openTerminals(module.id)}>Terminals…</button>
@@ -229,7 +235,116 @@
   </div>
 {/if}
 
+{#snippet modBody(k: string)}
+  {#if module && ctrl}
+    {@const m = module.module!}
+    {#if k === "type"}
+      <select value={m.type} onchange={(e) => editor.apply((p) => updateModule(p, module.id, { type: e.currentTarget.value as ModuleType }))}>
+        {#each MODULE_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+      </select>
+    {:else if k === "channels"}
+      <input class="short" type="number" min="1" max="64" value={m.channels ?? 8} title="The count: Generate in Terminals… makes its terminals" onchange={(e) => editor.apply((p) => updateModule(p, module.id, { channels: Number(e.currentTarget.value) }))} />
+    {:else if k === "address"}
+      <input
+        class="short"
+        type="number"
+        min="1"
+        max="255"
+        value={slotAddress(editor.project, ctrl, slotIndex)}
+        title={m.address ? "Set by hand: clear it for rail order" : "Rail order"}
+        onchange={(e) => {
+          const v = e.currentTarget.value;
+          const c = ctrl.id;
+          const i = slotIndex;
+          editor.apply((p) => setSlotAddress(p, c, i, v === "" ? null : Number(v)));
+        }}
+      />
+    {:else if k === "device"}
+      <select value={device?.id ?? ""} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is">
+        <option value="">None yet</option>
+        {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+      </select>
+      <!-- With no device, the Devices window itself (v0.8 E279). -->
+      <p>{#if device}<button class="link" onclick={() => editor.goToDevice(device.id)} title="The Devices window with its device picked, to edit it">Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])} title="The Devices window: make a device there, then pick it here">Devices →</button>{/if}</p>
+    {:else if k === "outputs"}
+      {@const fromDev = outputLimit(editor.project, module, outs[0]!)}
+      {#if fromDev?.typeFromDevice}
+        <p class="hint">Its device says {OUTPUT_TYPES.find((t) => t.value === fromDev.type)?.label ?? fromDev.type}{fromDev.maxFromDevice ? `, ${fromDev.maxA} A` : ""}, for all its digital outputs.</p>
+      {:else}
+        <div class="chips">
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} onclick={() => setOutputs({ outType: t.value })}>{t.label}</button>{/each}
+        </div>
+      {/if}
+      {#if !fromDev?.maxFromDevice}
+        <label>Max current, each <span class="amps"><input type="number" min="0" step="any" value={modOut.maxA ?? ""} placeholder="–" onchange={(e) => setOutputs({ maxA: Number(e.currentTarget.value) || 0 })} /> A</span></label>
+      {/if}
+      <p class="hint">Set for all {outs.length} of its digital outputs; a channel set apart after is marked on its row.</p>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet chanBody(k: string)}
+  {#if module && point}
+    {@const on = pointOnChannel(editor.project, { module: module.id, point: point.name })}
+    {@const lim = outputLimit(editor.project, module, point)}
+    {#if k === "point"}
+      {#if on}
+        <div class="line"><span>{pointName(editor.project, on.plant, on.point)}</span><button onclick={() => editor.apply((p) => allocate(p, on.plant.id, on.point.name, null))} title="Take the point off this channel">Unallocate</button></div>
+        <label>Label <input value={channelLabel(editor.project, module, point)} disabled title="It follows the point on this channel" /></label>
+      {:else}
+        <p class="hint">Spare: drag a point onto it from Unallocated.</p>
+        <label>Label <input value={point.label ?? ""} placeholder="What it does on this job, e.g. SF-01 running" title="Printed along its wire under the module's terminals, and in the IO schedule" onchange={(e) => setPoint(point.name, { label: e.currentTarget.value })} /></label>
+      {/if}
+    {:else if k === "signal"}
+      <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
+      <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value }))}>
+        <option value="">Not set</option>
+        {#each signalsFor(module, point) as sg (sg)}<option value={sg}>{sg}</option>{/each}
+      </select>
+    {:else if k === "output" && lim}
+      {#if lim.typeFromDevice}
+        <p class="hint">Its module's device says {OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}, for all its digital outputs.</p>
+      {:else}
+        <div class="chips">
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={point.outType === t.value} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value }))}>{t.label}</button>{/each}
+          <button class="chip" class:on={!point.outType} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" }))}>Not said</button>
+        </div>
+        <p class="hint">A transistor switches DC only: Check warns where one switches AC.</p>
+      {/if}
+    {:else if k === "max" && lim}
+      <label title={lim.maxFromDevice ? "Its module's device says" : lim.power ? "The most it can give, amps" : "The most it can switch, amps: Simulate and Check read what it switches against it"}>Max current
+        <span class="amps"><input type="number" min="0" step="any" value={lim.maxA ?? ""} placeholder="–" disabled={lim.maxFromDevice} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { maxA: Number(e.currentTarget.value) || 0 }))} /> A</span>
+        {#if lim.maxFromDevice}<span class="hint">From its device</span>{/if}
+      </label>
+    {:else if k === "terms"}
+      <div class="pterms"><PointTerminals {editor} item={module} {point} /></div>
+    {/if}
+  {/if}
+{/snippet}
+
 <style>
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    padding: 3px 12px;
+    background: var(--panel);
+  }
+  .chip.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
+  }
   /* One line under the rail (v0.8 E292): labels over their boxes, the buttons at the right; it wraps rather than grow a card. */
   .strip {
     display: flex;
