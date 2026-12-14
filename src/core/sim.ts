@@ -26,7 +26,7 @@ import { roleFeeds, plantLabel } from "./model";
 import { contactPins, isAnalogueForm, throughPins, pinWithRole, plantCommons, pointName, pointRef, signalPins } from "./points";
 import { viewsOf } from "./modules";
 import { requireSymbol, changeoverTerms, contactKind, contactName, contactOperator, isolatorAux, mainPoles, isTimerCoil, pushPoles, roleTerminal, selectorPoles, selectorPositions, supplyRoles } from "./symbols";
-import { masterOf } from "./xref";
+import { contactMade, masterOf } from "./xref";
 import { joinGroups, netJoins } from "./conductors";
 import { displayTag } from "./tags";
 import { terminalLabel } from "./terminals";
@@ -273,6 +273,12 @@ export function compile(project: Project): Circuit {
       const master = masterOf(project, el)?.el;
       /** Is this contact operated? Coil-driven, or a manual input. */
       const operated = (s: SimState): boolean => {
+        if (master?.symbol === "pushbutton") return (s.inputs[master.id] ?? 0) === 1;
+        // A contact apart from its selector is made in its positions (v0.8 E363): operated where it differs from rest.
+        if (master?.symbol === "selector") {
+          const made = contactMade(project, el).includes(s.inputs[master.id] ?? 0);
+          return contactKind(el) === "nc" ? !made : made;
+        }
         if (master) {
           // A contact on a timer coil follows the timer's function, unless it's one of its plain contacts.
           // A flagged coil's contacts go over as if it had pulled in (v0.8 E22).

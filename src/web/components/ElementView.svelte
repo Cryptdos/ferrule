@@ -2,7 +2,7 @@
   import type { Element, Project } from "../../core/model";
   import { localGeometry } from "../../core/symbols";
   import { displayTag, elementTexts } from "../../core/tags";
-  import { contactTable, contactTableAt, contactTablePrims, isMaster } from "../../core/xref";
+  import { contactTable, contactTableAt, contactTablePrims, contactTableW, isMaster, positionTablePrims } from "../../core/xref";
   import Prims from "./Prims.svelte";
 
   let {
@@ -26,6 +26,8 @@
   const table = $derived.by(() => {
     if (!isMaster(el)) return [];
     const rows = given ?? contactTable(project, el);
+    // A selector's positions table (v0.8 E363), drawn as a coil's table is.
+    if (el.symbol === "selector") return positionTablePrims(rows, contactTableAt(el, geom.body, rows.length), displayTag(el, project), contactTableW(el));
     return contactTablePrims(rows, contactTableAt(el, geom.body, rows.length), displayTag(el, project));
   });
   // "@logo" shows the project's title block logo, wherever it's wanted (a cover sheet).

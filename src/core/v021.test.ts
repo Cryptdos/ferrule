@@ -91,21 +91,23 @@ describe("step 2b: Markdown, push buttons, selectors", () => {
     expect(localGeometry(old, "S2").terminals.map((t) => t.name)).toEqual(["11", "12"]);
   });
 
-  test("a 3-position changeover: common 2, I side 3, II side 1, open in 0; names drawn as the legend (23)", async () => {
+  test("a 3-position switch, a pole made in I and one in II (v0.8 E363, in place of a changeover), open in 0; names drawn as the legend (23)", async () => {
     const { compile, initialState, toggle } = await import("./sim");
     const { connect } = await import("./ops");
     const { controlBusbars } = await import("./testing");
     const { p, pg } = sheet();
     const { cct, ov } = controlBusbars(p, pg);
-    const s = addElement(p, pg, "selector", [40, 40], { params: { positions: "3", changeover: true, pos1: "SUPPLY 1", pos0: "OFF", pos2: "SUPPLY 2" } });
+    const s = addElement(p, pg, "selector", [40, 40], { params: { positions: "3", poles: 2, made: "1;2", pos1: "SUPPLY 1", pos0: "OFF", pos2: "SUPPLY 2" } });
     const g = localGeometry(s, "S1");
-    expect(g.terminals.map((t) => t.name).sort()).toEqual(["1", "2", "3"]);
-    expect(g.prims.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""))).toEqual(expect.arrayContaining(["SUPPLY 1", "OFF", "SUPPLY 2"]));
+    expect(g.terminals.map((t) => t.name).sort()).toEqual(["13", "14", "23", "24"]);
+    // The legend gives each position's code with its name (v0.8 E363).
+    expect(g.prims.filter((x) => x.t === "text").map((x) => (x.t === "text" ? x.text : ""))).toEqual(expect.arrayContaining(["I SUPPLY 1", "0 OFF", "II SUPPLY 2"]));
     const k1 = addElement(p, pg, "coil", [20, 70]);
     const k2 = addElement(p, pg, "coil", [60, 70]);
-    connect(p, pg, [cct.id, "39"], [s.id, "2"]);
-    connect(p, pg, [s.id, "3"], [k1.id, "A1"]);
-    connect(p, pg, [s.id, "1"], [k2.id, "A1"]);
+    connect(p, pg, [cct.id, "39"], [s.id, "13"]);
+    connect(p, pg, [cct.id, "42"], [s.id, "23"]);
+    connect(p, pg, [s.id, "14"], [k1.id, "A1"]);
+    connect(p, pg, [s.id, "24"], [k2.id, "A1"]);
     connect(p, pg, [k1.id, "A2"], [ov.id, "20"]);
     connect(p, pg, [k2.id, "A2"], [ov.id, "60"]);
     const c = compile(p);
@@ -119,7 +121,7 @@ describe("step 2b: Markdown, push buttons, selectors", () => {
     st = toggle(c, st, s.id);
     expect([st.energised[k1.id], st.energised[k2.id]]).toEqual([false, true]);
     // In Simulate the position it's in is boxed (and drawn bold).
-    const boxed = localGeometry({ ...s, params: { ...s.params, __pos: 2 } }, "S1").prims.find((x) => x.t === "text" && x.text === "SUPPLY 2");
+    const boxed = localGeometry({ ...s, params: { ...s.params, __pos: 2 } }, "S1").prims.find((x) => x.t === "text" && x.text === "II SUPPLY 2");
     expect(boxed && boxed.t === "text" && boxed.bold).toBe(true);
   });
 });

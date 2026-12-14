@@ -169,9 +169,9 @@ export interface DeviceEntry {
   auxNc?: number;
   /** A contactor's normally closed main poles (v0.8 E369): Check compares its main contacts'. */
   mainNc?: number;
-  /** A selector's positions and whether its poles change over (v0.8 E291). */
+  /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
-  changeover?: boolean;
+  made?: string;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -318,9 +318,9 @@ export interface ProjectDevice {
   auxNc?: number;
   /** A contactor's normally closed main poles (v0.8 E369): Check compares its main contacts'. */
   mainNc?: number;
-  /** A selector's positions and whether its poles change over (v0.8 E291). */
+  /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
-  changeover?: boolean;
+  made?: string;
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -387,7 +387,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
 }
 
 /** The fields a device sets on its part (v0.8 E291), by name. */
-export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "mainNc" | "positions" | "changeover" | "testPin" | "safety" | "rating" | "thread";
+export type DrivenField = "timing" | "code" | "aux" | "auxNc" | "mainNc" | "positions" | "made" | "testPin" | "safety" | "rating" | "thread";
 /** Each as read from a file or the library (v0.8 E291): a value it can be, or nothing. */
 export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, DrivenField> {
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
@@ -399,7 +399,7 @@ export function drivenFields(o: Record<string, unknown>): Pick<ProjectDevice, Dr
     auxNc: count(o.auxNc, 0, 3),
     mainNc: count(o.mainNc, 0, 4),
     positions: count(o.positions, 2, 4),
-    changeover: typeof o.changeover === "boolean" ? o.changeover : undefined,
+    made: typeof o.made === "string" && /^[0-9,;]+$/.test(o.made) ? o.made : undefined,
     testPin: typeof o.testPin === "boolean" ? o.testPin : undefined,
     safety: typeof o.safety === "boolean" ? o.safety : undefined,
     rating: text(o.rating),
@@ -583,7 +583,7 @@ const FIELD_LABEL: Record<string, string> = {
   auxNc: "Auxiliary poles NC",
   mainNc: "Normally closed main poles",
   positions: "Positions",
-  changeover: "Changeover",
+  made: "Positions table",
   testPin: "Lamp test terminal (T)",
   safety: "Safety isolating",
   rating: "Rating",

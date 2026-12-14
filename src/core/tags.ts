@@ -6,10 +6,10 @@ import { EARTH_DIST, plantLabel, voltageBand, type Element, type Page, type Proj
 import { textUnits } from "./geometry";
 import { textWidth } from "./textwidth";
 import { drawnFromDevice, withDevice } from "./drives";
-import { coilType, contactPole, isBar, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
+import { coilType, contactPole, isBar, madeCode, selectorPositions, parsePlantPins, ratedByDevice, ratingDevice, requireSymbol, type GeometryText } from "./symbols";
 import { deviceRatingText, transformerRatingText } from "./devices";
 import { colourText } from "./wirecolours";
-import { isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
+import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials } from "./schedules";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
@@ -54,7 +54,8 @@ export function partTag(el: Element, project: Project): string {
   const tag = displayTag(el, project);
   if (el.symbol !== "contact") return tag;
   const m = masterOf(project, el);
-  return m && m.el.symbol === "coil" && tag ? `${tag}/${contactPole(el, isTimed(project, el))}` : tag;
+  // A contact apart from its switch is its switch's tag and its pole, as a relay's are (v0.8 E363): S1-61/2.
+  return m && (m.el.symbol === "coil" || isSwitch(m.el)) && tag ? `${tag}/${contactPole(el, isTimed(project, el))}` : tag;
 }
 
 /** Everything an element needs to draw its texts. */
@@ -73,6 +74,8 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
   const m = masterOf(project, el);
   const masterTag = m ? displayTag(m.el, project) : "";
   const t: GeometryText = { tag: partTag(el, project), xref: xrefText(project, el, masterTag), label: resolveFields(el.label, project, { el: el.id }) };
+  // A contact apart from its selector prints the positions it's made in beside it (v0.8 E363): *I*, *0 + II*.
+  if (m?.el.symbol === "selector" && el.symbol === "contact") t.code = madeCode(selectorPositions(m.el), contactMade(project, el));
   // A contactor's main contacts print their coil's label where their own is empty, and follow it (v0.8 E362).
   const coilLabel = mainContactsCoilLabel(project, el);
   if (coilLabel) Object.assign(t, { label: coilLabel, fromCoil: true });

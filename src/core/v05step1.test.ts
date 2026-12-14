@@ -28,7 +28,8 @@ describe("v0.5 step 1", () => {
 
   test("A40, v0.6 E5: flipped, only the symbol turns over; the tag and label stay exactly where they were", () => {
     const { p, pg } = sheet();
-    for (const [sym, params] of [["contact", { contact: "co" }], ["selector", { changeover: true }]] as const) {
+    // A selector no longer flips (v0.8 E363: no changeover poles); a changeover contact does.
+    for (const [sym, params] of [["contact", { contact: "co" }]] as const) {
       const el = addElement(p, pg, sym, [20, 20], { label: "RUN", params });
       const at = (role: string) => {
         const g = localGeometry(el, { tag: "K1", label: "RUN" });

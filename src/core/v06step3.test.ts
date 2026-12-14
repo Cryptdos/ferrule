@@ -114,12 +114,12 @@ import { parseProject } from "./validate";
 import { routePage } from "./routing";
 
 describe("v0.6 step 3: E5, which part flips and which turns", () => {
-  test("only a changeover, a selector with changeover poles and the incoming supply flip (no plant view, v0.7 E8)", () => {
+  test("only a changeover and the incoming supply flip (no plant view, v0.7 E8; no selector, its changeover gone, v0.8 E363)", () => {
     const { p, pg } = sheet();
     const add = (s: string, params: Record<string, string | number | boolean> = {}) => addElement(p, pg, s, [20, 20], { params });
     expect(canFlip(add("contact", { contact: "co" }))).toBe(true);
     expect(canFlip(add("contact"))).toBe(false);
-    expect(canFlip(add("selector", { changeover: true }))).toBe(true);
+    expect(canFlip(add("selector", { changeover: true }))).toBe(false);
     expect(canFlip(add("selector"))).toBe(false);
     expect(canFlip(add("supply"))).toBe(true);
     for (const s of ["pushbutton", "isolator", "fuse", "coil", "lamp", "motor", "transformer", "terminal", "socket", "plug-socket", "earth", "busbar", "rail", "connector-block", "text", "box", "arrow", "image"]) expect(canFlip(add(s))).toBe(false);
@@ -142,16 +142,6 @@ describe("v0.6 step 3: E5, which part flips and which turns", () => {
     rotateElements(p, pg, [t.id]);
     expect(t.rot).toBe(0);
     expect(() => rotateElements(p, pg, [add("earth").id])).toThrow("An earth doesn't turn");
-  });
-
-  test("flipped, only the symbol turns over: a selector's position names, tag and label stay put", () => {
-    const { p, pg } = sheet();
-    const s = addElement(p, pg, "selector", [30, 30], { label: "DUTY", params: { changeover: true, positions: "3", pos1: "SF1", pos0: "OFF", pos2: "SF2" } });
-    const texts = () => Object.fromEntries(localGeometry(s, { tag: "S1", label: "DUTY" }).prims.filter((q) => q.t === "text").map((q) => [q.t === "text" ? q.text : "", q.t === "text" ? q.at : null]));
-    const was = texts();
-    setFlip(p, pg, [s.id], true);
-    const now = texts();
-    for (const k of ["SF1", "OFF", "SF2", "S1", "DUTY"]) expect(now[k]).toEqual(was[k]);
   });
 
   test("a part flipped or turned that no longer can be is drawn the usual way", () => {

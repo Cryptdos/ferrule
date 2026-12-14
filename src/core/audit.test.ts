@@ -85,7 +85,7 @@ describe("push button", () => {
 describe("selector (33, 35, 75)", () => {
   test("3 position, two poles: I closes 13-14, II closes 23-24; an NC pole and a changeover", () => {
     const { p, add, w, top, bottom } = ladder();
-    const s3 = add("selector", 20, 30, { positions: "3", poles: 2, pole1: "I", pole2: "II" });
+    const s3 = add("selector", 20, 30, { positions: "3", poles: 2, made: "1;2" });
     expect(terminalNames(s3)).toEqual(["13", "14", "23", "24"]);
     const h1 = add("lamp", 20, 60);
     const h2 = add("lamp", 40, 60);
@@ -106,9 +106,10 @@ describe("selector (33, 35, 75)", () => {
     s = toggle(c, s, s3.id); // II
     expect([s.lamps[h1.id], s.lamps[h2.id]]).toEqual([false, true]);
     expect(c.inputs.find((i) => i.el === s3.id)?.positions).toEqual(["0", "I", "II"]);
-    // An NC pole numbers 11-12, an NO 13-14; up to four poles. Changeover is the whole switch (v0.5 A43): k1, k2, k4 on every pole.
-    expect(terminalNames(add("selector", 80, 30, { poles: 4, pole1: "nc-I", pole2: "I", pole3: "I", pole4: "I" }))).toEqual(["11", "12", "23", "24", "33", "34", "43", "44"]);
-    expect(terminalNames(add("selector", 100, 30, { poles: 2, changeover: true }))).toEqual(["12", "14", "11", "22", "24", "21"]);
+    // An NC pole numbers 11-12, an NO 13-14; up to four poles. No changeover since v0.8 E363: a pole made in each
+    // position in its place, each set in the positions table.
+    expect(terminalNames(add("selector", 80, 30, { poles: 4, made: "0;1;1;1" }))).toEqual(["11", "12", "23", "24", "33", "34", "43", "44"]);
+    expect(terminalNames(add("selector", 100, 30, { poles: 2, changeover: true }))).toEqual(["13", "14", "23", "24"]);
   });
 
   test("the legend sits under the head; no terminal numbers drawn (34, v0.8 E151)", () => {

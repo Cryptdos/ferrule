@@ -13,12 +13,12 @@ import { deviceById, elementDevice } from "./ga";
 import type { Element, GaItem, ParamValue, Project } from "./model";
 import { EARTH_BAR_THREADS } from "./model";
 import { DEVICE_COL_LABELS, deviceCell, kindColumns, type ProjectDevice } from "./devices";
-import { getSymbol, TIMER_FUNCTIONS } from "./symbols";
+import { getSymbol, selectorMade, TIMER_FUNCTIONS } from "./symbols";
 
 /** One property a device can set on its part. */
 export interface Drive {
   /** The device's field. */
-  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "mainNc" | "safety" | "testPin" | "ways" | "positions" | "changeover" | "rating";
+  field: "code" | "timing" | "poles" | "aux" | "auxNc" | "mainNc" | "safety" | "testPin" | "ways" | "positions" | "made" | "rating";
   /** The part's param it sets. */
   param: string;
   /** As the device's page and the part's Properties name it. */
@@ -40,12 +40,14 @@ export interface Drive {
 export const DRIVES: Drive[] = [
   { field: "timing", param: "mode", label: "Timing", kinds: ["timer"], symbols: ["coil"], terminals: false, type: "select", get options() { return TIMER_FUNCTIONS.map((f) => ({ value: f.value, label: f.label })); } },
   { field: "code", param: "code", label: "Maker's function code", kinds: ["timer"], symbols: ["coil"], terminals: false, type: "text" },
-  { field: "poles", param: "poles", label: "Poles", kinds: ["mcb", "isolator", "fuse", "pushbutton", "selector"], symbols: ["isolator", "fuse", "pushbutton", "selector"], terminals: true, type: "number", min: 1, max: 4 },
+  // A selector's and a push button's device says how many contacts it carries, on it and apart: Check's (v0.8 E363).
+  { field: "poles", param: "poles", label: "Poles", kinds: ["mcb", "isolator", "fuse"], symbols: ["isolator", "fuse"], terminals: true, type: "number", min: 1, max: 4 },
   { field: "aux", param: "aux", label: "Auxiliary poles NO", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
   { field: "auxNc", param: "auxNc", label: "Auxiliary poles NC", kinds: ["mcb", "isolator"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 3 },
   { field: "mainNc", param: "mainNc", label: "Normally closed main poles", kinds: ["contactor"], symbols: ["isolator"], terminals: true, type: "number", min: 0, max: 4 },
   { field: "positions", param: "positions", label: "Positions", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "select", options: [{ value: "2", label: "2" }, { value: "3", label: "3" }, { value: "4", label: "4" }] },
-  { field: "changeover", param: "changeover", label: "Changeover", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "bool" },
+  // Its positions table (v0.8 E363), a pole each: in place of *Changeover*.
+  { field: "made", param: "made", label: "Positions table", kinds: ["selector"], symbols: ["selector"], terminals: true, type: "text" },
   { field: "testPin", param: "testPin", label: "Lamp test terminal (T)", kinds: ["lamp"], symbols: ["lamp"], terminals: true, type: "bool" },
   { field: "ways", param: "terminals", label: "Terminals", kinds: ["connBlock"], symbols: ["connector-block"], terminals: true, type: "number", min: 2, max: 24 },
   { field: "ways", param: "ways", label: "Ways", kinds: ["plugSocket"], symbols: ["plug-socket"], terminals: true, type: "number", min: 1, max: 12 },
@@ -102,7 +104,10 @@ export function partDriven(project: Project, el: Element): DrivenParam[] {
   const out: DrivenParam[] = [];
   for (const d of drivesOf(dev, el)) {
     const value = asParam(d, (dev as unknown as Record<string, unknown>)[d.field]);
-    if (value !== undefined) out.push({ drive: d, value, own: ownParam(el, d.param) });
+    if (value === undefined) continue;
+    // A positions table compared as the part has it (v0.8 E363): its poles, in its positions.
+    if (d.field === "made") out.push({ drive: d, value: selectorMade({ ...el, params: { ...el.params, made: value } } as Element), own: selectorMade(el as Element) });
+    else out.push({ drive: d, value, own: ownParam(el, d.param) });
   }
   return out;
 }

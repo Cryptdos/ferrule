@@ -33,7 +33,7 @@ import { tagPrefix } from "./tags";
 import { plantTag, syncPlantViews } from "./ops";
 import { controllerMapEntries } from "./modules";
 import { controllerMapSlots } from "./symbols";
-import { isMaster, masterOf, slavesOf } from "./xref";
+import { isMaster, masterOf, slavesOf, switchPoles } from "./xref";
 
 /**
  * The terminal a conductor takes its number from (v0.3 §2): the first along
@@ -230,19 +230,21 @@ export function renumber(project: Project): RenumberResult {
     for (const el of page.elements) {
       if (!isMaster(el)) continue;
       const slaves = slavesOf(project, el).filter((s) => s.el.symbol !== "isolator");
+      // A switch's contacts apart are numbered on from the poles on it (v0.8 E363): S1-61/3 after its two.
+      const from = switchPoles(el);
       // Under *Lock numbering* (v0.7 E27) a contact keeps the pole it has, as its terminal
       // numbers print from it; one added since takes the lowest pole free. A pole set by hand in
       // Properties is kept always (v0.8 E151: the panel found wired to another pole is one edit).
       const kept = (x: Element) =>
         typeof x.params.pole === "number" && (x.params.poleByHand === true || (numberingLocked(project) && x.params.released !== true));
       if (!slaves.some((x) => kept(x.el))) {
-        slaves.forEach((x, i) => (x.el.params.pole = Math.min(9, i + 1)));
+        slaves.forEach((x, i) => (x.el.params.pole = Math.min(9, from + i + 1)));
         continue;
       }
       const used = new Set(slaves.filter((x) => kept(x.el)).map((x) => x.el.params.pole as number));
       for (const x of slaves) {
         if (kept(x.el)) continue;
-        let n = 1;
+        let n = from + 1;
         while (used.has(n) && n < 9) n++;
         used.add(n);
         x.el.params.pole = n;

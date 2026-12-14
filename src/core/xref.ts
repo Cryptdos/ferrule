@@ -11,13 +11,31 @@ import { columnOf, lineUnits, textUnits, type Rect, type Vec } from "./geometry"
 import type { Element, Page, Project } from "./model";
 import { locatedById } from "./elementindex";
 import { collisionSuffix } from "./numbering";
-import { coilType, contactKind, contactMarkMap, contactPole, isolatorAux, isTimerCoil, type CoilType, type Prim } from "./symbols";
+import { coilType, contactKind, contactMarkMap, contactPole, isolatorAux, isTimerCoil, parseMade, positionCode, pushPoles, selectorNames, selectorPoles, selectorPositions, type CoilType, type Prim } from "./symbols";
 
-export const MASTER_SYMBOLS = new Set(["coil"]);
+// A selector or a push button drives the contacts drawn apart from it (v0.8 E363), as a coil does.
+export const MASTER_SYMBOLS = new Set(["coil", "selector", "pushbutton"]);
 const SLAVE_SYMBOLS = new Set(["contact"]);
 
 export function isMaster(el: Element): boolean {
   return MASTER_SYMBOLS.has(el.symbol);
+}
+
+/** A switch, drawn once with its head on its first pole, whose further contacts are drawn apart (v0.8 E363). */
+export function isSwitch(el: Pick<Element, "symbol">): boolean {
+  return el.symbol === "selector" || el.symbol === "pushbutton";
+}
+
+/** The poles drawn on a switch itself (v0.8 E363): its contacts apart are numbered on from them. */
+export function switchPoles(el: Element): number {
+  return el.symbol === "selector" ? selectorPoles(el).length : el.symbol === "pushbutton" ? pushPoles(el).length : 0;
+}
+
+/** The positions a contact driven by a selector is made in (v0.8 E363): its own, made in I where it has none. */
+export function contactMade(project: Project, el: Element): number[] {
+  const m = masterOf(project, el)?.el;
+  if (!m || m.symbol !== "selector") return [];
+  return parseMade(el.params.made, selectorPositions(m), [1]);
 }
 
 /** Contacts, and the main contacts of a contactor, can be driven by a coil. */
@@ -165,6 +183,7 @@ export function contactTable(project: Project, el: Element): [string, string, st
 
 /** The same rows, each with the contact it describes (none for a spare pole). */
 export function contactRows(project: Project, el: Element): { row: [string, string, string]; id: string }[] {
+  if (el.symbol === "selector") return positionRows(project, el);
   const here = locate(project, el.id)?.page;
   const main: { row: [string, string, string]; id: string }[] = [];
   const poles: { pole: number; row: [string, string, string]; id: string; order: number }[] = [];
@@ -198,9 +217,30 @@ export function contactRows(project: Project, el: Element): { row: [string, stri
   return [...main, ...poles.map(({ row, id }) => ({ row, id }))];
 }
 
+/**
+ * A selector's positions table (v0.8 E363), where it's ticked: a head row of its positions' codes in order, then a
+ * row a pole, the switch's own (`/1`) and those drawn apart (`/3`, with where), each its positions made as `1` and `0`
+ * in the head's order: drawn as dots. A row's id is the contact apart, or none.
+ */
+export function positionRows(project: Project, el: Element): { row: [string, string, string]; id: string }[] {
+  if (el.symbol !== "selector" || el.params.table !== true) return [];
+  const here = locate(project, el.id)?.page;
+  const pos = selectorPositions(el);
+  const face = selectorNames(el).map((n) => n.pos);
+  const flags = (made: number[]) => face.map((i) => (made.includes(i) ? "1" : "0")).join("");
+  const out: { row: [string, string, string]; id: string; pole: number }[] = [];
+  selectorPoles(el).forEach((p, i) => out.push({ row: [`/${i + 1}`, flags(p.closed), ""], id: "", pole: i + 1 }));
+  for (const s of slavesOf(project, el)) {
+    const pole = contactPole(s.el, false);
+    out.push({ row: [`/${pole}`, flags(contactMade(project, s.el)), address(s.page, s.el.pos, here)], id: s.el.id, pole });
+  }
+  out.sort((a, b) => a.pole - b.pole);
+  return [{ row: ["", face.map((i) => positionCode(pos, i)).join(" "), ""], id: "" }, ...out.map(({ row, id }) => ({ row, id }))];
+}
+
 /** Which row of a contact table a point (relative to the table's corner) is on, or -1. */
-export function contactTableRowAt(rows: number, local: Vec): number {
-  if (local[0] < 0 || local[0] > TABLE_W || local[1] < 0) return -1;
+export function contactTableRowAt(rows: number, local: Vec, w = TABLE_W): number {
+  if (local[0] < 0 || local[0] > w || local[1] < 0) return -1;
   const i = Math.floor((local[1] - 0.15) / TABLE_ROW);
   return i >= 0 && i < rows ? i : local[1] < 0.4 ? 0 : -1;
 }
@@ -257,8 +297,52 @@ export function contactTableAt(el: Element, body: Rect, rows: number): Vec {
 }
 
 /** The table's outline, relative to the coil, for picking it up: the coil's tag above it included. */
-export function contactTableRect(rows: number, at: Vec): Rect {
-  return { x: at[0], y: at[1] - TABLE_ROW, w: TABLE_W, h: (rows + 1) * TABLE_ROW + 0.4 };
+export function contactTableRect(rows: number, at: Vec, w = TABLE_W): Rect {
+  return { x: at[0], y: at[1] - TABLE_ROW, w, h: (rows + 1) * TABLE_ROW + 0.4 };
+}
+
+/**
+ * How many rows a master's table has, read from it alone (for the room routes keep): a coil's or a push button's a
+ * row a contact; a selector's, where it's ticked, a head row, its own poles and those apart (v0.8 E363).
+ */
+export function tableRowsOf(el: Element): number {
+  if (el.symbol === "selector") return el.params.table === true ? 1 + selectorPoles(el).length + el.links.length : 0;
+  return el.links.length;
+}
+
+/** A master's table's width (v0.8 E363): a selector's positions table is wider by its positions. */
+export function contactTableW(el: Element): number {
+  return el.symbol === "selector" ? TABLE_TEXT * (2.4 + 2 * selectorNames(el).length) + TABLE_SEP : TABLE_W;
+}
+
+/**
+ * A selector's positions table drawn (v0.8 E363), as a coil's table is: its tag over it; a column a position, headed
+ * by its code; a row a pole, its number, a dot where it's made, and where it's drawn apart after the line.
+ */
+export function positionTablePrims(rows: [string, string, string][], at: Vec, tag = "", w = TABLE_W): Prim[] {
+  if (rows.length < 2) return [];
+  const [x0, top] = at;
+  const heads = rows[0]![1].split(" ");
+  const col = TABLE_TEXT * 2;
+  const first = x0 + TABLE_TEXT * 2.4;
+  const sep = first + col * heads.length;
+  const thin = lineUnits("thin");
+  const out: Prim[] = [
+    ...(tag ? [{ t: "text", at: [x0 + w / 2, top - 0.3], text: tag, size: TABLE_TEXT, anchor: "middle", role: "xref" } as Prim] : []),
+    { t: "line", pts: [[x0, top], [x0 + w, top]], w: thin },
+    { t: "line", pts: [[sep, top], [sep, top + rows.length * TABLE_ROW + 0.3]], w: thin },
+    { t: "line", pts: [[x0, top + TABLE_ROW + 0.1], [x0 + w, top + TABLE_ROW + 0.1]], w: thin },
+  ];
+  heads.forEach((h, j) => out.push({ t: "text", at: [first + col * (j + 0.5), top + TABLE_ROW - 0.15], text: h, size: TABLE_TEXT, anchor: "middle", role: "xref" }));
+  rows.slice(1).forEach(([pole, flags, where], i) => {
+    const y = top + (i + 2) * TABLE_ROW - 0.15;
+    out.push({ t: "text", at: [x0 + 0.1, y], text: pole, size: TABLE_TEXT, anchor: "start", role: "xref" });
+    [...flags].forEach((f, j) => {
+      if (f === "1") out.push({ t: "circle", c: [first + col * (j + 0.5), y - TABLE_TEXT * 0.35], r: TABLE_TEXT * 0.28, fill: true });
+    });
+    if (where) out.push({ t: "text", at: [sep + 0.25, y], text: where, size: TABLE_TEXT, anchor: "start", role: "xref" });
+  });
+  return out;
 }
 
 /** The contact table drawn beside a coil, one row per contact, in the coil's coordinates. */

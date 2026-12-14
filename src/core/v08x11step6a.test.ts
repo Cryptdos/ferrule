@@ -27,8 +27,9 @@ describe("E291: which properties each kind sets", () => {
     expect(byField("mcb")).toEqual(["poles*", "aux*", "auxNc*"]);
     expect(byField("isolator")).toEqual(["poles*", "aux*", "auxNc*"]);
     expect(byField("fuse")).toEqual(["poles*"]);
-    expect(byField("selector")).toEqual(["poles*", "positions*", "changeover*"]);
-    expect(byField("pushbutton")).toEqual(["poles*"]);
+    // A selector's and a push button's poles are Check's, on it and apart; its positions table in place of *Changeover* (v0.8 E363).
+    expect(byField("selector")).toEqual(["positions*", "made*"]);
+    expect(byField("pushbutton")).toEqual([]);
     expect(byField("lamp")).toEqual(["testPin*"]);
     expect(byField("connBlock")).toEqual(["ways*"]);
     expect(byField("plugSocket")).toEqual(["ways*"]);
@@ -122,7 +123,8 @@ describe("E291: an earth bar's thread and ways, taken by hand", () => {
 
 describe("E291: the device's fields", () => {
   test("read from a file only as values they can be", () => {
-    expect(drivenFields({ timing: "off", code: " B ", aux: 0, auxNc: 4, positions: 3, changeover: true, testPin: "yes", safety: false, rating: "", thread: "M7" })).toEqual({ timing: "off", code: "B", aux: 0, positions: 3, changeover: true, safety: false });
+    // *Changeover* went for the positions table (v0.8 E363): a table of digits by commas and semicolons.
+    expect(drivenFields({ timing: "off", code: " B ", aux: 0, auxNc: 4, positions: 3, changeover: true, made: "1;2", testPin: "yes", safety: false, rating: "", thread: "M7" })).toEqual({ timing: "off", code: "B", aux: 0, positions: 3, made: "1;2", safety: false });
     const [d] = parseProjectDevices([{ id: "d1", name: "T", kind: "timer", timing: "flash-on", code: "C" }]);
     expect([d!.timing, d!.code]).toEqual(["flash-on", "C"]);
   });

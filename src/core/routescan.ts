@@ -9,7 +9,7 @@ import type { Rect, Vec } from "./geometry";
 import type { Element, Page, Project, Segment } from "./model";
 import { isBar, localGeometry, textBounds } from "./symbols";
 import { elementTexts } from "./tags";
-import { contactTableAt, contactTableRect, isMaster } from "./xref";
+import { contactTableAt, contactTableRect, contactTableW, isMaster, tableRowsOf } from "./xref";
 import { benchOf } from "./symbols";
 
 export interface RouteFaults {
@@ -79,9 +79,9 @@ function partTexts(project: Project, el: Element): { own: Rect[]; table: Rect | 
     own.push({ x: el.pos[0] + b.x, y: el.pos[1] + b.y, w: b.w, h: b.h });
   }
   let table: Rect | null = null;
-  if (isMaster(el) && el.links.length) {
-    const rows = el.links.length;
-    const t = contactTableRect(rows, contactTableAt(el, g.body, rows));
+  if (isMaster(el) && tableRowsOf(el)) {
+    const rows = tableRowsOf(el);
+    const t = contactTableRect(rows, contactTableAt(el, g.body, rows), contactTableW(el));
     table = { x: el.pos[0] + t.x, y: el.pos[1] + t.y, w: t.w, h: t.h };
   }
   return { own, table };

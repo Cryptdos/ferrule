@@ -497,35 +497,10 @@ export function selectorPositions(el: Element): SelectorPositions {
   const v = el.params.positions;
   return v === "3" || v === "4" ? v : "2";
 }
-/** Each pole's choices, only those that fit the positions (v0.5 A41). Changeover is a setting of the whole switch (A43). */
-const POLE_CHOICES: Record<SelectorPositions, { value: string; label: string }[]> = {
-  "2": [
-    { value: "I", label: "NO, closed in I" },
-    { value: "nc-I", label: "NC, opened in I" },
-  ],
-  "3": [
-    { value: "I", label: "NO, closed in I" },
-    { value: "II", label: "NO, closed in II" },
-    { value: "I+II", label: "NO, closed in I and II" },
-    { value: "nc-I", label: "NC, opened in I" },
-    { value: "nc-II", label: "NC, opened in II" },
-  ],
-  // Closed in exactly one position: a pole closed in two would defeat the switch (A46).
-  "4": [
-    { value: "p1", label: "Closed in 1" },
-    { value: "p2", label: "Closed in 2" },
-    { value: "p3", label: "Closed in 3" },
-    { value: "p4", label: "Closed in 4" },
-  ],
-};
-const SELECTOR_POLE_OPTIONS = [...POLE_CHOICES["3"], ...POLE_CHOICES["4"]];
-/** A pole's choice when it has none that fits: closed in I (II for pole 2 of a 3 position), or in position k on a 4. */
-function poleDefault(pos: SelectorPositions, k: number): string {
-  return pos === "4" ? `p${k}` : pos === "3" && k === 2 ? "II" : "I";
-}
 /** Every pole a changeover (v0.5 A43): ticked on the whole switch, never on a 4 position. */
-export function selectorChangeover(el: Element): boolean {
-  return el.params.changeover === true && selectorPositions(el) !== "4";
+export function selectorChangeover(_el: Element): boolean {
+  // A changeover goes (v0.8 E363): a pole made in each position is set in the positions table.
+  return false;
 }
 /**
  * A selector's settings tidied after a change (v0.5 A41): a pole on a
@@ -534,11 +509,14 @@ export function selectorChangeover(el: Element): boolean {
  */
 export function tidySelector(params: Record<string, ParamValue>): void {
   const pos: SelectorPositions = params.positions === "3" || params.positions === "4" ? params.positions : "2";
-  if (pos === "4") delete params.changeover;
-  for (let k = 1; k <= 4; k++) {
-    const v = params[`pole${k}`];
-    if (v !== undefined && !POLE_CHOICES[pos].some((o) => o.value === v)) delete params[`pole${k}`];
-  }
+  delete params.changeover;
+  // A pole keeps the positions its switch still has (v0.8 E363); none left, its default.
+  if (typeof params.made === "string") params.made = params.made.split(";").map((v, i) => parseMade(v, pos, madeDefault(pos, i + 1)).join(",")).join(";");
+}
+
+/** A selector's positions table as its `made` param holds it, a pole each (v0.8 E363): `1;2`. */
+export function selectorMade(el: Element): string {
+  return selectorPoles(el).map((p) => p.closed.join(",")).join(";");
 }
 
 
@@ -585,26 +563,44 @@ export interface SelectorPole {
   closed12?: number[];
 }
 
-/** A selector's poles, as set up. */
+/** How many positions a selector of a kind has (v0.8 E363): Simulate's indexes 0 to n-1. */
+export function positionCount(pos: SelectorPositions): number {
+  return pos === "2" ? 2 : pos === "3" ? 3 : 4;
+}
+
+/**
+ * The positions a pole is made in (v0.8 E363), kept as Simulate's indexes by commas (`0,2`): those its switch has,
+ * once each, in order. Empty or none that fit: the default given.
+ */
+export function parseMade(v: unknown, pos: SelectorPositions, fallback: number[]): number[] {
+  const n = positionCount(pos);
+  const out = [...new Set(String(v ?? "").split(",").map((x) => x.trim()).filter((x) => /^\d$/.test(x)).map(Number))].filter((x) => x < n).sort((a, b) => a - b);
+  return out.length ? out : fallback;
+}
+
+/** A pole's default (v0.8 E363): made in I (II for pole 2 of a 3 position), or in position k on a 4. */
+export function madeDefault(pos: SelectorPositions, k: number): number[] {
+  return pos === "4" ? [Math.min(3, k - 1)] : pos === "3" && k === 2 ? [2] : [1];
+}
+
+/** Each position's short code, by Simulate's index (v0.8 E363): 0 and I; I, 0 and II; 1 to 4. */
+export function positionCode(pos: SelectorPositions, i: number): string {
+  return pos === "4" ? String(i + 1) : ["0", "I", "II"][i] ?? "";
+}
+
+/** The code a pole is made in (v0.8 E363): *I*, *II*, *0 + II*. */
+export function madeCode(pos: SelectorPositions, made: number[]): string {
+  return made.map((i) => positionCode(pos, i)).join(" + ");
+}
+
+/** A selector's poles, as set up (v0.8 E363): each made in the positions its table says, normally closed where that's its rest (0, or 1). */
 export function selectorPoles(el: Element): SelectorPole[] {
   const pos = selectorPositions(el);
-  const three = pos === "3";
-  const co = selectorChangeover(el);
   const n = Math.max(1, Math.min(4, typeof el.params.poles === "number" ? el.params.poles : 1));
   const out: SelectorPole[] = [];
   for (let i = 1; i <= n; i++) {
-    if (co) {
-      out.push(three ? { kind: "co", closed: [2], closed12: [1] } : { kind: "co", closed: [1], closed12: [0] });
-      continue;
-    }
-    const set = String(el.params[`pole${i}`] ?? "");
-    const v = POLE_CHOICES[pos].some((o) => o.value === set) ? set : poleDefault(pos, i);
-    if (pos === "4") out.push({ kind: "no", closed: [Number(v.slice(1)) - 1] });
-    else if (v === "nc-I") out.push({ kind: "nc", closed: three ? [0, 2] : [0] });
-    else if (v === "nc-II") out.push({ kind: "nc", closed: [0, 1] });
-    else if (v === "II") out.push({ kind: "no", closed: [2] });
-    else if (v === "I+II") out.push({ kind: "no", closed: [1, 2] });
-    else out.push({ kind: "no", closed: [1] });
+    const closed = parseMade(String(el.params.made ?? "").split(";")[i - 1], pos, madeDefault(pos, i));
+    out.push({ kind: closed.includes(0) ? "nc" : "no", closed });
   }
   return out;
 }
@@ -754,6 +750,12 @@ export function pushPoles(el: Element): boolean[] {
   return Array.from({ length: n }, (_, i) => String(el.params[`pole${i + 1}`] ?? ((i + 1) % 2 ? "no" : "nc")) === "nc");
 }
 
+/** The positions a switch's pole is made in, by their code, beside it (v0.8 E363): where a terminal number would be. */
+function poleCode(x: number, code: string, nc = false): Prim {
+  // Clear of a closed contact's fixed contact, which reaches right at its top.
+  return { ...text(x + (nc ? 1.35 : 0.45), TN_TOP - 0.2, code, DETAIL, "start", "xref"), stay: true } as Prim;
+}
+
 /** Push-button head on the left at x = hx. */
 function pushHead(hx: number): Prim[] {
   return [line([hx - 0.4, -0.8], [hx, -0.8], [hx, 0.8], [hx - 0.4, 0.8])];
@@ -899,7 +901,7 @@ const SYMBOLS: SymbolDef[] = [
           const mk = contactMarkMap(el, t?.coil, !!timed);
           const c = contactTerms([mk["21"]!, mk["22"]!], undefined, ["21", "22"]);
           return {
-            prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(contactMid(true, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el)],
+            prims: [...ncContact(0, opOf(el)), ...(timed ? timingMark(contactMid(true, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -0.8, el), ...(t?.code ? [poleCode(0, t.code, true)] : [])],
             terminals: c.terminals,
             body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -0.1, y: -1.3, w: timed ? (timed === "on-off" ? 5.0 : 4.1) : 1.5, h: 2.3 },
           };
@@ -936,7 +938,7 @@ const SYMBOLS: SymbolDef[] = [
           const c = contactTerms([mk["13"]!, mk["14"]!], undefined, ["13", "14"]);
           return {
             // On- and off-delay draws two arcs, reaching 0.9 further out: the tag stands clear of it.
-            prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(contactMid(false, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el)],
+            prims: [...noContact(0, opOf(el)), ...(timed ? timingMark(contactMid(false, opOf(el)), -2.1, timed) : []), ...c.prims, ...tagAndLabel(timed ? (timed === "on-off" ? -4.1 : -3.2) : -1.9, el), ...(t?.code ? [poleCode(0, t.code)] : [])],
             terminals: c.terminals,
             body: { x: timed ? (timed === "on-off" ? -3.6 : -2.7) : -1.3, y: -1.25, w: timed ? (timed === "on-off" ? 3.7 : 2.8) : 1.4, h: 2.25 },
           };
@@ -1028,48 +1030,11 @@ const SYMBOLS: SymbolDef[] = [
         default: "2",
       },
       { key: "poles", label: "Poles", type: "number", min: 1, max: 4, default: 1 },
-      // Every pole a changeover, numbered as makers do (A43): a setting of the whole switch.
-      { key: "changeover", label: "Changeover", type: "bool", default: false, when: (el) => selectorPositions(el) !== "4", fixed: "Not on a 4 position selector" },
-      {
-        key: "pole1",
-        label: "Pole 1",
-        type: "select",
-        default: "I",
-        options: SELECTOR_POLE_OPTIONS,
-        optionsFor: (el) => POLE_CHOICES[selectorPositions(el)],
-        when: (el) => num(el, "poles", 1, 1, 4) >= 1 && !selectorChangeover(el),
-        hideOff: true,
-      },
-      {
-        key: "pole2",
-        label: "Pole 2",
-        type: "select",
-        default: "II",
-        options: SELECTOR_POLE_OPTIONS,
-        optionsFor: (el) => POLE_CHOICES[selectorPositions(el)],
-        when: (el) => num(el, "poles", 1, 1, 4) >= 2 && !selectorChangeover(el),
-        hideOff: true,
-      },
-      {
-        key: "pole3",
-        label: "Pole 3",
-        type: "select",
-        default: "I",
-        options: SELECTOR_POLE_OPTIONS,
-        optionsFor: (el) => POLE_CHOICES[selectorPositions(el)],
-        when: (el) => num(el, "poles", 1, 1, 4) >= 3 && !selectorChangeover(el),
-        hideOff: true,
-      },
-      {
-        key: "pole4",
-        label: "Pole 4",
-        type: "select",
-        default: "I",
-        options: SELECTOR_POLE_OPTIONS,
-        optionsFor: (el) => POLE_CHOICES[selectorPositions(el)],
-        when: (el) => num(el, "poles", 1, 1, 4) >= 4 && !selectorChangeover(el),
-        hideOff: true,
-      },
+      // Its poles' positions (v0.8 E363), set in the positions table in Properties: a pole's Simulate indexes by commas,
+      // the poles by semicolons, `1;0,2`.
+      { key: "made", label: "Positions table", type: "text", default: "", hidden: true },
+      // Its positions table on the sheet (v0.8 E363): ticked to start where it has more than two positions.
+      { key: "table", label: "Positions table on the sheet", type: "bool", default: false },
       // Its head (v0.7 E24): a knob, or a key. Only the picture changes.
       {
         key: "head",
@@ -1144,11 +1109,11 @@ const SYMBOLS: SymbolDef[] = [
         } else if (p.kind === "nc") {
           // Drawn closed at rest; open in the positions that open it.
           const opened = at !== null && !closedNow(p);
-          prims.push(...ncContact(x, opened), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`));
+          prims.push(...ncContact(x, opened), term(x + 0.45, TN_TOP, `${k}1`), term(x + 0.45, TN_BOT, `${k}2`), poleCode(x, madeCode(selectorPositions(el), p.closed), true));
           terminals.push({ name: `${k}1`, at: [x, -HALF], dir: "up" }, { name: `${k}2`, at: [x, HALF], dir: "down" });
           lastMid = [x + ncMidX(opened), 0];
         } else {
-          prims.push(...noContact(x, closedNow(p)), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`));
+          prims.push(...noContact(x, closedNow(p)), term(x + 0.45, TN_TOP, `${k}3`), term(x + 0.45, TN_BOT, `${k}4`), poleCode(x, madeCode(selectorPositions(el), p.closed)));
           terminals.push({ name: `${k}3`, at: [x, -HALF], dir: "up" }, { name: `${k}4`, at: [x, HALF], dir: "down" });
           lastMid = [x + noMidX(closedNow(p)), 0];
         }
@@ -1157,9 +1122,14 @@ const SYMBOLS: SymbolDef[] = [
       // away from the terminal numbers.
       const hx = poles[0]?.kind === "co" ? -4.4 : -2.4;
       prims.push(dashed([hx, 0], lastMid), ...(key ? keyHead(hx) : turnHead(hx)));
-      // The legend: the position names in order, POS1 – MID – POS2, the one it's in boxed in Simulate.
-      const names = selectorNames(el);
-      const dash = " – ";
+      // The legend (v0.8 E363): what the poles' codes are, in order, each with its name where it has one
+      // (*I HAND · 0 OFF · II AUTO*), the one it's in boxed in Simulate.
+      const pos = selectorPositions(el);
+      const names = selectorNames(el).map((n) => {
+        const code = positionCode(pos, n.pos);
+        return { pos: n.pos, name: n.name && n.name !== code ? `${code} ${n.name}` : code };
+      });
+      const dash = " · ";
       const widths = names.map((n) => textWidth(n.name, DETAIL));
       const total = widths.reduce((a, b) => a + b, 0) + textWidth(dash, DETAIL) * (names.length - 1);
       // Ends just right of the head and runs left, under the tag and label, clear of the poles and their numbers.
@@ -1168,7 +1138,7 @@ const SYMBOLS: SymbolDef[] = [
       names.forEach((n, i) => {
         if (i) {
           const gap = textWidth(dash, DETAIL);
-          prims.push({ ...text(lx + gap / 2, ly, "–", DETAIL, "middle", "note"), stay: true } as Prim);
+          prims.push({ ...text(lx + gap / 2, ly, "·", DETAIL, "middle", "note"), stay: true } as Prim);
           lx += gap;
         }
         const tp: Prim = { ...text(lx, ly, n.name, DETAIL, "start", "note"), stay: true, ...(at === n.pos ? { bold: true } : {}) } as Prim;
@@ -3500,6 +3470,8 @@ export interface GeometryText {
   tag: string;
   /** Its label is its coil's (v0.8 E362): a contactor's main contacts with none of their own. */
   fromCoil?: boolean;
+  /** A contact apart from its selector (v0.8 E363): the positions it's made in, *I*, *0 + II*, beside it. */
+  code?: string;
   /** Cross-reference under the tag (e.g. where the coil is). */
   xref?: string;
   /** What the part's device sets on it that changes no terminal (v0.8 E291): drawn in place of its own. */
