@@ -9,7 +9,7 @@ import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -2996,6 +2996,11 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:1.5, 1:2 or 1:5");
     it.zoom = patch.zoom;
   }
+  // A part's mounting set by hand (v0.9 E3): one of its device's ticks; anything else back to where it's placed.
+  if ("mount" in patch && it.kind === "device") {
+    if (patch.mount === "din" || patch.mount === "backplate") it.mount = patch.mount;
+    else delete it.mount;
+  }
   // A view's tick (v0.9 E1): its surface's dimensions and notes shown, or not.
   if (patch.plain !== undefined && isView(it)) {
     if (patch.plain) it.plain = true;
@@ -3121,6 +3126,9 @@ function setTrunkingWidthAs(project: Project, pageId: string, id: string, width:
   }
 }
 
+/** A device ticked for the backplate and not a DIN rail (v0.9 E3): placed where it's put, never onto a rail. */
+const screwedOnly = (m: readonly string[] | undefined): boolean => !!m?.includes("backplate") && !m.includes("din");
+
 /**
  * A device placed on a layout (v0.8 E195): on a rail it goes against its neighbour, or in between two that touch with
  * the ones after it pushed along; `free` (Alt) where it's put. Refused, nothing changed, where they'd run off the rail.
@@ -3128,7 +3136,8 @@ function setTrunkingWidthAs(project: Project, pageId: string, id: string, width:
 export function placeGaDevice(project: Project, pageId: string, item: Omit<GaItem, "id">, opts: { free?: boolean } = {}): GaItem {
   const page = gaPage(project, pageId);
   // Screwed to the backplate, it goes where it's put; on an upright rail, turned (v0.8 E378).
-  const at = placeOnRail(page, item, { free: opts.free, backplate: gaItemDevice(project, { ...item, id: "" } as GaItem)?.mounting === "backplate" });
+  // Ticked for the backplate and not a DIN rail (v0.9 E3): where it's put.
+  const at = placeOnRail(page, item, { free: opts.free, backplate: screwedOnly(gaItemDevice(project, { ...item, id: "" } as GaItem)?.mounting) });
   if ("error" in at) throw new OpError(at.error);
   for (const p of at.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
   const it = addGaItem(project, pageId, { ...item, x: at.x, y: at.y, w: at.w, h: at.h });
@@ -3143,7 +3152,7 @@ export function dropGaDevice(project: Project, pageId: string, id: string, to: {
   if (!it) throw new OpError(`No GA item "${id}"`);
   // As it stands on a level rail, its width along it; turned onto an upright rail or back (v0.8 E378).
   const level = it.upright ? { x: to.x + it.w / 2 - it.h / 2, y: to.y + it.h / 2 - it.w / 2, w: it.h, h: it.w } : { x: to.x, y: to.y, w: it.w, h: it.h };
-  const at = it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: gaItemDevice(project, it)?.mounting === "backplate" }) : null;
+  const at = it.kind === "device" ? placeOnRail(page, level, { free: opts.free, typed: opts.typed, ignore: [id], backplate: screwedOnly(gaItemDevice(project, it)?.mounting) }) : null;
   if (at && "error" in at) throw new OpError(at.error);
   const go = at ?? { x: to.x, y: to.y, w: it.w, h: it.h, turned: !!it.upright, pushes: [] };
   for (const p of go.pushes) moveGaItems(project, pageId, [p.id], [p.dx, p.dy]);
@@ -3411,7 +3420,9 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   }
   // How it's mounted (v0.8 E378); its own legend plate (E377).
   if ("mounting" in patch) {
-    if (patch.mounting === "din" || patch.mounting === "backplate" || patch.mounting === "door") dev.mounting = patch.mounting;
+    // Ticks (v0.9 E3): one or more ways it can be mounted; none ticked, none held.
+    const m = parseMounting(patch.mounting);
+    if (m.length) dev.mounting = m;
     else delete dev.mounting;
   }
   if ("ownPlate" in patch) {

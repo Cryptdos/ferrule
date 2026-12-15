@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
@@ -371,15 +372,16 @@
             </label>
             <div class="row" title="A lamp, push button or selector is a door device by its part">Mounting <span>Door</span></div>
           {:else}
-            <!-- How it's mounted (v0.8 E378): placed on a rail's places, where it's put on the backplate, or on a door. -->
-            <label class="row" title="DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: on a door. Empty: placed as before">Mounting
-              <select value={dev.mounting ?? ""} onchange={(e) => save({ mounting: (e.currentTarget.value || undefined) as "din" | "backplate" | "door" | undefined })}>
-                <option value="">–</option>
-                <option value="din">DIN rail</option>
-                <option value="backplate">Backplate</option>
-                <option value="door">Door</option>
-              </select>
-            </label>
+            <!-- How it can be mounted (v0.9 E3, ticks in place of v0.8 E378's one): a placed part is mounted one of the
+                 ways ticked; with more than one, where it's put, or as its Properties set it. -->
+            <div class="row" title="DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: offered for a door. None ticked: placed as before">
+              Mounting
+              <span class="ticks">
+                {#each MOUNTINGS as m (m)}
+                  <label class="check"><input type="checkbox" checked={!!dev.mounting?.includes(m)} onchange={(e) => save({ mounting: MOUNTINGS.filter((x) => (x === m ? e.currentTarget.checked : !!dev.mounting?.includes(x))) })} /> {MOUNTING_NAMES[m]}</label>
+                {/each}
+              </span>
+            </div>
           {/if}
           {#if dev.kind === "pushbutton"}
             <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->
@@ -825,5 +827,10 @@
     padding: 2px 8px;
     cursor: pointer;
     color: inherit;
+  }
+  .ticks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
   }
 </style>

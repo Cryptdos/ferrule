@@ -40,7 +40,7 @@
 
   **To look at once built.** A lamp dragged on a door: its centre reads whole millimetres; KS-01's and CP-02's packs with no half figures in their marking out.
 
-- [ ] **E3. A device's mountings, ticked; a placed part takes one of them.** *Tweak. Devices, Layout. v0.8 E378 (a device's *Mounting*, one of three). Raised and ruled 15 Dec 2026 in chat.*
+- [x] **E3. A device's mountings, ticked; a placed part takes one of them.** *Built: PR 446.* *Tweak. Devices, Layout. v0.8 E378 (a device's *Mounting*, one of three). Raised and ruled 15 Dec 2026 in chat.*
 
   **What's wanted.** *Your remark:* some parts of one type are DIN mounted and some screwed, as a transformer can be. So a device has a tick for each, and the part placed on the layout can be set to any its device allows.
 

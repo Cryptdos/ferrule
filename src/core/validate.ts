@@ -815,6 +815,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       // A view of a whole surface (v0.9 E1), and its tick.
       ...(it.kind === "frame" && typeof it.surface === "string" ? { surface: it.surface } : {}),
       ...(it.kind === "frame" && it.plain === true ? { plain: true as const } : {}),
+      // A part's mounting set by hand (v0.9 E3).
+      ...(it.kind === "device" && (it.mount === "din" || it.mount === "backplate") ? { mount: it.mount } : {}),
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),
       ...(it.kind === "frame" && it.turned === true ? { turned: true as const } : {}),
       // A device on an upright rail is drawn turned (v0.8 E378).

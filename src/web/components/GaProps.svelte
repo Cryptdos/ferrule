@@ -33,6 +33,7 @@
     stripSize,
     suitsKey,
     DETAIL_ZOOMS,
+    placedAs,
     viewScales,
     scaleText,
     detailOf,
@@ -391,6 +392,18 @@
           {/each}
         </div>
       {/if}
+    {/if}
+    {#if one.kind === "device" && !doorDevice && (gaItemDevice(editor.project, one)?.mounting ?? []).filter((m) => m !== "door").length > 1}
+      <!-- A part whose device can go on a rail or be screwed down (v0.9 E3): where it's placed, or as set here by hand. -->
+      {@const as = placedAs(editor.project, ip, one)}
+      <label>
+        Mounting
+        <select value={one.mount ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { mount: (e.currentTarget.value || undefined) as "din" | "backplate" | undefined }))}>
+          <option value="">By where it's placed: {as === "din" ? "DIN rail" : "Backplate"}</option>
+          <option value="din">DIN rail</option>
+          <option value="backplate">Backplate</option>
+        </select>
+      </label>
     {/if}
     {#if one.kind === "device" && !one.refs?.length && !one.module}
       <!-- A device with no schematic part (v0.4.x M5): its name, tag and cut-out. -->

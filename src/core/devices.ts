@@ -213,8 +213,11 @@ export interface DeviceEntry {
   /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
   made?: string;
-  /** How it's mounted (v0.8 E378): on a DIN rail, screwed to the backplate, or on a door; empty, placed as before. */
-  mounting?: "din" | "backplate" | "door";
+  /**
+   * How it can be mounted (v0.9 E3, ticks in place of v0.8 E378's one): on a DIN rail, screwed to the backplate, on a
+   * door; one or more. A placed part is mounted one of the ways ticked. None: placed as before.
+   */
+  mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
   /**
@@ -376,8 +379,11 @@ export interface ProjectDevice {
   /** A selector's positions (v0.8 E291) and its positions table (v0.8 E363, in place of *Changeover*): `1;0,2`. */
   positions?: number;
   made?: string;
-  /** How it's mounted (v0.8 E378): on a DIN rail, screwed to the backplate, or on a door; empty, placed as before. */
-  mounting?: "din" | "backplate" | "door";
+  /**
+   * How it can be mounted (v0.9 E3, ticks in place of v0.8 E378's one): on a DIN rail, screwed to the backplate, on a
+   * door; one or more. A placed part is mounted one of the ways ticked. None: placed as before.
+   */
+  mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
   /**
@@ -432,6 +438,16 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 /** A door cut-out as typed (v0.8 E297): a diameter (*22.3*) or a width by a height (*92 x 92*, *92 × 92*), mm. */
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
+/** The ways a device can be mounted (v0.9 E3), in the order they're ticked. */
+export const MOUNTINGS = ["din", "backplate", "door"] as const;
+export type Mounting = (typeof MOUNTINGS)[number];
+export const MOUNTING_NAMES: Record<Mounting, string> = { din: "DIN rail", backplate: "Backplate", door: "Door" };
+/** A device's mounting ticks from a file or a patch: each known one once, in their order. */
+export function parseMounting(v: unknown): Mounting[] {
+  const given = Array.isArray(v) ? v : typeof v === "string" ? [v] : [];
+  return MOUNTINGS.filter((m) => given.includes(m));
+}
+
 function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
@@ -447,7 +463,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.prints === "string" && o.prints.trim() ? { prints: o.prints.trim() } : {}),
     ...(typeof o.ways === "number" && Number.isFinite(o.ways) && o.ways >= 1 ? { ways: Math.min(999, Math.floor(o.ways)) } : {}),
     ...(parseComms(o.comms) ? { comms: parseComms(o.comms)! } : {}),
-    ...(o.mounting === "din" || o.mounting === "backplate" || o.mounting === "door" ? { mounting: o.mounting } : {}),
+    // Ticks (v0.9 E3): each once, in their order; v0.8 E378's one way read as its one tick.
+    ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(o.doType === "relay" || o.doType === "transistor" ? { doType: o.doType } : {}),

@@ -2021,7 +2021,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     placeGaDevice(p, doorPlate!.id, { kind: "device", x: 222.5 - c.w / 2, y, w: c.w, h: c.h, refs: c.refs });
   }
   // The transformer's device says it's screwed to the backplate (no room on this plate clear of its older cases).
-  updateProjectDevice(p, transformer.id, { mounting: "backplate" });
+  updateProjectDevice(p, transformer.id, { mounting: ["backplate"] });
+  // v0.9 E3: the 2P 20 A isolator's device ticks both a DIN rail and the backplate. Q1-5 on X0's rail is on the rail,
+  // DOOR ISOLATOR's body (Q10-16) off any rail is screwed down; Check says nothing of either, and the pack lists Q10-16
+  // under *Screwed to the plate*, Q1-5 under its rail.
+  updateProjectDevice(p, q1.device!, { mounting: ["din", "backplate"] });
   // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
   // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
   const cutSheet = sheet("Cut list");
