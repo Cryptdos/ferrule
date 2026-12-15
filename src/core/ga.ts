@@ -12,7 +12,7 @@
 import { EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import type { DoorColumn, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PlantItem, Project, TextPlace } from "./model";
-import type { ProjectDevice } from "./devices";
+import type { Mounting, ProjectDevice } from "./devices";
 import { contactOperator, getSymbol, isTimerCoil, isProtective } from "./symbols";
 import { controllerName, modulesOf, viewsOf } from "./modules";
 import { isSlave, slavesOf } from "./xref";
@@ -59,8 +59,23 @@ export function sheetToGa(ga: Pick<GaFrame, "scale"> & { x0?: number; y0?: numbe
 // ---------------------------------------------------------------------------
 // Doors: front and back views, one or two leaves
 
-export const VIEW_NAMES: Record<GaView, string> = { backplate: "Backplate", "door-front": "Door front", "door-back": "Door back", detail: "Detail" };
+export const VIEW_NAMES: Record<GaView, string> = { backplate: "Backplate", "door-front": "Door front", "door-back": "Door back", "side-left": "Left side", "side-right": "Right side", detail: "Detail" };
 export const isDoorView = (v: GaView | undefined) => v === "door-front" || v === "door-back";
+/** A side of the enclosure (v0.9 E4), left or right, seen from outside. */
+export const isSideView = (v: GaView | undefined) => v === "side-left" || v === "side-right";
+
+/** The backplate whose enclosure a side is a side of (v0.9 E4), if it's still there. */
+export function sideOwner(project: Project, page: Page): Page | null {
+  if (!page.ga || !isSideView(page.ga.view) || !page.ga.of) return null;
+  const o = project.pages.find((p) => p.id === page.ga!.of);
+  return o?.ga?.view === "backplate" ? o : null;
+}
+
+/** A side's size (v0.9 E4): its enclosure's depth across, its height up. Its own where its backplate or depth is gone. */
+export function sideSize(owner: Page | null, page: Page): { w: number; h: number } {
+  const e = owner?.ga?.enclosure;
+  return e?.d ? { w: e.d, h: e.h } : { w: page.ga!.enclosure.w, h: page.ga!.enclosure.h };
+}
 
 /** The door-front sheet that owns the door a sheet shows: itself, or the sheet it's a view of. Null for a backplate. */
 export function doorOwner(project: Project, page: Page): Page | null {
@@ -74,8 +89,10 @@ export function doorOwner(project: Project, page: Page): Page | null {
 
 /** The size a GA sheet draws: its enclosure, or the door it's a view of. */
 export function gaSize(project: Project, page: Page): { w: number; h: number } {
+  if (isSideView(page.ga?.view)) return sideSize(sideOwner(project, page), page);
   const owner = doorOwner(project, page);
-  return { ...(owner ?? page).ga!.enclosure };
+  const e = (owner ?? page).ga!.enclosure;
+  return { w: e.w, h: e.h };
 }
 
 /** A door's leaves, left to right from the front. One leaf hinged left unless set. */
@@ -329,7 +346,8 @@ export function viewTakes(view: GaView, kind: GaItem["kind"]): boolean {
   if (kind === "dim") return true;
   // A label plate on a door front, and inside the door or on a backplate too (v0.8 E23; LA-10 had door fronts only).
   if (kind === "label") return view === "door-front" || view === "door-back" || view === "backplate";
-  if (kind === "rail" || kind === "trunking") return view !== "door-front";
+  // A side (v0.9 E4) takes what's put through it, a fan, a filter, a socket, with its dimensions and details.
+  if (kind === "rail" || kind === "trunking") return view !== "door-front" && !isSideView(view);
   // An earth bar (v0.8 E149) goes on a backplate, as the copper bars on one do.
   if (kind === "earthbar") return view === "backplate";
   return true;
@@ -599,16 +617,26 @@ export function deviceSize(project: Project, el: Element): { w: number; h: numbe
   return { w: Math.round((s.perPole ? s.w * k.poles : s.w) * 10) / 10, h: s.h };
 }
 
-/** Door devices go on the door view; everything else on the backplate. */
 /**
- * Where Place parts offers a part (v0.9 E3): on a door, a lamp, push button or selector, or a part whose device ticks
- * *Door*; on the backplate too where its device also ticks a DIN rail or the backplate.
+ * Where Place parts offers a part (v0.9 E3, E4): on a door, a lamp, push button or selector, or a part whose device ticks
+ * *Door*; on a side, one ticked *Side*; on the backplate, everything else, and one of these too where its device also
+ * ticks a DIN rail or the backplate.
  */
-function doorAndPlate(project: Project, el: Element): { door: boolean; plate?: true } {
-  const ticks = elementDevice(project, el)?.mounting ?? [];
-  const byPart = isDoorDevice(project, el);
-  const door = byPart || ticks.includes("door");
-  return door && !byPart && ticks.some((m) => m !== "door") ? { door, plate: true } : { door };
+function placesFor(ticks: readonly string[], doorPart: boolean): { door: boolean; side?: true; plate?: true } {
+  const door = doorPart || ticks.includes("door");
+  const side = ticks.includes("side");
+  const plate = !doorPart && (door || side) && ticks.some((m) => m === "din" || m === "backplate");
+  return { door, ...(side ? { side: true as const } : {}), ...(plate ? { plate: true as const } : {}) };
+}
+function doorAndPlate(project: Project, el: Element): { door: boolean; side?: true; plate?: true } {
+  return placesFor(elementDevice(project, el)?.mounting ?? [], isDoorDevice(project, el));
+}
+/** Whether a candidate goes on a layout of this kind (v0.9 E3, E4). */
+export function candidateFits(c: Pick<GaCandidate, "door" | "side" | "plate">, view: GaView): boolean {
+  if (view === "door-front") return c.door;
+  if (isSideView(view)) return !!c.side;
+  if (view === "backplate") return (!c.door && !c.side) || !!c.plate;
+  return false;
 }
 
 export function isDoorDevice(project: Project, el: Element): boolean {
@@ -649,7 +677,9 @@ export interface GaCandidate {
   /** For sorting and showing where it is. */
   sheet: number;
   door: boolean;
-  /** Offered on a backplate too (v0.9 E3): a door device whose device also ticks a DIN rail or the backplate. */
+  /** Offered on a side (v0.9 E4): its device ticks *Side*. */
+  side?: true;
+  /** Offered on a backplate too (v0.9 E3): a door or side device whose device also ticks a DIN rail or the backplate. */
   plate?: true;
   w: number;
   h: number;
@@ -727,7 +757,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
     if (!views.length) continue;
     const size = moduleGaSize(project, it);
     // Placed as a controller's module is: a GA item naming the plant item (its `module`).
-    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), kind: "Plant", sheet: views[0]!.page.number, door: false, ...size });
+    out.push({ refs: [], modules: [{ id: it.id, ...size }], label: `${plantLabel(it)} ${it.description}`.trim(), kind: "Plant", sheet: views[0]!.page.number, ...placesFor(deviceById(project, it.device)?.mounting ?? [], false), ...size });
   }
   // A controller is one item: its modules side by side on a rail, in rail order (controller.md §8).
   for (const c of project.controllers ?? []) {
@@ -1601,7 +1631,8 @@ export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): G
 }
 
 /** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
-export function placedAs(project: Project, page: Page, it: GaItem): "din" | "backplate" | "door" {
+export function placedAs(project: Project, page: Page, it: GaItem): Mounting {
+  if (isSideView(page.ga?.view)) return "side";
   if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
   // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
   const ticks = gaItemDevice(project, it)?.mounting ?? [];
@@ -1613,7 +1644,7 @@ export function placedAs(project: Project, page: Page, it: GaItem): "din" | "bac
  * A placed part's mounting (v0.9 E3), as Check and the build pack read it: with one way ticked on its device, that
  * one; with more (or none), where it's placed (`placedAs`).
  */
-export function partMounting(project: Project, page: Page, it: GaItem): "din" | "backplate" | "door" {
+export function partMounting(project: Project, page: Page, it: GaItem): Mounting {
   const ticks = gaItemDevice(project, it)?.mounting ?? [];
   return ticks.length === 1 ? ticks[0]! : placedAs(project, page, it);
 }
@@ -2159,6 +2190,9 @@ export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" |
   if (page.ga?.view === "backplate") {
     const p = plateRect(page.ga);
     if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
+  } else if (isSideView(page.ga?.view)) {
+    const s = gaSize(project, page);
+    if (r.x < -e || r.y < -e || r.x + r.w > s.w + e || r.y + r.h > s.h + e) return "off the side";
   } else if (page.ga?.view === "door-front") {
     const panes = doorPanes(page);
     const inside = panes.some((p) => r.x >= p.x - e && r.y >= p.y - e && r.x + r.w <= p.x + p.w + e && r.y + r.h <= p.y + p.h + e);
@@ -2304,4 +2338,108 @@ export function deviceCutout(project: Project, it: GaItem): string | undefined {
 export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {
   const [w, h] = "d" in c ? [c.d, c.d] : [c.w, c.h];
   return { x: at[0] - w / 2, y: at[1] - h / 2, w, h };
+}
+
+// ---------------------------------------------------------------------------
+// A panel's sides and its depth (v0.9 E4)
+
+/** A part as a box inside its enclosure (v0.9 E4): x across from the left and y down, as seen from the front; z forward from the back. */
+export interface DepthBox {
+  page: Page;
+  it: GaItem;
+  /** Its device's depth, mm. */
+  d: number;
+  x: [number, number];
+  y: [number, number];
+  z: [number, number];
+}
+
+/** What a part's depth is (v0.9 E4): its device's, where it's set. None is passed over, never guessed. */
+function depthOf(project: Project, it: GaItem): number | null {
+  if (it.kind !== "device") return null;
+  const d = gaItemDevice(project, it)?.d;
+  return d && d > 0 ? d : null;
+}
+
+/**
+ * Every part with a depth in a backplate's enclosure (v0.9 E4), by the surface it's on: the backplate's (at the back,
+ * no standoff), its sides', and its door's, front and inside (hung from the door's inside face). A door is the one
+ * the plate is behind; a plate behind none is the panel's one plate with the panel's one door, centred on it.
+ */
+export function enclosureBoxes(project: Project, plate: Page): { backplate: DepthBox[]; sides: DepthBox[]; door: DepthBox[] } | null {
+  const ga = plate.ga;
+  const D = ga?.view === "backplate" ? ga.enclosure.d : undefined;
+  if (!ga || !D) return null;
+  const W = ga.enclosure.w;
+  const H = ga.enclosure.h;
+  const pr = plateRect(ga);
+  const out = { backplate: [] as DepthBox[], sides: [] as DepthBox[], door: [] as DepthBox[] };
+  for (const it of plate.gaItems ?? []) {
+    const d = depthOf(project, it);
+    if (d) out.backplate.push({ page: plate, it, d, x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, d] });
+  }
+  for (const side of project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === plate.id)) {
+    const right = side.ga!.view === "side-right";
+    for (const it of side.gaItems ?? []) {
+      const d = depthOf(project, it);
+      if (!d) continue;
+      // Seen from outside: on the right side the front is at its left, on the left side at its right.
+      const z: [number, number] = right ? [D - it.x - it.w, D - it.x] : [it.x, it.x + it.w];
+      out.sides.push({ page: side, it, d, x: right ? [W - d, W] : [0, d], y: [it.y, it.y + it.h], z });
+    }
+  }
+  // The door in front of it: where a door point (fx, fy) is in the enclosure, and the part of the door that's this one's.
+  let front: Page | null = null;
+  let toEncl: (fx: number, fy: number) => [number, number] = (fx, fy) => [fx, fy];
+  let within: (x: number, y: number, w: number, h: number) => boolean = () => true;
+  const off = plateOffset(project, plate);
+  if (off) {
+    front = off.front;
+    toEncl = (fx, fy) => [fx - off.dx + pr.x, fy - off.dy + pr.y];
+    const p = off.pane;
+    within = (x, y, w, h) => x < p.x + p.w && p.x < x + w && y < p.y + p.h && p.y < y + h;
+  } else if (!ga.behind) {
+    const plates = project.pages.filter((p) => p.ga?.view === "backplate" && !p.ga.behind);
+    const fronts = project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of);
+    if (plates.length === 1 && fronts.length === 1 && !platesOf(project, fronts[0]!).size) {
+      front = fronts[0]!;
+      const e = front.ga!.enclosure;
+      toEncl = (fx, fy) => [fx - (e.w - W) / 2, fy - (e.h - H) / 2];
+    }
+  }
+  if (front) {
+    const fw = front.ga!.enclosure.w;
+    const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front!.id)];
+    for (const face of faces) {
+      const back = face.ga!.view === "door-back";
+      for (const it of face.gaItems ?? []) {
+        const d = depthOf(project, it);
+        if (!d) continue;
+        // Inside the door, from inside: its x mirrored to the front's.
+        const fx = back ? fw - it.x - it.w : it.x;
+        if (!within(fx, it.y, it.w, it.h)) continue;
+        const [x, y] = toEncl(fx, it.y);
+        out.door.push({ page: face, it, d, x: [x, x + it.w], y: [y, y + it.h], z: [D - d, D] });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Parts that meet inside the enclosure by their depths (v0.9 E4): a side's part against the backplate's and the
+ * door's, a door's part against the backplate's. Only where the enclosure's depth and both parts' are set.
+ */
+export function depthClashes(project: Project): { a: DepthBox; b: DepthBox }[] {
+  const out: { a: DepthBox; b: DepthBox }[] = [];
+  const e = 0.01;
+  const meet = (p: [number, number], q: [number, number]) => p[0] < q[1] - e && q[0] < p[1] - e;
+  const clash = (a: DepthBox, b: DepthBox) => meet(a.x, b.x) && meet(a.y, b.y) && meet(a.z, b.z);
+  for (const plate of project.pages) {
+    const boxes = enclosureBoxes(project, plate);
+    if (!boxes) continue;
+    for (const s of boxes.sides) for (const o of [...boxes.backplate, ...boxes.door]) if (clash(s, o)) out.push({ a: s, b: o });
+    for (const dr of boxes.door) for (const o of boxes.backplate) if (clash(dr, o)) out.push({ a: dr, b: o });
+  }
+  return out;
 }

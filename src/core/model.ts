@@ -87,7 +87,7 @@ export const FORMAT = "ferrule";
  * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  */
-export const FORMAT_VERSION = 80;
+export const FORMAT_VERSION = 81;
 
 export type ParamValue = string | number | boolean;
 
@@ -259,8 +259,11 @@ export interface Page {
 export interface GaSettings {
   /** Drawn at 1:scale. */
   scale: number;
-  /** Inside of the enclosure, or the door, mm. A door view of another sheet's door takes that door's size. */
-  enclosure: { w: number; h: number };
+  /**
+   * Inside of the enclosure, or the door, mm. A door view of another sheet's door takes that door's size. A backplate's
+   * enclosure has its depth too (v0.9 E4), front to back, set with it; a side takes its depth by its height.
+   */
+  enclosure: { w: number; h: number; d?: number };
   /**
    * A backplate sheet's plate, mm, typed over (v0.5 A58). Unset: 25 mm in
    * from each edge of the enclosure. The plate sits in the middle of the
@@ -289,7 +292,8 @@ export interface GaSettings {
   /** Door views: the leaf this sheet shows (0: the left one from the front, 1: the right one). Unset: the whole door. */
   leaf?: 0 | 1;
   /**
-   * A door view of the door drawn on another sheet: that door-front sheet's id.
+   * A side (v0.9 E4): the backplate whose enclosure it's a side of. Else, a door view of the door drawn on another
+   * sheet: that door-front sheet's id.
    * Always set on a door back; on a door front it shows one leaf of a door
    * laid out elsewhere. The door's devices and label plates come from there.
    */
@@ -297,7 +301,8 @@ export interface GaSettings {
 }
 
 /** "detail": a sheet of frames, each showing an area of another GA sheet at a larger scale (design-v0.3 §6). */
-export type GaView = "backplate" | "door-front" | "door-back" | "detail";
+/** A side (v0.9 E4): the enclosure's left or right side as seen from outside, its depth by its height. */
+export type GaView = "backplate" | "door-front" | "door-back" | "side-left" | "side-right" | "detail";
 
 export interface DoorLeaf {
   /** Width, mm. The leaves add up to the door's width. */

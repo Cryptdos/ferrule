@@ -21,4 +21,4 @@ export const sheetCount = (project: Pick<Project, "pages">): number => project.p
 export const sheetName = (page: Pick<Page, "number" | "title" | "surface">): string => (page.surface ? page.title.trim() || "Surface" : `Sheet ${page.number}`);
 
 /** A surface's name as it's made from its view, where it isn't given one (v0.9 E1). */
-export const SURFACE_TITLES = { backplate: "Backplate", "door-front": "Door", "door-back": "Door: inside" } as const;
+export const SURFACE_TITLES = { backplate: "Backplate", "door-front": "Door", "door-back": "Door: inside", "side-left": "Left side", "side-right": "Right side" } as const;

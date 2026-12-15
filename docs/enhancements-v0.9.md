@@ -51,7 +51,7 @@
 
   **To look at once built.** A transformer ticked *DIN rail* and *Backplate*: one on a rail, one off it, each right in Check and in the pack.
 
-- [ ] **E4. A panel's sides, and its depth.** *Feature. Layout, Check. E1. The enclosure (`ga.enclosure`: a width and a height today), a device's depth (`devices.ts`). Raised and ruled 15 Dec 2026 in chat. After E1.*
+- [x] **E4. A panel's sides, and its depth.** *Built: PR 447.* *Feature. Layout, Check. E1. The enclosure (`ga.enclosure`: a width and a height today), a device's depth (`devices.ts`). Raised and ruled 15 Dec 2026 in chat. After E1.*
 
   **What's wanted.** *Your remarks:* extract fans are mounted on a panel's sides for heat; if we're doing sides we have to have a panel depth; with depths, can a clash be found?
 

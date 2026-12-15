@@ -725,9 +725,11 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     ga = {
       scale: typeof pg.ga.scale === "number" && pg.ga.scale > 0 ? pg.ga.scale : 5,
       enclosure: { w: typeof e.w === "number" && e.w > 0 ? e.w : 600, h: typeof e.h === "number" && e.h > 0 ? e.h : 800 },
-      // "door" from the 0.2 test builds is the door front.
-      view: v === "door" || v === "door-front" ? "door-front" : v === "door-back" ? "door-back" : v === "detail" ? "detail" : "backplate",
+      // "door" from the 0.2 test builds is the door front; a side (v0.9 E4) is its own.
+      view: v === "door" || v === "door-front" ? "door-front" : v === "door-back" || v === "side-left" || v === "side-right" || v === "detail" ? v : "backplate",
     };
+    // A backplate's enclosure's depth (v0.9 E4).
+    if (ga.view === "backplate" && typeof e.d === "number" && e.d > 0) ga.enclosure.d = e.d;
     const leaves = arr(pg.ga.leaves)
       .filter(isObj)
       .filter((l) => typeof l.w === "number" && l.w > 0)
@@ -758,7 +760,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       const bp = arr(pg.ga.behind.pane);
       ga.behind = { sheet: pg.ga.behind.sheet, pane: bp.length === 2 && bp.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0) ? [bp[0] as number, bp[1] as number] : null };
     }
-    if (ga.view !== "backplate" && pane.length === 2 && pane.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0)) ga.pane = [pane[0] as number, pane[1] as number];
+    if ((ga.view === "door-front" || ga.view === "door-back") && pane.length === 2 && pane.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0)) ga.pane = [pane[0] as number, pane[1] as number];
     if (ga.view !== "backplate" && (pg.ga.leaf === 0 || pg.ga.leaf === 1)) ga.leaf = pg.ga.leaf;
     if (ga.view !== "backplate" && typeof pg.ga.of === "string" && pg.ga.of) ga.of = pg.ga.of;
   }

@@ -439,9 +439,9 @@ export const BUTTON_COLOURS: { code: string; label: string }[] = [
 export const CUTOUT_RE = /^\s*\d+(?:[.,]\d+)?\s*(?:[x×*]\s*\d+(?:[.,]\d+)?\s*)?$/i;
 
 /** The ways a device can be mounted (v0.9 E3), in the order they're ticked. */
-export const MOUNTINGS = ["din", "backplate", "door"] as const;
+export const MOUNTINGS = ["din", "backplate", "door", "side"] as const;
 export type Mounting = (typeof MOUNTINGS)[number];
-export const MOUNTING_NAMES: Record<Mounting, string> = { din: "DIN rail", backplate: "Backplate", door: "Door" };
+export const MOUNTING_NAMES: Record<Mounting, string> = { din: "DIN rail", backplate: "Backplate", door: "Door", side: "Side" };
 /** A device's mounting ticks from a file or a patch: each known one once, in their order. */
 export function parseMounting(v: unknown): Mounting[] {
   const given = Array.isArray(v) ? v : typeof v === "string" ? [v] : [];

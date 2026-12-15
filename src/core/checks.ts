@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { depthClashes, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -428,6 +428,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...polesChecks(project));
   out.push(...plateTagChecks(project));
   out.push(...mountingChecks(project));
+  out.push(...depthChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
 
@@ -811,10 +812,20 @@ export function mountingChecks(project: Project): Finding[] {
           ? `${at} is DIN rail mounted and on no rail`
           : as === "din" && ticks.includes("backplate")
             ? `${at} is screwed to the backplate and sits over a rail`
-            : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : "on a door"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
+            : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : as === "door" ? "on a door" : "on a side"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
       out.push({ level: "warning", message: msg, pageId: page.id, ids: [it.id] });
     }
   return out;
+}
+
+/** Parts that meet inside the enclosure by their depths (v0.9 E4), naming both. Only where every depth is set. */
+export function depthChecks(project: Project): Finding[] {
+  return depthClashes(project).map(({ a, b }) => ({
+    level: "warning" as const,
+    message: `${sheetName(a.page)}: ${gaItemName(project, a.it) || "a device"} meets ${gaItemName(project, b.it) || "a device"} on ${sheetName(b.page)} inside the enclosure (depths ${a.d} and ${b.d} mm)`,
+    pageId: a.page.id,
+    ids: [a.it.id, b.it.id],
+  }));
 }
 
 /** Label plates' tags (v0.8 E372): two with one, should a file ever hold them (each is given the next, never reused). */

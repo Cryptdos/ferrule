@@ -449,16 +449,16 @@ export const TOOLS: Tool[] = [
   {
     name: "add_surface",
     description:
-      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: place_view puts a view of it on a layout sheet. width and height are the enclosure's (a door's), mm; scale is what its text is drawn at, empty for the largest that fits a sheet.",
+      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), or the enclosure's left or right side (side-left, side-right, v0.9 E4: of a backplate's sheet number, whose enclosure has a depth; it's that depth by its height), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: place_view puts a view of it on a layout sheet. width and height are the enclosure's (a door's), mm, and depth a backplate's enclosure's, front to back; scale is what its text is drawn at, empty for the largest that fits a sheet.",
     inputSchema: obj(
-      { project, view: { type: "string", enum: ["backplate", "door-front", "door-back"] }, title: { type: "string" }, width: { type: "number" }, height: { type: "number" }, scale: { type: "number" }, of: sheet },
+      { project, view: { type: "string", enum: ["backplate", "door-front", "door-back", "side-left", "side-right"] }, title: { type: "string" }, width: { type: "number" }, height: { type: "number" }, depth: { type: "number" }, scale: { type: "number" }, of: sheet },
       ["project", "view"],
     ),
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
-        const view = str(a, "view") as "backplate" | "door-front" | "door-back";
+        const view = str(a, "view") as "backplate" | "door-front" | "door-back" | "side-left" | "side-right";
         const of = a.of !== undefined ? pageByNumber(p, a.of) : undefined;
-        const enclosure = of?.ga ? { ...of.ga.enclosure } : { w: typeof a.width === "number" ? a.width : 600, h: typeof a.height === "number" ? a.height : 800 };
+        const enclosure = of?.ga ? { ...of.ga.enclosure } : { w: typeof a.width === "number" ? a.width : 600, h: typeof a.height === "number" ? a.height : 800, ...(typeof a.depth === "number" && a.depth > 0 ? { d: a.depth } : {}) };
         const scale = typeof a.scale === "number" && a.scale > 0 ? a.scale : fitScale(enclosure.w, enclosure.h);
         const page = op.addGaPage(p, str(a, "title", false), { scale, enclosure, view, ...(of ? { of: of.id } : {}) });
         return { sheet: page.number, title: page.title };
