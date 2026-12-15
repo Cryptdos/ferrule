@@ -109,7 +109,7 @@
 
   **To look at once built.** KS-01's backplate: a case of each, its line in Check; the figure changed, the line gone.
 
-- [ ] **E10. The build pack by routine: cut, mark out, drill, then fit.** *Feature. Output. v0.8 E383, v0.8 E385, v0.8 E386, E1, E4. `buildpack.ts`, `PackPrint.svelte`. Turns round v0.8 E386's order (a surface at a time, a page a part) and its dimensions from the nearest thing fitted. Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. After E1 to E5.*
+- [x] **E10. The build pack by routine: cut, mark out, drill, then fit.** *Built: PRs 452, 453.* *Feature. Output. v0.8 E383, v0.8 E385, v0.8 E386, E1, E4. `buildpack.ts`, `PackPrint.svelte`. Turns round v0.8 E386's order (a surface at a time, a page a part) and its dimensions from the nearest thing fitted. Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. After E1 to E5.*
 
   **What's wanted.** *Your remarks:* a builder works to a routine, one operation across the whole panel at a time: the cut list, then every hole marked out, then every hole drilled, then fitting. Masking up, centre punching and the like are the builder's own craft and aren't in the pack. The pack has nothing to do with wiring: it ends when everything is mounted.
 

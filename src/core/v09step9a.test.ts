@@ -109,10 +109,10 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("CP-02's pack: its door marked out with every lamp's hole, its plate with every rail's pilots", () => {
     const p = buildPack(cp);
-    const door = p.find((x) => x.title === "Mark out" && x.of === "Door")!;
-    expect(door.marks!.filter((m) => m.kind === "hole" && m.d === 22.3).length).toBeGreaterThan(40);
-    const plate = p.find((x) => x.title === "Mark out" && x.of === "Backplate")!;
-    expect(plate.marks!.filter((m) => m.kind === "pilot").length).toBe(fixingsCount(cp).find((f) => f.piece === "Backplate")!.count);
+    // Too big for a page, each is split into parts (step 9b): their marks together.
+    const on = (of: string) => p.filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (part`))).flatMap((x) => x.marks!);
+    expect(on("Door").filter((m) => m.kind === "hole" && m.d === 22.3).length).toBeGreaterThan(40);
+    expect(on("Backplate").filter((m) => m.kind === "pilot").length).toBe(fixingsCount(cp).find((f) => f.piece === "Backplate")!.count);
   });
 
   test("the print: the inventory's fixings, the checklist's tables, a piece marked out from its datum", () => {

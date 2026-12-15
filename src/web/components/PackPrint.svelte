@@ -47,10 +47,12 @@
     if (!pg.area) return null;
     const top = BOX.y + (boxLines(pg) + 1) * LINE + 4 + 16;
     const left = ROOM.x + 26;
-    const w = ROOM.r - left - 6;
+    // Room at the right for a row's words (*level with Leaf 2*, *equal pitches*).
+    const w = ROOM.r - left - 34;
     const h = ROOM.b - top - 4;
-    const k = Math.min(w / pg.area.w, h / pg.area.h);
-    return { x: left + (w - pg.area.w * k) / 2, y: top, k };
+    const v = pg.view ?? { x: 0, y: 0, w: pg.area.w, h: pg.area.h };
+    const k = Math.min(w / v.w, h / v.h);
+    return { x: left + (w - v.w * k) / 2, y: top, k };
   }
   /** The running figures placed (v0.9 E10): each at its tick, pushed along clear of the one before where they're close. */
   function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v", flip: (v: number) => number): { at: number; label: number; run: PackRun }[] {
@@ -135,9 +137,14 @@
     {:else if pg.marks && pg.area}
       <!-- Mark out or drill (v0.9 E10): the piece from its datum, every mark on it; its figures across along the top and
            down the left, each a running dimension from the datum. On a drill page this size's holes are heavy. -->
-      {@const mf = markFrame(pg)!}
+      {@const mf0 = markFrame(pg)!}
       {@const right = pg.datum === "right"}
-      {@const fx = (x: number) => (right ? pg.area!.w - x : x)}
+      {@const v = pg.view ?? { x: 0, y: 0, w: pg.area.w, h: pg.area.h }}
+      <!-- A part of a big piece (v0.9 E10): its window drawn, its figures still from the piece's datum. -->
+      {@const vx = v.x}
+      {@const mf = { x: mf0.x - vx * mf0.k, y: mf0.y - v.y * mf0.k, k: mf0.k }}
+      <!-- Drawn as laid out (inside the door, as seen from inside); with the datum at the top right its figures read from there. -->
+      {@const fx = (x: number) => x}
       {@const X = (x: number) => mf.x + fx(x) * mf.k}
       {@const Y = (y: number) => mf.y + y * mf.k}
       {@const drill = pg.title.startsWith("Drill")}
@@ -145,11 +152,13 @@
         <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w + 60} height={(pg.rows.length + 1.6) * LINE} />
         {#each pg.rows as r, i (i)}<text class="cell b" x={BOX.x + 1.5} y={BOX.y + i * LINE}>{r.what}</text><text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{clip(r.size, 108)}</text>{/each}
       {/if}
-      <rect class="area" x={mf.x} y={mf.y} width={pg.area.w * mf.k} height={pg.area.h * mf.k} />
-      <!-- The datum: the piece's top left (inside the door, its top right as seen from inside). -->
-      {@const dx = right ? mf.x + pg.area.w * mf.k : mf.x}
-      <polygon class="datum" points="{dx},{mf.y} {dx + (right ? 3 : -3)},{mf.y - 3} {dx + (right ? 3 : -3)},{mf.y}" />
-      <text class="cell" x={dx + (right ? 4 : -4)} y={mf.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
+      <rect class="area" class:part={!!pg.view} x={mf0.x} y={mf0.y} width={v.w * mf.k} height={v.h * mf.k} />
+      <!-- The datum: the piece's top left (inside the door, its top right as seen from inside), where this part has it. -->
+      {#if v.y < 0.5 && (right ? v.x + v.w > pg.area.w - 0.5 : v.x < 0.5)}
+        {@const dx = right ? mf.x + pg.area.w * mf.k : mf.x}
+        <polygon class="datum" points="{dx},{mf.y} {dx + (right ? 3 : -3)},{mf.y - 3} {dx + (right ? 3 : -3)},{mf.y}" />
+        <text class="cell" x={dx + (right ? 4 : -4)} y={mf.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
+      {/if}
       {#each pg.marks as m, i (i)}
         {@const heavy = !drill || m.heavy}
         {@const cx = X(m.x)}
@@ -162,7 +171,7 @@
             <rect class="dash" x={cx - 1} y={cy - 1} width="2" height="2" />
             <line x1={cx - 1.4} y1={cy} x2={cx + 1.4} y2={cy} /><line x1={cx} y1={cy - 1.4} x2={cx} y2={cy + 1.4} />
           {:else if m.kind === "corner"}
-            {@const s = (m.corner === "tl" ? 1 : -1) * (right ? -1 : 1)}
+            {@const s = m.corner === "tl" ? 1 : -1}
             {@const t = m.corner === "tl" ? 1 : -1}
             <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + t * 3}" />
           {:else if m.kind === "shaft"}
@@ -178,17 +187,18 @@
         </g>
       {/each}
       {#if !drill && pg.runs}
-        {@const across = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "h", fx)}
-        {@const down = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "v", (v) => v)}
+        {@const across = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "h", fx).map((a) => ({ ...a, top: mf0.y }))}
+        {@const down = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "v", (q) => q)}
         {#each across as a, i (i)}
-          <line class="ext" x1={a.at} y1={mf.y} x2={a.at} y2={mf.y - 1.5} />
-          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={mf.y - 1.5} x2={a.label} y2={mf.y - 3} />{/if}
-          <text class="fig" x={a.label + RUN_T * 0.35} y={mf.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {mf.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
+          <line class="ext" x1={a.at} y1={mf0.y} x2={a.at} y2={mf0.y - 1.5} />
+          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={mf0.y - 1.5} x2={a.label} y2={mf0.y - 3} />{/if}
+          <text class="fig" x={a.label + RUN_T * 0.35} y={mf0.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {mf0.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
         {/each}
         {#each down as a, i (i)}
-          <line class="ext" x1={mf.x} y1={a.at} x2={mf.x - 1.5} y2={a.at} />
-          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={mf.x - 1.5} y1={a.at} x2={mf.x - 3} y2={a.label} />{/if}
-          <text class="fig" x={mf.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText(a.run)}</text>
+          <line class="ext" x1={mf0.x} y1={a.at} x2={mf0.x - 1.5} y2={a.at} />
+          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={mf0.x - 1.5} y1={a.at} x2={mf0.x - 3} y2={a.label} />{/if}
+          <text class="fig" x={mf0.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText({ ...a.run, note: undefined })}</text>
+          {#if a.run.note}<text class="note" x={mf0.x + v.w * mf.k + 1.5} y={a.label + RUN_T * 0.35}>{a.run.note}</text>{/if}
         {/each}
       {/if}
     {:else if f && pg.area}
@@ -329,6 +339,9 @@
   }
   .datum {
     fill: #000;
+  }
+  .area.part {
+    stroke-dasharray: 2 1;
   }
   @media print {
     .sheet {
