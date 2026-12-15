@@ -99,7 +99,17 @@
       <g transform="translate({f.x} {f.y}) scale({f.k})">
         <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.35 / f.k} />
         {#each pg.items as it (it.id)}
-          {#if it.kind === "cutout" && it.d}
+          {#if it.kind === "cutout" && it.unset}
+            <!-- No cut-out set (v0.9 E6): a cross at its centre and the words, in place of a hole. -->
+            {@const c = 2.5 / f.k}
+            <line class="item" class:heavy={it.heavy} x1={it.x - c} y1={it.y - c} x2={it.x + c} y2={it.y + c} style:stroke-width={0.25 / f.k} />
+            <line class="item" class:heavy={it.heavy} x1={it.x - c} y1={it.y + c} x2={it.x + c} y2={it.y - c} style:stroke-width={0.25 / f.k} />
+            {#if it.heavy}<text class="unset" x={it.x} y={it.y + c + 3.2 / f.k} font-size={2.6 / f.k} text-anchor="middle">cut-out not set</text>{/if}
+            {#if it.no !== undefined}
+              <circle class="noc" cx={it.x} cy={it.y - c - 2.6 / f.k} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
+              <text class="no" x={it.x} y={it.y - c - 2.6 / f.k} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
+            {/if}
+          {:else if it.kind === "cutout" && it.d}
             <circle class="item" class:heavy={it.heavy} cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={it.d / 2} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
           {:else}
             <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.35 : 0.15) / f.k} />
@@ -109,7 +119,7 @@
             {@const ah = Math.min(it.w, it.h) * 0.25}
             <polygon class="up" points="{it.x + it.w / 2},{it.y + ah * 0.2} {it.x + it.w / 2 - ah * 0.5},{it.y + ah} {it.x + it.w / 2 + ah * 0.5},{it.y + ah}" />
           {/if}
-          {#if it.no !== undefined}
+          {#if it.no !== undefined && !it.unset}
             <circle class="noc" cx={it.x + it.w / 2} cy={it.y + it.h / 2} r={2.2 / f.k} style:stroke-width={0.2 / f.k} />
             <text class="no" x={it.x + it.w / 2} y={it.y + it.h / 2} font-size={2.6 / f.k} text-anchor="middle" dominant-baseline="central">{it.no}</text>
           {/if}
@@ -170,6 +180,10 @@
   }
   .up {
     fill: #000;
+  }
+  .unset {
+    fill: #000;
+    font-style: italic;
   }
   .noc {
     fill: #fff;

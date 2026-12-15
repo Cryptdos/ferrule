@@ -62,7 +62,7 @@
 
   **To look at once built.** KS-01: a fan on the right side over a deep part at the plate's right edge, Check's warning; moved up clear of it, none.
 
-- [ ] **E5. Anything through a door or a side: its face and its cut-out from its device.** *Missing. Layout, Output. v0.8 E377, E10. `deviceCutout`, `doorDevicePart` (`ga.ts`): a device's *Cut-out* is read for a lamp, a push button, a selector and a handle only, and the pack lists those four. Raised and ruled 15 Dec 2026 in chat. Before E10.*
+- [x] **E5. Anything through a door or a side: its face and its cut-out from its device.** *Built: PR 448.* *Missing. Layout, Output. v0.8 E377, E10. `deviceCutout`, `doorDevicePart` (`ga.ts`): a device's *Cut-out* is read for a lamp, a push button, a selector and a handle only, and the pack lists those four. Raised and ruled 15 Dec 2026 in chat. Before E10.*
 
   **What's wanted.** *Your remark:* a door's kWh meter has its fascia, say 100 × 100, and a cut-out of only 95 × 95, the lip resting on the door. I don't think we support this.
 
@@ -72,7 +72,7 @@
 
   **To look at once built.** KS-01's door: a meter of 100 × 100 with a 95 × 95 cut-out, both drawn; in the pack's marking out, the cut-out's four corners.
 
-- [ ] **E6. A door isolator with no cut-out set says so.** *Fix. Layout, Check. E10. `doorCutout` (`ga.ts`): with none on its device or typed, the handle's own size is taken as the hole (KS-01's reads 65 × 65). Raised and ruled 15 Dec 2026 in chat, on build 0.8.243.*
+- [x] **E6. A door isolator with no cut-out set says so.** *Built: PR 448.* *Fix. Layout, Check. E10. `doorCutout` (`ga.ts`): with none on its device or typed, the handle's own size is taken as the hole (KS-01's reads 65 × 65). Raised and ruled 15 Dec 2026 in chat, on build 0.8.243.*
 
   **What's wanted.** A handle's cut-out is its device's *Cut-out*. With none set, Check warns, naming the handle, and the pack's marking out says *cut-out not set* at its centre in place of a hole the size of its face. Its fixing holes (to stop it turning) depend on the product and aren't given: the builder marks them from the handle.
 

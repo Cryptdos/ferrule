@@ -372,6 +372,11 @@
             </label>
             <div class="row" title="A lamp, push button or selector is a door device by its part">Mounting <span>Door</span></div>
           {:else}
+            <!-- Its cut-out (v0.9 E5, E6): any part of it through a door or a side takes it, a meter's, a fan's, an
+                 isolator's handle's; empty, none is set (Check says so where it's through a door or a side). -->
+            <label class="row" title="Set, a part of it through a door or a side has this cut-out, drawn inside its face and read by the label plates, the pack and Check; for an isolator, its door handle's. Empty, none: Check says so where it's through a door or a side">Cut-out
+              <input value={dev.cutout ?? ""} placeholder="22.5, or 92 x 92" onchange={(e) => save({ cutout: e.currentTarget.value.trim() || undefined })} />
+            </label>
             <!-- How it can be mounted (v0.9 E3, ticks in place of v0.8 E378's one): a placed part is mounted one of the
                  ways ticked; with more than one, where it's put, or as its Properties set it. -->
             <div class="row" title="DIN rail: placed on a rail, turned on an upright one. Backplate: screwed down where it's put, clear of rails. Door: offered for a door. None ticked: placed as before">

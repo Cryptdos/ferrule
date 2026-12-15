@@ -20,6 +20,7 @@
     frameView,
     isDoorView,
     isSideView,
+    throughPage,
     earthBarHoles,
     railSlots,
     RAIL_SLOT,
@@ -122,6 +123,8 @@
   const door = $derived(isDoorView(ga.view));
   /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */
   const side = $derived(isSideView(ga.view));
+  /** A layout parts go through (v0.9 E5): a door laid out here, or a side. */
+  const through = $derived(throughPage(project, page));
   const owner = $derived(doorOwner(project, page));
   // Each door (a leaf, or one door of a modular door) the sheet shows, as it sees it (v0.4.x M13).
   const fy0 = $derived(frame.y0 ?? 0);
@@ -525,7 +528,11 @@
       {:else if d.back}
         <!-- Seen from inside: what's mounted through the door (dashed), and its cut-out. -->
         <!-- Its device's where it gives one (v0.8 E297), else as typed: one cut-out, read everywhere alike. -->
-        {@const cs = deviceCutout(project, it) ?? it.cutout}
+        <!-- A lamp's, push button's or selector's as its device or the item gives it, as before; any other part through
+             the door, a handle or a meter (v0.9 E5, E6), its cut-out where it's set, none where it isn't. -->
+        {@const own = bp && bp.kind !== "handle" ? (deviceCutout(project, it) ?? it.cutout) : undefined}
+        {@const oc = bp && bp.kind !== "handle" ? null : doorCutout(project, it)}
+        {@const cs = own ?? (oc ? ("d" in oc ? String(oc.d) : `${oc.w}x${oc.h}`) : undefined)}
         {@const c = parseCutout(cs)}
         <!-- The cut-out round the hole's centre, wherever the legend is (v0.8 E5). -->
         <!-- The device is its own size (v0.8 E189): its cut-out round its middle. -->
@@ -553,6 +560,15 @@
         {@const fit = it.upright ? fitUp(text, w, h) : fitLabel(text, w, h)}
         {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
         <rect class="device" {x} {y} width={w} height={h} />
+        {#if through && !d.back}
+          <!-- Through a door or a side (v0.9 E5): its face is its box, its cut-out drawn inside it, centred, where it's set. -->
+          {@const c = doorCutout(project, it)}
+          {#if c && "d" in c}
+            <circle class="cutout" cx={x + w / 2} cy={y + h / 2} r={u(c.d) / 2} />
+          {:else if c}
+            <rect class="cutout" x={x + w / 2 - u(c.w) / 2} y={y + h / 2 - u(c.h) / 2} width={u(c.w)} height={u(c.h)} />
+          {/if}
+        {/if}
         <!-- The way up it's fitted (v0.8 E378): a small arrow at its top edge, at its left where it's turned onto an
              upright rail. On screen and in the build pack; not on a layout's own print. -->
         {@const ah = Math.min(SMALLEST * 0.9, w * 0.3, h * 0.3)}

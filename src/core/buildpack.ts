@@ -24,6 +24,8 @@ export interface PackItem {
   no?: number;
   /** A round cut-out's diameter, drawn as a circle. */
   d?: number;
+  /** A cut-out not set (v0.9 E6): marked at its centre (`x`, `y`) in place of a hole. */
+  unset?: true;
 }
 
 /** A line of a step's box: its number, its tag and name, its size or cut length, and a word where it butts up. */
@@ -285,10 +287,13 @@ function stages(project: Project): PackPage[] {
         );
       }
     }
-    if (ga.view === "door-front") {
-      // Its cut-outs and drilling first, a row of alike ones a step, from the door's left and top edges to their
-      // centres; then what's fitted to it, the same.
-      const doors = all.filter((it) => it.kind === "device" && doorDevicePart(project, it));
+    // Through a door or a side (v0.9 E5, widening E383's door): every part on it, a meter or a fan as a lamp. Its
+    // cut-outs and drilling first, a row of alike ones a step, from the left and top edges to their centres; then
+    // what's fitted, the same. A part with no cut-out set is marked *cut-out not set* at its centre (v0.9 E6), never a
+    // hole its face's size.
+    if (ga.view === "door-front" || isSideView(ga.view)) {
+      const where = ga.view === "door-front" ? "The door" : `The ${ga.view === "side-right" ? "right" : "left"} side`;
+      const doors = all.filter((it) => it.kind === "device");
       const centre = (it: GaItem) => {
         const [cx, cy] = doorHoleCentre(it);
         return [cx - o.x, cy - o.y] as [number, number];
@@ -296,31 +301,28 @@ function stages(project: Project): PackPage[] {
       const sorted = [...doors].sort((a, b) => Math.round(centre(a)[1]) - Math.round(centre(b)[1]) || centre(a)[0] - centre(b)[0]);
       const cutText = (it: GaItem) => {
         const c = doorCutout(project, it);
-        return "d" in c ? `Ø${r1(c.d)}` : `${r1(c.w)} × ${r1(c.h)}`;
+        return !c ? "cut-out not set" : "d" in c ? `Ø${r1(c.d)}` : `${r1(c.w)} × ${r1(c.h)}`;
       };
       const rowOf = (a: GaItem, b: GaItem) => Math.abs(centre(a)[1] - centre(b)[1]) < 1;
       const centreDims = (s: GaItem[]) => [...s.flatMap((it) => dim("h", [0, centre(it)[1]], centre(it))), ...dim("v", [centre(s[0]!)[0], 0], centre(s[0]!))];
+      const cutTitle = `${where}: cut-outs and drilling`;
       let n = 0;
       for (const s of stepsOf(sorted, cutText, rowOf)) {
         // What's fitted already, and the cut-outs made in earlier steps, light; this step's heavy.
-        const earlier = out.filter((p) => p.of === of && p.title === "The door: cut-outs and drilling").flatMap((p) => p.items.filter((i) => i.heavy).map(({ no: _no, ...i }): PackItem => ({ ...i, heavy: false })));
+        const earlier = out.filter((p) => p.of === of && p.title === cutTitle).flatMap((p) => p.items.filter((i) => i.heavy).map(({ no: _no, ...i }): PackItem => ({ ...i, heavy: false })));
         const items: PackItem[] = [
           ...light(),
           ...earlier,
           ...s.map((it): PackItem => {
             const c = doorCutout(project, it);
             const [cx, cy] = centre(it);
+            if (!c) return { id: `${it.id}~cut`, kind: "cutout", x: cx, y: cy, w: 0, h: 0, unset: true, heavy: true, no: ++n };
             return "d" in c ? { id: `${it.id}~cut`, kind: "cutout", x: cx - c.d / 2, y: cy - c.d / 2, w: c.d, h: c.d, d: c.d, heavy: true, no: ++n } : { id: `${it.id}~cut`, kind: "cutout", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, heavy: true, no: ++n };
           }),
         ];
-        out.push({ title: "The door: cut-outs and drilling", of, area: { w: o.w, h: o.h }, items, rows: s.map((it, i) => ({ no: n - s.length + i + 1, what: nameOf(project, it), size: cutText(it) })), dims: centreDims(s) });
+        out.push({ title: cutTitle, of, area: { w: o.w, h: o.h }, items, rows: s.map((it, i) => ({ no: n - s.length + i + 1, what: nameOf(project, it), size: cutText(it) })), dims: centreDims(s) });
       }
-      stage("The door: what's fitted", sorted, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), centreDims, (it) => `${alikeKey(it)}`, rowOf);
-    }
-    // A side (v0.9 E4): what's fitted to it, from the edges it's near, as seen from outside. (E10 sets out its routine.)
-    if (isSideView(ga.view)) {
-      const parts = all.filter((it) => it.kind === "device").sort((a, b) => a.y - b.y || a.x - b.x);
-      stage(`The ${ga.view === "side-right" ? "right" : "left"} side: what's fitted`, parts, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), fromEdges);
+      stage(`${where}: what's fitted`, sorted, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), centreDims, (it) => `${alikeKey(it)}`, rowOf);
     }
     // A plate: from the edges it's near.
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
