@@ -2506,9 +2506,28 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
 // Three rules of thumb (v0.9 E9)
 
 /** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
-export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20 } as const;
-export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number } {
-  return { trunkingRoom: project.layoutRules?.trunkingRoom ?? LAYOUT_RULES.trunkingRoom, spareRail: project.layoutRules?.spareRail ?? LAYOUT_RULES.spareRail };
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20, pilot: 2, fixInset: 20, fixSpacing: 200 } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number; pilot: number; fixInset: number; fixSpacing: number } {
+  const r = project.layoutRules ?? {};
+  return {
+    trunkingRoom: r.trunkingRoom ?? LAYOUT_RULES.trunkingRoom,
+    spareRail: r.spareRail ?? LAYOUT_RULES.spareRail,
+    pilot: r.pilot ?? LAYOUT_RULES.pilot,
+    fixInset: r.fixInset ?? LAYOUT_RULES.fixInset,
+    fixSpacing: r.fixSpacing ?? LAYOUT_RULES.fixSpacing,
+  };
+}
+
+/**
+ * Where a rail's or trunking's fixings go along it (v0.9 E10), mm from its start: one `inset` in from each end and
+ * others between, evenly, no more than `spacing` apart; never fewer than two, a piece too short for the inset having its
+ * two evenly spaced along it.
+ */
+export function fixingsAlong(length: number, inset: number, spacing: number): number[] {
+  if (length <= 2 * inset + 1e-9) return [length / 3, (2 * length) / 3];
+  const run = length - 2 * inset;
+  const n = Math.max(1, Math.ceil(run / spacing - 1e-9));
+  return Array.from({ length: n + 1 }, (_v, i) => inset + (run * i) / n);
 }
 
 /**

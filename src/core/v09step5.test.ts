@@ -19,7 +19,9 @@ const ks = () => {
   return { ...k, p, door, handle, isoDev };
 };
 const unset = (p: Project) => checkProject(p).filter((f) => / has no cut-out set/.test(f.message)).map((f) => f.message);
-const cutRows = (p: Project, of: string) => buildPack(p).filter((x) => x.of === of && / cut-outs and drilling$/.test(x.title)).flatMap((x) => x.rows);
+/** A piece's marks in the pack (v0.9 E10's *Mark out*), by what they're for. */
+const marksOn = (p: Project, of: string) => buildPack(p).find((x) => x.of === of && x.title === "Mark out")?.marks ?? [];
+const checklist = (p: Project) => buildPack(p).filter((x) => x.tables).flatMap((x) => x.tables!.find((t) => t.title === "Holes")?.rows ?? []);
 
 describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
   test("KS-01's handle with its device's cut-out taken off: no 65 × 65 hole, Check warns naming it, the pack says so", () => {
@@ -27,37 +29,35 @@ describe("v0.9 E6: a door isolator with no cut-out set says so", () => {
     updateProjectDevice(p, isoDev.id, { cutout: "" });
     expect(doorCutout(p, handle)).toBeNull();
     expect(unset(p)).toEqual(["Door: Q10-16's handle has no cut-out set: give its device a cut-out"]);
-    const row = cutRows(p, "Door").find((r) => r.what.startsWith("Q10-16"))!;
-    expect(row.size).toBe("cut-out not set");
-    const mark = buildPack(p).flatMap((x) => x.items).find((i) => i.id === `${handle.id}~cut` && i.heavy)!;
-    expect(mark).toMatchObject({ unset: true, w: 0, h: 0 });
+    // Marked out as *cut-out not set* at its centre, and so in the checklist; no hole drilled.
+    expect(marksOn(p, "Door").find((m) => m.of === "Q10-16")).toMatchObject({ kind: "unset" });
+    expect(checklist(p)).toContainEqual(["Door", "cut-out not set", "1"]);
   });
 
   test("with its device's cut-out, 22.5 round: its hole, and Check quiet", () => {
     const { p, handle } = ks();
     expect(doorCutout(p, handle)).toEqual({ d: 22.5 });
     expect(unset(p)).toEqual([]);
-    expect(cutRows(p, "Door").find((r) => r.what.startsWith("Q10-16"))!.size).toBe("Ø22.5");
+    expect(marksOn(p, "Door").find((m) => m.of === "Q10-16")).toMatchObject({ kind: "hole", d: 22.5 });
   });
 });
 
 describe("v0.9 E5: anything through a door or a side, its face and its cut-out from its device", () => {
-  test("KS-01's meter: a 100 × 100 face with a 95 × 95 cut-out; in the pack's cut-outs, the cut-out's size", () => {
+  test("KS-01's meter: a 100 × 100 face with a 95 × 95 cut-out; marked out by its four corners", () => {
     const { p, door, plant } = ks();
     const meter = door.gaItems!.find((it) => it.module === plant.meter?.id || gaItemName(p, it) === "P18-33")!;
     expect([meter.w, meter.h]).toEqual([100, 100]);
     expect(doorCutout(p, meter)).toEqual({ w: 95, h: 95 });
-    const row = cutRows(p, "Door").find((r) => r.what.startsWith("P18-33"))!;
-    expect(row.size).toBe("95 × 95");
-    const hole = buildPack(p).flatMap((x) => x.items).find((i) => i.id === `${meter.id}~cut` && i.heavy)!;
-    // Its four corners: centred on the face's centre.
-    expect([hole.x, hole.y, hole.w, hole.h]).toEqual([meter.x + 2.5, meter.y + 2.5, 95, 95]);
+    // Marked out by its four corners, its face light round it; in the checklist, not drilled.
+    const m = marksOn(p, "Door").find((x) => x.of === "P18-33")!;
+    expect(m).toMatchObject({ kind: "rect", x: Math.round(meter.x + 2.5), y: Math.round(meter.y + 2.5), w: 95, h: 95, face: { x: meter.x, y: meter.y, w: 100, h: 100 } });
+    expect(checklist(p)).toContainEqual(["Door", "95 × 95 cut-out", "1"]);
   });
 
-  test("the fan through the side: its 112 × 112 cut-out, in the side's cut-outs", () => {
+  test("the fan through the side: its 112 × 112 cut-out, marked out on the side", () => {
     const { p } = ks();
-    expect(cutRows(p, "Right side").map((r) => r.size)).toEqual(["112 × 112"]);
-    expect(buildPack(p).filter((x) => x.of === "Right side").map((x) => x.title)).toEqual(["The right side: cut-outs and drilling", "The right side: what's fitted"]);
+    expect(marksOn(p, "Right side").map((m) => `${m.kind} ${m.w} × ${m.h}`)).toEqual(["rect 112 × 112"]);
+    expect(buildPack(p).filter((x) => x.of === "Right side").map((x) => x.title)).toEqual(["Mark out", "The right side: what's fitted"]);
   });
 
   test("a part through the door with no cut-out set is warned, never given its face's size", () => {

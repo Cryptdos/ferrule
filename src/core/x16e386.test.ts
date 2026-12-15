@@ -12,11 +12,11 @@ const item = (id: string) => plate.gaItems!.find((i) => i.id === id)!;
 const steps = pack.filter((p) => p.step);
 
 describe("v0.8 E386: the build pack as numbered steps, a few things a step, each placed by dimensions", () => {
-  test("what's in the box first; then steps, one a page, numbered from 1, each with a box of what to take", () => {
-    expect(pack[0]!.title).toBe("What's in the box");
+  test("the inventory and the checklist first (v0.9 E10); then steps, one a page, numbered from 1; a fitting step with a box of what to take", () => {
+    expect(pack[0]!.title).toBe("Build inventory");
     expect(pack[0]!.step).toBeUndefined();
     expect(steps.map((p) => p.step)).toEqual(steps.map((_, i) => i + 1));
-    for (const p of steps) {
+    for (const p of steps.filter((x) => !x.marks)) {
       expect(p.rows.length).toBeGreaterThan(0);
       expect(p.rows.length).toBeLessThanOrEqual(PACK_STEP_MAX);
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
