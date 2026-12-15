@@ -44,7 +44,7 @@
     box-shadow: 0 4px 18px var(--shadow);
     padding: 12px 14px 10px;
     font-size: 13px;
-    z-index: 10000;
+    z-index: var(--z-ask); /* v0.9 E64 */
   }
   p {
     margin: 0 18px 10px 0;

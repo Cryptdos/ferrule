@@ -1,10 +1,19 @@
 <script lang="ts" module>
-  /** Windows stack in the order they were last clicked. */
-  let topZ = 40;
+  import { Z, raiseHeight } from "../layers";
+  /** Windows stack in the order they were last clicked, in their band of heights (v0.9 E64: never past it). */
+  let topZ: number = Z.window;
   /** How many are open: a new one opens a little down and right of the last, so none hides another. */
   let openCount = 0;
   /** Open windows, to close the topmost with Esc wherever the focus is. */
-  const stack = new Set<{ z: () => number; close: () => void; away?: () => boolean }>();
+  const stack = new Set<{ z: () => number; setZ: (z: number) => void; close: () => void; away?: () => boolean }>();
+  /** Bring a window to the front (v0.9 E64): one over the highest, the rest renumbered into the band where it would pass it. */
+  function raiseOne(me: { z: () => number; setZ: (z: number) => void }): void {
+    const all = [...stack];
+    const r = raiseHeight(me.z(), all.map((w) => w.z()), topZ);
+    if (r.renumbered) all.forEach((w, i) => w.setZ(r.renumbered![i]!));
+    me.setZ(r.z);
+    topZ = r.top;
+  }
   /** Where the next window to float should appear (a tile's window dragged out of its tile). */
   let nextAt: { x: number; y: number } | null = null;
   export function floatNextAt(x: number, y: number): void {
@@ -67,12 +76,14 @@
   const saved = placeOf(KEY);
   let pos: { x: number; y: number } | null = $state(placed ?? (saved && saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : null));
   let min = $state(!!saved?.min);
-  let z = $state(++topZ);
+  let z = $state(0);
+  const me = { z: () => z, setZ: (v: number) => (z = v), close: () => onclose(), away: () => away };
+  // A new window opens on top, in the band (v0.9 E64).
+  raiseOne(me);
   const cascade = openCount++ * 28;
   $effect(() => {
     // A window in a tile isn't closed by Esc: tiles close from their bar.
     if (docked) return;
-    const me = { z: () => z, close: () => onclose(), away: () => away };
     stack.add(me);
     return () => {
       stack.delete(me);
@@ -102,7 +113,7 @@
   });
 
   function raise() {
-    if (z !== topZ) z = ++topZ;
+    if (z !== topZ) raiseOne(me);
   }
   /** The last press on the bar, to tell a double-click ourselves: the browser's can be lost to the drag. */
   let lastDown = { t: 0, x: 0, y: 0 };

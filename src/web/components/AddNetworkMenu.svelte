@@ -49,7 +49,7 @@
   }
   .menu {
     position: fixed;
-    z-index: 50;
+    z-index: var(--z-popup); /* over every window (v0.9 E64) */
     min-width: 200px;
     background: var(--panel);
     border: 1px solid var(--line);

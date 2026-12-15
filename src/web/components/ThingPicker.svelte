@@ -121,11 +121,11 @@
   .tp-back {
     position: fixed;
     inset: 0;
-    z-index: 999;
+    z-index: calc(var(--z-overlay) - 1); /* v0.9 E64 */
   }
   .tp-pop {
     position: fixed;
-    z-index: 1000;
+    z-index: var(--z-overlay); /* v0.9 E64 */
     display: flex;
     flex-direction: column;
     max-height: 320px;

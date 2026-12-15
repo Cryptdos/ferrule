@@ -3273,7 +3273,7 @@
 <style>
   .ctx-menu {
     position: fixed;
-    z-index: 61;
+    z-index: calc(var(--z-popup) + 1); /* v0.9 E64 */
     display: flex;
     flex-direction: column;
     background: var(--panel);
@@ -3302,7 +3302,7 @@
   .ctx-veil {
     position: fixed;
     inset: 0;
-    z-index: 60;
+    z-index: var(--z-popup); /* v0.9 E64 */
   }
   .wrap {
     position: relative;

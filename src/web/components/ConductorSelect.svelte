@@ -78,7 +78,7 @@
     color: var(--text-3);
   }
   .list {
-    z-index: 60;
+    z-index: var(--z-popup); /* over every window (v0.9 E64) */
     overflow: auto;
     margin: 2px 0 0;
     padding: 4px;
