@@ -2039,7 +2039,7 @@ export function selectorPlate(project: Project, page: Page, it: GaItem, engraveM
   const cx = it.x + it.w / 2;
   const cy = it.y + it.h / 2;
   // Round its knob, at its cut-out's size where its face is larger (v0.8 E377): a 30 mm knob on a 64 mm face.
-  const cut = doorCutout(project, it);
+  const cut = doorCutout(project, it) ?? { w: it.w, h: it.h };
   const knob = Math.min(it.w, it.h, "d" in cut ? cut.d : Math.min(cut.w, cut.h));
   // Each position's word level (v0.8 E310, in place of along its direction), centred out along its direction just far
   // enough that it clears the switch and its neighbours. A word too long to sit beside the next goes onto two lines
@@ -2315,24 +2315,34 @@ export function withRailKit(page: Page, ids: string[]): string[] {
  * changes every copy); else as typed on it; else 22.3 round for a lamp, push button or selector drawn from its part (a
  * 22 mm modular device); else its outline. Round with its diameter, or a rectangle. A handle's is its outline.
  */
-export function doorCutout(project: Project, it: GaItem): { d: number } | { w: number; h: number } {
+export function doorCutout(project: Project, it: GaItem): Cutout | null {
   const fromDevice = deviceCutout(project, it);
   if (fromDevice) return parseCutout(fromDevice)!;
   const typed = parseCutout(it.cutout);
   if (typed) return typed;
   const dp = doorDevicePart(project, it);
   if (dp && dp.kind !== "handle") return { d: 22.3 };
-  return { w: it.w, h: it.h };
+  // None set (v0.9 E5, E6): no hole the size of its face is taken. Check says so; the pack marks *cut-out not set*.
+  return null;
 }
 
-/** The cut-out a door device's device gives it (v0.8 E297), as typed on the device; none for a handle or a device that says none. */
+/** A cut-out: round, or a width by a height, mm. */
+export type Cutout = { d: number } | { w: number; h: number };
+
+/**
+ * The cut-out a part through a door or a side takes from its device (v0.8 E297, widened by v0.9 E5, E6): as typed on
+ * its device, any device's, a meter's or a fan's as a lamp's; a handle's is its isolator's device's. None where it says none.
+ */
 export function deviceCutout(project: Project, it: GaItem): string | undefined {
-  if (it.kind !== "device" || it.part === "handle") return undefined;
+  if (it.kind !== "device") return undefined;
   const dp = doorDevicePart(project, it);
-  if (!dp || dp.kind === "handle") return undefined;
-  const c = elementDevice(project, dp.el)?.cutout;
+  const c = dp ? elementDevice(project, dp.el)?.cutout : it.part ? undefined : gaItemDevice(project, it)?.cutout;
   return c && parseCutout(c) ? c : undefined;
 }
+
+/** A layout a part goes through (v0.9 E5): a door laid out on it, or a side. */
+export const throughPage = (project: Project, page: Page): boolean =>
+  !!page.ga && ((page.ga.view === "door-front" && doorOwner(project, page) === page) || isSideView(page.ga.view));
 
 /** A cut-out as a box round its centre, mm. */
 export function cutoutBox(c: { d: number } | { w: number; h: number }, at: [number, number]): { x: number; y: number; w: number; h: number } {

@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { depthClashes, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -429,6 +429,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...plateTagChecks(project));
   out.push(...mountingChecks(project));
   out.push(...depthChecks(project));
+  out.push(...cutoutChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
 
@@ -815,6 +816,21 @@ export function mountingChecks(project: Project): Finding[] {
             : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : as === "door" ? "on a door" : "on a side"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
       out.push({ level: "warning", message: msg, pageId: page.id, ids: [it.id] });
     }
+  return out;
+}
+
+/**
+ * A part through a door or a side with no cut-out set (v0.9 E5, E6, one finding): not on its device nor typed, and not
+ * a lamp, push button or selector, whose 22.3 mm is set by its kind. No hole its face's size is taken for it.
+ */
+export function cutoutChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const page of project.pages) {
+    if (!throughPage(project, page)) continue;
+    for (const it of page.gaItems ?? [])
+      if (it.kind === "device" && !doorCutout(project, it))
+        out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: give its device a cut-out`, pageId: page.id, ids: [it.id] });
+  }
   return out;
 }
 
@@ -1641,7 +1657,9 @@ export function plateChecks(project: Project, page: Page): Finding[] {
         if (it.kind !== "device") continue;
         const at = doorHoleCentre(it);
         if (at[0] < pl.x || at[0] > pl.x + pl.w || at[1] < pl.y || at[1] > pl.y + pl.h) continue;
-        const cb = cutoutBox(doorCutout(project, it), at);
+        const cut = doorCutout(project, it);
+        if (!cut) continue;
+        const cb = cutoutBox(cut, at);
         const who = gaItemName(project, it) || "a device";
         if (cb.x < pl.x - 0.01 || cb.y < pl.y - 0.01 || cb.x + cb.w > pl.x + pl.w + 0.01 || cb.y + cb.h > pl.y + pl.h + 0.01)
           out.push({ level: "warning", message: `${sheetName(page)}: ${who}'s cut-out runs off ${tagOfPlate(pl)}'s edge`, pageId: page.id, ids: [it.id, pl.id] });
@@ -1658,8 +1676,9 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     for (const pl of plates) {
       if (pl.fixing === "4") out.push({ level: "info", message: `${sheetName(page)}: ${tagOfPlate(pl)} is set to 4 holes, but inside the door a plate is adhesive: its fixings would show on the front`, pageId: page.id, ids: [pl.id] });
       for (const d of front) {
-        const cb = cutoutBox(doorCutout(project, d.it), doorHoleCentre(d.it));
-        if (overlaps(cb, pl)) out.push({ level: "warning", message: `${sheetName(page)}: ${tagOfPlate(pl)}, inside the door, is over ${gaItemName(project, d.it) || "a door device"}'s cut-out`, pageId: page.id, ids: [pl.id] });
+        const cut = doorCutout(project, d.it);
+        const cb = cut ? cutoutBox(cut, doorHoleCentre(d.it)) : null;
+        if (cb && overlaps(cb, pl)) out.push({ level: "warning", message: `${sheetName(page)}: ${tagOfPlate(pl)}, inside the door, is over ${gaItemName(project, d.it) || "a door device"}'s cut-out`, pageId: page.id, ids: [pl.id] });
       }
     }
   }

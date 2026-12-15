@@ -9,6 +9,7 @@ import { resolveFields } from "./fields";
 import {
   LEGEND_TEXT_MM,
   doorCutout,
+  gaItemName,
   doorDeviceLayout,
   doorDevicePart,
   doorHoleCentre,
@@ -112,12 +113,19 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   if (page.ga?.view === "door-front") {
     for (const it of page.gaItems ?? []) {
       const dp = it.kind === "device" ? doorDevicePart(project, it) : null;
+      // Any other part through the door on the plate (v0.9 E5): a meter's cut-out through it, as a lamp's.
+      if (it.kind === "device" && !dp && !it.part && plateUnder(page, it) === pl) {
+        const cs = cutoutOn(project, pl, it);
+        if (cs) cutouts.push(cs);
+        continue;
+      }
       if (!dp || dp.kind === "handle") continue;
       if (dp.kind === "selector") {
         // A selector on it (E192): its words and its label engraved round its cut-out.
         const sp = selectorPlate(project, page, it, LEGEND_TEXT_MM);
         if (!sp || plateUnder(page, it, sp) !== pl) continue;
-        cutouts.push(cutoutOn(project, pl, it));
+        const cs = cutoutOn(project, pl, it);
+        if (cs) cutouts.push(cs);
         for (const w of sp.words) if (w.text) captions.push({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle", angle: w.angle });
         sp.labels.forEach((l, i) => captions.push({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" }));
         continue;
@@ -125,7 +133,8 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
       const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_TEXT_MM);
       const box = doorDeviceLayout(it, lines, LEGEND_TEXT_MM).legend;
       if (plateUnder(page, it, box) !== pl) continue;
-      cutouts.push(cutoutOn(project, pl, it));
+      const cs = cutoutOn(project, pl, it);
+      if (cs) cutouts.push(cs);
       lines.forEach((l, i) => captions.push({ text: l, mm: LEGEND_TEXT_MM, at: rel(pl, [box.x + box.w / 2, box.y + box.h / 2 + (i - (lines.length - 1) / 2) * LEGEND_TEXT_MM * 1.3]), anchor: "middle" }));
     }
   }
@@ -149,10 +158,13 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
   };
 }
 
-function cutoutOn(project: Project, pl: GaItem, it: GaItem): PlateToMake["cutouts"][number] {
+/** A cut-out through a plate, from its part's (none where it isn't set, v0.9 E6: no hole its face's size is made). */
+function cutoutOn(project: Project, pl: GaItem, it: GaItem): PlateToMake["cutouts"][number] | null {
   const c = doorCutout(project, it);
+  if (!c) return null;
   const at = rel(pl, doorHoleCentre(it));
-  const of = displayTag(doorDevicePart(project, it)!.el, project);
+  const dp = doorDevicePart(project, it);
+  const of = dp ? displayTag(dp.el, project) : gaItemName(project, it);
   return "d" in c ? { at, d: c.d, of } : { at, w: c.w, h: c.h, of };
 }
 
@@ -207,7 +219,7 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
     // Its words midway between the hole's edge and the plate's on their side (v0.8 E309), centred on the hole across.
     lines: (() => {
       const hc = rel(pl, doorHoleCentre(it));
-      const c = doorCutout(project, it);
+      const c = doorCutout(project, it) ?? { w: 0, h: 0 };
       const rx = "d" in c ? c.d / 2 : c.w / 2;
       const ry = "d" in c ? c.d / 2 : c.h / 2;
       const side = it.legend ?? "above";
@@ -216,7 +228,7 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
       return lines.map((t, i) => ({ text: t, mm, at: [mid[0], mid[1] + (i - (lines.length - 1) / 2) * mm * 1.3] as [number, number], anchor: "middle" as const }));
     })(),
     captions: [],
-    cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)],
+    cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)].filter((c) => !!c),
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
   });
@@ -243,7 +255,7 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
       ...sp.words.filter((w) => w.text).map((w) => ({ text: w.text, mm: sp.textMm, at: rel(pl, w.at), anchor: "middle" as const, angle: w.angle })),
       ...sp.labels.map((l, i) => ({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" as const })),
     ],
-    cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)],
+    cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)].filter((c) => !!c),
     holes: { d: 4, at: [] },
     fixing: "Adhesive",
   });

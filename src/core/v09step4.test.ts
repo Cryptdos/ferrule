@@ -101,8 +101,9 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     updateGaItem(p, door.id, lamp.id, { x: 200, y: 260 });
     expect(depthClashes(p).filter((c) => c.a.it.id === lamp.id)).toEqual([]);
     setGaSettings(p, plate.id, { enclosure: { w: 400, h: 500, d: 110 } });
+    // The lamp, and from step 5 the meter beside it too: each a door part over the plate's.
     const pairs = depthClashes(p).filter((c) => c.a.page.title === "Door" && c.b.page === plate);
-    expect(pairs.map((c) => c.a.it.id)).toEqual([lamp.id]);
+    expect(pairs.map((c) => c.a.it.id)).toContain(lamp.id);
     expect(meets(p)).toContain("Door: P1-23 meets Q1-5 on Backplate: C1 R1 inside the enclosure (depths 60 and 60 mm)");
     // A door part hangs from the door's inside face: z from the depth less its own.
     for (const c of pairs) expect(c.a.z).toEqual([110 - c.a.d, 110]);
@@ -148,11 +149,12 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
     expect(checkProject(p).some((f) => f.message === "Right side: M29-33 is on a side, and its device isn't ticked Side")).toBe(true);
   });
 
-  test("the build pack: what's fitted to the side, by itself", () => {
+  test("the build pack: the side by itself", () => {
     const { p } = ks();
     const pages = buildPack(p).filter((x) => x.of === "Right side");
-    expect(pages.map((x) => x.title)).toEqual(["The right side: what's fitted"]);
-    expect(pages[0]!.rows[0]!.what).toContain("M29-33");
+    // Its cut-outs first since v0.9 E5, then what's fitted.
+    expect(pages.map((x) => x.title)).toEqual(["The right side: cut-outs and drilling", "The right side: what's fitted"]);
+    expect(pages[1]!.rows[0]!.what).toContain("M29-33");
   });
 
   test("the interface: Depth with the backplate, a side in New surface, its settings", () => {

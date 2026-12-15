@@ -93,7 +93,7 @@
     const dev = c.modules ? undefined : gaItemDevice(editor.project, it);
     const chips: ListRow["chips"] = [];
     if (c.code) chips.push({ key: "code", text: c.code });
-    const hole = c.door && c.part !== "handle" ? doorCutout(editor.project, it) : null;
+    const hole = (c.door || c.side) && c.part !== "handle" ? doorCutout(editor.project, it) : null;
     const mm = (n: number) => String(Math.round(n * 10) / 10);
     const cut = hole ? ("d" in hole ? `Ø${mm(hole.d)}` : `${mm(hole.w)} × ${mm(hole.h)}`) : "";
     chips.push({ key: "size", text: cut ? `${cut} cut-out` : `${c.w} × ${c.h}` });

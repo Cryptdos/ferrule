@@ -118,7 +118,7 @@ describe("CP-02 fixture", () => {
     expect(p.revisions.map((r) => `${r.rev} ${r.status}`)).toEqual(["A For approval", "B For construction", "C As built"]);
   });
 
-  test("checks: no errors; five warnings, the analogue signals' reference (v0.8 E341), and 25 unscreened (E342); its notes the ones the benchmark lists, the modules' spares one of them", () => {
+  test("checks: no errors; six warnings, the door isolator's handle with no cut-out set (v0.9 E6), the analogue signals' reference (v0.8 E341), and 25 unscreened (E342); its notes the ones the benchmark lists, the modules' spares one of them", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level === "error").map((m) => m.message)).toEqual([]);
     const all = found.filter((m) => m.level === "warning").map((m) => m.message);
@@ -136,6 +136,8 @@ describe("CP-02 fixture", () => {
       "Air handling unit 1 remote pressure sensor 2 Value (AHU-01-PT-02)'s signal has no reference: its Return doesn't reach A16-7:IO14's common or 0 V",
       "Air handling unit 2 remote pressure sensor 1 Value (AHU-02-PT-01)'s signal has no reference: its Return doesn't reach A18-7:IO5's common or 0 V",
       "Air handling unit 2 remote pressure sensor 2 Value (AHU-02-PT-02)'s signal has no reference: its Return doesn't reach A18-7:IO6's common or 0 V",
+      // Its isolator's device gives no cut-out (v0.9 E6, CK-114): left as found, the user's call (plan §6).
+      "Door: Q2-7's handle has no cut-out set: give its device a cut-out",
     ]);
     const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([

@@ -48,7 +48,7 @@
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
-  import { deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { throughPage, deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -127,6 +127,8 @@
   /** A door device's size and where it's from (v0.8 E189): its device's, or the default. */
   const doorSize = $derived(one ? doorDeviceSize(editor.project, one) : null);
   const doorDevice = $derived(!!first && one?.kind === "device" && (one.part === "handle" || isDoorDevice(editor.project, first)));
+  /** Any other part through a door or a side (v0.9 E5): a meter, a fan; its cut-out from its device, as a lamp's. */
+  const throughPart = $derived(!doorDevice && one?.kind === "device" && !!(one.refs?.length || one.module) && !!ip && throughPage(editor.project, ip));
   function setLeaves(next: DoorLeaf[]) {
     editor.apply((p) => setGaSettings(p, editor.pageId, { leaves: next }));
   }
@@ -414,8 +416,9 @@
       <label>Tag (printed on it)<input value={one.tag ?? ""} placeholder="e.g. HMI1" onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { tag: e.currentTarget.value }))} /></label>
       <label>Door cut-out (mm: 22.3 round, or 92 x 92)<input placeholder="e.g. 186 x 138" value={one.cutout ?? ""} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { cutout: e.currentTarget.value }))} /></label>
     {/if}
-    {#if doorDevice}
+    {#if doorDevice || throughPart}
       {@const fromDevice = deviceCutout(editor.project, one)}
+      {#if !fromDevice && (throughPart || one.part === "handle") && !one.cutout}<p class="hint warn">No cut-out set: give its device one (Check says so; no hole is marked out for it).</p>{/if}
       {#if fromDevice}
         <!-- Its device's (v0.8 E297), as its size is (E189): read only here; one change to the device changes every copy. -->
         <label title="Its device gives its cut-out: change it in Devices, and every door device given it follows">

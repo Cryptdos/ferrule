@@ -2037,6 +2037,15 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const rightSide = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-right", of: doorPlate!.id });
   addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
   placeView(p, doorSheet.id, rightSide.id, [120, 0]);
+  // v0.9 E5, E6: on the door, the energy meter (P18-33, sheet 18), its face 100 × 100 and its cut-out 95 × 95, both
+  // drawn, the lip resting on the door; the fan's cut-out 112 × 112 in its 120 face; DOOR ISOLATOR's handle with its
+  // device's cut-out, 22.5 round. Take the handle's off (its device's *Cut-out* emptied): Check warns, naming it, and
+  // the pack marks *cut-out not set* at its centre.
+  const meterDev = addProjectDevice(p, { maker: "Maker A", name: "Energy meter, panel mounted 100 × 100", part: "EM-100", kind: "", w: 100, h: 100, d: 60, cutout: "95x95", mounting: ["door"] });
+  setDevices(p, [`plant:${mtr.id}`], meterDev.id);
+  addGaItem(p, doorFront.id, { kind: "device", x: 270, y: 75, w: 100, h: 100, refs: [], module: mtr.id });
+  updateProjectDevice(p, fanDev.id, { cutout: "112x112" });
+  updateProjectDevice(p, q1.device!, { cutout: "22.5" });
   // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
   // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
   const cutSheet = sheet("Cut list");
