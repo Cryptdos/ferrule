@@ -37,6 +37,7 @@
     colourCheck = false,
     gaNames = false,
     around = null,
+    simParts = null,
     gaPreview = null,
     under,
     over,
@@ -71,6 +72,8 @@
     gaNames?: boolean;
     /** The panel's other surfaces drawn round this one (v0.9 E8), each moved by `dx`, `dy` units, at `scale`. */
     around?: { page: Page; dx: number; dy: number; scale: number; w: number; h: number }[] | null;
+    /** Simulate's coils and switching parts, live on a layout (v0.9 E11). */
+    simParts?: { on: Set<string>; flags: Record<string, "run" | "now">; closed: Map<string, boolean> } | null;
     /** GA items being dragged or sized: where they'd go. */
     gaPreview?: Map<string, GaItem> | null;
     /** Extra drawing in grid units, under the elements (selection boxes). */
@@ -239,10 +242,10 @@
     <g class="around" transform="translate({a.dx} {a.dy})">
       <!-- On paper, as the surface worked on is, with room for its title and sizes. -->
       <rect class="paper" x={GA_ORIGIN[0] - 6} y={GA_ORIGIN[1] - 9} width={a.w + 12} height={a.h + 14} />
-      <GaLayer {project} page={a.page} zoomScale={a.scale} whole={{ plain: false }} lit={litLamps} {ops} {positions} names={gaNames} />
+      <GaLayer {project} page={a.page} zoomScale={a.scale} whole={{ plain: false }} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} />
     </g>
   {/each}
-  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} names={gaNames} />{/if}
+  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} />{/if}
   {#each around?.length ? [] : drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->

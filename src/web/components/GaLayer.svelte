@@ -70,6 +70,7 @@
     lit = null,
     ops = null,
     positions = null,
+    live = null,
     zoomScale,
     frameDims = [],
     names = false,
@@ -95,6 +96,11 @@
     ops?: Record<string, boolean> | null;
     /** Simulate: the position each selector is in (v0.8 E255), its knob turned to it on the door. */
     positions?: Record<string, number> | null;
+    /**
+     * Simulate on a backplate or a side (v0.9 E11): coils energised (a relay, a contactor, a timer drawn lit), coils
+     * flagged by hand (with their flag), and each breaker's, fuse's and isolator's state (closed or open).
+     */
+    live?: { on: Set<string>; flags: Record<string, "run" | "now">; closed: Map<string, boolean> } | null;
     /** *Names* (v0.8 E381): a device reads its part's label (or its legend) in place of its tag; on screen only. */
     names?: boolean;
     /**
@@ -284,7 +290,7 @@
       {@const fv = frameView(project, it)}
       {#if fv}
         <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
-          <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} whole={{ plain: !!it.plain }} {lit} {ops} {positions} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+          <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} whole={{ plain: !!it.plain }} {lit} {ops} {positions} {live} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           {#if !it.plain}
             {@const k = fv.page.ga!.scale * fv.k}
             <g transform="translate({GA_ORIGIN[0]} {GA_ORIGIN[1]}) scale({k}) translate({-GA_ORIGIN[0]} {-GA_ORIGIN[1]})">
@@ -305,7 +311,7 @@
           <!-- A frame turned a quarter turn (v0.8 E187): its detail drawn on its side, about the frame's middle. -->
           <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
             <!-- Edits made through the frame show while they're dragged; its own dimensions are drawn with it. -->
-            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {positions} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+            <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} {lit} {ops} {positions} {live} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
           </g>
         </g>
       {/if}
@@ -576,6 +582,27 @@
         {@const fit = it.upright ? fitUp(text, w, h) : fitLabel(text, w, h)}
         {@const sp = itemStrip(project, it) ? stripPartPieces(project, it.refs ?? []) : null}
         <rect class="device" {x} {y} width={w} height={h} />
+        {#if live}
+          <!-- Live in Simulate (v0.9 E11): its coil energised, lit; flagged by hand, its flag; a breaker's, fuse's or
+               isolator's body, I where it's closed and 0 where it's open, its box greyed open. Nothing of its own: it's
+               its schematic part's. -->
+          {@const refs = it.refs ?? []}
+          {@const on = refs.some((r) => live.on.has(r))}
+          {@const flag = refs.map((r) => live.flags[r]).find((f) => !!f)}
+          {@const st = refs.map((r) => live.closed.get(r)).find((c) => c !== undefined)}
+          {#if on}<rect class="sim-energised" {x} {y} width={w} height={h} />{/if}
+          {#if st === false}<rect class="sim-open" {x} {y} width={w} height={h} />{/if}
+          {#if st !== undefined}
+            {@const bs = Math.min(SMALLEST * 1.6, w * 0.4, h * 0.4)}
+            <rect class="sim-state" class:closed={st} x={x + w - bs} {y} width={bs} height={bs} />
+            <text class="sim-state-t" x={x + w - bs / 2} y={y + bs * 0.72} font-size={bs * 0.75} text-anchor="middle">{st ? "I" : "0"}</text>
+          {/if}
+          {#if flag}
+            {@const fs = Math.min(SMALLEST * 1.6, w * 0.4, h * 0.4)}
+            <polygon class="sim-flag" points="{x},{y} {x + fs},{y} {x},{y + fs}" />
+            <text class="sim-flag-t" x={x + fs * 0.28} y={y + fs * 0.5} font-size={fs * 0.5} text-anchor="middle">{flag === "now" ? "N" : "F"}</text>
+          {/if}
+        {/if}
         {#if through && !d.back}
           <!-- Through a door or a side (v0.9 E5): its face is its box, its cut-out drawn inside it, centred, where it's set. -->
           {@const c = doorCutout(project, it)}
@@ -966,5 +993,37 @@
   .lever {
     stroke: #000;
     stroke-linecap: round;
+  }
+  /* Live in Simulate (v0.9 E11). */
+  .sim-energised {
+    fill: rgba(255, 170, 0, 0.45);
+    stroke: #c77700;
+    stroke-width: 0.35;
+  }
+  .sim-open {
+    fill: rgba(120, 120, 120, 0.25);
+    stroke: none;
+  }
+  .sim-state {
+    fill: #fff;
+    stroke: #000;
+    stroke-width: 0.12;
+  }
+  .sim-state.closed {
+    fill: #2f9e44;
+  }
+  .sim-state-t {
+    fill: #000;
+    font-weight: bold;
+  }
+  .sim-state.closed + .sim-state-t {
+    fill: #fff;
+  }
+  .sim-flag {
+    fill: #1c7ed6;
+  }
+  .sim-flag-t {
+    fill: #fff;
+    font-weight: bold;
   }
 </style>

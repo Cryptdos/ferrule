@@ -2225,6 +2225,9 @@ export function doorSheetParts(project: Project, page: Page): Set<string> | null
     if (dp) out.add(dp.el.id);
   };
   if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it);
+  // A backplate, a side, inside the door (v0.9 E11): every part laid out on it, its schematic part, as *This sheet*.
+  if (page.ga.view === "backplate" || page.ga.view === "door-back" || isSideView(page.ga.view))
+    for (const it of page.gaItems ?? []) if (it.kind === "device" && !it.part) for (const r of it.refs ?? []) out.add(r);
   for (const f of page.gaItems ?? []) {
     if (f.kind !== "frame") continue;
     const v = frameView(project, f);

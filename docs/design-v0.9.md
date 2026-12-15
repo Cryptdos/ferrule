@@ -195,6 +195,8 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 - **Step 9b (PR 453): the figures as a grid.** Every column is given once along the top and every row once down the side, each with its check figure in brackets; the page doesn't give a mark out of line a figure of its own beside it (a grid with every mark on its lines reads the same, and the builder's square carries it across). *CL*, *equal pitches* and *level with Leaf 2* are words beside a row (at the right) or a column (with its figure), not drawn marks (§5).
 - **Step 9b: inside the door** is drawn as seen from inside, as it's laid out, with its datum at its top right and its across figures read from there; the corner marks and stud positions are where it's laid out.
 - **Step 9b: a piece is split where it would draw under 1:8** on the page, into parts across and down (CP-02's 1000 × 1800 door and its backplate: two parts each, top and bottom); a part's cut edges are dashed, its figures from the piece's datum. The drill pages aren't split: each shows the whole piece with its holes of one size heavy and their count.
+- **Step 10 (PR 454): what a part's state looks like on a backplate** (§5): an energised coil's part filled amber with an amber edge; a flag a blue corner at its top left with *F* (or *N*, over at once); a breaker's, fuse's or isolator's body a small box at its top right, *I* on green closed, *0* on white open, its box greyed while open. A part's clickable outline in orange is Simulate's, as on a door.
+- **Step 10: a click on a surface round the one worked on opens it** (E8), in Simulate too; its parts are clicked there. *This sheet* lists a backplate's, side's or the door's inside's parts.
 
 ## 7. What follows
 
