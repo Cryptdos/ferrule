@@ -9,7 +9,7 @@
    *
    * The library is read when this window opens, never before: a project opens with its own devices.
    */
-  import { SUITS } from "../../core/ga";
+  import { SUITS, suitsGrouped } from "../../core/ga";
   import { deviceRows, newDeviceFor, rowDevices, rowsUsing } from "../../core/devicerows";
   import { viewsOf } from "../../core/modules";
   import { DEVICE_COL_LABELS, KIND_COL_MAX, deviceCell, deviceDiff, deviceFields, kindColumns, nextName, sizeText, type DeviceCol, type DeviceEntry, type ProjectDevice } from "../../core/devices";
@@ -361,7 +361,9 @@
       <div class="bar">
         <select bind:value={kindPick} aria-label="Kind">
           <option value="*">Every kind</option>
-          {#each kindsHere as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
+          <!-- In the order and under the headings of a device's Suits (v0.9 E45). -->
+          {#each suitsGrouped(kindsHere.filter((k) => k), kindLabel) as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
+          {#if kindsHere.includes("")}<option value="">{kindLabel("")}</option>{/if}
         </select>
         <select bind:value={filter} aria-label="Show">
           <option value="">All</option>
@@ -519,6 +521,7 @@
     padding: 3px 8px;
   }
   .body {
+    background: color-mix(in srgb, var(--raised) 60%, var(--panel)); /* reads as one scroll area (v0.9 E46): a tint off its panel */
     overflow: auto;
     max-height: 62vh;
   }

@@ -558,6 +558,52 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "earthBar", label: "Earth bar" },
 ];
 
+/**
+ * The kinds' headings (v0.9 E45): a device's *Suits* list and the Devices window's kind filter, each kind under its
+ * heading, alphabetical within it. Before E45 *Suits* ran in the order kinds were added.
+ */
+export const SUIT_GROUPS = ["Coils and relays", "Protection and switching", "Terminals and strip parts", "Power", "On the door", "Other"] as const;
+const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
+  relay: "Coils and relays",
+  contactor: "Coils and relays",
+  timer: "Coils and relays",
+  mcb: "Protection and switching",
+  isolator: "Protection and switching",
+  fuse: "Protection and switching",
+  panelSwitch: "Protection and switching",
+  terminal: "Terminals and strip parts",
+  fuseTerminal: "Terminals and strip parts",
+  disconnectTerminal: "Terminals and strip parts",
+  earthTerminal: "Terminals and strip parts",
+  endPlate: "Terminals and strip parts",
+  endClamp: "Terminals and strip parts",
+  markerCarrier: "Terminals and strip parts",
+  connBlock: "Terminals and strip parts",
+  transformer: "Power",
+  block: "Power",
+  socket: "Power",
+  earthBar: "Power",
+  motor: "Power",
+  lamp: "On the door",
+  pushbutton: "On the door",
+  selector: "On the door",
+  module: "Other",
+  netEquipment: "Other",
+  plant: "Other",
+  plugSocket: "Other",
+};
+/** A kind's heading (v0.9 E45); one not listed is *Other*. */
+export const suitGroup = (key: string): (typeof SUIT_GROUPS)[number] => SUIT_GROUP[key] ?? "Other";
+
+/**
+ * The kinds under their headings, in order, each alphabetical (v0.9 E45): every kind, or those given (the Devices
+ * window's filter offers the kinds its devices have). `label` names a kind not in SUITS.
+ */
+export function suitsGrouped(keys?: string[], label: (k: string) => string = (k) => SUITS.find((x) => x.key === k)?.label ?? k): { group: string; kinds: { key: string; label: string }[] }[] {
+  const list = (keys ?? SUITS.map((k) => k.key)).map((key) => ({ key, label: label(key) }));
+  return SUIT_GROUPS.map((group) => ({ group, kinds: list.filter((k) => suitGroup(k.key) === group).sort((a, b) => a.label.localeCompare(b.label)) })).filter((g) => g.kinds.length);
+}
+
 // ---------------------------------------------------------------------------
 // Which device a thing is (v0.5 A70): picked in Design for a drawn part, a
 // terminal strip or a plant item. What's placed on a GA is what was picked.

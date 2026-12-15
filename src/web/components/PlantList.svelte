@@ -201,6 +201,7 @@
     min-width: 0;
   }
   .scroll {
+    background: color-mix(in srgb, var(--raised) 60%, var(--panel)); /* reads as one scroll area (v0.9 E46): a tint off its panel */
     overflow: auto;
     flex: 1;
   }

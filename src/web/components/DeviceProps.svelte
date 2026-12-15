@@ -13,7 +13,7 @@
    * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
    * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
-  import { SUITS } from "../../core/ga";
+  import { SUITS, suitsGrouped } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
@@ -239,7 +239,8 @@
         <label class="row">Suits
           <select value={dev.kind} onchange={(e) => save({ kind: e.currentTarget.value })}>
             <option value="">Anything</option>
-            {#each SUITS as k (k.key)}<option value={k.key}>{k.label}</option>{/each}
+            <!-- Under their headings, alphabetical (v0.9 E45). -->
+            {#each suitsGrouped() as g (g.group)}<optgroup label={g.group}>{#each g.kinds as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</optgroup>{/each}
           </select>
         </label>
       </section>
