@@ -9,7 +9,7 @@
    * channel picked opens in the fly-out; the module's settings are its *Set up*.
    */
   import { allocate, channelKind, channelRefuses, channelTypes, noChannelReason, takenTypes, pointOnChannel, pointType, unallocated, type IoType } from "../../core/design";
-  import { addController, moveSlot } from "../../core/controllers";
+  import { addController, moveSlot, removeSlot, saveModuleDevice } from "../../core/controllers";
   import type { PlantItem } from "../../core/model";
   import ControllerProps from "./ControllerProps.svelte";
   import DesignProps from "./DesignProps.svelte";
@@ -135,6 +135,18 @@
   };
   /** *Set up* (v0.8 E348): the module's settings in the fly-out, for the module it was opened on. */
   let setUpFor = $state("");
+  /** A module's ··· (v0.9 E48): Save as device and Delete, the now and then of its head. */
+  let modMenu = $state("");
+  $effect(() => {
+    if (!modMenu) return;
+    const away = (e: PointerEvent) => !(e.target as HTMLElement).closest?.(".modmenu, [aria-haspopup='menu']") && (modMenu = "");
+    window.addEventListener("pointerdown", away, true);
+    return () => window.removeEventListener("pointerdown", away, true);
+  });
+  function deleteModule(ctrl: string, at: number, m: PlantItem) {
+    if (at < 0 || !confirm(`Delete ${plantLabel(m)} and every view of it?`)) return;
+    if (editor.apply((p) => removeSlot(p, ctrl, at))) editor.designPick = { plant: [] };
+  }
   const setUp = $derived(!!shown && setUpFor === shown.id && !picked);
   let ctrlSetUp = $state(false);
 </script>
@@ -262,6 +274,7 @@
           </div>
           {#if shown && mods.some((x) => x.id === shown.id)}
             {@const m = shown}
+            {@const at = c.slots.findIndex((x) => x.module === m.id)}
             {@const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length)}
             <!-- A module's other points: a power input, a serial port; a host's beside its channels (v0.6 E24). -->
             {@const others = (m.points ?? []).filter((q) => !channelTypes(m, q).length)}
@@ -273,7 +286,19 @@
                 <span class="sub">{[moduleTypeName(m.module!), `module ${c.slots.findIndex((x) => x.module === m.id) + 1} of ${controllerTag(editor.project, c)} ${c.description || "Controller"}`, outLine(m), chans.length ? `${fill(m)} used` : fill(m)].filter(Boolean).join(" · ")}</span>
               </div>
               <span class="grow"></span>
+              <!-- Its actions in sight, above its channels (v0.9 E48, as Equipment's head, review P4, P5): moves, Terminals,
+                   Set up as buttons; Delete, now and then, in its ···. -->
+              <button class="small" disabled={at <= 0} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at - 1))} title="Move it one place left along the rail">← Move</button>
+              <button class="small" disabled={at >= c.slots.length - 1} onclick={() => editor.apply((p) => moveSlot(p, c.id, at, at + 1))} title="Move it one place right along the rail">Move →</button>
+              <button class="icon" class:active={!!editor.open.terminals} onclick={() => editor.openTerminals(m.id)} title="Terminals: its terminals, generated from its channels or typed"><Icon name="terminals" /></button>
               <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : m.id), picked && (editor.designPick = { plant: [m.id] }))} title="Set up: its type, channels, address, device, and its terminals, moves and delete"><Icon name="setup" /></button>
+              <button class="icon" class:active={modMenu === m.id} onclick={() => (modMenu = modMenu === m.id ? "" : m.id)} title="More: Save as device, Delete" aria-haspopup="menu"><Icon name="more" /></button>
+              {#if modMenu === m.id}
+                <div class="modmenu" role="menu">
+                  {#if !m.device}<button role="menuitem" title="Keep it as a device, its type, channels, terminals and points, so the next one is added whole from + Module" onclick={() => ((modMenu = ""), editor.apply((p) => void saveModuleDevice(p, m.id)))}>Save as device</button>{/if}
+                  <button role="menuitem" class="danger" onclick={() => ((modMenu = ""), deleteModule(c.id, at, m))}>Delete</button>
+                </div>
+              {/if}
             </div>
             {#if chans.length}
               <div class="card" data-module={m.id}>
@@ -349,13 +374,57 @@
               </div>
             {/if}
             {#if !chans.length && !others.length}
-              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals… in its Set up groups them.` : "No terminals yet: Terminals… in its Set up."}</p>
+              <p class="hint pad">{(m.terminals ?? []).length ? `${(m.terminals ?? []).length} terminals, no points: Terminals, in its head, groups them.` : "No terminals yet: Terminals, in its head, makes them."}</p>
             {/if}
-          {:else if editor.designPick.controller === c.id && !editor.designPick.plant.length}
-            <!-- The controller itself, or a spare slot: its settings. -->
-            <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
           {:else}
-            <p class="hint pad">Pick a module in the list or on the rail to see its channels. {#if !mods.length}No modules yet: add them in rail order with <strong>+ Module</strong>.{/if}</p>
+            {#if editor.designPick.controller === c.id && !editor.designPick.plant.length}
+              <!-- The controller itself, or a spare slot: its settings. -->
+              <div class="card"><div class="cbody"><ControllerProps {editor} part="strip" /></div></div>
+            {/if}
+            {#if !(editor.designPick.controller === c.id && editor.designPick.slot !== undefined)}
+              {#if mods.length}
+                <!-- The overview (v0.9 E47, back from before v0.8 E348): with the controller picked or no module, every
+                     module side by side in rail order, each with its channels and their points; a module's head opens
+                     its page, as the rail and the list do. -->
+                <div class="overview" role="list">
+                  {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
+                    {@const om = mods.find((x) => x.id === sl.module)}
+                    {#if om}
+                      {@const ochans = (om.points ?? []).filter((q) => channelTypes(om, q).length)}
+                      {@const of = flags.get(om.id)}
+                      <div class="ocard" role="listitem" data-module={om.id}>
+                        <button class="ohead" onclick={() => (editor.designPick = { plant: [om.id] })} title="Open {plantLabel(om)}'s page">
+                          <strong>{plantLabel(om)}</strong>
+                          <span class="dim">{moduleTypeName(om.module!)} · {fill(om)}</span>
+                          {#if of}<span class="dot {of.level}" title="Check: {of.n}">{of.n}</span>{/if}
+                        </button>
+                        {#if ochans.length}
+                          <table class="ochans">
+                            <tbody>
+                              {#each ochans as ch (ch.name)}
+                                {@const on = pointOnChannel(editor.project, { module: om.id, point: ch.name })}
+                                {@const cf = chFlag(om, ch.name)}
+                                <tr>
+                                  <td class="cname">{ch.name}</td>
+                                  <td>{#if on}<span title={on.point.signal ?? ""}>{plantLabel(on.plant)} {on.point.name}</span>{:else}<span class="pill">spare</span>{/if}</td>
+                                  <td class="end">{#if cf}<span class="dot {cf}" title={chFlags.get(`${om.id}:${ch.name}`)?.said ?? ""}></span>{/if}</td>
+                                </tr>
+                              {/each}
+                            </tbody>
+                          </table>
+                        {:else}
+                          <p class="hint opad">{(om.points ?? []).length} point{(om.points ?? []).length === 1 ? "" : "s"}, no channels</p>
+                        {/if}
+                      </div>
+                    {:else}
+                      <div class="ocard spare" role="listitem"><div class="ohead"><strong>—</strong><span class="dim">Spare slot</span></div></div>
+                    {/if}
+                  {/each}
+                </div>
+              {:else}
+                <p class="hint pad">No modules yet: add them in rail order with <strong>+ Module</strong>.</p>
+              {/if}
+            {/if}
           {/if}
         {/each}
       </div>
@@ -772,5 +841,95 @@
     border-color: var(--accent);
     color: var(--accent);
     background: var(--picked);
+  }
+  /* The overview (v0.9 E47): the modules side by side in rail order, as many across as fit, each a card. */
+  .overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 10px;
+    padding: 10px;
+  }
+  .ocard {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .ocard.spare {
+    border-style: dashed;
+  }
+  .ohead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+    color: var(--text);
+    text-align: left;
+    font: inherit;
+  }
+  button.ohead:hover {
+    background: var(--hover);
+  }
+  .ohead .dot {
+    margin-left: auto;
+  }
+  .ochans {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .ochans td {
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ochans tr:last-child td {
+    border-bottom: none;
+  }
+  .ochans .cname {
+    width: 3.5em;
+    color: var(--text-2);
+  }
+  .opad {
+    padding: 6px 10px;
+  }
+  /* A module's head (v0.9 E48): its moves as small buttons, its ··· a menu under it. */
+  .small {
+    font-size: 12px;
+    padding: 3px 8px;
+  }
+  .phead {
+    position: relative;
+  }
+  .modmenu {
+    position: absolute;
+    right: 8px;
+    top: 100%;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+    padding: 4px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px var(--shadow);
+  }
+  .modmenu button {
+    border: none;
+    background: none;
+    text-align: left;
+    padding: 5px 8px;
+    border-radius: 4px;
+    color: var(--text);
+  }
+  .modmenu button:hover {
+    background: var(--hover);
+  }
+  .modmenu .danger {
+    color: var(--error);
   }
 </style>
