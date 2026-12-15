@@ -2046,6 +2046,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   addGaItem(p, doorFront.id, { kind: "device", x: 270, y: 75, w: 100, h: 100, refs: [], module: mtr.id });
   updateProjectDevice(p, fanDev.id, { cutout: "112x112" });
   updateProjectDevice(p, q1.device!, { cutout: "22.5" });
+  // v0.9 E7: DOOR ISOLATOR's handle a lever, 80 mm from its shaft, its swing light from 0 up to I at its right, clear of
+  // the meter beside it; turned to I in Simulate. A lamp moved into its swing: Check's warning, naming both.
+  updateProjectDevice(p, q1.device!, { handle: "lever", leverLength: 80 });
   // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
   // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
   const cutSheet = sheet("Cut list");

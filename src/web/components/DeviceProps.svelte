@@ -80,7 +80,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -387,6 +387,20 @@
                 {/each}
               </span>
             </div>
+          {/if}
+          {#if dev.kind === "isolator"}
+            <!-- Its door handle (v0.9 E7): rotary, as drawn before, or a lever on its shaft, its arm's length. -->
+            <label class="row" title="How it's worked through the door: a rotary grip, or a lever on a shaft, drawn at its length with its swing between off and on, and Check says where its swing crosses another part or a plate">Handle
+              <select value={dev.handle ?? "rotary"} onchange={(e) => save({ handle: e.currentTarget.value === "lever" ? "lever" : undefined })}>
+                <option value="rotary">Rotary</option>
+                <option value="lever">Lever</option>
+              </select>
+            </label>
+            {#if dev.handle === "lever"}
+              <label class="row" title="From its shaft to its end, mm">Length (mm)
+                <input type="number" min="1" step="5" value={dev.leverLength ?? ""} placeholder="e.g. 90" onchange={(e) => save({ leverLength: Number(e.currentTarget.value) || undefined })} />
+              </label>
+            {/if}
           {/if}
           {#if dev.kind === "pushbutton"}
             <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->

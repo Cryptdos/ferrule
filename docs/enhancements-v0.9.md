@@ -78,7 +78,7 @@
 
   **To look at once built.** KS-01's door isolator with its cut-out taken off: Check's warning, and the pack's page.
 
-- [ ] **E7. A door isolator's handle: rotary or lever.** *Feature. Layout, Simulate, Devices. v0.8 E115, v0.8 E177. The handle's drawing on a door (`ga.ts`, `GaLayer.svelte`), the device's fields. Raised and ruled 15 Dec 2026 in chat.*
+- [x] **E7. A door isolator's handle: rotary or lever.** *Built: PR 449.* *Feature. Layout, Simulate, Devices. v0.8 E115, v0.8 E177. The handle's drawing on a door (`ga.ts`, `GaLayer.svelte`), the device's fields. Raised and ruled 15 Dec 2026 in chat.*
 
   **What's wanted.** *Your remarks:* only rotary handles are supported; there are lever handles too, a handle on a shaft. Its length matters: it should be seen on the door, to see what it would foul.
 
