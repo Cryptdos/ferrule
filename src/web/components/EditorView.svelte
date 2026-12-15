@@ -1296,7 +1296,7 @@
   }
   .dockguide {
     position: fixed;
-    z-index: 1001;
+    z-index: calc(var(--z-overlay) + 1); /* v0.9 E64 */
     pointer-events: none;
     box-sizing: border-box;
     border-radius: 3px;
@@ -1348,7 +1348,7 @@
     position: fixed;
     background: var(--picked);
     border: 2px solid var(--accent);
-    z-index: 1000;
+    z-index: var(--z-overlay); /* v0.9 E64 */
     pointer-events: none;
   }
   .hint {

@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { Z } from "../web/layers";
 
 const web = new URL("../web/", import.meta.url).pathname;
 const read = (p: string) => readFileSync(join(web, p), "utf8");
@@ -56,9 +57,10 @@ describe("E260: one palette", () => {
     const body = style.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(values(body).filter((l) => COLOUR.test(l))).toEqual([]);
   });
-  test("every name a component reads is in the palette, the drawing's colours or set on the sheet", () => {
+  test("every name a component reads is in the palette, the drawing's colours, set on the sheet or the ladder of heights (v0.9 E64)", () => {
     const drawing = read("drawing.css");
-    const known = new Set([...NAMES, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink"]);
+    const heights = Object.keys(Z).map((k) => `--z-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`);
+    const known = new Set([...NAMES, ...heights, ...[...drawing.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]!), "--drawing-font", "--thin", "--thick", "--detail", "--tag", "--wire", "--heading", "--frame", "--paper", "--prim-ink"]);
     const unknown = new Set<string>();
     for (const f of components()) for (const s of styleOf(read(f))) for (const m of s.matchAll(/var\((--[a-z0-9-]+)/g)) if (!known.has(m[1]!)) unknown.add(`${f}: ${m[1]}`);
     expect([...unknown]).toEqual([]);

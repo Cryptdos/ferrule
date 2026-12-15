@@ -549,7 +549,7 @@
 
   **To look at once built.** KS-01's M5-34 (before E62 clears it): the plant's row, the Feedback row's *Set up* icon and the *Terminals* step, each marked; followed from the list down without opening another point.
 
-- [ ] **E64. A list opened in a window opens over it.** *Fix. The interface. `ColourSelect.svelte`: its core colour and stripe lists are put on the page's body (`portal`) at a fixed `z-index: 60`, while a window (`Modal.svelte`) takes the next height up each time it's brought to the front (from 41), so once windows have been brought forward a score of times the list opens behind the window (the Supplies window's *Core colour*). Any other list put on the body at a fixed height does the same. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E64. A list opened in a window opens over it.** *Built: PR 460.* *Fix. The interface. `ColourSelect.svelte`: its core colour and stripe lists are put on the page's body (`portal`) at a fixed `z-index: 60`, while a window (`Modal.svelte`) takes the next height up each time it's brought to the front (from 41), so once windows have been brought forward a score of times the list opens behind the window (the Supplies window's *Core colour*). Any other list put on the body at a fixed height does the same. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A list, menu or tip opened from a window always opens over it, however often windows have been brought forward: one ladder of heights for windows and what opens from them.
 
