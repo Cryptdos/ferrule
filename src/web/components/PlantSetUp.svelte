@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MarkTile from "./MarkTile.svelte";
   /**
    * A plant's set-up as steps (v0.8 E348, after E346's point), in its *Set up* fly-out and *New plant*'s: *Device*, *Tag*,
    * *System*, *Connects by*, *Protocol* and *Network* (with comms), *Mark*, *Power*, *Information*; its description
@@ -34,6 +35,9 @@
   const dev = $derived(plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined);
   const row = $derived(deviceRows(editor.project).find((r) => r.key === `plant:${plant.id}`));
   const offered = $derived(row ? [...(editor.project.devices ?? [])].filter((d) => deviceSuits(d, row) || d.id === dev?.id).sort((a, b) => a.name.localeCompare(b.name)) : []);
+  /** The Device step's search (v0.9 E50): its name, maker or part number, as typed; its own device always listed. */
+  let devFind = $state("");
+  const found = $derived(devFind.trim() ? offered.filter((d) => d.id === dev?.id || [d.name, d.maker, d.part].join(" ").toLowerCase().includes(devFind.trim().toLowerCase())) : offered);
   const drawn = $derived(editor.project.pages.filter((pg) => pg.elements.some((e) => e.symbol === "plant-view" && e.params.plant === plant.id)).map((pg) => pg.number));
   const families = $derived(tagFamilies(editor.project, plant.id));
   /** How its tag is given (v0.8 E348): a family's next free, by Renumber from its prefix, or typed. */
@@ -140,10 +144,13 @@
   {#if k === "start" && start}
     {@render start.body()}
   {:else if k === "device"}
+    <!-- Sorted by name, with a search at its top (v0.9 E50): it can get long. Its own device stays in it. -->
+    {#if offered.length > 1}<input type="search" class="devfind" placeholder="Find a device…" bind:value={devFind} aria-label="Find a device" />{/if}
     <select value={dev?.id ?? ""} class:unset={!dev} onchange={(e) => giveDevice(e.currentTarget.value)} title="The real device it is: given one with terminals, it takes them in order (E267)">
       <option value="">None yet</option>
-      {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+      {#each found as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
     </select>
+    {#if devFind && found.length <= (dev ? 1 : 0)}<p class="hint">No device suiting a plant matches “{devFind}”.</p>{/if}
     <p class="quiet">
       {#if dev}{[dev.maker, dev.part].filter(Boolean).join(" · ") || dev.name} ·{/if}
       {drawn.length ? `drawn on sheet ${drawn.join(", ")}` : "not drawn yet"} ·
@@ -210,9 +217,10 @@
       <p class="quiet"><strong>{x.net.name}</strong>: {x.fields.length ? x.fields.map((f) => `${f.label} ${f.value}`).join(" · ") : "no address yet"} <button class="link" onclick={() => { editor.designView = "network"; editor.networkPick = x.net.id; }}>Network →</button></p>
     {/each}
   {:else if k === "mark"}
-    <div class="chips">
-      <button class="chip" class:on={!plant.mark && has("mark", false)} onclick={() => (set({ mark: "" as PlantDesign["mark"] }), saw("mark"))}>None</button>
-      {#each PLANT_MARKS as m (m.value)}<button class="chip" class:on={plant.mark === m.value} onclick={() => (set({ mark: m.value }), saw("mark"))}>{m.label}</button>{/each}
+    <!-- Tidy rows of tiles, each its mark drawn as the sheet will draw it, its name under it (v0.9 E56). -->
+    <div class="marks" role="radiogroup" aria-label="Mark">
+      <button class="mtile" role="radio" aria-checked={!plant.mark && has("mark", false)} class:on={!plant.mark && has("mark", false)} onclick={() => (set({ mark: "" as PlantDesign["mark"] }), saw("mark"))}><MarkTile mark="" /><span>None</span></button>
+      {#each PLANT_MARKS as m (m.value)}<button class="mtile" role="radio" aria-checked={plant.mark === m.value} class:on={plant.mark === m.value} onclick={() => (set({ mark: m.value }), saw("mark"))}><MarkTile mark={m.value} letters={m.value === "other" ? plant.markText : ""} /><span>{m.label}</span></button>{/each}
     </div>
     {#if plant.mark === "other"}
       <label title="One or two letters sit in a circle; three or four widen it into a lozenge">Its letters (up to {MARK_LETTERS})
@@ -341,5 +349,36 @@
     padding: 0;
     color: var(--accent);
     cursor: pointer;
+  }
+  /* The Device step's search (v0.9 E50). */
+  .devfind {
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  /* The Mark step's tiles (v0.9 E56): a grid, each its mark and its name. */
+  .marks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 6px;
+  }
+  .mtile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 4px 5px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: none;
+    color: var(--text);
+    font-size: 11px;
+  }
+  .mtile:hover {
+    background: var(--hover);
+  }
+  .mtile.on {
+    border-color: var(--accent);
+    background: var(--picked);
+    color: var(--accent);
   }
 </style>
