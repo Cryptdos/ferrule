@@ -38,6 +38,7 @@ import {
   addGaItem,
   addGaPage,
   addLayoutSheet,
+  placeView,
   addPage,
   addPlant,
   addSection,
@@ -657,6 +658,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     // Surfaces of the panel (v0.9 E1), each shown on its layout sheet.
     const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
     const backSheet = addLayoutSheet(p, "General arrangement: backplate");
+    placeView(p, backSheet.id, back.id);
     // Laid out on the plate, 25 mm in from the enclosure: 750 × 1150, measured from its corner (v0.5 A58).
     addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
     addGaItem(p, back.id, { kind: "trunking", x: 710, y: 0, w: 40, h: 1150 });
@@ -683,6 +685,7 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     placeModulesOnGa(p, back.id, Object.values(modules).map((m) => m.id), [65, rails[3]! - 50]);
     const front = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front", leaves: [{ w: 800, hinge: "left" }] });
     const frontSheet = addLayoutSheet(p, "General arrangement: door front", backSheet.id);
+    placeView(p, frontSheet.id, front.id);
     const door = gaCandidates(p, (el) => el.tag).filter((c) => c.door && !c.part);
     door.forEach((c, i) => addGaItem(p, front.id, { kind: "device", x: 120 + i * 80, y: 400, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" }));
     addGaItem(p, front.id, { kind: "label", x: 120, y: 200, w: 400, h: 60, text: "BMS-01\nAIR HANDLING CONTROL PANEL", textMm: 10 });

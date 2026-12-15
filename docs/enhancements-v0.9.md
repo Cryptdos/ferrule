@@ -12,7 +12,7 @@
 
 ## The panel
 
-- [ ] **E1. A panel's surfaces apart from its sheets.** *Feature. Layout, Output. The layout sheet (`page.ga`, `ga.ts`), the sheet list, Layout's workbench, *Detail* (`frameView`), the print set, Check's wording, the plates', pack's and cut list's reading of a layout. Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. **First, and a build of its own.***
+- [x] **E1. A panel's surfaces apart from its sheets.** *Built: PRs 442, 443, 444.* *Feature. Layout, Output. The layout sheet (`page.ga`, `ga.ts`), the sheet list, Layout's workbench, *Detail* (`frameView`), the print set, Check's wording, the plates', pack's and cut list's reading of a layout. Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. **First, and a build of its own.***
 
   **What's wanted.** *Your remarks:* why edit a layout on a sheet? Separate where the panel is worked on from where it's shown: its own view isn't printed and doesn't count as a page, and it's put on a sheet as a detail is now. Draw the surface at 1 to 1 for editing, outside the sheets; the scaled-down drawing is what's placed on a sheet. Several often fit a sheet (backplate, door and sides). If you place a layout on a sheet, you want it in the pack; if you don't, you don't.
 

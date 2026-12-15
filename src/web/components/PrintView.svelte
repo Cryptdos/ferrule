@@ -8,18 +8,21 @@
   import ExportHead from "./ExportHead.svelte";
   import { EXPORT_HEAD_H } from "../../core/titleblock";
   import { resolveFields } from "../../core/fields";
-  import { AREA_MM, TITLE_BLOCK_MM } from "../../core/geometry";
+  import { AREA_MM, AREA_UNITS, TITLE_BLOCK_MM, UNIT_MM } from "../../core/geometry";
+  import { GA_ORIGIN, layoutsToExport, scaleText } from "../../core/ga";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `only`: print those sheets alone (v0.8 E294: the network diagram's own PDF, a page a part since E325). */
   /** `plates`: the label plates for the engraver in place of the sheets (v0.8 E4). */
   /** `pack`: the build pack in place of the sheets (v0.8 E383). */
-  let { project, autoprint = false, solo = 0, only = [], plates = false, pack = false }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean; pack?: boolean } = $props();
+  /** `layouts`: each of the panel's surfaces on a page of its own (v0.9 E1), with its dimensions and notes or `plain`. */
+  let { project, autoprint = false, solo = 0, only = [], plates = false, pack = false, layouts }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean; pack?: boolean; layouts?: "notes" | "plain" } = $props();
+  const layoutPages = $derived(layouts ? layoutsToExport(project, layouts === "notes", { w: (AREA_UNITS.w - GA_ORIGIN[0]) * UNIT_MM, h: (AREA_UNITS.h - GA_ORIGIN[1]) * UNIT_MM - 6 }) : []);
 
   const pages = $derived(only.length ? project.pages.filter((p) => only.includes(p.id)) : solo ? project.pages.filter((p) => p.number === solo) : sheetsOf(project));
 
   $effect(() => {
-    document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : pack ? " build pack" : ""} — print`;
+    document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : pack ? " build pack" : layouts ? " layouts" : ""} — print`;
     document.body.classList.add("printing");
     // Wait for the drawing font, then a frame to lay out, before printing.
     void document.fonts
@@ -34,7 +37,22 @@
   });
 </script>
 
-{#if plates}
+{#if layouts}
+  <!-- The panel's layouts apart from the set (v0.9 E1): a surface a page, as a view at the largest layout scale that
+       fits, under the head every export but the set has (v0.8 E385), no title block. -->
+  {#each layoutPages as page, n (page.id)}
+    {@const top = AREA_MM.y - 4}
+    {@const h = TITLE_BLOCK_MM.y - top}
+    <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{SHEET_MM.w}mm" height="{SHEET_MM.h}mm" viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}">
+      <rect x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} fill="#fff" />
+      <rect x="5" y="5" width={SHEET_MM.w - 10} height={SHEET_MM.h - 10} fill="none" stroke="#000" stroke-width="0.25" />
+      <ExportHead {project} title={page.title} sub="Layouts · {scaleText(1 / (page.gaItems?.[0]?.zoom ?? 1))}{layoutPages.length > 1 ? ` · page ${n + 1} of ${layoutPages.length}` : ''}" width={SHEET_MM.w} />
+      <svg x="0" y={EXPORT_HEAD_H + 1} width={SHEET_MM.w} height={SHEET_MM.h - EXPORT_HEAD_H - 4} viewBox="0 {top} {SHEET_MM.w} {h}" preserveAspectRatio="xMidYMin meet">
+        <Sheet {project} {page} bare />
+      </svg>
+    </svg>
+  {/each}
+{:else if plates}
   <PlatesPrint {project} />
 {:else if pack}
   <PackPrint {project} />

@@ -1566,6 +1566,25 @@ export function detailOf(project: Project, frame: GaItem): { page: Page; it: GaI
   return allDetails(project).find((d) => d.it.id === frame.detail) ?? null;
 }
 
+/**
+ * *Export layouts…* (v0.9 E1): each of the panel's surfaces on a page of its own, apart from the set, as a view at the
+ * largest of the layout scales that fits the page's drawing area under its head (`room`, paper mm), with or without
+ * its dimensions and notes. A page each, in the panel's order; each a layout sheet of its own, made for the export
+ * and never kept.
+ */
+export function layoutsToExport(project: Project, withNotes: boolean, room: { w: number; h: number }): Page[] {
+  return project.pages
+    .filter((s) => s.surface && s.ga)
+    .map((s) => {
+      const r = viewRect(project, s);
+      // Room for its title and size above it, and the size beside it (as its own page draws them).
+      const n = GA_SCALES.find((k) => r.w / k <= room.w - 12 && r.h / k <= room.h - 16) ?? GA_SCALES[GA_SCALES.length - 1]!;
+      const k = 1 / n;
+      const view: GaItem = { id: `${s.id}#export`, kind: "frame", surface: s.id, x: 0, y: 0, w: r.w * k, h: r.h * k, zoom: k, ...(withNotes ? {} : { plain: true as const }) };
+      return { id: `${s.id}#layout`, number: 0, title: s.title, boundaryY: null, sections: [], elements: [], segments: [], ga: { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" as const }, gaItems: [view] };
+    });
+}
+
 /** A view (v0.9 E1): a frame showing a whole surface. */
 export const isView = (it: Pick<GaItem, "kind" | "surface">): boolean => it.kind === "frame" && !!it.surface;
 

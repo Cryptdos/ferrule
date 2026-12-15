@@ -64,8 +64,8 @@ try {
   const plates = await fetch(`${base}/print/${ks.body.id}?plates=1`).then((r) => r.text());
   check(ks.status === 201 && /__FERRULE_PLATES__=true/.test(plates) && /"kind":"label"/.test(plates), "KS-01's label plates print for the engraver");
   // Each PDF made by the built Ferrule from KS-01 (v0.8 E371): the sheets, the network diagram and
-  // the label plates, each a PDF with pages, and its build pack (v0.8 E383). On Windows the browser is Edge, as on the user's PC.
-  for (const [what, q] of [["sheets", ""], ["network diagram", "?network=1"], ["label plates", "?plates=1"], ["build pack", "?pack=1"]] as const) {
+  // the label plates, each a PDF with pages, its build pack (v0.8 E383) and its layouts apart from the set (v0.9 E1). On Windows the browser is Edge, as on the user's PC.
+  for (const [what, q] of [["sheets", ""], ["network diagram", "?network=1"], ["label plates", "?plates=1"], ["build pack", "?pack=1"], ["layouts", "?layouts=notes"]] as const) {
     const r = await fetch(`${base}/api/projects/${encodeURIComponent(ks.body.id)}/pdf${q}`);
     const bytes = new Uint8Array(await r.arrayBuffer());
     const head = new TextDecoder().decode(bytes.slice(0, 5));

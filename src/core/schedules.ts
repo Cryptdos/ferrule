@@ -451,7 +451,7 @@ export function toCsv<T extends object>(rows: T[], headers: [keyof T, string][])
 // Bill of materials (design-v0.2 §8): from the GA sheets and the device table
 
 export interface BomRow {
-  /** The GA sheet, as "5" (sheets in order). */
+  /** Where it's laid out (v0.9 E1): a surface by its name (*Backplate*), or a layout still on a sheet, as "5". */
   sheet: string;
   item: string;
   maker: string;
@@ -475,7 +475,8 @@ export function billOfMaterials(project: Project): BomRow[] {
     if (!page.ga) continue;
     const rows = new Map<string, BomRow & { tagList: string[] }>();
     const add = (key: string, row: Omit<BomRow, "tags" | "sheet">, tags: string[]) => {
-      const r = rows.get(key) ?? { ...row, sheet: String(page.number), tags: "", tagList: [], quantity: 0 };
+      // Where it's laid out: a surface by its name (v0.9 E1), a sheet by its number.
+      const r = rows.get(key) ?? { ...row, sheet: page.surface ? page.title : String(page.number), tags: "", tagList: [], quantity: 0 };
       r.quantity += row.quantity;
       r.tagList.push(...tags.filter(Boolean));
       rows.set(key, r);

@@ -33,6 +33,7 @@ import {
   addGaItem,
   addGaPage,
   addLayoutSheet,
+  placeView,
   addPage,
   addPlant,
   addProjectDevice,
@@ -369,6 +370,7 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // A surface of the panel (v0.9 E1), shown on its layout sheet.
   const door = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" });
   const doorSheet = addLayoutSheet(p, "General arrangement: door", revSheet.id);
+  placeView(p, doorSheet.id, door.id);
   // The rain hood isn't a part: a box over the enclosure, at the sheet's scale (1 unit is 1.847 mm on paper).
   {
     const k = 1 / (door.ga!.scale * UNIT_MM);
@@ -403,6 +405,7 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // Sheet 4: the backplate, every part in the board.
   const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
   const backSheet = addLayoutSheet(p, "General arrangement: backplate", doorSheet.id);
+  placeView(p, backSheet.id, back.id);
   {
     const railsY = [200, 520, 840];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 680, h: 35 });

@@ -45,6 +45,7 @@ import {
   addGaItem,
   addGaPage,
   addLayoutSheet,
+  placeView,
   addPage,
   addPlant,
   addProjectDevice,
@@ -1135,6 +1136,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // A surface of the panel (v0.9 E1), shown on its layout sheet.
   const door = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" });
   const doorSheet = addLayoutSheet(p, "General arrangement: door", after.id);
+  placeView(p, doorSheet.id, door.id);
   addGaItem(p, door.id, { kind: "label", x: 250, y: 60, w: 500, h: 50, text: "{project:panelName}".replace("{project:panelName}", "CP-02 PLANT ROOM CONTROL PANEL"), textMm: 6 });
   addGaItem(p, door.id, { kind: "label", x: 650, y: 140, w: 300, h: 60, text: "DANGER 230V\nISOLATE ELSEWHERE\nBEFORE OPENING DOOR", textMm: 4 });
   addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id, cutout: "190 x 130" });
@@ -1186,6 +1188,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // Sheet 33: the backplate. The controller across the top rail; the rest of the parts below.
   const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
   const backSheet = addLayoutSheet(p, "General arrangement: backplate", det.id);
+  placeView(p, backSheet.id, back.id);
   {
     const railsY = [140, 380, 620, 860, 1100];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 830, h: 35 });
