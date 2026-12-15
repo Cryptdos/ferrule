@@ -5,7 +5,7 @@
  * each module and plant item, in the field or in the panel.
  */
 import { SUITS, earthBarSize, deviceById, stripCommonDevice, deviceSize, gaSizes, moduleGaSize, sizeKey, suitsKey } from "./ga";
-import type { ProjectDevice } from "./devices";
+import { suitsKind, type ProjectDevice } from "./devices";
 import { EARTH_BAR, type Element, type Project } from "./model";
 import { moduleTypeName, viewsOf } from "./modules";
 import { deviceKeySuits, plantLabel } from "./ops";
@@ -38,7 +38,7 @@ export interface DeviceRow {
   what: string;
   /** Its type, for *Pick by type* (v0.8 E108): "Coil, relay", "Indicator lamp", "Terminal strip", "Plant". */
   type: string;
-  /** The SUITS keys a device for it may have (a device that suits "" fits anything). */
+  /** The SUITS keys a device for it may have: a device of one of them (v0.9 E49: one suiting *Anything* none). */
   suits: string[];
   device?: ProjectDevice;
   /**
@@ -138,8 +138,10 @@ export function deviceRows(project: Project): DeviceRow[] {
   );
 }
 
-/** Does a device suit a row: made for that kind of thing, or for any. */
-export const deviceSuits = (d: Pick<ProjectDevice, "kind">, row: Pick<DeviceRow, "suits">): boolean => !d.kind || row.suits.includes(d.kind);
+
+/** Does a device suit a row: made for the kind of thing it is (v0.9 E49: `suitsKind`). */
+export const deviceSuits = (d: Pick<ProjectDevice, "kind">, row: Pick<DeviceRow, "suits">): boolean =>
+  row.suits.length ? row.suits.some((k) => suitsKind(d, k)) : !d.kind;
 
 /** The rows a device is picked for. */
 /** Whether a row has its device (a strip: every terminal has one, v0.8 E316). */
@@ -246,7 +248,7 @@ export function rowsNeed(project: Project, rows: readonly DeviceRow[]): { poles:
  */
 export function whyNot(project: Project, rows: readonly DeviceRow[], d: Pick<ProjectDevice, "kind" | "poles">): string | undefined {
   const off = rows.find((r) => !deviceSuits(d, r));
-  if (off) return `it's ${SUITS.find((s) => s.key === d.kind)?.label.toLowerCase() ?? d.kind}: not for ${off.type.toLowerCase()}`;
+  if (off) return d.kind ? `it's ${SUITS.find((s) => s.key === d.kind)?.label.toLowerCase() ?? d.kind}: not for ${off.type.toLowerCase()}` : `it suits Anything: set what it suits to give it to ${off.type.toLowerCase()}`;
   const need = rowsNeed(project, rows);
   if (need.poles && typeof d.poles === "number" && d.poles < need.poles) return `${d.poles} pole${d.poles === 1 ? "" : "s"}: ${need.by} uses ${need.poles}`;
   return undefined;

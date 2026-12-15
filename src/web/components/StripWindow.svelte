@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { suitsKind } from "../../core/devices";
   /**
    * A terminal strip's window (v0.8 E316): the strip as it's built, left to right, and listed. Draft owns which
    * terminals it has, their numbers and their order; this says what each is made of (its device, picked rows together:
@@ -42,7 +43,7 @@
     const kinds = new Set(els.map((e) => terminalSuits(e)));
     return kinds.size === 1 ? [...kinds][0]! : "";
   });
-  const suiting = $derived(pickedKind ? devices.filter((d) => d.kind === pickedKind || !d.kind) : []);
+  const suiting = $derived(pickedKind ? devices.filter((d) => suitsKind(d, pickedKind)) : []);
 
   /** A click picks a row; Shift or Ctrl adds it to the rows picked, or takes it away (the key table's *select-add*). */
   function pick(r: StripRow, e: MouseEvent) {

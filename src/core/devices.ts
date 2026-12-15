@@ -861,3 +861,11 @@ export function deviceCell(d: Partial<ProjectDevice>, col: DeviceCol, kind: stri
 export function sizeText(d: Partial<ProjectDevice>): string {
   return d.w || d.h || d.d ? `${d.w ?? 0} × ${d.h ?? 0} × ${d.d ?? 0}` : "–";
 }
+
+/**
+ * Does a device suit a kind of part (v0.9 E49): made for that kind. A device that suits *Anything* (no kind) is offered
+ * only where the part has no kind of its own to match (none does today: every part that takes a device has one), so a
+ * terminal, a module or network equipment is never offered a fan or a meter. Before E49 *Anything* suited every part.
+ * One rule for every *Device* list: a plant's, a part's, a module's, a strip's, network equipment's, and the op.
+ */
+export const suitsKind = (d: { kind?: string }, kind: string): boolean => (d.kind ? d.kind === kind : !kind);
