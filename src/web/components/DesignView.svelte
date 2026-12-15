@@ -8,8 +8,7 @@
    * *+ Module*, *+ Network*, *Suggest…*), or its page's (*Place as sheet*, *Export PDF*). The bar has the views, and
    * *Check* and *Schedules*, and nothing else.
    */
-  import { setContext, type Snippet } from "svelte";
-  import ChecksDialog from "./ChecksDialog.svelte";
+  import type { Snippet } from "svelte";
   import type { Editor } from "../editor.svelte";
   import DevicesView from "./DevicesView.svelte";
   import NeedsLine from "./NeedsLine.svelte";
@@ -23,35 +22,14 @@
 
   let { editor, plantActions, partsActions, controllerActions, networkActions, networkPageActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet; networkPageActions?: Snippet } = $props();
 
-  /**
-   * Check in the fly-out's place (v0.8 E348): beside the view where there's room, over its right where there isn't;
-   * while it's open the views' own fly-outs keep out of its way.
-   */
-  const checking = $derived(!!editor.open.checks);
-  setContext("flyoutHidden", () => !!editor.open.checks);
-  let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
-  // Esc closes Check, as a fly-out's does (a window over Design first).
-  $effect(() => {
-    if (!checking) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector('.window[role="dialog"]:not(.away)')) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      editor.open.checks = false;
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  });
   function backToCheck() {
     editor.checkBack = null;
     editor.open.checks = true;
   }
 </script>
 
-<svelte:window bind:innerWidth={w} />
-
-<div class="design" class:checking class:over={w < 1460}>
-  {#if editor.checkBack && !checking}
+<div class="design">
+  {#if editor.checkBack && !editor.open.checks}
     <!-- The finding Check's Show came from (v0.8 E348), beside the thing it picked, with Back. -->
     <div class="back {editor.checkBack.level}">
       <span>{editor.checkBack.level === "error" ? "✕" : editor.checkBack.level === "warning" ? "⚠" : "ⓘ"} {editor.checkBack.message}</span>
@@ -87,16 +65,6 @@
       <div class="panel page">{#if editor.newPlant}<NewPlant {editor} />{:else}<PlantPage {editor} />{/if}</div>
     </div>
   {/if}
-  {#if checking}
-    <aside class="checkfly" role="region" aria-label="Check">
-      <div class="chead">
-        <strong>Check</strong><span class="hint">across Design and the drawing</span>
-        <span class="grow"></span>
-        <button class="x" title="Close (Esc)" onclick={() => (editor.open.checks = false)}>✕</button>
-      </div>
-      <div class="cbody"><ChecksDialog {editor} inline onclose={() => (editor.open.checks = false)} /></div>
-    </aside>
-  {/if}
   </div>
   <div class="needs"><NeedsLine {editor} /></div>
 </div>
@@ -119,38 +87,6 @@
   .vrow > :global(.views) {
     flex: 1;
     min-width: 0;
-  }
-  .checkfly {
-    flex: none;
-    width: 400px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    margin: 10px 10px 10px 0;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-left: 2px solid var(--accent);
-    border-radius: 6px;
-  }
-  .design.over .checkfly {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 6;
-    box-shadow: -6px 0 16px var(--shadow);
-  }
-  .checkfly .chead {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 10px 12px 6px;
-  }
-  .checkfly .cbody {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 0 12px 12px;
   }
   .hint {
     font-size: 12px;

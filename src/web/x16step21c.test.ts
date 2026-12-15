@@ -95,12 +95,13 @@ describe("E348: the windows folded in", () => {
     expect(bar).not.toContain(">Templates…</button>");
     expect(bar).not.toContain(">Import points…</button>");
   });
-  test("To draw is the plant list's chip in Design; Devices is the Parts view; Check is the fly-out's", () => {
+  // v0.9 E41 turns the last of this round: Check is a window in Design as everywhere, its side bar gone.
+  test("To draw is the plant list's chip in Design; Devices is the Parts view; Check a window (v0.9 E41)", () => {
     expect(bar).not.toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
     expect(src("DesignView.svelte")).toContain("<DevicesWindow {editor} inline");
-    expect(src("DesignView.svelte")).toContain("<ChecksDialog {editor} inline");
-    expect(bar).toContain('{:else if name === "checks" && editor.mode !== "design"}');
-    expect(src("ChecksDialog.svelte")).toContain("if (inline) return showInDesign(f, d.plant, d.point);");
+    expect(src("DesignView.svelte")).not.toContain("<ChecksDialog");
+    expect(bar).toContain('{:else if name === "checks"}');
+    expect(src("ChecksDialog.svelte")).toContain("if (inDesign) return showInDesign(f, d.plant, d.point);");
   });
   test("R12 reworded; R15 stands", () => {
     expect(rules).toContain("reads nothing from the library until it's asked for: Parts' *Devices* opened in Design (the Devices window elsewhere), or a part's *Device* step offering the library's; never as a project opens.");
