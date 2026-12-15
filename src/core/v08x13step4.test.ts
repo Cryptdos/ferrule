@@ -19,7 +19,9 @@ describe("E297: a door device's cut-out comes from its device", () => {
     expect(deviceCutout(project, byLabel("BAG FILTER"))).toBeUndefined();
     expect(doorCutout(project, byLabel("BAG FILTER"))).toEqual({ d: 22.3 });
   });
-  test("the device overrules a typed one, kept and back when the device says none", () => {
+  // v0.9 E34 turns the last of this round: a part with a device takes its cut-out from it alone, so a typed one isn't
+  // back when the device says none: the door device's 22.3 standard is (a part with no device keeps its typed one).
+  test("the device overrules a typed one; with the device saying none, the 22.3 standard (v0.9 E34)", () => {
     const it = byLabel("PRE FILTER");
     updateGaItem(project, plates.id, it.id, { cutout: "25" });
     expect(doorCutout(project, it)).toEqual({ d: 30 });
@@ -27,7 +29,7 @@ describe("E297: a door device's cut-out comes from its device", () => {
     updateProjectDevice(project, dev.id, { cutout: "28" });
     expect(doorCutout(project, it)).toEqual({ d: 28 });
     updateProjectDevice(project, dev.id, { cutout: undefined });
-    expect(doorCutout(project, it)).toEqual({ d: 25 });
+    expect(doorCutout(project, it)).toEqual({ d: 22.3 });
     expect(() => updateProjectDevice(project, dev.id, { cutout: "big" })).toThrow(OpError);
   });
   test("read from a file, a box as well as round; a chip on its row", () => {
