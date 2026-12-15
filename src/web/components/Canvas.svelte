@@ -992,9 +992,9 @@
         const after = placedParts(editor.project, pl.refs[0]!);
         const mine = pl.part === "handle" ? "handle" : "body";
         const other = pl.part === "handle" ? "body" : "handle";
-        if (!before[other] && after[other]) editor.flash(`Its ${other} placed with it, on sheet ${after[other]!.page.number}, in line through the door`);
+        if (!before[other] && after[other]) editor.flash(`Its ${other} placed with it, on ${after[other]!.page.surface ? after[other]!.page.title : `sheet ${after[other]!.page.number}`}, in line through the door`);
         else if (before[other] && after.handle?.it.free) editor.flash(`Its ${mine} couldn't line up with its ${other} here: placed where you put it, its handle freed`);
-        else if (before[other] && handleTie(editor.project, pl.refs[0]!)) editor.flash(`Lined up with its ${other} on sheet ${after[other]!.page.number}`);
+        else if (before[other] && handleTie(editor.project, pl.refs[0]!)) editor.flash(`Lined up with its ${other} on ${after[other]!.page.surface ? after[other]!.page.title : `sheet ${after[other]!.page.number}`}`);
       }
       following(ok, id);
       return;

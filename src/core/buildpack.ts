@@ -9,7 +9,7 @@
  */
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
-import { overRail, partMounting, doorCutout, doorDevicePart, doorHoleCentre, doorOwner, gaItemDevice, gaItemName, plateRect, plateTag, railRow, railUnder, uprightRailUnder } from "./ga";
+import { isSideView, overRail, partMounting, doorCutout, doorDevicePart, doorHoleCentre, doorOwner, gaItemDevice, gaItemName, plateRect, plateTag, railRow, railUnder, uprightRailUnder } from "./ga";
 import type { GaItem, Page, Project } from "./model";
 
 /** A thing drawn on a page: light where it's fitted already, heavy and numbered where it's fitted in this step. */
@@ -177,7 +177,7 @@ function stages(project: Project): PackPage[] {
     if (ga.view === "door-front" && doorOwner(project, page) !== page) continue;
     const o = origin(page);
     // A surface by its name (v0.9 E1); a layout still on a sheet by its number.
-    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : "Inside the door");
+    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : ga.view === "side-left" ? "Left side" : ga.view === "side-right" ? "Right side" : "Inside the door");
     const of = page.surface ? name : `${name} (sheet ${page.number})`;
     const all = page.gaItems ?? [];
     const fitted = new Set<string>();
@@ -316,6 +316,11 @@ function stages(project: Project): PackPage[] {
         out.push({ title: "The door: cut-outs and drilling", of, area: { w: o.w, h: o.h }, items, rows: s.map((it, i) => ({ no: n - s.length + i + 1, what: nameOf(project, it), size: cutText(it) })), dims: centreDims(s) });
       }
       stage("The door: what's fitted", sorted, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), centreDims, (it) => `${alikeKey(it)}`, rowOf);
+    }
+    // A side (v0.9 E4): what's fitted to it, from the edges it's near, as seen from outside. (E10 sets out its routine.)
+    if (isSideView(ga.view)) {
+      const parts = all.filter((it) => it.kind === "device").sort((a, b) => a.y - b.y || a.x - b.x);
+      stage(`The ${ga.view === "side-right" ? "right" : "left"} side: what's fitted`, parts, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), fromEdges);
     }
     // A plate: from the edges it's near.
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));

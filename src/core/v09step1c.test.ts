@@ -26,7 +26,8 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
 
   test("the examples: each layout sheet where the set had a layout holds its surface's view at the surface's scale, at its corner", () => {
     for (const p of [ks, cp, buildCp01(null).project]) {
-      for (const s of surfacesOf(p)) {
+      // KS-01's right side (v0.9 E4) is a surface with no layout before it: its view is beside the door's, on sheet 12.
+      for (const s of surfacesOf(p).filter((x) => x.title !== "Right side")) {
         const views = p.pages.flatMap((pg) => (pg.gaItems ?? []).filter((it) => it.surface === s.id));
         expect(views.length).toBe(1);
         expect(views[0]!.zoom).toBeCloseTo(1 / s.ga!.scale);

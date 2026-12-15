@@ -1,6 +1,6 @@
 <script lang="ts">
   import { addGaPage } from "../../core/ops";
-  import { fitScale, GA_SCALES } from "../../core/ga";
+  import { fitScale, GA_SCALES, isSideView, sideSize } from "../../core/ga";
   import { SURFACE_TITLES } from "../../core/panel";
   import type { GaSettings, GaView } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -13,26 +13,33 @@
    */
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
   const doors = $derived(editor.project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of));
+  /** A side's enclosure (v0.9 E4): a backplate's, with its depth set. */
+  const plates = $derived(editor.project.pages.filter((p) => p.ga?.view === "backplate"));
+  /** A backplate's enclosure's depth (v0.9 E4), mm; empty for none. */
+  let d: number | null = $state(null);
   let w = $state(600);
   let h = $state(800);
   let view: Exclude<GaView, "detail"> = $state("backplate");
   /** A door's inside: the door it's the inside of. */
   let of = $state("");
   let leaves = $state<1 | 2>(1);
+  const side = $derived(isSideView(view));
+  const sideOf = $derived(side ? plates.find((p) => p.id === of) : undefined);
   let scale: number | null = $state(null);
-  const owner = $derived(of ? doors.find((p) => p.id === of) : undefined);
-  const size = $derived(owner ? owner.ga!.enclosure : { w, h });
+  const owner = $derived(of && !side ? doors.find((p) => p.id === of) : undefined);
+  const size = $derived(owner ? owner.ga!.enclosure : sideOf ? sideSize(sideOf, sideOf) : { w, h });
   const autoScale = $derived(fitScale(size.w, size.h));
   $effect(() => {
-    if (view === "door-back" && !of) of = doors[0]?.id ?? "";
-    if (view !== "door-back") of = "";
+    if (view === "door-back" && !doors.some((p) => p.id === of)) of = doors[0]?.id ?? "";
+    if (side && !plates.some((p) => p.id === of)) of = plates[0]?.id ?? "";
+    if (view !== "door-back" && !side) of = "";
   });
 
   function create(e: SubmitEvent) {
     e.preventDefault();
     let id = "";
-    const settings: GaSettings = { scale: scale || autoScale, enclosure: { ...size }, view };
-    if (view === "door-back" && of) settings.of = of;
+    const settings: GaSettings = { scale: scale || autoScale, enclosure: { w: size.w, h: size.h, ...(view === "backplate" && d && d > 0 ? { d } : {}) }, view };
+    if ((view === "door-back" || side) && of) settings.of = of;
     if (view === "door-front" && leaves === 2)
       settings.leaves = [
         { w: w / 2, hinge: "left" },
@@ -64,9 +71,21 @@
       </label>
       {#if !doors.length}<p class="hint warn">Add the door first: its inside is drawn from it.</p>{/if}
     {/if}
-    {#if !owner}
+    {#if side}
+      <label>
+        Of the enclosure behind
+        <select bind:value={of}>
+          {#each plates as p (p.id)}<option value={p.id}>{p.title || "Backplate"}{p.ga!.enclosure.d ? `, ${p.ga!.enclosure.d} mm deep` : ", no depth set"}</option>{/each}
+        </select>
+      </label>
+      {#if !plates.length}<p class="hint warn">Add the backplate first: a side is a side of its enclosure.</p>
+      {:else if !sideOf?.ga?.enclosure.d}<p class="hint warn">Set the enclosure's <em>Depth</em> with its backplate first: a side is its depth by its height.</p>
+      {:else}<p class="hint">{size.w} × {size.h} mm, its depth by its height, seen from outside: the front of the panel is at its {view === "side-right" ? "left" : "right"}.</p>{/if}
+    {/if}
+    {#if !owner && !side}
       <label>{view === "backplate" ? "Enclosure width (mm)" : "Width (mm)"} <input type="number" min="50" step="10" bind:value={w} /></label>
       <label>{view === "backplate" ? "Enclosure height (mm)" : "Height (mm)"} <input type="number" min="50" step="10" bind:value={h} /></label>
+      {#if view === "backplate"}<label>Depth (mm) <input type="number" min="0" step="10" placeholder="none" bind:value={d} /></label>{/if}
       {#if view === "backplate"}<p class="hint">The backplate is drawn inside, 25 mm in from each edge ({Math.max(10, w - 50)} × {Math.max(10, h - 50)} mm), and positions are measured from its corner. Its size can be typed over in its settings.</p>{/if}
     {/if}
     {#if view === "door-front"}
@@ -84,7 +103,7 @@
       <datalist id="ferrule-new-ga-scales">{#each GA_SCALES as s (s)}<option value={s}></option>{/each}</datalist>
     </label>
     <div class="buttons">
-      <button type="submit" class="primary" disabled={view === "door-back" && !of}>Add to the panel</button>
+      <button type="submit" class="primary" disabled={(view === "door-back" && !of) || (side && !sideOf?.ga?.enclosure.d)}>Add to the panel</button>
       <button type="button" onclick={onclose}>Cancel</button>
     </div>
   </form>

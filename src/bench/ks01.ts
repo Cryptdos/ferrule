@@ -39,6 +39,7 @@ import {
   addEarthBar,
   addGaItem,
   addGaPage,
+  setGaSettings,
   addLayoutSheet,
   placeView,
   addPlatesForDoors,
@@ -85,7 +86,7 @@ import { confirmWiring } from "../core/wiring";
 export interface Ks01 {
   project: Project;
   /** Sheets by theme. */
-  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below", Page>;
+  sheets: Record<"current" | "nosource" | "field" | "numbers" | "views" | "check" | "text" | "contacts" | "chain" | "door" | "feeds" | "doorFront" | "doorPlate" | "backup" | "details" | "wtext" | "devices" | "network" | "netDiagram" | "run" | "plates" | "insideDoor" | "filters" | "plateDetails" | "legends" | "netEquipment" | "fields" | "fields2" | "blank" | "below" | "rightSide", Page>;
   /** GA items by a short name (v0.8 E115). */
   ga: Record<string, GaItem>;
   /** Parts by a short name, for tests. */
@@ -2026,6 +2027,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // DOOR ISOLATOR's body (Q10-16) off any rail is screwed down; Check says nothing of either, and the pack lists Q10-16
   // under *Screwed to the plate*, Q1-5 under its rail.
   updateProjectDevice(p, q1.device!, { mounting: ["din", "backplate"] });
+  // v0.9 E4: the enclosure behind C1 R1 250 mm deep, and its right side, a view of it on sheet 12 beside the door's. On
+  // it, IN's fan (sheet 29), its device ticked *Side*, 80 mm deep; behind it, at the plate's right edge, MAINS (Q14-6),
+  // given a deep body, 120 mm: they meet inside the enclosure, and Check says so, naming both. Moved up clear, nothing.
+  setGaSettings(p, doorPlate!.id, { enclosure: { w: doorPlate!.ga!.enclosure.w, h: doorPlate!.ga!.enclosure.h, d: 250 } });
+  setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120 }).id);
+  const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "", w: 120, h: 120, d: 80, mounting: ["side"] });
+  setDevices(p, [`plant:${plant.fanIn!.id}`], fanDev.id);
+  const rightSide = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-right", of: doorPlate!.id });
+  addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
+  placeView(p, doorSheet.id, rightSide.id, [120, 0]);
   // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
   // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
   const cutSheet = sheet("Cut list");
@@ -2241,7 +2252,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
   return {
     project: p,
-    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below },
+    sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide },
     ga,
     parts,
     wires,

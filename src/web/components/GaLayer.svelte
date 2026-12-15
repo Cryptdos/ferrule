@@ -19,6 +19,7 @@
     frameCaption,
     frameView,
     isDoorView,
+    isSideView,
     earthBarHoles,
     railSlots,
     RAIL_SLOT,
@@ -119,6 +120,8 @@
     drawnGaItems(project, page).map((d): DrawnGaItem => (d.own && preview?.get(d.it.id) ? { ...d, it: preview.get(d.it.id)! } : d)),
   );
   const door = $derived(isDoorView(ga.view));
+  /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */
+  const side = $derived(isSideView(ga.view));
   const owner = $derived(doorOwner(project, page));
   // Each door (a leaf, or one door of a modular door) the sheet shows, as it sees it (v0.4.x M13).
   const fy0 = $derived(frame.y0 ?? 0);
@@ -188,14 +191,14 @@
   /** Where a door or a plate is (v0.9 E1): a surface by its name, a sheet by its number. */
   const where = (pg: Page) => (pg.surface ? pg.title.toUpperCase() : `DOOR ON SHEET ${pg.number}`);
   const title = $derived.by(() => {
-    const what = ga.view === "door-front" ? "DOOR FRONT" : ga.view === "door-back" ? "DOOR BACK, FROM INSIDE" : "BACKPLATE";
+    const what = ga.view === "door-front" ? "DOOR FRONT" : ga.view === "door-back" ? "DOOR BACK, FROM INSIDE" : ga.view === "side-right" ? "RIGHT SIDE, FROM OUTSIDE" : ga.view === "side-left" ? "LEFT SIDE, FROM OUTSIDE" : "BACKPLATE";
     const one = shownPane(project, page);
     const leaf = modular && one ? ` · ${paneName(one).toUpperCase()}` : ga.leaf !== undefined && sheetLeaves(project, page).length > 1 ? (ga.leaf === 0 ? " · LEFT LEAF" : " · RIGHT LEAF") : "";
     const of = owner && owner !== page ? ` · ${where(owner)}` : "";
     // A compartment's plate names its door (v0.4.x M13).
     const pd = ga.view === "backplate" ? plateDoor(project, page) : null;
     const p = ga.view === "backplate" ? plateRect(ga) : null;
-    const sizes = p ? `${p.w} W × ${p.h} H mm IN AN ENCLOSURE ${frame.w} × ${frame.h} mm` : `${frame.w} W × ${frame.h} H mm`;
+    const sizes = p ? `${p.w} W × ${p.h} H mm IN AN ENCLOSURE ${frame.w} × ${frame.h} mm` : side ? `${frame.w} DEEP × ${frame.h} H mm` : `${frame.w} W × ${frame.h} H mm`;
     if (pd) return `BACKPLATE BEHIND ${paneName(pd.pane).toUpperCase()}, ${where(pd.front)}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
     return `${what}${leaf}${of}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
   });
@@ -233,6 +236,11 @@
   >
   {/if}
 
+  {#if side && !inFrame}
+    <!-- Which edge is the front (v0.9 E4): FRONT up that edge, inside it. -->
+    {@const fx = ga.view === "side-right" ? GA_ORIGIN[0] + SMALLEST * 1.4 : GA_ORIGIN[0] + W - SMALLEST * 0.6}
+    <text class="panename" transform="rotate(-90 {fx} {GA_ORIGIN[1] + H / 2})" x={fx} y={GA_ORIGIN[1] + H / 2} text-anchor="middle" font-size={SMALLEST}>FRONT</text>
+  {/if}
   {#if door}
     <!-- Each door: its outline where it meets another, and the hinge side shown by the usual converging swing lines. -->
     {#each panes as l (l.col + ":" + l.row)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allDetails, CAPTION_MM, DETAIL_ZOOMS, detailSpace, doorCutout, fitZoom, frameOf, gaCandidates, gaItemDevice, itemStrip, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
+  import { allDetails, candidateFits, CAPTION_MM, DETAIL_ZOOMS, detailSpace, doorCutout, fitZoom, frameOf, gaCandidates, gaItemDevice, itemStrip, kindPlural, zoomText, type GaCandidate } from "../../core/ga";
   import { rotateGaItems, updateGaItem } from "../../core/ops";
   import { displayTag } from "../../core/tags";
   import type { Editor, GaPlace } from "../editor.svelte";
@@ -21,7 +21,8 @@
   const all = $derived(gaCandidates(editor.project, (el) => displayTag(el, editor.project)));
   const view = $derived(page.ga?.view);
   // A door's parts on a door, the rest on a backplate; a part whose device ticks both, on either (v0.9 E3).
-  const fits = (c: GaCandidate) => !!view && (view === "door-front" ? c.door : !c.door || !!c.plate) && !(view === "door-front" && page.ga?.of);
+  // A door's parts on a door, a side's on a side, the rest on a backplate; a part whose device ticks more, on each (v0.9 E3, E4).
+  const fits = (c: GaCandidate) => !!view && candidateFits(c, view) && !(view === "door-front" && page.ga?.of);
   const key = (c: Pick<GaCandidate, "refs" | "part" | "modules">) => (c.modules ? c.modules.map((m) => m.id).join(",") : c.refs.join(",")) + (c.part ? `#${c.part}` : "");
   const picked = $derived(editor.gaPlace ? key(editor.gaPlace) : "");
   // Place parts (v0.8 E315): the Devices window's list. A search, then three drop-downs (a kind, *Left to place* or

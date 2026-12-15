@@ -89,7 +89,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     expect(cand().plate).toBeUndefined();
     updateProjectDevice(p, tr.id, { mounting: ["door", "backplate"] });
     expect(cand()).toMatchObject({ door: true, plate: true });
-    expect(src("web/components/PlacePartsDialog.svelte")).toContain("!c.door || !!c.plate");
+    expect(src("web/components/PlacePartsDialog.svelte")).toContain("candidateFits(c, view)");
   });
 
   test("the interface: three ticks on the device; Mounting on a part only where its device ticks both", () => {
@@ -97,7 +97,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     expect(dp).toContain("{#each MOUNTINGS as m (m)}");
     expect(src("core/devices.ts")).toContain('din: "DIN rail", backplate: "Backplate", door: "Door"');
     const gp = src("web/components/GaProps.svelte");
-    expect(gp).toContain('.filter((m) => m !== "door").length > 1');
+    expect(gp).toContain('.filter((m) => m === "din" || m === "backplate").length > 1');
     expect(gp).toContain('<option value="">By where it\'s placed: ');
   });
 });

@@ -65,7 +65,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -956,6 +956,9 @@ export function deletePage(project: Project, pageId: string): void {
   getPage(project, pageId);
   if (!project.pages.find((p) => p.id === pageId)!.surface && sheetCount(project) === 1) throw new OpError("A project needs at least one sheet");
   const gone = project.pages.find((p) => p.id === pageId)!;
+  // A backplate's sides (v0.9 E4) are of its enclosure: they go first.
+  const sides = project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === pageId);
+  if (sides.length) throw new OpError(`${sides.map((s) => s.title).join(" and ")} ${sides.length === 1 ? "is a side" : "are sides"} of this enclosure: delete ${sides.length === 1 ? "it" : "them"} first`);
   project.pages = project.pages.filter((p) => p.id !== pageId);
   // Door views of a door that's gone: a front keeps its place as a door of its own; a back is left for Check to flag.
   for (const p of project.pages) {
@@ -2336,6 +2339,8 @@ const VIEW_TITLES: Record<GaView, string> = {
   backplate: "General arrangement: backplate",
   "door-front": "General arrangement: door front",
   "door-back": "General arrangement: door back",
+  "side-left": "Left side",
+  "side-right": "Right side",
   detail: "General arrangement: details",
 };
 
@@ -2345,7 +2350,13 @@ const VIEW_TITLES: Record<GaView, string> = {
  * a door-front sheet, and takes its door from there.
  */
 export function addGaPage(project: Project, title: string, ga: GaSettings, afterId?: string): Page {
-  if (ga.of) {
+  // A side (v0.9 E4) is of a backplate whose enclosure has a depth: its depth by its height.
+  let sideOf: Page | undefined;
+  if (isSideView(ga.view)) {
+    sideOf = project.pages.find((p) => p.id === ga.of);
+    if (sideOf?.ga?.view !== "backplate") throw new OpError("A side is a side of a backplate's enclosure: pick the backplate");
+    if (!sideOf.ga.enclosure.d) throw new OpError("Set the enclosure's depth first, with its backplate: a side is its depth by its height");
+  } else if (ga.of) {
     const owner = project.pages.find((p) => p.id === ga.of);
     if (owner?.ga?.view !== "door-front" || owner.ga.of) throw new OpError("A door view must be of a door-front sheet");
   } else if (ga.view === "door-back") throw new OpError("A door back is the back of a door front: pick its sheet");
@@ -2358,7 +2369,14 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
     project.pages = [...project.pages.filter((p) => p !== page), page];
     renumberPages(project);
   }
-  page.ga = { scale: ga.scale, enclosure: { ...ga.enclosure }, view: ga.view };
+  page.ga = { scale: ga.scale, enclosure: { w: ga.enclosure.w, h: ga.enclosure.h }, view: ga.view };
+  if (ga.view === "backplate" && ga.enclosure.d && ga.enclosure.d > 0) page.ga.enclosure.d = ga.enclosure.d;
+  if (sideOf) {
+    page.ga.of = sideOf.id;
+    page.ga.enclosure = sideSize(sideOf, page);
+    page.gaItems = [];
+    return page;
+  }
   // A detail sheet has no enclosure and no scale of its own: its frames are in paper mm (design-v0.3 §6).
   if (ga.view === "detail") {
     const s = detailSpace();
@@ -2602,6 +2620,8 @@ export function setGaSettings(
     ga.scale = patch.scale;
   }
   if (patch.view && patch.view !== ga.view) {
+    // A side (v0.9 E4) is added as one, under Panel, and stays one.
+    if (isSideView(patch.view) || isSideView(ga.view)) throw new OpError("A side is added as a side, under Panel, of its backplate's enclosure");
     // An empty GA sheet changes to any view (v0.5 A33); a detail sheet holds frames, the others items.
     if ((patch.view === "detail" || ga.view === "detail") && (page.gaItems ?? []).length)
       throw new OpError(`Only an empty sheet changes ${ga.view === "detail" ? "from" : "to"} a detail sheet: delete what's on it first`);
@@ -2636,13 +2656,20 @@ export function setGaSettings(
   if (patch.enclosure) {
     const { w, h } = patch.enclosure;
     if (!(w > 0 && h > 0)) throw new OpError("The enclosure needs a width and height");
+    if (isSideView(ga.view)) throw new OpError("A side is its enclosure's depth by its height: set them with its backplate");
     if (ga.of) throw new OpError("This sheet shows another sheet's door: change its size there");
-    ga.enclosure = { w, h };
+    // A backplate's depth (v0.9 E4): kept unless the patch gives one; 0 or less clears it, where no side needs it.
+    const d = "d" in patch.enclosure ? patch.enclosure.d : ga.enclosure.d;
+    const sides = project.pages.filter((p) => isSideView(p.ga?.view) && p.ga!.of === page.id);
+    if (!(d && d > 0) && sides.length) throw new OpError(`The enclosure has ${sides.length === 1 ? "a side" : "sides"} (${sides.map((s) => s.title).join(", ")}): ${sides.length === 1 ? "it needs" : "they need"} its depth`);
+    ga.enclosure = { w, h, ...(ga.view === "backplate" && d && d > 0 ? { d } : {}) };
+    // Its sides take its depth and height (v0.9 E4).
+    for (const s of sides) s.ga!.enclosure = sideSize(page, s);
     // A plate typed over that no longer fits goes back to 25 mm in.
     if (ga.plate && (ga.plate.w > w || ga.plate.h > h)) delete ga.plate;
     if (ga.leaves) setLeaves(ga, ga.leaves);
     // Door views of this door take its size too.
-    for (const p of project.pages) if (p.ga?.of === page.id) p.ga.enclosure = { w, h };
+    for (const p of project.pages) if (p.ga?.of === page.id && isDoorView(p.ga.view)) p.ga.enclosure = { w, h };
   }  // A backplate's plate typed over (v0.5 A58); null: back to 25 mm in from each edge.
   if (patch.plate !== undefined) {
     if (ga.view !== "backplate") throw new OpError("Only a backplate sheet has a plate");
