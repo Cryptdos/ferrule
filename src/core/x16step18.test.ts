@@ -87,7 +87,8 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
     expect(m).toHaveLength(5);
     expect(m).toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^Active sensor, unpowered Value \(B33-\d+\) is an active 0–10 V sensor; its Supply isn't wired to a supply$/),
+        // v0.9 E62: its power is its plant's power input, and its plant has none.
+        expect.stringMatching(/^Active sensor, unpowered Value \(B33-\d+\) is an active 0–10 V sensor; its plant has no power input to power it$/),
         expect.stringMatching(/^Loop transmitter Value \(B33-\d+\) is a loop-powered 4–20 mA sensor; nothing powers its loop: A33-\d+:IO3 doesn't, and no supply is wired into it$/),
         expect.stringMatching(/^Pressure transmitter Value \(B33-\d+\) is on A33-\d+:IO4, which doesn't take 4–20 mA$/),
         expect.stringMatching(/^PT1000 sensor Value \(B33-\d+\) is a passive PT1000 sensor on A33-\d+:IO5, which doesn't excite a passive sensor$/),
@@ -125,7 +126,8 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
   test("kept in the file; only a plant's analogue output takes one", () => {
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(76);
     const q = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(q.plant.filter((x) => (x.points ?? []).some((pt) => pt.sensor)).length).toBe(4);
+    // Sheet 33's four, and sheet 5's actuator's Feedback (v0.9 E62's case).
+    expect(q.plant.filter((x) => (x.points ?? []).some((pt) => pt.sensor)).length).toBe(5);
     expect(q.devices!.find((d) => d.channelCaps)!.channelCaps!.by!.IO4!.ai).toEqual(["0–10 V"]);
     const valve = q.plant.find((x) => x.description === "Valve actuator")!;
     expect(() => updateDesignPoint(q, valve.id, "Control", { sensor: "passive" })).toThrow(/isn't a sensor/);

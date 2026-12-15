@@ -1523,12 +1523,21 @@ function analogueChecks(project: Project): Finding[] {
   for (const { plant, pt, module, ch } of analogue) {
     if (!shown(plant, pt.pins)) continue;
     const name = pointName(project, plant, pt);
-    // Its loop supply (E341): an active sensor by its Supply; a loop-powered one by its loop, from its channel where
-    // the channel's device powers the loop (nothing set: it may), or a supply wired into the loop.
+    // Its power (v0.9 E62, rewording E341's): an active sensor is powered by its plant's power input, as its 0 V is the
+    // plant common, so it warns only where that isn't powered. A Supply of its own that's fed still counts (until E61
+    // takes the role away). A loop-powered one by its loop, from its channel where the channel's device powers the loop
+    // (nothing set: it may), or a supply wired into the loop.
     if (pt.form === "analogue-out" && (pt.sensor === "active-v" || pt.sensor === "active-i")) {
-      const supply = pinWithRole(pt, "supply");
-      if (!supply || !fed.has(pinNode(plant.id, supply)))
-        out.push({ level: "warning", message: `${name} is ${sensorWords(pt)}; ${supply ? "its Supply isn't wired to a supply" : "none of its terminals is its Supply, to be wired to a supply"}`, ids: idsOf(plant), design: { plant: plant.id, point: pt.name } });
+      const power = (plant.points ?? []).filter((q) => q.form === "supply-in");
+      const powered = power.some((q) => q.pins.some((t) => fed.has(pinNode(plant.id, t))));
+      const own = pinWithRole(pt, "supply");
+      if (!powered && !(own && fed.has(pinNode(plant.id, own))))
+        out.push({
+          level: "warning",
+          message: `${name} is ${sensorWords(pt)}; ${power.length ? `its plant's ${power[0]!.name} isn't powered, and powers it` : "its plant has no power input to power it"}`,
+          ids: idsOf(plant),
+          design: { plant: plant.id, point: pt.name },
+        });
     }
     if (pt.form === "analogue-out" && pt.sensor === "loop" && module && ch) {
       const caps = channelCaps(project, module, ch);
