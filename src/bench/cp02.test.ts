@@ -169,7 +169,7 @@ describe("CP-02 fixture", () => {
     expect(devices.map((it) => doorLegendText(p, doorDevicePart(p, it)!.el))).toContain("TH-01 FAULT");
     expect((door.gaItems ?? []).filter((it) => it.kind === "label").length).toBe(2);
     const detail = (door.gaItems ?? []).find((it) => it.kind === "detail")!;
-    const frame = p.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "frame")!;
+    const frame = p.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "frame" && it.detail)!;
     expect(frame.detail).toBe(detail.id);
     expect(frame.zoom).toBe(0.2);
   });

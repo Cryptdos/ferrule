@@ -40,6 +40,7 @@ import {
   addGaItem,
   addGaPage,
   addLayoutSheet,
+  placeView,
   addPlatesForDoors,
   addPage,
   addProjectDevice,
@@ -1112,6 +1113,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const doorSheet = addLayoutSheet(p, "Door");
   const [doorPlate] = addPlatesForDoors(p, doorFront.id);
   const plateSheet = addLayoutSheet(p, doorPlate!.title);
+  // Each surface's view on its layout sheet, where the set had the layout (v0.9 E1).
+  placeView(p, doorSheet.id, doorFront.id);
+  placeView(p, plateSheet.id, doorPlate!.id);
   const qSize = deviceSize(p, qDoor);
   const qBody = addGaItem(p, doorPlate!.id, { kind: "device", x: 140, y: 60, w: qSize.w, h: qSize.h, refs: [qDoor.id] });
   // Door devices (v0.8 E141, E180, E183, E184, E189), each its device's size with its legend outside it, saying its
@@ -1626,6 +1630,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // A door of its own, a surface (v0.9 E1), shown on sheet 21.
   const platesSheet = addGaPage(p, "Plates door", { scale: 3.5, enclosure: { w: 900, h: 540 }, view: "door-front" });
   const platesLayout = addLayoutSheet(p, "Label plates");
+  placeView(p, platesLayout.id, platesSheet.id);
   const plateAt = (x: number, y: number, w: number, h: number, text: string, textMm: number) => addGaItem(p, platesSheet.id, { kind: "label", x, y, w, h, text, textMm });
   const danger = plateAt(20, 20, 240, 60, "DANGER 400 V\nISOLATE BEFORE OPENING", 10);
   updateGaItem(p, platesSheet.id, danger.id, { colour: "yellow", symbol: "electricity", text2Mm: 7 });
@@ -1645,6 +1650,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // every plate there is; and one set over RUNNING's cut-out, which Check says (it would back onto the lamp).
   const insideDoor = addGaPage(p, "Door: inside", { scale: 5, enclosure: { w: 400, h: 500 }, view: "door-back", of: doorFront.id });
   const insideSheet = addLayoutSheet(p, "Inside the door");
+  placeView(p, insideSheet.id, insideDoor.id);
   const rating = addGaItem(p, insideDoor.id, { kind: "label", x: 20, y: 20, w: 170, h: 50, text: "S/N {project:serialNo}\nRATED 230 V AC 10 A", textMm: 6 });
   updateGaItem(p, insideDoor.id, rating.id, { text2Mm: 5 });
   addGaItem(p, insideDoor.id, { kind: "label", x: 312, y: 170, w: 60, h: 30, text: "OVER A LAMP", textMm: 5 });

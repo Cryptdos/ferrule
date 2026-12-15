@@ -37,6 +37,7 @@ import {
   addGaItem,
   addGaPage,
   addLayoutSheet,
+  placeView,
   addPage,
   addPlant,
   addProjectDevice,
@@ -1225,6 +1226,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     ],
   });
   const doorSheet = addLayoutSheet(p, "General arrangement: door", legendSheet.id);
+  // Its view, where the set had the layout (v0.9 E1).
+  placeView(p, doorSheet.id, door.id);
   addGaItem(p, door.id, { kind: "label", x: 100, y: 80, w: 300, h: 40, text: "CP-01\nAHU-01 CONTROL PANEL", textMm: 8 });
   addGaItem(p, door.id, { kind: "label", x: 560, y: 70, w: 380, h: 50, text: "DANGER 230 VOLTS\nISOLATE AT SOURCE BEFORE OPENING", textMm: 5 });
   addGaItem(p, door.id, { kind: "label", x: 560, y: 135, w: 380, h: 40, text: "24V UPS CIRCUIT LIVE WHEN MAIN ISOLATOR OFF\nISOLATE AT THE 24V CIRCUIT BREAKER", textMm: 3.5 });
@@ -1245,6 +1248,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
 
   const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
   const backSheet = addLayoutSheet(p, "General arrangement: backplate", spare4.id);
+  placeView(p, backSheet.id, back.id);
   // Laid out on the plate, 25 mm in from the enclosure: 950 × 1150.
   addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
   addGaItem(p, back.id, { kind: "trunking", x: 910, y: 0, w: 40, h: 1150 });

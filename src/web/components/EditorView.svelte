@@ -391,12 +391,13 @@
   let exporting = $state(false);
 
   /** Print and Export PDF ask nothing (v0.8 E140, E152): one drawing, in black and white. */
-  async function exportPdf(network = false, plates = false, pack = false) {
+  async function exportPdf(network = false, plates = false, pack = false, layouts: "notes" | "plain" | null = null) {
     exporting = true;
     try {
       await editor.saveNow();
       // The network diagram by itself (v0.8 E294), the label plates (E4), the build pack (E383), or the set.
-      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : ""}`);
+      // Or the panel's layouts apart from the set (v0.9 E1).
+      const res = await fetch(`/api/projects/${encodeURIComponent(editor.project.id)}/pdf${network ? "?network=1" : plates ? "?plates=1" : pack ? "?pack=1" : layouts ? `?layouts=${layouts}` : ""}`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         pdfCommand = typeof body.command === "string" ? body.command : "";
@@ -411,14 +412,17 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (e) {
       pdfError = (e as Error).message;
-      pdfKind = network ? "network" : plates ? "plates" : pack ? "pack" : "sheets";
+      pdfKind = network ? "network" : plates ? "plates" : pack ? "pack" : layouts ? "layouts" : "sheets";
       pdfCopied = false;
     } finally {
       exporting = false;
     }
   }
   /** What a failed export was making, so its way round opens that (v0.8 E371), and the command it ran. */
-  let pdfKind = $state<"sheets" | "network" | "plates" | "pack">("sheets");
+  let pdfKind = $state<"sheets" | "network" | "plates" | "pack" | "layouts">("sheets");
+  /** *Export layouts…* (v0.9 E1): asked once as it's exported, with the surfaces' dimensions and notes or without. */
+  let layoutsAsk = $state(false);
+  let layoutsNotes = $state(true);
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
 
@@ -456,9 +460,9 @@
   }
 
   /** Print: the sheets, or (the way round a failed export, v0.8 E371) the network diagram or the label plates. */
-  async function print(kind: "sheets" | "network" | "plates" | "pack" = "sheets") {
+  async function print(kind: "sheets" | "network" | "plates" | "pack" | "layouts" = "sheets") {
     await editor.saveNow();
-    const only = kind === "network" ? "&network=1" : kind === "plates" ? "&plates=1" : kind === "pack" ? "&pack=1" : "";
+    const only = kind === "network" ? "&network=1" : kind === "plates" ? "&plates=1" : kind === "pack" ? "&pack=1" : kind === "layouts" ? `&layouts=${layoutsNotes ? "notes" : "plain"}` : "";
     window.open(`/print/${encodeURIComponent(editor.project.id)}?autoprint=1${only}`, "_blank");
   }
 
@@ -806,6 +810,7 @@
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
         <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
         <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
+        <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel's surfaces, a page each, apart from the drawing set: each at the largest layout scale that fits"} />
         <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
       {/if}
       {#if editor.mode === "ga" || editor.mode === "annotate"}
@@ -1003,12 +1008,23 @@
     <div class="buttons"><button onclick={() => (noPlates = false)}>Close</button></div>
   </Modal>
 {/if}
+{#if layoutsAsk}
+  <!-- *Export layouts…* (v0.9 E1): the surfaces a page each, apart from the set; its one tick, asked as it's exported. -->
+  <Modal title="Export layouts" store="export-layouts" width={420} onclose={() => (layoutsAsk = false)}>
+    <p>Each of the panel's surfaces on a page of its own, at the largest layout scale that fits, apart from the drawing set.</p>
+    <label class="check"><input type="checkbox" bind:checked={layoutsNotes} /> With their dimensions and notes</label>
+    <div class="buttons">
+      <button class="primary" disabled={!editor.project.pages.some((p) => p.surface)} onclick={() => ((layoutsAsk = false), void exportPdf(false, false, false, layoutsNotes ? "notes" : "plain"))}>Export</button>
+      <button onclick={() => (layoutsAsk = false)}>Cancel</button>
+    </div>
+  </Modal>
+{/if}
 {#if pdfError}
   <Modal title="Export PDF" store="pdf-error" width={520} onclose={() => (pdfError = "")}>
     <p>The PDF couldn't be made.</p>
     <p class="cause">{pdfError}</p>
     <p>
-      The print view makes the same {pdfKind === "plates" ? "label plates" : pdfKind === "network" ? "network diagram" : pdfKind === "pack" ? "build pack" : "A4 sheets"}:
+      The print view makes the same {pdfKind === "plates" ? "label plates" : pdfKind === "network" ? "network diagram" : pdfKind === "pack" ? "build pack" : pdfKind === "layouts" ? "layouts" : "A4 sheets"}:
       choose <strong>Save as PDF</strong> as the printer.
     </p>
     {#if pdfCommand}
