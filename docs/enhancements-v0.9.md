@@ -333,13 +333,13 @@
 
   **To look at once built.** KS-01's strip X5: *Change device to…* with a feed-through picked.
 
-- [ ] **E33. A door handle's *Devices →* goes to its device.** *Fix. Layout. `GaProps.svelte`'s cut-out link calls `gaItemDevice` (`ga.ts`), which gives nothing for a part (`it.part`), so the click does nothing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E33. A door handle's *Devices →* goes to its device.** *Built: PR 459.* *Fix. Layout. `GaProps.svelte`'s cut-out link calls `gaItemDevice` (`ga.ts`), which gives nothing for a part (`it.part`), so the click does nothing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Devices →* on a handle opens the Devices window at its isolator's device.
 
   **To look at once built.** KS-01's Q10-16 handle: the link.
 
-- [ ] **E34. A door part with a device: its cut-out is its device's.** *Fix. Layout. E5. `GaProps.svelte`: with no cut-out on its device, the field falls back to one typed on the part. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E34. A door part with a device: its cut-out is its device's.** *Built: PR 459.* *Fix. Layout. E5. `GaProps.svelte`: with no cut-out on its device, the field falls back to one typed on the part. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A part given a device takes its cut-out from the device only: read only, and where the device has none, *Not set: set it in Devices →*. A part with no device keeps the field to type.
 
