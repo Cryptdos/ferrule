@@ -210,14 +210,26 @@ export function setGroupPlaces(project: Project, net: Network, o: NetworkChain =
   });
 }
 
-/** Add a network: "LAN 1", "Bus 1"… with its kind and protocol. */
+/**
+ * The kinds a protocol's network can be (v0.9 E53): an Ethernet protocol a LAN, a serial one a bus; KNX, which runs on
+ * both (TP and IP), and a protocol typed under *Other*, either. Before E53 *Kind* offered LAN and Bus whatever the
+ * protocol, so M-Bus could be a LAN.
+ */
+export function kindsFor(protocol: string): ("lan" | "bus")[] {
+  if (["BACnet/IP", "Modbus TCP", "OPC UA", "MQTT"].includes(protocol)) return ["lan"];
+  if (["BACnet MS/TP", "Modbus RTU", "M-Bus", "DALI", "LonWorks"].includes(protocol)) return ["bus"];
+  return ["lan", "bus"];
+}
+
+/** Add a network: "LAN 1", "Bus 1"… with its kind and protocol (a kind its protocol can't be is its protocol's, v0.9 E53). */
 export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protocol = ""): Network {
   const list = project.networks ?? [];
   const base = kind === "lan" ? "LAN" : "Bus";
   let i = 1;
   while (list.some((n) => n.name === `${base} ${i}`)) i++;
   const name = `${base} ${i}`;
-  const n: Network = { id: newId("net"), name, protocol: protocol || (kind === "lan" ? "BACnet/IP" : "Modbus RTU"), kind };
+  const proto = protocol || (kind === "lan" ? "BACnet/IP" : "Modbus RTU");
+  const n: Network = { id: newId("net"), name, protocol: proto, kind: kindsFor(proto).includes(kind) ? kind : kindsFor(proto)[0]! };
   project.networks = [...list, n];
   return n;
 }
@@ -225,6 +237,12 @@ export function addNetwork(project: Project, kind: "lan" | "bus" = "lan", protoc
 export function updateNetwork(project: Project, id: string, patch: Partial<Omit<Network, "id" | "port" | "returnInPanel" | "sitsOn">> & { port?: Network["port"] | null; returnInPanel?: boolean; sitsOn?: boolean }): void {
   const n = project.networks?.find((x) => x.id === id);
   if (!n) throw new OpError("No such network");
+  // Its kind is one its protocol can be (v0.9 E53): a protocol with one sets it; a kind it can't be is refused, before
+  // anything changes.
+  const proto = patch.protocol !== undefined ? patch.protocol.trim() : n.protocol;
+  const allowed = kindsFor(proto);
+  if (patch.kind !== undefined && !allowed.includes(patch.kind === "lan" ? "lan" : "bus")) throw new OpError(`${proto} can't be a ${patch.kind === "lan" ? "LAN" : "bus"}`);
+  if (patch.kind === undefined && patch.protocol !== undefined && !allowed.includes(n.kind)) patch = { ...patch, kind: allowed[0]! };
   if (patch.name !== undefined) {
     const v = patch.name.trim();
     if (!v) throw new OpError("A network needs a name");

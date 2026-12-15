@@ -1,0 +1,90 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { newProject } from "../core/model";
+import * as net from "../core/network";
+
+const view = readFileSync(join(import.meta.dir, "components/NetworkView.svelte"), "utf8");
+
+describe("v0.9 E51: Devices on it fits its rows", () => {
+  test("the card is sized by its rows, with a least height, not stretched to fill", () => {
+    expect(view).toContain('<div class="card fits">');
+    expect(view).toMatch(/\.card\.fits \{[^}]*flex: none;[^}]*min-height: 96px;/);
+  });
+});
+
+describe("v0.9 E52: + Add equipment at the list's head", () => {
+  test("beside + Network in the list's head, not at its foot", () => {
+    const head = view.indexOf('<div class="acts">');
+    const add = view.indexOf('aria-label="Add equipment"');
+    expect(head).toBeGreaterThan(0);
+    expect(add).toBeGreaterThan(head);
+    expect(add).toBeLessThan(view.indexOf("▾ Networks ·"));
+    expect(view).not.toContain("+ Add equipment…");
+  });
+});
+
+describe("v0.9 E53: a network's kind offered by its protocol", () => {
+  test("an Ethernet protocol a LAN, a serial one a bus, KNX or one typed either", () => {
+    const kinds = (net as unknown as { kindsFor: (p: string) => string[] }).kindsFor;
+    expect(typeof kinds).toBe("function");
+    expect(kinds("BACnet/IP")).toEqual(["lan"]);
+    expect(kinds("Modbus TCP")).toEqual(["lan"]);
+    expect(kinds("M-Bus")).toEqual(["bus"]);
+    expect(kinds("Modbus RTU")).toEqual(["bus"]);
+    expect(kinds("BACnet MS/TP")).toEqual(["bus"]);
+    expect(kinds("KNX")).toEqual(["lan", "bus"]);
+    expect(kinds("Our own")).toEqual(["lan", "bus"]);
+  });
+
+  test("M-Bus can't be a LAN: refused, and nothing changes", () => {
+    const p = newProject("t");
+    const n = net.addNetwork(p, "bus", "M-Bus");
+    expect(() => net.updateNetwork(p, n.id, { kind: "lan", name: "Meters" })).toThrow("M-Bus can't be a LAN");
+    expect(n.kind).toBe("bus");
+    expect(n.name).not.toBe("Meters");
+  });
+
+  test("a protocol with one kind sets it; added with a kind it can't be, it takes its protocol's", () => {
+    const p = newProject("t");
+    const n = net.addNetwork(p, "lan", "BACnet/IP");
+    net.updateNetwork(p, n.id, { protocol: "Modbus RTU" });
+    expect(n.kind).toBe("bus");
+    net.updateNetwork(p, n.id, { protocol: "BACnet/IP" });
+    expect(n.kind).toBe("lan");
+    net.updateNetwork(p, n.id, { protocol: "KNX" });
+    expect(n.kind).toBe("lan");
+    expect(net.addNetwork(p, "lan", "M-Bus").kind).toBe("bus");
+  });
+
+  test("Kind offers only its protocol's, and with one it's set and folded", () => {
+    expect(view).toContain('auto: kindsFor(net.protocol).length === 1');
+    expect(view).toContain('{#if kindsFor(net.protocol).includes("lan")}');
+    expect(view).toContain('{#if kindsFor(net.protocol).includes("bus")}');
+  });
+});
+
+describe("v0.9 E54: network equipment's ports edited in place (R49 turned round in part)", () => {
+  test("a Ports card under the diagram, its rows edited there: kind, name, Powers it, ✕ and Add", () => {
+    const card = view.indexOf('<div class="card ports">');
+    expect(card).toBeGreaterThan(view.indexOf('<div class="picture">'));
+    const body = view.slice(card, view.indexOf("{#if net && !eqPick}", card));
+    for (const s of ['class="portrow"', "updateEquipmentPort(", "Powers it", "removeEquipmentPort(", "addEquipmentPorts(", "moveEquipmentPort("]) expect(body).toContain(s);
+    expect(view).not.toContain('<table class="plain">');
+  });
+
+  test("no fly-out for them: the equipment's Set up holds its kind, device and description", () => {
+    const fly = view.slice(view.indexOf("{#if setUp && eqPick}"), view.indexOf("{:else if setUp && net}"));
+    for (const s of ["setEquipmentKind(", "setDevices(", "Description"]) expect(fly).toContain(s);
+    for (const s of ['class="portrow"', "addEquipmentPorts(", "removeEquipmentPort("]) expect(fly).not.toContain(s);
+  });
+});
+
+describe("v0.9 E54: R49 reworded", () => {
+  test("rules.md says equipment's ports are edited in place, not in its fly-out", () => {
+    const rules = readFileSync(join(import.meta.dir, "../../docs/rules.md"), "utf8");
+    const r49 = rules.split("\n").filter((l) => l.startsWith("- **R49.")).at(-1)!;
+    expect(r49).toContain("E54");
+    expect(r49).toMatch(/ports/);
+  });
+});
