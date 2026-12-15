@@ -30,6 +30,16 @@ const KINDS: Record<string, BuiltEntry["kind"]> = {
   Docs: "Fixes",
 };
 
+/**
+ * The list being built, as CLAUDE.md names it (*The list:** `docs/enhancements-v0.9.md`*), so a new
+ * version's list is read without the script changing (v0.9 step 0).
+ */
+export function listOf(claudeMd: string): string {
+  const m = /\*\*The list:\*\* `(docs\/enhancements-[^`]+\.md)`/.exec(claudeMd);
+  if (!m) throw new Error("CLAUDE.md names no list (*The list:* `docs/enhancements-….md`)");
+  return m[1]!;
+}
+
 /** The PR numbers squash-merged commits name in their subjects: `… (#408)`. */
 export function prsInLog(subjects: string): number[] {
   const out = new Set<number>();
