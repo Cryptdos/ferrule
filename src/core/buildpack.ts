@@ -126,6 +126,8 @@ export interface PackPage {
   runs?: PackRun[];
   /** Where the datum is: the piece's top left, or (inside the door, from inside) its top right. */
   datum?: "left" | "right";
+  /** A part of a piece too big to read on a page (v0.9 E10): the window on it this page draws, in its mm. */
+  view?: { x: number; y: number; w: number; h: number };
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
@@ -311,22 +313,66 @@ export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
   return new Map([...out].sort((a, b) => a[0] - b[0]));
 }
 
-/** The running figures for a piece's marks (v0.9 E10): each column once along the top, each row once down the side. */
-export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[]): PackRun[] {
+/**
+ * The running figures for a piece's marks (v0.9 E10): each column once along the top, each row once down the side, a
+ * distance from the datum (its top left; inside the door its top right, as seen from inside) with its check figure in
+ * brackets from the opposite edge, so a misread shows before a hole is made. With them the marks the page works out: a
+ * centre line (*CL*) where a column or row is central; *equal pitches* along a row of three or more evenly spaced; and
+ * *level with Leaf 2* where a row on one leaf is level with a row on another of its door.
+ */
+export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[], opts: { datum?: "left" | "right"; level?: { name: string; ys: Set<number> }[] } = {}): PackRun[] {
   const xs = new Set<number>();
   const ys = new Set<number>();
+  const rows = new Map<number, Set<number>>();
+  const at = (x: number, y: number) => {
+    xs.add(x);
+    ys.add(y);
+    rows.set(y, (rows.get(y) ?? new Set()).add(x));
+  };
   for (const m of marks) {
     if (m.kind === "rect") {
       xs.add(m.x).add(m.x + m.w!);
       ys.add(m.y).add(m.y + m.h!);
-    } else {
-      xs.add(m.x);
-      ys.add(m.y);
-    }
+    } else at(m.x, m.y);
   }
-  const run = (dir: "h" | "v", at: number): PackRun => ({ dir, at, text: String(at) });
-  return [...[...xs].sort((a, b) => a - b).map((x) => run("h", x)), ...[...ys].sort((a, b) => a - b).map((y) => run("v", y))];
+  const right = opts.datum === "right";
+  const W = whole(piece.w);
+  const H = whole(piece.h);
+  const across = (x: number): PackRun => {
+    const from = right ? W - x : x;
+    return { dir: "h", at: x, text: String(from), check: String(W - from), ...(Math.abs(2 * from - W) <= 1 ? { note: "CL" } : {}) };
+  };
+  const down = (y: number): PackRun => {
+    const notes: string[] = [];
+    if (Math.abs(2 * y - H) <= 1) notes.push("CL");
+    const row = [...(rows.get(y) ?? [])].sort((a, b) => a - b);
+    if (row.length >= 3) {
+      const gaps = row.slice(1).map((x, i) => x - row[i]!);
+      if (gaps.every((g) => Math.abs(g - gaps[0]!) <= 1)) notes.push(`equal pitches ${gaps[0]}`);
+    }
+    for (const o of opts.level ?? []) if (o.ys.has(y)) notes.push(`level with ${o.name}`);
+    return { dir: "v", at: y, text: String(y), check: String(H - y), ...(notes.length ? { note: notes.join(", ") } : {}) };
+  };
+  return [...[...xs].sort((a, b) => a - b).map(across), ...[...ys].sort((a, b) => a - b).map(down)];
 }
+
+/** A piece's rows (v0.9 E10): the y of each mark that isn't a rectangle's, for *level with* on another leaf. */
+const rowsOf = (marks: PackMark[]) => new Set(marks.filter((m) => m.kind !== "rect").map((m) => m.y));
+
+/**
+ * A piece too big to read on a page, split (v0.9 E10): into parts across and down, each at no less than `minK` page mm
+ * a mm in a room of `room` page mm, each part a window on the piece, its figures still from the piece's datum.
+ */
+export function splitOf(piece: Pick<Piece, "w" | "h">, room = PACK_MARK_ROOM, minK = PACK_MARK_MIN_K): { x: number; y: number; w: number; h: number }[] {
+  const nx = Math.max(1, Math.ceil((piece.w * minK) / room.w - 1e-9));
+  const ny = Math.max(1, Math.ceil((piece.h * minK) / room.h - 1e-9));
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push({ x: (piece.w * i) / nx, y: (piece.h * j) / ny, w: piece.w / nx, h: piece.h / ny });
+  return out;
+}
+/** A mark-out page's room for its drawing, page mm, and the smallest scale its figures read at (1:8). */
+export const PACK_MARK_ROOM = { w: 245, h: 140 };
+export const PACK_MARK_MIN_K = 1 / 8;
 
 /** How many fixings the rails and trunking take (v0.9 E10), by piece: a count only, their size and head the builder's. */
 export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
@@ -413,11 +459,32 @@ function pagesOf(project: Project): PackPage[] {
       { title: "Parts to fit", head: ["Item", "Qty", "Tags"], rows: bom.map((b) => [b.item, `${Math.round(b.quantity * 100) / 100} ${b.unit}`.trim(), b.tags]) },
     ],
   });
-  // 3. Mark out, a page a piece.
+  // 3. Mark out, a page a piece (a part of one where it's too big to read on a page), from its datum.
   for (const pc of steel) {
     const ms = marks.get(pc)!;
     if (!ms.length) continue;
-    out.push({ title: "Mark out", of: pc.name, area: { w: pc.w, h: pc.h }, items: [], rows: [], dims: [], marks: ms, runs: runsOf(pc, ms), datum: pc.kind === "inside" ? "right" : "left" });
+    const datum = pc.kind === "inside" ? "right" : "left";
+    // A row level with one on another leaf of the same door.
+    const level = pc.kind === "door" ? steel.filter((o) => o !== pc && o.page === pc.page).map((o) => ({ name: o.name.slice(o.name.lastIndexOf(": ") + 2), ys: rowsOf(marks.get(o)!) })) : [];
+    const runs = runsOf(pc, ms, { datum, level });
+    const parts = splitOf(pc);
+    parts.forEach((win, i) => {
+      const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
+      const these = ms.filter((m) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
+      const theseRuns = parts.length === 1 ? runs : runs.filter((r) => (r.dir === "h" ? r.at >= win.x - 0.5 && r.at <= win.x + win.w + 0.5 : r.at >= win.y - 0.5 && r.at <= win.y + win.h + 0.5));
+      out.push({
+        title: "Mark out",
+        of: parts.length === 1 ? pc.name : `${pc.name} (part ${i + 1} of ${parts.length})`,
+        area: { w: pc.w, h: pc.h },
+        ...(parts.length > 1 ? { view: win } : {}),
+        items: [],
+        rows: [],
+        dims: [],
+        marks: these,
+        runs: theseRuns,
+        datum,
+      });
+    });
   }
   // 4. Drill, a bit size at a time on each piece: its count, those holes heavy.
   for (const pc of steel) {
