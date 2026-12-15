@@ -19,6 +19,8 @@ These are what every view of Design copies. Numbered so the entries can cite the
 - **P9. The fly-out.** An icon, *Set up: U1-8*, the thing's kind and *Esc closes it* under it, ✕ at the right. A progress bar, *7 of 7 set*. A checklist of steps: each done step a row (✓, its name, its value, *Change*), the open step a numbered card with its choices as chips or a list. Tabs where it has more than one side (a point's *Set up*, *Expectations*, *Interlocks*), each with its count.
 - **P10. Editing in place.** A table's cells are edited where they are (the terminals' table), not by opening something else.
 
+**A second model: the Supplies window** (15 Dec 2026: "a beautiful UI, very good and well implemented"). It follows the same pattern inside a window: its list (*Built in*, *Supplies · 7*, each row with its conductors' colours as dots), *+ New supply* at the list's head; a page with an icon tile, title and summary, *Set up* and *···* at its right; one card, *Conductors 2*, with *?* and its action (*+ Switched line*) at its right, and its table edited in place (names, tags, *Mark with name*, colours, sizes). The Devices window (E43) and the Expectations window (E60) take this as their model.
+
 ## 2. Design's bar
 
 **As built:** the views as tabs (*Equipment*, *Parts*, *Controller*, *Network*), then *Check* and *Schedules* pushed to the far right. Everywhere else in Ferrule a bar's buttons follow on from the left. There's no *Devices* button: the devices are reached through Parts' list head, and open as a tab inside Parts. *Place as sheet* and *Export PDF* sit on a network's page head.
@@ -57,13 +59,13 @@ These are what every view of Design copies. Numbered so the entries can cite the
 - The list: *+ Module*, *Unallocate*, *Suggest…* at its head (P2), *Unallocated* points, then the controller's modules. Good.
 - The page: the rail as tiles across the top; with no module picked, *Pick a module in the list or on the rail to see its channels* and an empty page. **The overview of every module's channels at once has gone**: before v0.8 E348 you could see the controller's whole IO at a glance, and you found it the better design.
 - A module's page: its head (P4, *Set up* only), its *Channels* card. Its *Move ←*, *Move →*, *Terminals…* and *Delete* are in the fly-out, under its steps. You wanted them in sight, above the channels.
-- A module's *Device* step offers devices that aren't modules (*Energy meter*, *Filter fan*): every device with no kind is offered to every part (the same cause as E32's terminals).
+- A module's *Device* step offers devices that aren't modules (*Energy meter*, *Filter fan*): a device whose *Suits* is *Anything* (no kind) is offered to every part, by design (the same cause as E32's terminals).
 
 **To be:**
 
 - The controller's overview: picking the controller, or nothing, shows every module side by side with its channels, as before; picking a module goes to its page. **E47.**
 - A module's head as P4: *Set up*, *Terminals*, and *← Move*, *Move →* as icon buttons in sight; *Delete* in *···* (P5). **E48.**
-- A part is offered only the devices of its kind, never one with no kind, in every *Device* list. **E49.**
+- A terminal, a module and network equipment are offered only devices of their own kind, never an *Anything* device (one with no kind), in every *Device* list. **E49.**
 
 ## 6. Network
 

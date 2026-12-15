@@ -163,7 +163,9 @@
   - **No switching between views** (ruled 15 Dec 2026): E8's *One surface*, *Side by side* and *Unfolded* bar goes; what it showed is laid out on the canvas, worked on there, and Simulate (E11) runs on the canvas.
   - Anything to be added to a drawing sheet is added as a *Detail* is now: a view of part or all of the canvas, placed at a set scale.
   - A view of a surface is placed on a drawing sheet at a set scale, as E1 has it now; the canvas itself isn't printed.
-  - The door stays one surface, its inside a view of it (E1's ruling). A *Detail* stays a view placed on a sheet.
+  - The door stays one surface, its inside a view of it (E1's ruling), **edited from either side** (ruled 15 Dec 2026), drawn mirrored from inside as seen from behind. A *Detail* stays a view placed on a sheet.
+  - **Arrange as net** (ruled 15 Dec 2026): one action lays the surfaces out round the backplate (sides off its edges, the door beyond its hinged edge); after it they move freely.
+  - **A surface can be locked in place on the canvas** (ruled 15 Dec 2026: lock the backplate and the rest so they can't be moved by accident while a layout is edited); a locked surface's parts are still edited.
   - Notes on a surface (panel data, build notes) move off it: see E14 and E13.
 
   **To look at once built.** KS-01 and CP-02: the whole panel on the canvas, worked on at 1 to 1; a view of the backplate placed on a sheet at a set scale; parts lined up across surfaces.
@@ -183,11 +185,14 @@
 
   **To look at once built.** KS-01: every panel setting in the one place; changing one there changes it where it's used.
 
-- [ ] **E15. The browser's groups: the same tools, sized to their contents.** *Tweak. Layout, Sheets. E1. `tiles.ts`, `Tiles.svelte`, the browser's *Sheets* and *Panel* groups. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [ ] **E15. The browser: *Panel*, then *Sheets* and *Parts*.** *Tweak. Layout, Sheets. E1, E12. `tiles.ts`, `Tiles.svelte`, the browser's groups (*Sheets*, *Panel*, *Parts*). Raised 15 Dec 2026 in chat, on build 0.9.13; reworded the same evening.*
 
-  **What's wanted.** *Panel* has the same dropdown in the browser as *Sheets* and the layout tools have. Each group grows to fit its contents, up to a third of the browser's height at most, and scrolls beyond that.
+  **What's wanted.** *Your remarks:* the browser needs only two sections, *Sheets* and *Parts*. Rather than a set most, the bottom border of *Sheets* is draggable, setting its height up to 75% of the browser's. A *Panel* button at the top of the browser, just above *Sheets*, switches to the panel's canvas (E12).
 
-  **To look at once built.** KS-01's browser: *Panel*'s dropdown; a short group shrunk to its contents, a long one stopped at a third.
+  - *Sheets* has the same dropdown and tools as today; the *Panel* group in the browser goes.
+  - The border's place is kept with the project's view, as the browser's width is.
+
+  **To look at once built.** KS-01's browser: *Panel* at its top, opening the canvas; *Sheets*' border dragged down to its most and up; *Parts* filling the rest.
 
 - [ ] **E16. Names and Guides as buttons on the top bar.** *Tweak. Layout, the interface. The top bar's *Symbols* button and Select; *Names* (v0.8 E381) and the level guide (E8). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
@@ -195,9 +200,9 @@
 
   **To look at once built.** Both buttons on the bar, on and off, on KS-01's backplate.
 
-- [ ] **E17. Rails numbered on the layout; a part's cut number off it.** *Tweak. Layout. E9, E10. The numbered badge drawn on a part on a layout (`GaLayer.svelte`); Check's rail lines (*Rail 3: 313.4 of 330 mm*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [ ] **E17. Rails numbered on the layout; a part's cut number off it.** *Tweak. Layout. E9, E10, v0.8 E382. The badge is a piece cut to length's cut-list number (`pieceno`, `GaLayer.svelte`: a rail's or trunking's, drawn on screen only, not printed); Check's rail lines (*Rail 3: 313.4 of 330 mm*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
-  **What's wanted.** The badge showing a part's cut number on the layout comes off: it's for building, not for the layout. The badge is used instead on each DIN rail, with its number, so Check's capacity lines can be matched to a rail by looking, without clicking each rail to read its name.
+  **What's wanted.** The badge showing a piece's cut number on the layout comes off: it's for building (the cut list and the pack keep it), not for the layout. The badge is used instead on each DIN rail, with its rail number, on screen as the cut number was, so Check's capacity lines can be matched to a rail by looking, without clicking each rail to read its name.
 
   **To look at once built.** KS-01's backplate: each rail's number on it, matching Check's lines; no cut numbers on the parts.
 
@@ -264,11 +269,11 @@
 
 ### Door parts and plates
 
-- [ ] **E26. A selector's and a rotary handle's positions at set angles.** *Feature. Layout, Devices. E7. `SELECTOR_ANGLES`, `selectorPlate` (`ga.ts`); a rotary handle's off and on. Raised 15 Dec 2026 in chat, on build 0.9.13. Rare, but worth supporting.*
+- [ ] **E26. A selector's and a rotary handle's positions at set angles.** *Feature. Layout, Devices. E7. `SELECTOR_ANGLES` (`ga.ts`: two positions at −45° and +45°, three at −45°, 0° and +45°, four at −67.5° to +67.5°, from straight up), `selectorPlate`, `selectorAngle`; a rotary handle's 0 straight up and I at 90° (E7). Raised 15 Dec 2026 in chat, on build 0.9.13. Rare, but worth supporting.*
 
   **What's wanted.** Each position's angle set, as a clock face, for a selector and a rotary isolator handle:
 
-  - defaults as now: two positions at 12 and 3; three at 10, 12 and 2, usual for small three-position switches;
+  - defaults as now: a selector's two positions either side of straight up (about 10:30 and 1:30), three at about 10:30, 12 and 1:30, usual for small switches; a rotary isolator handle's 0 at 12 and I at 3;
   - any position may be set: a larger handled three-position switch at 90° each (9, 12, 3); a 0–1 handle that turns 6 to 9 rather than 12 to 3.
 
   **To look at once built.** KS-01's SOURCE selector at 9, 12, 3, and back; a two-position handle at 6 and 9: its drawing, its plate's words and Simulate's.
@@ -283,7 +288,7 @@
 
   **What's wanted.**
 
-  - A part with a legend (a lamp, a push button, a selector) can take its legend from its schematic label, and update it from there; its legend may still differ from its label.
+  - A part with a legend (a lamp, a push button, a selector) can take its legend from its schematic label: **it follows the label until it's typed over** (ruled 15 Dec 2026), and a link puts it back to following the label. Its legend may still differ from its label.
   - Only a legend can be written over. A device's label (or tag) isn't changed on the layout: *Names* switches between labels and tags.
 
   **To look at once built.** KS-01's lamp P1-23: its legend taken from its schematic label, then the label changed on its sheet; a device's Properties with no label to type.
@@ -340,7 +345,7 @@
 
   **To look at once built.** KS-01's lamp P1-23 (its device with no cut-out): the field read only, its note and link.
 
-- [ ] **E35. The *Mounting* list closes on a click beside it.** *Fix. Layout. E3. The *Mounting* list in a part's Properties (`GaProps.svelte`). v0.8 E361's case (parked: not made to fail). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [ ] **E35. The *Mounting* list closes on a click beside it.** *Fix. Layout. E3. The *Mounting* list in a part's Properties (`GaProps.svelte`), a native `<select>`, which a browser closes on any click outside it: so the click is being kept from it (a canvas or window handler taking the pointer, or the built app's web view), to be found. v0.8 E361's case (parked: not made to fail in Chrome). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** Clicking off the *Mounting* list closes it.
 
@@ -354,7 +359,7 @@
 
 - [ ] **E37. A layout prints as it's drawn.** *Fix. Output, Layout. The layout on screen (`GaLayer.svelte` in the editor) beside the layouts export (the same layer in print). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
-  **What's wanted.** *Your remarks:* they need to be identical, otherwise the layout designed isn't what's printed. Pixel-diffing KS-01's layout on screen against its export shows:
+  **What's wanted.** *Your remarks:* they need to be identical, otherwise the draft and layout designs won't be the same as what's printed. Pixel-diffing KS-01's layout on screen against its export shows:
 
   - a lamp's lens: hatched on screen, transparent (or a fine moiré) in the export;
   - a legend's words wrap differently: *PRE FILTER* one line on screen, two larger lines in the export;
@@ -420,11 +425,11 @@
 
   **To look at once built.** KS-01's A33-7: its head's buttons, a move, its terminals, *Delete* in *···*.
 
-- [ ] **E49. A part is offered only devices of its kind.** *Fix. Design, Devices. E32's cause, wider: a device with no kind is offered to every part (`StripWindow.svelte`'s `!d.kind`; a module's *Device* step offers KS-01's energy meter and filter fan). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [ ] **E49. A part is offered only devices of its kind.** *Fix. Design, Devices. E32's cause, wider: a device whose *Suits* is *Anything* (no kind) is offered to every part, by design (`deviceSuits`, `devicerows.ts`; `DeviceSetUp.svelte`; `NetworkView.svelte`'s equipment devices; `StripWindow.svelte`), so KS-01's filter fan and energy meter devices (*Anything*) are offered to a module's *Device* step and to a terminal. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
-  **What's wanted.** Every *Device* list (a module's, a plant's, a part's, a strip's) offers devices of the part's kind only. A device with no kind is offered nowhere until it's given one, and the Devices window says so on it.
+  **What's wanted.** A terminal, a module and network equipment are offered devices of their own kind only, never an *Anything* device: a wrong one changes what's drawn. *Anything* stays for parts with no kind of their own to match (as drafted in the plan's §5). KS-01's filter fan and energy meter devices are set to suit a plant (they're plants'), which this entry forces.
 
-  **To look at once built.** KS-01: A5-6's *Device* step (modules only); X5's *Change device to…* (terminals only, with E32).
+  **To look at once built.** KS-01: A5-6's *Device* step (modules only); X5's *Change device to…* (terminals only, with E32); U18-33's device (network equipment only); a plant's *Device* step still offering the fan and the meter.
 
 - [ ] **E50. A plant's device list sorted, with a search.** *Tweak. Equipment. A plant's *Device* step (`PlantSetUp.svelte`): every suiting device, in no order. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
@@ -456,7 +461,7 @@
 
   **To look at once built.** KS-01's U18-33: a port added, renamed and removed in place.
 
-- [ ] **E55. *Renumber* with prefix *Other…* shows its box.** *Fix. Equipment. A plant's *Tag* step: *By Renumber*, *Prefix: Other…*, and no box appears to type the prefix in. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [ ] **E55. *Renumber* with prefix *Other…* shows its box.** *Fix. Equipment. A plant's *Tag* step: *By Renumber*, *Prefix: Other…*, and no box appears to type the prefix in. `PlantSetUp.svelte`: *Other…* sets the prefix to the one it had, empty for a plant with none, and the box shows only while a prefix is set, so it never shows. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** Picking *Other…* shows the box for the prefix, and it's used.
 
@@ -479,11 +484,82 @@
 
   **To look at once built.** One sweep of every view beside Equipment's, dark and light.
 
-- [ ] **E58. A point's fly-out: a space between its sentences.** *Fix. Equipment. A power point's fly-out: *…its device's, Supply fan drive 230 V.Set on its device.* Found in the review's sweep, 15 Dec 2026, on build 0.9.13.*
+- [ ] **E58. A point's fly-out: a space between its sentences.** *Fix. Equipment. A power point's fly-out: *…its device's, Supply fan drive 230 V.Set on its device.* `PointSetUp.svelte`: the space after the full stop is the first thing inside `{#if pdev}`, which Svelte drops. Found in the review's sweep, 15 Dec 2026, on build 0.9.13.*
 
   **What's wanted.** The two sentences spaced.
 
   **To look at once built.** KS-01's U1-8, its Power point's fly-out.
+
+### Raised later on 15 Dec 2026
+
+- [ ] **E59. A tile can't be made too small to close.** *Fix. The interface. Tiles (`tiles.ts`, `Tiles.svelte`): a tile's head (its sheet's name, split, ✕) is cut off when the tile is narrow, so it can't be closed: a soft-locked view. Long-standing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.**
+
+  - A tile is never narrower than 100 px, nor shorter than 100 px: a split or a drag stops there.
+  - A tile's controls go in a *···* menu, a dropdown that stays in sight however narrow the tile is; the sheet's name is cut first.
+
+  **To look at once built.** Four tiles across a narrow window: each its *···*, each closable; a drag stopped at 100 px.
+
+- [ ] **E60. Expectations on a channel, and the Expectations window brought up to Design's level.** *Feature. Design, Simulate. Expectations today: a point's *Exp* in Equipment, and the *Expectations…* window from Draft's bar (`setExpectation`, `judge` in `sim.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* expectations on a channel would be logical in a lot of ways; we already have them on a plant's point.
+
+  - A channel's fly-out in Controller has *Expectations*, as a point's has, naming its channel (*A5-6:IO8 should be on when A5-6:IO7 on*).
+  - *Expectations…* on the bar lists every expectation in the project, by plant and by channel, each with a link to where it's set.
+  - The window takes the review's pattern (`design-review.md`: P6, P7, P9): titled cards, the rows' actions as icons, *Should be … when* and *Never …* as the card's actions.
+
+  **To look at once built.** KS-01: an expectation added on A5-6's IO8 in Controller; the window listing it with the plant's; Simulate judging it.
+
+- [ ] **E61. A point's choices narrow at each step.** *Tweak. Design. Turns round v0.8 E341's *never forced* (a sensor's kinds offered all, those its signal says first). `sensorKindsFor` (`design.ts`), `SENSOR_KINDS`, `READ_SIGNALS`, `DRIVEN_SIGNALS`, `DIGITAL_SIGNALS`, `POINT_ROLES` (`model.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13; the hierarchy ruled the same evening in the sheet *Ferrule: point signal hierarchy* (its *Signals* table and questions), every ruling written below.*
+
+  **What's wanted.** *Your remarks:* signal → sensor needs to narrow the list to what's possible; you can't have an active current 0–10 V input. These combinations all need sweeping and clearing up so the hierarchy narrows. Each step offers only what its earlier steps allow: form, then signal, then sensor, then the terminals' roles and where its power comes from, as the sheet rules. Where one choice is left, as the sheet's question 6 rules.
+
+  **Ruled so far** (the sheet's *Signals* tab, 15 Dec 2026; its *Questions* and *Curves* tabs still open):
+
+  - 0–10 V, 2–10 V, 0–5 V: *Active voltage* only. 4–20 mA: *Loop-powered* or *Active current*. 0–20 mA: *Active current* only. PT100, PT1000, Ni1000 and the thermistors: *Passive* only.
+  - **An active sensor's power is its plant's power point,** as its 0 V is the plant common. An analogue point has no *Supply* role of its own; a 3-wire transmitter is a plant of its own, with its own power point. A loop-powered sensor's loop is powered by its channel's loop supply or a supply in the loop.
+  - A plant's analogue input (driven by an AO): *Signal* and *Return*, no *Supply*; the plant is powered by its power point.
+  - **A channel's device says what it takes:** a DI's wetting (volt-free, with the voltage it wets at) and the voltages it reads, which vary by maker; with no device, set on the module. A plant's digital voltage point is offered the voltages its channel takes.
+  - **A DO is more than a relay:** a channel's device says its output, a changeover relay (*IN*, *NO*, *NC*), a relay with *NO* only, a transistor (DC only), a triac (24 V AC) or a solid-state relay (v0.8 E338 has relay and transistor). A relay DO's terminals are *IN*, *NO*, *NC*: the panel's supply into *IN*, *NO* out to the plant.
+  - **No curves** (ruled 15 Dec 2026): Ferrule doesn't work with analogue values (ruled 12 Dec 2026), so a passive sensor's Signal stays its family (PT100, PT1000, Ni1000, NTC 10k, NTC 20k), which is what decides whether its channel can read it; the exact curve is a setting in the controller's strategy, not the panel's. A reading point may say what it measures, for reference only (*Measures*: temperature, humidity, pressure, CO₂ and the like), shown in the schedules.
+  - **The signal is picked from a list,** not a wrap of chips (ruled 15 Dec 2026: a load of pills gets messy), grouped by family; the sensor kinds, being four at most, may stay chips.
+  - **Each group ends with *Other*** (ruled 15 Dec 2026), so the list never stops a designer: an *Other* voltage or current is still checked as a voltage or current input; an *Other* resistance only for a channel that excites a passive sensor.
+  - **A reading point's *Type*, free text, for reference only** (ruled 15 Dec 2026): the exact sensor (a curve code or a part number), shown in the schedules beside *Measures*; Ferrule never reads it.
+  - **A potentiometer** (ruled 15 Dec 2026): a family of its own among an AI's passive sensors (a resistance the input reads; a typical UIO takes 0 to 300 kΩ).
+  - **A step left with one choice is set and skipped** to the next (ruled 15 Dec 2026); the folded step shows what was set, to review.
+  - **A digital voltage point is offered only the voltages its channel takes** (ruled 15 Dec 2026, the sheet's row 19).
+
+  **To look at once built.** A new analogue output set to 0–10 V (*Active voltage* only), to 4–20 mA (two), to PT1000 (*Passive*); a new analogue input's roles; a DI's voltages from its module's device; a DO channel of each output kind.
+
+- [ ] **E62. An active sensor powered by its plant isn't warned of.** *Fix. Check. E61. `checks.ts` (v0.8 E341's loop supply): an *Active voltage* or *Active current* point warns unless one of its own terminals is its *Supply* and wired, even where its plant is powered on its power point (KS-01's M5-34 feedback: *none of its terminals is its Supply*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* the active signal's power comes from the plant's power, just as its common comes from the plant common. Check takes an *Active voltage* or *Active current* point's power from its plant's power point (E61: the point has no *Supply* role), and warns where that power point isn't powered.
+
+  **To look at once built.** KS-01's M5-34 feedback: no warning; the same with M5-34's supply unwired: the warning.
+
+- [ ] **E63. A warning leaves a trail down to where it is.** *Tweak. Design. A point's fly-out marks a step with a warning dot (*Terminals*, on KS-01's M5-34 Feedback, with E62's supply warning), but its row's *Set up* icon has no mark (its badge counts only steps not yet set), so it's found only by opening each point. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* there's no visual continuation of where this warning dot comes from, so it's hard to track down without clicking through all the points. A warning marks every level above it, each in the same amber:
+
+  - the step in the fly-out (as now), and its warning's words on the row, shortened, not only once the step is open;
+  - the point's row: its *Set up* icon (or *Exp*, *Int*) with a warning mark, apart from the count of steps left to set;
+  - the plant's row in the list, its count badge taking in the warning;
+  - the same in Controller for a channel, and in Network.
+
+  **To look at once built.** KS-01's M5-34 (before E62 clears it): the plant's row, the Feedback row's *Set up* icon and the *Terminals* step, each marked; followed from the list down without opening another point.
+
+- [ ] **E64. A list opened in a window opens over it.** *Fix. The interface. `ColourSelect.svelte`: its core colour and stripe lists are put on the page's body (`portal`) at a fixed `z-index: 60`, while a window (`Modal.svelte`) takes the next height up each time it's brought to the front (from 41), so once windows have been brought forward a score of times the list opens behind the window (the Supplies window's *Core colour*). Any other list put on the body at a fixed height does the same. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A list, menu or tip opened from a window always opens over it, however often windows have been brought forward: one ladder of heights for windows and what opens from them.
+
+  **To look at once built.** The Supplies window brought forward thirty times, then its *Core colour* and *Stripe* lists opened; the same in the Devices window and a fly-out.
+
+- [ ] **E65. A step's header folds it.** *Tweak. Design. The set-up fly-outs' steps (a plant's, a point's, a module's, a channel's): an open step closes only when another is opened. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* clicking an expanded section header doesn't collapse it; you have to select another section, which is frustrating. A click on an open step's header folds it, showing what's set on its row; a click on a folded one opens it, as now.
+
+  **To look at once built.** KS-01's U1-8 set-up: *Device* opened, its header clicked, folded; a point's *Signal* the same.
 
 ## Carried from v0.8, to rule
 
@@ -494,9 +570,9 @@
 - **v0.8 E362:** a contactor's main contacts always print their coil's label where they've none of their own, with no setting. Right?
 - **v0.8 E363:** each pole's code beside the pole, the positions table on the sheet, read only. **CP-02's hand-off-autos** have their table off: should they show it (room made beside each)?
 - **v0.8 E369:** a new contactor is given 2 poles (3 before).
-- **v0.8 E374, plate words under 1.8 mm:** at 1:3.5 a 5 mm engraving prints 1.4 mm on a layout. Keep 1.8 mm as a layout's smallest text, or let the tag stand in for words this small? (E1 touches it: a view's text is fitted at its own scale.)
+- **v0.8 E374, plate words under 1.8 mm** (taken up by E37, as drafted in the second build's plan, §5: drawn to scale)**:** at 1:3.5 a 5 mm engraving prints 1.4 mm on a layout. Keep 1.8 mm as a layout's smallest text, or let the tag stand in for words this small? (E1 touches it: a view's text is fitted at its own scale.)
 - **v0.8 E381:** *Names* is the screen's only; prints use tags.
-- **v0.8 E382, trunking's depth:** the cut list gives a run by its width. Should trunking have a depth (40 × 60)? (E4's clash passes over trunking until it has.)
+- **v0.8 E382, trunking's depth** (taken up for E18, as drafted in the second build's plan, §5)**:** the cut list gives a run by its width. Should trunking have a depth (40 × 60)? (E4's clash passes over trunking until it has.)
 - **CP-02's cover:** the *Wire sizes* table has grown down over the *Rails* and *Construction notes* text, in every build back to 0.8.212.
 - **CP-02's 0 V (v0.8 E341):** its universal modules' commons are on the DC 0 V; the fan's speed returns to the controls' 0 V and the pressure transmitters' to G0; Check warns five times. Redraw CP-02 with a bond or the returns moved, or is the check wrong?
 - **CP-02's and BMS-01's analogue cables (v0.8 E342):** none drawn screened: 25 and 7 warnings. Redraw them screened, or should a cable whose *Cable* says *screened* count?
