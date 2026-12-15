@@ -135,7 +135,10 @@
     const fs = addressChecks(editor.project, (it) => editor.project.devices?.find((d) => d.id === it.device)?.comms).filter(
       (f) => f.level !== "info" && (f.message.includes(n.name) || f.plant.some((pid) => on.some((m) => m.item.id === pid))),
     );
-    return fs.length ? { level: fs.some((f) => f.level === "error") ? "error" : "warning", n: fs.length } : undefined;
+    // Its devices' own Check findings too (v0.9 E63), so a warning on one is followed down from the network's row.
+    const theirs = editor.findings.filter((f) => f.level !== "info" && !!f.design?.plant && on.some((m) => m.item.id === f.design!.plant));
+    const all = [...fs.map((f) => f.level), ...theirs.map((f) => f.level)];
+    return all.length ? { level: all.includes("error") ? "error" : "warning", n: all.length } : undefined;
   }
   /** Its port, as its head says it: the port's owner and group. */
   function portName(n: { port?: { plant: string; group: string } }): string {

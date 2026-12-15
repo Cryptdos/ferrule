@@ -17,7 +17,7 @@
   import PointFly from "./PointFly.svelte";
   import Icon from "./Icon.svelte";
   import { outputLimit } from "../../core/modules";
-  import { plantFlags } from "../checkdots";
+  import { channelFlags, plantFlags } from "../checkdots";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
   import { formLabel } from "../../core/points";
@@ -110,11 +110,9 @@
   const flags = $derived(plantFlags(editor.project, editor.findings));
   let onlyCheck = $state(false);
   const flaggedMods = $derived(editor.project.plant.filter((p) => p.module && flags.has(p.id)).length);
-  /** A channel's own Check findings (v0.8 E348): those about it in Design. */
-  const chFlag = (m: PlantItem, ch: string) => {
-    const fs = editor.findings.filter((f) => f.level !== "info" && f.design?.plant === m.id && f.design.point === ch);
-    return fs.length ? (fs.some((f) => f.level === "error") ? "error" : "warning") : undefined;
-  };
+  /** A channel's Check findings (v0.8 E348): those about it in Design, and those about the point on it (v0.9 E63). */
+  const chFlags = $derived(channelFlags(editor.project, editor.findings));
+  const chFlag = (m: PlantItem, ch: string) => chFlags.get(`${m.id}:${ch}`)?.level;
   /** How full a module is (v0.8 E348): its channels used, or its points. */
   function fill(m: PlantItem): string {
     const chans = (m.points ?? []).filter((q) => channelTypes(m, q).length);
@@ -327,7 +325,7 @@
                         <!-- Its kind (v0.8 E338): an override of its module's marked amber. -->
                         <td>{#if lim?.type}<span class="pill" class:amber={odd}>{lim.type}{odd ? " · set here" : ""}</span>{/if}</td>
                         <td class="dim">{lim?.maxA ? `${lim.maxA} A` : ""}</td>
-                        <td class="end">{#if cf}<span class="dot {cf}" title="Check flags it"></span>{/if}<Icon name="setup" size={14} /></td>
+                        <td class="end">{#if cf}<span class="dot {cf}" title={chFlags.get(`${m.id}:${ch.name}`)?.said ?? "Check flags it"}></span>{/if}<Icon name="setup" size={14} /></td>
                       </tr>
                     {/each}
                   </tbody>

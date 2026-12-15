@@ -97,7 +97,7 @@
     { key: "form", label: "Form", hint: group ? `only ${groupLabel(group)?.toLowerCase()}'s` : "its group first", answer: point.form !== "none" ? formOf(point.form)?.label : undefined },
     ...(sigs.length ? [{ key: "signal", label: "Signal", hint: "only its form's", answer: point.signal }] : []),
     ...(point.form === "analogue-out" && !plant.module
-      ? [{ key: "sensor", label: "Sensor", hint: "what kind of sensor it is", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, auto: !!point.signal && /^(PT|Ni|NTC)/.test(point.signal) && point.sensor === "passive" }]
+      ? [{ key: "sensor", label: "Sensor", hint: "what kind of sensor it is", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, auto: !!point.signal && /^(PT|Ni|NTC)/.test(point.signal) && point.sensor === "passive" , flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i)}]
       : []),
     ...(t ? [{ key: "goes", label: "Goes to", hint: "Channel, Channel, via relay, Panel only", answer: GOES_TO.find((g) => g.value === where)?.label }] : []),
     ...(t && where !== "panel"
