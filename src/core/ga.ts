@@ -1669,11 +1669,11 @@ export function frameCaption(project: Project, frame: GaItem): string {
   // A view's is its surface and its scale (v0.9 E1): DOOR, 1:5.
   if (frame.surface) {
     const s = project.pages.find((p) => p.id === frame.surface);
-    return s ? `${s.title.toUpperCase()}, ${zoomText(frame.zoom ?? 1)}` : "VIEW (deleted)";
+    return s ? `${gaWords(project, s.title).toUpperCase()}, ${zoomText(frame.zoom ?? 1)}` : "VIEW (deleted)";
   }
   const d = detailOf(project, frame);
   if (!d) return "DETAIL (deleted)";
-  const title = d.it.text?.trim();
+  const title = gaWords(project, d.it.text).trim();
   // The bracket is where it's drawn: a sheet's number, or a surface by its name (v0.9 E1).
   return `DETAIL ${d.it.letter ?? "?"}${title ? `: ${title.toUpperCase()}` : ""}, ${zoomText(frame.zoom ?? 1)} (${d.page.surface ? d.page.title.toUpperCase() : d.page.number})`;
 }
@@ -1888,6 +1888,13 @@ export function syncDoorDevices(project: Project): boolean {
  * What a door device's legend says (v0.8 E184, E375): its part's *Legend* where one is typed, else its label from the
  * schematic, one line, else its tag.
  */
+/**
+ * A layout item's own words as they're drawn and listed (v0.9 E36): a device's *Tag (printed on it)* or *Name*, a
+ * detail's title, with their short codes filled in (*{project:panelName}* its panel's name), as a plate's words are.
+ */
+export const gaWords = (project: Project, text: string | undefined, page?: Page): string =>
+  text ? resolveFields(text, project, page ? { page } : undefined) : "";
+
 export function doorLegendText(project: Project, el: Element): string {
   const own = typeof el.params.legend === "string" ? el.params.legend.trim() : "";
   const l = own || el.label?.trim();
@@ -2276,7 +2283,7 @@ export function gaItemName(project: Project, it: GaItem): string {
     const el = pg.elements.find((e) => e.id === ref);
     if (el) return el.tag || getSymbol(el.symbol)?.name || "A device";
   }
-  return it.tag || "A device";
+  return gaWords(project, it.tag) || "A device";
 }
 
 /** A perforated 35 mm DIN rail's slots (v0.8 E286, ruled 10 Dec 2026): 18 × 6.3 mm, round ended, every 25 mm. */

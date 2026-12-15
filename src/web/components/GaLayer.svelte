@@ -59,7 +59,7 @@
   import { resolveFields } from "../../core/fields";
   import { cutPieces } from "../../core/schedules";
   import { lampGlow } from "../lamps";
-  import { deviceById, doorCutout, lampColourOf } from "../../core/ga";
+  import { deviceById, doorCutout, gaWords, lampColourOf } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -145,8 +145,9 @@
   /** What a device says: its tag(s), or its own text. */
   function label(it: GaItem): string {
     // A device with no schematic part (v0.4.x M5) prints its tag.
-    if (it.kind === "device" && !it.refs?.length && !it.module && it.tag) return it.tag;
-    if (it.text) return it.text;
+    // Short codes filled in (v0.9 E36), on screen and in print.
+    if (it.kind === "device" && !it.refs?.length && !it.module && it.tag) return gaWords(project, it.tag, page);
+    if (it.text) return gaWords(project, it.text, page);
     // A controller's module: its tag and type.
     if (it.module) {
       const m = project.plant.find((p) => p.id === it.module);
