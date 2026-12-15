@@ -395,7 +395,7 @@
 
   **To look at once built.** KS-01: *Devices* from Design's bar and from Parts' list head, the same window; no tabs in Parts.
 
-- [ ] **E44. Every device's page shows its kind's section.** *Fix. Devices. E3, E7, E9. `DeviceProps.svelte`: the section named for its kind is shown only where the kind drives a non-electrical field, or is a lamp, push button, selector, earth bar or plant; so for an isolator (among others) E7's *Handle* and *Lever length*, E3's *Mountings* and E9's *Clear above*, *below* never show. Raised 15 Dec 2026 in chat, on build 0.9.13: "I really can't see an option anywhere for this door isolator device to allow me to set handle details". **First of this build: E7's handle can't be set without it.***
+- [x] **E44. Every device's page shows its kind's section.** *Built: PR 457.* *Fix. Devices. E3, E7, E9. `DeviceProps.svelte`: the section named for its kind is shown only where the kind drives a non-electrical field, or is a lamp, push button, selector, earth bar or plant; so for an isolator (among others) E7's *Handle* and *Lever length*, E3's *Mountings* and E9's *Clear above*, *below* never show. Raised 15 Dec 2026 in chat, on build 0.9.13: "I really can't see an option anywhere for this door isolator device to allow me to set handle details". **First of this build: E7's handle can't be set without it.***
 
   **What's wanted.** Every device's page shows its kind's section with everything its kind sets on its part.
 
