@@ -65,7 +65,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2701,7 +2701,8 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
         : `${what} doesn't go on a ${page.ga.view.replace("-", " ")}`,
     );
   }
-  const r = (v: number) => Math.round(v * 2) / 2;
+  // To a hundredth only: where a builder measures lands on whole millimetres after (v0.9 E2, `wholeMm`).
+  const r = (v: number) => Math.round(v * 100) / 100;
   const it: GaItem = { ...item, id: newId("g"), x: r(item.x), y: r(item.y), w: Math.max(1, r(item.w)), h: Math.max(1, r(item.h)) };
   // An earth bar's length comes from its points (v0.8 E229).
   fitEarthBar(it);
@@ -2886,7 +2887,8 @@ export function updateGaItem(project: Project, pageId: string, id: string, patch
 function updateGaItemAs(project: Project, pageId: string, id: string, patch: Partial<Omit<GaItem, "id" | "kind">>): void {
   const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
   if (!it) throw new OpError(`No GA item "${id}"`);
-  const r = (v: number) => Math.round(v * 2) / 2;
+  // To a hundredth only: where a builder measures lands on whole millimetres after (v0.9 E2, `wholeMm`).
+  const r = (v: number) => Math.round(v * 100) / 100;
   // A tied body or handle typed to a new place: the other follows (v0.8 E115).
   if (patch.x !== undefined || patch.y !== undefined)
     partnerFollows(project, gaPage(project, pageId), [it], [(patch.x !== undefined ? r(patch.x) : it.x) - it.x, (patch.y !== undefined ? r(patch.y) : it.y) - it.y]);
@@ -3033,7 +3035,12 @@ function offTrunking<T>(project: Project, pageId: string, fn: () => T): T {
   const page = project.pages.find((p) => p.id === pageId);
   const key = (c: { item: GaItem; run: GaItem }) => `${c.item.id}|${c.run.id}`;
   const before = new Set(page?.ga ? onTrunking(page).map(key) : []);
+  // Where each item was (v0.9 E2): what this moves, sizes or adds, on any layout (a handle follows its body through the
+  // door), lands on whole millimetres where a builder measures.
+  const box = (it: GaItem) => `${it.x}|${it.y}|${it.w}|${it.h}`;
+  const was = new Map(project.pages.flatMap((p) => (p.gaItems ?? []).map((it) => [it.id, box(it)] as const)));
   const out = fn();
+  for (const p of project.pages) for (const it of p.gaItems ?? []) if (was.get(it.id) !== box(it)) wholeMm(project, p, it);
   const after = project.pages.find((p) => p.id === pageId);
   const fresh = after?.ga ? onTrunking(after).filter((c) => !before.has(key(c))) : [];
   if (fresh.length) {
@@ -3051,7 +3058,7 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
   // A rail carries its kit with it (v0.8 E253), unless moved alone (Alt and a drag).
   const ids = opts.alone ? ids0 : withRailKit(page, ids0);
   // A tied body or handle moved: the other follows, through the door (v0.8 E115).
-  partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 2) / 2, Math.round(d[1] * 2) / 2]);
+  partnerFollows(project, page, page.gaItems.filter((it) => ids.includes(it.id) && !it.dim), [Math.round(d[0] * 100) / 100, Math.round(d[1] * 100) / 100]);
   for (const it of page.gaItems) {
     if (!ids.includes(it.id)) continue;
     // A detail moved without its item is its own again (v0.8 E376); moved with it, it stays its.
@@ -3061,8 +3068,9 @@ function moveGaItemsAs(project: Project, pageId: string, ids0: string[], d: Vec,
       it.dim.at = Math.round((it.dim.at + (it.dim.axis === "h" ? d[1] : d[0])) * 2) / 2;
       continue;
     }
-    it.x = Math.round((it.x + d[0]) * 2) / 2;
-    it.y = Math.round((it.y + d[1]) * 2) / 2;
+    // To a hundredth: whole millimetres where a builder measures follow (v0.9 E2).
+    it.x = Math.round((it.x + d[0]) * 100) / 100;
+    it.y = Math.round((it.y + d[1]) * 100) / 100;
   }
 }
 

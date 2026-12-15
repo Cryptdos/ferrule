@@ -1249,10 +1249,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // have the points the drawing's earth connections need, and either alone is short.
   addGaItem(p, doorPlate!.id, { kind: "rail", x: 10, y: 250, w: 330, h: 35 });
   // E286 (v0.8.x11): a level rail only 28 mm long, shorter than its 35 mm across: it runs the way it was drawn, never
-  // turned, with its one whole slot. E313 (v0.8.x13): beside it rails of 20, 15 and 7.5 mm, too short for a whole slot
+  // turned, with its one whole slot. E313 (v0.8.x13): beside it rails of 20, 15 and 8 mm (7.5 before v0.9 E2: a rail is a whole length), too short for a whole slot
   // with its lip each end (26 mm): drawn solid, no slot shortened.
   addGaItem(p, doorPlate!.id, { kind: "rail", x: 10, y: 395, w: 28, h: 35, upright: undefined });
-  for (const [x, w] of [[45, 20], [72, 15], [94, 7.5]] as const) addGaItem(p, doorPlate!.id, { kind: "rail", x, y: 395, w, h: 35, upright: undefined });
+  for (const [x, w] of [[45, 20], [72, 15], [94, 8]] as const) addGaItem(p, doorPlate!.id, { kind: "rail", x, y: 395, w, h: 35, upright: undefined });
   let sx = 20;
   for (const c of gaCandidates(p, () => "").filter((c) => c.label.startsWith("X0"))) {
     addGaItem(p, doorPlate!.id, { kind: "device", x: sx, y: 267.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });

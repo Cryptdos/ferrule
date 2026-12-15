@@ -53,7 +53,7 @@ describe("v0.8 E115: moving one moves the other", () => {
     moveGaItems(k.p, t.body.page.id, [t.body.it.id], [20, 10]);
     expect(t.handle.it.x).toBe(hx + 20);
     expect(handleInLine(t)).toBe(true);
-    moveGaItems(k.p, t.handle.page.id, [t.handle.it.id], [-30, 5]);
+    moveGaItems(k.p, t.handle.page.id, [t.handle.it.id], [-30, -5]);
     expect(handleInLine(t)).toBe(true);
     updateGaItem(k.p, t.body.page.id, t.body.it.id, { x: t.body.it.x + 7.5 });
     expect(handleInLine(t)).toBe(true);

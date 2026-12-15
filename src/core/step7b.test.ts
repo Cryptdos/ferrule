@@ -202,14 +202,14 @@ describe("Dimensions", () => {
     moveGaItems(p, bp.id, [rail.id], [0, 50]);
     expect(dimValue(d.dim!.points[1]!, "v", items, { w: 600, h: 800 })).toBe(167.5);
     const lay = dimLayout(p, bp, d);
-    expect(lay.texts.map((t) => t.text)).toEqual(["167.5"]);
+    expect(lay.texts.map((t) => t.text)).toEqual(["168"]); // Written in whole millimetres (v0.9 E2).
     expect(lay.texts[0]!.vertical).toBe(true);
     // Moving the dimension moves its line, not what it measures.
     moveGaItems(p, bp.id, [d.id], [-10, 30]);
     expect(d.dim!.at).toBe(-30);
     deleteGaItems(p, bp.id, [rail.id]);
     expect(d.dim!.points[1]!.item).toBeUndefined();
-    expect(dimLayout(p, bp, d).texts[0]!.text).toBe("117.5");
+    expect(dimLayout(p, bp, d).texts[0]!.text).toBe("118");
   });
 
   test("chain gives each gap; baseline each distance from the first point, stacked", () => {
