@@ -87,7 +87,7 @@ export const FORMAT = "ferrule";
  * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  */
-export const FORMAT_VERSION = 81;
+export const FORMAT_VERSION = 82;
 
 export type ParamValue = string | number | boolean;
 
@@ -1309,6 +1309,11 @@ export interface Project {
   logo?: string;
   /** GA device sizes changed from the generic ones (ga.ts GA_SIZES), mm. */
   gaSizes?: Record<string, { w?: number; h?: number }>;
+  /**
+   * The panel's rules of thumb (v0.9 E9), held once for its layouts: room from trunking to a rail's parts, mm (25), and a
+   * rail's spare length, % (20). Unset, those figures.
+   */
+  layoutRules?: { trunkingRoom?: number; spareRail?: number };
   /** Devices from the device table this project uses (copies of library entries, or its own). */
   devices?: ProjectDevice[];
   /**

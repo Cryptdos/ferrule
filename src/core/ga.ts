@@ -2501,3 +2501,57 @@ export function leverFouls(project: Project, page: Page): { it: GaItem; over: Ga
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Three rules of thumb (v0.9 E9)
+
+/** The panel's figures (v0.9 E9): room from trunking to a rail's parts, mm, and a rail's spare length, %. */
+export const LAYOUT_RULES = { trunkingRoom: 25, spareRail: 20 } as const;
+export function layoutRules(project: Pick<Project, "layoutRules">): { trunkingRoom: number; spareRail: number } {
+  return { trunkingRoom: project.layoutRules?.trunkingRoom ?? LAYOUT_RULES.trunkingRoom, spareRail: project.layoutRules?.spareRail ?? LAYOUT_RULES.spareRail };
+}
+
+/**
+ * Parts on a rail nearer than `room` mm to trunking alongside it (v0.9 E9): a level rail's parts to a run across above or
+ * below them, an upright rail's to a run up beside them; the gap between their boxes, where they overlap along it.
+ */
+export function nearTrunking(page: Page, room: number): { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] {
+  const out: { rail: GaItem; run: GaItem; parts: { it: GaItem; gap: number }[] }[] = [];
+  const items = page.gaItems ?? [];
+  const e = 0.01;
+  for (const f of railFill(page)) {
+    const up = runsUp(f.rail);
+    for (const run of items.filter((t) => t.kind === "trunking" && runsUp(t) === up)) {
+      const parts: { it: GaItem; gap: number }[] = [];
+      for (const it of f.devices) {
+        const along = up ? it.y < run.y + run.h - e && run.y < it.y + it.h - e : it.x < run.x + run.w - e && run.x < it.x + it.w - e;
+        if (!along) continue;
+        const gap = up ? Math.max(run.x - (it.x + it.w), it.x - (run.x + run.w)) : Math.max(run.y - (it.y + it.h), it.y - (run.y + run.h));
+        if (gap >= -e && gap < room - e) parts.push({ it, gap: Math.round(Math.max(0, gap) * 10) / 10 });
+      }
+      if (parts.length) out.push({ rail: f.rail, run, parts });
+    }
+  }
+  return out;
+}
+
+/** A device's clearances (v0.9 E9): what's fitted in the room kept clear above and below it, as its device says. */
+export function inClearance(project: Project, page: Page): { it: GaItem; where: "above" | "below"; mm: number; over: GaItem[] }[] {
+  const out: { it: GaItem; where: "above" | "below"; mm: number; over: GaItem[] }[] = [];
+  const items = page.gaItems ?? [];
+  const e = 0.01;
+  const meets = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - e && b.x < a.x + a.w - e && a.y < b.y + b.h - e && b.y < a.y + a.h - e;
+  for (const it of items) {
+    if (it.kind !== "device") continue;
+    const dev = gaItemDevice(project, it);
+    if (!dev?.clearAbove && !dev?.clearBelow) continue;
+    const own = railUnder(page, it) ?? uprightRailUnder(page, it);
+    for (const [where, mm] of [["above", dev.clearAbove], ["below", dev.clearBelow]] as const) {
+      if (!mm) continue;
+      const zone = where === "above" ? { x: it.x, y: it.y - mm, w: it.w, h: mm } : { x: it.x, y: it.y + it.h, w: it.w, h: mm };
+      const over = items.filter((o) => o.id !== it.id && o.id !== own?.id && (o.kind === "device" || o.kind === "trunking" || o.kind === "rail" || o.kind === "earthbar") && meets(zone, o));
+      if (over.length) out.push({ it, where, mm, over });
+    }
+  }
+  return out;
+}

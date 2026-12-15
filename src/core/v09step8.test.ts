@@ -1,0 +1,62 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { buildKs01 } from "../bench/ks01";
+import { checkProject } from "./checks";
+import { LAYOUT_RULES, layoutRules } from "./ga";
+import type { Project } from "./model";
+import { setLayoutRules, updateProjectDevice } from "./ops";
+import { parseProject } from "./validate";
+
+const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const lines = (p: Project, re: RegExp) => checkProject(p).filter((f) => re.test(f.message)).map((f) => `${f.level}: ${f.message}`);
+const ROOM = /nearer than \d+ mm to trunking$/;
+const SPARE = /% spare, less than \d+%$/;
+const CLEAR = / clear (above|below) has /;
+
+describe("v0.9 E9: three layout checks, each a figure to set", () => {
+  test("the figures: 25 mm and 20% to start, held once for the panel, kept in the file", () => {
+    const { project: p } = buildKs01(null);
+    expect(layoutRules(p)).toEqual(LAYOUT_RULES);
+    setLayoutRules(p, { trunkingRoom: 30, spareRail: 10 });
+    expect(parseProject(JSON.parse(JSON.stringify(p))).layoutRules).toEqual({ trunkingRoom: 30, spareRail: 10 });
+    setLayoutRules(p, { trunkingRoom: null, spareRail: null });
+    expect(p.layoutRules).toBeUndefined();
+    expect(() => setLayoutRules(p, { spareRail: 120 })).toThrow(/0 to 100/);
+  });
+
+  test("room from trunking: KS-01's Q14-6 22.5 mm under the run across; the figure at 20, the line gone", () => {
+    const { project: p } = buildKs01(null);
+    expect(lines(p, ROOM)).toEqual(["info: Backplate: C1 R1: rail 3: Q14-6 (22.5 mm) nearer than 25 mm to trunking"]);
+    setLayoutRules(p, { trunkingRoom: 20 });
+    expect(lines(p, ROOM)).toEqual([]);
+  });
+
+  test("spare rail: rails 2 and 3 with less than 20% free; the figure at 0, the lines gone", () => {
+    const { project: p } = buildKs01(null);
+    expect(lines(p, SPARE)).toEqual(["info: Backplate: C1 R1: rail 3: 11% spare, less than 20%", "info: Backplate: C1 R1: rail 2: 2% spare, less than 20%"]);
+    setLayoutRules(p, { spareRail: 0 });
+    expect(lines(p, SPARE)).toEqual([]);
+  });
+
+  test("a device's clearance: the network switch's 100 mm clear below, the trunking in it; 40 mm, the line gone", () => {
+    const { project: p } = buildKs01(null);
+    const dev = p.devices!.find((d) => d.name === "Network switch, unmanaged")!;
+    expect(dev.clearBelow).toBe(100);
+    expect(lines(p, CLEAR)).toEqual(["info: Backplate: C1 R1: U18-33's 100 mm clear below has trunking in it"]);
+    updateProjectDevice(p, dev.id, { clearBelow: 40 });
+    expect(lines(p, CLEAR)).toEqual([]);
+    updateProjectDevice(p, dev.id, { clearAbove: 30, clearBelow: undefined });
+    expect(dev.clearBelow).toBeUndefined();
+    expect(parseProject(JSON.parse(JSON.stringify(p))).devices!.find((d) => d.id === dev.id)!.clearAbove).toBe(30);
+  });
+
+  test("never an error or a warning: info lines only (R35)", () => {
+    const { project: p } = buildKs01(null);
+    expect(checkProject(p).filter((f) => ROOM.test(f.message) || SPARE.test(f.message) || CLEAR.test(f.message)).every((f) => f.level === "info")).toBe(true);
+  });
+
+  test("the interface: the panel's figures in a surface's settings, Clear above and below on a device", () => {
+    expect(src("web/components/GaProps.svelte")).toContain("Panel's rules of thumb");
+    expect(src("web/components/DeviceProps.svelte")).toContain("Clear above <input");
+  });
+});

@@ -223,6 +223,9 @@ export interface DeviceEntry {
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
   leverLength?: number;
+  /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
+  clearAbove?: number;
+  clearBelow?: number;
   /**
    * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
@@ -392,6 +395,9 @@ export interface ProjectDevice {
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
   leverLength?: number;
+  /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
+  clearAbove?: number;
+  clearBelow?: number;
   /**
    * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
@@ -454,7 +460,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -474,6 +480,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
     ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
+    ...(pos(o.clearAbove) ? { clearAbove: o.clearAbove as number } : {}),
+    ...(pos(o.clearBelow) ? { clearBelow: o.clearBelow as number } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(o.doType === "relay" || o.doType === "transistor" ? { doType: o.doType } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),

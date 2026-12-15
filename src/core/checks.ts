@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -448,11 +448,25 @@ function checkAll(project: Project): Finding[] {
       out.push({ level: "info", message: `${sheetName(c.page)}: terminal strip ${c.it.strip} has changed (${what}); open the GA to check its length`, pageId: c.page.id, ids: [c.it.id] });
     }
     // How full each DIN rail is (design-v0.2 §8), and devices that clash on it.
+    const rules = layoutRules(project);
     for (const page of project.pages) {
+      // Room from trunking to a rail's parts (v0.9 E9), and a device's clearances: rules of thumb, info lines only.
+      for (const t of page.ga && page.ga.view !== "detail" ? nearTrunking(page, rules.trunkingRoom) : []) {
+        const n = railNumber(page, t.rail);
+        const names = t.parts.map((p) => `${gaItemName(project, p.it) || "a device"} (${p.gap} mm)`);
+        out.push({ level: "info", message: `${sheetName(page)}: rail ${n}: ${names.join(", ")} nearer than ${rules.trunkingRoom} mm to trunking`, pageId: page.id, ids: [t.run.id, ...t.parts.map((p) => p.it.id)] });
+      }
+      for (const c of page.ga && page.ga.view !== "detail" ? inClearance(project, page) : []) {
+        const what = c.over.map((o) => (o.kind === "device" ? gaItemName(project, o) || "a device" : o.kind === "trunking" ? "trunking" : o.kind === "rail" ? "a rail" : "an earth bar"));
+        out.push({ level: "info", message: `${sheetName(page)}: ${gaItemName(project, c.it) || "a device"}'s ${c.mm} mm clear ${c.where} has ${[...new Set(what)].join(", ")} in it`, pageId: page.id, ids: [c.it.id, ...c.over.map((o) => o.id)] });
+      }
       for (const f of railFill(page)) {
         const n = railNumber(page, f.rail);
         const pc = f.length > 0 ? Math.round((f.used / f.length) * 100) : 0;
         out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${f.used} of ${f.length} mm used (${pc}%), ${f.devices.length} device${f.devices.length === 1 ? "" : "s"}`, pageId: page.id, ids: [f.rail.id] });
+        // Spare rail (v0.9 E9): less than the panel's figure free, a rule of thumb.
+        const spare = f.length > 0 ? 100 - (f.used / f.length) * 100 : 100;
+        if (f.devices.length && spare < rules.spareRail - 1e-9) out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${Math.round(spare)}% spare, less than ${rules.spareRail}%`, pageId: page.id, ids: [f.rail.id] });
         for (const [a, b] of f.overlaps) {
           out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: two devices overlap`, pageId: page.id, ids: [a.id, b.id] });
         }
