@@ -7,6 +7,7 @@
  * place, and the previous version is kept as `.bak`, so a crash mid-save
  * can't lose a drawing. Deleting moves the file to a "Deleted" folder.
  */
+import { sheetCount } from "../core/panel";
 import { VERSION } from "../core/version";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs";
@@ -293,7 +294,7 @@ export class Storage {
           panelName: p.project.panelName,
           client: p.project.client,
           revision: rev,
-          pages: p.pages.length,
+          pages: sheetCount(p),
           modified: st.mtime.toISOString(),
           path: file,
           where,
@@ -387,7 +388,7 @@ export class Storage {
     const copies: { file: string; taken: string; pages: number; error?: string }[] = [];
     for (const b of (await this.backupsOf(file)).reverse()) {
       try {
-        copies.push({ file: b.file, taken: b.when, pages: parseProject(JSON.parse(await readFile(b.path, "utf8"))).pages.length });
+        copies.push({ file: b.file, taken: b.when, pages: parseProject(JSON.parse(await readFile(b.path, "utf8"))).pages.filter((pg) => !pg.surface).length });
       } catch (e) {
         copies.push({ file: b.file, taken: b.when, pages: 0, error: e instanceof ProjectFormatError ? e.message : "It can't be read" });
       }
@@ -560,7 +561,7 @@ export class Storage {
       const deleted = u ? u.when : st.mtime.toISOString();
       try {
         const p = parseProject(JSON.parse(await readFile(full, "utf8")));
-        out.push({ file, name, deleted, title: p.project.title, pages: p.pages.length });
+        out.push({ file, name, deleted, title: p.project.title, pages: p.pages.filter((pg) => !pg.surface).length });
       } catch (e) {
         out.push({ file, name, deleted, title: "", pages: 0, error: e instanceof ProjectFormatError ? e.message : "It can't be read" });
       }

@@ -50,7 +50,8 @@ describe("GA sheets", () => {
     const p = newProject("t");
     const pg = addPage(p, "Two");
     setPageType(p, pg.id, "ga");
-    expect(pg.ga?.view).toBe("backplate");
+    // A layout sheet (v0.9 E1): a backplate is a surface of the panel, made apart from the sheets.
+    expect(pg.ga?.view).toBe("detail");
     setPageType(p, pg.id, "spare");
     expect(pg.ga).toBeUndefined();
     expect(pg.spare).toBe(true);

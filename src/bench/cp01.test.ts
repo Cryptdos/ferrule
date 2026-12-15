@@ -2,6 +2,7 @@
  * The CP-01 example (docs/benchmark-cp01.md): what code can judge of it.
  * Layout and readability are judged by eye on the printed sheets.
  */
+import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -37,7 +38,7 @@ describe("CP-01 example", () => {
   });
 
   test("the original's 36 sheets in its order: its label sheet is the door's label plates, a spare sheet the network diagram; the meters' bus after the controller's modules (v0.8 E336, E344)", () => {
-    expect(p.pages.map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
+    expect(sheetsOf(p).map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
       "Cover sheet",
       "Revisions and symbols",
       "General arrangement: door",

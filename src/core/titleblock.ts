@@ -3,6 +3,7 @@
  * sheet, filled from project data; only the sheet title and number come
  * from the page. Laid out in millimetres, relative to the block's top-left.
  */
+import { sheetCount } from "./panel";
 import { TITLE_BLOCK_MM } from "./geometry";
 import type { Page, Project } from "./model";
 import { resolveFields } from "./fields";
@@ -56,7 +57,7 @@ export function titleBlock(project: Project, page: Page, opts: { sheet?: string;
   // A sheet printed alone (the network diagram's own PDF, v0.8 E294) is numbered among those printed with it: a page a
   // part since v0.8 E325, *2 of 2*.
   const alone = page.alone ? project.pages.filter((p) => p.alone) : [];
-  const sheetNo = opts.sheet ?? (page.alone ? `${alone.indexOf(page) + 1} of ${alone.length}` : `${page.number} of ${project.pages.length}`);
+  const sheetNo = opts.sheet ?? (page.alone ? `${alone.indexOf(page) + 1} of ${alone.length}` : `${page.number} of ${sheetCount(project)}`);
   const drawn = [info.drawnBy, info.drawnDate].filter(Boolean).join("  ");
   const checked = [info.checkedBy, info.checkedDate].filter(Boolean).join("  ");
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sheetsOf } from "../../core/panel";
   import { SHEET_MM } from "../../core/geometry";
   import type { Project } from "../../core/model";
   import PlatesPrint from "./PlatesPrint.svelte";
@@ -15,7 +16,7 @@
   /** `pack`: the build pack in place of the sheets (v0.8 E383). */
   let { project, autoprint = false, solo = 0, only = [], plates = false, pack = false }: { project: Project; autoprint?: boolean; solo?: number; only?: string[]; plates?: boolean; pack?: boolean } = $props();
 
-  const pages = $derived(only.length ? project.pages.filter((p) => only.includes(p.id)) : solo ? project.pages.filter((p) => p.number === solo) : project.pages);
+  const pages = $derived(only.length ? project.pages.filter((p) => only.includes(p.id)) : solo ? project.pages.filter((p) => p.number === solo) : sheetsOf(project));
 
   $effect(() => {
     document.title = `${project.project.drawingNo || project.project.title}${plates ? " label plates" : pack ? " build pack" : ""} — print`;

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { held } from "../keys";
   import { dismiss } from "../dismiss";
-  import { addPage, addSparePage, deletePage, duplicatePage, movePage } from "../../core/ops";
+  import { addPage, addSparePage, deletePage, duplicatePage, movePage, setPageType } from "../../core/ops";
+  import { sheetCount } from "../../core/panel";
   import NewGaSheetDialog from "./NewGaSheetDialog.svelte";
   import { columnOf } from "../../core/geometry";
   import { resolveFields } from "../../core/fields";
@@ -20,7 +21,7 @@
   let open: Record<string, boolean> = $state({});
   let filter = $state("");
   let addMenu = $state(false);
-  /** The New GA sheet prompt (A33). */
+  /** The New surface prompt (v0.9 E1; it was A33's New GA sheet). */
   let newGa = $state(false);
   let list: HTMLDivElement | undefined = $state();
 
@@ -77,6 +78,14 @@
       })
       .filter((s) => s.show);
   });
+  /** Two groups (v0.9 E1): the drawing set's sheets, then the panel's surfaces under *Panel*. */
+  const groups = $derived([
+    { key: "sheets", name: "", rows: sheets.filter((s) => !s.page.surface) },
+    { key: "panel", name: "Panel", rows: sheets.filter((s) => s.page.surface) },
+  ]);
+  /** The open page's own group, for moving it and deleting it. */
+  const own = $derived(editor.project.pages.filter((p) => !!p.surface === !!editor.page.surface));
+  const ownIndex = $derived(own.findIndex((p) => p.id === editor.pageId));
 
   const selected = $derived(new Set(editor.selection));
 
@@ -100,11 +109,16 @@
     editor.goTo(id);
   }
 
-  function add(spare = false) {
+  function add(kind: "sheet" | "spare" | "layout" = "sheet") {
     addMenu = false;
     let id = "";
     editor.apply((p) => {
-      id = (spare ? addSparePage(p, editor.pageId) : addPage(p, "", editor.pageId)).id;
+      if (kind === "spare") id = addSparePage(p, editor.pageId).id;
+      else {
+        id = addPage(p, kind === "layout" ? "Layout" : "", editor.pageId).id;
+        // A layout sheet (v0.9 E1): an ordinary sheet of the set holding views of the panel's surfaces.
+        if (kind === "layout") setPageType(p, id, "ga");
+      }
     });
     if (id) editor.setPage(id);
   }
@@ -117,16 +131,19 @@
   }
   function remove() {
     const page = editor.page;
-    const what = page.elements.length ? ` and the ${page.elements.length} items on it` : "";
-    if (!confirm(`Delete sheet ${page.number}${page.title ? ` “${page.title}”` : ""}${what}? (Undo brings it back.)`)) return;
-    const i = editor.pageIndex;
+    const n = page.elements.length + (page.gaItems?.length ?? 0);
+    const what = n ? ` and the ${n} items on it` : "";
+    const name = page.surface ? `the surface “${page.title}”` : `sheet ${page.number}${page.title ? ` “${page.title}”` : ""}`;
+    if (!confirm(`Delete ${name}${what}? (Undo brings it back.)`)) return;
+    const i = ownIndex;
+    const group = own.filter((p) => p.id !== page.id);
     if (editor.apply((p) => deletePage(p, page.id))) {
-      editor.setPage(editor.project.pages[Math.min(i, editor.project.pages.length - 1)]!.id);
+      editor.setPage((group[Math.min(i, group.length - 1)] ?? editor.project.pages[0]!).id);
     }
   }
   function move(by: number) {
-    const to = editor.pageIndex + by;
-    if (to < 0 || to >= editor.project.pages.length) return;
+    const to = ownIndex + by;
+    if (to < 0 || to >= own.length) return;
     editor.apply((p) => movePage(p, editor.pageId, to));
   }
   function settings(page: Page) {
@@ -144,22 +161,30 @@
       {#if addMenu}
         <div class="menu" role="menu">
           <button role="menuitem" onclick={() => add()}>Sheet</button>
-          <button role="menuitem" onclick={() => add(true)} title="For spacing and organisation: annotations only, no drafting">Spare sheet</button>
-          <button role="menuitem" onclick={() => ((addMenu = false), (newGa = true))} title="A general arrangement: the backplate, a door, or details, laid out at true scale in Layout">GA sheet…</button>
+          <button role="menuitem" onclick={() => add("spare")} title="For spacing and organisation: annotations only, no drafting">Spare sheet</button>
+          <button role="menuitem" onclick={() => add("layout")} title="A sheet of the set holding views of the panel's surfaces, and details of them">Layout sheet</button>
+          <button role="menuitem" onclick={() => ((addMenu = false), (newGa = true))} title="The backplate, a door or its inside, laid out at true size under Panel, apart from the sheets">Surface…</button>
         </div>
       {/if}
       {#if newGa}<NewGaSheetDialog {editor} onclose={() => (newGa = false)} />{/if}
     </div>
-    <button class="icon" title="Duplicate this sheet" onclick={duplicate}><Icon name="duplicate" size={15} /></button>
-    <button class="icon" title="Move this sheet up" disabled={editor.pageIndex === 0} onclick={() => move(-1)}><Icon name="up" size={15} /></button>
-    <button class="icon" title="Move this sheet down" disabled={editor.pageIndex === editor.project.pages.length - 1} onclick={() => move(1)}
+    <button class="icon" title="Duplicate this sheet" disabled={!!editor.page.surface} onclick={duplicate}><Icon name="duplicate" size={15} /></button>
+    <button class="icon" title="Move it up" disabled={ownIndex <= 0} onclick={() => move(-1)}><Icon name="up" size={15} /></button>
+    <button class="icon" title="Move it down" disabled={ownIndex === own.length - 1} onclick={() => move(1)}
       ><Icon name="down" size={15} /></button
     >
-    <button class="icon" title="Delete this sheet" disabled={editor.project.pages.length === 1} onclick={remove}><Icon name="trash" size={15} /></button>
+    <button class="icon" title="Delete it" disabled={!editor.page.surface && sheetCount(editor.project) === 1} onclick={remove}><Icon name="trash" size={15} /></button>
     <input class="find" type="search" placeholder="Find…" bind:value={filter} title="Find sheets and what's on them" />
   </div>
   <div class="rows" bind:this={list}>
-    {#each sheets as s (s.page.id)}
+    {#each groups as g (g.key)}
+    {#if g.name}
+      <div class="group">
+        <span>{g.name}</span>
+        <button class="icon" title="Add a surface: the backplate, a door or its inside" onclick={() => (newGa = true)}><Icon name="plus" size={13} /></button>
+      </div>
+    {/if}
+    {#each g.rows as s (s.page.id)}
       <div class="sheet" class:current={s.page.id === editor.pageId}>
         <button
           class="twisty"
@@ -167,11 +192,11 @@
           onclick={() => (open[s.page.id] = !open[s.page.id])}>{s.expanded ? "▾" : "▸"}</button
         >
         <button class="name" onclick={() => editor.setPage(s.page.id)} ondblclick={() => settings(s.page)}>
-          <span class="num">{s.page.number}</span>
+          {#if !s.page.surface}<span class="num">{s.page.number}</span>{/if}
           <span class="t" class:spare={s.page.spare}>{s.title}</span>
-          {#if s.page.spare}<span class="badge">spare</span>{:else if s.page.ga}<span class="badge">GA</span>{/if}
+          {#if s.page.spare}<span class="badge">spare</span>{:else if s.page.ga && !s.page.surface}<span class="badge">layout</span>{/if}
         </button>
-        <button class="icon gear" title="Sheet settings" onclick={() => settings(s.page)}><Icon name="gear" size={13} /></button>
+        <button class="icon gear" title={s.page.surface ? "Its settings" : "Sheet settings"} onclick={() => settings(s.page)}><Icon name="gear" size={13} /></button>
       </div>
       {#if s.expanded}
         {#each s.rows as r (r.id)}
@@ -183,11 +208,27 @@
           <div class="empty">Nothing here{editor.mode === "annotate" ? " to annotate" : ""}</div>
         {/each}
       {/if}
+    {:else}
+      {#if g.name}<div class="empty">No surfaces yet: + adds the backplate, a door or its inside</div>{/if}
+    {/each}
     {/each}
   </div>
 </div>
 
 <style>
+  .group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    padding: 4px 6px 2px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
   .tree {
     flex: 1 1 auto;
     display: flex;

@@ -44,6 +44,7 @@ import {
   addElement,
   addGaItem,
   addGaPage,
+  addLayoutSheet,
   addPage,
   addPlant,
   addProjectDevice,
@@ -1131,7 +1132,9 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   // ===========================================================================
   // Sheet 31: the door, front: the display, the panel's name, the danger label, the panel data.
   const encl = { w: 1000, h: 1800 };
-  const door = addGaPage(p, "General arrangement: door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" }, after.id);
+  // A surface of the panel (v0.9 E1), shown on its layout sheet.
+  const door = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" });
+  const doorSheet = addLayoutSheet(p, "General arrangement: door", after.id);
   addGaItem(p, door.id, { kind: "label", x: 250, y: 60, w: 500, h: 50, text: "{project:panelName}".replace("{project:panelName}", "CP-02 PLANT ROOM CONTROL PANEL"), textMm: 6 });
   addGaItem(p, door.id, { kind: "label", x: 650, y: 140, w: 300, h: 60, text: "DANGER 230V\nISOLATE ELSEWHERE\nBEFORE OPENING DOOR", textMm: 4 });
   addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id, cutout: "190 x 130" });
@@ -1173,7 +1176,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   addElement(p, door.id, "text", [84, 56], { params: { width: 56 }, label: ["MOUNTING PLATE GALVANISED STEEL. 100 mm PLINTH.", "MAINS IN AND CABLES OUT AT THE TOP."].join("\n") });
 
   // Sheet 32: the legend plates, shown from the door at 1:5 (the original's label sheet).
-  const det = addGaPage(p, "Door: legend plates", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, door.id);
+  const det = addGaPage(p, "Door: legend plates", { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, doorSheet.id);
   {
     const sp = detailSpace();
     addGaItem(p, det.id, { kind: "frame", detail: legends.id, x: sp.x + 5, y: sp.y + 5, w: 1, h: 1 });
@@ -1181,7 +1184,8 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   addElement(p, door.id, "text", [84, 66], { params: { width: 56 }, label: "LEGEND PLATES: BLACK ON WHITE, 3 mm TEXT. SEE DETAIL A." });
 
   // Sheet 33: the backplate. The controller across the top rail; the rest of the parts below.
-  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, det.id);
+  const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
+  const backSheet = addLayoutSheet(p, "General arrangement: backplate", det.id);
   {
     const railsY = [140, 380, 620, 860, 1100];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 830, h: 35 });

@@ -36,6 +36,7 @@ import {
   addGaDim,
   addGaItem,
   addGaPage,
+  addLayoutSheet,
   addPage,
   addPlant,
   addProjectDevice,
@@ -1212,14 +1213,18 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   setExpectation(p, { kind: "should", point: pointRef(EF.id, "Enable"), when: [{ ref: kEF.id, on: true }] });
 
   // ===========================================================================
-  // Sheet 3: the door, front, at true scale; sheet 5: the backplate.
+  // The door, front, at true scale, a surface of the panel (v0.9 E1), shown on sheet 3; the backplate on sheet 5.
   const encl = { w: 1000, h: 1200 };
-  const door = addGaPage(
-    p,
-    "General arrangement: door",
-    { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front", leaves: [{ w: 500, hinge: "left" }, { w: 500, hinge: "right" }] },
-    legendSheet.id,
-  );
+  const door = addGaPage(p, "Door", {
+    scale: fitScale(encl.w, encl.h),
+    enclosure: encl,
+    view: "door-front",
+    leaves: [
+      { w: 500, hinge: "left" },
+      { w: 500, hinge: "right" },
+    ],
+  });
+  const doorSheet = addLayoutSheet(p, "General arrangement: door", legendSheet.id);
   addGaItem(p, door.id, { kind: "label", x: 100, y: 80, w: 300, h: 40, text: "CP-01\nAHU-01 CONTROL PANEL", textMm: 8 });
   addGaItem(p, door.id, { kind: "label", x: 560, y: 70, w: 380, h: 50, text: "DANGER 230 VOLTS\nISOLATE AT SOURCE BEFORE OPENING", textMm: 5 });
   addGaItem(p, door.id, { kind: "label", x: 560, y: 135, w: 380, h: 40, text: "24V UPS CIRCUIT LIVE WHEN MAIN ISOLATOR OFF\nISOLATE AT THE 24V CIRCUIT BREAKER", textMm: 3.5 });
@@ -1238,7 +1243,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
     label: ["PANEL 1200 H × 1000 W × 300 D mm", "GREY, IP54", "TOP ENTRY"].join("\n"),
   });
 
-  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, spare4.id);
+  const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
+  const backSheet = addLayoutSheet(p, "General arrangement: backplate", spare4.id);
   // Laid out on the plate, 25 mm in from the enclosure: 950 × 1150.
   addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
   addGaItem(p, back.id, { kind: "trunking", x: 910, y: 0, w: 40, h: 1150 });

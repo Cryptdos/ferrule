@@ -4,6 +4,7 @@
  * §3, §12). They change the project in place; callers that want undo take
  * a copy first.
  */
+import { SURFACE_TITLES, sheetCount } from "./panel";
 import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
@@ -935,22 +936,25 @@ export function wire(project: Project, pageId: string, a: WireEnd, b: WireEnd): 
 // ---------------------------------------------------------------------------
 // Pages
 
+/** Sheets first, then the panel's surfaces (v0.9 E1), each in their order; numbered by place. */
 function renumberPages(project: Project): void {
+  project.pages = [...project.pages.filter((p) => !p.surface), ...project.pages.filter((p) => p.surface)];
   project.pages.forEach((p, i) => (p.number = i + 1));
 }
 
-/** Add a blank page after `afterId` (or at the end). */
+/** Add a blank sheet after `afterId` (or at the end of the sheets: after a surface, the last sheet, v0.9 E1). */
 export function addPage(project: Project, title = "", afterId?: string): Page {
   const page: Page = { id: newId("pg"), number: 0, title, boundaryY: null, sections: [], elements: [], segments: [] };
-  const i = afterId ? project.pages.findIndex((p) => p.id === afterId) : -1;
-  project.pages.splice(i >= 0 ? i + 1 : project.pages.length, 0, page);
+  const at = afterId ? project.pages.find((p) => p.id === afterId) : undefined;
+  const i = at && !at.surface ? project.pages.indexOf(at) + 1 : sheetCount(project);
+  project.pages.splice(i, 0, page);
   renumberPages(project);
   return page;
 }
 
 export function deletePage(project: Project, pageId: string): void {
   getPage(project, pageId);
-  if (project.pages.length === 1) throw new OpError("A project needs at least one page");
+  if (!project.pages.find((p) => p.id === pageId)!.surface && sheetCount(project) === 1) throw new OpError("A project needs at least one sheet");
   const gone = project.pages.find((p) => p.id === pageId)!;
   project.pages = project.pages.filter((p) => p.id !== pageId);
   // Door views of a door that's gone: a front keeps its place as a door of its own; a back is left for Check to flag.
@@ -1004,8 +1008,9 @@ export function setPageType(project: Project, pageId: string, type: "schematic" 
     if (used) throw new OpError(`Only an empty sheet can become a GA: sheet ${page.number} has ${used} things on it`);
     delete page.spare;
     page.boundaryY = null;
-    const enclosure = { w: 600, h: 800 };
-    page.ga = { scale: fitScale(enclosure.w, enclosure.h), enclosure, view: "backplate" };
+    // A layout sheet (v0.9 E1): views of the panel's surfaces and details of them, in paper mm, as a detail sheet's.
+    const s = detailSpace();
+    page.ga = { scale: 1, enclosure: { w: Math.round(s.w), h: Math.round(s.h) }, view: "detail" };
     page.gaItems = [];
     return;
   }
@@ -1019,13 +1024,17 @@ export function addSparePage(project: Project, afterId?: string): Page {
   return page;
 }
 
-/** Move a page to a new position (0-based). */
+/**
+ * Move a page to a new position (0-based) among its own: a sheet among the sheets, a surface among the panel's
+ * surfaces (v0.9 E1), counted from the first of them.
+ */
 export function movePage(project: Project, pageId: string, toIndex: number): void {
   const page = getPage(project, pageId);
-  const rest = project.pages.filter((p) => p.id !== pageId);
-  const i = Math.max(0, Math.min(rest.length, Math.round(toIndex)));
-  rest.splice(i, 0, page);
-  project.pages = rest;
+  const own = project.pages.filter((p) => p.id !== pageId && !!p.surface === !!page.surface);
+  const other = project.pages.filter((p) => !!p.surface !== !!page.surface);
+  const i = Math.max(0, Math.min(own.length, Math.round(toIndex)));
+  own.splice(i, 0, page);
+  project.pages = page.surface ? [...other, ...own] : [...own, ...other];
   renumberPages(project);
 }
 
@@ -2338,7 +2347,15 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
     const owner = project.pages.find((p) => p.id === ga.of);
     if (owner?.ga?.view !== "door-front" || owner.ga.of) throw new OpError("A door view must be of a door-front sheet");
   } else if (ga.view === "door-back") throw new OpError("A door back is the back of a door front: pick its sheet");
-  const page = addPage(project, title || VIEW_TITLES[ga.view], afterId);
+  // A backplate or a door is a surface of the panel (v0.9 E1), after every sheet; a layout sheet (`detail`) a sheet.
+  const surface = ga.view !== "detail";
+  const page = addPage(project, title || (surface ? SURFACE_TITLES[ga.view as keyof typeof SURFACE_TITLES] : VIEW_TITLES[ga.view]), afterId);
+  if (surface) {
+    // The last of the panel's surfaces, after the sheets.
+    page.surface = true;
+    project.pages = [...project.pages.filter((p) => p !== page), page];
+    renumberPages(project);
+  }
   page.ga = { scale: ga.scale, enclosure: { ...ga.enclosure }, view: ga.view };
   // A detail sheet has no enclosure and no scale of its own: its frames are in paper mm (design-v0.3 §6).
   if (ga.view === "detail") {
@@ -2358,6 +2375,14 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
   if (ga.behind && ga.view === "backplate") page.ga.behind = { sheet: ga.behind.sheet, pane: ga.behind.pane ? [ga.behind.pane[0], ga.behind.pane[1]] : null };
   page.gaItems = [];
   return page;
+}
+
+/**
+ * A layout sheet (v0.9 E1): an ordinary sheet of the set, after `afterId`, holding views of the panel's surfaces and
+ * details of them, in paper mm, as a detail sheet's frames are.
+ */
+export function addLayoutSheet(project: Project, title: string, afterId?: string): Page {
+  return addGaPage(project, title, { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, afterId);
 }
 
 /** One or two leaves; two share the door's width. */
@@ -2659,7 +2684,7 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
     const owner = doorOwner(project, page);
     throw new OpError(
       owner && owner !== page && page.ga.view === "door-front"
-        ? `This sheet shows the door laid out on sheet ${owner.number}: put it there`
+        ? `This shows the door laid out on ${owner.surface ? owner.title : `sheet ${owner.number}`}: put it there`
         : `${what} doesn't go on a ${page.ga.view.replace("-", " ")}`,
     );
   }
@@ -2782,7 +2807,7 @@ function partnerFollows(project: Project, page: Page, moved: GaItem[], d: Vec): 
     if (other.page === page) continue;
     const to = { x: Math.round((other.it.x + d[0]) * 2) / 2, y: Math.round((other.it.y + d[1]) * 2) / 2, w: other.it.w, h: other.it.h };
     const why = wontGo(project, other.page, to, [other.it.id]);
-    if (why) throw new OpError(`${it.part === "handle" ? "Its body" : "Its handle"} can't follow: it would go ${why} on sheet ${other.page.number}. Free its handle to place them apart`);
+    if (why) throw new OpError(`${it.part === "handle" ? "Its body" : "Its handle"} can't follow: it would go ${why}${other.page.surface ? "" : ` on sheet ${other.page.number}`}. Free its handle to place them apart`);
     other.it.x = to.x;
     other.it.y = to.y;
   }

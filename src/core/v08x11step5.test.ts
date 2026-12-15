@@ -35,7 +35,7 @@ describe("E289: the bottom bar", () => {
   test("one line at the foot of the window, in every workbench: hints on the left, where you are on the right", () => {
     expect(view).toContain('<footer class="bottombar" aria-label="Status">');
     expect(view).toMatch(/grid-template-rows: auto 1fr auto;/);
-    for (const t of ["{pickedCount} picked", "Pointer at {editor.bar.place}", "Sheet {editor.pageIndex + 1} / {editor.project.pages.length}", "{editor.bar.zoom}", "{savedText}"]) expect(view).toContain(t);
+    for (const t of ["{pickedCount} picked", "Pointer at {editor.bar.place}", "`Sheet ${editor.page.number} / ${sheetCount(editor.project)}`", "{editor.bar.zoom}", "{savedText}"]) expect(view).toContain(t);
   });
   test("the hints are read from the one table of keys, through the active canvas; the hint box is gone", () => {
     expect(canvas).toContain("keysFor(hintBench, hintContext)");

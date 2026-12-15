@@ -98,7 +98,7 @@
       {/if}
     </svg>
   {/if}
-  {#if sheet}<div class="sheetno" class:folded={!shown}>Sheet {sheet}</div>{/if}
+  {#if sheet}<div class="sheetno" class:folded={!shown}>{page.surface ? sheet : `Sheet ${sheet}`}</div>{/if}
   <button class="fold" onclick={toggle} title={shown ? "Hide the sheet overview" : "Show the sheet overview"}>{shown ? "–" : "Overview"}</button>
 </div>
 

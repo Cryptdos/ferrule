@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sheetCount } from "../../core/panel";
   import { columnOf } from "../../core/geometry";
   import { cloudsOn, deleteClouds, renamePage, setBoundary, setPageType } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -11,7 +12,7 @@
 </script>
 
 <div class="props">
-  <h3>Sheet {page.number} of {editor.project.pages.length}</h3>
+  <h3>{page.surface ? page.title : `Sheet ${page.number} of ${sheetCount(editor.project)}`}</h3>
   <label>
     Sheet title
     <FieldInput

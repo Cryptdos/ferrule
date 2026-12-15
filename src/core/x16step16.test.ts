@@ -1,3 +1,4 @@
+import { sheetCount, sheetsOf, surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildCp02 } from "../bench/cp02";
@@ -30,7 +31,7 @@ describe("E382: a cut list", () => {
   });
   test("kept up as the layouts change: a rail added comes in", () => {
     const { project: p } = buildKs01(null);
-    const plate = p.pages.find((pg) => pg.title === "Inside the door")!;
+    const plate = surfacesOf(p).find((pg) => pg.title === "Door: inside")!;
     addGaItem(p, plate.id, { kind: "rail", x: 220, y: 300, w: 150, h: 35 });
     expect(cutList(p).rows.find((r) => r.section === "DIN rail 35 mm" && r.length === 150)!.count).toBe(3);
   });
@@ -39,7 +40,7 @@ describe("E382: a cut list", () => {
     const t = texts(localGeometry(parts.cutList!, elementTexts(parts.cutList!, p)).prims);
     expect(t).toEqual(expect.arrayContaining(["CUT LIST", "SECTION", "13–14", "TOTAL DIN rail 35 mm"]));
     const cp = buildCp02(null).project;
-    const sheet = cp.pages[cp.pages.length - 1]!;
+    const sheet = sheetsOf(cp).at(-1)!;
     expect(sheet.title).toBe("Cut list");
     const el = sheet.elements.find((e) => e.symbol === "cutlist")!;
     expect(texts(localGeometry(el, elementTexts(el, cp)).prims)).toEqual(expect.arrayContaining(["830", "5", "1–5"]));

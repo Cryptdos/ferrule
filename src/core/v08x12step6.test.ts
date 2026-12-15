@@ -27,7 +27,7 @@ describe("E23: Check", () => {
     const { project, sheets } = buildKs01(null);
     const said = plateChecks(project, sheets.insideDoor);
     expect(said).toHaveLength(1);
-    expect(said[0]!.message).toMatch(/^Sheet 22: LP\d+, inside the door, is over P\d+-\d+'s cut-out$/);
+    expect(said[0]!.message).toMatch(/^Door: inside: LP\d+, inside the door, is over P\d+-\d+'s cut-out$/);
     expect(said[0]!.ids).toEqual([sheets.insideDoor.gaItems!.find((x) => x.text === "OVER A LAMP")!.id]);
   });
   test("set to 4 holes inside the door: said, and still adhesive (CK-93)", () => {

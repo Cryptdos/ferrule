@@ -2,6 +2,7 @@
  * The v0.4.x revision sprint (docs/design-v0.4.x.md): each step's rules,
  * mostly on the BMS-01 fixture.
  */
+import { sheetName } from "./panel";
 import { rolesAsGuessed } from "./testing";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
@@ -1074,7 +1075,7 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const c = p.conductors.find((x) => x.id === core.conductor)!;
     c.number = "999";
     expect(wireMarkers(p)).toContainEqual(expect.objectContaining({ text: term.tag, what: "core, panel end", wire: "999" }));
-    expect(checkProject(p).map((f) => f.message)).toContain(`Sheet ${di.number}: wire 999 lands on terminal ${term.params.strip ?? "X1"}:${term.tag}, so its markers say ${term.tag}: Renumber to match`);
+    expect(checkProject(p).map((f) => f.message)).toContain(`${sheetName(di)}: wire 999 lands on terminal ${term.params.strip ?? "X1"}:${term.tag}, so its markers say ${term.tag}: Renumber to match`);
     renumber(p);
     expect(checkProject(p).some((f) => /so its markers say/.test(f.message))).toBe(false);
     // Grouped: each text once, the counts adding up; a wire to the terminal and the core from it are one line.
@@ -1093,15 +1094,15 @@ describe("step 12: cores per device, markers, enclosure fit (T18, M10, T20)", ()
     const back = p.pages.find((pg) => pg.ga?.view === "backplate")!;
     const rail = back.gaItems!.find((it) => it.kind === "rail")!;
     rail.w = 760;
-    expect(msgs()).toContain(`Sheet ${back.number}: a DIN rail is off the backplate (750 × 1150 mm)`);
+    expect(msgs()).toContain(`${sheetName(back)}: a DIN rail is off the backplate (750 × 1150 mm)`);
     rail.w = 640;
     const door = p.pages.find((pg) => pg.ga?.view === "door-front")!;
     door.ga!.leaves = [{ w: 400, hinge: "left" }, { w: 400, hinge: "right" }];
     const plateText = door.gaItems!.find((it) => it.kind === "label")!;
     plateText.x = 300;
-    expect(msgs()).toContain(`Sheet ${door.number}: a label plate lies across both leaves of the door`);
+    expect(msgs()).toContain(`${sheetName(door)}: a label plate lies across both leaves of the door`);
     plateText.y = 1180;
-    expect(msgs()).toContain(`Sheet ${door.number}: a label plate is off the door (800 × 1200 mm)`);
+    expect(msgs()).toContain(`${sheetName(door)}: a label plate is off the door (800 × 1200 mm)`);
   });
 });
 

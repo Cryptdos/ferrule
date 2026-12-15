@@ -1,3 +1,4 @@
+import { sheetCount, sheetsOf, surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
@@ -16,7 +17,7 @@ describe("E379: a DIN rail and trunking are pulled from either end", () => {
   });
   test("a rail lengthened from its left end: what's on it stays where it is", () => {
     const { project: p } = buildKs01(null);
-    const plate = p.pages.find((pg) => pg.title === "Backplate: C1 R1")!;
+    const plate = surfacesOf(p).find((pg) => pg.title === "Backplate: C1 R1")!;
     const rail = plate.gaItems!.find((it) => it.kind === "rail" && it.x === 10 && it.y === 250)!;
     const before = railRow(plate, rail).map((d) => [d.id, d.x, d.y]);
     expect(before.length).toBeGreaterThan(2);

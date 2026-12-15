@@ -5,6 +5,7 @@
  * circles, arcs, filled marks and text. Pictures (a logo, a photo) aren't
  * carried: DXF R12 holds none.
  */
+import { sheetCount, sheetsOf } from "../core/panel";
 import { mount, tick, unmount } from "svelte";
 import { SHEET_MM } from "../core/geometry";
 import type { Project } from "../core/model";
@@ -263,9 +264,10 @@ export async function exportDxf(project: Project, fallbackName: string): Promise
   document.body.appendChild(host);
   const files: { name: string; data: Uint8Array }[] = [];
   const enc = new TextEncoder();
-  const width = String(project.pages.length).length;
+  // The drawing set's sheets (v0.9 E1): a surface is drawn only as a view on a sheet.
+  const width = String(sheetCount(project)).length;
   try {
-    for (const page of project.pages) {
+    for (const page of sheetsOf(project)) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", `0 0 ${SHEET_MM.w} ${SHEET_MM.h}`);
       // One unit a millimetre: every transform read back is in millimetres.

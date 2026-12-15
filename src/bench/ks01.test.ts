@@ -2,6 +2,7 @@
  * The KS-01 fixture (v0.8 E70, docs/benchmark-ks01.md): every sheet's *What
  * to check*, held as a test, so a build that changes one fails.
  */
+import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -39,7 +40,7 @@ const away = (s: Segment, v: 1 | -1 | undefined, a: Element) => (v === undefined
 
 describe("KS-01 fixture", () => {
   test("eleven schematic sheets, each with its What to check note, and a door with its backplate (E115); Feeds the eleventh (E143); Backup power and Details after them; Wire text (v0.8.x10); Devices, Network and its diagram (v0.8.x11); Run, Label plates, Inside the door, Filter lamps, Plate details and Legend plates (v0.8.x12); Network equipment (v0.8.x14); Fields and a second (v0.8.x15)", () => {
-    expect(p.pages.map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens"]);
+    expect(sheetsOf(p).map((x) => x.title)).toEqual(["Current", "No source", "Field wires and colour", "Numbers", "Plant and module views", "Check", "Text on the sheet", "Contacts", "In-line parts at 4 units", "Through the door", "Feeds", "Door", "Backplate: C1 R1", "Backup power", "Details", "Wire text", "Devices", "Network", "Network diagram", "Networked Devices", "Label plates", "Inside the door", "Filter lamps", "Plate details", "Legend plates", "Network equipment", "Fields", "Fields, a second sheet", "Locked blank, a link's colour", "From below, a timer's line", "Contacts of a switch", "Cut list", "Analogue checks", "Controller outputs", "Screens"]);
     for (const pg of p.pages.filter((x) => !x.ga && !x.spare)) expect(pg.elements.some((e) => e.symbol === "text" && e.label.startsWith("WHAT TO CHECK"))).toBe(true);
   });
 
@@ -58,7 +59,7 @@ describe("KS-01 fixture", () => {
 
   test("it round-trips through a file", () => {
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.pages.length).toBe(35);
+    expect(sheetsOf(back).length).toBe(35);
     expect(back.conductors.length).toBe(p.conductors.length);
   });
 });

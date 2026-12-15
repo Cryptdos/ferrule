@@ -70,7 +70,8 @@
     const id = editor.tilePage(node.id);
     const i = editor.project.pages.findIndex((p) => p.id === id);
     const pg = editor.project.pages[i];
-    return pg ? `${i + 1}  ${resolveFields(pg.title, editor.project) || "Untitled sheet"}` : "";
+    // A surface by its name alone (v0.9 E1): it has no number.
+    return pg ? (pg.surface ? pg.title : `${i + 1}  ${resolveFields(pg.title, editor.project) || "Untitled sheet"}`) : "";
   });
 </script>
 

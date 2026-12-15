@@ -14,12 +14,12 @@ describe("E227: a detail can be 1:1.5", () => {
   });
   test("KS-01's detail C says 1:1.5 in its caption", () => {
     const { project: p, ga } = buildKs01(null);
-    expect(frameCaption(p, ga.frameC)).toBe("DETAIL C: MODE SELECTOR, 1:1.5 (12)");
+    expect(frameCaption(p, ga.frameC)).toBe("DETAIL C: MODE SELECTOR, 1:1.5 (DOOR)");
   });
   test("a frame can be set to it, and Fit offers it where 1:1 won't go", () => {
     const { project: p, ga, sheets } = buildKs01(null);
     updateGaItem(p, sheets.details.id, ga.frameB.id, { zoom: 1 / 1.5 });
-    expect(frameCaption(p, ga.frameB)).toContain(", 1:1.5 (12)");
+    expect(frameCaption(p, ga.frameB)).toContain(", 1:1.5 (DOOR)");
     expect(() => updateGaItem(p, sheets.details.id, ga.frameB.id, { zoom: 1 / 3 })).toThrow("1:1.5");
     // A detail 150 mm tall: 1:1 won't fit the sheet's height, 1:1.5 will.
     expect(fitZoom(60, 150)).toBe(1 / 1.5);

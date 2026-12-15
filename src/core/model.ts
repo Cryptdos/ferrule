@@ -83,8 +83,9 @@ export const FORMAT = "ferrule";
  * 74: v0.8.x16 step 12a (E363), a selector's poles as its positions table (`made`), no *Changeover*; a contact
  *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
  * 75: v0.8.x16 step 13 (E376), a detail made on an item keeps it (`around`).
+ * 78: v0.9 step 1a (v0.9 E1), a panel's surfaces apart from its sheets (`surface`), kept after every sheet.
  */
-export const FORMAT_VERSION = 77;
+export const FORMAT_VERSION = 78;
 
 export type ParamValue = string | number | boolean;
 
@@ -227,7 +228,10 @@ export interface Section {
 
 export interface Page {
   id: string;
-  /** Sheet number. Always index + 1; kept in step by the page operations. */
+  /**
+   * Sheet number. Always index + 1; kept in step by the page operations. A panel's surfaces (`surface`) are kept
+   * after every sheet, so a sheet's number is its place among the sheets; a surface's is never shown (v0.9 E1).
+   */
   number: number;
   title: string;
   /** Panel boundary (DESIGN.md §7): internal above, field below. Null: no boundary on this sheet. */
@@ -240,6 +244,12 @@ export interface Page {
   gaItems?: GaItem[];
   /** A spare sheet: kept for spacing and organisation, only annotations on it (no drafting). */
   spare?: boolean;
+  /**
+   * A panel's surface (v0.9 E1): a backplate, a door or a door's inside, laid out apart from the sheets. Listed under
+   * *Panel*, named by its title, never numbered, counted or printed; shown on a sheet only as a view placed on a
+   * layout sheet. Kept after every sheet in `pages`.
+   */
+  surface?: true;
   /** Printed by itself (v0.8 E294, the network diagram's own PDF): its title block says *1 of 1*. Never in a file. */
   alone?: boolean;
 }

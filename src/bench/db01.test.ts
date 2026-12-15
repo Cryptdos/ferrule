@@ -2,6 +2,7 @@
  * The DB-01 fixture (docs/benchmark-db01.md): what code can judge of it.
  * Layout and readability are judged by eye on the printed sheets.
  */
+import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -39,7 +40,7 @@ describe("DB-01 fixture", () => {
   });
 
   test("the original's 14 sheets in its order, five of them spare", () => {
-    expect(p.pages.map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
+    expect(sheetsOf(p).map((pg) => (pg.spare && !pg.elements.length ? "(spare)" : resolveFields(pg.title, p)))).toEqual([
       "Cover sheet",
       "Revision list",
       "General arrangement: door",
@@ -133,15 +134,15 @@ describe("DB-01 fixture", () => {
   test("checks: no errors and no warnings; its notes are the ones the benchmark lists", () => {
     const found = checkProject(p);
     expect(found.filter((m) => m.level !== "info").map((m) => m.message)).toEqual([]);
-    const notes = found.map((m) => m.message.replace(/Sheet \d+: /, "")).filter((m, i, a) => a.indexOf(m) === i);
+    const notes = found.map((m) => m.message.replace(/(Sheet \d+|Backplate|Door): /, "")).filter((m, i, a) => a.indexOf(m) === i);
     expect(notes).toEqual([
       "3 items have a fixed tag or a locked number",
       // The earth points the job needs, always said (v0.8 E230).
       "3 earth connections on the drawing; the layout's bars have 10 ways",
       // Wire 13-10's number, between a breaker's poles 3 apart, fits at 2.0 mm (v0.8 E220): no finding.
-      "Sheet 4, rail 1: 207 of 680 mm used (30%), 4 devices",
-      "Sheet 4, rail 2: 324 of 680 mm used (48%), 8 devices",
-      "Sheet 4, rail 3: 52 of 680 mm used (8%), 1 device",
+      "rail 1: 207 of 680 mm used (30%), 4 devices",
+      "rail 2: 324 of 680 mm used (48%), 8 devices",
+      "rail 3: 52 of 680 mm used (8%), 1 device",
     ].map((m) => m.replace(/Sheet \d+: /, "")));
   });
 

@@ -454,6 +454,14 @@ export class Editor {
     return Math.max(0, this.project.pages.findIndex((p) => p.id === this.pageId));
   }
 
+  /** PgUp and PgDn (v0.9 E1): the next sheet or the one before, or on a surface the panel's next surface. */
+  stepPage(d: 1 | -1): void {
+    const here = this.page;
+    const own = this.project.pages.filter((p) => !!p.surface === !!here.surface);
+    const to = own[own.indexOf(here) + d];
+    if (to) this.setPage(to.id);
+  }
+
   /** Run a model operation as one undoable step. Returns false if it was refused. */
   /**
    * Run a model operation as one undoable step. Steps with the same `merge`

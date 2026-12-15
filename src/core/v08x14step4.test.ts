@@ -1,4 +1,5 @@
 /** v0.8.x14 step 4: the network diagram as rows in stacks, on to a next sheet (E325). */
+import { sheetsOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildBms01 } from "../bench/bms01";
 import { buildCp01 } from "../bench/cp01";
@@ -130,9 +131,10 @@ describe("E325: sheets and the PDF", () => {
     const p = twelve();
     const n = networkParts(p);
     expect(n).toBeGreaterThan(1);
-    const before = p.pages.length;
+    // Sheets come before the panel's surfaces (v0.9 E1): counted among the sheets.
+    const before = sheetsOf(p).length;
     placeNetworkSheet(p);
-    const made = p.pages.slice(before);
+    const made = sheetsOf(p).slice(before);
     expect(made.length).toBe(n);
     expect(made.map((pg) => pg.elements[0]!.params.part ?? 1)).toEqual(Array.from({ length: n }, (_v, i) => i + 1));
     expect(made[1]!.title).toBe(`Network diagram 2 of ${n}`);
