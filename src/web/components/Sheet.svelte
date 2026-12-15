@@ -17,6 +17,7 @@
   import ElementView from "./ElementView.svelte";
   import { benchOf, isBar } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
+  import { GA_ORIGIN } from "../../core/ga";
   import type { GaItem } from "../../core/model";
   import Frame from "./Frame.svelte";
   import TitleBlock from "./TitleBlock.svelte";
@@ -35,6 +36,7 @@
     positions = null,
     colourCheck = false,
     gaNames = false,
+    around = null,
     gaPreview = null,
     under,
     over,
@@ -67,6 +69,8 @@
     colourCheck?: boolean;
     /** A layout's devices by their names (v0.8 E381): on screen only. */
     gaNames?: boolean;
+    /** The panel's other surfaces drawn round this one (v0.9 E8), each moved by `dx`, `dy` units, at `scale`. */
+    around?: { page: Page; dx: number; dy: number; scale: number; w: number; h: number }[] | null;
     /** GA items being dragged or sized: where they'd go. */
     gaPreview?: Map<string, GaItem> | null;
     /** Extra drawing in grid units, under the elements (selection boxes). */
@@ -229,8 +233,17 @@
       <circle cx={d[0]} cy={d[1]} r="0.35" />
     {/each}
   </g>
+  <!-- The panel seen whole (v0.9 E8): its other surfaces round the one worked on, at its scale, each where it sits;
+       notes (a table beside a plate) are left off, this one's too, so they don't fall over the next: they're edited on one surface. -->
+  {#each around ?? [] as a (a.page.id)}
+    <g class="around" transform="translate({a.dx} {a.dy})">
+      <!-- On paper, as the surface worked on is, with room for its title and sizes. -->
+      <rect class="paper" x={GA_ORIGIN[0] - 6} y={GA_ORIGIN[1] - 9} width={a.w + 12} height={a.h + 14} />
+      <GaLayer {project} page={a.page} zoomScale={a.scale} whole={{ plain: false }} lit={litLamps} {ops} {positions} names={gaNames} />
+    </g>
+  {/each}
   {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} names={gaNames} />{/if}
-  {#each drawOrder as el (el.id)}
+  {#each around?.length ? [] : drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->
     <g class:dim={focus && benchOf(el) !== focus} data-dxf={benchOf(el) === "annotate" ? "ANNOTATIONS" : page.ga ? "LAYOUT" : "PARTS"}>

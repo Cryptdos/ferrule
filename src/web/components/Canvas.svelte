@@ -85,6 +85,7 @@
   import { readImage } from "../images";
   import { elementTexts } from "../../core/tags";
   import { snapGuides, type Guide } from "../../core/snapguides";
+  import { levelAcross, panelPicture, type PlacedSurface } from "../../core/panelview";
   import { alignGaItems, distributeGaItems, type AlignHow } from "../../core/align";
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
@@ -436,6 +437,76 @@
   const ga = $derived(page.ga ?? null);
   /** What part of the panel this sheet shows (a door leaf, or all of it), in its own mm. */
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
+  /**
+   * The panel seen whole (v0.9 E8): where each surface's picture sits in the panel's mm, the one worked on among them;
+   * null on one surface. The others are drawn round it at its scale, each keeping its own datum.
+   */
+  const picture = $derived(page.ga && page.surface ? panelPicture(editor.project, page, editor.panelView, editor.doorInside) : null);
+  const here = $derived(picture?.find((s) => s.page.id === page.id) ?? null);
+  /** A panel mm (v0.9 E8) in this sheet's units. */
+  const panelUnits = (x: number, y: number): Vec => [GA_ORIGIN[0] + mmToUnits(page.ga!, x - here!.x), GA_ORIGIN[1] + mmToUnits(page.ga!, y - here!.y)];
+  const around = $derived(
+    picture && here && page.ga
+      ? picture.filter((s) => s.page.id !== page.id).map((s) => ({ page: s.page, dx: mmToUnits(page.ga!, s.x - here.x), dy: mmToUnits(page.ga!, s.y - here.y), scale: page.ga!.scale, w: mmToUnits(page.ga!, s.w), h: mmToUnits(page.ga!, s.h) }))
+      : null,
+  );
+  /** The whole picture in view (v0.9 E8), as *Fit* fits a sheet: on picking a view, and on a surface opened in it. */
+  function fitPicture(): void {
+    if (!picture || !here || !page.ga) return;
+    const pts = picture.flatMap((s) => [panelUnits(s.x, s.y), panelUnits(s.x + s.w, s.y + s.h)]).map(([x, y]): Vec => [AREA_MM.x + x * UNIT_MM, AREA_MM.y + y * UNIT_MM]);
+    const x0 = Math.min(...pts.map((q) => q[0])) - 15;
+    const x1 = Math.max(...pts.map((q) => q[0])) + 15;
+    const y0 = Math.min(...pts.map((q) => q[1])) - 15;
+    const y1 = Math.max(...pts.map((q) => q[1])) + 15;
+    const inset = covered() < box.w * 0.5 ? covered() : 0;
+    const aw = Math.max(1, box.w - inset);
+    const bh = Math.max(1, box.h);
+    const mmPerPx = Math.max((x1 - x0) / aw, (y1 - y0) / bh);
+    view = { x: (x0 + x1) / 2 - (inset + aw / 2) * mmPerPx, y: (y0 + y1) / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
+  }
+  let fittedFor: string | null = null;
+  $effect(() => {
+    // A view picked (or one surface again): the picture fitted once, not on every surface opened in it.
+    const key = `${editor.panelView}|${editor.doorInside}`;
+    if (key === fittedFor) return;
+    const first = fittedFor === null;
+    fittedFor = key;
+    if (first) return;
+    if (picture) fitPicture();
+    else if (editor.panelView === "one") fit();
+  });
+  /** The surface under a point outside the one worked on (v0.9 E8), to work on it in place. */
+  function surfaceAt(pt: Vec): PlacedSurface | null {
+    if (!picture || !here || !page.ga) return null;
+    const inside = (s: PlacedSurface) => {
+      const [x0, y0] = panelUnits(s.x, s.y);
+      const [x1, y1] = panelUnits(s.x + s.w, s.y + s.h);
+      return pt[0] >= x0 && pt[0] <= x1 && pt[1] >= y0 && pt[1] <= y1;
+    };
+    if (inside(here)) return null;
+    return picture.find((s) => s.page.id !== page.id && inside(s)) ?? null;
+  }
+  /** Work on another surface of the picture in place (v0.9 E8): it's opened, and the view moved so nothing jumps. */
+  function workOn(s: PlacedSurface): void {
+    if (!here || !page.ga) return;
+    // Its picture was this far (sheet mm) from the one worked on: it's drawn where that one was now.
+    const dx = mmToUnits(page.ga, s.x - here.x) * UNIT_MM;
+    const dy = mmToUnits(page.ga, s.y - here.y) * UNIT_MM;
+    view = { ...view, x: view.x - dx, y: view.y - dy };
+    editor.setPage(s.page.id);
+  }
+  /** The guide across two surfaces (v0.9 E8): a part being moved level with one on the next surface, in units. */
+  const levelGuide = $derived.by((): [number, number, number, number] | null => {
+    const g = gesture;
+    if (!picture || !here || g?.kind !== "gadrag" || !gaPreview) return null;
+    const moving = [...gaPreview.values()].find((i) => i.kind === "device");
+    if (!moving) return null;
+    const lv = levelAcross(editor.project, picture, page.id, moving);
+    if (!lv) return null;
+    const [x0, y] = panelUnits(lv.x0, lv.y);
+    const [x1] = panelUnits(lv.x1, lv.y);
+    return [x0, y, x1, y];
+  });
   /** Snap a real-mm distance: 5 mm, or 1 mm with Shift held. */
   const snapMm = (v: number, fine = false) => Math.round(v / (fine ? 1 : 5)) * (fine ? 1 : 5);
   const gaRect = (it: Pick<GaItem, "x" | "y" | "w" | "h"> & { kind?: GaItem["kind"]; dim?: GaItem["dim"]; id?: string }) => {
@@ -1302,6 +1373,12 @@
     }
     if (e.button !== 0) return;
     const pt = toUnits(e);
+    // The panel seen whole (v0.9 E8): a click on another surface works on it there.
+    const other = surfaceAt(pt);
+    if (other) {
+      workOn(other);
+      return;
+    }
 
     if (sim) {
       // Simulate: clicking an input operates it; nothing is edited. A push
@@ -2751,6 +2828,7 @@
     colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
     gaNames={editor.gaNames && !!page.ga}
     {gaPreview}
+    {around}
     focus={sim || page.ga ? null : bench}
     {litLamps}
     textAt={wireTextAt}
@@ -3006,6 +3084,10 @@
       {/if}
       {#if gaNew}
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
+      {/if}
+      {#if levelGuide}
+        <!-- Level with a part on the next surface (v0.9 E8): offered, nothing moves to it (R31). -->
+        <line class="snap-guide level-across" x1={levelGuide[0]} y1={levelGuide[1]} x2={levelGuide[2]} y2={levelGuide[3]} />
       {/if}
       {#each guideLines as q, i (i)}
         <!-- What's snapped to, outlined; the guide to it, ticked where it ends on it (v0.8 E177). -->
