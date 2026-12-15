@@ -78,8 +78,9 @@ export function removeLeaf(root: TileNode, id: string): TileNode {
   return walk(root);
 }
 
-export function setRatio(root: TileNode, splitId: string, ratio: number): TileNode {
-  const r = Math.min(0.9, Math.max(0.1, ratio));
+export function setRatio(root: TileNode, splitId: string, ratio: number, bounds: [number, number] = [0.1, 0.9]): TileNode {
+  // Kept so neither side is under its least (v0.9 E59), within 10% to 90% as before.
+  const r = Math.min(Math.min(0.9, bounds[1]), Math.max(Math.max(0.1, bounds[0]), ratio));
   const walk = (node: TileNode): TileNode => {
     if (node.kind === "leaf") return node;
     if (node.id === splitId) return { ...node, ratio: r };
@@ -123,3 +124,30 @@ export function dockTargets(rect: Rect): { zone: DropZone; x: number; y: number;
 export function targetAt(rect: Rect, x: number, y: number): DropZone | null {
   return dockTargets(rect).find((t) => Math.abs(x - t.x) <= t.size / 2 && Math.abs(y - t.y) <= t.size / 2)?.zone ?? null;
 }
+
+/** A tile's least width and height, px (v0.9 E59): its bar and its *···* always in sight, so it can always be closed. */
+export const TILE_LEAST = 100;
+/** The divider between two tiles, px (Tiles.svelte's `.divider`). */
+export const DIVIDER = 6;
+
+/**
+ * The least a node can be across `dir` ("row": its width, "col": its height), px (v0.9 E59): a tile's 100; a split
+ * the same way, its two parts and the divider; a split the other way, the larger of its parts'.
+ */
+export function leastSize(node: TileNode, dir: "row" | "col"): number {
+  if (node.kind === "leaf") return TILE_LEAST;
+  const a = leastSize(node.a, dir);
+  const b = leastSize(node.b, dir);
+  return node.dir === dir ? a + b + DIVIDER : Math.max(a, b);
+}
+
+/** The ratios a split's divider can be dragged between in `size` px, each side kept to its least (v0.9 E59). */
+export function ratioBounds(node: TileSplit, size: number): [number, number] {
+  if (size <= 0) return [0.5, 0.5];
+  const lo = leastSize(node.a, node.dir) / size;
+  const hi = 1 - (leastSize(node.b, node.dir) + DIVIDER) / size;
+  return lo <= hi ? [lo, hi] : [0.5, 0.5];
+}
+
+/** Whether a tile `size` px across can be split that way and both halves keep their least (v0.9 E59). */
+export const canSplit = (size: number): boolean => size >= 2 * TILE_LEAST + DIVIDER;

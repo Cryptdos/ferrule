@@ -492,7 +492,7 @@
 
 ### Raised later on 15 Dec 2026
 
-- [ ] **E59. A tile can't be made too small to close.** *Fix. The interface. Tiles (`tiles.ts`, `Tiles.svelte`): a tile's head (its sheet's name, split, ✕) is cut off when the tile is narrow, so it can't be closed: a soft-locked view. Long-standing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E59. A tile can't be made too small to close.** *Built: PR 463.* *Fix. The interface. Tiles (`tiles.ts`, `Tiles.svelte`): a tile's head (its sheet's name, split, ✕) is cut off when the tile is narrow, so it can't be closed: a soft-locked view. Long-standing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.**
 
