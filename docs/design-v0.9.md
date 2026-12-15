@@ -146,7 +146,7 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 
 *(The builder's: each call, with its step and PR.)*
 
-- **Step 0 (PR n0): the change log reads the list CLAUDE.md names.** `scripts/changelog.ts` takes the list from CLAUDE.md's *The list:* line and the plan from its *The plan being built is* sentence, so the script names no version and a later version's list needs no change to it. Build A's log reads from v0.8.243's tag, so it holds v0.9's entries only.
+- **Step 0 (PR 441): the change log reads the list CLAUDE.md names.** `scripts/changelog.ts` takes the list from CLAUDE.md's *The list:* line and the plan from its *The plan being built is* sentence, so the script names no version and a later version's list needs no change to it. Build A's log reads from v0.8.243's tag, so it holds v0.9's entries only.
 
 ## 7. What follows
 
