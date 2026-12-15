@@ -42,7 +42,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     expect(partMounting(p, plate, screwed)).toBe("backplate");
     expect(about(p, onRail)).toEqual([]);
     expect(about(p, screwed)).toEqual([]);
-    expect(stageOf(p, plate, screwed)).toBe("Screwed to the plate");
+    expect(stageOf(p, plate, screwed)).toBe("Screwed down");
     expect(stageOf(p, plate, onRail)).toMatch(/^On rail/);
   });
 
@@ -52,7 +52,7 @@ describe("v0.9 E3: a device's mountings, ticked; a placed part takes one of them
     updateGaItem(p, plate.id, q.id, { mount: "backplate" });
     expect(q.mount).toBe("backplate");
     expect(placedAs(p, plate, q)).toBe("backplate");
-    expect(stageOf(p, plate, q)).toBe("Screwed to the plate");
+    expect(stageOf(p, plate, q)).toBe("Screwed down");
     expect(about(p, q)).toEqual([]);
     updateGaItem(p, plate.id, q.id, { mount: undefined });
     expect(q.mount).toBeUndefined();

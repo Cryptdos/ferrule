@@ -56,7 +56,7 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
   });
 
   test("the interface: the panel's figures in a surface's settings, Clear above and below on a device", () => {
-    expect(src("web/components/GaProps.svelte")).toContain("Panel's rules of thumb");
+    expect(src("web/components/GaProps.svelte")).toContain("Panel's rules of thumb, and the pack's fixings");
     expect(src("web/components/DeviceProps.svelte")).toContain("Clear above <input");
   });
 });

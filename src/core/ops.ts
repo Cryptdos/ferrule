@@ -3339,13 +3339,14 @@ function detachDims(project: Project, gone: Set<string>): void {
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
-  for (const k of ["trunkingRoom", "spareRail"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
-    else if (!(v >= 0) || (k === "spareRail" && v > 100)) throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : "Room from trunking is in mm, 0 or more");
+    else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "pilot" || k === "fixSpacing") && !(v > 0)))
+      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "pilot" || k === "fixSpacing" ? "A pilot's size and the fixings' spacing are in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
   if (Object.keys(r).length) project.layoutRules = r;

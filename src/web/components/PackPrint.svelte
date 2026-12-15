@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, dimLevels, DIM_GAP, DIM_STEP, type PackDim, type PackPage } from "../../core/buildpack";
+  import { buildPack, dimLevels, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -38,6 +38,34 @@
     const k = Math.min(w / pg.area.w, h / pg.area.h);
     return { x: ROOM.x + ROOM.margin + (w - pg.area.w * k) / 2, y: top + ROOM.margin, k, levels: dimLevels(pg.dims, k) };
   }
+  /**
+   * A piece marked out or drilled (v0.9 E10): drawn under its box, with room above for the figures across (written up
+   * the page) and at the left for the figures down.
+   */
+  const RUN_T = 2;
+  function markFrame(pg: PackPage): { x: number; y: number; k: number } | null {
+    if (!pg.area) return null;
+    const top = BOX.y + (boxLines(pg) + 1) * LINE + 4 + 16;
+    const left = ROOM.x + 26;
+    const w = ROOM.r - left - 6;
+    const h = ROOM.b - top - 4;
+    const k = Math.min(w / pg.area.w, h / pg.area.h);
+    return { x: left + (w - pg.area.w * k) / 2, y: top, k };
+  }
+  /** The running figures placed (v0.9 E10): each at its tick, pushed along clear of the one before where they're close. */
+  function placedRuns(runs: PackRun[], f: { x: number; y: number; k: number }, dir: "h" | "v", flip: (v: number) => number): { at: number; label: number; run: PackRun }[] {
+    let last = -Infinity;
+    return runs
+      .filter((r) => r.dir === dir)
+      .map((run) => ({ run, at: (dir === "h" ? f.x : f.y) + flip(run.at) * f.k }))
+      .sort((a, b) => a.at - b.at)
+      .map((p) => {
+        const label = Math.max(p.at, last + RUN_T * 1.15);
+        last = label;
+        return { ...p, label };
+      });
+  }
+  const runText = (r: PackRun) => `${r.text}${r.check ? ` (${r.check})` : ""}${r.note ? ` ${r.note}` : ""}`;
   const clip = (s: string, w: number, t = T) => (s.length * t * 0.55 > w - 1 ? s.slice(0, Math.max(1, Math.floor((w - 1) / (t * 0.55)) - 1)) + "…" : s);
   /**
    * A dimension in page mm (v0.8 E386): its line beside what it measures, above it (`h`) or left of it (`v`), a level
@@ -79,10 +107,88 @@
           {#each r as c, j (j)}<text class="cell" class:b={i === 0 || r[0]!.startsWith("Total")} x={10 + [0, 52, 72, 84][j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, [52, 20, 12, half - 84][j]!)}</text>{/each}
         {/each}
       {/if}
+      {#if pg.fixings?.length}
+        <!-- How many fixings the rails and trunking take (v0.9 E10): a count only, their size and head the builder's. -->
+        {@const y0 = PLATES_TOP + (pg.cut.length + 3) * LINE}
+        <text class="b cell" x="10" y={y0}>Fixings</text>
+        {#each [["Piece", "What", "Qty"], ...pg.fixings] as r, i (i)}
+          {#each r as c, j (j)}<text class="cell" class:b={i === 0} x={10 + [0, 52, half - 12][j]!} y={y0 + (i + 1.4) * LINE}>{clip(c, [52, half - 64, 12][j]!)}</text>{/each}
+        {/each}
+      {/if}
       {#if pg.parts?.length}
         <text class="b cell" x={20 + half} y={PLATES_TOP}>Parts to fit</text>
         {#each [["Item", "Maker and part", "Qty", "Unit"], ...pg.parts] as r, i (i)}
           {#each r.slice(0, 4) as c, j (j)}<text class="cell" class:b={i === 0} x={20 + half + [0, 62, 104, 114][j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, [62, 42, 10, 16][j]!)}</text>{/each}
+        {/each}
+      {/if}
+    {:else if pg.tables}
+      <!-- The checklist (v0.9 E10): every hole by size and piece, every part to fit. No tick boxes drawn. -->
+      {@const half = (PLATES_PAGE.w - 30) / 2}
+      {#each pg.tables as t, ti (ti)}
+        {@const x0 = 10 + ti * (half + 10)}
+        {@const cols = t.head.length === 3 && t.title === "Holes" ? [0, half - 36, half - 12] : [0, half - 44, half - 24]}
+        <text class="b cell" x={x0} y={PLATES_TOP}>{t.title}</text>
+        {#each [t.head, ...t.rows] as r, i (i)}
+          {#each r as c, j (j)}<text class="cell" class:b={i === 0} x={x0 + cols[j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, (cols[j + 1] ?? half) - cols[j]!)}</text>{/each}
+        {/each}
+      {/each}
+    {:else if pg.marks && pg.area}
+      <!-- Mark out or drill (v0.9 E10): the piece from its datum, every mark on it; its figures across along the top and
+           down the left, each a running dimension from the datum. On a drill page this size's holes are heavy. -->
+      {@const mf = markFrame(pg)!}
+      {@const right = pg.datum === "right"}
+      {@const fx = (x: number) => (right ? pg.area!.w - x : x)}
+      {@const X = (x: number) => mf.x + fx(x) * mf.k}
+      {@const Y = (y: number) => mf.y + y * mf.k}
+      {@const drill = pg.title.startsWith("Drill")}
+      {#if pg.rows.length}
+        <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w + 60} height={(pg.rows.length + 1.6) * LINE} />
+        {#each pg.rows as r, i (i)}<text class="cell b" x={BOX.x + 1.5} y={BOX.y + i * LINE}>{r.what}</text><text class="cell" x={BOX.x + 50} y={BOX.y + i * LINE}>{clip(r.size, 108)}</text>{/each}
+      {/if}
+      <rect class="area" x={mf.x} y={mf.y} width={pg.area.w * mf.k} height={pg.area.h * mf.k} />
+      <!-- The datum: the piece's top left (inside the door, its top right as seen from inside). -->
+      {@const dx = right ? mf.x + pg.area.w * mf.k : mf.x}
+      <polygon class="datum" points="{dx},{mf.y} {dx + (right ? 3 : -3)},{mf.y - 3} {dx + (right ? 3 : -3)},{mf.y}" />
+      <text class="cell" x={dx + (right ? 4 : -4)} y={mf.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
+      {#each pg.marks as m, i (i)}
+        {@const heavy = !drill || m.heavy}
+        {@const cx = X(m.x)}
+        {@const cy = Y(m.y)}
+        <g class="mark" class:light={!heavy}>
+          {#if m.kind === "hole" || m.kind === "pilot"}
+            <circle cx={cx} cy={cy} r={Math.max(0.5, (m.d ?? 2) / 2 * mf.k)} />
+            <line x1={cx - 1.2} y1={cy} x2={cx + 1.2} y2={cy} /><line x1={cx} y1={cy - 1.2} x2={cx} y2={cy + 1.2} />
+          {:else if m.kind === "stud"}
+            <rect class="dash" x={cx - 1} y={cy - 1} width="2" height="2" />
+            <line x1={cx - 1.4} y1={cy} x2={cx + 1.4} y2={cy} /><line x1={cx} y1={cy - 1.4} x2={cx} y2={cy + 1.4} />
+          {:else if m.kind === "corner"}
+            {@const s = (m.corner === "tl" ? 1 : -1) * (right ? -1 : 1)}
+            {@const t = m.corner === "tl" ? 1 : -1}
+            <polyline points="{cx + s * 3},{cy} {cx},{cy} {cx},{cy + t * 3}" />
+          {:else if m.kind === "shaft"}
+            <circle cx={cx} cy={cy} r="1.6" />
+            <line x1={cx - 2.4} y1={cy} x2={cx + 2.4} y2={cy} /><line x1={cx} y1={cy - 2.4} x2={cx} y2={cy + 2.4} />
+          {:else if m.kind === "rect"}
+            {#if m.face}<rect class="face" x={Math.min(X(m.face.x), X(m.face.x + m.face.w))} y={Y(m.face.y)} width={m.face.w * mf.k} height={m.face.h * mf.k} />{/if}
+            <rect class="dash" x={Math.min(X(m.x), X(m.x + m.w!))} y={Y(m.y)} width={m.w! * mf.k} height={m.h! * mf.k} />
+          {:else if m.kind === "unset"}
+            <line x1={cx - 2} y1={cy - 2} x2={cx + 2} y2={cy + 2} /><line x1={cx - 2} y1={cy + 2} x2={cx + 2} y2={cy - 2} />
+            <text class="unset" x={cx} y={cy + 4.4} font-size="2" text-anchor="middle">cut-out not set</text>
+          {/if}
+        </g>
+      {/each}
+      {#if !drill && pg.runs}
+        {@const across = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "h", fx)}
+        {@const down = placedRuns(pg.runs, { x: mf.x, y: mf.y, k: mf.k }, "v", (v) => v)}
+        {#each across as a, i (i)}
+          <line class="ext" x1={a.at} y1={mf.y} x2={a.at} y2={mf.y - 1.5} />
+          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={a.at} y1={mf.y - 1.5} x2={a.label} y2={mf.y - 3} />{/if}
+          <text class="fig" x={a.label + RUN_T * 0.35} y={mf.y - 3.4} transform="rotate(-90 {a.label + RUN_T * 0.35} {mf.y - 3.4})" font-size={RUN_T}>{runText(a.run)}</text>
+        {/each}
+        {#each down as a, i (i)}
+          <line class="ext" x1={mf.x} y1={a.at} x2={mf.x - 1.5} y2={a.at} />
+          {#if Math.abs(a.label - a.at) > 0.05}<line class="ext" x1={mf.x - 1.5} y1={a.at} x2={mf.x - 3} y2={a.label} />{/if}
+          <text class="fig" x={mf.x - 3.4} y={a.label + RUN_T * 0.35} text-anchor="end" font-size={RUN_T}>{runText(a.run)}</text>
         {/each}
       {/if}
     {:else if f && pg.area}
@@ -201,6 +307,27 @@
     stroke-width: 0.18;
   }
   .arrow {
+    fill: #000;
+  }
+  .mark :global(*) {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.22;
+  }
+  .mark.light :global(*) {
+    stroke: #aaa;
+  }
+  .mark .unset {
+    fill: #000;
+    stroke: none;
+  }
+  .mark .dash {
+    stroke-dasharray: 1 0.6;
+  }
+  .mark .face {
+    stroke: #bbb;
+  }
+  .datum {
     fill: #000;
   }
   @media print {

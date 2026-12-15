@@ -152,8 +152,8 @@ describe("v0.9 E4: a panel's sides, and its depth", () => {
   test("the build pack: the side by itself", () => {
     const { p } = ks();
     const pages = buildPack(p).filter((x) => x.of === "Right side");
-    // Its cut-outs first since v0.9 E5, then what's fitted.
-    expect(pages.map((x) => x.title)).toEqual(["The right side: cut-outs and drilling", "The right side: what's fitted"]);
+    // Marked out by itself, then fitted (v0.9 E10's routine; its cut-out a rectangle, not drilled).
+    expect(pages.map((x) => x.title)).toEqual(["Mark out", "The right side: what's fitted"]);
     expect(pages[1]!.rows[0]!.what).toContain("M29-33");
   });
 

@@ -1,18 +1,39 @@
 /**
- * The build pack (v0.8 E383, as steps since E386): a PDF that walks the builder through the panel, read from the layouts
- * and changing none of them. After *What's in the box*, numbered steps, one a page, in E383's build order (trunking,
- * rails, what's screwed down, what clips to each rail, the door's cut-outs, then what's fitted to it, the plates), its
- * stage the heading over its steps. A step adds one thing, or a few alike side by side. Each page draws the plate (or
- * the door) as it stands by then, what's fitted already light and the step's things heavy and numbered, with a box of
- * what to take for it, and each of its things placed by dimension lines: from the plate's edges, the trunking over it,
- * the one before it on its rail, or the nearest thing fitted.
+ * The build pack by a builder's routine (v0.9 E10, turning round v0.8 E386's surface at a time): one operation across
+ * the whole panel at a time. *Build inventory* (the cut list, the parts to fit, how many fixings), a *Checklist* (every
+ * hole by size and piece, every part to fit), then *Mark out* a page a piece of steel, *Drill* a bit size a piece, and
+ * the fitting: what's screwed down, rail and trunking, the door (its plates before what goes through them), and what goes
+ * on the rails, a rail at a time. It ends when everything is mounted: nothing of the wiring. Read from the layouts,
+ * changing none of them; measured in whole millimetres from each piece's own datum.
  */
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
-import { isSideView, overRail, partMounting, doorCutout, doorDevicePart, doorHoleCentre, doorOwner, gaItemDevice, gaItemName, plateRect, plateTag, railRow, railUnder, uprightRailUnder } from "./ga";
+import {
+  doorCutout,
+  doorDevicePart,
+  doorHoleCentre,
+  doorOwner,
+  doorPanes,
+  fixingsAlong,
+  gaItemDevice,
+  gaItemName,
+  gaSize,
+  handleTie,
+  isSideView,
+  layoutRules,
+  overRail,
+  paneName,
+  partMounting,
+  plateRect,
+  plateTag,
+  railUnder,
+  runsUp,
+  uprightRailUnder,
+} from "./ga";
+import { plateHoles } from "./plates";
 import type { GaItem, Page, Project } from "./model";
 
-/** A thing drawn on a page: light where it's fitted already, heavy and numbered where it's fitted in this step. */
+/** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
   id: string;
   kind: GaItem["kind"] | "cutout";
@@ -36,11 +57,7 @@ export interface PackRow {
   note?: string;
 }
 
-/**
- * A dimension (v0.8 E386), in the layout's mm from the plate's (or the door's) top left corner: what's measured runs
- * from `a` to `b` along x (`h`) or y (`v`); its figure is the distance in mm. Drawn in a band above the drawing (`h`)
- * or left of it (`v`), with extension lines from `a` and `b`.
- */
+/** A dimension (v0.8 E386): kept for pages that place things by lines; the routine's marking out uses `runs`. */
 export interface PackDim {
   dir: "h" | "v";
   a: [number, number];
@@ -48,26 +65,73 @@ export interface PackDim {
   text: string;
 }
 
+/**
+ * A mark on a piece of steel (v0.9 E10), in its mm from its datum: a hole to drill (`hole`, its size; a rail's or
+ * trunking's `pilot`), a `stud` position inside the door (not drilled), a `corner` mark of something screwed down or
+ * stuck down, a `shaft` centre carried across from a door handle, a rectangular `rect` cut-out by its corners (its face
+ * light round it), or a cut-out `unset`.
+ */
+export interface PackMark {
+  kind: "hole" | "pilot" | "stud" | "corner" | "shaft" | "rect" | "unset";
+  x: number;
+  y: number;
+  /** A hole's size. */
+  d?: number;
+  /** A rectangle's size (its cut-out), and its face round it where that's bigger. */
+  w?: number;
+  h?: number;
+  face?: { x: number; y: number; w: number; h: number };
+  /** Which way a corner mark points: its thing lies to the right and down (`tl`) or left and up (`br`). */
+  corner?: "tl" | "br";
+  /** What it's for: a part's tag, a plate's, a rail's piece number. */
+  of?: string;
+  /** Drawn heavy: the holes of this page's size on a drill page. */
+  heavy?: boolean;
+}
+
+/**
+ * A running figure (v0.9 E10): a distance from the datum, across (`h`, along the top) or down (`v`, down the side), as a
+ * tape reads hooked on the edge; with its check figure from the opposite edge (step 9b) and a word (a centre line,
+ * *level with Leaf 2*).
+ */
+export interface PackRun {
+  dir: "h" | "v";
+  at: number;
+  text: string;
+  check?: string;
+  note?: string;
+}
+
 export interface PackPage {
-  /** The stage, the heading over its steps: *Trunking*, *DIN rails*, … */
+  /** The operation, the heading over its pages: *Build inventory*, *Checklist*, *Mark out*, *Drill Ø22.3*, … */
   title: string;
-  /** The step's number, from 1 after *What's in the box* (which has none). */
+  /** The step's number, from 1 after the inventory and the checklist (which have none). */
   step?: number;
-  /** The layout it's of: *Backplate: C1 R1 (sheet 13)*; empty on the first page. */
+  /** The piece or surface it's of: *Backplate: C1 R1*, *Door: Leaf 1*; empty on the first pages. */
   of: string;
-  /** What's drawn, in the layout's mm, from the plate's (or the door's) top left corner. */
+  /** What's drawn, in the piece's mm from its datum. */
   area: { w: number; h: number } | null;
   items: PackItem[];
   /** The step's box: what to take for it. */
   rows: PackRow[];
   dims: PackDim[];
-  /** The first page (*What's in the box*): the cut list and the parts to fit. */
+  /** *Build inventory*: the cut list, the parts to fit, and the fixings' count. */
   cut?: string[][];
   parts?: string[][];
+  fixings?: string[][];
+  /** *Checklist*: its tables. */
+  tables?: { title: string; head: string[]; rows: string[][] }[];
+  /** *Mark out* and *Drill*: the marks on the piece, and the running figures from its datum. */
+  marks?: PackMark[];
+  runs?: PackRun[];
+  /** Where the datum is: the piece's top left, or (inside the door, from inside) its top right. */
+  datum?: "left" | "right";
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
+const whole = (v: number) => Math.round(v);
 const sizeOf = (it: GaItem) => `${r1(it.w)} × ${r1(it.h)}`;
+const holeText = (d: number) => `Ø${r1(d)}`;
 
 /** A layout item's name for the box: its tag and its name, both, fields filled in. */
 function nameOf(project: Project, it: GaItem): string {
@@ -79,23 +143,13 @@ function nameOf(project: Project, it: GaItem): string {
   return [name, label && !name.includes(label) ? label : ""].filter(Boolean).join(" · ") || it.kind;
 }
 
-/** How a sheet's things are measured: from the plate's corner on a backplate, from the sheet's on a door. */
-function origin(page: Page): { x: number; y: number; w: number; h: number } {
-  const ga = page.ga!;
-  if (ga.view === "backplate") {
-    const p = plateRect(ga);
-    return { x: p.x, y: p.y, w: p.w, h: p.h };
-  }
-  return { x: 0, y: 0, w: ga.enclosure.w, h: ga.enclosure.h };
-}
-
 /** The most things a step adds (v0.8 E386): a few alike side by side, never a whole rail. */
 export const PACK_STEP_MAX = 6;
-/** The first page's lines a column (the cut list, the parts to fit). */
+/** The first pages' lines a column (the cut list, the parts to fit, the checklist). */
 export const PACK_BOX_LINES = 38;
 
 /**
- * Things in build order cut into steps (v0.8 E386): one a step, or a run of alike ones (`key`) that sit side by side,
+ * Things in fitting order cut into steps (v0.8 E386): one a step, or a run of alike ones (`key`) that sit side by side,
  * in one row or one column (`aligned` with the one before), at most `PACK_STEP_MAX`.
  */
 export function stepsOf<T>(things: T[], key: (t: T) => string, aligned: (a: T, b: T) => boolean): T[][] {
@@ -109,16 +163,9 @@ export function stepsOf<T>(things: T[], key: (t: T) => string, aligned: (a: T, b
   return out;
 }
 
-/** A dimension from `a` to `b`, its figure the distance; none where they meet. */
-function dim(dir: "h" | "v", a: [number, number], b: [number, number]): PackDim[] {
-  const d = dir === "h" ? Math.abs(b[0] - a[0]) : Math.abs(b[1] - a[1]);
-  return d < 0.05 ? [] : [{ dir, a, b, text: r1(d) }];
-}
-
 /**
- * Each dimension's level (v0.8 E386, as E308 pushes figures apart): its line is drawn beside what it measures, just
- * above it (`h`) or left of it (`v`), and one that would touch another at the same level, its line or its figure (about
- * `charW` mm a character), at page scale `k`, goes a level further out.
+ * Each dimension's level (v0.8 E386, as E308 pushes figures apart): its line beside what it measures, and one that would
+ * touch another at the same level goes a level further out. Kept for any page that places things by lines.
  */
 export function dimLevels(dims: PackDim[], k: number, charW = 1.15): number[] {
   const taken: { dir: number; base: number; level: number; lo: number; hi: number }[] = [];
@@ -142,16 +189,181 @@ export function dimLevels(dims: PackDim[], k: number, charW = 1.15): number[] {
 export const DIM_STEP = 3.5;
 export const DIM_GAP = 2.5;
 
-/** The pack's pages (v0.8 E383, E386): what's in the box (carried on where it's long), then each step, numbered. */
+// ---------------------------------------------------------------------------
+// The pieces of steel (v0.9 E10)
+
+/**
+ * A piece of steel marked out by itself (v0.9 E10): a backplate; each leaf of a door, or each door of a modular one;
+ * inside the door; a side with anything on it. Its marks are in its mm from its own top left corner (inside the door,
+ * as seen from inside, from its top right: step 9b), whatever surface they're laid out on.
+ */
+export interface Piece {
+  name: string;
+  kind: "plate" | "door" | "inside" | "side";
+  page: Page;
+  w: number;
+  h: number;
+  /** A point laid out on its page, in the piece's mm from its top left. */
+  at: (x: number, y: number) => [number, number];
+  /** Whether a thing laid out on its page is on this piece (by its middle). */
+  holds: (it: Pick<GaItem, "x" | "y" | "w" | "h">) => boolean;
+}
+
+/** The panel's pieces of steel (v0.9 E10), in the routine's order: backplates, the door's leaves, inside the door, the sides. */
+export function piecesOf(project: Project): Piece[] {
+  const plates: Piece[] = [];
+  const doors: Piece[] = [];
+  const insides: Piece[] = [];
+  const sides: Piece[] = [];
+  const all = () => true;
+  for (const page of project.pages) {
+    const ga = page.ga;
+    if (!ga || ga.view === "detail") continue;
+    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : ga.view === "door-back" ? "Inside the door" : ga.view === "side-left" ? "Left side" : "Right side");
+    const of = page.surface ? name : `${name} (sheet ${page.number})`;
+    if (ga.view === "backplate") {
+      const p = plateRect(ga);
+      plates.push({ name: of, kind: "plate", page, w: p.w, h: p.h, at: (x, y) => [x, y], holds: all });
+    } else if (ga.view === "door-front" && doorOwner(project, page) === page) {
+      const panes = doorPanes(page);
+      const modular = !!ga.columns?.length;
+      for (const [i, pn] of panes.entries()) {
+        const leaf = panes.length === 1 ? of : `${of}: ${modular ? paneName(pn) : `Leaf ${i + 1}`}`;
+        doors.push({ name: leaf, kind: "door", page, w: pn.w, h: pn.h, at: (x, y) => [x - pn.x, y - pn.y], holds: (it) => it.x + it.w / 2 >= pn.x && it.x + it.w / 2 < pn.x + pn.w && it.y + it.h / 2 >= pn.y && it.y + it.h / 2 < pn.y + pn.h });
+      }
+    } else if (ga.view === "door-back" && (page.gaItems ?? []).some((it) => it.kind !== "dim" && it.kind !== "detail")) {
+      // Inside the door: the door's own size, as seen from inside.
+      const s = gaSize(project, page);
+      insides.push({ name: of, kind: "inside", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
+    } else if (isSideView(ga.view) && (page.gaItems ?? []).some((it) => it.kind === "device")) {
+      const s = gaSize(project, page);
+      sides.push({ name: of, kind: "side", page, w: s.w, h: s.h, at: (x, y) => [x, y], holds: all });
+    }
+  }
+  return [...plates, ...doors, ...insides, ...sides];
+}
+
+/** A piece's marks (v0.9 E10): every hole, pilot, stud, corner and cut-out on it, in its mm. */
+export function marksOf(project: Project, piece: Piece): PackMark[] {
+  const rules = layoutRules(project);
+  const out: PackMark[] = [];
+  const items = (piece.page.gaItems ?? []).filter((it) => piece.holds(it));
+  const pt = (x: number, y: number): [number, number] => piece.at(x, y);
+  const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
+  // Rail and trunking: on a plate their fixings, a pilot each on its centre line; inside the door their corner marks and
+  // stud positions (stuck down or on welded studs: the builder's), not drilled.
+  for (const it of items.filter((x) => x.kind === "rail" || x.kind === "trunking")) {
+    const up = runsUp(it);
+    const len = up ? it.h : it.w;
+    const of = `${it.kind === "rail" ? "Rail" : "Trunking"} ${pieces.get(it.id) ?? ""}`.trim();
+    for (const a of fixingsAlong(len, rules.fixInset, rules.fixSpacing)) {
+      const [x, y] = up ? pt(it.x + it.w / 2, it.y + a) : pt(it.x + a, it.y + it.h / 2);
+      out.push(piece.kind === "inside" ? { kind: "stud", x, y, of } : { kind: "pilot", x, y, d: rules.pilot, of });
+    }
+    if (piece.kind === "inside") {
+      out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
+    }
+  }
+  if (piece.kind === "plate") {
+    // What's screwed down (a transformer, an earth bar): its two corner marks, set square between them and marked
+    // through its own holes. A door isolator's body: its shaft's centre, carried across from its handle's cut-out.
+    for (const it of items) {
+      const screwed = it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, piece.page, it) === "backplate");
+      if (!screwed) continue;
+      const of = it.kind === "earthbar" ? "Earth bar" : gaItemName(project, it) || "a device";
+      out.push({ kind: "corner", corner: "tl", ...xy(pt(it.x, it.y)), of }, { kind: "corner", corner: "br", ...xy(pt(it.x + it.w, it.y + it.h)), of });
+    }
+    for (const it of items) {
+      const el = it.kind === "device" && it.refs?.length === 1 && !it.part ? it.refs[0]! : null;
+      const tie = el ? handleTie(project, el) : null;
+      if (tie && tie.body.it.id === it.id) out.push({ kind: "shaft", ...xy(pt(it.x + it.w / 2, it.y + it.h / 2)), of: gaItemName(project, it) });
+    }
+  }
+  if (piece.kind === "door" || piece.kind === "side") {
+    // What goes through it: a round cut-out to its centre with its size; a rectangle by its four corners, its face
+    // light round it; one not set, marked.
+    for (const it of items.filter((x) => x.kind === "device")) {
+      const c = doorCutout(project, it);
+      const [cx, cy] = pt(...doorHoleCentre(it));
+      const of = gaItemName(project, it) || it.text || "";
+      if (!c) out.push({ kind: "unset", x: cx, y: cy, of });
+      else if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
+      else {
+        const [fx, fy] = pt(it.x, it.y);
+        out.push({ kind: "rect", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, of, ...(it.w > c.w + 0.5 || it.h > c.h + 0.5 ? { face: { x: fx, y: fy, w: it.w, h: it.h } } : {}) });
+      }
+    }
+  }
+  // A label plate's fixing holes, each with its size (none inside the door: stuck down).
+  if (piece.kind !== "inside")
+    for (const pl of items.filter((x) => x.kind === "label")) {
+      const hs = plateHoles(pl, false);
+      for (const q of hs.at) out.push({ kind: "hole", ...xy(pt(pl.x + q[0], pl.y + q[1])), d: hs.d, of: plateTag(pl) });
+    }
+  return out.map((m) => ({ ...m, x: whole(m.x), y: whole(m.y), ...(m.w !== undefined ? { w: whole(m.w), h: whole(m.h!) } : {}) }));
+}
+const xy = (p: [number, number]) => ({ x: p[0], y: p[1] });
+
+/** Holes to drill on a piece by size (v0.9 E10): not a rectangular cut-out, a stud or a mark. */
+export function drillsOf(marks: PackMark[]): Map<number, PackMark[]> {
+  const out = new Map<number, PackMark[]>();
+  for (const m of marks) if ((m.kind === "hole" || m.kind === "pilot") && m.d) out.set(m.d, [...(out.get(m.d) ?? []), m]);
+  return new Map([...out].sort((a, b) => a[0] - b[0]));
+}
+
+/** The running figures for a piece's marks (v0.9 E10): each column once along the top, each row once down the side. */
+export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[]): PackRun[] {
+  const xs = new Set<number>();
+  const ys = new Set<number>();
+  for (const m of marks) {
+    if (m.kind === "rect") {
+      xs.add(m.x).add(m.x + m.w!);
+      ys.add(m.y).add(m.y + m.h!);
+    } else {
+      xs.add(m.x);
+      ys.add(m.y);
+    }
+  }
+  const run = (dir: "h" | "v", at: number): PackRun => ({ dir, at, text: String(at) });
+  return [...[...xs].sort((a, b) => a - b).map((x) => run("h", x)), ...[...ys].sort((a, b) => a - b).map((y) => run("v", y))];
+}
+
+/** How many fixings the rails and trunking take (v0.9 E10), by piece: a count only, their size and head the builder's. */
+export function fixingsCount(project: Project): { piece: string; what: string; count: number }[] {
+  const out: { piece: string; what: string; count: number }[] = [];
+  for (const pc of piecesOf(project)) {
+    const marks = marksOf(project, pc).filter((m) => m.kind === "pilot" || m.kind === "stud");
+    if (marks.length) out.push({ piece: pc.name, what: pc.kind === "inside" ? "Stud positions, rail and trunking" : "Fixings, rail and trunking", count: marks.length });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The pages
+
+/** The pack's pages (v0.9 E10): the inventory and the checklist (carried on where they're long), then each step, numbered. */
 export function buildPack(project: Project): PackPage[] {
   const out: PackPage[] = [];
   let step = 0;
-  for (const pg of stages(project)) {
+  for (const pg of pagesOf(project)) {
     if (pg.cut) {
       const cut = pg.cut,
-        parts = pg.parts ?? [];
-      const n = Math.max(1, Math.ceil(Math.max(cut.length, parts.length) / PACK_BOX_LINES));
-      for (let i = 0; i < n; i++) out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, cut: cut.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES), parts: parts.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES) });
+        parts = pg.parts ?? [],
+        fix = pg.fixings ?? [];
+      const n = Math.max(1, Math.ceil(Math.max(cut.length + fix.length + (fix.length ? 3 : 0), parts.length) / PACK_BOX_LINES));
+      for (let i = 0; i < n; i++)
+        out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, cut: cut.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES), parts: parts.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES), fixings: i === n - 1 ? fix : [] });
+      continue;
+    }
+    if (pg.tables) {
+      // The checklist, a page a table's worth of lines.
+      const lines = pg.tables.flatMap((t) => t.rows.map((r) => ({ t, r })));
+      const n = Math.max(1, Math.ceil(lines.length / PACK_BOX_LINES));
+      for (let i = 0; i < n; i++) {
+        const these = lines.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES);
+        const tables = pg.tables.map((t) => ({ ...t, rows: these.filter((l) => l.t === t).map((l) => l.r) })).filter((t) => t.rows.length);
+        out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables });
+      }
       continue;
     }
     out.push({ ...pg, step: ++step });
@@ -159,174 +371,149 @@ export function buildPack(project: Project): PackPage[] {
   return out;
 }
 
-function stages(project: Project): PackPage[] {
+function pagesOf(project: Project): PackPage[] {
   const out: PackPage[] = [];
   const pieces = new Map(cutPieces(project).map((p) => [p.id, p.no]));
   const list = cutList(project);
+  const bom = billOfMaterials(project);
+  const steel = piecesOf(project);
+  const marks = new Map(steel.map((pc) => [pc, marksOf(project, pc)]));
+  // 1. The inventory: the cut list, the parts to fit, the fixings' count.
   out.push({
-    title: "What's in the box",
+    title: "Build inventory",
     of: "",
     area: null,
     items: [],
     rows: [],
     dims: [],
     cut: [...list.rows.map((r) => [r.section, String(r.length), String(r.count), pieceNumbers(r.pieces)]), ...list.totals.map((t) => [`Total ${t.section}`, String(t.length), "", ""])],
-    parts: billOfMaterials(project).map((b) => [b.item, [b.maker, b.part].filter(Boolean).join(" "), String(Math.round(b.quantity * 100) / 100), b.unit, b.tags]),
+    parts: bom.map((b) => [b.item, [b.maker, b.part].filter(Boolean).join(" "), String(Math.round(b.quantity * 100) / 100), b.unit, b.tags]),
+    fixings: fixingsCount(project).map((f) => [f.piece, f.what, String(f.count)]),
   });
-  for (const page of project.pages) {
-    const ga = page.ga;
-    if (!ga || ga.view === "detail") continue;
-    if (ga.view === "door-front" && doorOwner(project, page) !== page) continue;
-    const o = origin(page);
-    // A surface by its name (v0.9 E1); a layout still on a sheet by its number.
-    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : ga.view === "side-left" ? "Left side" : ga.view === "side-right" ? "Right side" : "Inside the door");
-    const of = page.surface ? name : `${name} (sheet ${page.number})`;
+  // 2. The checklist: every hole by size and piece, every cut-out, every part to fit.
+  const holes: string[][] = [];
+  for (const pc of steel) {
+    const ms = marks.get(pc)!;
+    for (const [d, hs] of drillsOf(ms)) holes.push([pc.name, holeText(d), String(hs.length)]);
+    const rects = new Map<string, number>();
+    for (const m of ms.filter((x) => x.kind === "rect")) rects.set(`${m.w} × ${m.h} cut-out`, (rects.get(`${m.w} × ${m.h} cut-out`) ?? 0) + 1);
+    for (const [k, n] of rects) holes.push([pc.name, k, String(n)]);
+    const unset = ms.filter((x) => x.kind === "unset").length;
+    if (unset) holes.push([pc.name, "cut-out not set", String(unset)]);
+  }
+  out.push({
+    title: "Checklist",
+    of: "",
+    area: null,
+    items: [],
+    rows: [],
+    dims: [],
+    tables: [
+      { title: "Holes", head: ["Piece", "Size, mm", "Qty"], rows: holes },
+      { title: "Parts to fit", head: ["Item", "Qty", "Tags"], rows: bom.map((b) => [b.item, `${Math.round(b.quantity * 100) / 100} ${b.unit}`.trim(), b.tags]) },
+    ],
+  });
+  // 3. Mark out, a page a piece.
+  for (const pc of steel) {
+    const ms = marks.get(pc)!;
+    if (!ms.length) continue;
+    out.push({ title: "Mark out", of: pc.name, area: { w: pc.w, h: pc.h }, items: [], rows: [], dims: [], marks: ms, runs: runsOf(pc, ms), datum: pc.kind === "inside" ? "right" : "left" });
+  }
+  // 4. Drill, a bit size at a time on each piece: its count, those holes heavy.
+  for (const pc of steel) {
+    const ms = marks.get(pc)!;
+    for (const [d, hs] of drillsOf(ms)) {
+      const these = new Set(hs);
+      out.push({
+        title: `Drill ${holeText(d)}`,
+        of: pc.name,
+        area: { w: pc.w, h: pc.h },
+        items: [],
+        rows: [{ no: hs.length, what: `${hs.length} hole${hs.length === 1 ? "" : "s"}, ${holeText(d)}`, size: [...new Set(hs.map((h) => h.of).filter(Boolean))].join(", ").slice(0, 60) }],
+        dims: [],
+        marks: ms.map((m) => ({ ...m, heavy: these.has(m) })),
+      });
+    }
+  }
+  // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
+  // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined) => {
     const all = page.gaItems ?? [];
-    const fitted = new Set<string>();
-    /** Its box in the plate's (or door's) mm. */
-    const box = (it: GaItem) => ({ x: it.x - o.x, y: it.y - o.y, w: it.w, h: it.h });
-    const light = () => all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false }));
-    const along = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
-    const alikeKey = (it: GaItem) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.upright ? 1 : 0}|${gaItemDevice(project, it)?.id ?? it.text ?? ""}`;
-
-    /**
-     * A stage's steps: its things cut into steps, each a page with what's fitted already light, the step's things
-     * heavy and numbered (a cut piece by its cut-list number, anything else counted on through the stage), its box,
-     * and its dimensions.
-     */
-    const stage = (title: string, things: GaItem[], row: (it: GaItem, no: number) => PackRow, dims: (step: GaItem[]) => PackDim[], key = alikeKey, aligned = along) => {
-      let n = 0;
-      for (const s of stepsOf(things, key, aligned)) {
-        const nos = new Map(s.map((it) => [it.id, pieces.get(it.id) ?? ++n] as const));
-        const items = [...light(), ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, no: nos.get(it.id)! }))];
-        out.push({ title, of, area: { w: o.w, h: o.h }, items, rows: s.map((it) => row(it, nos.get(it.id)!)), dims: dims(s) });
-        for (const it of s) fitted.add(it.id);
-      }
+    // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
+    const found = steel.find((s) => s.page === page);
+    const pc = found?.kind === "door" ? undefined : found;
+    const box = (it: GaItem) => {
+      const [x, y] = pc ? pc.at(it.x, it.y) : [it.x, it.y];
+      return { x, y, w: it.w, h: it.h };
     };
-    /** The nearest thing fitted to its left (and alongside it) and above it (and over it), or the plate's edges. */
-    const nearestLeft = (it: GaItem, among: GaItem[]) =>
-      Math.max(0, ...among.filter((x) => fitted.has(x.id) && x.y < it.y + it.h && it.y < x.y + x.h && x.x + x.w <= it.x + 0.01).map((x) => box(x).x + x.w));
-    const nearestAbove = (it: GaItem, among: GaItem[]) =>
-      Math.max(0, ...among.filter((x) => fitted.has(x.id) && x.x < it.x + it.w && it.x < x.x + x.w && x.y + x.h <= it.y + 0.01).map((x) => box(x).y + x.h));
-    /** From the nearest thing to its left and above (or the plate's edges), to its top left corner. */
-    const fromNearest = (step: GaItem[], among: GaItem[]) =>
-      step.flatMap((it, i) => {
-        const b = box(it);
-        const prev = step[i - 1];
-        const row = prev && Math.abs(prev.y - it.y) < 1;
-        return [...dim("h", [row ? box(prev).x + prev.w : nearestLeft(it, among), b.y], [b.x, b.y]), ...(row ? [] : dim("v", [b.x, nearestAbove(it, among)], [b.x, b.y]))];
-      });
-    /** From the plate's (or door's) edges it's nearer, to its nearer corner. */
-    const fromEdges = (step: GaItem[]) =>
-      step.flatMap((it, i) => {
-        const b = box(it);
-        const prev = step[i - 1];
-        // The next of a row of alike ones: from the one before it.
-        if (prev && Math.abs(prev.y - it.y) < 1) return dim("h", [box(prev).x + prev.w, b.y], [b.x, b.y]);
-        const right = o.w - (b.x + b.w) < b.x;
-        const below = o.h - (b.y + b.h) < b.y;
-        return [
-          ...(right ? dim("h", [b.x + b.w, b.y], [o.w, b.y]) : dim("h", [0, b.y], [b.x, b.y])),
-          ...(below ? dim("v", [b.x, b.y + b.h], [b.x, o.h]) : dim("v", [b.x, 0], [b.x, b.y])),
-        ];
-      });
-    const length = (it: GaItem) => `${r1(it.upright ? it.h : it.w)} long`;
-    const onRail = (it: GaItem) => {
-      const r = it.upright ? uprightRailUnder(page, it) : railUnder(page, it);
-      return r && (it.upright ? Math.abs(it.x + it.w / 2 - (r.x + r.w / 2)) < 1 : Math.abs(it.y + it.h / 2 - (r.y + r.h / 2)) < 1) ? r : null;
-    };
-    if (ga.view === "backplate" || ga.view === "door-back") {
-      // Trunking: from the plate's left and top edges.
-      const trunking = all.filter((it) => it.kind === "trunking").sort((a, b) => a.y - b.y || a.x - b.x);
-      stage("Trunking", trunking, (it, no) => ({ no, what: `Trunking ${r1(it.upright ? it.w : it.h)} mm wide${it.upright ? ", upright" : ""}`, size: length(it) }), (s) =>
-        s.flatMap((it, i) => {
-          const b = box(it);
-          const prev = s[i - 1];
-          const row = prev && Math.abs(prev.y - it.y) < 1;
-          return [...dim("h", [row ? box(prev).x + prev.w : 0, b.y], [b.x, b.y]), ...(row ? [] : dim("v", [b.x, 0], [b.x, b.y]))];
-        }),
-      );
-      // A rail: from the trunking over it (or the plate's top edge), and from the plate's left edge.
-      const rails = all.filter((it) => it.kind === "rail").sort((a, b) => a.y - b.y || a.x - b.x);
-      stage("DIN rails", rails, (it, no) => ({ no, what: `DIN rail 35 mm${it.upright ? ", upright" : ""}`, size: length(it) }), (s) =>
-        s.flatMap((it) => {
-          const b = box(it);
-          return [...dim("h", [it.upright ? nearestLeft(it, trunking) : 0, b.y], [b.x, b.y]), ...dim("v", [b.x, nearestAbove(it, trunking)], [b.x, b.y])];
-        }),
-      );
-      const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it));
-      // By the part's mounting (v0.9 E3): its device's one tick, or where it's placed (over a rail, centred or not).
-      const screwed = devices.filter((it) => partMounting(project, page, it) !== "din");
-      const screwedAll = screwed.concat(all.filter((it) => it.kind === "earthbar")).sort((a, b) => a.y - b.y || a.x - b.x);
-      // What's screwed down: from the plate's edges or the nearest thing fitted.
-      stage("Screwed to the plate", screwedAll, (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), (s) => fromNearest(s, all));
-      // What clips to each rail, in order along it: from the one before it, the first from the rail's end.
-      for (const r of rails) {
-        // On this rail: over it, centred or not (v0.9 E3), in order along it.
-        const parts = devices.filter((d) => !screwed.includes(d) && (overRail(page, d) ?? onRail(d))?.id === r.id).sort((a, b) => (r.upright ? a.y - b.y : a.x - b.x));
-        if (!parts.length) continue;
-        const startOf = (a: GaItem) => (r.upright ? box(a).y : box(a).x);
-        const endOf = (a: GaItem) => (r.upright ? box(a).y + a.h : box(a).x + a.w);
-        const gapBefore = (it: GaItem) => {
-          const i = parts.indexOf(it);
-          return i ? startOf(it) - endOf(parts[i - 1]!) : startOf(it) - startOf(r);
-        };
-        stage(
-          `On rail ${pieces.get(r.id) ?? ""}`.trim(),
-          parts,
-          (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(parts.indexOf(it) && gapBefore(it) < 0.5 ? { note: "against the one before" } : {}) }),
-          (s) =>
-            s.flatMap((it) => {
-              const i = parts.indexOf(it);
-              const from = i ? endOf(parts[i - 1]!) : startOf(r);
-              const b = box(it);
-              return r.upright ? dim("v", [b.x, from], [b.x, b.y]) : dim("h", [from, b.y], [b.x, b.y]);
-            }),
-          (it) => `${alikeKey(it)}`,
-          () => true,
-        );
-      }
+    const area = pc ? { w: pc.w, h: pc.h } : { w: gaSize(project, page).w, h: gaSize(project, page).h };
+    // A door is fitted as a whole, by its surface's name, not a leaf's.
+    const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+ R\d+)$/, "") : found?.name) ?? (page.title || "Door");
+    let n = 0;
+    const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
+    for (const s of stepsOf(things, key, aligned)) {
+      const nos = new Map(s.map((it) => [it.id, numberOf?.(it) ?? ++n] as const));
+      const items: PackItem[] = [
+        ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
+        ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, no: nos.get(it.id)! })),
+      ];
+      out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [] });
+      for (const it of s) fitted.add(it.id);
     }
-    // Through a door or a side (v0.9 E5, widening E383's door): every part on it, a meter or a fan as a lamp. Its
-    // cut-outs and drilling first, a row of alike ones a step, from the left and top edges to their centres; then
-    // what's fitted, the same. A part with no cut-out set is marked *cut-out not set* at its centre (v0.9 E6), never a
-    // hole its face's size.
-    if (ga.view === "door-front" || isSideView(ga.view)) {
-      const where = ga.view === "door-front" ? "The door" : `The ${ga.view === "side-right" ? "right" : "left"} side`;
-      const doors = all.filter((it) => it.kind === "device");
-      const centre = (it: GaItem) => {
-        const [cx, cy] = doorHoleCentre(it);
-        return [cx - o.x, cy - o.y] as [number, number];
-      };
-      const sorted = [...doors].sort((a, b) => Math.round(centre(a)[1]) - Math.round(centre(b)[1]) || centre(a)[0] - centre(b)[0]);
-      const cutText = (it: GaItem) => {
-        const c = doorCutout(project, it);
-        return !c ? "cut-out not set" : "d" in c ? `Ø${r1(c.d)}` : `${r1(c.w)} × ${r1(c.h)}`;
-      };
-      const rowOf = (a: GaItem, b: GaItem) => Math.abs(centre(a)[1] - centre(b)[1]) < 1;
-      const centreDims = (s: GaItem[]) => [...s.flatMap((it) => dim("h", [0, centre(it)[1]], centre(it))), ...dim("v", [centre(s[0]!)[0], 0], centre(s[0]!))];
-      const cutTitle = `${where}: cut-outs and drilling`;
-      let n = 0;
-      for (const s of stepsOf(sorted, cutText, rowOf)) {
-        // What's fitted already, and the cut-outs made in earlier steps, light; this step's heavy.
-        const earlier = out.filter((p) => p.of === of && p.title === cutTitle).flatMap((p) => p.items.filter((i) => i.heavy).map(({ no: _no, ...i }): PackItem => ({ ...i, heavy: false })));
-        const items: PackItem[] = [
-          ...light(),
-          ...earlier,
-          ...s.map((it): PackItem => {
-            const c = doorCutout(project, it);
-            const [cx, cy] = centre(it);
-            if (!c) return { id: `${it.id}~cut`, kind: "cutout", x: cx, y: cy, w: 0, h: 0, unset: true, heavy: true, no: ++n };
-            return "d" in c ? { id: `${it.id}~cut`, kind: "cutout", x: cx - c.d / 2, y: cy - c.d / 2, w: c.d, h: c.d, d: c.d, heavy: true, no: ++n } : { id: `${it.id}~cut`, kind: "cutout", x: cx - c.w / 2, y: cy - c.h / 2, w: c.w, h: c.h, heavy: true, no: ++n };
-          }),
-        ];
-        out.push({ title: cutTitle, of, area: { w: o.w, h: o.h }, items, rows: s.map((it, i) => ({ no: n - s.length + i + 1, what: nameOf(project, it), size: cutText(it) })), dims: centreDims(s) });
-      }
-      stage(`${where}: what's fitted`, sorted, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), centreDims, (it) => `${alikeKey(it)}`, rowOf);
-    }
-    // A plate: from the edges it's near.
+  };
+  const fittedOn = new Map<string, Set<string>>();
+  const fittedSet = (page: Page) => fittedOn.get(page.id) ?? (fittedOn.set(page.id, new Set()), fittedOn.get(page.id)!);
+  const alikeKey = (it: GaItem) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.upright ? 1 : 0}|${gaItemDevice(project, it)?.id ?? it.text ?? ""}`;
+  const byPlace = (a: GaItem, b: GaItem) => a.y - b.y || a.x - b.x;
+  const length = (it: GaItem) => `${r1(it.upright ? it.h : it.w)} long`;
+  const layouts = project.pages.filter((p) => p.ga && p.ga.view !== "detail" && !(p.ga.view === "door-front" && doorOwner(project, p) !== p));
+  const platesP = layouts.filter((p) => p.ga!.view === "backplate");
+  const insideP = layouts.filter((p) => p.ga!.view === "door-back");
+  const doorsP = layouts.filter((p) => p.ga!.view === "door-front");
+  const sidesP = layouts.filter((p) => isSideView(p.ga!.view));
+  const screwedOf = (page: Page) =>
+    (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
+  for (const page of platesP)
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), alikeKey, (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }));
+  for (const page of [...platesP, ...insideP]) {
+    const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
+    fit(
+      "Rail and trunking",
+      page,
+      runs,
+      fittedSet(page),
+      (it) => `${it.kind}|${Math.round(it.upright ? it.h : it.w)}`,
+      (it, no) => ({ no, what: it.kind === "rail" ? `DIN rail 35 mm${it.upright ? ", upright" : ""}` : `Trunking ${r1(it.upright ? it.w : it.h)} mm wide${it.upright ? ", upright" : ""}`, size: length(it) }),
+      (it) => pieces.get(it.id),
+    );
+  }
+  for (const page of [...doorsP, ...sidesP]) {
+    const all = page.gaItems ?? [];
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
-    stage("Label plates and legends", plates, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), fromEdges, (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}`, (a, b) => Math.abs(a.y - b.y) < 1);
+    const through = all.filter((it) => it.kind === "device").sort(byPlace);
+    const where = page.ga!.view === "door-front" ? "The door" : `The ${page.ga!.view === "side-right" ? "right" : "left"} side`;
+    fit(`${where}: label plates`, page, plates, fittedSet(page), (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}`, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }));
+    fit(`${where}: what's fitted`, page, through, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }));
+  }
+  for (const page of [...platesP, ...insideP]) {
+    const all = page.gaItems ?? [];
+    const rails = all.filter((it) => it.kind === "rail").sort(byPlace);
+    const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) !== "backplate");
+    for (const r of rails) {
+      const onIt = (d: GaItem) => {
+        const under = overRail(page, d) ?? (d.upright ? uprightRailUnder(page, d) : railUnder(page, d));
+        return under?.id === r.id;
+      };
+      const parts = devices.filter(onIt).sort((a, b) => (r.upright ? a.y - b.y : a.x - b.x));
+      if (!parts.length) continue;
+      const startOf = (a: GaItem) => (r.upright ? a.y : a.x);
+      const endOf = (a: GaItem) => (r.upright ? a.y + a.h : a.x + a.w);
+      const touching = (it: GaItem) => {
+        const i = parts.indexOf(it);
+        return i > 0 && startOf(it) - endOf(parts[i - 1]!) < 0.5;
+      };
+      fit(`On rail ${pieces.get(r.id) ?? ""}`.trim(), page, parts, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }));
+    }
   }
   return out;
 }

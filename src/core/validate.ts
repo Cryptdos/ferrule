@@ -203,7 +203,13 @@ export function parseProject(input: unknown): Project {
   if (isObj(input.layoutRules)) {
     const r = input.layoutRules;
     const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
-    const lr = { ...(pos(r.trunkingRoom) ? { trunkingRoom: r.trunkingRoom as number } : {}), ...(pos(r.spareRail) && (r.spareRail as number) <= 100 ? { spareRail: r.spareRail as number } : {}) };
+    const lr = {
+      ...(pos(r.trunkingRoom) ? { trunkingRoom: r.trunkingRoom as number } : {}),
+      ...(pos(r.spareRail) && (r.spareRail as number) <= 100 ? { spareRail: r.spareRail as number } : {}),
+      ...(pos(r.pilot) && (r.pilot as number) > 0 ? { pilot: r.pilot as number } : {}),
+      ...(pos(r.fixInset) ? { fixInset: r.fixInset as number } : {}),
+      ...(pos(r.fixSpacing) && (r.fixSpacing as number) > 0 ? { fixSpacing: r.fixSpacing as number } : {}),
+    };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }
   if (isObj(input.gaSizes)) {
