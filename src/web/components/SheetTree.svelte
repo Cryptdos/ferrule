@@ -4,6 +4,7 @@
   import { addPage, addSparePage, deletePage, duplicatePage, movePage, setPageType } from "../../core/ops";
   import { sheetCount } from "../../core/panel";
   import NewGaSheetDialog from "./NewGaSheetDialog.svelte";
+  import { portal } from "../portal";
   import { columnOf } from "../../core/geometry";
   import { resolveFields } from "../../core/fields";
   import { benchOf, isBar, requireSymbol } from "../../core/symbols";
@@ -154,6 +155,8 @@
 </script>
 
 <div class="tree">
+  <!-- New surface (v0.9 E1), on the page's body: inside the browser panel it opened half off the window's left edge. -->
+  {#if newGa}<div use:portal><NewGaSheetDialog {editor} onclose={() => (newGa = false)} /></div>{/if}
   <div class="actions">
     <div class="addwrap" use:dismiss={{ isOpen: () => addMenu, close: () => (addMenu = false) }}>
       <button class="icon" title="Add a sheet after this one" onclick={() => add()}><Icon name="plus" size={15} /></button>
@@ -166,7 +169,6 @@
           <button role="menuitem" onclick={() => ((addMenu = false), (newGa = true))} title="The backplate, a door or its inside, laid out at true size under Panel, apart from the sheets">Surface…</button>
         </div>
       {/if}
-      {#if newGa}<NewGaSheetDialog {editor} onclose={() => (newGa = false)} />{/if}
     </div>
     <button class="icon" title="Duplicate this sheet" disabled={!!editor.page.surface} onclick={duplicate}><Icon name="duplicate" size={15} /></button>
     <button class="icon" title="Move it up" disabled={ownIndex <= 0} onclick={() => move(-1)}><Icon name="up" size={15} /></button>

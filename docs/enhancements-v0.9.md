@@ -29,7 +29,7 @@
 
   **To look at once built.** KS-01 and CP-02: their surfaces under *Panel*; a layout sheet with the backplate and the door side by side at one scale; a view with its dimensions and one without; the set printed with that sheet and with it deleted; *Export layouts…*; the plates and the pack exported from a project with no view placed.
 
-- [ ] **E2. A layout places in whole millimetres.** *Tweak. Layout. E10. The layout's moves, sizes and snaps (`ga.ts`, `ops.ts`, `Canvas.svelte`: positions round to half a millimetre today). Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. Before E10.*
+- [x] **E2. A layout places in whole millimetres.** *Built: PR 445.* *Tweak. Layout. E10. The layout's moves, sizes and snaps (`ga.ts`, `ops.ts`, `Canvas.svelte`: positions round to half a millimetre today). Raised and ruled 15 Dec 2026 in chat, on build 0.8.243. Before E10.*
 
   **What's wanted.** *Your remark:* half a millimetre is accurate to the layout but never got with a tape measure, so the layout needs changing to whole millimetre increments.
 

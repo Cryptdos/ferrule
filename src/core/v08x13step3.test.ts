@@ -19,10 +19,10 @@ describe("E313: a rail too small for a whole slot is drawn solid", () => {
     expect(railSlots({ w: 100, h: 12 }).slots).toEqual([]);
     expect(railSlots({ w: 12, h: 100, upright: true }).slots).toEqual([]);
   });
-  test("KS-01 has rails of 20, 15 and 7.5 mm beside the 28 mm one, each solid", () => {
+  test("KS-01 has rails of 20, 15 and 8 mm beside the 28 mm one, each solid", () => {
     const { project } = buildKs01(null);
     const rails = project.pages.flatMap((p) => p.gaItems ?? []).filter((i) => i.kind === "rail" && i.h === 35 && i.w < 26);
-    expect(rails.map((r) => r.w).sort((a, b) => a - b)).toEqual([7.5, 15, 20]);
+    expect(rails.map((r) => r.w).sort((a, b) => a - b)).toEqual([8, 15, 20]);
     for (const r of rails) expect(railSlots(r).slots).toEqual([]);
   });
 });

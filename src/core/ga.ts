@@ -1336,11 +1336,8 @@ export function nearestDimTarget(targets: DimTarget[], v: number, across: number
   return best?.t ?? null;
 }
 
-/** How a number of mm is written on a dimension: whole mm, or to 0.5 mm. */
-export const dimText = (mm: number) => {
-  const r = Math.round(Math.abs(mm) * 2) / 2;
-  return Number.isInteger(r) ? String(r) : r.toFixed(1);
-};
+/** How a number of mm is written on a dimension: whole mm (v0.9 E2; it was to 0.5 mm). */
+export const dimText = (mm: number) => String(Math.round(Math.abs(mm)));
 
 /** Baseline dimension lines are stacked this far apart (sheet units), away from the panel. */
 export const DIM_STEP_UNITS = 4;
@@ -1900,6 +1897,29 @@ export function doorCode(lines: string[], radius: number, smallest: number): { s
 /** The centre of a door device's hole: the middle of the device itself, wherever its legend is (v0.8 E5, E189). */
 export function doorHoleCentre(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">): [number, number] {
   return [it.x + it.w / 2, it.y + it.h / 2];
+}
+
+/**
+ * Whole millimetres where a builder measures (v0.9 E2): a device through a door by its cut-out's centre; a rail, a run
+ * of trunking, a label plate, an earth bar and anything screwed down by its corner, a rail's and trunking's length
+ * whole too. A device keeps its real size, and a part clipped to a rail isn't touched: it isn't marked out. A
+ * dimension, a detail and a frame are paper, not panel, and aren't either.
+ */
+export function wholeMm(project: Project, page: Page, it: GaItem): void {
+  if (it.dim || it.kind === "dim" || it.kind === "detail" || it.kind === "frame") return;
+  if (it.kind === "device" && (railUnder(page, it) || uprightRailUnder(page, it))) return;
+  if (it.kind === "device" && doorDevicePart(project, it)) {
+    const [cx, cy] = doorHoleCentre(it);
+    it.x = Math.round(cx) - it.w / 2;
+    it.y = Math.round(cy) - it.h / 2;
+    return;
+  }
+  it.x = Math.round(it.x);
+  it.y = Math.round(it.y);
+  if (it.kind === "rail" || it.kind === "trunking") {
+    if (it.upright) it.h = Math.max(1, Math.round(it.h));
+    else it.w = Math.max(1, Math.round(it.w));
+  }
 }
 
 /** Put a door device's legend on another side (v0.8 E5): only the legend moves; the device stays (E189). Above is the start (E180). */

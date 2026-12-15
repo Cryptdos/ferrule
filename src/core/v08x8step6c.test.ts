@@ -111,7 +111,7 @@ describe("E149: an earth bar on the layout", () => {
     const q = newProject("x");
     const b = plate(q);
     const it = addEarthBar(q, b.id, [300, 400]);
-    expect([it.kind, it.x, it.y, it.w, it.h]).toEqual(["earthbar", 165, 392.5, 270, 15]);
+    expect([it.kind, it.x, it.y, it.w, it.h]).toEqual(["earthbar", 165, 393, 270, 15]);
     expect(earthBarSize(it)).toEqual({ length: 270, width: 15, points: 10, hole: "M5" });
     expect(it.tag).toBeUndefined();
   });

@@ -811,9 +811,10 @@ export interface CutRow {
 /** An item's section and its cut length, or nothing where it isn't cut (v0.8 E382). */
 function cutOf(it: GaItem): { section: string; length: number } | null {
   const up = !!it.upright;
-  const len = Math.round((up ? it.h : it.w) * 2) / 2;
+  // Cut to whole millimetres (v0.9 E2).
+  const len = Math.round(up ? it.h : it.w);
   if (it.kind === "rail") return { section: "DIN rail 35 mm", length: len };
-  if (it.kind === "trunking") return { section: `Trunking ${Math.round((up ? it.w : it.h) * 2) / 2} mm wide`, length: len };
+  if (it.kind === "trunking") return { section: `Trunking ${Math.round(up ? it.w : it.h)} mm wide`, length: len };
   if (it.kind === "earthbar") return { section: `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`, length: Math.round(Math.max(it.w, it.h) * 2) / 2 };
   return null;
 }
