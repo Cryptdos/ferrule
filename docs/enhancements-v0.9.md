@@ -149,11 +149,347 @@
 
   **To look at once built.** CP-02 unfolded in Simulate: a hand-off-auto turned on the door, its relay lit on the plate; a breaker clicked on the plate, what it feeds going dark.
 
+## v0.9's second build: from testing 0.9.13
+
+*Logged 15 Dec 2026 from your QA of 0.9.13 (v0.9's first build); the same evening you ruled them the list for v0.9's next build. Not yet planned: the plan, its order and its parts come next. Pointers are as read at 0.9.13.*
+
+### The panel
+
+- [ ] **E12. The panel on one canvas, at 1 to 1.** *Feature. Layout. E1, E4, E8. The surfaces as pages (`page.ga`, `ga.ts`), the browser's *Panel* group (`tiles.ts`, `Tiles.svelte`), `panelview.ts` (E8's whole picture), *Detail* (`frameView`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build. The file format moves on.*
+
+  **What's wanted.** *Your remarks:* panel pages aren't an infinite canvas, and panels aren't drawn at 1 to 1. Instead of a sheet for each surface, have each layout shown on one infinite canvas. A layout only needs an A4 layout and a set scale where it's placed on a drawing sheet.
+
+  - One canvas for the panel, at 1 to 1, where all its views are placed and laid out: its surfaces (backplate, door, sides), the door from inside, and net views, each where you put it.
+  - **No switching between views** (ruled 15 Dec 2026): E8's *One surface*, *Side by side* and *Unfolded* bar goes; what it showed is laid out on the canvas, worked on there, and Simulate (E11) runs on the canvas.
+  - Anything to be added to a drawing sheet is added as a *Detail* is now: a view of part or all of the canvas, placed at a set scale.
+  - A view of a surface is placed on a drawing sheet at a set scale, as E1 has it now; the canvas itself isn't printed.
+  - The door stays one surface, its inside a view of it (E1's ruling). A *Detail* stays a view placed on a sheet.
+  - Notes on a surface (panel data, build notes) move off it: see E14 and E13.
+
+  **To look at once built.** KS-01 and CP-02: the whole panel on the canvas, worked on at 1 to 1; a view of the backplate placed on a sheet at a set scale; parts lined up across surfaces.
+
+- [ ] **E13. Layouts exported as generated views.** *Feature. Output. E1, E12. *Export layouts…* (a surface a page, from the surfaces as drawn). Raised 15 Dec 2026 in chat, on build 0.9.13. After E12.*
+
+  **What's wanted.** *Your remarks:* export layouts should be more generated, in the manner of a multi-view orthographic projection, split across pages as required to fit; not pulled from the layout pages, as the panel moves to one canvas. Annotate's sections, such as panel data and build notes, get a sheet of their own in the export instead of sitting on a layout sheet as on KS-01's.
+
+  **To look at once built.** KS-01's layouts exported: the views laid out as an orthographic set across pages; its panel data and build notes on a sheet of their own.
+
+- [ ] **E14. One place for the panel's settings.** *Feature. Layout. E4, E9. The panel's details (`ga.enclosure`), *Panel's rules of thumb* (`project.layoutRules`, in a surface's settings), panel data and build notes (Annotate). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: a *Panel* window from Layout's bar.*
+
+  **What's wanted.** *Your remarks:* the panel's details, its rules of thumb and its panel data and build notes have no one place where they're all set up.
+
+  - A *Panel* window, opened from Layout's bar: the enclosure, the rules of thumb, and the panel data and build notes.
+  - It carries the same design, layout and features as Design's window has now (ruled 15 Dec 2026).
+
+  **To look at once built.** KS-01: every panel setting in the one place; changing one there changes it where it's used.
+
+- [ ] **E15. The browser's groups: the same tools, sized to their contents.** *Tweak. Layout, Sheets. E1. `tiles.ts`, `Tiles.svelte`, the browser's *Sheets* and *Panel* groups. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Panel* has the same dropdown in the browser as *Sheets* and the layout tools have. Each group grows to fit its contents, up to a third of the browser's height at most, and scrolls beyond that.
+
+  **To look at once built.** KS-01's browser: *Panel*'s dropdown; a short group shrunk to its contents, a long one stopped at a third.
+
+- [ ] **E16. Names and Guides as buttons on the top bar.** *Tweak. Layout, the interface. The top bar's *Symbols* button and Select; *Names* (v0.8 E381) and the level guide (E8). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Names* is a view option: an icon by *Symbols* on the top bar. *Guides* is a modifier: an icon button by Select.
+
+  **To look at once built.** Both buttons on the bar, on and off, on KS-01's backplate.
+
+- [ ] **E17. Rails numbered on the layout; a part's cut number off it.** *Tweak. Layout. E9, E10. The numbered badge drawn on a part on a layout (`GaLayer.svelte`); Check's rail lines (*Rail 3: 313.4 of 330 mm*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** The badge showing a part's cut number on the layout comes off: it's for building, not for the layout. The badge is used instead on each DIN rail, with its number, so Check's capacity lines can be matched to a rail by looking, without clicking each rail to read its name.
+
+  **To look at once built.** KS-01's backplate: each rail's number on it, matching Check's lines; no cut numbers on the parts.
+
+- [ ] **E18. The panel in 3D, in blocks, to look at.** *Feature. Layout, Check. E4, E7, E8. A part's width, height and surface, the enclosure's depth and a device's depth (E4), a lever's swing (E7). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build.*
+
+  **What's wanted.** *Your remarks:* not 3D editing, but a view in 3D of a virtual panel, as another level of verification over the design: interferences between door parts and backplate parts, conflicts with side equipment, and how a door handle follows back onto the backplate. Cubes are fine, no real shapes.
+
+  - For review only: no editing and no Simulate; for seeing how parts fit and meet.
+  - Each part a block of its size and depth on its surface.
+  - The panel's walls translucent, the amount altered by a control.
+  - The door shown shut, or open.
+
+  **To look at once built.** KS-01 in 3D: the door's parts against the backplate's with the door shut, the fan on the right side, the isolator's handle in line with its body.
+
+### The build pack
+
+- [ ] **E19. The checklist's tables one under another.** *Tweak. Output. E10. The checklist page (`PackPrint.svelte`): *Holes* and *Parts to fit* side by side. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** The tables stacked one under another, not side by side, so every column has room and nothing is cut short with *…* (KS-01's tags are, today). Their headings, *Holes* and *Parts to fit*, in larger text, so they read as titles.
+
+  **To look at once built.** KS-01's checklist: each table full width, every tag in full, the headings clear.
+
+- [ ] **E20. Marking out in passes, the figures 5 mm apart.** *Tweak. Output. E10. `marksOf`, `runsOf`, `splitOf` (`buildpack.ts`), the mark-out page (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* marks such as 19 and 20 mm are so close on the drawing that it's hard to tell which figure is for which mark. Several mark-outs a piece, each showing only figures at least 5 mm apart; each pass adds more marks. For 4, 5, 10, 12, 15, 18 and 19 mm: the first pass 4, 10, 15; the second 5, 12, 18; the third 19.
+
+  - A figure goes on the first pass where it's at least 5 mm from every figure already on it. A mark has a figure across and one down: both clear 5 mm on its pass.
+  - A later pass shows the marks made already, greyed and without their figures.
+
+  **To look at once built.** KS-01's backplate: its passes, no two figures on a pass closer than 5 mm, each figure plainly its mark's.
+
+- [ ] **E21. *Equal pitches* said plainly.** *Tweak. Output. E10. `runsOf` (`buildpack.ts`: *equal pitches N*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Equal pitches 145* means the marks along that row or column are each 145 mm from the next. Say it as a builder would: *3 at 145 mm centres*.
+
+  **To look at once built.** KS-01's backplate mark-out: the note beside its row.
+
+- [ ] **E22. Like fitting jobs together, up to four a step.** *Tweak. Output. E10. `stepsOf` (`buildpack.ts`: things aligned at one measurement down go in one step), the fitting pages (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* steps 29 to 35 are independent of each other and each is the same operation with nothing particular to it (no fixings); they could be rolled into one or two steps. Group jobs that are alike and don't depend on each other, up to four a step: more gets overwhelming. The drawing moves to the right so the table can list every item of the step.
+
+  **To look at once built.** KS-01's pack: its door's parts in steps of up to four; a step's table listing each.
+
+- [ ] **E23. A plate fixed by holes says its fixings.** *Missing. Output. E10, E25. The pack's *The door: label plates* step. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A label plate fixed with holes is fitted with nothing in its step to say fixings are needed, or that its holes are to be fixed into. Its step names the fixings, how many, and the holes they go in.
+
+  **To look at once built.** KS-01's PHASES plate's step: its fixings and its two holes.
+
+- [ ] **E24. Terminal strips built up a piece at a time.** *Feature. Output. E10. The pack's last step (KS-01's 76: the terminal blocks as one step); the strip as built (`StripWindow.svelte`, its pieces). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A step by step for building up each terminal strip, one piece after another in order along the rail: for example a feed-through 2.5 mm², then three feed-through 4 mm², then an end plate, and so on, with its end clamps and marker carrier. A run of the same piece may be one line with its count.
+
+  **To look at once built.** KS-01's strip X5 built up in the pack, piece by piece, matching its strip window.
+
+- [ ] **E25. Push rivets: a label plate's standard fixing.** *Tweak. Output, Label plates. E10, E23. A plate's fixing holes (Ø4 today) and the pack's fixings count (`fixingsCount`, `fixingsAlong`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* the most common plate fixing is a nylon push rivet for a 3.1 to 3.2 mm hole gripping 3.0 to 4.0 mm, which covers thin and thick wall panels with a standard engraved plate. It's the default:
+
+  - a plate's fixing hole is Ø3.2 by default (Ø4 today);
+  - the pack counts the rivets with the fixings, and E23's step names them: *push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip, head Ø6.4*.
+
+  **To look at once built.** KS-01's plates and pack: Ø3.2 holes, the rivets counted and named.
+
+### Door parts and plates
+
+- [ ] **E26. A selector's and a rotary handle's positions at set angles.** *Feature. Layout, Devices. E7. `SELECTOR_ANGLES`, `selectorPlate` (`ga.ts`); a rotary handle's off and on. Raised 15 Dec 2026 in chat, on build 0.9.13. Rare, but worth supporting.*
+
+  **What's wanted.** Each position's angle set, as a clock face, for a selector and a rotary isolator handle:
+
+  - defaults as now: two positions at 12 and 3; three at 10, 12 and 2, usual for small three-position switches;
+  - any position may be set: a larger handled three-position switch at 90° each (9, 12, 3); a 0–1 handle that turns 6 to 9 rather than 12 to 3.
+
+  **To look at once built.** KS-01's SOURCE selector at 9, 12, 3, and back; a two-position handle at 6 and 9: its drawing, its plate's words and Simulate's.
+
+- [ ] **E27. Every legend plate has a label plate's features.** *Tweak. Layout, Label plates. The legend plate on a door part (`legendPlate`: colour, text colour, fixing) beside a label plate's (symbols, text sizes, second line and the rest). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A part's legend is a label plate, but without a label plate's features. All plates have the same feature set: symbols, text sizes and the rest, on a legend plate as on a label plate.
+
+  **To look at once built.** A lamp's legend plate on KS-01's door given a symbol and a larger text size: its drawing and its line in the label plates export.
+
+- [ ] **E28. A legend from its part's schematic label; a label isn't changed on the layout.** *Tweak. Layout. A door part's legend and a device's label on a layout (`GaProps.svelte`); *Names* (v0.8 E381). Raised 15 Dec 2026 in chat, on build 0.9.13. Asked for before.*
+
+  **What's wanted.**
+
+  - A part with a legend (a lamp, a push button, a selector) can take its legend from its schematic label, and update it from there; its legend may still differ from its label.
+  - Only a legend can be written over. A device's label (or tag) isn't changed on the layout: *Names* switches between labels and tags.
+
+  **To look at once built.** KS-01's lamp P1-23: its legend taken from its schematic label, then the label changed on its sheet; a device's Properties with no label to type.
+
+- [ ] **E29. A door handle links to its isolator on the backplate.** *Tweak. Layout. The handle's Properties (`GaProps.svelte`: links to its schematic and *In Design*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A door handle has links to its schematic and to Design, but none to the part it works on the backplate. A link from the handle to its isolator's body on the backplate, and back.
+
+  **To look at once built.** KS-01's Q10-16 handle: its link to the body on the backplate, and the body's back.
+
+- [ ] **E39. A door handle drawn as it looks.** *Tweak. Layout. E7. A rotary handle's drawing on a door (`GaLayer.svelte`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13, from a picture of a range of enclosed isolators (not kept).*
+
+  **What's wanted.** A rotary isolator handle drawn more like the real thing, and more pleasing to look at: a square base, the grip across it, a pointer at its end, in the handle's colour over a dark base. Generic: no maker's look or name.
+
+  **To look at once built.** KS-01's door handles, rotary and lever, on the canvas and printed, at off and at on.
+
+- [ ] **E40. A door handle's type is shown on the handle.** *Tweak. Layout, Devices. E7, E33. The handle's type and lever length are on its isolator's device only (`DeviceProps.svelte`, for a device of kind *isolator*), and the handle's *Devices →* link to it does nothing (E33). Raised 15 Dec 2026 in chat, on build 0.9.13: "can't find anywhere to configure a door handle from one type to the next".*
+
+  **What's wanted.** A handle's Properties show its type (rotary or lever) and a lever's length, from its device as its cut-out is, with *Devices →* to change them there.
+
+  **To look at once built.** KS-01's Q10-16 handle: its type and length in Properties, the link to its device, the type changed there and the door redrawn.
+
+### The label plates export
+
+- [ ] **E30. The plates' drawings start on a fresh page.** *Tweak. Output. `PlatesPrint.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A plate's drawing (KS-01's LP1) isn't started on the page the table is on: a page break after the table, and the drawings from a fresh page.
+
+  **To look at once built.** KS-01's label plates export: the table's last page, then LP1 at the top of the next.
+
+- [ ] **E31. A cut-out's size keeps off the engraving.** *Fix. Output. A plate's drawing (`PlatesPrint.svelte`): its cut-outs' Ø callouts. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Ø22.3* is drawn over the plate's engraved words (a selector's ON). A cut-out's size is placed clear of the engraving.
+
+  **To look at once built.** KS-01's plates with cut-outs under words: every Ø clear.
+
+### Fixes
+
+- [ ] **E32. A terminal can be given only a terminal's device.** *Fix. Devices. `StripWindow.svelte`: *Change device to…* lists the devices of the terminals' kind and every device with no kind (KS-01's filter fan and energy meter have none). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** Terminals picked in the strip window are offered terminal devices only: never a fan or a meter.
+
+  **To look at once built.** KS-01's strip X5: *Change device to…* with a feed-through picked.
+
+- [ ] **E33. A door handle's *Devices →* goes to its device.** *Fix. Layout. `GaProps.svelte`'s cut-out link calls `gaItemDevice` (`ga.ts`), which gives nothing for a part (`it.part`), so the click does nothing. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Devices →* on a handle opens the Devices window at its isolator's device.
+
+  **To look at once built.** KS-01's Q10-16 handle: the link.
+
+- [ ] **E34. A door part with a device: its cut-out is its device's.** *Fix. Layout. E5. `GaProps.svelte`: with no cut-out on its device, the field falls back to one typed on the part. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A part given a device takes its cut-out from the device only: read only, and where the device has none, *Not set: set it in Devices →*. A part with no device keeps the field to type.
+
+  **To look at once built.** KS-01's lamp P1-23 (its device with no cut-out): the field read only, its note and link.
+
+- [ ] **E35. The *Mounting* list closes on a click beside it.** *Fix. Layout. E3. The *Mounting* list in a part's Properties (`GaProps.svelte`). v0.8 E361's case (parked: not made to fail). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** Clicking off the *Mounting* list closes it.
+
+  **To look at once built.** KS-01: a backplate part's *Mounting* opened, then a click on the canvas and one elsewhere in Properties.
+
+- [ ] **E36. Short codes filled in on a layout.** *Fix. Layout. A text on a layout (`GaLayer.svelte`); `resolveFields` (`fields.ts`) fills a plate's words but not this text. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** A short code (*{project:panelName}*) placed in a text on a layout shows its text, on the canvas and in print.
+
+  **To look at once built.** KS-01's layout text with the panel's name, on screen and exported.
+
+- [ ] **E37. A layout prints as it's drawn.** *Fix. Output, Layout. The layout on screen (`GaLayer.svelte` in the editor) beside the layouts export (the same layer in print). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* they need to be identical, otherwise the layout designed isn't what's printed. Pixel-diffing KS-01's layout on screen against its export shows:
+
+  - a lamp's lens: hatched on screen, transparent (or a fine moiré) in the export;
+  - a legend's words wrap differently: *PRE FILTER* one line on screen, two larger lines in the export;
+  - the SOURCE selector's words (MAINS, OFF, GEN) fit its plate on screen and run over it in the export, so Check, measuring the layout, says nothing.
+
+  **To look at once built.** KS-01's door on screen and exported, side by side and diffed: the lenses, PRE FILTER and SOURCE alike.
+
+- [ ] **E38. The serial number on every print-out.** *Tweak. Output. v0.8 E385 (the serial number went with the title block). The head every export has. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: the answer to v0.8 E385's call.*
+
+  **What's wanted.** The project's serial number on every print-out: a line in each export's head.
+
+  **To look at once built.** KS-01's exports: the serial number in each head.
+
+### Design
+
+*From your QA of Design on 0.9.13, the same evening, and the review it asked for: `design-review.md` in this folder takes Equipment apart as the pattern (P1 to P10) and goes view by view. Where the review and an entry disagree, the entry wins.*
+
+- [ ] **E41. Check is a window, everywhere.** *Tweak. Check, Design. Turns round v0.8 E348's call (Check in the fly-out's place in Design). `DesignView.svelte` (the `checkfly` side bar), `ChecksDialog.svelte` (the window elsewhere). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* open in Design, Check draws over the set-up and expectations side bar, so it isn't a working setup as a side bar. Check is a window in Design as everywhere else, with the side bar's look (its coloured chips with counts, *Hide info*); the side bar goes. *Show* and *← Back to Check* stay.
+
+  **To look at once built.** KS-01 in Design: Check opened over a point's open fly-out, both usable; Check from Draft, the same window.
+
+- [ ] **E42. Design's bar: its buttons in their usual place.** *Tweak. Design. v0.8 E348 (the bar's *Check* and *Schedules* pushed right; *Place as sheet* and *Export PDF* on a network's page). `DesignView.svelte`, the bar's snippets. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* why are these right justified? We've not done this before. The bar's buttons follow on from the left after the views, as other bars' do: *Check*, *Schedules*, *Devices* (E43), then *Place as sheet* and *Export PDF*, moved up from the network's page, enabled where the view has something to place or export.
+
+  **To look at once built.** Design's bar on each view; *Place as sheet* and *Export PDF* on Network.
+
+- [ ] **E43. Devices is a window, from Design's bar.** *Tweak. Design, Devices. Rewords R12 (*Parts' Devices opened in Design*); v0.8 E348 (Devices as Parts' tab). `DesignView.svelte` (`partsShow === "devices"`: Parts' *Parts* and *Devices* tabs, with *Project* and *Library* inside), `DevicesWindow.svelte`. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* there's no Devices button in Design's top bar; Parts → Devices shows a Devices tab, and we voted against nested tabs; Devices should remain a window, as it is everywhere else. A *Devices* button on Design's bar opens the Devices window; Parts' *Devices* tab goes, and Parts' list head's *Devices* opens the window.
+
+  **To look at once built.** KS-01: *Devices* from Design's bar and from Parts' list head, the same window; no tabs in Parts.
+
+- [ ] **E44. Every device's page shows its kind's section.** *Fix. Devices. E3, E7, E9. `DeviceProps.svelte`: the section named for its kind is shown only where the kind drives a non-electrical field, or is a lamp, push button, selector, earth bar or plant; so for an isolator (among others) E7's *Handle* and *Lever length*, E3's *Mountings* and E9's *Clear above*, *below* never show. Raised 15 Dec 2026 in chat, on build 0.9.13: "I really can't see an option anywhere for this door isolator device to allow me to set handle details". **First of this build: E7's handle can't be set without it.***
+
+  **What's wanted.** Every device's page shows its kind's section with everything its kind sets on its part.
+
+  **To look at once built.** KS-01's *Isolator 2P 20 A*: *Handle*, *Lever length*, *Mountings*, *Clear above*, *below*; an MCB's and a relay's pages, their mountings and clearances.
+
+- [ ] **E45. Device kinds in order, under headings.** *Tweak. Devices. `SUITS` (the device's *Suits* list). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Suits* is massive now and unorganised: alphabetical, under group headings (for example *Coils and relays*, *Protection and switching*, *Terminals and strip parts*, *Power*, *On the door*, *Other*). The Devices window's *Every kind* filter in the same order.
+
+  **To look at once built.** A device's *Suits* list and the window's filter.
+
+- [ ] **E46. A list's scroll area reads as one.** *Tweak. The interface. Design's lists and the Devices window's. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** The background of a list's scroll area a slightly lighter tint than the panel round it, in both themes, so it's evident it scrolls.
+
+  **To look at once built.** The Devices window's list, Equipment's, Parts', Controller's and Network's, dark and light.
+
+- [ ] **E47. The controller's overview of every module's channels comes back.** *Feature. Controller. v0.8 E348 (the rail and a module's page, the overview gone). `ControllerView.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* we've lost the overview where we could see all the modules at once; it was a much better implementation, easy to see the layout of the IO at a glance. With the controller picked, or no module, the page shows every module side by side in rail order, each with its channels and their points; picking a module there or on the rail opens its page.
+
+  **To look at once built.** KS-01's and CP-02's controllers: the overview, every module's channels in sight; a module picked from it.
+
+- [ ] **E48. A module's actions in sight, above its channels.** *Tweak. Controller. v0.8 E348 (*← Move*, *Move →*, *Terminals…* and *Delete* under the fly-out's steps). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* moving, terminals and delete have all been nested; we wanted them all visible above the channels. A module's page head as Equipment's (review P4, P5): *Set up*, *Terminals*, *← Move* and *Move →* as buttons in its head; *Delete* in its *···*.
+
+  **To look at once built.** KS-01's A33-7: its head's buttons, a move, its terminals, *Delete* in *···*.
+
+- [ ] **E49. A part is offered only devices of its kind.** *Fix. Design, Devices. E32's cause, wider: a device with no kind is offered to every part (`StripWindow.svelte`'s `!d.kind`; a module's *Device* step offers KS-01's energy meter and filter fan). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** Every *Device* list (a module's, a plant's, a part's, a strip's) offers devices of the part's kind only. A device with no kind is offered nowhere until it's given one, and the Devices window says so on it.
+
+  **To look at once built.** KS-01: A5-6's *Device* step (modules only); X5's *Change device to…* (terminals only, with E32).
+
+- [ ] **E50. A plant's device list sorted, with a search.** *Tweak. Equipment. A plant's *Device* step (`PlantSetUp.svelte`): every suiting device, in no order. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** The list sorted by name, with a search at its top; it can get quite long.
+
+  **To look at once built.** KS-01's U1-51 *Device* step: sorted, filtered as typed.
+
+- [ ] **E51. *Devices on it* fits its rows.** *Tweak. Network. A network's *Devices on it* card (a set height). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** The card fits its contents, with a least height.
+
+  **To look at once built.** KS-01's *M-Bus from the gateway* (one row and a set) and *LAN with a set*.
+
+- [ ] **E52. *Add equipment* at the list's head.** *Tweak. Network. *+ Add equipment…* at the foot of Network's list. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *+ Add equipment* beside *+ Network* at the top of the list (review P2).
+
+  **To look at once built.** Network's list head.
+
+- [ ] **E53. A network's kind offered by its protocol.** *Fix. Network. A network's set-up: *Protocol*, then *Kind*, *LAN* or *Bus*, whatever the protocol. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** M-Bus can't be a LAN. *Kind* offers only what the protocol can be: an Ethernet protocol a LAN, a serial one (RS-485, M-Bus) a bus; where only one fits, it's set and not asked.
+
+  **To look at once built.** A new network set to M-Bus, to Modbus RTU and to BACnet/IP.
+
+- [ ] **E54. Network equipment's ports edited in place.** *Tweak. Network. Turns round R49 in part (every Design view a list, a page and its fly-out). A piece of equipment's page: a read-only *Ports* table at the top, edited in a fly-out. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* ports at the top and a side bar is overkill; put them at the bottom for continuity with *Devices on it*, and edit in place. The ports a card under the diagram, edited where they are: kind, name, *Powers it*, ✕, and *Add*. No fly-out for them; the equipment's kind, device and description in its head's *Set up*.
+
+  **To look at once built.** KS-01's U18-33: a port added, renamed and removed in place.
+
+- [ ] **E55. *Renumber* with prefix *Other…* shows its box.** *Fix. Equipment. A plant's *Tag* step: *By Renumber*, *Prefix: Other…*, and no box appears to type the prefix in. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** Picking *Other…* shows the box for the prefix, and it's used.
+
+  **To look at once built.** KS-01's lift alarms (Q?): prefix *Other…*, *LA* typed, renumbered.
+
+- [ ] **E56. *Mark* shows what each mark is.** *Tweak. Equipment. A plant's *Mark* step: eleven chips in a loose wrap. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+
+  **What's wanted.** *Your remarks:* the mark layout is messy, and it doesn't show what the mark would actually be. Tidy rows of tiles, each with its mark drawn as it will be on the sheet, its name under it.
+
+  **To look at once built.** KS-01's lift alarms' *Mark* step.
+
+- [ ] **E57. Design's views follow Equipment's pattern.** *Tweak. Design. `design-review.md` (this folder): Equipment's pattern P1 to P10, and each view's gaps. `DesignView.svelte` and its views. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: "this equipment screenshot is a really good example of a very strong design; the rest of Design could inherit from here". After E41 to E56.*
+
+  **What's wanted.** Every view's page head, cards, toggles and fly-out as Equipment's, past what the entries above already do:
+
+  - a page's head: icon tile, title, summary; icon buttons at its right that light while what they open is open; *···* for what's needed now and then (Parts' *Go to it* there, not a text button among the icons);
+  - each card titled with its icon, count and *?*, its own action at its right (Network's diagram as a titled card);
+  - one way to do a thing (Parts' card's *Set up* link goes: the head's button does it);
+  - lists one width across the views.
+
+  **To look at once built.** One sweep of every view beside Equipment's, dark and light.
+
+- [ ] **E58. A point's fly-out: a space between its sentences.** *Fix. Equipment. A power point's fly-out: *…its device's, Supply fan drive 230 V.Set on its device.* Found in the review's sweep, 15 Dec 2026, on build 0.9.13.*
+
+  **What's wanted.** The two sentences spaced.
+
+  **To look at once built.** KS-01's U1-8, its Power point's fly-out.
+
 ## Carried from v0.8, to rule
 
 *Not entries: nothing here is built until it's ruled and logged as one. Each is as its build left it. From `..\v0.8.0 Notes\qa-v0.8.231.md`, `qa-v0.8.243.md` and the sixteenth build's plan, §5 and §6.*
 
-- **Parked: v0.8 E361** (a list in Properties that won't close on a click beside it): not made to fail in Chrome here. Which browser do you test in, which list, Properties docked or floating, and where was the click?
+- **Parked: v0.8 E361** (a list in Properties that won't close on a click beside it): seen again on 0.9.13 in the *Mounting* list, logged as E35.
 - **KS-01 sheet 16's four legs,** and **CP-01 sheet 28's FAULT legs, white across the link** (v0.8.x16 step 4): as built, to judge.
 - **v0.8 E362:** a contactor's main contacts always print their coil's label where they've none of their own, with no setting. Right?
 - **v0.8 E363:** each pole's code beside the pole, the positions table on the sheet, read only. **CP-02's hand-off-autos** have their table off: should they show it (room made beside each)?
@@ -164,8 +500,7 @@
 - **CP-02's cover:** the *Wire sizes* table has grown down over the *Rails* and *Construction notes* text, in every build back to 0.8.212.
 - **CP-02's 0 V (v0.8 E341):** its universal modules' commons are on the DC 0 V; the fan's speed returns to the controls' 0 V and the pressure transmitters' to G0; Check warns five times. Redraw CP-02 with a bond or the returns moved, or is the check wrong?
 - **CP-02's and BMS-01's analogue cables (v0.8 E342):** none drawn screened: 25 and 7 warnings. Redraw them screened, or should a cable whose *Cable* says *screened* count?
-- **v0.8 E348:** the fly-out beside the page from about 1460 px and over it below; Check in the fly-out's place; Schedules still a window; the order of each set-up's steps.
+- **v0.8 E348, the order of each set-up's steps:** as built, to judge (its other calls closed by E41 to E43).
 - **v0.8 E338, E339:** a relay output's most is per channel, not for a common several share; running current only, no inrush.
-- **v0.8 E385:** the serial number went with the title block. A sixth line in the head?
 
-*Closed by v0.9's entries, not asked again:* v0.8 E378's *Mounting: Door* for another kind of device (E3 and E5: it's offered on a door); **CP-02's controller off its rail's centre** (v0.8 E383's call: E3 decides what's on a rail); v0.8 E386's six a step and its dimensions (E10).
+*Closed by v0.9's entries, not asked again:* v0.8 E348's calls (E41 to E43, E57); v0.8 E385's serial number (E38: on every print-out); v0.8 E378's *Mounting: Door* for another kind of device (E3 and E5: it's offered on a door); **CP-02's controller off its rail's centre** (v0.8 E383's call: E3 decides what's on a rail); v0.8 E386's six a step and its dimensions (E10).
