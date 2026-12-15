@@ -2453,3 +2453,51 @@ export function depthClashes(project: Project): { a: DepthBox; b: DepthBox }[] {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// A door isolator's lever handle (v0.9 E7)
+
+/** A handle's lever (v0.9 E7): its isolator's device says *Lever*, with its length; null for a rotary grip. */
+export function leverOf(project: Project, it: GaItem): { length: number } | null {
+  if (it.kind !== "device" || it.part !== "handle") return null;
+  const dp = doorDevicePart(project, it);
+  const dev = dp ? elementDevice(project, dp.el) : undefined;
+  if (dev?.handle !== "lever") return null;
+  // With no length typed, as long as its handle is wide: it's never guessed past what's drawn.
+  return { length: dev.leverLength ?? Math.max(it.w, it.h) / 2 };
+}
+
+/**
+ * Its swing (v0.9 E7), seen from the front: a quarter turn from off (its arm up, at 0) to on (to the right, at I), about
+ * its shaft at the handle's centre, out to its length.
+ */
+export function leverSwing(it: Pick<GaItem, "x" | "y" | "w" | "h">, length: number): { cx: number; cy: number; r: number } {
+  return { cx: it.x + it.w / 2, cy: it.y + it.h / 2, r: length };
+}
+
+/** Whether a box meets a lever's swing (v0.9 E7): the quarter disc up and to the right of its shaft. */
+export function swingMeets(s: { cx: number; cy: number; r: number }, b: { x: number; y: number; w: number; h: number }): boolean {
+  const e = 0.01;
+  // The box clipped to the quarter's square, then its nearest point to the shaft within the length.
+  const x0 = Math.max(b.x, s.cx);
+  const x1 = Math.min(b.x + b.w, s.cx + s.r);
+  const y0 = Math.max(b.y, s.cy - s.r);
+  const y1 = Math.min(b.y + b.h, s.cy);
+  if (x1 - x0 <= e || y1 - y0 <= e) return false;
+  const nx = Math.min(Math.max(s.cx, x0), x1);
+  const ny = Math.min(Math.max(s.cy, y0), y1);
+  return Math.hypot(nx - s.cx, ny - s.cy) < s.r - e;
+}
+
+/** What a lever's swing crosses on its door (v0.9 E7): another part, or a label plate, by its box. */
+export function leverFouls(project: Project, page: Page): { it: GaItem; over: GaItem[] }[] {
+  const out: { it: GaItem; over: GaItem[] }[] = [];
+  for (const it of page.gaItems ?? []) {
+    const lv = leverOf(project, it);
+    if (!lv) continue;
+    const s = leverSwing(it, lv.length);
+    const over = (page.gaItems ?? []).filter((o) => o.id !== it.id && (o.kind === "device" || o.kind === "label") && !(o.refs?.[0] && o.refs[0] === it.refs?.[0]) && swingMeets(s, o));
+    if (over.length) out.push({ it, over });
+  }
+  return out;
+}

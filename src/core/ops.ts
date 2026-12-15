@@ -3452,6 +3452,20 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (m.length) dev.mounting = m;
     else delete dev.mounting;
   }
+  // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
+  if ("handle" in patch) {
+    if (patch.handle === "lever") dev.handle = "lever";
+    else {
+      delete dev.handle;
+      delete dev.leverLength;
+    }
+  }
+  if ("leverLength" in patch) {
+    const n = patch.leverLength;
+    if (n !== undefined && !(n > 0)) throw new OpError("A lever's length is in mm, more than 0");
+    if (n && dev.handle === "lever") dev.leverLength = n;
+    else delete dev.leverLength;
+  }
   if ("ownPlate" in patch) {
     if (patch.ownPlate === true) dev.ownPlate = true;
     else delete dev.ownPlate;

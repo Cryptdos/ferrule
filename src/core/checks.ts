@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -430,6 +430,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...mountingChecks(project));
   out.push(...depthChecks(project));
   out.push(...cutoutChecks(project));
+  out.push(...leverChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
 
@@ -830,6 +831,19 @@ export function cutoutChecks(project: Project): Finding[] {
     for (const it of page.gaItems ?? [])
       if (it.kind === "device" && !doorCutout(project, it))
         out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "a device"}${it.part === "handle" ? "'s handle" : ""} has no cut-out set: give its device a cut-out`, pageId: page.id, ids: [it.id] });
+  }
+  return out;
+}
+
+/** A door isolator's lever (v0.9 E7) whose swing, off to on, crosses another part or a plate on its door. */
+export function leverChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  for (const page of project.pages) {
+    if (page.ga?.view !== "door-front") continue;
+    for (const { it, over } of leverFouls(project, page)) {
+      const names = over.map((o) => (o.kind === "label" ? plateTag(o) : gaItemName(project, o) || "a device"));
+      out.push({ level: "warning", message: `${sheetName(page)}: ${gaItemName(project, it) || "an isolator"}'s lever swings over ${names.join(", ")}`, pageId: page.id, ids: [it.id, ...over.map((o) => o.id)] });
+    }
   }
   return out;
 }

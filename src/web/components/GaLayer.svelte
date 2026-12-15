@@ -21,6 +21,7 @@
     isDoorView,
     isSideView,
     throughPage,
+    leverOf,
     earthBarHoles,
     railSlots,
     RAIL_SLOT,
@@ -411,7 +412,22 @@
         <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
         {@const onPlate = ownPlate || !!plateUnder(page, it, lgm ? { x: lgm.x, y: lgm.y, w: lgm.w, h: lgm.h } : null)}
         {#if ownPlate || bigFace}<rect class="face" {x} {y} width={w} height={h} />{/if}
-        {#if dp.kind === "handle"}
+        {#if dp.kind === "handle" && leverOf(project, it)}
+          <!-- A lever handle (v0.9 E7): its boss on the door, its arm from the shaft at its real length, up at 0 (off),
+               to the right at I (on), and its swing between the two shown light; turned to I in Simulate while it's on. -->
+          {@const lv = leverOf(project, it)!}
+          {@const on = !!ops?.[dp.el.id]}
+          {@const L = u(lv.length)}
+          {@const ax = on ? [1, 0] : [0, -1]}
+          {@const aw = Math.max(0.35, Math.min(w, h) * 0.1)}
+          <path class="lever-swing" d="M {cx} {cy} L {cx} {cy - L} A {L} {L} 0 0 1 {cx + L} {cy} Z" />
+          <rect class="device" {x} {y} width={w} height={h} />
+          <line class="lever" x1={cx} y1={cy} x2={cx + ax[0]! * L} y2={cy + ax[1]! * L} style:stroke-width={aw} />
+          <circle class="collar" {cx} {cy} r={Math.min(w, h) * 0.16} />
+          <text class="mark" x={cx - SMALLEST * 0.9} y={cy - r * 0.6} font-size={SMALLEST} text-anchor="middle">0</text>
+          <text class="mark" x={cx + r * 0.6} y={cy + SMALLEST * 1.3} font-size={SMALLEST}>I</text>
+          <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
+        {:else if dp.kind === "handle"}
           <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
                tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
                while it's on. -->
@@ -939,5 +955,16 @@
   }
   .mark {
     font-size: var(--detail);
+  }
+  /* A lever's swing (v0.9 E7), light, and its arm. */
+  .lever-swing {
+    fill: rgba(0, 0, 0, 0.06);
+    stroke: #999;
+    stroke-width: 0.12;
+    stroke-dasharray: 0.6 0.4;
+  }
+  .lever {
+    stroke: #000;
+    stroke-linecap: round;
   }
 </style>

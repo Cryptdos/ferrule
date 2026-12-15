@@ -220,6 +220,9 @@ export interface DeviceEntry {
   mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
+  /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
+  handle?: "rotary" | "lever";
+  leverLength?: number;
   /**
    * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
@@ -386,6 +389,9 @@ export interface ProjectDevice {
   mounting?: Mounting[];
   /** A door device with its own legend plate (v0.8 E377): its words on its face, and no plate made for it. */
   ownPlate?: boolean;
+  /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
+  handle?: "rotary" | "lever";
+  leverLength?: number;
   /**
    * What a controller module's universal channels can be (v0.8 E340), and what an analogue input does with a sensor
    * (E341): for all of them, or by channel where its channels differ. Unset, every universal channel takes everything.
@@ -448,7 +454,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -466,6 +472,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     // Ticks (v0.9 E3): each once, in their order; v0.8 E378's one way read as its one tick.
     ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
+    ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
+    ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(o.doType === "relay" || o.doType === "transistor" ? { doType: o.doType } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
