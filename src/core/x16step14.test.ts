@@ -72,9 +72,9 @@ describe("E378: how a device is mounted", () => {
   test("Check: a DIN rail device on no rail; a backplate device over a rail", () => {
     const { p, parts, plate, on } = ks();
     const k = on(plate, parts.relay!.id);
-    updateProjectDevice(p, p.devices!.find((d) => d.kind === "transformer")!.id, { mounting: "backplate" });
+    updateProjectDevice(p, p.devices!.find((d) => d.kind === "transformer")!.id, { mounting: ["backplate"] });
     const dev = p.devices!.find((d) => d.id === parts.fromBelow!.device)!;
-    expect(dev.mounting).toBe("backplate");
+    expect(dev.mounting).toEqual(["backplate"]);
     expect(checkProject(p).filter((f) => /screwed to the backplate and sits over a rail|DIN rail mounted and on no rail/.test(f.message))).toEqual([]);
     const c = gaCandidates(p, () => "").find((x) => x.refs[0] === parts.fromBelow!.id)!;
     const tr = placeGaDevice(p, plate.id, { kind: "device", x: 12, y: 60, w: c.w, h: c.h, refs: c.refs });
@@ -84,7 +84,7 @@ describe("E378: how a device is mounted", () => {
   test("its mounting and its own plate are kept in the file; a device's turn too", () => {
     const { p, parts, plate, on } = ks();
     const back = parseProject(JSON.parse(JSON.stringify(p)));
-    expect(back.devices!.find((d) => d.id === parts.fromBelow!.device)!.mounting).toBe("backplate");
+    expect(back.devices!.find((d) => d.id === parts.fromBelow!.device)!.mounting).toEqual(["backplate"]);
     expect(back.devices!.find((d) => d.ownPlate)!.part).toBe("CAM-64");
     expect(back.pages.find((pg) => pg.id === plate.id)!.gaItems!.find((it) => it.refs?.[0] === parts.relay!.id)!.upright).toBe(true);
     void on;
@@ -93,6 +93,6 @@ describe("E378: how a device is mounted", () => {
     const layer = src("components/GaLayer.svelte");
     expect(layer).toContain('<polygon class="uparrow"');
     expect(layer).toContain(":global(body.printing) .ga .uparrow");
-    expect(src("components/DeviceProps.svelte")).toContain('<option value="backplate">Backplate</option>');
+    expect(src("components/DeviceProps.svelte")).toContain("{#each MOUNTINGS as m (m)}");
   });
 });

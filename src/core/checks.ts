@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -15,7 +15,7 @@ import { compile, pinNode } from "./sim";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
-import { ampsRating } from "./devices";
+import { MOUNTING_NAMES, ampsRating } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pinWithRole, plantCommons, pointName, printedPin, signalPins, things } from "./points";
@@ -795,19 +795,24 @@ export function supplyJoinChecks(project: Project): Finding[] {
  * that sits over a rail.
  */
 export function mountingChecks(project: Project): Finding[] {
+  // A part mounted a way its device doesn't tick (v0.9 E3, widening v0.8 E378's two).
   const out: Finding[] = [];
   for (const page of project.pages)
     for (const it of page.gaItems ?? []) {
-      if (it.kind !== "device") continue;
-      const m = gaItemDevice(project, it)?.mounting;
-      if (m !== "din" && m !== "backplate") continue;
+      if (it.kind !== "device" || !page.ga || page.ga.view === "detail") continue;
+      const ticks = gaItemDevice(project, it)?.mounting;
+      if (!ticks?.length) continue;
+      const as = placedAs(project, page, it);
+      if (ticks.includes(as)) continue;
       const who = gaItemName(project, it) || "a device";
-      const up = it.upright ? uprightRailUnder(page, it) : null;
-      const lv = it.upright ? null : railUnder(page, it);
-      const onRail = up ? Math.abs(it.x + it.w / 2 - (up.x + up.w / 2)) < 1 : lv ? Math.abs(it.y + it.h / 2 - (lv.y + lv.h / 2)) < 1 : false;
-      if (m === "din" && !onRail) out.push({ level: "warning", message: `${sheetName(page)}: ${who} is DIN rail mounted and on no rail`, pageId: page.id, ids: [it.id] });
-      const over = (page.gaItems ?? []).some((r) => r.kind === "rail" && r.x < it.x + it.w - 0.01 && it.x < r.x + r.w - 0.01 && r.y < it.y + it.h - 0.01 && it.y < r.y + r.h - 0.01);
-      if (m === "backplate" && over) out.push({ level: "warning", message: `${sheetName(page)}: ${who} is screwed to the backplate and sits over a rail`, pageId: page.id, ids: [it.id] });
+      const at = `${sheetName(page)}: ${who}`;
+      const msg =
+        as === "backplate" && ticks.includes("din")
+          ? `${at} is DIN rail mounted and on no rail`
+          : as === "din" && ticks.includes("backplate")
+            ? `${at} is screwed to the backplate and sits over a rail`
+            : `${at} is ${as === "din" ? "on a DIN rail" : as === "backplate" ? "screwed to the backplate" : "on a door"}, and its device isn't ticked ${MOUNTING_NAMES[as]}`;
+      out.push({ level: "warning", message: msg, pageId: page.id, ids: [it.id] });
     }
   return out;
 }

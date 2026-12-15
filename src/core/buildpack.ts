@@ -9,7 +9,7 @@
  */
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, cutPieces, pieceNumbers } from "./schedules";
-import { doorCutout, doorDevicePart, doorHoleCentre, doorOwner, gaItemDevice, gaItemName, plateRect, plateTag, railRow, railUnder, uprightRailUnder } from "./ga";
+import { overRail, partMounting, doorCutout, doorDevicePart, doorHoleCentre, doorOwner, gaItemDevice, gaItemName, plateRect, plateTag, railRow, railUnder, uprightRailUnder } from "./ga";
 import type { GaItem, Page, Project } from "./model";
 
 /** A thing drawn on a page: light where it's fitted already, heavy and numbered where it's fitted in this step. */
@@ -253,13 +253,15 @@ function stages(project: Project): PackPage[] {
         }),
       );
       const devices = all.filter((it) => it.kind === "device" && !doorDevicePart(project, it));
-      const screwed = devices.filter((it) => gaItemDevice(project, it)?.mounting === "backplate" || !onRail(it));
+      // By the part's mounting (v0.9 E3): its device's one tick, or where it's placed (over a rail, centred or not).
+      const screwed = devices.filter((it) => partMounting(project, page, it) !== "din");
       const screwedAll = screwed.concat(all.filter((it) => it.kind === "earthbar")).sort((a, b) => a.y - b.y || a.x - b.x);
       // What's screwed down: from the plate's edges or the nearest thing fitted.
       stage("Screwed to the plate", screwedAll, (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), (s) => fromNearest(s, all));
       // What clips to each rail, in order along it: from the one before it, the first from the rail's end.
       for (const r of rails) {
-        const parts = (r.upright ? devices.filter((d) => onRail(d)?.id === r.id).sort((a, b) => a.y - b.y) : railRow(page, r)).filter((d) => !screwed.includes(d));
+        // On this rail: over it, centred or not (v0.9 E3), in order along it.
+        const parts = devices.filter((d) => !screwed.includes(d) && (overRail(page, d) ?? onRail(d))?.id === r.id).sort((a, b) => (r.upright ? a.y - b.y : a.x - b.x));
         if (!parts.length) continue;
         const startOf = (a: GaItem) => (r.upright ? box(a).y : box(a).x);
         const endOf = (a: GaItem) => (r.upright ? box(a).y + a.h : box(a).x + a.w);

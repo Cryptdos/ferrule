@@ -600,6 +600,17 @@ export function deviceSize(project: Project, el: Element): { w: number; h: numbe
 }
 
 /** Door devices go on the door view; everything else on the backplate. */
+/**
+ * Where Place parts offers a part (v0.9 E3): on a door, a lamp, push button or selector, or a part whose device ticks
+ * *Door*; on the backplate too where its device also ticks a DIN rail or the backplate.
+ */
+function doorAndPlate(project: Project, el: Element): { door: boolean; plate?: true } {
+  const ticks = elementDevice(project, el)?.mounting ?? [];
+  const byPart = isDoorDevice(project, el);
+  const door = byPart || ticks.includes("door");
+  return door && !byPart && ticks.some((m) => m !== "door") ? { door, plate: true } : { door };
+}
+
 export function isDoorDevice(project: Project, el: Element): boolean {
   return sizeKey(project, el)?.key === "door";
 }
@@ -638,6 +649,8 @@ export interface GaCandidate {
   /** For sorting and showing where it is. */
   sheet: number;
   door: boolean;
+  /** Offered on a backplate too (v0.9 E3): a door device whose device also ticks a DIN rail or the backplate. */
+  plate?: true;
   w: number;
   h: number;
 }
@@ -695,7 +708,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
       }
       const size = deviceSize(project, el);
       const code = el.symbol === "lamp" ? lampColourOf(project, el) : el.symbol === "pushbutton" && el.params.head !== "estop" ? (deviceById(project, el.device)?.colour ?? "Bk") : undefined;
-      out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, door: isDoorDevice(project, el), ...size });
+      out.push({ refs: [el.id], label: tagOf(el) || getSymbol(el.symbol)?.name || el.symbol, kind: partKind(project, el), ...(el.label?.trim() ? { text: el.label.trim() } : {}), ...(code ? { code } : {}), sheet: pg.number, ...doorAndPlate(project, el), ...size });
     }
     for (const el of pg.elements) {
       if (!hasDoorHandle(el) || placed.has(placeKey(el.id, "handle"))) continue;
@@ -1580,6 +1593,29 @@ export function layoutsToExport(project: Project, withNotes: boolean, room: { w:
       const view: GaItem = { id: `${s.id}#export`, kind: "frame", surface: s.id, x: 0, y: 0, w: r.w * k, h: r.h * k, zoom: k, ...(withNotes ? {} : { plain: true as const }) };
       return { id: `${s.id}#layout`, number: 0, title: s.title, boundaryY: null, sections: [], elements: [], segments: [], ga: { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" as const }, gaItems: [view] };
     });
+}
+
+/** The rail a part's box lies over, centred on it or not (v0.9 E3: *put on a rail*), the first there is. */
+export function overRail(page: Page, it: Pick<GaItem, "x" | "y" | "w" | "h">): GaItem | null {
+  return (page.gaItems ?? []).find((r) => r.kind === "rail" && r.x < it.x + it.w - 0.01 && it.x < r.x + r.w - 0.01 && r.y < it.y + it.h - 0.01 && it.y < r.y + r.h - 0.01) ?? null;
+}
+
+/** Where a placed part is, by itself (v0.9 E3): on a door; set by hand; on a rail where it's over one; else screwed down. */
+export function placedAs(project: Project, page: Page, it: GaItem): "din" | "backplate" | "door" {
+  if (doorDevicePart(project, it) || (page.ga && isDoorView(page.ga.view))) return "door";
+  // Set by hand only where its device ticks both a rail and the backplate: else it's left where it's placed.
+  const ticks = gaItemDevice(project, it)?.mounting ?? [];
+  if (it.mount && ticks.includes("din") && ticks.includes("backplate")) return it.mount;
+  return overRail(page, it) ? "din" : "backplate";
+}
+
+/**
+ * A placed part's mounting (v0.9 E3), as Check and the build pack read it: with one way ticked on its device, that
+ * one; with more (or none), where it's placed (`placedAs`).
+ */
+export function partMounting(project: Project, page: Page, it: GaItem): "din" | "backplate" | "door" {
+  const ticks = gaItemDevice(project, it)?.mounting ?? [];
+  return ticks.length === 1 ? ticks[0]! : placedAs(project, page, it);
 }
 
 /** A view (v0.9 E1): a frame showing a whole surface. */
