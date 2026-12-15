@@ -416,7 +416,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   plantDevice([DMP1, DMP2], "Damper actuator 24 V spring return", { takes: { v: 24, kind: "both" } });
   plantDevice(Object.values(VLV), "Valve actuator 24 V", { takes: { v: 24, kind: "both" } });
   plantDevice([HT.supply, HT.ret, PT.supply, PT.extract], "Duct sensor 24 V", { takes: { v: 24, kind: "dc" } });
-  plantDevice([HMI], "Touchscreen 24 V DC", { takes: { v: 24, kind: "dc" } });
+  plantDevice([HMI], "Touchscreen 24 V DC", { takes: { v: 24, kind: "dc" }, cutout: "228 x 158" }); // its cut-out on its device (v0.9 E34)
 
   // Points used in the panel's own circuits, not on a channel.
   const panelOnly = (it: PlantItem, ...names: string[]) => {
@@ -1234,7 +1234,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   const lamps = gaCandidates(p, (el) => el.tag).filter((c) => c.door && !c.part);
   const lampItems = lamps.map((c, i) => addGaItem(p, door.id, { kind: "device", x: 140 + i * 120, y: 180, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" }));
   lamps.forEach((c, i) => addGaItem(p, door.id, { kind: "label", x: 115 + i * 120, y: 230, w: 80, h: 20, text: i === 0 ? "PANEL LIVE" : "24V HEALTHY", textMm: 3 }));
-  addGaItem(p, door.id, { kind: "device", x: 120, y: 330, w: 240, h: 170, module: HMI.id, cutout: "228 x 158" });
+  addGaItem(p, door.id, { kind: "device", x: 120, y: 330, w: 240, h: 170, module: HMI.id });
   addGaDim(p, door.id, {
     axis: "h",
     style: "chain",

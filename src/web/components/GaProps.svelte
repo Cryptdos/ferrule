@@ -14,6 +14,7 @@
     sideOwner,
     deviceSize,
     gaItemDevice,
+    partDevice,
     itemStrip,
     plateRect,
     doorColumns,
@@ -419,13 +420,24 @@
     {/if}
     {#if doorDevice || throughPart}
       {@const fromDevice = deviceCutout(editor.project, one)}
-      {#if !fromDevice && (throughPart || one.part === "handle") && !one.cutout}<p class="hint warn">No cut-out set: give its device one (Check says so; no hole is marked out for it).</p>{/if}
+      {@const pdev = partDevice(editor.project, one)}
+      {#if !fromDevice && !pdev && (throughPart || one.part === "handle") && !one.cutout}<p class="hint warn">No cut-out set: give its device one (Check says so; no hole is marked out for it).</p>{/if}
       {#if fromDevice}
-        <!-- Its device's (v0.8 E297), as its size is (E189): read only here; one change to the device changes every copy. -->
+        <!-- Its device's (v0.8 E297), as its size is (E189): read only here; one change to the device changes every copy.
+             A handle's is its isolator's device's, and its link goes there (v0.9 E33). -->
         <label title="Its device gives its cut-out: change it in Devices, and every door device given it follows">
           Door cut-out (mm) <span class="hint">From its device</span>
-          <span class="ro"><input value={fromDevice} readonly /> <button class="link-btn" onclick={() => { const dd = gaItemDevice(editor.project, one); if (dd) editor.goToDevice(dd.id); }}>Devices →</button></span>
+          <span class="ro"><input value={fromDevice} readonly /> <button class="link-btn" onclick={() => pdev && editor.goToDevice(pdev.id)}>Devices →</button></span>
         </label>
+      {:else if pdev}
+        <!-- A part with a device takes its cut-out from it only (v0.9 E34): read only, and where the device has none it
+             says so, with the link to set it there. A lamp, push button or selector is drawn at the 22.3 standard meanwhile. -->
+        {@const std = one.part !== "handle" && doorDevice ? "22.3" : ""}
+        <label title="Its device gives its cut-out, and has none: set it in Devices, and every part given that device follows">
+          Door cut-out (mm) <span class="hint warn">Not set: set it in Devices →</span>
+          <span class="ro"><input value={std} placeholder="Not set" readonly /> <button class="link-btn" onclick={() => editor.goToDevice(pdev.id)}>Devices →</button></span>
+        </label>
+        {#if std}<p class="hint">Drawn at 22.3 round, a door device's standard, until its device has one.</p>{/if}
       {:else}
         <label>
           Door cut-out (mm: 22.3 round, or 92 x 92)

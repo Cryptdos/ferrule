@@ -1097,7 +1097,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   plantDevice([UPS], "UPS 230 V 1 kVA, volt-free fault contact", { takes: { v: 230, kind: "ac" }, gives: { v: 230, ac: true } });
   plantDevice([PSU], "Power supply 24 V DC 1 A", { takes: { v: 230, kind: "ac" }, gives: { v: 24, ac: false } });
   plantDevice([NSW], "Network switch, five ports, 24 V AC", { takes: { v: 24, kind: "ac" } });
-  plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" } });
+  plantDevice([DSP], "Touchscreen 7 inch, 24 V DC", { takes: { v: 24, kind: "dc" }, cutout: "190 x 130" }); // its cut-out on its device (v0.9 E34)
   plantDevice(FLOW, "Flow meter 4–20 mA, 24 V DC", { takes: { v: 24, kind: "dc" } });
   plantDevice(AHU_PT.flat(), "Pressure sensor 0–10 V, 24 V AC", { takes: { v: 24, kind: "ac" } });
   plantDevice(MV, "Isolation valve actuator 24 V AC, open-close, end switch", { takes: { v: 24, kind: "ac" } });
@@ -1139,7 +1139,7 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   placeView(p, doorSheet.id, door.id);
   addGaItem(p, door.id, { kind: "label", x: 250, y: 60, w: 500, h: 50, text: "{project:panelName}".replace("{project:panelName}", "CP-02 PLANT ROOM CONTROL PANEL"), textMm: 6 });
   addGaItem(p, door.id, { kind: "label", x: 650, y: 140, w: 300, h: 60, text: "DANGER 230V\nISOLATE ELSEWHERE\nBEFORE OPENING DOOR", textMm: 4 });
-  addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id, cutout: "190 x 130" });
+  addGaItem(p, door.id, { kind: "device", x: 340, y: 160, w: 260, h: 180, module: DSP.id });
   // Every lamp, selector and push button in rows, each its device's size with its legend above it, its schematic
   // label (v0.8 E184, E189): read on the detail sheet (32), at 1:5. (Legend plates under each, before E184, said the
   // same words: the legend is now the device's own.)

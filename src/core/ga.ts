@@ -2321,12 +2321,23 @@ export function withRailKit(page: Page, ids: string[]): string[] {
 export function doorCutout(project: Project, it: GaItem): Cutout | null {
   const fromDevice = deviceCutout(project, it);
   if (fromDevice) return parseCutout(fromDevice)!;
-  const typed = parseCutout(it.cutout);
+  // A part with a device takes its cut-out from it only (v0.9 E34): one typed on the part is used only where it has none.
+  const typed = partDevice(project, it) ? null : parseCutout(it.cutout);
   if (typed) return typed;
   const dp = doorDevicePart(project, it);
   if (dp && dp.kind !== "handle") return { d: 22.3 };
   // None set (v0.9 E5, E6): no hole the size of its face is taken. Check says so; the pack marks *cut-out not set*.
   return null;
+}
+
+/**
+ * The device a placed part is worked out from (v0.9 E33, E34): a lamp's, push button's or selector's its part's, a door
+ * handle's its isolator's (which `gaItemDevice` leaves out, a handle being no thing of its own on the bill), else what
+ * the item places. A part's *Devices →* goes to it, and a part with one takes its cut-out from it alone.
+ */
+export function partDevice(project: Project, it: GaItem): ProjectDevice | undefined {
+  const dp = doorDevicePart(project, it);
+  return dp ? elementDevice(project, dp.el) : gaItemDevice(project, it);
 }
 
 /** A cut-out: round, or a width by a height, mm. */
