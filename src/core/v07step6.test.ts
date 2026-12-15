@@ -1,7 +1,7 @@
 /** v0.7 step 6: Design (design-v0.7.md §4). */
 import { describe, expect, test } from "bun:test";
 import { newProject, type PinInfo } from "./model";
-import { addPlant, addProjectDevice, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
+import { addPlant, addProjectDevice, deviceKeySuits, placePlantView, setDevices, setGroupPort, updatePlant } from "./ops";
 import { addNetwork, networkData, putOnNetwork, updateNetwork } from "./network";
 import { networkDiagram } from "./networkdraw";
 import { PROTOCOL_FIELDS, addressChecks, addressField, fieldProblem, fillDown, networkCsvRows, networkMembers, networkSchedule, nextValue, protocolFields, setAddress, setNetworkAddressing, setNetworkSetting, settingsText, usedElsewhere } from "./addresses";
@@ -78,7 +78,8 @@ describe("v0.7 step 6: E22, device addresses and network settings", () => {
     setNetworkAddressing(p, net.id, { usedElsewhere: "10 to 20, 3" });
     expect(msgs()).toContainEqual(["error", `EM-01's unit id 3 is used elsewhere on the job (${net.name})`]);
     // The host's device: what its port speaks and takes.
-    const dev = addProjectDevice(p, { name: "Controller", maker: "", part: "", kind: "", w: 100, h: 90, d: 0, comms: { serial: ["BACnet MS/TP"], busMax: 2 } });
+    // Of its kind (v0.9 E49: a device suiting Anything is no longer given to a part with a kind).
+    const dev = addProjectDevice(p, { name: "Controller", maker: "", part: "", kind: deviceKeySuits(p, `plant:${host.id}`)![0]!, w: 100, h: 90, d: 0, comms: { serial: ["BACnet MS/TP"], busMax: 2 } });
     setDevices(p, [`plant:${host.id}`], dev.id);
     expect(msgs()).toContainEqual(["warning", `${net.name} is Modbus RTU, which A1's serial port doesn't speak (BACnet MS/TP)`]);
     expect(msgs()).toContainEqual(["warning", `${net.name} has 3 devices; A1's port takes 2`]);

@@ -6,6 +6,7 @@
    * library is read when this step offers it (R12), never as a project opens.
    */
   import { deviceRows, newDeviceFor, rowsNeed, whyNot } from "../../core/devicerows";
+  import { suitsKind } from "../../core/devices";
   import { deviceCell, kindColumns, DEVICE_COL_LABELS, type DeviceCol, type ProjectDevice } from "../../core/devices";
   import { SUITS } from "../../core/ga";
   import { addProjectDevice, setDevices, useLibraryDevice } from "../../core/ops";
@@ -28,7 +29,7 @@
   const need = $derived(rowsNeed(editor.project, rows));
 
   type Cand = { id: string; d: Partial<ProjectDevice> & { name: string }; lib: boolean };
-  const project = $derived<Cand[]>((editor.project.devices ?? []).filter((d) => !kind || d.kind === kind || !d.kind).map((d) => ({ id: d.id, d, lib: false })));
+  const project = $derived<Cand[]>((editor.project.devices ?? []).filter((d) => !kind || suitsKind(d, kind)).map((d) => ({ id: d.id, d, lib: false })));
   const library = $derived<Cand[]>(
     useLib && deviceLibrary.loaded
       ? deviceLibrary.list.filter((e) => (!kind || e.kind === kind) && !(editor.project.devices ?? []).some((d) => d.serial && d.serial === e.serial)).map((e) => ({ id: e.id, d: e as Partial<ProjectDevice> & { name: string }, lib: true }))

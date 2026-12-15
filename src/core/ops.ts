@@ -9,7 +9,7 @@ import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3728,7 +3728,8 @@ export function setDevices(project: Project, keys: string[], deviceId: string | 
   for (const key of keys) {
     const suits = deviceKeySuits(project, key);
     if (!suits) throw new OpError(`Nothing needs a device as "${key}"`);
-    if (dev && dev.kind && !suits.includes(dev.kind)) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
+    // One rule with the lists (v0.9 E49): a device suiting *Anything* isn't given to a part with a kind of its own.
+    if (dev && !suits.some((k) => suitsKind(dev, k))) throw new OpError(`${dev.name} doesn't suit ${deviceKeyName(project, key)}`);
   }
   for (const key of keys) {
     const [kind, ...rest] = key.split(":");

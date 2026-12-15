@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { suitsKind } from "../../core/devices";
   import type { Snippet } from "svelte";
   /**
    * The Network view (design-v0.4 §7; v0.8 E348): a list, a page and its fly-out, as every Design view. The list is its
@@ -30,7 +31,7 @@
   const equipment = $derived(equipmentOf(editor.project));
   let equipPick: string | null = $state(null);
   const eqPick = $derived(equipment.find((q) => q.id === equipPick));
-  const eqDevices = $derived((editor.project.devices ?? []).filter((d) => d.kind === "netEquipment" || !d.kind));
+  const eqDevices = $derived((editor.project.devices ?? []).filter((d) => suitsKind(d, "netEquipment")));
   let dragPort: string | undefined = $state();
   let addCount = $state(1);
   let addKind: NetPortKind = $state("ethernet");

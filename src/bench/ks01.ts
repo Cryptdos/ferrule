@@ -2032,7 +2032,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // given a deep body, 120 mm: they meet inside the enclosure, and Check says so, naming both. Moved up clear, nothing.
   setGaSettings(p, doorPlate!.id, { enclosure: { w: doorPlate!.ga!.enclosure.w, h: doorPlate!.ga!.enclosure.h, d: 250 } });
   setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120 }).id);
-  const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "", w: 120, h: 120, d: 80, mounting: ["side"] });
+  const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "plant", w: 120, h: 120, d: 80, mounting: ["side"] });
   setDevices(p, [`plant:${plant.fanIn!.id}`], fanDev.id);
   const rightSide = addGaPage(p, "", { scale: 5, enclosure: { w: 1, h: 1 }, view: "side-right", of: doorPlate!.id });
   addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
@@ -2041,7 +2041,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // drawn, the lip resting on the door; the fan's cut-out 112 × 112 in its 120 face; DOOR ISOLATOR's handle with its
   // device's cut-out, 22.5 round. Take the handle's off (its device's *Cut-out* emptied): Check warns, naming it, and
   // the pack marks *cut-out not set* at its centre.
-  const meterDev = addProjectDevice(p, { maker: "Maker A", name: "Energy meter, panel mounted 100 × 100", part: "EM-100", kind: "", w: 100, h: 100, d: 60, cutout: "95x95", mounting: ["door"] });
+  const meterDev = addProjectDevice(p, { maker: "Maker A", name: "Energy meter, panel mounted 100 × 100", part: "EM-100", kind: "plant", w: 100, h: 100, d: 60, cutout: "95x95", mounting: ["door"] });
   setDevices(p, [`plant:${mtr.id}`], meterDev.id);
   addGaItem(p, doorFront.id, { kind: "device", x: 270, y: 75, w: 100, h: 100, refs: [], module: mtr.id });
   updateProjectDevice(p, fanDev.id, { cutout: "112x112" });

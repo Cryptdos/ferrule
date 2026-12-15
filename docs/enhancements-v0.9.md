@@ -327,7 +327,7 @@
 
 ### Fixes
 
-- [ ] **E32. A terminal can be given only a terminal's device.** *Fix. Devices. `StripWindow.svelte`: *Change device to…* lists the devices of the terminals' kind and every device with no kind (KS-01's filter fan and energy meter have none). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E32. A terminal can be given only a terminal's device.** *Built: PR 458.* *Fix. Devices. `StripWindow.svelte`: *Change device to…* lists the devices of the terminals' kind and every device with no kind (KS-01's filter fan and energy meter have none). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** Terminals picked in the strip window are offered terminal devices only: never a fan or a meter.
 
@@ -425,7 +425,7 @@
 
   **To look at once built.** KS-01's A33-7: its head's buttons, a move, its terminals, *Delete* in *···*.
 
-- [ ] **E49. A part is offered only devices of its kind.** *Fix. Design, Devices. E32's cause, wider: a device whose *Suits* is *Anything* (no kind) is offered to every part, by design (`deviceSuits`, `devicerows.ts`; `DeviceSetUp.svelte`; `NetworkView.svelte`'s equipment devices; `StripWindow.svelte`), so KS-01's filter fan and energy meter devices (*Anything*) are offered to a module's *Device* step and to a terminal. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E49. A part is offered only devices of its kind.** *Built: PR 458.* *Fix. Design, Devices. E32's cause, wider: a device whose *Suits* is *Anything* (no kind) is offered to every part, by design (`deviceSuits`, `devicerows.ts`; `DeviceSetUp.svelte`; `NetworkView.svelte`'s equipment devices; `StripWindow.svelte`), so KS-01's filter fan and energy meter devices (*Anything*) are offered to a module's *Device* step and to a terminal. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A terminal, a module and network equipment are offered devices of their own kind only, never an *Anything* device: a wrong one changes what's drawn. *Anything* stays for parts with no kind of their own to match (as drafted in the plan's §5). KS-01's filter fan and energy meter devices are set to suit a plant (they're plants'), which this entry forces.
 
