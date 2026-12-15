@@ -29,22 +29,25 @@ describe("E274, E275: the sheet's drawing in the theme's text where it's interfa
 });
 
 describe("E282: Design's bar", () => {
-  test("(v0.8 E348, after E282) the views, then Check and Schedules at the right, and nothing else", () => {
-    const at = bar.indexOf("<!-- Design's bar (v0.8 E348");
+  // v0.9 E42, E43 turn the rest of this round: from the left, and Devices, Place as sheet and Export PDF on it.
+  test("(v0.9 E42, after v0.8 E348 and E282) the views, then Check, Schedules, Devices, Place as sheet, Export PDF", () => {
+    const at = bar.indexOf("<!-- Design's bar (v0.9 E42");
     const seg = bar.slice(at, bar.indexOf("{:else}", at));
     expect([...seg.matchAll(/>(Equipment|Parts|Controller|Network)<\/button>/g)].map((m) => m[1])).toEqual(["Equipment", "Parts", "Controller", "Network"]);
-    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules"]);
-    expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…|Place as sheet/);
+    expect([...seg.matchAll(/ label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Check", "Schedules", "Devices"]);
+    expect(seg).not.toMatch(/Devices…|Templates…|Import points…|To draw…|Suggest…/);
+    expect(seg).toContain(">Place as sheet</button>");
   });
   test("Points schedule is Schedules, still opening on its Points tab; Duplicate ×n… is off the bar", () => {
     expect(bar).toContain('<LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab}');
     expect(bar).not.toContain('label="Points schedule"');
     expect(bar).not.toContain(">Duplicate ×n…</button>");
   });
-  test("Devices… is on the bar once, not again in Parts' own buttons; in Design it's Parts' Devices (v0.8 E348)", () => {
+  // v0.9 E43: in Design too the Devices window, from its bar and Parts' list head.
+  test("Devices… is on the bar once, not again in Parts' own buttons; in Design it opens the window (v0.9 E43)", () => {
     expect(bar.match(/>Devices…<\/button>/g)).toBeNull();
     expect(bar.match(/>Devices<\/button>/g)?.length).toBe(1);
-    expect(bar).toContain('onclick={() => (editor.partsShow = "devices")}');
+    expect(bar).toContain("onclick={() => (editor.open.devices = true)}");
   });
 });
 

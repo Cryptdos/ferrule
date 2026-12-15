@@ -16,11 +16,10 @@
   import NetworkView from "./NetworkView.svelte";
   import PlantList from "./PlantList.svelte";
   import PlantPage from "./PlantPage.svelte";
-  import DevicesWindow from "./DevicesWindow.svelte";
   import NewPlant from "./NewPlant.svelte";
   import PartPage from "./PartPage.svelte";
 
-  let { editor, plantActions, partsActions, controllerActions, networkActions, networkPageActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet; networkPageActions?: Snippet } = $props();
+  let { editor, plantActions, partsActions, controllerActions, networkActions }: { editor: Editor; plantActions?: Snippet; partsActions?: Snippet; controllerActions?: Snippet; networkActions?: Snippet } = $props();
 
   function backToCheck() {
     editor.checkBack = null;
@@ -42,18 +41,7 @@
   {#if editor.designView === "controller"}
     <div class="views one"><ControllerView {editor} actions={controllerActions} /></div>
   {:else if editor.designView === "network"}
-    <div class="views one"><NetworkView {editor} listActions={networkActions} pageActions={networkPageActions} /></div>
-  {:else if editor.designView === "parts" && editor.partsShow === "devices"}
-    <!-- Parts' devices (v0.8 E348: Devices… is the Parts view): the project's and the library's, a list and a page. -->
-    <div class="views one">
-      <div class="panel">
-        <div class="seg" role="tablist" aria-label="Parts or devices">
-          <button role="tab" aria-selected="false" onclick={() => (editor.partsShow = "parts")}>Parts</button>
-          <button role="tab" class="on" aria-selected="true">Devices</button>
-        </div>
-        <DevicesWindow {editor} inline onclose={() => (editor.partsShow = "parts")} />
-      </div>
-    </div>
+    <div class="views one"><NetworkView {editor} listActions={networkActions} /></div>
   {:else if editor.designView === "parts"}
     <div class="views equip">
       <div class="panel list"><DevicesView {editor} actions={partsActions} /></div>
@@ -137,24 +125,6 @@
   /* Two columns (v0.8 E265, E292): the list and the page. */
   .views.equip {
     grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  }
-  .seg {
-    display: flex;
-    gap: 2px;
-    padding: 8px 12px 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .seg button {
-    border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: none;
-    padding: 6px 12px;
-    color: var(--text-2);
-  }
-  .seg button.on {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
   }
   .panel {
     display: flex;

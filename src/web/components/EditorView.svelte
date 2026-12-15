@@ -744,17 +744,23 @@
         <span class="sep"></span>
       {/if}
       {#if editor.mode === "design"}
-        <!-- Design's bar (v0.8 E348, after E263, E265 and E282): the four views on the left, *Check* and *Schedules* on the
-             right, and nothing else. Each view's own buttons are with what they act on: its list's head or its page's. -->
+        <!-- Design's bar (v0.9 E42, E43; v0.8 E348 before them): the four views, then from the left as other bars are,
+             *Check*, *Schedules*, *Devices* (its window, as everywhere) and *Place as sheet* and *Export PDF*, enabled
+             where the view has something to place or export (Network's diagram). Nothing pushed right. -->
         <div class="viewtabs" role="tablist" aria-label="Design view">
           <button role="tab" aria-selected={editor.designView === "equipment"} class:on={editor.designView === "equipment"} onclick={() => (editor.designView = "equipment")} title="Systems, plant and their points">Equipment</button>
           <button role="tab" aria-selected={editor.designView === "parts"} class:on={editor.designView === "parts"} onclick={() => (editor.designView = "parts")} title="Every drawn part with the real device it is">Parts</button>
           <button role="tab" aria-selected={editor.designView === "controller"} class:on={editor.designView === "controller"} onclick={() => (editor.designView = "controller")} title="The panel's controller: its modules, their channels, and the points on them">Controller</button>
           <button role="tab" aria-selected={editor.designView === "network"} class:on={editor.designView === "network"} onclick={() => (editor.designView = "network")} title="Comms plant by network: a LAN or a bus off the controller">Network</button>
         </div>
-        <span class="grow"></span>
+        <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <LabelButton icon="schedules" label="Schedules" onclick={pointsScheduleTab} title="Every point, by system, with its channel and how it's wired: Schedules, on its Points tab" />
+        <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, the project's and the shared library's, in its window: edit, duplicate, and sync the two by hand" />
+        <span class="sep"></span>
+        {@const canPlace = editor.designView === "network" && !!editor.project.networks?.length}
+        <button disabled={!canPlace} onclick={placeNetwork} title={canPlace ? "The network as a sheet at the end of the set, redrawn from the data as networks change" : "On Network, with a network made: its diagram as a sheet"}>Place as sheet</button>
+        <button disabled={!canPlace || exporting} onclick={() => void exportPdf(true)} title={!canPlace ? "On Network, with a network made: its diagram by itself as a PDF" : exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
       <button class="icon" onclick={split} title="Split: the active tile in two, side by side, both showing its sheet. Each tile has its own bar to split right or down and to close"><Icon name="split" /></button>
@@ -838,7 +844,7 @@
   </header>
   <main>
     {#if editor.mode === "design"}
-      <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} {networkPageActions} /></div>
+      <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
@@ -951,7 +957,7 @@
      New plant's Start from, and To draw the plant list's chip (Draft keeps its To draw). -->
 {#snippet partsActions()}
   <button onclick={newDevice} title={editor.designPick.row ? "A device for the picked part, made in this project" : "A device made in this project"}>New device</button>
-  <button onclick={() => (editor.partsShow = "devices")} title="Every device, the project's and the shared library's: edit, duplicate, and sync the two by hand">Devices</button>
+  <button onclick={() => (editor.open.devices = true)} title="Every device, the project's and the shared library's, in its window (v0.9 E43): edit, duplicate, and sync the two by hand">Devices</button>
 {/snippet}
 {#snippet controllerActions()}
   <AddModuleMenu {editor} />
@@ -960,10 +966,6 @@
 {/snippet}
 {#snippet networkActions()}
   <AddNetworkMenu {editor} />
-{/snippet}
-{#snippet networkPageActions()}
-  <button class="primary" onclick={placeNetwork} title="The network as a sheet at the end of the set, redrawn from the data as networks change">Place as sheet</button>
-  <button onclick={() => void exportPdf(true)} disabled={exporting} title={exporting ? "Exporting…" : "The network diagram by itself as a PDF, with the set's title block: nothing is added to the set"}>Export PDF</button>
 {/snippet}
 
 {#snippet charsButton()}
