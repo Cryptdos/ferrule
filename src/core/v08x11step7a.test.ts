@@ -77,7 +77,8 @@ describe("E279: with no device, the Devices window; no *Set on its device*", () 
     expect(m).toContain('{#if dev}<button class="link" onclick={() => editor.goToDevice(dev.id)}>Go to device</button>{:else}<button class="link" onclick={() => editor.openDevices([])}');
     expect(m).not.toContain("editor.showDevice(");
     // A supply point's note, in its set-up since v0.8 E346.
-    expect(markup(web("components/PointSetUp.svelte"))).toContain("{#if pdev} Set on its device.");
+    // Its space kept (v0.9 E58): Svelte dropped the one first inside {#if}.
+    expect(markup(web("components/PointSetUp.svelte"))).toContain('{#if pdev}{" "}Set on its device.');
   });
   test("a part's page with no device", () => {
     expect(web("components/PartPage.svelte")).toContain("onclick={() => editor.openDevices([])}");
