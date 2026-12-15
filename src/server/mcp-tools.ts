@@ -449,7 +449,7 @@ export const TOOLS: Tool[] = [
   {
     name: "add_surface",
     description:
-      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: a view of it is placed on a layout sheet. width and height are the enclosure's (a door's), mm; scale is what its text is drawn at, empty for the largest that fits a sheet.",
+      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: place_view puts a view of it on a layout sheet. width and height are the enclosure's (a door's), mm; scale is what its text is drawn at, empty for the largest that fits a sheet.",
     inputSchema: obj(
       { project, view: { type: "string", enum: ["backplate", "door-front", "door-back"] }, title: { type: "string" }, width: { type: "number" }, height: { type: "number" }, scale: { type: "number" }, of: sheet },
       ["project", "view"],
@@ -462,6 +462,16 @@ export const TOOLS: Tool[] = [
         const scale = typeof a.scale === "number" && a.scale > 0 ? a.scale : fitScale(enclosure.w, enclosure.h);
         const page = op.addGaPage(p, str(a, "title", false), { scale, enclosure, view, ...(of ? { of: of.id } : {}) });
         return { sheet: page.number, title: page.title };
+      }),
+  },
+  {
+    name: "place_view",
+    description: "Place a view of a whole surface (v0.9 E1) on a layout sheet (update_page type ga makes one), its top left at x, y (paper mm from the sheet's layout origin; 0, 0 by default, where a layout sheet drew its layout), at the surface's own scale.",
+    inputSchema: obj({ project, sheet, surface: sheet, x: { type: "number" }, y: { type: "number" } }, ["project", "sheet", "surface"]),
+    run: async (a, ctx) =>
+      edit(ctx, str(a, "project"), (p) => {
+        const v = op.placeView(p, pageByNumber(p, a.sheet).id, pageByNumber(p, a.surface).id, [typeof a.x === "number" ? a.x : 0, typeof a.y === "number" ? a.y : 0]);
+        return { id: v.id, w: v.w, h: v.h };
       }),
   },
   {

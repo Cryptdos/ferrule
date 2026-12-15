@@ -65,7 +65,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
+import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -966,6 +966,8 @@ export function deletePage(project: Project, pageId: string): void {
     }
   }
   detachDims(project, new Set((gone.gaItems ?? []).map((it) => it.id)));
+  // A surface gone (v0.9 E1): its views go with it, from every layout sheet.
+  if (gone.surface) for (const p of project.pages) if (p.gaItems?.some((it) => it.surface === pageId)) p.gaItems = p.gaItems.filter((it) => it.surface !== pageId);
   renumberPages(project);
   // A module view gone with its sheet: its shared commons go to the view with the next channel on them (v0.8 E85, E94).
   if (gone.elements.some((e) => e.symbol === "plant-view")) syncPlantViews(project);
@@ -2385,6 +2387,17 @@ export function addLayoutSheet(project: Project, title: string, afterId?: string
   return addGaPage(project, title, { scale: 1, enclosure: { w: 1, h: 1 }, view: "detail" }, afterId);
 }
 
+/**
+ * A view of a whole surface (v0.9 E1), placed on a layout sheet with its top left corner at `at` (paper mm from the
+ * sheet's layout origin): at its surface's own scale, showing its dimensions and notes. At (0, 0) it lands where a
+ * layout sheet drew its layout.
+ */
+export function placeView(project: Project, sheetId: string, surfaceId: string, at: [number, number] = [0, 0]): GaItem {
+  const sheet = getPage(project, sheetId);
+  if (sheet.ga?.view !== "detail" || sheet.surface) throw new OpError("A view goes on a layout sheet");
+  return addGaItem(project, sheetId, { kind: "frame", surface: surfaceId, x: at[0], y: at[1], w: 1, h: 1 });
+}
+
 /** One or two leaves; two share the door's width. */
 function setLeaves(ga: GaSettings, leaves: DoorLeaf[]): void {
   if (leaves.length >= 2) {
@@ -2730,7 +2743,16 @@ function addGaItemAs(project: Project, pageId: string, item: Omit<GaItem, "id">)
   }
   // A detail gets the next free letter; a frame shows one detail, once, at the largest scale that fits (design-v0.3 §6).
   if (it.kind === "detail") it.letter = nextDetailLetter(project);
-  if (it.kind === "frame") {
+  if (it.kind === "frame" && it.surface) {
+    // A view of a whole surface (v0.9 E1): on a layout sheet, at a layout scale or the surface's own (its start).
+    const s = project.pages.find((p) => p.id === it.surface);
+    if (!s?.surface || !s.ga) throw new OpError("A view shows one of the panel's surfaces");
+    delete it.detail;
+    it.zoom = it.zoom && viewScales(s).some((n) => Math.abs(1 / n - it.zoom!) < 1e-9) ? it.zoom : 1 / s.ga.scale;
+    const d = detailOf(project, it)!;
+    it.w = (it.turned ? d.it.h : d.it.w) * it.zoom;
+    it.h = (it.turned ? d.it.w : d.it.h) * it.zoom;
+  } else if (it.kind === "frame") {
     const d = it.detail ? detailOf(project, it) : null;
     if (!d) throw new OpError("A frame shows a detail: pick one in Place detail…");
     if (frameOf(project, d.it.id)) throw new OpError(`Detail ${d.it.letter} is already shown in a frame`);
@@ -2963,9 +2985,19 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (allDetails(project).some((d) => d.it.id !== it.id && d.it.letter === letter)) throw new OpError(`There's already a detail ${letter}`);
     it.letter = letter;
   }
-  if (patch.zoom !== undefined && it.kind === "frame") {
+  if (patch.zoom !== undefined && it.kind === "frame" && it.surface) {
+    // A view's scale (v0.9 E1): a layout scale, or its surface's own.
+    const s = project.pages.find((p) => p.id === it.surface);
+    if (!s || !viewScales(s).some((n) => Math.abs(1 / n - patch.zoom!) < 1e-9)) throw new OpError(`A view's scale is one of ${GA_SCALES.map((n) => `1:${n}`).join(", ")}, or its surface's own`);
+    it.zoom = patch.zoom;
+  } else if (patch.zoom !== undefined && it.kind === "frame") {
     if (!DETAIL_ZOOMS.includes(patch.zoom)) throw new OpError("A frame's scale is 2:1, 1:1, 1:1.5, 1:2 or 1:5");
     it.zoom = patch.zoom;
+  }
+  // A view's tick (v0.9 E1): its surface's dimensions and notes shown, or not.
+  if (patch.plain !== undefined && isView(it)) {
+    if (patch.plain) it.plain = true;
+    else delete it.plain;
   }
   // An earth bar (v0.8 E149, E254): its ways and its thread; its size is worked out from them.
   if (it.kind === "earthbar") {

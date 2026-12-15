@@ -33,6 +33,8 @@
     stripSize,
     suitsKey,
     DETAIL_ZOOMS,
+    viewScales,
+    scaleText,
     detailOf,
     frameCaption,
     frameOf,
@@ -133,7 +135,7 @@
     <p class="hint">Pick a GA sheet from the list, or add one on the left.</p>
   {:else if one}
     {#if ip.id !== page.id}<p class="hint">On {where(ip)}, seen through a frame: changes are made there.</p>{/if}
-    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? "Detail frame" : one.part === "handle" ? "Door handle" : "Device"}</h3>
+    <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? (one.surface ? "View" : "Detail frame") : one.part === "handle" ? "Door handle" : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
       <div class="grid">
@@ -145,7 +147,21 @@
         {:else}Not shown yet: add a detail sheet and use Place detail… there.{/if}
       </p>
     {/if}
-    {#if one.kind === "frame"}
+    {#if one.kind === "frame" && one.surface}
+      <!-- A view of a whole surface (v0.9 E1): its scale, and whether its dimensions and notes show. -->
+      {@const s = editor.project.pages.find((p) => p.id === one.surface)}
+      <p class="hint">{frameCaption(editor.project, one)}</p>
+      {#if s}
+        <label>
+          Scale
+          <select value={String(one.zoom ?? 1)} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { zoom: Number(e.currentTarget.value) }))}>
+            {#each viewScales(s) as n (n)}<option value={String(1 / n)}>{scaleText(n)}{n === s.ga?.scale ? " (its own)" : ""}</option>{/each}
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" checked={!one.plain} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { plain: !e.currentTarget.checked }))} /> Show dimensions and notes</label>
+        <button class="link-btn" onclick={() => editor.setPage(s.id)}>Go to {s.title} →</button>
+      {/if}
+    {:else if one.kind === "frame"}
       {@const d = detailOf(editor.project, one)}
       <p class="hint">{frameCaption(editor.project, one)}</p>
       <label>

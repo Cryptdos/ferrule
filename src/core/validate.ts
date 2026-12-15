@@ -812,6 +812,9 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "device" && (it.legend === "below" || it.legend === "left" || it.legend === "right") ? { legend: it.legend as DoorLegend } : {}),
       ...(it.kind === "detail" && typeof it.letter === "string" && it.letter.trim() ? { letter: it.letter.trim() } : {}),
       ...(it.kind === "frame" && typeof it.detail === "string" ? { detail: it.detail } : {}),
+      // A view of a whole surface (v0.9 E1), and its tick.
+      ...(it.kind === "frame" && typeof it.surface === "string" ? { surface: it.surface } : {}),
+      ...(it.kind === "frame" && it.plain === true ? { plain: true as const } : {}),
       ...(it.kind === "frame" && typeof it.zoom === "number" && it.zoom > 0 ? { zoom: it.zoom } : {}),
       ...(it.kind === "frame" && it.turned === true ? { turned: true as const } : {}),
       // A device on an upright rail is drawn turned (v0.8 E378).

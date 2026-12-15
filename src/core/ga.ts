@@ -1554,13 +1554,40 @@ export function frameOf(project: Project, detailId: string): { page: Page; it: G
   return allFrames(project).find((f) => f.it.detail === detailId) ?? null;
 }
 
-/** The detail a frame shows, and its sheet. */
+/**
+ * The detail a frame shows, and its sheet. A view (v0.9 E1) shows the whole of its surface: its detail is the surface
+ * itself, the box its own page draws (`viewRect`), standing for no item.
+ */
 export function detailOf(project: Project, frame: GaItem): { page: Page; it: GaItem } | null {
+  if (frame.surface) {
+    const page = project.pages.find((p) => p.id === frame.surface && p.surface && p.ga);
+    return page ? { page, it: { id: `${frame.id}#whole`, kind: "detail", ...viewRect(project, page) } } : null;
+  }
   return allDetails(project).find((d) => d.it.id === frame.detail) ?? null;
+}
+
+/** A view (v0.9 E1): a frame showing a whole surface. */
+export const isView = (it: Pick<GaItem, "kind" | "surface">): boolean => it.kind === "frame" && !!it.surface;
+
+/** The whole of a surface as its own page draws it (v0.9 E1), in its mm: what a view of it shows. */
+export function viewRect(project: Project, surface: Page): { x: number; y: number; w: number; h: number } {
+  const f = gaFrame(project, surface);
+  return { x: f.x0, y: f.y0 ?? 0, w: f.w, h: f.h };
+}
+
+/** The scales a view can be picked at (v0.9 E1): the layout scales, and its surface's own where that isn't one. */
+export function viewScales(surface: Pick<Page, "ga">): number[] {
+  const own = surface.ga?.scale;
+  return [...new Set([...(own ? [own] : []), ...GA_SCALES])].sort((a, b) => a - b);
 }
 
 /** A frame's caption: DETAIL A: SAFETY EXTRACT FAN, 1:1 (8), the bracket being the sheet the detail is drawn on. */
 export function frameCaption(project: Project, frame: GaItem): string {
+  // A view's is its surface and its scale (v0.9 E1): DOOR, 1:5.
+  if (frame.surface) {
+    const s = project.pages.find((p) => p.id === frame.surface);
+    return s ? `${s.title.toUpperCase()}, ${zoomText(frame.zoom ?? 1)}` : "VIEW (deleted)";
+  }
   const d = detailOf(project, frame);
   if (!d) return "DETAIL (deleted)";
   const title = d.it.text?.trim();
