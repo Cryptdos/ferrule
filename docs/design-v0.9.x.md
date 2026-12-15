@@ -1,0 +1,246 @@
+# v0.9's second build: fixes, Design, the pack and the panel's canvas (54 entries, in four parts)
+
+*Written 15 Dec 2026 by the acting planner, from `main` at 0.9.14 (v0.9's first build, published as v0.9.13, and the docs PR 455 that brought the second build's list and Design's review in). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E12 to E65**; Design's review is `docs/design-review-v0.9.md` (`design-review.md` in the folder). Where the list and this plan disagree, the list wins and this plan is corrected.*
+
+What the user found testing 0.9.13 on the evening of 15 Dec 2026, and ruled the same evening: the plain fixes; Design brought up to Equipment's level (the review's pattern, P1 to P10, and the Supplies window as a second model); the build pack and the label plates as a builder reads them; the door's parts; and **the panel on one 1 to 1 canvas**, with a 3D view of it for review. No mock-ups: *build it and modify from the build*.
+
+**Four parts, each ending in a published build:** **Part A** the fixes, so testing isn't held up by them; **Part B** Design; **Part C** the pack, the plates and the door's parts; **Part D** the panel's canvas, last, since it moves the file the most and touches the most code. Run straight through all four (ruled 15 Dec 2026: *run through all builds as per normal*).
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md` (R1 to R50).
+2. The list, E12 to E65, in full, before step 1, and the entries of v0.9's first build and of v0.8 each names (`docs/enhancements-v0.9.md` E1 to E11; `docs/enhancements-v0.8.md`: E341, E348, E361, E373, E374, E375, E381, E382, E385, E386, E338).
+3. `docs/design-review-v0.9.md`: Equipment's pattern (P1 to P10), the Supplies window as a second model, and each Design view against them. E41 to E58, E60 and E63 cite it.
+4. `docs/design-v0.9.md` §6: what v0.9's first build was built as (E1's surfaces as layout pages marked `surface`, kept after the sheets; E8's picture; E10's pack).
+5. `docs/functional-specification.md`: the Design (DE-), Layout (LA-), Check (CK-), Output and Simulate (SM-) statements each entry leads to.
+6. **The signal hierarchy** the user ruled on in a sheet (*Ferrule: point signal hierarchy*, in chat) is written into E61 and E62 in full: build from the entries, which hold every ruling.
+7. **No pictures.** Nothing from the user's own projects comes into the repo.
+
+## 2. Ground rules
+
+- **The version** goes on from `0.9.14`: step 0 is `0.9.15`, and each PR after it moves the last number on by one. Releases are `v0.9.<n>`.
+- **Entries are named with their version** in code, tests, the specification and commits (*v0.9 E41*).
+- **Rules that stand, where an entry comes near them:** R3, R6, R9 (E25's Ø3.2 is a new plate's default hole, not a part built in), R10 (E61: nothing fills in a point's roles; a role the hierarchy no longer offers is cleared, not guessed), R12 (reworded, below), R13 (E28: a door device's text is its *Legend*, or its label where that's empty), R22 (E13's export is an export of its own, as *Export layouts…* is), R29 (E26: a handle's positions are its device's), R31 (E12's *Arrange as net* moves only when asked), R32 (E18 and E60 change nothing outside their own views), R36, R39 (Check's findings: below), R40, R42 and R43 (the format moves; older projects aren't converted), R45 (below), R46, R48 (E40, E44: what's the device's is changed on the device), R47.
+- **Rules turned round or reworded,** each in the PR that builds its entry, the old line struck through in `docs/rules.md`, never deleted:
+  - **R12** reworded by E43: in Design the devices are the Devices window, opened from Design's bar (not *Parts' Devices*).
+  - **R49** turned round in part by E54: network equipment's ports are edited in place on its page, with no fly-out for them. The rest of R49 stands.
+  - **R40** gains the entries' names as each is built (E14's *Panel* window and its tabs; E12's *Arrange as net*, *Lock*; E16's *Names*, *Guides*; E20's passes; E21's *at … mm centres*; E26's positions; E60's channel expectations; E61's *Measures*, *Potentiometer*; E63's warning trail; E59's *···*).
+  - **v0.8 E348's calls** (in the list's *Carried*) are closed by E41 to E43 and E57, as the list says; **v0.8 E341's *never forced*** is turned round by E61.
+- **R45, and E25's rivet:** the list names the rivet generically (*push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip*); no maker, part number or stock number goes into code, tests, docs or commits.
+- **Check's new findings, and only these (R39):** E62 rewords v0.8 E341's loop-supply finding (an active sensor's power is its plant's power point); E61 may add a finding where a point holds a choice the hierarchy no longer allows (one finding, worded once, only if a file can hold one: older files aren't converted, so it's only reachable by an op). Nothing else: E63 marks findings that exist, E17 and E18 show, they don't check.
+- **The file format moves** at steps 16 (E61: a point's *Measures* and *Type*, the potentiometer family, *Other*, analogue points' *Supply* role gone; a DO's output kinds and a DI's wetting on a channel's device), 17 (E60: an expectation on a channel), 20 (E26: a handle's positions), 21 (E27, E28: a legend plate's features; a legend following its label), 24 (E25: a plate's default hole), 29a (E12: the canvas: each surface's place on it and its lock), 31 (E14: the panel data and build notes held once on the project, off the door surface; ruled 15 Dec 2026 before step 0), 33 (E18: trunking's depth, v0.8 E382; ruled the same). Each moves `FORMAT_VERSION` and reruns the example scripts (R42). **Older projects aren't converted** (R43).
+- **One new library, for E18 alone:** a 3D renderer (three.js, bundled, offline), loaded only when the 3D view opens. Nothing else is added to `package.json`'s dependencies.
+- **Four builds:** Build A when step 8 is merged, Build B when step 18 is, Build C when step 28 is, Build D when step 33 is. Each as `CLAUDE.md`'s *Builds* says, with its own `qa-v0.9.<n>.md` in the v0.9 folder and the change log on its release.
+- **A bug not yet seen failing is made to fail first** (E44 above all: KS-01's isolator's page shows no *Handle* today); one that can't be is parked with what was tried.
+
+## 2a. Read against the code
+
+Written by the builder at step 0, before step 1: for each entry, where its code is at 0.9.14 and what was found. Every file and name the entries point to was found at 0.9.14 (`main` at 0.9.14: 2,131 tests pass, typecheck clean). Pointers, not a design: each step reads its own code again.
+
+| Entry | Where at 0.9.14 | Found |
+|---|---|---|
+| E12 | `panelview.ts` (`panelPicture`, line 65; PANEL_GAP), `ga.ts` (`frameView`, 1745), `tiles.ts`, `Tiles.svelte`, `GaProps.svelte` (E8's *Side by side*) | A surface is a layout page marked `surface`; E8 draws the others round the one worked on. No place on a canvas, no lock. |
+| E13 | `EditorView.svelte` (*Export layouts…*, 424), `App.svelte` (23) | A surface a page, from the pages as drawn. |
+| E14 | `ga.enclosure` (`model.ts`, 266: a backplate page's), `project.layoutRules` (`model.ts`, 1317; edited in `GaProps.svelte`, 29), Panel data and build notes as `paneldata` tables on the door surface (`annotations.ts`, 386; KS-01 `ks01.ts` 1294, 1297; CP-02 `cp02.ts` 1160; DB-01 `db01.ts` 384) | Three places; panel data and build notes are elements on a surface. Moving them to the project moves the format (§2, ruled). |
+| E15, E16 | `tiles.ts`, `Tiles.svelte` (the browser's groups); *Names* (v0.8 E381) and E8's level guide | — |
+| E17 | `GaLayer.svelte` (`pieceno`, 704) | The badge is the piece's cut number, on screen only. |
+| E18 | `ga.ts` (`enclosureBoxes`, 2382; `leverSwing`, 2477), `ga.enclosure.d`, a device's depth (`devices.ts`) | Trunking holds no depth (`model.ts`, 348, 397): §5's item 2, ruled. No 3D library. |
+| E19 | `PackPrint.svelte` (*Holes*, 131) | Side by side. |
+| E20, E21 | `buildpack.ts` (`marksOf` 249, `runsOf` 323, *equal pitches* 320, `splitOf`) | One pass; *equal pitches N*. |
+| E22 | `buildpack.ts` (`stepsOf`, 157) | Grouped by one measurement down. |
+| E23, E25 | `buildpack.ts` (*label plates* step, 562; `fixingsCount` 378, `fixingsAlong`), `platemake.ts` (`holes: { d: 4 }`, 193, 232, 259) | Holes Ø4, written on the plate when it's made. |
+| E24 | `buildpack.ts` (the last step), `StripWindow.svelte` (the pieces) | One step for every strip. |
+| E26 | `ga.ts` (`SELECTOR_ANGLES`, 2006: 2 at ±45°, 3 at −45°, 0°, +45°, 4 at ±22.5°, ±67.5°; `selectorAngle`) | Fixed by count. 7.5° steps keep every default (ruled). |
+| E27 | `plates.ts` (`legendPlate`, 187) | Colour, text colour, fixing only. |
+| E28, E29, E40 | `GaProps.svelte` | A label typed on the layout; no link to the body; type and length on the device only. |
+| E30, E31 | `PlatesPrint.svelte` (Ø callouts, 69) | — |
+| E32, E49 | `devicerows.ts` (`deviceSuits`, 142), `DeviceSetUp.svelte` (31), `NetworkView.svelte` (`eqDevices`, 33), `StripWindow.svelte` (`suiting`, 45) | Four copies of the rule; a device with no kind suits every part. |
+| E33 | `ga.ts` (`gaItemDevice`, 582) | Nothing for an item with `part`. |
+| E34 | `GaProps.svelte` (*Door cut-out*, 418) | Falls back to a typed field. |
+| E35 | `GaProps.svelte` (*Mounting*, a native `<select>`) | v0.8 E361's case: to be made to fail. |
+| E36 | `fields.ts` (`resolveFields`, 73), `GaLayer.svelte` | Plates' words only. |
+| E37 | `GaLayer.svelte` (`ga-lens-hatch`, 224), `GaProps.svelte` (*largest layout scale*, 182), `frameView` | Two of three cases as the planner read them; the third to find. |
+| E38 | `PrintView.svelte`, `PlatesPrint.svelte`, `PackPrint.svelte` (the condensed head, v0.8 E385); `project.serialNo` | Not in the heads. |
+| E39 | `GaLayer.svelte` (a rotary handle) | — |
+| E41, E42, E43 | `DesignView.svelte` (`checkfly` 91, `partsShow` 68), `ChecksDialog.svelte`, `DevicesWindow.svelte` | — |
+| E44 | `DeviceProps.svelte` (`kindBlock`, 213) | The section shown only for some kinds. |
+| E45 | `ga.ts` (`SUITS`, 527) | One flat list. |
+| E46 | Design's lists; `DevicesWindow.svelte` | — |
+| E47, E48 | `ControllerView.svelte` (*Pick a module…*, 360) | No overview; the module's actions under its fly-out's steps. |
+| E50, E55, E56 | `PlantSetUp.svelte` (*Other…*, 152; *Mark*) | — |
+| E51 to E54 | `NetworkView.svelte` (*Devices on it*, *Kind*, *Ports*, *+ Add equipment…* 189) | — |
+| E57 | `DesignView.svelte` and its views; `SuppliesDialog.svelte` (the model) | — |
+| E58 | `PointSetUp.svelte` (128) | The space dropped inside `{#if pdev}`. |
+| E59 | `tiles.ts`, `Tiles.svelte` (`min-width: 0`, 163, 172) | No least size. |
+| E60 | `ops.ts` (`setExpectation`, 2302), `sim.ts` (`judge`, 1170; `timersFor`), `ExpectationsDialog.svelte`, `ExpectationCard.svelte` | A plant's points only. |
+| E61 | `design.ts` (`sensorKindsFor` 152, `channelCaps` 111), `model.ts` (`POINT_ROLES` 836, `READ_SIGNALS`, `DRIVEN_SIGNALS`, `DIGITAL_SIGNALS`, `OutputType` 985: relay or transistor) | A DO's kind is relay or transistor; the DI's wetting isn't held. Both move the format at step 16 (§2). |
+| E62 | `checks.ts` (1531) | KS-01's M5-34 *Feedback* doesn't warn as built: its sensor kind isn't *Active voltage*. The case is set on KS-01 to make it fail first (§6). |
+| E63, E65 | `PointSetUp.svelte`, `PlantSetUp.svelte`, the set-up fly-outs | — |
+| E64 | `ColourSelect.svelte` (`z-index: 60`, 133), `Modal.svelte` (`topZ`, 3) | As the entry says. |
+
+The planner's reading, kept:
+
+- **E44.** `DeviceProps.svelte`: the section named for a device's kind is wrapped in `{#if kindBlock.length || lamp || pushbutton || selector || earthBar || plant || !kind}`; E7's *Handle* (`dev.kind === "isolator"`), E3's *Mountings* and E9's *Clear above*, *below* are inside it, so an isolator's, an MCB's or a relay's page never shows them. KS-01's lever is set by its build script.
+- **E49, E32.** A device with no kind is *Anything*, and suits every part by design: `deviceSuits` (`devicerows.ts`), `DeviceSetUp.svelte` (`!kind || d.kind === kind || !d.kind`), `NetworkView.svelte` (`eqDevices`), `StripWindow.svelte` (`suiting`). KS-01's filter fan and energy meter devices are *Anything*. Make one helper.
+- **E33.** `gaItemDevice` (`ga.ts`) returns nothing for an item with `part` set, so the handle's *Devices →* does nothing. **E34**: `GaProps.svelte`'s *Door cut-out* falls back to a typed field where the device has none.
+- **E64.** `ColourSelect.svelte`'s lists are `portal`ed at `z-index: 60`; `Modal.svelte` raises a window with `++topZ` from 40 on every focus, unbounded. Find every portalled list, menu and tip with a fixed height and give them one ladder.
+- **E36.** `resolveFields` (`fields.ts`) is applied to a plate's words (`GaLayer.svelte`) but not to a layout's text.
+- **E62.** `checks.ts` (v0.8 E341's loop supply): an *Active voltage* or *Active current* point warns unless one of its own pins has the *Supply* role and is fed.
+- **E37.** A placed view is a frame (`frameView`, `ga.ts`), which redraws its surface with `ga.scale` set to the frame's scale, so its text is fitted again at that scale; *Export layouts…* places each surface at *the largest layout scale that fits*, not its own, so its legends wrap and size differently from the surface on screen. The lens hatch is a `userSpaceOnUse` pattern (`ga-lens-hatch`, 0.45 units) that doesn't scale with the part. That's two of E37's three cases; find the third (SOURCE's words) and make each fail first.
+- **E61.** `sensorKindsFor` (`design.ts`) offers every kind, those its signal says first; `POINT_ROLES` gives analogue points a *Supply* role; `READ_SIGNALS`, `DRIVEN_SIGNALS`, `DIGITAL_SIGNALS` (`model.ts`); a channel's caps (`channelCaps`).
+- **E60.** Expectations are `setExpectation`, judged by `judge` and `timersFor` (`sim.ts`); a point's *Exp* in Equipment and *Expectations…* on Draft's bar.
+- **E47, E48.** `ControllerView.svelte`: the rail as tiles, a module's page, *Pick a module…* with none picked; a module's *← Move*, *Move →*, *Terminals…* and *Delete* under its fly-out's steps.
+- **E41 to E43.** `DesignView.svelte`: Check as `checkfly` (v0.8 E348), the bar's buttons pushed right, `partsShow === "devices"` (Parts' tabs).
+- **E12.** v0.9's first build: a surface is a layout page marked `surface`, kept after the sheets; E8's picture (`panelview.ts`: `panelPicture`, PANEL_GAP 100) draws the others round the one worked on; a placed view is a frame of a whole surface. E12 keeps a surface as that page (every reader stays), and adds its place on the canvas and its lock.
+- **E18.** E4's enclosure depth (`ga.enclosure.d`), a device's depth (`devices.ts`), `enclosureBoxes` (`ga.ts`: each part's box in the enclosure, built for E4's clash), E7's `leverSwing`. Trunking holds no depth (v0.8 E382: below).
+
+**Where the entries meet:**
+
+- **E44 first.** E7's handle (and E3's, E9's settings) can't be set without it, and E40 shows what E44 lets be set.
+- **E49 holds E32.** One filter for every *Device* list; E32's strip is one case of it.
+- **E61 holds E62's ruling** (an active sensor's power is its plant's power point; an analogue point has no *Supply* role). E62 is Check's side and goes in Part A so Check stops warning while testing; E61 removes the role in Part B.
+- **E43 and E57 take the Supplies window as their model** (the review's §1); E60's window too.
+- **E63 and E65 are one fly-out's:** build them in one step.
+- **E37 comes before E12** and E12 keeps it true: whatever the canvas draws at a scale is what a view of it prints at that scale.
+- **E17's badges and E12:** a rail's number is shown on the canvas and on a view; a part's cut number on neither (the pack's alone).
+- **E13 reads E12:** the layouts export is generated from the surfaces as the canvas holds them, not from layout pages; E1's *Export layouts…* is replaced.
+- **E14 holds E9's figures, E10's pilot, inset and spacing, E4's enclosure and Annotate's panel data and build notes**, moved out of a surface's settings into the *Panel* window; E13 prints the notes on a sheet of their own.
+- **E15 and E16 are the bar and the browser of E12:** the *Panel* group in the browser goes for a *Panel* button.
+- **E18 reads E4, E7 and E12:** each part a block of its size and depth on its surface; v0.8 E382's trunking depth (below).
+- **E20, E21 and E22 rework E10's 9b and 9a pages; E23 and E25 its plate step; E24 its rail pages.**
+- **E25 and E23:** the rivet is the plate fixing the pack names (E23) and counts (E10's fixings).
+
+## 3. The order of work
+
+| Step | Entries | Moves on a print |
+|---|---|---|
+| 0 | The second build set up: the plan, the list, the review, the version, `CLAUDE.md`, the change log reading from v0.9.13 | None |
+| **Part A, the fixes** | | |
+| 1 | E44 | None |
+| 2 | E49, E32 | None |
+| 3 | E33, E34 | None |
+| 4 | E35, E64 | None |
+| 5 | E36, E31 | Any layout text holding a short code (listed in §6); the plates export's callouts (an export) |
+| 6 | E55, E58 | None |
+| 7 | E59 | None |
+| 8 | E62 | None (Check: KS-01's snapshot loses M5-34's warning) |
+| A | **Build A** | |
+| **Part B, Design** | | |
+| 9 | E41 | None |
+| 10 | E42, E43 | None |
+| 11 | E45, E46 | None |
+| 12 | E65, E63 | None |
+| 13 | E47, E48 | None |
+| 14 | E50, E56 | None (E56's tiles draw each mark as the sheet does: the sheet doesn't move) |
+| 15 | E51, E52, E53, E54 | None |
+| 16 | E61 | Any sheet that draws an analogue point's *Supply* role (listed in §6) |
+| 17 | E60 | None |
+| 18 | E57 | None |
+| B | **Build B** | |
+| **Part C, the pack, the plates and the door** | | |
+| 19 | E17 | None (the badges are on screen only, as the cut numbers were) |
+| 20 | E26, E39, E40 | Every door view with a rotary handle (E39's drawing): CP-01, DB-01, CP-02, KS-01 |
+| 21 | E27, E28 | KS-01's legend cases |
+| 22 | E29, E30, E38 | None on a sheet (the exports' heads, the plates' pages) |
+| 23 | E37 | Layout views whose text was fitted again (listed in §6) |
+| 24 | E25, E23 | Every layout view of a plate with holes (Ø4 to Ø3.2) |
+| 25 | E19, E21 | None (the pack) |
+| 26 | E20 | None (the pack) |
+| 27 | E22 | None (the pack) |
+| 28 | E24 | None (the pack) |
+| C | **Build C** | |
+| **Part D, the panel's canvas** | | |
+| 29a, 29b | E12 | None: a view on a sheet prints as before (a: the canvas; b: the net, the lock, the door's inside, Simulate) |
+| 30 | E15, E16 | None |
+| 31 | E14 | Any view of a door with a *Panel data* table on its surface (CP-02, DB-01, KS-01): the tables come off it, held on the project (ruled 15 Dec 2026). The rest: none (settings moved, not changed) |
+| 32 | E13 | None on a sheet (the layouts export, generated) |
+| 33 | E18 | None |
+| D | **Build D** | |
+
+Thirty-five PRs (`0.9.15` to `0.9.49`) and four builds. A step split further is a, b, and no more PRs than the table has but by a split noted in §6.
+
+## 4. The steps
+
+Each step: its entries as written; tests for its rules, a failing one first where it's a fix; KS-01's case in the PR that builds it; the specification, `docs/rules.md` and the benchmarks moved with it; entries ticked with the PR. Only what's particular is said here.
+
+- **Step 0.** The second build set up; nothing of Ferrule changes:
+  - `design-v0.9.x.md` comes in from the v0.9 folder as `docs/design-v0.9.x.md`; `enhancements.md` and `design-review.md` are brought level with the folder's (`docs/enhancements-v0.9.md`, `docs/design-review-v0.9.md`).
+  - `CLAUDE.md`: *The plan being built is `docs/design-v0.9.x.md`* (the change log finds the plan by that sentence, word for word); *Where the work is* says the first build is done (E1 to E11, v0.9.13) and this build is E12 to E65 in four parts; the folder's table gains `design-v0.9.x.md`; `kickoff-v0.9.x.md` never comes in; the builds' line reads four builds, A after step 8, B after 18, C after 28, D after 33.
+  - `package.json` to `0.9.15`. The change log reads from the v0.9.13 tag.
+  - Write §2a's table from the code.
+- **Step 1, E44.** Made to fail first: KS-01's *Isolator 2P 20 A* page has no *Handle*. Every kind's section shows, with what its kind sets on its part; a kind with nothing to set shows none.
+- **Step 2, E49, E32.** One filter for every *Device* list (`deviceSuits` and its copies, §2a): a terminal, a module and network equipment are offered their own kind only, never an *Anything* device; *Anything* stays for parts with no kind to match. KS-01's fan and meter devices set to suit a plant.
+- **Step 3, E33, E34.** The handle's *Devices →* opens its isolator's device. A part with a device: its cut-out read only, *Not set: set it in Devices →* where the device has none.
+- **Step 4, E35, E64.** Made to fail first: a window brought forward thirty times, its colour list behind it (E64); the *Mounting* list open after a click beside it (E35; v0.8 E361's case: try Properties docked and floating). One ladder of heights: a window's raise never passes what opens from it.
+- **Step 5, E36, E31.** Short codes filled in on a layout's text, on screen and in print. A cut-out's size callout placed clear of a plate's engraving (try each side; a leader where none is clear).
+- **Step 6, E55, E58.** *Other…*'s prefix box; the two sentences spaced.
+- **Step 7, E59.** A tile's least is 100 × 100 px (a split or drag stops there); its controls in a *···* menu, always in sight; its sheet's name cut first.
+- **Step 8, E62.** Made to fail first: KS-01's M5-34 feedback warns today. Check takes an active sensor's power from its plant's power point and warns only where that isn't powered. KS-01's snapshot moves by that one finding.
+- **Build A,** then straight on with Part B.
+- **Step 9, E41.** Check a window everywhere, with the side bar's look (coloured chips with counts, *Hide info*); the side bar's code goes; *Show* and *← Back to Check* as before.
+- **Step 10, E42, E43.** Design's bar: the views, then *Check*, *Schedules*, *Devices*, *Place as sheet*, *Export PDF*, from the left. *Devices* opens the Devices window; Parts' tabs go. R12 reworded.
+- **Step 11, E45, E46.** *Suits* alphabetical under headings (the review §4 suggests six); the window's filter the same. A list's scroll area a shade lighter than its panel, both themes.
+- **Step 12, E65, E63.** A step's header folds it. A warning marks every level above it in amber: the step's row (with its words, shortened), the point's or channel's row icon, the plant's or module's list row (its badge counts warnings), in Equipment, Controller and Network.
+- **Step 13, E47, E48.** The controller's overview: with the controller or nothing picked, every module side by side in rail order, each with its channels and points; a module's head with *Set up*, *Terminals*, *← Move*, *Move →*, and *Delete* in its *···*.
+- **Step 14, E50, E56.** A plant's *Device* list sorted with a search; *Mark* as tiles, each drawn as the sheet draws it.
+- **Step 15, E51 to E54.** *Devices on it* fits its rows; *+ Add equipment* at the list's head; a network's *Kind* by its protocol (set and skipped where one fits, as E61 rules for a step with one choice); equipment's ports a card under the diagram, edited in place, no fly-out for them (R49 in part).
+- **Step 16, E61.** The hierarchy as the entry rules it, each step offering only what the steps before allow; the signal picked from a list grouped by family; the potentiometer family; *Other* at the end of each group (checked only as far as its group goes); *Measures* and a free-text *Type* on a reading point, for reference, shown in the schedules; a step with one choice set and skipped; analogue points' *Supply* role gone (a pin holding it is left with no role, R10); a digital voltage point offered its channel's voltages; a DO channel's output kind from its device (relay changeover *IN*, *NO*, *NC*; relay *NO*; transistor; triac; solid-state relay). The format moves.
+- **Step 17, E60.** A channel's fly-out has *Expectations*; *Expectations…* lists every one by plant and channel, with links; the window built to the Supplies window's model. The format moves.
+- **Step 18, E57.** The review's pattern swept across Design's views past what steps 9 to 17 did (heads, cards, one way to do a thing, lists one width), then one sweep of every view beside Equipment's, dark and light.
+- **Build B,** then straight on with Part C.
+- **Step 19, E17.** A rail's number as a badge on it, on the canvas and on a view; a part's cut number off the layout.
+- **Step 20, E26, E39, E40.** A selector's and a rotary handle's positions as clock angles on its device, defaults as now (`SELECTOR_ANGLES`: a selector's ±45° and its three at −45°, 0°, +45°; a rotary handle's 0 at 12, I at 3); its drawing, its plate's words and Simulate's from them. E39's drawing (a square dark base, the grip across it in the handle's colour, a pointer): generic. A handle's Properties show its type and a lever's length from its device, with *Devices →*. The format moves.
+- **Step 21, E27, E28.** A legend plate takes a label plate's features (symbols, text sizes, a second line, the rest) and is read by the plates export as one. A legend follows its schematic label until typed over, with a link back to the label; a device's label isn't typed on a layout (*Names* switches labels and tags). The format moves.
+- **Step 22, E29, E30, E38.** A handle's link to its isolator's body and back; the plates' drawings from a fresh page after the table; the project's serial number a line in every export's head.
+- **Step 23, E37.** Made to fail first: KS-01's door on screen against its export, diffed (the three cases). The rule as §5 drafts it.
+- **Step 24, E25, E23.** A new plate's fixing hole Ø3.2; the pack counts the rivets with the fixings and names them in the plate's step, with the holes they go in. The format moves.
+- **Step 25, E19, E21.** The checklist's tables stacked, full width, larger headings, nothing cut with *…*; *n at m mm centres* for *equal pitches*.
+- **Step 26, E20.** Marking out in passes, figures at least 5 mm apart on a pass (across and down both), later passes showing earlier marks greyed without figures.
+- **Step 27, E22.** Fitting jobs that are alike and don't depend on each other grouped up to four a step, the table wider, the drawing to its right.
+- **Step 28, E24.** Each strip built up a piece at a time, in order along its rail, as its strip window has it (a run of one piece one line with its count), its end clamps and marker carrier in place.
+- **Build C,** then straight on with Part D.
+- **Step 29a, E12.** The canvas: one 1 to 1 canvas holding every surface where it's placed, each a layout page as now with its place and lock added; worked on in place, no switching between views (E8's bar goes); a view of part or all of it placed on a sheet as a *Detail* is. The examples and KS-01 rebuilt with their surfaces laid out as E8's *Unfolded* laid them. The format moves.
+- **Step 29b, E12.** *Arrange as net*; a surface locked in place (its parts still edited); the door's inside edited from either side, drawn mirrored from inside; Simulate (E11) on the canvas.
+- **Step 30, E15, E16.** The browser: *Panel* at its top opening the canvas, *Sheets* with its border dragged up to 75% of the browser's height (kept with the project's view), *Parts* below. *Names* beside *Symbols*; *Guides* beside Select.
+- **Step 31, E14.** The *Panel* window from Layout's bar, built to the Supplies window's model: the enclosure, the rules of thumb (E9's, E10's figures), the panel data and build notes; moved out of a surface's settings. The panel data and build notes are held once on the project (ruled 15 Dec 2026), no longer tables on the door surface; a *Panel data* table placed on a drawing sheet reads the project's. The format moves.
+- **Step 32, E13.** The layouts export generated from the canvas as an orthographic set split across pages to fit, each at a stated scale; the panel data and build notes on a sheet of their own. E1's *Export layouts…* is replaced by it (the smoke test exports it).
+- **Step 33, E18.** The 3D view, from the canvas's bar: each part a block of its size and depth on its surface (trunking at v0.8 E382's depth, §5), the walls translucent by a slider, the door shut or open; orbit, pan, zoom; nothing edited, no Simulate. Trunking's depth set beside its width (ruled 15 Dec 2026). The format moves.
+- **Build D,** then stop.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E37, the one rule for text at a scale** (the user asked for it set out, 15 Dec 2026). Two kinds of text are on a layout:
+   - **what's on the panel** (a plate's or a legend's engraving, a device's face, a lens's hatch): drawn **to scale everywhere**, the same on the canvas and in any view or export at any scale, never fitted again, never wrapped differently. At a small scale it's small; a *Detail* at a larger scale is how it's shown legibly. This closes **v0.8 E374** (*plate words under 1.8 mm*): they're drawn to scale, not raised to 1.8 mm and not swapped for the tag.
+   - **Ferrule's own annotation** (tags, dimension figures, titles, notes): drawn at its paper size, never under 1.8 mm on paper, at the view's scale; on the canvas at the surface's text scale (E1's *one scale, for its text*). So what's on screen at a surface's scale is what prints at that scale, pixel for pixel; at another scale only the annotation is resized, never the panel.
+   - The lens hatch is drawn in the part's own units, so it scales with it.
+2. **v0.8 E382, trunking's depth** (E18 needs one to draw trunking as a block, and E4's clash passes over trunking until it has one; ruled settable 15 Dec 2026 before step 0, the format moving at step 33): trunking takes a depth beside its width (the cut list gives *40 × 60*), set where its width is; with none set, E18 draws it 60 mm deep and dashed, and E4's clash still passes over it.
+3. **E12:** each example's surfaces laid out as E8's *Unfolded* laid them; the backplate locked to start; a view placed before E12 prints as before.
+4. **E14:** the window's tabs: *Enclosure*, *Rules of thumb*, *Panel data and build notes*.
+5. **E17:** a rail's badge is its number in a circle at its left end, on screen only, as the cut number was.
+6. **E20:** a figure goes on the first pass where it's 5 mm or more from every figure on it; a mark's two figures on one pass.
+7. **E22:** alike means the same kind of part, the same mounting, no fixings of its own and nothing that has to go in first.
+8. **E26:** each position's angle set in degrees from straight up, in steps of 7.5° (ruled 15 Dec 2026 before step 0: 15° would leave a four-position selector's defaults, ±22.5° and ±67.5°, off its steps), with its clock position beside it (*−45°, about 10:30*).
+9. **E39:** the base 1.3 times the grip's length; the grip in the device's colour, else black.
+10. **E41:** Check's window opens where it was last, at the side bar's width.
+11. **E57:** the list's width across Design's views: Equipment's (360 px).
+12. **E59:** 100 px is a tile's least, the browser's own width apart.
+13. **E61:** the signal's list groups: *Voltage*, *Current*, *Resistance (passive)*, *Potentiometer*, each ending with *Other*.
+14. **E63:** the amber is Check's warning colour; an error's trail is red.
+15. **E49:** *Anything* (a device with no kind) is kept, offered only to parts with no kind of their own to match; a terminal, a module and network equipment take their own kind only.
+
+**Carried from v0.8, not this build's to settle** beyond what the list closes: the list's *Carried from v0.8, to rule* (left as built; a QA document lists one again only where its build touches it).
+
+## 6. Changed during build
+
+*(The builder's: each call, with its step and PR.)*
+
+- **Step 0, ruled before the build (15 Dec 2026):** E14's panel data and build notes held once on the project, the format moving at step 31 and the door's tables coming off CP-02's, DB-01's and KS-01's door surfaces; E26's angles in 7.5° steps; v0.8 E382's trunking depth settable, the format moving at step 33. Written into §2, §3, §4 and §5 above.
+- **Step 0:** E61's reading point's *Type* named a maker's thermistor curve code as its example; made generic in the repo's list (*a curve code or a part number*, R45) and synced out.
+- **Step 0:** E61's new fields (a DO's output kinds, a DI's wetting on a channel's device) move the format at step 16 with the rest of E61; added to §2's list.
+- **Step 0, a reading for step 16:** E61's *IN*, *NO*, *NC* are a relay DO's terminals' roles in the interface (a changeover's *Common* is shown as *IN*), not their terminal ids: no sheet moves for them.
+- **Step 0, for step 8:** KS-01 as built doesn't warn on M5-34's *Feedback* (its sensor kind isn't *Active voltage*); the warning the user saw comes from setting it. Step 8 sets that kind on KS-01 as E62's case, so it fails first, and KS-01's *Active sensor, unpowered* case (B33-5) takes E62's new words where its plant's power point isn't powered. §3's *loses M5-34's warning* reads: gains the case, then loses its warning.
+- **Step 0, for step 12:** E63's *To look at once built* uses M5-34's warning, which step 8 clears first; E63 is shown on another standing warning (KS-01's unpowered active sensor, B33-5).
+
+## 7. What follows
+
+v0.9's fix builds: what testing these four builds finds, as entries E66 on. v0.10: Verify, v0.8's round two and E359 (`C:\Temp\eCAD\v0.10.0 Notes\`).
