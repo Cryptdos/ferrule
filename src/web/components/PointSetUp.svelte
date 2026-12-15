@@ -125,7 +125,7 @@
   <!-- No voltages or loads here (v0.5 A38, DE-22): they're the plant's device's. -->
   {@const pdev = plant.device ? editor.project.devices?.find((d) => d.id === plant.device) : undefined}
   {@const out = point.form === "supply-out" || point.form === "powered-out"}
-  <p class="note">What it {point.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}.{#if pdev} Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): Parts' devices. --><button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it for the plant">Devices →</button>{/if}</p>
+  <p class="note">What it {point.form === "supply-io" ? "takes, draws and gives" : out ? "gives, and its rating," : "takes and draws"} {pdev ? `are its device's, ${pdev.name}` : "come from its device: it has none yet"}.{#if pdev}{" "}Set on its device. <button class="link" onclick={() => editor.goToDevice(pdev.id)}>Edit in Devices →</button>{:else} <!-- No device (v0.8 E279): Parts' devices. --><button class="link" onclick={() => editor.openDevices([])} title="Parts' devices: make one there, then pick it for the plant">Devices →</button>{/if}</p>
   {#if point.form === "supply-io" && !(plant.points ?? []).some((q) => q.form === "supply-in")}
     <!-- A power in/out (v0.8 E174) gives from its item's power input: with none, it never gives. -->
     <p class="note">It has no power input yet (its battery), so it never gives.</p>
