@@ -29,6 +29,7 @@ import {
   railUnder,
   runsUp,
   uprightRailUnder,
+  gaWords,
 } from "./ga";
 import { plateHoles } from "./plates";
 import type { GaItem, Page, Project } from "./model";
@@ -141,7 +142,7 @@ function nameOf(project: Project, it: GaItem): string {
   const els = (it.refs ?? []).map((r) => project.pages.flatMap((pg) => pg.elements).find((e) => e.id === r)).filter((e) => !!e);
   const page = els[0] ? project.pages.find((pg) => pg.elements.includes(els[0]!)) : undefined;
   const label = els[0]?.label ? resolveFields(els[0].label, project, page ? { page } : {}).replace(/\s*\n\s*/g, " ").trim() : "";
-  const name = gaItemName(project, it) || it.text || "";
+  const name = gaItemName(project, it) || gaWords(project, it.text);
   return [name, label && !name.includes(label) ? label : ""].filter(Boolean).join(" · ") || it.kind;
 }
 
@@ -287,7 +288,7 @@ export function marksOf(project: Project, piece: Piece): PackMark[] {
     for (const it of items.filter((x) => x.kind === "device")) {
       const c = doorCutout(project, it);
       const [cx, cy] = pt(...doorHoleCentre(it));
-      const of = gaItemName(project, it) || it.text || "";
+      const of = gaItemName(project, it) || gaWords(project, it.text);
       if (!c) out.push({ kind: "unset", x: cx, y: cy, of });
       else if ("d" in c) out.push({ kind: "hole", x: cx, y: cy, d: c.d, of });
       else {

@@ -7,7 +7,7 @@
   import { platesToMake } from "../../core/platemake";
   import { symbolPaths } from "../../core/plates";
   import ExportHead from "./ExportHead.svelte";
-  import { cutoutLabel, layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
+  import { cutoutLabel, engravingBoxes, layoutPlates, ordinates, plateNote, plateSizeNote, spread, PLATES_BOTTOM, PLATES_PAGE, scaleNote, SCHEDULE_COLUMNS, SCHEDULE_HEAD_H, SCHEDULE_TEXT } from "../../core/platesheet";
 
   let { project }: { project: Project } = $props();
 
@@ -67,7 +67,7 @@
           <line class="ctr" x1={c.at[0] * k} y1={c.at[1] * k - 2} x2={c.at[0] * k} y2={c.at[1] * k + 2} />
           <!-- Its size clear of the centre mark (v0.8 E308): inside the hole where it fits, else on a short leader. -->
           {@const ct = c.d ? `Ø${r1(c.d)}` : `${r1(c.w ?? 0)} × ${r1(c.h ?? 0)}`}
-          {@const cl = cutoutLabel(c, k, ct)}
+          {@const cl = cutoutLabel(c, k, ct, engravingBoxes(p, k))}
           {#if cl.leader}<line class="ctr" x1={cl.leader[0]} y1={cl.leader[1]} x2={cl.leader[2]} y2={cl.leader[3]} />{/if}
           <text class="dim" x={cl.x} y={cl.y}>{ct}</text>
         {/each}

@@ -9,7 +9,7 @@ import { channelLabel, goesTo, pointType, systemGroups } from "./design";
 import { Nets, wiringOf } from "./wiring";
 import { displayTag, elementTexts, partTag } from "./tags";
 import { address, printedTerminal } from "./xref";
-import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, sizeKey, stripPartPieces } from "./ga";
+import { bareTerminalSize, earthBarSize, gaItemDevice, gaSizes, gaWords, sizeKey, stripPartPieces } from "./ga";
 import { stripBom, stripNames, stripPieces } from "./strips";
 import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName, pointLabel, viewsOf } from "./modules";
 import { formLabel, printedPin } from "./points";
@@ -532,7 +532,9 @@ export function billOfMaterials(project: Project): BomRow[] {
         }
         // A device with no schematic part (v0.4.x M5): by its name, with its tag.
         if (!refs.length && !it.module && !it.refs?.length) {
-          add(`own:${it.text ?? "Device"}`, { item: it.text || "Device", maker: "", part: "", quantity: 1, unit: "each" }, it.tag ? [it.tag] : []);
+          // Its short codes filled in (v0.9 E36).
+          const nm = gaWords(project, it.text), tg = gaWords(project, it.tag);
+          add(`own:${nm || "Device"}`, { item: nm || "Device", maker: "", part: "", quantity: 1, unit: "each" }, tg ? [tg] : []);
           continue;
         }
         // A controller's module: by its type until a model's picked.
@@ -552,7 +554,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         // No device picked: counted by its generic size, so what's still to choose shows.
         const key = it.part === "handle" ? "handle" : first ? (sizeKey(project, first)?.key ?? "other") : "other";
         const generic = key === "terminal" && first ? terminalKind(first) : key;
-        const label = sizes[generic]?.label ?? (it.text || "Device");
+        const label = sizes[generic]?.label ?? (gaWords(project, it.text) || "Device");
         add(block ? `blk:${it.id}` : `gen:${generic}`, { item: `${label} (no device picked)${block}`, maker: "", part: "", quantity: qty, unit: "each" }, tags);
       }
     }

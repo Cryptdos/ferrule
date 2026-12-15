@@ -1304,7 +1304,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // count in the title blocks: B turned, as it fits at 1:1 only on its side (E187), C beside it; A and D under them.
   const detail = (pg: Page, r: { x: number; y: number; w: number; h: number }, text: string) => addGaItem(p, pg.id, { kind: "detail", ...r, text });
   const detA = detail(doorFront, detailAround(p, doorFront, phasePlate)!, "PHASES PLATE");
-  const detB = detail(doorFront, { x: 35, y: 150, w: 55, h: 160 }, "LAMPS");
+  // Its title holds the panel's name as a short code (v0.9 E36): its caption reads the name, not the code.
+  const detB = detail(doorFront, { x: 35, y: 150, w: 55, h: 160 }, "LAMPS, {project:panelName}");
   const detC = detail(doorFront, detailAround(p, doorFront, ga6)!, "MODE SELECTOR");
   const detD = detail(doorFront, detailAround(p, doorFront, ga5)!, "EMERGENCY STOP");
   const detE = detail(doorPlate!, detailAround(p, doorPlate!, bar1)!, "EARTH BAR");
@@ -1330,6 +1331,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "E Not shown yet. Rename or rescale",
       "one in its row: its caption follows",
       "(E193). C at 1:1.5 (E227).",
+      "B's title holds the panel's name as",
+      "a short code: its caption reads",
+      "KS-01 TEST PANEL (v0.9 E36).",
     ].join("\n"),
   });
   Object.assign(ga, { detA, detB, detC, detD, detE, frameA, frameB, frameC, frameD });

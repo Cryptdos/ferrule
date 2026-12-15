@@ -319,7 +319,7 @@
 
   **To look at once built.** KS-01's label plates export: the table's last page, then LP1 at the top of the next.
 
-- [ ] **E31. A cut-out's size keeps off the engraving.** *Fix. Output. A plate's drawing (`PlatesPrint.svelte`): its cut-outs' Ø callouts. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E31. A cut-out's size keeps off the engraving.** *Built: PR 461.* *Fix. Output. A plate's drawing (`PlatesPrint.svelte`): its cut-outs' Ø callouts. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Ø22.3* is drawn over the plate's engraved words (a selector's ON). A cut-out's size is placed clear of the engraving.
 
@@ -351,7 +351,7 @@
 
   **To look at once built.** KS-01: a backplate part's *Mounting* opened, then a click on the canvas and one elsewhere in Properties.
 
-- [ ] **E36. Short codes filled in on a layout.** *Fix. Layout. A text on a layout (`GaLayer.svelte`); `resolveFields` (`fields.ts`) fills a plate's words but not this text. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E36. Short codes filled in on a layout.** *Built: PR 461.* *Fix. Layout. A text on a layout (`GaLayer.svelte`); `resolveFields` (`fields.ts`) fills a plate's words but not this text. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A short code (*{project:panelName}*) placed in a text on a layout shows its text, on the canvas and in print.
 

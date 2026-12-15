@@ -7,7 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
+import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
@@ -1046,7 +1046,7 @@ function gaItemName(project: Project, it: { refs?: string[]; module?: string; ta
     const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
     return it.refs.map((r) => els.get(r)).filter((e) => !!e).map((e) => displayTag(e!, project)).filter(Boolean).slice(0, 3).join(", ");
   }
-  return it.tag || it.text || "";
+  return gaWords(project, it.tag) || gaWords(project, it.text);
 }
 
 /** A project worked on in Design: it has systems, a controller, or plant with Design's fields. */
@@ -1249,7 +1249,7 @@ function doorLegendChecks(project: Project): Finding[] {
     const boxes = items.map((it) => ({ it, box: { x: it.x, y: it.y, w: it.w, h: it.h }, legend: doorLegendBox(project, it, page.ga!.scale, page) }));
     const name = (it: GaItem) => {
       const dp = doorDevicePart(project, it);
-      return dp ? displayTag(dp.el, project) : it.tag || it.text || "a device";
+      return dp ? displayTag(dp.el, project) : gaWords(project, it.tag) || gaWords(project, it.text) || "a device";
     };
     for (const a of boxes) {
       if (!a.legend) continue;

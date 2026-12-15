@@ -218,20 +218,68 @@ export const CENTRE_ARM = 2;
  * the centre mark, clear of both its arms; inside the hole where it fits, else outside it on a short leader from its
  * edge at 45°. `at` is the cut-out's centre and `k` the drawing's scale (page mm a plate mm).
  */
-export function cutoutLabel(c: { at: [number, number]; d?: number; w?: number; h?: number }, k: number, text: string): { x: number; y: number; leader?: [number, number, number, number] } {
+/** A box on the drawing: left, top, width, height. */
+export type DrawnBox = [number, number, number, number];
+
+/**
+ * Where a plate's engraving lies on its drawing at `k` (v0.9 E31): each line's and caption's box, a turned one by the
+ * box round it turned, so a cut-out's size can be put clear of it.
+ */
+export function engravingBoxes(p: Pick<PlateToMake, "lines" | "captions">, k: number): DrawnBox[] {
+  return [...p.lines, ...p.captions]
+    .filter((t) => t.text.trim())
+    .map((t) => {
+      const w = textWidth(t.text, t.mm * k);
+      const h = t.mm * k;
+      const x0 = t.anchor === "start" ? 0 : t.anchor === "end" ? -w : -w / 2;
+      const corners: [number, number][] = [[x0, -h / 2], [x0 + w, -h / 2], [x0, h / 2], [x0 + w, h / 2]];
+      const a = ((t.angle ?? 0) * Math.PI) / 180;
+      const pts = corners.map(([x, y]) => [t.at[0] * k + x * Math.cos(a) - y * Math.sin(a), t.at[1] * k + x * Math.sin(a) + y * Math.cos(a)] as const);
+      const xs = pts.map((q) => q[0]);
+      const ys = pts.map((q) => q[1]);
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] as DrawnBox;
+    });
+}
+
+const overlaps = (a: DrawnBox, b: DrawnBox, pad = 0.3): boolean =>
+  a[0] < b[0] + b[2] + pad && b[0] < a[0] + a[2] + pad && a[1] < b[1] + b[3] + pad && b[1] < a[1] + a[3] + pad;
+
+/**
+ * Where a cut-out's size goes (v0.8 E308, v0.9 E31): inside the hole, up and right of its centre mark, where it fits
+ * and is clear of the engraving; else on a short leader from the hole's edge to one of its four corners, the first clear
+ * of the engraving (up right, up left, down right, down left), then twice as far out; else up and right as before.
+ * `avoid` is the engraving (`engravingBoxes`); with none it's placed as E308 placed it.
+ */
+export function cutoutLabel(
+  c: { at: [number, number]; d?: number; w?: number; h?: number },
+  k: number,
+  text: string,
+  avoid: DrawnBox[] = [],
+): { x: number; y: number; leader?: [number, number, number, number] } {
   const cx = c.at[0] * k;
   const cy = c.at[1] * k;
   const tw = textWidth(text, DIM_TEXT);
   const clear = CENTRE_ARM + 0.5;
+  // The text's box as drawn from its baseline start (x, y): DIM_TEXT tall, above the baseline.
+  const box = (x: number, y: number): DrawnBox => [x, y - DIM_TEXT, tw, DIM_TEXT];
+  const free = (b: DrawnBox) => !avoid.some((a) => overlaps(a, b));
   // The room up and right of the mark, inside the hole: a circle's at 45°, a rectangle's to its corner.
   const halfW = c.d ? (c.d * k) / 2 : ((c.w ?? 0) * k) / 2;
   const halfH = c.d ? (c.d * k) / 2 : ((c.h ?? 0) * k) / 2;
   const reach = c.d ? halfW * Math.SQRT1_2 : Math.min(halfW, halfH);
   const fitsIn = c.d ? Math.hypot(clear + tw, clear + DIM_TEXT) <= halfW - 0.3 : clear + tw <= halfW - 0.3 && clear + DIM_TEXT <= halfH - 0.3;
-  if (fitsIn) return { x: cx + clear, y: cy - clear };
-  const ex = cx + reach;
-  const ey = cy - reach;
-  const ox = ex + 2.2;
-  const oy = ey - 2.2;
-  return { x: ox + 0.4, y: oy - 0.3, leader: [ex, ey, ox, oy] };
+  if (fitsIn && free(box(cx + clear, cy - clear))) return { x: cx + clear, y: cy - clear };
+  const tries: { x: number; y: number; leader: [number, number, number, number] }[] = [];
+  for (const far of [2.2, 4.4])
+    for (const [sx, sy] of [[1, -1], [-1, -1], [1, 1], [-1, 1]] as const) {
+      const ex = cx + sx * reach;
+      const ey = cy + sy * reach;
+      const ox = ex + sx * far;
+      const oy = ey + sy * far;
+      // Its text away from the hole on that side: to the right of the leader's end going right, to its left going left.
+      const x = sx > 0 ? ox + 0.4 : ox - 0.4 - tw;
+      const y = sy < 0 ? oy - 0.3 : oy + DIM_TEXT + 0.3;
+      tries.push({ x, y, leader: [ex, ey, ox, oy] });
+    }
+  return tries.find((t) => free(box(t.x, t.y))) ?? tries[0]!;
 }
