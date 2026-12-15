@@ -53,6 +53,17 @@
   });
   const proposed = $derived(tagWay === "family" && family && letters.trim() ? freeTag(editor.project, family, letters.trim(), plant.id) : "");
   const classed = $derived(PLANT_CLASSES.some((c) => c.letter === plant.prefix));
+  /**
+   * *Other…* picked for its prefix (v0.9 E55): its box shows from then, for letters of its own, until a class is picked.
+   * Before E55 *Other…* kept the prefix it had (empty, or a class's letter), and the box showed only for a prefix that
+   * wasn't a class's, so it never showed.
+   */
+  let otherPrefix = $state(false);
+  let otherFor = "";
+  $effect(() => {
+    if (plant.id !== otherFor) ((otherFor = plant.id), (otherPrefix = false));
+  });
+  const ownPrefix = $derived(otherPrefix || (!!plant.prefix && !classed));
 
   const set = (patch: PlantDesign) => editor.apply((p) => setPlantDesign(p, plant.id, patch));
   function giveDevice(id: string) {
@@ -158,14 +169,14 @@
       {/if}
     {:else if tagWay === "renumber"}
       <label title="The letters its tag starts with when Renumber tags it from where it's drawn (B → B3-12)">Prefix
-        <select value={classed ? plant.prefix : plant.prefix ? "other" : ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => updatePlant(p, plant.id, { prefix: v === "other" ? (plant.prefix ?? "") : v, tag: "" })); }}>
+        <select value={ownPrefix ? "other" : (plant.prefix ?? "")} onchange={(e) => { const v = e.currentTarget.value; otherPrefix = v === "other"; editor.apply((p) => updatePlant(p, plant.id, { prefix: v === "other" ? (classed ? "" : (plant.prefix ?? "")) : v, tag: "" })); }}>
           <option value="">None</option>
           {#each PLANT_CLASSES as c (c.letter)}<option value={c.letter}>{c.letter} · {c.label}</option>{/each}
           <option value="other">Other…</option>
         </select>
       </label>
-      {#if plant.prefix && !classed}
-        <label>Its letters <input value={plant.prefix} placeholder="e.g. SEF, AHU" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value }))} /></label>
+      {#if ownPrefix}
+        <label>Its letters <input value={plant.prefix ?? ""} placeholder="e.g. SEF, AHU" onchange={(e) => editor.apply((p) => updatePlant(p, plant.id, { prefix: e.currentTarget.value }))} /></label>
       {/if}
     {:else}
       <label>Tag <input value={plant.tag} placeholder="Typed exactly as it's to print" onchange={(e) => giveTag(e.currentTarget.value)} /></label>
