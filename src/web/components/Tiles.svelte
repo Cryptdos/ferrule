@@ -9,7 +9,8 @@
   import type { Snippet } from "svelte";
   import type { Editor } from "../editor.svelte";
   import type { Simulator } from "../sim.svelte";
-  import { setRatio, type TileNode } from "../tiles";
+  import { canSplit, ratioBounds, setRatio, type TileNode } from "../tiles";
+  import { portal } from "../portal";
   import { canvases } from "../canvases";
   import { resolveFields } from "../../core/fields";
   import { floatNextAt, handDrag } from "./Modal.svelte";
@@ -59,6 +60,32 @@
     setTimeout(() => canvases.get(id)?.fit(), 60);
   }
 
+  /**
+   * The tile's *···* (v0.9 E59): its controls in one menu that stays in sight however narrow the tile is, its sheet's
+   * name cut first. Before E59 the name and three buttons shared the bar, and a narrow tile's were cut off, so it
+   * couldn't be closed.
+   */
+  let menu: { x: number; y: number; w: number; h: number } | null = $state(null);
+  let menuEl: HTMLDivElement | undefined = $state();
+  function openMenu(e: MouseEvent) {
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const t = tileEl?.getBoundingClientRect();
+    menu = menu ? null : { x: Math.max(4, b.right - 170), y: b.bottom + 2, w: t?.width ?? 0, h: t?.height ?? 0 };
+  }
+  $effect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => {
+      if (!menuEl?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.(".more")) menu = null;
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (menu = null);
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  });
+
   const sheetCount = $derived(editor.tiles.kind === "leaf" ? 1 : countSheets(editor.tiles));
   function countSheets(n: TileNode): number {
     return n.kind === "leaf" ? (n.content.type === "sheet" ? 1 : 0) : countSheets(n.a) + countSheets(n.b);
@@ -93,7 +120,8 @@
         if (!dragging || !box || node.kind !== "split") return;
         const r = box.getBoundingClientRect();
         const f = node.dir === "row" ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
-        editor.setTiles(setRatio(editor.tiles, node.id, f));
+        // Neither side under its least (v0.9 E59): the drag stops there.
+        editor.setTiles(setRatio(editor.tiles, node.id, f, ratioBounds(node, node.dir === "row" ? r.width : r.height)));
       }}
       onpointerup={() => (dragging = false)}
     ></div>
@@ -135,15 +163,16 @@
       onpointerup={() => (pulling = null)}
     >
       <span class="name" title={name}>{name}</span>
-      <button class="icon" title="Split right: the new tile shows the same sheet" onclick={() => split("row")}><Icon name="splitRight" size={16} /></button>
-      <button class="icon" title="Split down: the new tile shows the same sheet" onclick={() => split("col")}><Icon name="splitDown" size={16} /></button>
-      <button
-        class="icon"
-        title={node.content.type === "sheet" && sheetCount <= 1 ? "The last sheet tile stays open" : "Close this tile"}
-        disabled={node.content.type === "sheet" && sheetCount <= 1}
-        onclick={() => editor.closeTile(node.id)}><Icon name="close" size={16} /></button
-      >
+      <button class="icon more" class:on={!!menu} title="Split or close this tile" aria-haspopup="menu" aria-expanded={!!menu} onclick={openMenu}>···</button>
     </div>
+    {#if menu}
+      {@const last = node.content.type === "sheet" && sheetCount <= 1}
+      <div class="tilemenu" role="menu" use:portal bind:this={menuEl} style:left="{menu.x}px" style:top="{menu.y}px">
+        <button role="menuitem" disabled={!canSplit(menu.w)} title={canSplit(menu.w) ? "The new tile shows the same sheet" : "Too narrow to split: a tile is at least 100 px"} onclick={() => ((menu = null), split("row"))}><Icon name="splitRight" size={16} /> Split right</button>
+        <button role="menuitem" disabled={!canSplit(menu.h)} title={canSplit(menu.h) ? "The new tile shows the same sheet" : "Too short to split: a tile is at least 100 px"} onclick={() => ((menu = null), split("col"))}><Icon name="splitDown" size={16} /> Split down</button>
+        <button role="menuitem" disabled={last} title={last ? "The last sheet tile stays open" : "Close this tile"} onclick={() => node.kind === "leaf" && ((menu = null), editor.closeTile(node.id))}><Icon name="close" size={16} /> Close</button>
+      </div>
+    {/if}
     <div class="body">
       {#if node.content.type === "sheet"}
         <Canvas bind:this={canvas} {editor} {sim} {insetLeft} atlas tile={node.id} />
@@ -175,6 +204,13 @@
   }
   .part.grow {
     flex: 1;
+  }
+  /* A tile's least (v0.9 E59): 100 px across a row, 100 px down a column. */
+  .split:not(.col) > .part {
+    min-width: 100px;
+  }
+  .split.col > .part {
+    min-height: 100px;
   }
   .divider {
     flex: none;
@@ -237,6 +273,7 @@
   }
   .name {
     flex: 1;
+    min-width: 0;
     text-align: right;
     padding-right: 6px;
     overflow: hidden;
@@ -258,6 +295,46 @@
   }
   .icon:disabled {
     opacity: 0.3;
+  }
+  .more {
+    flex: none;
+    min-width: 22px;
+    font-size: 13px;
+    line-height: 1;
+    letter-spacing: 1px;
+  }
+  .more.on {
+    background: var(--hover);
+  }
+  .tilemenu {
+    position: fixed;
+    z-index: var(--z-popup); /* over every window (v0.9 E64) */
+    display: flex;
+    flex-direction: column;
+    min-width: 170px;
+    padding: 4px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px var(--shadow);
+  }
+  .tilemenu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border: none;
+    background: none;
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+  }
+  .tilemenu button:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .tilemenu button:disabled {
+    opacity: 0.4;
   }
   .body {
     position: relative;
