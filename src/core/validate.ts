@@ -199,6 +199,13 @@ export function parseProject(input: unknown): Project {
     // A column each (v0.3 §2): terminals 1 unit apart in files move apart, keeping their order.
     spreadBlock(pg);
   }
+  // The panel's rules of thumb (v0.9 E9).
+  if (isObj(input.layoutRules)) {
+    const r = input.layoutRules;
+    const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+    const lr = { ...(pos(r.trunkingRoom) ? { trunkingRoom: r.trunkingRoom as number } : {}), ...(pos(r.spareRail) && (r.spareRail as number) <= 100 ? { spareRail: r.spareRail as number } : {}) };
+    if (Object.keys(lr).length) project.layoutRules = lr;
+  }
   if (isObj(input.gaSizes)) {
     project.gaSizes = {};
     for (const [k, v] of Object.entries(input.gaSizes)) {

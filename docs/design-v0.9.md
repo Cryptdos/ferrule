@@ -185,6 +185,9 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 - **Step 7: the gap between surfaces is 100 mm**, so most titles clear the next; at a small scale a long title can still run into it.
 - **Step 7: CP-02's handle and body aren't level** as drawn (its plate is behind no door, so they aren't tied): unfolded shows it, and the guide comes when the body is dragged level. KS-01's tied handle is level with its body within the tie's half millimetre.
 - **Step 7: nothing printed moves** (§3): the picture is the screen's.
+- **Step 8 (PR 451): where the panel's figures are** (§2a asked): *Panel's rules of thumb* in a surface's settings (each surface shows the same two, held once in the project's `layoutRules`), under its size and rails. E10's pilot, inset and spacing go there with them. A device's *Clear above* and *Clear below* are on its page (R48: held on the device), for every kind but a lamp, push button or selector.
+- **Step 8: what each line measures.** Room from trunking: a rail's part to a run of trunking the same way as the rail (level or upright), the gap between their boxes where they overlap along it. Spare rail: a rail with parts on it, its free length against its whole (an empty rail isn't said). Clearance: the device's width by the figure off its top or bottom edge; a part, trunking, an earth bar or a rail (not its own) meeting it is said, by name or kind.
+- **Step 8: the examples.** CP-02 has one line more (a rail with 19% spare); DB-01 and CP-01 none.
 
 ## 7. What follows
 

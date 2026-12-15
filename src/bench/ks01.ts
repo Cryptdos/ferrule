@@ -2049,6 +2049,10 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E7: DOOR ISOLATOR's handle a lever, 80 mm from its shaft, its swing light from 0 up to I at its right, clear of
   // the meter beside it; turned to I in Simulate. A lamp moved into its swing: Check's warning, naming both.
   updateProjectDevice(p, q1.device!, { handle: "lever", leverLength: 80 });
+  // v0.9 E9: three rules of thumb on the backplate, each an info line. Q14-6 on rail 3 is 22.5 mm from the trunking above
+  // it (less than 25); rails 2 and 3 have less than 20% spare; the network switch's device keeps 100 mm clear below it,
+  // and the trunking across runs through that room.
+  updateProjectDevice(p, p.devices!.find((d) => d.name === "Network switch, unmanaged")!.id, { clearBelow: 100 });
   // ---------------------------------------------------------------- 32. Cut list (v0.8.x16, step 16)
   // E382: the cut list placed on a sheet of its own, kept up as the layouts change.
   const cutSheet = sheet("Cut list");

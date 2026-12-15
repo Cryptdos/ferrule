@@ -98,7 +98,7 @@
 
   **To look at once built.** CP-02 unfolded: the isolator's handle on the door level with its body on the plate; a lamp dragged on one leaf, the guide when it's level with the row on the other.
 
-- [ ] **E9. Three layout checks, each a figure to set.** *Feature. Check, Layout. Raised and ruled 15 Dec 2026 in chat (only the cheap ones: the designer keeps the technical calls).*
+- [x] **E9. Three layout checks, each a figure to set.** *Built: PR 451.* *Feature. Check, Layout. Raised and ruled 15 Dec 2026 in chat (only the cheap ones: the designer keeps the technical calls).*
 
   **What's wanted.** Rules of thumb a builder works to, as info lines in Check, never errors, each figure a setting of the project's layouts:
 

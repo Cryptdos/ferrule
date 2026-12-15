@@ -80,7 +80,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -386,6 +386,14 @@
                   <label class="check"><input type="checkbox" checked={!!dev.mounting?.includes(m)} onchange={(e) => save({ mounting: MOUNTINGS.filter((x) => (x === m ? e.currentTarget.checked : !!dev.mounting?.includes(x))) })} /> {MOUNTING_NAMES[m]}</label>
                 {/each}
               </span>
+            </div>
+          {/if}
+          {#if !(dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector")}
+            <!-- Its clearances (v0.9 E9): room kept clear above and below it on a layout, for its air; Check's info line
+                 names what's fitted there. -->
+            <div class="row" title="Room kept clear above and below it on a layout (a drive's 100 mm, for its air). Check says what's fitted there, an info line. Empty, none">
+              Clear above <input type="number" min="0" step="5" class="short" value={dev.clearAbove ?? ""} placeholder="mm" onchange={(e) => save({ clearAbove: Number(e.currentTarget.value) || undefined })} />
+              below <input type="number" min="0" step="5" class="short" value={dev.clearBelow ?? ""} placeholder="mm" onchange={(e) => save({ clearBelow: Number(e.currentTarget.value) || undefined })} />
             </div>
           {/if}
           {#if dev.kind === "isolator"}

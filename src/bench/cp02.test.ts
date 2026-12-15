@@ -154,6 +154,8 @@ describe("CP-02 fixture", () => {
       "5 earth connections on the drawing; the layout's bars have 10 ways",
       "3 loads don't say what supply they take (a coil, lamp, motor, socket outlet or plant supply in with no device, or a device that doesn't say): Check can't compare them with what feeds them",
       "rail fill",
+      // A rail with less than 20% spare (v0.9 E9), a rule of thumb.
+      "19% spare, less than 20%",
     ]);
   });
 

@@ -3338,6 +3338,20 @@ function detachDims(project: Project, gone: Set<string>): void {
 }
 
 /** Change a generic GA size for this project (null: back to the generic one). */
+/** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null }): void {
+  const r = { ...(project.layoutRules ?? {}) };
+  for (const k of ["trunkingRoom", "spareRail"] as const) {
+    if (!(k in patch)) continue;
+    const v = patch[k];
+    if (v === null || v === undefined) delete r[k];
+    else if (!(v >= 0) || (k === "spareRail" && v > 100)) throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : "Room from trunking is in mm, 0 or more");
+    else r[k] = v;
+  }
+  if (Object.keys(r).length) project.layoutRules = r;
+  else delete project.layoutRules;
+}
+
 export function setGaSize(project: Project, key: string, size: { w?: number; h?: number } | null): void {
   project.gaSizes ??= {};
   if (!size) delete project.gaSizes[key];
@@ -3451,6 +3465,14 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     const m = parseMounting(patch.mounting);
     if (m.length) dev.mounting = m;
     else delete dev.mounting;
+  }
+  // Its clearances (v0.9 E9): mm, empty for none.
+  for (const k of ["clearAbove", "clearBelow"] as const) {
+    if (!(k in patch)) continue;
+    const n = patch[k];
+    if (n !== undefined && !(n >= 0)) throw new OpError("A clearance is in mm, 0 or more");
+    if (n) dev[k] = n;
+    else delete dev[k];
   }
   // An isolator's door handle (v0.9 E7): a lever keeps its length; back to rotary, its length goes.
   if ("handle" in patch) {
