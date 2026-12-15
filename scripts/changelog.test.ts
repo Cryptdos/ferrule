@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { builtEntries, changeLog, parked, prsInLog } from "./changelog-lib";
+import { existsSync, readFileSync } from "node:fs";
+import { builtEntries, changeLog, listOf, parked, prsInLog } from "./changelog-lib";
 
 const LIST = [
   "- [x] **E1. A fix in this build.** *Built: PR 410.* *Fix. CK-1. Raised 14 Dec 2026.*",
@@ -76,5 +77,19 @@ describe("change log (step 0 of v0.8.x16)", () => {
       ].join("\n"),
     );
     expect(log).not.toContain("Raised");
+  });
+});
+
+describe("v0.9 step 0: the list and plan CLAUDE.md names", () => {
+  test("CLAUDE.md names v0.9's list and plan, and both exist", () => {
+    const claude = readFileSync("CLAUDE.md", "utf8");
+    expect(listOf(claude)).toBe("docs/enhancements-v0.9.md");
+    expect(existsSync(listOf(claude))).toBe(true);
+    const plan = /The plan being built is `(docs\/design-[^`]+\.md)`/.exec(claude)?.[1];
+    expect(plan).toBe("docs/design-v0.9.md");
+    expect(existsSync(plan!)).toBe(true);
+  });
+  test("no list named is an error, not a silent empty log", () => {
+    expect(() => listOf("nothing here")).toThrow();
   });
 });
