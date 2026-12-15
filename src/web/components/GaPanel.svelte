@@ -1,5 +1,7 @@
 <script lang="ts">
   import { allDetails, frameOf, gaCandidates, sheetTakes } from "../../core/ga";
+  import { surfacesOf } from "../../core/panel";
+  import { placeView } from "../../core/ops";
   import type { GaItem } from "../../core/model";
   import { displayTag } from "../../core/tags";
   import type { Editor } from "../editor.svelte";
@@ -23,6 +25,15 @@
   /** The number key that picks each tool (v0.6 E20), shown beside it. */
   const keys = $derived(partKeys("layout", settings.partKeys));
   const active = $derived(TOOLS.find((t) => t.tool === editor.tool));
+  /** The panel's surfaces, each with the layout sheets its views are on (v0.9 E1). */
+  const surfaces = $derived(
+    surfacesOf(editor.project).map((s) => ({ s, on: editor.project.pages.filter((pg) => pg.gaItems?.some((it) => it.surface === s.id)).map((pg) => pg.number) })),
+  );
+  /** A view of a whole surface on this layout sheet (v0.9 E1): where an old layout sheet drew its layout, then picked. */
+  function view(id: string) {
+    let made = "";
+    if (editor.apply((p) => (made = placeView(p, editor.pageId, id).id))) editor.selection = [made];
+  }
 
 </script>
 
@@ -49,6 +60,15 @@
     {/each}
     {#if active}<p class="hint">{active.how} Esc stops.</p>{/if}
     {#if page.ga.view === "detail"}
+      <div class="title">Views</div>
+      {#each surfaces as v (v.s.id)}
+        <p class="hint">
+          {v.s.title}{#if v.on.length}&nbsp;· on sheet {v.on.join(", ")}{/if}
+          <button class="link-btn" title="A view of the whole of it, at its own scale, on this sheet: drag it where it goes" onclick={() => view(v.s.id)}>Place view</button>
+        </p>
+      {:else}
+        <p class="hint">No surfaces yet: add the backplate or a door under Panel.</p>
+      {/each}
       <div class="title">Details</div>
       <p class="hint">
         {#if unshown}{unshown} detail{unshown === 1 ? "" : "s"} not shown yet.{:else}Every detail is shown.{/if}

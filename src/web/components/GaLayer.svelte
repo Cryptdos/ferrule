@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ElementView from "./ElementView.svelte";
   import { moduleTypeName } from "../../core/modules";
   import type { Element, GaItem, Page, Project } from "../../core/model";
   import { plantLabel } from "../../core/model";
@@ -69,6 +70,7 @@
     zoomScale,
     frameDims = [],
     names = false,
+    whole,
   }: {
     project: Project;
     page: Page;
@@ -92,9 +94,16 @@
     positions?: Record<string, number> | null;
     /** *Names* (v0.8 E381): a device reads its part's label (or its legend) in place of its tag; on screen only. */
     names?: boolean;
+    /**
+     * A view (v0.9 E1): the whole surface at `zoomScale`, drawn as its own page draws it (its outline, title and size),
+     * its dimensions and detail boxes too unless it's `plain`.
+     */
+    whole?: { plain: boolean };
   } = $props();
 
-  const inFrame = $derived(zoomScale !== undefined);
+  const inFrame = $derived(zoomScale !== undefined && !whole);
+  /** Its dimensions and detail boxes left out: in a detail's frame, or a view ticked off (v0.9 E1). */
+  const bare = $derived(inFrame || !!whole?.plain);
   const page = $derived(zoomScale !== undefined ? { ...sheet, ga: { ...sheet.ga!, scale: zoomScale } } : sheet);
   const ga = $derived(page.ga!);
   const detailView = $derived(ga.view === "detail");
@@ -176,16 +185,18 @@
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
   const plate = $derived(ga.view === "backplate" && !inFrame ? { w: plateRect(ga).w, h: plateRect(ga).h } : null);
+  /** Where a door or a plate is (v0.9 E1): a surface by its name, a sheet by its number. */
+  const where = (pg: Page) => (pg.surface ? pg.title.toUpperCase() : `DOOR ON SHEET ${pg.number}`);
   const title = $derived.by(() => {
     const what = ga.view === "door-front" ? "DOOR FRONT" : ga.view === "door-back" ? "DOOR BACK, FROM INSIDE" : "BACKPLATE";
     const one = shownPane(project, page);
     const leaf = modular && one ? ` · ${paneName(one).toUpperCase()}` : ga.leaf !== undefined && sheetLeaves(project, page).length > 1 ? (ga.leaf === 0 ? " · LEFT LEAF" : " · RIGHT LEAF") : "";
-    const of = owner && owner !== page ? ` · DOOR ON SHEET ${owner.number}` : "";
+    const of = owner && owner !== page ? ` · ${where(owner)}` : "";
     // A compartment's plate names its door (v0.4.x M13).
     const pd = ga.view === "backplate" ? plateDoor(project, page) : null;
     const p = ga.view === "backplate" ? plateRect(ga) : null;
     const sizes = p ? `${p.w} W × ${p.h} H mm IN AN ENCLOSURE ${frame.w} × ${frame.h} mm` : `${frame.w} W × ${frame.h} H mm`;
-    if (pd) return `BACKPLATE BEHIND ${paneName(pd.pane).toUpperCase()}, DOOR ON SHEET ${pd.front.number}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
+    if (pd) return `BACKPLATE BEHIND ${paneName(pd.pane).toUpperCase()}, ${where(pd.front)}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
     return `${what}${leaf}${of}: ${sizes} · SCALE ${scaleText(ga.scale)}`;
   });
 </script>
@@ -240,11 +251,11 @@
         <line class="split" x1={X(Math.max(l.x, frame.x0))} y1={Y(l.y)} x2={X(Math.min(l.x + l.w, frame.x0 + frame.w))} y2={Y(l.y)} />
       {/if}
       {#if modular && l.name}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(top) + SMALLEST * 1.6} font-size={SMALLEST}>{l.name}</text>{/if}
-      {#if plates.get(`${l.col}:${l.row}`)}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(Math.min(l.y + l.h, fy0 + frame.h)) - SMALLEST * 0.8} font-size={SMALLEST}>BACKPLATE: SHEET {plates.get(`${l.col}:${l.row}`)!.number}</text>{/if}
+      {#if plates.get(`${l.col}:${l.row}`)}<text class="panename" x={X(Math.max(l.x, frame.x0)) + 0.8} y={Y(Math.min(l.y + l.h, fy0 + frame.h)) - SMALLEST * 0.8} font-size={SMALLEST}>{plates.get(`${l.col}:${l.row}`)!.surface ? plates.get(`${l.col}:${l.row}`)!.title.toUpperCase() : `BACKPLATE: SHEET ${plates.get(`${l.col}:${l.row}`)!.number}`}</text>{/if}
     {/each}
   {/if}
 
-  {#each drawn.filter((d) => (!inFrame || (d.it.kind !== "dim" && d.it.kind !== "detail")) && !(d.it.kind === "dim" && d.it.frame)) as d (d.it.id + (d.own ? "" : "~"))}
+  {#each drawn.filter((d) => (!bare || (d.it.kind !== "dim" && d.it.kind !== "detail")) && !(d.it.kind === "dim" && d.it.frame)) as d (d.it.id + (d.own ? "" : "~"))}
     {@const it = d.it}
     {@const x = X(it.x)}
     {@const y = Y(it.y)}
@@ -254,6 +265,25 @@
       <!-- An area shown on a detail sheet: dashed, with its letter and where it's shown, A (12). -->
       <rect class="detailbox" {x} {y} width={w} height={h} />
       <text class="detaillabel halo" x={x} y={y - 0.6}>{detailLabel(project, it)}</text>
+    {:else if it.kind === "frame" && it.surface}
+      <!-- A view (v0.9 E1): the whole surface at the view's scale, drawn as its own page draws it (outline, title, size)
+           with no frame of its own; its dimensions and notes too, unless it's ticked off. Its notes are drawn at the
+           view's scale with the layout. -->
+      {@const fv = frameView(project, it)}
+      {#if fv}
+        <g transform="{fv.turn ? `rotate(90 ${fv.turn[0]} ${fv.turn[1]}) ` : ''}translate({fv.dx} {fv.dy})">
+          <GaLayer {project} page={fv.page} zoomScale={1 / fv.k} whole={{ plain: !!it.plain }} {lit} {ops} {positions} {preview} {names} frameDims={(page.gaItems ?? []).filter((x) => x.kind === "dim" && x.frame === it.id).map((x) => preview?.get(x.id) ?? x)} />
+          {#if !it.plain}
+            {@const k = fv.page.ga!.scale * fv.k}
+            <g transform="translate({GA_ORIGIN[0]} {GA_ORIGIN[1]}) scale({k}) translate({-GA_ORIGIN[0]} {-GA_ORIGIN[1]})">
+              {#each fv.page.elements as el (el.id)}<ElementView {el} {project} />{/each}
+            </g>
+          {/if}
+        </g>
+      {:else}
+        <rect class="frame" {x} {y} width={w} height={h} />
+        <text class="caption" x={x + w / 2} y={y + h + 3.2} text-anchor="middle">VIEW (deleted)</text>
+      {/if}
     {:else if it.kind === "frame"}
       <!-- What's inside the detail, at the frame's scale, cut off at its edge (design-v0.3 §6). -->
       {@const fv = frameView(project, it)}

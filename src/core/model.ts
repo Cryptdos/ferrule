@@ -84,8 +84,9 @@ export const FORMAT = "ferrule";
  *     driven by a selector or a push button, its positions made (`made`); a selector's table on the sheet (`table`).
  * 75: v0.8.x16 step 13 (E376), a detail made on an item keeps it (`around`).
  * 78: v0.9 step 1a (v0.9 E1), a panel's surfaces apart from its sheets (`surface`), kept after every sheet.
+ * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  */
-export const FORMAT_VERSION = 78;
+export const FORMAT_VERSION = 79;
 
 export type ParamValue = string | number | boolean;
 
@@ -368,6 +369,13 @@ export interface GaItem {
   letter?: string;
   /** A frame: the detail it shows (that item's id, on another GA sheet). */
   detail?: string;
+  /**
+   * A view (v0.9 E1): a frame on a layout sheet showing the whole of this surface (its page's id), at the frame's
+   * scale, in place of a detail. It's the surface as its own page draws it, its text fitted at the view's scale.
+   */
+  surface?: string;
+  /** A view without its surface's dimensions and notes (v0.9 E1, its tick): kept only when true. Unset: they're shown. */
+  plain?: boolean;
   /** A dimension added in a frame: that frame's id. It measures the source sheet (its mm) and shows only in the frame. */
   frame?: string;
   /** A frame: its scale, paper mm per real mm (2 for 2:1, 0.5 for 1:2). Its w and h follow its detail × this. */
