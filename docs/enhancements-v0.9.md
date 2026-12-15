@@ -88,7 +88,7 @@
 
   **To look at once built.** KS-01's door: an isolator set to *Lever*, its arm and swing drawn, turned in Simulate; moved beside a lamp, Check's warning.
 
-- [ ] **E8. The panel seen whole: one surface, side by side, or unfolded.** *Feature. Layout. E1, E4. Raised and ruled 15 Dec 2026 in chat. After E4.*
+- [x] **E8. The panel seen whole: one surface, side by side, or unfolded.** *Built: PR 450.* *Feature. Layout. E1, E4. Raised and ruled 15 Dec 2026 in chat. After E4.*
 
   **What's wanted.** *Your remarks:* the panel drawn as a net might help with the visual continuity of its parts; or just the backplate beside the door; a view switch on the top bar.
 
