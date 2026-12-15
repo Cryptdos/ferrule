@@ -194,3 +194,24 @@ export function deviceChips(d: Partial<ProjectDevice>, kind: string): DeviceChip
   if (typeof rec.cutout === "string" && (kind === "lamp" || kind === "pushbutton" || kind === "selector")) out.push({ key: "cutout", label: "Cut-out", text: rec.cutout, unset: false });
   return out;
 }
+
+/** The door kinds: a lamp, a push button and a selector, always on a door (v0.8 E297). */
+const DOOR_KINDS = new Set(["lamp", "pushbutton", "selector"]);
+
+/**
+ * What a device's page shows in the section named for its kind (v0.9 E44): everything its kind sets on its part. Every
+ * kind has its mountings and cut-out (v0.9 E3, E5) and, off the door, its clearances (v0.9 E9), so every kind's page
+ * shows the section; an isolator's adds its handle (v0.9 E7), a lever its length. Before E44 the section showed only for
+ * a kind that drove a field or was one of a few, so an isolator's, an MCB's or a relay's page never showed it.
+ */
+export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever" }): string[] {
+  const kind = dev.kind ?? "";
+  const ELECTRICAL = new Set(["aux", "auxNc", "testPin", "safety", "rating", "poles", "ways"]);
+  const rows = kindDrives(kind).filter((d) => !ELECTRICAL.has(d.field)).map((d) => d.label);
+  if (kind === "lamp" || kind === "pushbutton") rows.push("Colour");
+  if (DOOR_KINDS.has(kind)) rows.push("Door cut-out", "Has its own legend plate", "Mounting");
+  else rows.push("Cut-out", "Mounting", "Clear above", "below");
+  if (kind === "isolator") rows.push("Handle", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
+  if (kind === "earthBar" || !kind) rows.push("Thread");
+  return rows;
+}

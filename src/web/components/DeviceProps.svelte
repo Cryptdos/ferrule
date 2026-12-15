@@ -1,7 +1,7 @@
 <script lang="ts">
   import { MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
   import type { Snippet } from "svelte";
-  import { deviceChips, kindDrives, type Drive } from "../../core/drives";
+  import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
   import PositionsGrid from "./PositionsGrid.svelte";
   import type { DrivenField } from "../../core/devices";
@@ -346,8 +346,9 @@
       {#if usedBlock}
         <section>{@render usedBlock()}</section>
       {/if}
-      {#if kindBlock.length || dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector" || dev.kind === "earthBar" || dev.kind === "plant" || !dev.kind}
-        <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind. -->
+      {#if kindSection(dev).length}
+        <!-- What it sets on its part that isn't electrical (v0.8 E291): a block named for its kind, on every kind's
+             page (v0.9 E44: an isolator's handle, every kind's mountings and clearances). -->
         <section>
           <h4>{dev.kind ? (SUITS.find((k) => k.key === dev.kind)?.label.split(/[ (/]/)[0] ?? "Its part") : "Its part"}</h4>
           {#each kindBlock as d (d.field)}{@render drive(d)}{/each}
