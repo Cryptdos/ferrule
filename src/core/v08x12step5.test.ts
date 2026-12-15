@@ -1,4 +1,5 @@
 /** v0.8.x12 step 5: a label plate's colours, symbol, fixing holes, a height a line, fields in its text (E23). */
+import { sheetCount, sheetsOf, surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { resolveFields } from "./fields";
@@ -101,6 +102,8 @@ describe("E23: in the file, and KS-01", () => {
     expect(plates.filter((x) => x.symbol).length).toBe(17);
     const danger = plates.find((x) => x.text?.startsWith("DANGER"))!;
     expect([danger.colour, danger.symbol, plateFixing(danger, false), danger.text2Mm]).toEqual(["yellow", "electricity", "2", 7]);
-    expect(project.pages.indexOf(sheets.plates) + 1).toBe(21);
+    // The door of plates is a surface (v0.9 E1), shown on its layout sheet, sheet 21.
+    expect(sheets.plates.surface).toBe(true);
+    expect(sheetsOf(project)[20]!.title).toBe("Label plates");
   });
 });

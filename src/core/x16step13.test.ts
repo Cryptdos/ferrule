@@ -1,3 +1,4 @@
+import { surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
@@ -14,7 +15,7 @@ import { parseProject } from "./validate";
 const src = (f: string) => readFileSync(new URL(`../web/${f}`, import.meta.url), "utf8");
 const ks = () => {
   const { project: p, parts } = buildKs01(null);
-  const sheet = p.pages.find((pg) => pg.title === "Label plates")!;
+  const sheet = surfacesOf(p).find((pg) => pg.title === "Plates door")!;
   const plate = (text: string) => sheet.gaItems!.find((it) => it.kind === "label" && it.text === text)!;
   return { p, parts, sheet, plate };
 };

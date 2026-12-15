@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { sheetName } from "../../core/panel";
+  /** Where something is (v0.9 E1): *sheet 3*, or a surface by its name. */
+  const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
@@ -129,7 +132,7 @@
     <h3>Layout workbench</h3>
     <p class="hint">Pick a GA sheet from the list, or add one on the left.</p>
   {:else if one}
-    {#if ip.id !== page.id}<p class="hint">On sheet {ip.number}, seen through a frame: changes are made there.</p>{/if}
+    {#if ip.id !== page.id}<p class="hint">On {where(ip)}, seen through a frame: changes are made there.</p>{/if}
     <h3>{one.kind === "rail" ? `DIN rail ${railNumber(ip, one)}` : one.kind === "trunking" ? "Trunking" : one.kind === "earthbar" ? "Earth bar" : one.kind === "label" ? "Label plate" : one.kind === "dim" ? "Dimension" : one.kind === "detail" ? `Detail ${one.letter ?? ""}` : one.kind === "frame" ? "Detail frame" : one.part === "handle" ? "Door handle" : "Device"}</h3>
     {#if one.kind === "detail"}
       {@const f = frameOf(editor.project, one.id)}
@@ -157,7 +160,7 @@
           {/if}
         </span>
       </label>
-      {#if d}<button class="link-btn" onclick={() => editor.goTo(d.it.id)}>Show detail {d.it.letter} on sheet {d.page.number} →</button>{/if}
+      {#if d}<button class="link-btn" onclick={() => editor.goTo(d.it.id)}>Show detail {d.it.letter} on {where(d.page)} →</button>{/if}
     {/if}
     {#if fill}
       <p class="fill" class:over={fill.overlaps.length || fill.overhang.length}>
@@ -281,7 +284,7 @@
         {:else if !other}
           <p class="hint">{one.part === "handle" ? "Its body isn't" : "Its handle isn't"} on a GA yet: Place parts… offers it, and it lines up.</p>
         {:else}
-          <p class="hint">{one.part === "handle" ? "Its body" : "Its handle"} is on sheet {other.page.number}, with no backplate behind the door between them: each is placed and moved alone.</p>
+          <p class="hint">{one.part === "handle" ? "Its body" : "Its handle"} is on {where(other.page)}, with no backplate behind the door between them: each is placed and moved alone.</p>
         {/if}
       </div>
     {/if}
@@ -577,7 +580,7 @@
           }}
         >
           {#if page.ga.view === "door-front"}<option value="">Its own door, laid out here</option>{/if}
-          {#each doorFronts as d (d.id)}<option value={d.id}>The door on sheet {d.number}{d.title ? `: ${d.title}` : ""}</option>{/each}
+          {#each doorFronts as d (d.id)}<option value={d.id}>{d.surface ? d.title : `The door on sheet ${d.number}${d.title ? `: ${d.title}` : ""}`}</option>{/each}
         </select>
       </label>
     {/if}
@@ -725,7 +728,7 @@
     {#if page.ga.view === "door-back"}
       <p class="hint">Seen from inside, mirrored: the door's devices from sheet {owner?.number ?? "?"} are drawn dashed with their cut-outs. Rail and trunking on the door go here.</p>
     {:else if owner && !ownDoor}
-      <p class="hint">The door's devices and label plates are laid out on sheet {owner.number}; dimension them here.</p>
+      <p class="hint">The door's devices and label plates are laid out on {where(owner)}; dimension them here.</p>
     {/if}
     {#each railFill(page) as f (f.rail.id)}
       <p class="fill" class:over={f.overlaps.length || f.overhang.length}>Rail {railNumber(page, f.rail)}: {f.used} of {f.length} mm ({pct(f.used, f.length)}%)</p>

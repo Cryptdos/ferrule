@@ -86,7 +86,8 @@ describe("E338: a controller's digital outputs, relay or transistor, and what ea
   });
 
   test("kept in the file; R33 struck through and R50 in its place", () => {
-    expect(FORMAT_VERSION).toBe(77);
+    // Moved on by later steps (v0.9 E1 on).
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(77);
     const q = parseProject(JSON.parse(JSON.stringify(ks)));
     const doMod = q.plant.find((x) => x.module?.type === "do" && (x.points ?? []).length === 4)!;
     expect(doMod.points!.map((x) => [x.outType, x.maxA])).toEqual([["relay", 2], ["relay", 2], ["transistor", 2], ["relay", 2]]);

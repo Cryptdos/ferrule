@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sheetCount } from "../../core/panel";
   import { benchOnArrival, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
@@ -439,7 +440,7 @@
       a.download = name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-      editor.flash(`Exported ${editor.project.pages.length} sheet${editor.project.pages.length === 1 ? "" : "s"} as DXF: ${name}`);
+      editor.flash(`Exported ${sheetCount(editor.project)} sheet${sheetCount(editor.project) === 1 ? "" : "s"} as DXF: ${name}`);
     } catch (e) {
       pdfError = (e as Error).message;
     } finally {
@@ -570,9 +571,7 @@
         editor.selection = [];
       } else if (e.key === "PageDown" || e.key === "PageUp") {
         e.preventDefault();
-        const pages = editor.project.pages;
-        const i = editor.pageIndex + (e.key === "PageDown" ? 1 : -1);
-        if (pages[i]) editor.setPage(pages[i].id);
+        editor.stepPage(e.key === "PageDown" ? 1 : -1);
       }
       return;
     }
@@ -581,9 +580,7 @@
       if (e.key === "Escape") closeTopmost();
       if (e.key === "PageDown" || e.key === "PageUp") {
         e.preventDefault();
-        const pages = editor.project.pages;
-        const i = editor.pageIndex + (e.key === "PageDown" ? 1 : -1);
-        if (pages[i]) editor.setPage(pages[i].id);
+        editor.stepPage(e.key === "PageDown" ? 1 : -1);
       }
       return;
     }
@@ -672,9 +669,7 @@
       editor.apply((p) => moveElements(p, pageId, ids, d));
     } else if (e.key === "PageDown" || e.key === "PageUp") {
       e.preventDefault();
-      const pages = editor.project.pages;
-      const i = editor.pageIndex + (e.key === "PageDown" ? 1 : -1);
-      if (pages[i]) editor.setPage(pages[i].id);
+      editor.stepPage(e.key === "PageDown" ? 1 : -1);
     }
   }
 </script>
@@ -889,7 +884,7 @@
     </div>
     <span class="bb-st">{pickedCount} picked</span>
     {#if editor.mode !== "design" && editor.bar?.place}<span class="bb-st">Pointer at {editor.bar.place}</span>{/if}
-    {#if editor.mode !== "design"}<span class="bb-st">Sheet {editor.pageIndex + 1} / {editor.project.pages.length}</span>{/if}
+    {#if editor.mode !== "design"}<span class="bb-st">{editor.page.surface ? `Panel: ${editor.page.title}` : `Sheet ${editor.page.number} / ${sheetCount(editor.project)}`}</span>{/if}
     {#if editor.mode !== "design" && editor.bar?.zoom}<span class="bb-st">{editor.bar.zoom}</span>{/if}
     <span class="bb-st" class:bb-good={editor.saveState === "saved" && editor.savedAt} class:bb-bad={editor.saveState === "error"}>{savedText}</span>
   </footer>

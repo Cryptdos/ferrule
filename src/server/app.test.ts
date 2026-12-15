@@ -186,7 +186,7 @@ describe("examples", () => {
     expect(res.status).toBe(201);
     const { id } = await res.json();
     const p = await (await a.request(`/api/projects/${id}`)).json();
-    expect(p.pages).toHaveLength(37);
+    expect(p.pages.filter((x: { surface?: true }) => !x.surface)).toHaveLength(37);
     expect((await a.request("/api/examples/nope", { method: "POST" })).status).toBe(404);
   });
 
@@ -200,7 +200,7 @@ describe("examples", () => {
       expect(res.status).toBe(201);
       const { id } = await res.json();
       const p = await (await a.request(`/api/projects/${id}`)).json();
-      expect(p.pages).toHaveLength(sheets);
+      expect(p.pages.filter((x: { surface?: true }) => !x.surface)).toHaveLength(sheets);
       expect((await a.request(`/api/examples/${name}`, { method: "POST" })).status).toBe(409);
     }
   }, CP02_TIMEOUT);

@@ -2,6 +2,7 @@
  * The CP-02 fixture (docs/benchmark-cp02.md): what code can judge of it.
  * Layout and readability are judged by eye on the printed sheets.
  */
+import { sheetCount, sheetsOf, surfacesOf } from "../core/panel";
 import { describe, expect, test } from "bun:test";
 import { AvoidLib } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -39,7 +40,7 @@ describe("CP-02 fixture", () => {
   });
 
   test("34 sheets: the original's 31 in order, a module over two sheets for the valves, the door's legend plates in a detail, and the cut list (v0.8 E382)", () => {
-    expect(p.pages.map((pg) => resolveFields(pg.title, p))).toEqual([
+    expect(sheetsOf(p).map((pg) => resolveFields(pg.title, p))).toEqual([
       "Cover sheet",
       "Power and control supplies",
       "Pressurisation units and smoke extract",
@@ -136,7 +137,7 @@ describe("CP-02 fixture", () => {
       "Air handling unit 2 remote pressure sensor 1 Value (AHU-02-PT-01)'s signal has no reference: its Return doesn't reach A18-7:IO5's common or 0 V",
       "Air handling unit 2 remote pressure sensor 2 Value (AHU-02-PT-02)'s signal has no reference: its Return doesn't reach A18-7:IO6's common or 0 V",
     ]);
-    const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/Sheet \d+(, rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
+    const notes = [...new Set(found.filter((m) => m.level === "info").map((m) => m.message.replace(/(Sheet \d+|Backplate|Door)((,|:) rail \d+)?: /, "").replace(/^Output .*/, "Output … (spare)").replace(/\d+(\.\d+)? of 830 mm used \(\d+%\), \d+ devices?/, "rail fill")))];
     expect(notes).toEqual([
       "73 items have a fixed tag or a locked number",
       // UL and UN were the local rails this said; they're the UPS's supply now, marked with their names (v0.8 E232).

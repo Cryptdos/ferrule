@@ -136,6 +136,9 @@ export function parseProject(input: unknown): Project {
     if (!isObj(pg) || typeof pg.id !== "string") throw new ProjectFormatError(`Page ${i + 1} is malformed`);
     project.pages.push(parsePage(pg, i));
   });
+  // Sheets first, then the panel's surfaces (v0.9 E1): a sheet's number is its place among the sheets.
+  project.pages = [...project.pages.filter((p) => !p.surface), ...project.pages.filter((p) => p.surface)];
+  project.pages.forEach((p, i) => (p.number = i + 1));
 
   project.templates = arr(input.templates)
     .filter(isObj)
@@ -834,6 +837,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     segments,
     ...(ga ? { ga, gaItems } : {}),
     ...(pg.spare === true && !ga ? { spare: true } : {}),
+    // A panel's surface (v0.9 E1): a backplate or a door, never a layout sheet (`detail`).
+    ...(pg.surface === true && ga && ga.view !== "detail" ? { surface: true as const } : {}),
   };
 }
 

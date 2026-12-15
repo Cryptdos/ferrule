@@ -1,4 +1,5 @@
 /** v0.8.x9 step 8b: an earth bar's length from its points (E229); the earth points a job needs, said (E230). */
+import { sheetName } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildKs01 } from "../bench/ks01";
@@ -16,9 +17,9 @@ describe("E230: the earth points a job needs are said", () => {
     expect(earthPointsLine(p)).toBe("5 earth connections on the drawing; the layout's bars have 5 ways");
     expect(props).toContain("{@const need = earthPointsLine(editor.project)}");
     const said = () => checkProject(p).filter((f) => /earth connection/.test(f.message)).map((f) => `${f.level}: ${f.message}`);
-    expect(said()).toEqual([`info: Sheet ${sheets.doorPlate.number}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
+    expect(said()).toEqual([`info: ${sheetName(sheets.doorPlate)}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
     deleteGaItems(p, sheets.doorPlate.id, [ga.earthBar2!.id]);
-    expect(said()).toEqual([`warning: Sheet ${sheets.doorPlate.number}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
+    expect(said()).toEqual([`warning: ${sheetName(sheets.doorPlate)}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
   });
   test("none drawn: nothing said", () => {
     expect(earthPointsLine(newProject("x"))).toBeNull();

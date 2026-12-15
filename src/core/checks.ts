@@ -2,6 +2,7 @@
  * Rule checks (DESIGN.md §6, §7, §10). Each finding names the elements
  * involved so the UI can jump to them.
  */
+import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
@@ -86,7 +87,7 @@ function strayJunctions(project: Project, page: Page): Finding[] {
       if (!on) continue;
       out.push({
         level: "warning",
-        message: `Sheet ${page.number}: a junction of ${name(own[0]!)} sits on ${name(s)}, which it isn't joined to`,
+        message: `${sheetName(page)}: a junction of ${name(own[0]!)} sits on ${name(s)}, which it isn't joined to`,
         pageId: page.id,
         ids: [j.id, s.id],
       });
@@ -228,7 +229,7 @@ function checkAll(project: Project): Finding[] {
         if (a.symbol === "terminal" || b.symbol === "terminal") continue;
         out.push({
           level: "error",
-          message: `Sheet ${page.number}: a wire from ${elementName(project, a)} to ${elementName(project, b)} crosses the panel boundary without a terminal`,
+          message: `${sheetName(page)}: a wire from ${elementName(project, a)} to ${elementName(project, b)} crosses the panel boundary without a terminal`,
           pageId: page.id,
           ids: [s.id],
         });
@@ -247,18 +248,18 @@ function checkAll(project: Project): Finding[] {
 
       // A switch worked by a quantity (v0.7 E25) has no coil, by design.
       if (isSlave(el) && el.symbol !== "isolator" && !contactOperator(el) && !masterOf(project, el)) {
-        out.push({ level: "warning", message: `Sheet ${page.number}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
       }
       // A switch with no contacts apart is just drawn whole (v0.8 E363): only a coil needs some.
       if (el.symbol === "coil" && slavesOf(project, el).length === 0) {
-        out.push({ level: "warning", message: `Sheet ${page.number}: coil ${tag} has no contacts`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: coil ${tag} has no contacts`, pageId: page.id, ids: [el.id] });
       }
       // A link end left by a wire deleted (v0.8 E367) stays to be drawn to again: said, as an unpaired one is.
       if (el.symbol === "link" && !page.segments.some((sg) => sg.from[0] === el.id || sg.to[0] === el.id)) {
-        out.push({ level: "warning", message: `Sheet ${page.number}: a link end has no wire`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: a link end has no wire`, pageId: page.id, ids: [el.id] });
       }
       if (el.symbol === "link" && !partnerOf(project, el)) {
-        out.push({ level: "warning", message: `Sheet ${page.number}: a link end isn't linked to another (struck through until it is)`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: a link end isn't linked to another (struck through until it is)`, pageId: page.id, ids: [el.id] });
       }
       if (el.symbol === "link") {
         const other = partnerOf(project, el);
@@ -267,7 +268,7 @@ function checkAll(project: Project): Finding[] {
         if (other && src(el) === src(other.el) && el.id < other.el.id) {
           out.push({
             level: "warning",
-            message: `Sheet ${page.number}: linked link ends are both ${src(el) ? "sources" : "destinations"}; one should be the source`,
+            message: `${sheetName(page)}: linked link ends are both ${src(el) ? "sources" : "destinations"}; one should be the source`,
             pageId: page.id,
             ids: [el.id],
           });
@@ -278,7 +279,7 @@ function checkAll(project: Project): Finding[] {
       // Two terminals of one number on a part (A43): a wire to it can't say which.
       const twice = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))];
       if (twice.length) {
-        out.push({ level: "error", message: `Sheet ${page.number}: ${tag || el.symbol} has two terminals numbered ${twice.join(", ")}`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "error", message: `${sheetName(page)}: ${tag || el.symbol} has two terminals numbered ${twice.join(", ")}`, pageId: page.id, ids: [el.id] });
       }
       if (!NO_TERMINAL_CHECK.has(el.symbol) && names.length) {
         const w = new Set(wired.get(el.id) ?? []);
@@ -288,13 +289,13 @@ function checkAll(project: Project): Finding[] {
         if (el.symbol === "lamp" && typeof el.params.testRail === "string" && el.params.testRail) w.add("LT");
         if (w.size === 0) {
           // A set's block is named as Ferrule names it (v0.8.x13: the word *run* went from Ferrule).
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || (el.symbol === "run" ? "Networked Devices block" : el.symbol)} isn't connected`, pageId: page.id, ids: [el.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${tag || (el.symbol === "run" ? "Networked Devices block" : el.symbol)} isn't connected`, pageId: page.id, ids: [el.id] });
         } else if (!(el.symbol === "contact" && contactKind(el) === "co") && el.symbol !== "terminal" && el.symbol !== "connector-block" && names.some((n) => !w.has(n))) {
           // (A terminal wired on one side only is normal: the other side is a cable by others.)
           const open = names.filter((n) => !w.has(n));
           out.push({
             level: "warning",
-            message: `Sheet ${page.number}: ${tag || el.symbol} terminal ${open.join(", ")} not connected`,
+            message: `${sheetName(page)}: ${tag || el.symbol} terminal ${open.join(", ")} not connected`,
             pageId: page.id,
             ids: [el.id],
           });
@@ -313,7 +314,7 @@ function checkAll(project: Project): Finding[] {
         if (item?.module && !shows.length)
           out.push({
             level: "info",
-            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows no channels: set its Channels, or delete it`,
+            message: `${sheetName(page)}: ${plantLabel(item)}'s view shows no channels: set its Channels, or delete it`,
             pageId: page.id,
             ids: [el.id],
           });
@@ -321,7 +322,7 @@ function checkAll(project: Project): Finding[] {
         else if (item && !item.module && !shows.length && item.terminals.length)
           out.push({
             level: "info",
-            message: `Sheet ${page.number}: ${plantLabel(item)}'s view shows nothing: plant is drawn once, a section at a time; set its Shows, or delete it`,
+            message: `${sheetName(page)}: ${plantLabel(item)}'s view shows nothing: plant is drawn once, a section at a time; set its Shows, or delete it`,
             pageId: page.id,
             ids: [el.id],
           });
@@ -376,9 +377,9 @@ function checkAll(project: Project): Finding[] {
   out.push(...terminalNumberChecks(project), ...hiddenNumberChecks(project), ...supplyTagChecks(project), ...supplyJoinChecks(project), ...portChecks(project));
   // Detail sheets (design-v0.3 §6): a detail is shown in a frame; a frame shows a detail that's still there.
   for (const d of allDetails(project))
-    if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `Sheet ${d.page.number}: detail ${d.it.letter ?? "?"} isn't shown on a detail sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
+    if (!frameOf(project, d.it.id)) out.push({ level: "warning", message: `${sheetName(d.page)}: detail ${d.it.letter ?? "?"} isn't shown on a detail sheet (Place detail…)`, pageId: d.page.id, ids: [d.it.id] });
   for (const f of allFrames(project))
-    if (!detailOf(project, f.it)) out.push({ level: "warning", message: `Sheet ${f.page.number}: a frame shows a detail that has been deleted`, pageId: f.page.id, ids: [f.it.id] });
+    if (!detailOf(project, f.it)) out.push({ level: "warning", message: `${sheetName(f.page)}: a frame shows a detail that has been deleted`, pageId: f.page.id, ids: [f.it.id] });
   out.push(...pointChecks(project));
   out.push(...controllerChecks(project));
   out.push(...designChecks(project));
@@ -394,7 +395,7 @@ function checkAll(project: Project): Finding[] {
   for (const page of project.pages)
     for (const el of page.elements)
       if (el.symbol === "socket" && el.params.eMoved === true)
-        out.push({ level: "info", message: `Sheet ${page.number}: ${displayTag(el, project) || "a socket"}'s earth now enters from the top, beside L and N: check its wire, which was routed by hand`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "info", message: `${sheetName(page)}: ${displayTag(el, project) || "a socket"}'s earth now enters from the top, beside L and N: check its wire, which was routed by hand`, pageId: page.id, ids: [el.id] });
   // What supplies give and loads take (v0.4.x M11), and distributions nothing supplies (F2).
   if (project.pages.some((pg) => pg.segments.length)) {
     const circuit = compile(project);
@@ -441,19 +442,19 @@ function checkAll(project: Project): Finding[] {
     // A placed strip whose terminals changed since its GA was last open (note 45).
     for (const c of changedGaStrips(project)) {
       const what = [c.added ? `${c.added} terminal${c.added === 1 ? "" : "s"} added` : "", c.removed ? `${c.removed} removed` : ""].filter(Boolean).join(", ");
-      out.push({ level: "info", message: `Sheet ${c.page.number}: terminal strip ${c.it.strip} has changed (${what}); open the GA to check its length`, pageId: c.page.id, ids: [c.it.id] });
+      out.push({ level: "info", message: `${sheetName(c.page)}: terminal strip ${c.it.strip} has changed (${what}); open the GA to check its length`, pageId: c.page.id, ids: [c.it.id] });
     }
     // How full each DIN rail is (design-v0.2 §8), and devices that clash on it.
     for (const page of project.pages) {
       for (const f of railFill(page)) {
         const n = railNumber(page, f.rail);
         const pc = f.length > 0 ? Math.round((f.used / f.length) * 100) : 0;
-        out.push({ level: "info", message: `Sheet ${page.number}, rail ${n}: ${f.used} of ${f.length} mm used (${pc}%), ${f.devices.length} device${f.devices.length === 1 ? "" : "s"}`, pageId: page.id, ids: [f.rail.id] });
+        out.push({ level: "info", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: ${f.used} of ${f.length} mm used (${pc}%), ${f.devices.length} device${f.devices.length === 1 ? "" : "s"}`, pageId: page.id, ids: [f.rail.id] });
         for (const [a, b] of f.overlaps) {
-          out.push({ level: "warning", message: `Sheet ${page.number}, rail ${n}: two devices overlap`, pageId: page.id, ids: [a.id, b.id] });
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: two devices overlap`, pageId: page.id, ids: [a.id, b.id] });
         }
         for (const d of f.overhang) {
-          out.push({ level: "warning", message: `Sheet ${page.number}, rail ${n}: a device runs off the end of the rail`, pageId: page.id, ids: [d.id] });
+          out.push({ level: "warning", message: `${page.surface ? `${sheetName(page)}: rail ${n}` : `${sheetName(page)}, rail ${n}`}: a device runs off the end of the rail`, pageId: page.id, ids: [d.id] });
         }
       }
       // A device or an earth bar on trunking (v0.8 E287, CK-89): nothing can be put there now, but a file can have one.
@@ -463,7 +464,7 @@ function checkAll(project: Project): Finding[] {
         for (const c of onTrunking(page)) {
           if (seen.has(c.item.id)) continue;
           seen.add(c.item.id);
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${c.item.kind === "earthbar" ? "an earth bar" : gaItemName(project, c.item) || "a device"} sits on trunking`, pageId: page.id, ids: [c.item.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${c.item.kind === "earthbar" ? "an earth bar" : gaItemName(project, c.item) || "a device"} sits on trunking`, pageId: page.id, ids: [c.item.id] });
         }
       }
       // A modular door's items each belong to one door (v0.4.x M13): one across a joint is drilled through two.
@@ -471,15 +472,15 @@ function checkAll(project: Project): Finding[] {
         for (const it of page.gaItems ?? []) {
           if (it.kind !== "device" && it.kind !== "label") continue;
           const under = panesUnder(page, it);
-          if (under.length > 1) out.push({ level: "warning", message: `Sheet ${page.number}: ${it.kind === "label" ? "a label plate" : "a device"} lies across two doors (${under.map(paneName).join(", ")})`, pageId: page.id, ids: [it.id] });
+          if (under.length > 1) out.push({ level: "warning", message: `${sheetName(page)}: ${it.kind === "label" ? "a label plate" : "a device"} lies across two doors (${under.map(paneName).join(", ")})`, pageId: page.id, ids: [it.id] });
         }
       }
       // A compartment's plate and its door (v0.4.x M13).
       if (page.ga?.view === "backplate" && page.ga.behind) {
         const d = plateDoor(project, page);
-        if (!d) out.push({ level: "info", message: `Sheet ${page.number}: its backplate's door has been joined to another or removed, so nothing is behind it now: pick its door in Sheet settings, or clear it`, pageId: page.id, ids: [] });
+        if (!d) out.push({ level: "info", message: `${sheetName(page)}: its backplate's door has been joined to another or removed, so nothing is behind it now: pick its door in Sheet settings, or clear it`, pageId: page.id, ids: [] });
         else if (plateRect(page.ga).w > d.pane.w + 0.01 || plateRect(page.ga).h > d.pane.h + 0.01)
-          out.push({ level: "info", message: `Sheet ${page.number}: the backplate (${plateRect(page.ga).w} × ${plateRect(page.ga).h} mm) is larger than its door's opening, ${paneName(d.pane)} (${d.pane.w} × ${d.pane.h} mm)`, pageId: page.id, ids: [] });
+          out.push({ level: "info", message: `${sheetName(page)}: the backplate (${plateRect(page.ga).w} × ${plateRect(page.ga).h} mm) is larger than its door's opening, ${paneName(d.pane)} (${d.pane.w} × ${d.pane.h} mm)`, pageId: page.id, ids: [] });
       }
       // Does it fit (v0.4.x T20)? Rails, trunking, devices and label plates inside the backplate, or the door and one leaf of it.
       if (page.ga && (page.ga.view === "backplate" || (page.ga.view === "door-front" && !page.ga.of))) {
@@ -496,26 +497,26 @@ function checkAll(project: Project): Finding[] {
           const thing = tag ? `${what} (${tag})` : what;
           if (it.x < -e || it.y < -e || it.x + it.w > W + e || it.y + it.h > H + e)
             // Worded as the part (v0.8 E186): *Q3-12 is off the backplate*.
-            out.push({ level: "warning", message: `Sheet ${page.number}: ${tag || what} is off the ${door ? "door" : "backplate"} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
+            out.push({ level: "warning", message: `${sheetName(page)}: ${tag || what} is off the ${door ? "door" : "backplate"} (${W} × ${H} mm)`, pageId: page.id, ids: [it.id] });
           else if (leaves.length > 1 && it.kind !== "rail" && it.kind !== "trunking" && leaves.filter((l) => it.x < l.x + l.w - e && it.x + it.w > l.x + e).length > 1)
-            out.push({ level: "warning", message: `Sheet ${page.number}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
+            out.push({ level: "warning", message: `${sheetName(page)}: ${thing} lies across both leaves of the door`, pageId: page.id, ids: [it.id] });
         }
       }
       // Label plates and what's mounted through them (v0.8 E23): a cut-out off a plate's edge or over its fixing hole or
       // symbol (CK-91); a plate inside the door over a door device's cut-out (CK-92); holes set on a door back's (CK-93).
       if (page.ga) out.push(...plateChecks(project, page));
       if (page.ga?.view === "door-back" && !doorOwner(project, page)) {
-        out.push({ level: "warning", message: `Sheet ${page.number} is a door back with no door front: pick its door in Sheet settings`, pageId: page.id, ids: [] });
+        out.push({ level: "warning", message: `${sheetName(page)} is a door back with no door front: pick its door in Sheet settings`, pageId: page.id, ids: [] });
       }
     }
     const all = new Set(project.pages.flatMap((p) => p.elements.map((e) => e.id)));
     for (const page of project.pages) {
       for (const it of page.gaItems ?? []) {
         if (it.module && !project.plant.some((x) => x.id === it.module)) {
-          out.push({ level: "warning", message: `Sheet ${page.number}: a controller module on the GA has been deleted`, pageId: page.id, ids: [it.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: a controller module on the GA has been deleted`, pageId: page.id, ids: [it.id] });
         }
         if (it.refs?.length && !it.refs.some((r) => all.has(r))) {
-          out.push({ level: "warning", message: `Sheet ${page.number}: a device on the GA is no longer on the schematic`, pageId: page.id, ids: [it.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: a device on the GA is no longer on the schematic`, pageId: page.id, ids: [it.id] });
         }
       }
     }
@@ -700,7 +701,7 @@ export function supplyTagChecks(project: Project): Finding[] {
       if (d) continue;
       const what = el.symbol === "busbar" ? `distribution block ${displayTag(el, project) || ""}`.trim() : "a power rail";
       // Info, not a warning: a local rail after a switch carries switched power, numbered by position as it should be.
-      out.push({ level: "info", message: `Sheet ${page.number}: ${what} is on no supply, so its wires are numbered by position, not by a supply`, pageId: page.id, ids: [el.id] });
+      out.push({ level: "info", message: `${sheetName(page)}: ${what} is on no supply, so its wires are numbered by position, not by a supply`, pageId: page.id, ids: [el.id] });
     }
   }
   return out;
@@ -755,7 +756,7 @@ export function portChecks(project: Project): Finding[] {
     const an = (k: PortKind) => (k === "ethernet" ? "an" : "a");
     out.push({
       level: "warning",
-      message: `${page ? `Sheet ${page.number}: ` : ""}a wire joins ${a.name}, ${an(a.kind)} ${portLabel(a.kind)} port, to ${b.name}, ${an(b.kind)} ${portLabel(b.kind)} port: no one lead fits both`,
+      message: `${page ? `${sheetName(page)}: ` : ""}a wire joins ${a.name}, ${an(a.kind)} ${portLabel(a.kind)} port, to ${b.name}, ${an(b.kind)} ${portLabel(b.kind)} port: no one lead fits both`,
       ...(page ? { pageId: page.id } : {}),
       ids: page ? page.segments.filter((s) => s.conductor === c.id).map((s) => s.id) : [],
     });
@@ -777,7 +778,7 @@ export function supplyJoinChecks(project: Project): Finding[] {
     const page = project.pages.find((pg) => !pg.ga && pg.segments.some(on));
     return {
       level: j.level ?? ("error" as const),
-      message: `${page ? `Sheet ${page.number}: ` : ""}${j.message}`,
+      message: `${page ? `${sheetName(page)}: ` : ""}${j.message}`,
       ...(page ? { pageId: page.id } : {}),
       ids: page ? page.segments.filter(on).map((s) => s.id) : [],
     };
@@ -804,9 +805,9 @@ export function mountingChecks(project: Project): Finding[] {
       const up = it.upright ? uprightRailUnder(page, it) : null;
       const lv = it.upright ? null : railUnder(page, it);
       const onRail = up ? Math.abs(it.x + it.w / 2 - (up.x + up.w / 2)) < 1 : lv ? Math.abs(it.y + it.h / 2 - (lv.y + lv.h / 2)) < 1 : false;
-      if (m === "din" && !onRail) out.push({ level: "warning", message: `Sheet ${page.number}: ${who} is DIN rail mounted and on no rail`, pageId: page.id, ids: [it.id] });
+      if (m === "din" && !onRail) out.push({ level: "warning", message: `${sheetName(page)}: ${who} is DIN rail mounted and on no rail`, pageId: page.id, ids: [it.id] });
       const over = (page.gaItems ?? []).some((r) => r.kind === "rail" && r.x < it.x + it.w - 0.01 && it.x < r.x + r.w - 0.01 && r.y < it.y + it.h - 0.01 && it.y < r.y + r.h - 0.01);
-      if (m === "backplate" && over) out.push({ level: "warning", message: `Sheet ${page.number}: ${who} is screwed to the backplate and sits over a rail`, pageId: page.id, ids: [it.id] });
+      if (m === "backplate" && over) out.push({ level: "warning", message: `${sheetName(page)}: ${who} is screwed to the backplate and sits over a rail`, pageId: page.id, ids: [it.id] });
     }
   return out;
 }
@@ -835,14 +836,14 @@ export function polesChecks(project: Project): Finding[] {
         const seen = new Map<number, number>();
         for (let k = 1; k <= own; k++) seen.set(k, 1);
         for (const s of apart) seen.set(contactPole(s.el, false), (seen.get(contactPole(s.el, false)) ?? 0) + 1);
-        for (const [pole, n] of seen) if (n > 1) out.push({ level: "warning", message: `Sheet ${page.number}: ${tag}: pole /${pole} is used ${n} times`, pageId: page.id, ids: [el.id, ...apart.filter((s) => contactPole(s.el, false) === pole).map((s) => s.el.id)] });
+        for (const [pole, n] of seen) if (n > 1) out.push({ level: "warning", message: `${sheetName(page)}: ${tag}: pole /${pole} is used ${n} times`, pageId: page.id, ids: [el.id, ...apart.filter((s) => contactPole(s.el, false) === pole).map((s) => s.el.id)] });
         const dev = el.device ? project.devices?.find((d) => d.id === el.device) : undefined;
         if (dev?.poles) {
           for (const s of apart) {
             const pole = contactPole(s.el, false);
-            if (pole > dev.poles) out.push({ level: "warning", message: `Sheet ${s.page.number}: ${elementName(project, s.el)}: ${tag}'s device, ${dev.name}, has no pole ${pole}`, pageId: s.page.id, ids: [s.el.id] });
+            if (pole > dev.poles) out.push({ level: "warning", message: `${sheetName(s.page)}: ${elementName(project, s.el)}: ${tag}'s device, ${dev.name}, has no pole ${pole}`, pageId: s.page.id, ids: [s.el.id] });
           }
-          if (own + apart.length > dev.poles) out.push({ level: "warning", message: `Sheet ${page.number}: ${tag} has ${own + apart.length} contacts and its device, ${dev.name}, has ${dev.poles}`, pageId: page.id, ids: [el.id] });
+          if (own + apart.length > dev.poles) out.push({ level: "warning", message: `${sheetName(page)}: ${tag} has ${own + apart.length} contacts and its device, ${dev.name}, has ${dev.poles}`, pageId: page.id, ids: [el.id] });
         }
         continue;
       }
@@ -854,7 +855,7 @@ export function polesChecks(project: Project): Finding[] {
           if (s.el.symbol !== "isolator" || s.el.params.function !== "contactor") continue;
           const own = mainPoles(s.el).filter((m) => m.nc).length;
           if (own !== dev.mainNc)
-            out.push({ level: "warning", message: `Sheet ${s.page.number}: ${elementName(project, s.el)}: Normally closed main poles drawn ${own}, its device, ${dev.name}, has ${dev.mainNc}`, pageId: s.page.id, ids: [s.el.id] });
+            out.push({ level: "warning", message: `${sheetName(s.page)}: ${elementName(project, s.el)}: Normally closed main poles drawn ${own}, its device, ${dev.name}, has ${dev.mainNc}`, pageId: s.page.id, ids: [s.el.id] });
         }
       if (!dev?.poles) continue;
       // A contactor's auxiliaries on its symbol, NO and NC, and the Contacts driven by its coil (v0.8 E363).
@@ -862,7 +863,7 @@ export function polesChecks(project: Project): Finding[] {
       if (used > dev.poles)
         out.push({
           level: "warning",
-          message: `Sheet ${page.number}: ${elementName(project, el)} uses ${used} poles and its device, ${dev.name}, has ${dev.poles}`,
+          message: `${sheetName(page)}: ${elementName(project, el)} uses ${used} poles and its device, ${dev.name}, has ${dev.poles}`,
           pageId: page.id,
           ids: [el.id],
         });
@@ -906,13 +907,13 @@ export function deviceDiffersChecks(project: Project): Finding[] {
     for (const el of page.ga ? [] : page.elements) {
       for (const x of partDiffers(project, el)) {
         const dev = elementDevice(project, el)!;
-        out.push({ level: "warning", message: `Sheet ${page.number}: ${elementName(project, el)}: ${x.drive.label} drawn ${drivenText(x.own)}, its device, ${dev.name}, has ${drivenText(x.value)}`, pageId: page.id, ids: [el.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: ${elementName(project, el)}: ${x.drive.label} drawn ${drivenText(x.own)}, its device, ${dev.name}, has ${drivenText(x.value)}`, pageId: page.id, ids: [el.id] });
       }
     }
     for (const it of page.ga ? (page.gaItems ?? []) : []) {
       for (const x of earthBarDiffers(project, it)) {
         const dev = project.devices?.find((d) => d.id === it.device)!;
-        out.push({ level: "warning", message: `Sheet ${page.number}: an earth bar: ${x.label} ${x.own}, its device, ${dev.name}, has ${x.value}`, pageId: page.id, ids: [it.id] });
+        out.push({ level: "warning", message: `${sheetName(page)}: an earth bar: ${x.label} ${x.own}, its device, ${dev.name}, has ${x.value}`, pageId: page.id, ids: [it.id] });
       }
     }
   }
@@ -935,7 +936,7 @@ export function blockWaysChecks(project: Project): Finding[] {
       if (n > dev.ways)
         out.push({
           level: "warning",
-          message: `Sheet ${page.number}: distribution block ${displayTag(el, project)} has ${n} wires and its device, ${dev.name}, has ${dev.ways} ways`,
+          message: `${sheetName(page)}: distribution block ${displayTag(el, project)} has ${n} wires and its device, ${dev.name}, has ${dev.ways} ways`,
           pageId: page.id,
           ids: [el.id],
         });
@@ -961,14 +962,14 @@ export function terminalNumberChecks(project: Project): Finding[] {
     if (c.locked && c.number && c.number !== t.el.tag) {
       out.push({
         level: "warning",
-        message: `Sheet ${t.page.number}: wire ${c.number} is locked but lands on terminal ${name}; a wire on a terminal is numbered by it`,
+        message: `${sheetName(t.page)}: wire ${c.number} is locked but lands on terminal ${name}; a wire on a terminal is numbered by it`,
         pageId: t.page.id,
         ids: [t.el.id],
       });
     }
     // Unlocked and different: not renumbered since; its markers will say the terminal's number (v0.4.x M10).
     else if (!c.locked && c.number && t.el.tag && c.number !== t.el.tag) {
-      out.push({ level: "info", message: `Sheet ${t.page.number}: wire ${c.number} lands on terminal ${name}, so its markers say ${t.el.tag}: Renumber to match`, pageId: t.page.id, ids: [t.el.id] });
+      out.push({ level: "info", message: `${sheetName(t.page)}: wire ${c.number} lands on terminal ${name}, so its markers say ${t.el.tag}: Renumber to match`, pageId: t.page.id, ids: [t.el.id] });
     }
     if (c.number) seen.set(c.number, [...(seen.get(c.number) ?? []), name]);
   }
@@ -1038,7 +1039,7 @@ export function labelOverlaps(project: Project): Finding[] {
         if (said.has(key)) continue;
         said.add(key);
         const name = (el: Element) => (displayTag(el, project) ? elementName(project, el) : getSymbol(el.symbol)?.name || el.symbol);
-        out.push({ level: "info", message: `Sheet ${page.number}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
+        out.push({ level: "info", message: `${sheetName(page)}: ${name(a.el)}'s label overlaps ${name(b.el)}: drag the label clear`, pageId: page.id, ids: [a.el.id, b.el.id] });
       }
     }
   }
@@ -1062,7 +1063,7 @@ export function uncolouredWires(project: Project): Finding[] {
       const c = project.conductors.find((x) => x.id === s.conductor);
       if (!c) continue;
       said.add(s.conductor);
-      out.push({ level: "warning", message: `Sheet ${page.number}: ${c.number ? `wire ${c.number}` : "a wire"} has no colour`, pageId: page.id, ids: [s.id] });
+      out.push({ level: "warning", message: `${sheetName(page)}: ${c.number ? `wire ${c.number}` : "a wire"} has no colour`, pageId: page.id, ids: [s.id] });
     }
   }
   return out;
@@ -1089,7 +1090,7 @@ export function wireTextOverlaps(project: Project): Finding[] {
       const on = [...new Set(names), ...(wires ? [wires === 1 ? "a wire" : `${wires} wires`] : [])].join(" and ");
       out.push({
         level: "info",
-        message: `Sheet ${page.number}: ${wire}'s ${what} sits on ${on}: slide it clear along its wire`,
+        message: `${sheetName(page)}: ${wire}'s ${what} sits on ${on}: slide it clear along its wire`,
         pageId: page.id,
         ids: [seg.id, ...parts.map((h) => h.id).filter(Boolean)],
       });
@@ -1129,7 +1130,7 @@ export function codeOverlaps(project: Project): Finding[] {
         const what = [...hits, ...(crossed.length ? [crossed.length === 1 ? "a wire" : `${crossed.length} wires`] : [])].join(" and ");
         out.push({
           level: "info",
-          message: `Sheet ${page.number}: ${elementTexts(rail, project).name || "a rail"}'s colour code sits on ${what}: slide it clear along the rail`,
+          message: `${sheetName(page)}: ${elementTexts(rail, project).name || "a rail"}'s colour code sits on ${what}: slide it clear along the rail`,
           pageId: page.id,
           ids: [rail.id, ...parts.filter((p) => hits.length && p.rects.some((q) => over(r, q))).map((p) => p.el.id)],
         });
@@ -1151,7 +1152,7 @@ function feedChecks(project: Project): Finding[] {
       // The Earth (v0.8 E149) comes in from nowhere: a feed on it needs no rail.
       if (el.symbol !== "rail" || el.params.drawsAs !== "feed" || typeof el.params.dist !== "string" || el.params.dist === EARTH_DIST || railed.has(el.params.dist)) continue;
       const d = project.distributions.find((x) => x.id === el.params.dist);
-      out.push({ level: "warning", message: `Sheet ${page.number}: the feed ${d?.name ?? ""} has no rail drawn as a rail on any sheet: draw one, where its supply comes in`.replace("feed  has", "feed has"), pageId: page.id, ids: [el.id] });
+      out.push({ level: "warning", message: `${sheetName(page)}: the feed ${d?.name ?? ""} has no rail drawn as a rail on any sheet: draw one, where its supply comes in`.replace("feed  has", "feed has"), pageId: page.id, ids: [el.id] });
     }
   return out;
 }
@@ -1197,7 +1198,7 @@ function doorLegendChecks(project: Project): Finding[] {
         if (hit(a.legend, b.box) || (b.legend && hit(a.legend, b.legend) && a.it.id < b.it.id)) {
           // A selector's legend is its plate (v0.8 E192).
           const what = (it: GaItem) => (doorDevicePart(project, it)?.kind === "selector" ? "plate" : "legend");
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${name(a.it)}'s ${what(a.it)} runs onto ${name(b.it)}${b.legend && hit(a.legend, b.legend) && !hit(a.legend, b.box) ? `'s ${what(b.it)}` : ""}`, pageId: page.id, ids: [a.it.id, b.it.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${name(a.it)}'s ${what(a.it)} runs onto ${name(b.it)}${b.legend && hit(a.legend, b.legend) && !hit(a.legend, b.box) ? `'s ${what(b.it)}` : ""}`, pageId: page.id, ids: [a.it.id, b.it.id] });
         }
       }
     }
@@ -1216,13 +1217,13 @@ function earthBarChecks(project: Project): Finding[] {
     const first = project.pages.find((pg) => !pg.ga);
     return [{ level: "info", message: `${many} on the drawing; no backplate laid out yet for its earth bars`, ...(first ? { pageId: first.id } : {}), ids: [] }];
   }
-  if (!bars.length) return [{ level: "warning", message: `Sheet ${plate!.number}: ${many} and no earth bar on the layout`, pageId: plate!.id, ids: [] }];
+  if (!bars.length) return [{ level: "warning", message: `${sheetName(plate!)}: ${many} and no earth bar on the layout`, pageId: plate!.id, ids: [] }];
   const on = project.pages.find((pg) => (pg.gaItems ?? []).some((it) => it.kind === "earthbar"))!;
   const ids = bars.filter((b) => on.gaItems?.includes(b)).map((b) => b.id);
   const line = earthPointsLine(project)!;
   const points = bars.reduce((a, it) => a + earthBarSize(it).points, 0);
-  if (points >= n) return [{ level: "info", message: `Sheet ${on.number}: ${line}`, pageId: on.id, ids }];
-  return [{ level: "warning", message: `Sheet ${on.number}: ${line}: ${n - points} short`, pageId: on.id, ids }];
+  if (points >= n) return [{ level: "info", message: `${sheetName(on)}: ${line}`, pageId: on.id, ids }];
+  return [{ level: "warning", message: `${sheetName(on)}: ${line}: ${n - points} short`, pageId: on.id, ids }];
 }
 
 /**
@@ -1246,7 +1247,7 @@ function railFedChecks(project: Project): Finding[] {
     .filter((f) => !drawn.has(f.dist.id))
     .map((f) => ({
       level: "warning" as const,
-      message: `Sheet ${f.page.number}: ${displayTag(f.el, project) || "a lamp"}'s test feed is from ${f.dist.name}, which isn't drawn on any sheet: draw its rail somewhere, or wire the lamp`,
+      message: `${sheetName(f.page)}: ${displayTag(f.el, project) || "a lamp"}'s test feed is from ${f.dist.name}, which isn't drawn on any sheet: draw its rail somewhere, or wire the lamp`,
       pageId: f.page.id,
       ids: [f.el.id],
     }));
@@ -1390,7 +1391,7 @@ function screenChecks(project: Project): Finding[] {
       if (!drains.length) continue;
       if (drains.some((s) => byId.get((s.from[0] === el.id ? s.to : s.from)[0])?.symbol === "terminal")) continue;
       const cable = typeof el.params.cable === "string" && el.params.cable.trim() ? ` (${el.params.cable.trim()})` : "";
-      out.push({ level: "warning", message: `Sheet ${page.number}: the screen${cable} at ${address(page, el.pos)} has its drain on no terminal: land it on a screen or earth terminal in the strip`, pageId: page.id, ids: [el.id, ...drains.map((s) => s.id)] });
+      out.push({ level: "warning", message: `${sheetName(page)}: the screen${cable} at ${address(page, el.pos)} has its drain on no terminal: land it on a screen or earth terminal in the strip`, pageId: page.id, ids: [el.id, ...drains.map((s) => s.id)] });
     }
   }
   return out;
@@ -1580,7 +1581,7 @@ export function designChecks(project: Project, opts: { oneHop?: boolean } = {}):
     if (pg.ga || pg.spare) continue;
     for (const el of pg.elements) {
       if (el.zone !== "external" || NOT_EQUIPMENT.has(el.symbol) || benchOf(el) !== "draft") continue;
-      out.push({ level: "info", message: `Sheet ${pg.number}: ${elementName(project, el)} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });
+      out.push({ level: "info", message: `${sheetName(pg)}: ${elementName(project, el)} is drawn in the field but isn't plant in Design's table`, pageId: pg.id, ids: [el.id] });
     }
   }
   return out;
@@ -1612,7 +1613,7 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     // Wrapped at their spaces first (v0.8 E373), as they're drawn and made: only what still won't fit is said, with
     // what it needs and what would fit.
     const big = plateFitNote(fitPlateText(words, sizes, plateRoom(pl, back), textWidth), sizes[0]!, pl);
-    if (big) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}'s words are too big for its plate: ${big.replace(/^Too big for the plate: /, "")}`, pageId: page.id, ids: [pl.id] });
+    if (big) out.push({ level: "warning", message: `${sheetName(page)}: ${tagOfPlate(pl)}'s words are too big for its plate: ${big.replace(/^Too big for the plate: /, "")}`, pageId: page.id, ids: [pl.id] });
     void room;
   }
   const overlaps = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
@@ -1627,11 +1628,11 @@ export function plateChecks(project: Project, page: Page): Finding[] {
         const cb = cutoutBox(doorCutout(project, it), at);
         const who = gaItemName(project, it) || "a device";
         if (cb.x < pl.x - 0.01 || cb.y < pl.y - 0.01 || cb.x + cb.w > pl.x + pl.w + 0.01 || cb.y + cb.h > pl.y + pl.h + 0.01)
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out runs off ${tagOfPlate(pl)}'s edge`, pageId: page.id, ids: [it.id, pl.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${who}'s cut-out runs off ${tagOfPlate(pl)}'s edge`, pageId: page.id, ids: [it.id, pl.id] });
         else if (holes.at.some((q) => overlaps(cb, { x: pl.x + q[0] - holes.d / 2, y: pl.y + q[1] - holes.d / 2, w: holes.d, h: holes.d })))
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out is over one of ${tagOfPlate(pl)}'s fixing holes`, pageId: page.id, ids: [it.id, pl.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${who}'s cut-out is over one of ${tagOfPlate(pl)}'s fixing holes`, pageId: page.id, ids: [it.id, pl.id] });
         else if (sb && overlaps(cb, { x: pl.x + sb.x, y: pl.y + sb.y, w: sb.size, h: sb.size }))
-          out.push({ level: "warning", message: `Sheet ${page.number}: ${who}'s cut-out is over ${tagOfPlate(pl)}'s symbol`, pageId: page.id, ids: [it.id, pl.id] });
+          out.push({ level: "warning", message: `${sheetName(page)}: ${who}'s cut-out is over ${tagOfPlate(pl)}'s symbol`, pageId: page.id, ids: [it.id, pl.id] });
       }
     }
   }
@@ -1639,10 +1640,10 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     // The door's own devices, seen from inside (mirrored), as the sheet draws them.
     const front = drawnGaItems(project, page).filter((d) => d.back && d.it.kind === "device");
     for (const pl of plates) {
-      if (pl.fixing === "4") out.push({ level: "info", message: `Sheet ${page.number}: ${tagOfPlate(pl)} is set to 4 holes, but inside the door a plate is adhesive: its fixings would show on the front`, pageId: page.id, ids: [pl.id] });
+      if (pl.fixing === "4") out.push({ level: "info", message: `${sheetName(page)}: ${tagOfPlate(pl)} is set to 4 holes, but inside the door a plate is adhesive: its fixings would show on the front`, pageId: page.id, ids: [pl.id] });
       for (const d of front) {
         const cb = cutoutBox(doorCutout(project, d.it), doorHoleCentre(d.it));
-        if (overlaps(cb, pl)) out.push({ level: "warning", message: `Sheet ${page.number}: ${tagOfPlate(pl)}, inside the door, is over ${gaItemName(project, d.it) || "a door device"}'s cut-out`, pageId: page.id, ids: [pl.id] });
+        if (overlaps(cb, pl)) out.push({ level: "warning", message: `${sheetName(page)}: ${tagOfPlate(pl)}, inside the door, is over ${gaItemName(project, d.it) || "a door device"}'s cut-out`, pageId: page.id, ids: [pl.id] });
       }
     }
   }

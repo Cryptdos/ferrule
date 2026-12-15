@@ -176,7 +176,9 @@ function stages(project: Project): PackPage[] {
     if (!ga || ga.view === "detail") continue;
     if (ga.view === "door-front" && doorOwner(project, page) !== page) continue;
     const o = origin(page);
-    const of = `${page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : "Inside the door")} (sheet ${page.number})`;
+    // A surface by its name (v0.9 E1); a layout still on a sheet by its number.
+    const name = page.title || (ga.view === "backplate" ? "Backplate" : ga.view === "door-front" ? "Door" : "Inside the door");
+    const of = page.surface ? name : `${name} (sheet ${page.number})`;
     const all = page.gaItems ?? [];
     const fitted = new Set<string>();
     /** Its box in the plate's (or door's) mm. */

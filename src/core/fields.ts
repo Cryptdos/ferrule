@@ -81,7 +81,7 @@ export function resolveFields(text: string, project: FieldProject, at?: FieldPla
     const info = project.project as unknown as Record<string, string>;
     out = out.replace(PROJECT_FIELD, (whole, key: string) => (typeof info[key] === "string" ? info[key]! : whole));
   }
-  if (project.pages) out = out.replace(/\{sheets\}/g, String(project.pages.length));
+  if (project.pages) out = out.replace(/\{sheets\}/g, String(project.pages.filter((p) => !(p as { surface?: true }).surface).length));
   if (out.includes("{sheet}")) {
     const page = at?.page ?? (at?.el && project.pages ? project.pages.find((pg) => pg.elements.some((e) => e.id === at.el)) : undefined);
     if (page) out = out.replace(/\{sheet\}/g, String(page.number));

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sheetCount } from "../../core/panel";
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
   import { placeSetBlock } from "../../core/runs";
   import { held, keysFor, lit, modsOf, type Bench, type KeyContext, type Mods } from "../keys";
@@ -3155,7 +3156,7 @@
     {page}
     {view}
     {viewH}
-    sheet="{editor.pageIndex + 1} / {editor.project.pages.length}"
+    sheet={page.surface ? page.title : `${page.number} / ${sheetCount(editor.project)}`}
     onmove={(x, y) => (view = { ...view, x, y })}
   />
 {/if}

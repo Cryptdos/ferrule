@@ -176,9 +176,9 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 
 ### The sheet list
 
-- **SH-1** `+` adds a schematic sheet after the current one. `▾` beside it offers the three kinds: *Sheet*, *Spare sheet* or *GA sheet…* (LA-1).
-- **SH-2** The buttons beside it duplicate the sheet, move it up, move it down and delete it. Sheet numbers follow the order. A copy lands straight after the sheet it was made from, with its tags cleared. Delete asks first, naming the sheet.
-- **SH-3** `PgUp`/`PgDn` go to the previous and next sheet in every workbench except Design. It's always the very next sheet, whatever its kind, and the workbench doesn't change.
+- **SH-1** `+` adds a schematic sheet after the current one. `▾` beside it offers *Sheet*, *Spare sheet*, *Layout sheet* (a sheet of the set holding views of the panel's surfaces, LA-1) or *Surface…* (a surface of the panel, LA-1; v0.9 E1, in place of *GA sheet…*).
+- **SH-2** The buttons beside it duplicate the sheet, move it up, move it down and delete it. Sheet numbers follow the order. A copy lands straight after the sheet it was made from, with its tags cleared. Delete asks first, naming the sheet. On a surface (SH-17) they move it among the panel's surfaces and delete it; it isn't duplicated. The last sheet can't be deleted.
+- **SH-3** `PgUp`/`PgDn` go to the previous and next sheet in every workbench except Design. It's always the very next sheet, whatever its kind, and the workbench doesn't change. On a surface they go to the panel's next surface or the one before (v0.9 E1).
 - **SH-4** `▸` on a sheet lists what's on it for the workbench in use, in column order, each with its tag. Clicking a line selects that item and brings it into view.
 - **SH-5** *Find…* searches every sheet's contents and titles.
 - **SH-6** The `⚙` on a sheet, or double-clicking its name, opens its settings in Properties: *Sheet title*, *Sheet type* (Schematic, Spare, GA) and, on a schematic sheet, *Panel boundary*. On a GA sheet they go on, by its view:
@@ -187,9 +187,9 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
   - **Door front:** *Scale* with *Fit*; *Door* (its own, laid out here, or one on another sheet); for its own door, *Width* and *height*, *Leaves* with each leaf's hinge and the left leaf's width, or for a modular door each column's width and each door's name, height and hinge with *Split* and *Join*; *Shows* (the whole door, a leaf or one door); *Add a backplate for each door* on a door of more than one;
   - **Door back:** *Scale* with *Fit*; *Door* (the door front it's the back of); *Shows*; each DIN rail's fill;
   - **Detail:** a note that it holds frames, with no enclosure and no scale of its own.
-- **SH-7** A spare sheet is badged *spare* and a GA sheet *GA* in the list.
+- **SH-7** A spare sheet is badged *spare* and a layout sheet *layout* in the list (v0.9 E1, in place of *GA*).
 - **SH-8** A spare sheet holds annotations only (notes, tables, pictures). Draft and Layout are unavailable on it.
-- **SH-9** *Sheet type* changes a sheet's kind. Only an empty sheet can become a GA (otherwise it says how many things are on it), and a GA sheet with things laid out can't change type until they're deleted. A sheet with parts or wires on it can't become a spare sheet either: it says how many are in the way.
+- **SH-9** *Sheet type* changes a sheet's kind. Only an empty sheet can become a GA, and it becomes a layout sheet (v0.9 E1; otherwise it says how many things are on it), and a layout sheet with things on it can't change type until they're deleted. A sheet with parts or wires on it can't become a spare sheet either: it says how many are in the way.
 - **SH-10** A sheet with revision clouds lists them in its settings (*Cloud 1, columns 12–30*) with *Remove*.
 
 ### The page
@@ -203,6 +203,7 @@ IDs are kept when the document is revised: a withdrawn statement is struck throu
 ### Moving about
 
 - **SH-16** Scroll zooms. Middle-drag, or holding `Space` and dragging, pans. Tapping `Space` (or *Fit*) fits the sheet in the tile.
+- **SH-17** **The list has two groups** (v0.9 E1): the drawing set's sheets, then ***Panel***, the panel's surfaces (a backplate, a door, a door's inside), with `+` beside its heading to add one. A surface has no number, isn't counted in *Sheet x of y* and is never printed or exported as a sheet; it's drawn on screen with no frame and no title block. It's named by its title, which Check and Properties use in place of a sheet's number (*Door: a label plate …*). Its `⚙` opens its settings as a GA sheet's are (SH-6). In a project file the surfaces follow every sheet.
 
 ---
 
@@ -658,12 +659,12 @@ Text, boxes, pictures, sections and clouds that explain the drawing. In Annotate
 
 ## 10. Layout (LA)
 
-General arrangement (GA) sheets drawn to scale. Positions and sizes are in millimetres, measured from the backplate's top-left corner on a backplate sheet, and from the door's (as the sheet sees it) on a door sheet.
+The panel's surfaces, laid out at true size apart from the sheets (v0.9 E1), and the layout sheets that show them. Positions and sizes are in millimetres, measured from the backplate's top-left corner on a backplate, and from the door's (as the surface sees it) on a door.
 
 ### Sheets
 
-- **LA-1** A GA sheet is added from `▾` beside `+` in Sheets: *GA sheet…* asks for the view, the enclosure width and height (a door's, on a door sheet), and the scale, adds the sheet after the current one and opens it in Layout. On a backplate sheet the size typed is the enclosure's: its outline is drawn, dashed, for reference, and the **backplate** is drawn inside it, 25 mm in from each edge (600 × 800 gives a 550 × 750 plate), with both sizes in the sheet's title. The plate's size can be typed over in the sheet's settings, no larger than the enclosure, and sits in the middle of it. Positions and dimensions are measured from the plate's top-left corner: nothing snaps to the enclosure's outline or measures from it.
-- **LA-2** Views: **Backplate**, **Door front**, **Door back**, **Detail**.
+- **LA-1** A surface is added from `+` beside *Panel*, or *Surface…* under `▾` beside `+` (v0.9 E1; it was *GA sheet…*): *New surface* asks what it is (*Backplate*, *Door*, *Door: inside*), the enclosure's width and height (a door's, for a door; for a door's inside, which door), a door's leaves, and the scale its text is drawn at, adds it as the last of the panel's surfaces and opens it in Layout. A *Layout sheet* is an ordinary sheet of the set, added after the current one. On a backplate sheet the size typed is the enclosure's: its outline is drawn, dashed, for reference, and the **backplate** is drawn inside it, 25 mm in from each edge (600 × 800 gives a 550 × 750 plate), with both sizes in the sheet's title. The plate's size can be typed over in the sheet's settings, no larger than the enclosure, and sits in the middle of it. Positions and dimensions are measured from the plate's top-left corner: nothing snaps to the enclosure's outline or measures from it.
+- **LA-2** Surfaces: **Backplate**, **Door** (its front) and **Door: inside** (its back); and the **layout sheet** (once a detail sheet), which holds frames (v0.9 E1).
 - **LA-3** The scale is any number typed (1:7.5, 1:12). Left empty, or with *Fit* in the sheet's settings, it's the largest scale at which the enclosure fits the sheet beside its dimensions, to one decimal place (1:5.5), and never larger than 1:1. *Fit* pressed again on a sheet that already fits changes nothing.
 - **LA-4** A **door back** is drawn from its door front: seen from inside, mirrored, with the front's devices dashed with their cut-outs. The door front must exist first.
 - **LA-5** A door has **one leaf**, **two leaves**, or **columns of doors**: each column a width, each door in it a name, a height (the last takes what's left) and a hinge side; a door can be split in two up-and-down or side-by-side, or joined with the one below.

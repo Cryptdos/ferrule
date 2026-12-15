@@ -365,7 +365,7 @@ describe("GA detail sheets (design-v0.3 §6)", () => {
     const f = ops.addGaItem(p, det.id, { kind: "frame", detail: a.id, x: 0, y: 0, w: 1, h: 1 });
     expect(f.zoom).toBe(2);
     expect([f.w, f.h]).toEqual([240, 120]);
-    expect(ga.frameCaption(p, f)).toBe(`DETAIL A: SUPPLY FAN, 2:1 (${door.number})`);
+    expect(ga.frameCaption(p, f)).toBe(`DETAIL A: SUPPLY FAN, 2:1 (${door.title.toUpperCase()})`);
     expect(ga.detailLabel(p, a)).toBe(`A (${det.number})`);
     // One frame per detail.
     expect(() => ops.addGaItem(p, det.id, { kind: "frame", detail: a.id, x: 0, y: 0, w: 1, h: 1 })).toThrow();

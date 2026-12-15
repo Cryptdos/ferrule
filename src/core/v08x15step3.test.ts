@@ -1,4 +1,5 @@
 /** v0.8.x15 step 3: more short codes and characters (E335). */
+import { sheetCount, sheetsOf, surfacesOf } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { DRAFTING_CHARACTERS, fieldChoices, resolveFields } from "./fields";
@@ -12,8 +13,8 @@ describe("E335: more short codes", () => {
     const { project: p, sheets } = ks();
     const on27 = sheets.fields.elements.find((e) => e.symbol === "text" && e.label.startsWith("THIS SHEET"))!;
     const on28 = sheets.fields2.elements.find((e) => e.symbol === "text" && e.label.startsWith("THIS SHEET"))!;
-    expect(elementTexts(on27, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields.number} OF ${p.pages.length}`);
-    expect(elementTexts(on28, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields2.number} OF ${p.pages.length}`);
+    expect(elementTexts(on27, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields.number} OF ${sheetCount(p)}`);
+    expect(elementTexts(on28, p).label!.split("\n")[0]).toBe(`THIS SHEET: ${sheets.fields2.number} OF ${sheetCount(p)}`);
     expect(resolveFields("{sheet}", p)).toBe("{sheet}");
     expect(resolveFields("{sheet}", p, { page: { number: 4 } })).toBe("4");
   });

@@ -3,7 +3,8 @@
  * operations as the UI, re-routes wires, saves, and reports back. Pages are
  * named by sheet number; elements and wires by id (get_page lists them).
  */
-import { syncDoorDevices, syncGaStrips } from "../core/ga";
+import { sheetCount } from "../core/panel";
+import { fitScale, syncDoorDevices, syncGaStrips } from "../core/ga";
 import { deviceRows } from "../core/devicerows";
 import type { Avoid } from "libavoid-js";
 import { checkProject } from "../core/checks";
@@ -74,7 +75,8 @@ const strs = (a: Record<string, unknown>, k: string): string[] => {
 
 function pageByNumber(p: Project, n: unknown): Page {
   const page = p.pages[(typeof n === "number" ? n : Number(n)) - 1];
-  if (!page) throw new ArgError(`No sheet ${String(n)} (the project has ${p.pages.length})`);
+  // Sheets are 1 to the sheet count; the panel's surfaces (v0.9 E1) follow, numbered on from the last sheet.
+  if (!page) throw new ArgError(`No sheet ${String(n)} (the project has ${sheetCount(p)} sheets and ${p.pages.length - sheetCount(p)} surfaces)`);
   return page;
 }
 
@@ -426,7 +428,7 @@ export const TOOLS: Tool[] = [
       const png = await ctx.viewPage(p.id, page.number);
       return [
         { type: "image", data: Buffer.from(png).toString("base64"), mimeType: "image/png" },
-        { type: "text", text: `Sheet ${page.number} of ${p.pages.length}: ${resolveFields(page.title, p)}` },
+        { type: "text", text: page.surface ? `Surface ${page.title} (${page.number})` : `Sheet ${page.number} of ${sheetCount(p)}: ${resolveFields(page.title, p)}` },
       ];
     },
   },
@@ -445,9 +447,27 @@ export const TOOLS: Tool[] = [
       }),
   },
   {
+    name: "add_surface",
+    description:
+      "Add a surface of the panel (v0.9 E1): a backplate, a door (door-front) or a door's inside (door-back, of a door's sheet number), laid out at true size apart from the sheets, under Panel. Its sheet number (for the other tools) comes after every sheet's; it's never printed: a view of it is placed on a layout sheet. width and height are the enclosure's (a door's), mm; scale is what its text is drawn at, empty for the largest that fits a sheet.",
+    inputSchema: obj(
+      { project, view: { type: "string", enum: ["backplate", "door-front", "door-back"] }, title: { type: "string" }, width: { type: "number" }, height: { type: "number" }, scale: { type: "number" }, of: sheet },
+      ["project", "view"],
+    ),
+    run: async (a, ctx) =>
+      edit(ctx, str(a, "project"), (p) => {
+        const view = str(a, "view") as "backplate" | "door-front" | "door-back";
+        const of = a.of !== undefined ? pageByNumber(p, a.of) : undefined;
+        const enclosure = of?.ga ? { ...of.ga.enclosure } : { w: typeof a.width === "number" ? a.width : 600, h: typeof a.height === "number" ? a.height : 800 };
+        const scale = typeof a.scale === "number" && a.scale > 0 ? a.scale : fitScale(enclosure.w, enclosure.h);
+        const page = op.addGaPage(p, str(a, "title", false), { scale, enclosure, view, ...(of ? { of: of.id } : {}) });
+        return { sheet: page.number, title: page.title };
+      }),
+  },
+  {
     name: "update_page",
     description:
-      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), mark it spare (annotations only), or set its type (schematic, spare, or ga: an empty sheet becomes a GA backplate).",
+      "Rename a sheet, move it, set/remove its panel boundary (boundaryY: null removes it), mark it spare (annotations only), or set its type (schematic, spare, or ga: an empty sheet becomes a layout sheet, for views of the panel's surfaces: add_surface makes a backplate or a door).",
     inputSchema: obj(
       { project, sheet, title: { type: "string" }, moveTo: sheet, boundaryY: { type: ["number", "null"] }, spare: { type: "boolean" }, type: { type: "string", enum: ["schematic", "spare", "ga"] } },
       ["project", "sheet"],
@@ -470,7 +490,7 @@ export const TOOLS: Tool[] = [
     run: async (a, ctx) =>
       edit(ctx, str(a, "project"), (p) => {
         op.deletePage(p, pageByNumber(p, a.sheet).id);
-        return { sheets: p.pages.length };
+        return { sheets: sheetCount(p) };
       }),
   },
   {

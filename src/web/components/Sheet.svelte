@@ -133,8 +133,9 @@
 </script>
 
 <rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />
-<Frame />
-{#if !bare}<TitleBlock {project} {page} />{/if}
+<!-- A panel's surface (v0.9 E1) isn't a sheet: no border and no title block; it's on paper only as a view on a layout sheet. -->
+{#if !page.surface}<Frame />{/if}
+{#if !bare && !page.surface}<TitleBlock {project} {page} />{/if}
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
   {#if grid}
     <rect class="grid" x="0" y="0" width={AREA_UNITS.w} height={AREA_UNITS.h} fill="url(#ferrule-grid)" />

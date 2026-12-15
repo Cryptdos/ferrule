@@ -1564,7 +1564,8 @@ export function frameCaption(project: Project, frame: GaItem): string {
   const d = detailOf(project, frame);
   if (!d) return "DETAIL (deleted)";
   const title = d.it.text?.trim();
-  return `DETAIL ${d.it.letter ?? "?"}${title ? `: ${title.toUpperCase()}` : ""}, ${zoomText(frame.zoom ?? 1)} (${d.page.number})`;
+  // The bracket is where it's drawn: a sheet's number, or a surface by its name (v0.9 E1).
+  return `DETAIL ${d.it.letter ?? "?"}${title ? `: ${title.toUpperCase()}` : ""}, ${zoomText(frame.zoom ?? 1)} (${d.page.surface ? d.page.title.toUpperCase() : d.page.number})`;
 }
 
 /** A detail rectangle's label on its own sheet: A (12), the bracket being where it's shown. */

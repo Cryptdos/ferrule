@@ -88,7 +88,7 @@ describe("E187: a frame turns a quarter turn", () => {
   test("its caption stays as it is, saying nothing of the turn", () => {
     const { p, det, sheet } = setup();
     const f = addGaItem(p, sheet.id, { kind: "frame", detail: det.id, x: 0, y: 0, w: 1, h: 1, zoom: 1, turned: true });
-    expect(frameCaption(p, f)).toBe("DETAIL A: TALL, 1:1 (2)");
+    expect(frameCaption(p, f)).toBe("DETAIL A: TALL, 1:1 (DOOR)");
   });
   test("it's kept in the file", () => {
     const { p, det, sheet } = setup();
@@ -122,7 +122,7 @@ describe("E193: Place detail… holds what the detail's and the frame's Properti
     updateGaItem(p, door.id, det.id, { text: "Lamp column" });
     updateGaItem(p, sheet.id, f.id, { zoom: 0.2 });
     syncDetailFrames(p);
-    expect(frameCaption(p, f)).toBe("DETAIL A: LAMP COLUMN, 1:5 (2)");
+    expect(frameCaption(p, f)).toBe("DETAIL A: LAMP COLUMN, 1:5 (DOOR)");
     expect([f.w, f.h]).toEqual([10, 32]);
   });
   test("KS-01: five details, E not shown yet, and Check says so (and since v0.8.x12, F round the FILTERS plate; since v0.8.x16, G round WIDENED)", async () => {

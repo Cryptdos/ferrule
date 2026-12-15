@@ -1,4 +1,5 @@
 /** v0.8.x8 step 6c: one Earth, an earth rail that looks like one, and earth bars on the layout (E149). */
+import { sheetName } from "./panel";
 import { describe, expect, test } from "bun:test";
 import { buildKs01 } from "../bench/ks01";
 import { checkProject, earthConnections } from "./checks";
@@ -173,15 +174,15 @@ describe("E149: Check counts the earth connections against the bars' points (CK-
   test("KS-01: 5 earth connections, two bars of 3 and 2 points: said, as info (E230)", () => {
     expect(earthConnections(ks)).toBe(5); // With sheet 35's screen drained onto the earth rail (v0.8 E342).
     const pg = ks.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
-    expect(msgs(ks)).toEqual([`info: Sheet ${pg.number}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
+    expect(msgs(ks)).toEqual([`info: ${sheetName(pg)}: 5 earth connections on the drawing; the layout's bars have 5 ways`]);
   });
   test("either bar alone is short; neither: no earth bar", () => {
     const q = copy(ks);
     const pg = q.pages.find((x) => x.gaItems?.some((it) => it.id === ga.earthBar1!.id))!;
     deleteGaItems(q, pg.id, [ga.earthBar2!.id]);
-    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
+    expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 5 earth connections on the drawing; the layout's bars have 3 ways: 2 short`]);
     deleteGaItems(q, pg.id, [ga.earthBar1!.id]);
-    expect(msgs(q)).toEqual([`warning: Sheet ${pg.number}: 5 earth connections and no earth bar on the layout`]);
+    expect(msgs(q)).toEqual([`warning: ${sheetName(pg)}: 5 earth connections and no earth bar on the layout`]);
   });
   test("with no backplate laid out, the count still said (E230)", () => {
     const q = copy(ks);

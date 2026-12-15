@@ -37,7 +37,7 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
     expect(pv).toContain("{:else if only.length}");
     expect(pv).toContain("<Sheet {project} {page} bare />");
     expect(pv).toMatch(/\{:else\}\n\{#each pages as page \(page\.id\)\}[\s\S]*<Sheet \{project\} \{page\} \/>/);
-    expect(read("Sheet.svelte")).toContain("{#if !bare}<TitleBlock {project} {page} />{/if}");
+    expect(read("Sheet.svelte")).toContain("{#if !bare && !page.surface}<TitleBlock {project} {page} />{/if}");
   });
   test("the head lays out its details a line each at the right", () => {
     const h = read("ExportHead.svelte");

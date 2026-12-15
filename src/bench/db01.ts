@@ -32,6 +32,7 @@ import {
   addElement,
   addGaItem,
   addGaPage,
+  addLayoutSheet,
   addPage,
   addPlant,
   addProjectDevice,
@@ -365,7 +366,9 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   // Sheet 3: the door, front, with the rain hood over it, the isolator's handle, the danger
   // label plate (the original's label sheet) and the panel data.
   const encl = { w: 800, h: 1200 };
-  const door = addGaPage(p, "General arrangement: door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" }, revSheet.id);
+  // A surface of the panel (v0.9 E1), shown on its layout sheet.
+  const door = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front" });
+  const doorSheet = addLayoutSheet(p, "General arrangement: door", revSheet.id);
   // The rain hood isn't a part: a box over the enclosure, at the sheet's scale (1 unit is 1.847 mm on paper).
   {
     const k = 1 / (door.ga!.scale * UNIT_MM);
@@ -398,7 +401,8 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   addElement(p, door.id, "text", [84, 52], { params: { width: 50 }, label: ["POWER SECTION", "BOTTOM ENTRY"].join("\n") });
 
   // Sheet 4: the backplate, every part in the board.
-  const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, door.id);
+  const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
+  const backSheet = addLayoutSheet(p, "General arrangement: backplate", doorSheet.id);
   {
     const railsY = [200, 520, 840];
     for (const y of railsY) addGaItem(p, back.id, { kind: "rail", x: 60, y: y - 17.5, w: 680, h: 35 });

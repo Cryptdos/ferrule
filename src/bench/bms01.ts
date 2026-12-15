@@ -37,6 +37,7 @@ import {
   addGaDim,
   addGaItem,
   addGaPage,
+  addLayoutSheet,
   addPage,
   addPlant,
   addSection,
@@ -653,7 +654,9 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
   // Sheets 11–12: the backplate and the door, at true scale.
   {
     const encl = { w: 800, h: 1200 };
-    const back = addGaPage(p, "General arrangement: backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" }, p.pages[p.pages.length - 1]!.id);
+    // Surfaces of the panel (v0.9 E1), each shown on its layout sheet.
+    const back = addGaPage(p, "Backplate", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "backplate" });
+    const backSheet = addLayoutSheet(p, "General arrangement: backplate");
     // Laid out on the plate, 25 mm in from the enclosure: 750 × 1150, measured from its corner (v0.5 A58).
     addGaItem(p, back.id, { kind: "trunking", x: 0, y: 0, w: 40, h: 1150 });
     addGaItem(p, back.id, { kind: "trunking", x: 710, y: 0, w: 40, h: 1150 });
@@ -678,12 +681,8 @@ export function buildBms01(avoid: Avoid | null): Bms01 {
     // Its corner, so the modules snap onto the rail's middle (v0.8.x11, E287: given the rail's line, they hung onto the
     // trunking under it).
     placeModulesOnGa(p, back.id, Object.values(modules).map((m) => m.id), [65, rails[3]! - 50]);
-    const front = addGaPage(
-      p,
-      "General arrangement: door front",
-      { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front", leaves: [{ w: 800, hinge: "left" }] },
-      back.id,
-    );
+    const front = addGaPage(p, "Door", { scale: fitScale(encl.w, encl.h), enclosure: encl, view: "door-front", leaves: [{ w: 800, hinge: "left" }] });
+    const frontSheet = addLayoutSheet(p, "General arrangement: door front", backSheet.id);
     const door = gaCandidates(p, (el) => el.tag).filter((c) => c.door && !c.part);
     door.forEach((c, i) => addGaItem(p, front.id, { kind: "device", x: 120 + i * 80, y: 400, w: c.w, h: c.h, refs: c.refs, cutout: "22.3" }));
     addGaItem(p, front.id, { kind: "label", x: 120, y: 200, w: 400, h: 60, text: "BMS-01\nAIR HANDLING CONTROL PANEL", textMm: 10 });

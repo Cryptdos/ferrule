@@ -230,9 +230,9 @@ describe("MCP controller tools", () => {
     await call("add_module", { project: proj.id, module: "A1-23", saveModel: true });
     const again = (await call("add_module", { project: proj.id, controller: c.id, device: "DO-4 module" })).data;
     expect(again.slots.at(-1).type).toBe("DO-4");
-    await call("add_page", { project: proj.id, title: "GA" });
-    await call("update_page", { project: proj.id, sheet: 2, type: "ga" });
-    const ga = await call("place_controller", { project: proj.id, sheet: 2, controller: c.id, x: 50, y: 100 });
+    // A backplate is a surface of the panel (v0.9 E1), numbered on after the sheets.
+    const surf = (await call("add_surface", { project: proj.id, view: "backplate", width: 600, height: 800 })).data;
+    const ga = await call("place_controller", { project: proj.id, sheet: surf.sheet, controller: c.id, x: 50, y: 100 });
     expect(ga.error).toBe(false);
     expect(ga.data.length).toBe(3);
     const bad = await call("add_module", { project: proj.id, controller: c.id, type: "xx" });
