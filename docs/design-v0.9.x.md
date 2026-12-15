@@ -240,6 +240,8 @@ Each step: its entries as written; tests for its rules, a failing one first wher
 - **Step 0, a reading for step 16:** E61's *IN*, *NO*, *NC* are a relay DO's terminals' roles in the interface (a changeover's *Common* is shown as *IN*), not their terminal ids: no sheet moves for them.
 - **Step 0, for step 8:** KS-01 as built doesn't warn on M5-34's *Feedback* (its sensor kind isn't *Active voltage*); the warning the user saw comes from setting it. Step 8 sets that kind on KS-01 as E62's case, so it fails first, and KS-01's *Active sensor, unpowered* case (B33-5) takes E62's new words where its plant's power point isn't powered. §3's *loses M5-34's warning* reads: gains the case, then loses its warning.
 - **Step 0, for step 12:** E63's *To look at once built* uses M5-34's warning, which step 8 clears first; E63 is shown on another standing warning (KS-01's unpowered active sensor, B33-5).
+- **Step 1, E44 (PR PRNUM):** the section's rows are listed by one helper, `kindSection` (`drives.ts`), and shown whenever it lists anything, which every kind now does (its mountings, cut-out and, off the door, clearances). No kind is left with none, so §4's *a kind with nothing to set shows none* has no case today; the helper keeps it true for one added later.
+- **Step 1, found while diffing (not this step's):** CP-02's sheets 11 and 12 print wire 11-16 one of two ways from one build of the fixture to the next, on the same code (two builds of 0.9.15's tree differ; 0.9.15's own builds match one of them). It's the fixture's routing, already so before this build; the print diffs set those two sheets' 11-16 aside, and the report names it. Not an entry.
 
 ## 7. What follows
 
