@@ -139,7 +139,7 @@
 
   **To look at once built.** KS-01's and CP-02's packs: CP-02's door marked out as a grid with its check figures, readable; a drill page a size; a short rail with two fixings; a transformer's two corner marks; the isolator's shaft centre on the backplate under its handle.
 
-- [ ] **E11. The panel live in Simulate.** *Feature. Simulate, Layout. SM-9 (a door's lamps lit; its push buttons, selectors, isolator handle and emergency stop clicked), E1, E8. Raised and ruled 15 Dec 2026 in chat. After E8.*
+- [x] **E11. The panel live in Simulate.** *Built: PR 454.* *Feature. Simulate, Layout. SM-9 (a door's lamps lit; its push buttons, selectors, isolator handle and emergency stop clicked), E1, E8. Raised and ruled 15 Dec 2026 in chat. After E8.*
 
   **What's wanted.** *Your remark:* highlight when a relay and the like is energised on the layout view; the panel view still seen and worked in Simulate.
 

@@ -1906,6 +1906,14 @@
       if (dp && r && dp.kind !== "lamp" && sim!.isInput(dp.el.id)) out.push({ el: dp.el, r });
     };
     if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it, gaRect(it));
+    // On a backplate or a side (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as on the schematic.
+    if (page.ga.view === "backplate" || page.ga.view === "side-left" || page.ga.view === "side-right" || page.ga.view === "door-back")
+      for (const it of page.gaItems ?? []) {
+        if (it.kind !== "device" || it.part || it.refs?.length !== 1) continue;
+        const el = page.ga && editor.project.pages.flatMap((p) => p.elements).find((e) => e.id === it.refs![0]);
+        const r = gaRect(it);
+        if (el && r && (sim!.isInput(el.id) || sim!.isFlaggable(el.id) || sim!.pushCoil(el.id))) out.push({ el, r });
+      }
     for (const v of frameViews) if (v.page.ga?.view === "door-front") for (const it of throughSeen(v)) take(it, throughOutline(v, it));
     return out;
   });
@@ -2738,6 +2746,23 @@
     return placeFigures(blocks, parts, DETAIL_UNITS * 1.3, DETAIL_UNITS * 0.62);
   });
   const litLamps = $derived(sim ? new Set(Object.entries(sim.state.lamps).filter(([, on]) => on).map(([id]) => id)) : null);
+  /**
+   * The panel live in Simulate (v0.9 E11): coils energised and flagged, and each breaker's, fuse's and isolator's state,
+   * for what's laid out on this surface and those drawn round it. Read from the simulation; the panel has no logic.
+   */
+  const simParts = $derived.by(() => {
+    if (!sim || !page.ga) return null;
+    const on = new Set(Object.entries(sim.state.energised).filter(([, v]) => v).map(([id]) => id));
+    const closed = new Map<string, boolean>();
+    const els = new Map(editor.project.pages.flatMap((p) => p.elements).map((e) => [e.id, e] as const));
+    for (const p of [page, ...(around ?? []).map((a) => a.page)])
+      for (const it of p.gaItems ?? [])
+        for (const r of it.kind === "device" ? (it.refs ?? []) : []) {
+          const el = els.get(r);
+          if (el && (el.symbol === "isolator" || el.symbol === "fuse") && !closed.has(r)) closed.set(r, sim.isOn(r));
+        }
+    return { on, flags: sim.state.flags, closed };
+  });
 
   const cursorClass = $derived(
     gesture?.kind === "pan" || spaceDown
@@ -2829,6 +2854,7 @@
     gaNames={editor.gaNames && !!page.ga}
     {gaPreview}
     {around}
+    {simParts}
     focus={sim || page.ga ? null : bench}
     {litLamps}
     textAt={wireTextAt}
