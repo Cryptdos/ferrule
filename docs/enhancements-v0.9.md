@@ -461,7 +461,7 @@
 
   **To look at once built.** KS-01's U18-33: a port added, renamed and removed in place.
 
-- [ ] **E55. *Renumber* with prefix *Other…* shows its box.** *Fix. Equipment. A plant's *Tag* step: *By Renumber*, *Prefix: Other…*, and no box appears to type the prefix in. `PlantSetUp.svelte`: *Other…* sets the prefix to the one it had, empty for a plant with none, and the box shows only while a prefix is set, so it never shows. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E55. *Renumber* with prefix *Other…* shows its box.** *Built: PR 462.* *Fix. Equipment. A plant's *Tag* step: *By Renumber*, *Prefix: Other…*, and no box appears to type the prefix in. `PlantSetUp.svelte`: *Other…* sets the prefix to the one it had, empty for a plant with none, and the box shows only while a prefix is set, so it never shows. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** Picking *Other…* shows the box for the prefix, and it's used.
 
@@ -484,7 +484,7 @@
 
   **To look at once built.** One sweep of every view beside Equipment's, dark and light.
 
-- [ ] **E58. A point's fly-out: a space between its sentences.** *Fix. Equipment. A power point's fly-out: *…its device's, Supply fan drive 230 V.Set on its device.* `PointSetUp.svelte`: the space after the full stop is the first thing inside `{#if pdev}`, which Svelte drops. Found in the review's sweep, 15 Dec 2026, on build 0.9.13.*
+- [x] **E58. A point's fly-out: a space between its sentences.** *Built: PR 462.* *Fix. Equipment. A power point's fly-out: *…its device's, Supply fan drive 230 V.Set on its device.* `PointSetUp.svelte`: the space after the full stop is the first thing inside `{#if pdev}`, which Svelte drops. Found in the review's sweep, 15 Dec 2026, on build 0.9.13.*
 
   **What's wanted.** The two sentences spaced.
 
