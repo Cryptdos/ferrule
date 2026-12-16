@@ -88,6 +88,33 @@ export interface PackMark {
   of?: string;
   /** Drawn heavy: the holes of this page's size on a drill page. */
   heavy?: boolean;
+  /** Made on an earlier pass of its mark-out (v0.9 E20): greyed, without its figures. */
+  done?: boolean;
+}
+
+/** How far apart two figures on one pass of a mark-out are at least, mm (v0.9 E20). */
+export const PASS_GAP = 5;
+
+/**
+ * A piece's marks in passes (v0.9 E20): a mark goes on the first pass where each of its figures, across and down, is
+ * either one the pass has already or at least 5 mm from every figure on it; a rectangle's four sides go together. In
+ * order across then down, so 4, 5, 10, 12, 15, 18 and 19 mm make 4, 10, 15; then 5, 12, 18; then 19.
+ */
+export function passesOf(marks: PackMark[]): PackMark[][] {
+  const passes: { marks: PackMark[]; xs: number[]; ys: number[] }[] = [];
+  const figs = (m: PackMark) => (m.kind === "rect" ? { xs: [m.x, m.x + m.w!], ys: [m.y, m.y + m.h!] } : { xs: [m.x], ys: [m.y] });
+  const fits = (have: number[], want: number[]) => want.every((v) => have.some((h) => Math.abs(h - v) < 0.5) || have.every((h) => Math.abs(h - v) >= PASS_GAP - 1e-9));
+  const sorted = [...marks].sort((a, b) => a.x - b.x || a.y - b.y);
+  for (const m of sorted) {
+    const f = figs(m);
+    // Its own figures clear of each other too, or it would never fit: a rectangle narrower than 5 mm goes alone.
+    let p = passes.find((q) => fits(q.xs, f.xs) && fits(q.ys, f.ys));
+    if (!p) passes.push((p = { marks: [], xs: [], ys: [] }));
+    p.marks.push(m);
+    for (const v of f.xs) if (!p.xs.some((h) => Math.abs(h - v) < 0.5)) p.xs.push(v);
+    for (const v of f.ys) if (!p.ys.some((h) => Math.abs(h - v) < 0.5)) p.ys.push(v);
+  }
+  return passes.map((q) => marks.filter((m) => q.marks.includes(m)));
 }
 
 /**
@@ -542,18 +569,26 @@ function pagesOf(project: Project): PackPage[] {
     parts.forEach((win, i) => {
       const inWin = (x: number, y: number) => x >= win.x - 0.5 && x <= win.x + win.w + 0.5 && y >= win.y - 0.5 && y <= win.y + win.h + 0.5;
       const these = ms.filter((m) => inWin(m.x, m.y) || (m.kind === "rect" && inWin(m.x + m.w!, m.y + m.h!)));
-      const theseRuns = parts.length === 1 ? runs : runs.filter((r) => (r.dir === "h" ? r.at >= win.x - 0.5 && r.at <= win.x + win.w + 0.5 : r.at >= win.y - 0.5 && r.at <= win.y + win.h + 0.5));
-      out.push({
-        title: "Mark out",
-        of: parts.length === 1 ? pc.name : `${pc.name} (part ${i + 1} of ${parts.length})`,
-        area: { w: pc.w, h: pc.h },
-        ...(parts.length > 1 ? { view: win } : {}),
-        items: [],
-        rows: [],
-        dims: [],
-        marks: these,
-        runs: theseRuns,
-        datum,
+      const inWinRun = (r: PackRun) => parts.length === 1 || (r.dir === "h" ? r.at >= win.x - 0.5 && r.at <= win.x + win.w + 0.5 : r.at >= win.y - 0.5 && r.at <= win.y + win.h + 0.5);
+      // In passes (v0.9 E20): each its figures at least 5 mm apart, the marks made already greyed without theirs.
+      const passes = passesOf(these);
+      passes.forEach((pass, k) => {
+        const passRuns = passes.length === 1 ? runs.filter(inWinRun) : runsOf(pc, pass, { datum, level }).filter(inWinRun);
+        const done = passes.slice(0, k).flat().map((m) => ({ ...m, done: true }));
+        const part = parts.length === 1 ? "" : `part ${i + 1} of ${parts.length}`;
+        const pas = passes.length === 1 ? "" : `pass ${k + 1} of ${passes.length}`;
+        out.push({
+          title: "Mark out",
+          of: part || pas ? `${pc.name} (${[part, pas].filter(Boolean).join(", ")})` : pc.name,
+          area: { w: pc.w, h: pc.h },
+          ...(parts.length > 1 ? { view: win } : {}),
+          items: [],
+          rows: [],
+          dims: [],
+          marks: [...done, ...pass],
+          runs: passRuns,
+          datum,
+        });
       });
     });
   }
