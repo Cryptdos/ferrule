@@ -81,12 +81,12 @@ describe("change log (step 0 of v0.8.x16)", () => {
 });
 
 describe("v0.9 step 0: the list and plan CLAUDE.md names", () => {
-  test("CLAUDE.md names v0.9's list and the second build's plan (v0.9.x step 0), and both exist", () => {
+  test("CLAUDE.md names v0.9's list and the third build's plan (v0.9.x2 step 0), and both exist", () => {
     const claude = readFileSync("CLAUDE.md", "utf8");
     expect(listOf(claude)).toBe("docs/enhancements-v0.9.md");
     expect(existsSync(listOf(claude))).toBe(true);
     const plan = /The plan being built is `(docs\/design-[^`]+\.md)`/.exec(claude)?.[1];
-    expect(plan).toBe("docs/design-v0.9.x.md");
+    expect(plan).toBe("docs/design-v0.9.x2.md");
     expect(existsSync(plan!)).toBe(true);
   });
   test("no list named is an error, not a silent empty log", () => {
