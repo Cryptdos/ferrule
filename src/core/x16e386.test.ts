@@ -22,10 +22,10 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
     }
   });
-  test("a few alike side by side make one step: a run of alike ones in a row, at most a handful", () => {
+  test("a few alike side by side make one step: along a rail, a run of alike ones in a row, at most a handful (moved on by v0.9 E22)", () => {
     const a = (x: number, y: number, k = "A") => ({ x, y, k });
-    const s = stepsOf([a(0, 0), a(10, 0), a(20, 0), a(0, 50), a(10, 50, "B"), ...Array.from({ length: 8 }, (_, i) => a(i * 10, 90))], (t) => t.k, (p, q) => Math.abs(p.y - q.y) < 1);
-    expect(s.map((x) => x.length)).toEqual([3, 1, 1, PACK_STEP_MAX, 8 - PACK_STEP_MAX]);
+    const s = stepsOf([a(0, 0), a(10, 0), a(20, 0), a(0, 50), a(10, 50, "B"), ...Array.from({ length: 6 }, (_, i) => a(i * 10, 90))], (t) => t.k, (p, q) => Math.abs(p.y - q.y) < 1, { inOrder: true });
+    expect(s.map((x) => x.length)).toEqual([3, 1, 1, PACK_STEP_MAX, 6 - PACK_STEP_MAX]);
   });
   test("a rail: from the trunking over it, or the plate's top edge, and from the plate's left edge (KS-01's backplate)", () => {
     for (const p of steps.filter((x) => x.title === "DIN rails" && x.of.startsWith("Backplate"))) {

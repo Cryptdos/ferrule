@@ -174,7 +174,7 @@ function nameOf(project: Project, it: GaItem): string {
 }
 
 /** The most things a step adds (v0.8 E386): a few alike side by side, never a whole rail. */
-export const PACK_STEP_MAX = 6;
+export const PACK_STEP_MAX = 4;
 /** The first pages' lines a column (the cut list, the parts to fit, the checklist). */
 export const PACK_BOX_LINES = 38;
 /** The lines a checklist table's heading, its head row and the gap before the next take (v0.9 E19). */
@@ -208,16 +208,34 @@ export const rowLines = (title: string, row: string[], full: number): number => 
 export const CHECKLIST_W = 277;
 
 /**
- * Things in fitting order cut into steps (v0.8 E386): one a step, or a run of alike ones (`key`) that sit side by side,
- * in one row or one column (`aligned` with the one before), at most `PACK_STEP_MAX`.
+ * Things in fitting order cut into steps (v0.8 E386; v0.9 E22): jobs that are alike (`key`: the same kind of part and
+ * mounting) and don't depend on each other go together, up to `PACK_STEP_MAX` (four: more is overwhelming), wherever
+ * they are; one with fixings of its own or that must go in first (`alone`) is a step of its own. Where `inOrder` (parts
+ * along a rail, each against the one before), only a run of alike ones next to each other goes together.
  */
-export function stepsOf<T>(things: T[], key: (t: T) => string, aligned: (a: T, b: T) => boolean): T[][] {
+export function stepsOf<T>(things: T[], key: (t: T) => string, aligned: (a: T, b: T) => boolean, opts: { alone?: (t: T) => boolean; inOrder?: boolean } = {}): T[][] {
   const out: T[][] = [];
+  const open = new Map<string, T[]>();
   for (const t of things) {
-    const last = out.at(-1);
-    const prev = last?.at(-1);
-    if (last && prev !== undefined && last.length < PACK_STEP_MAX && key(prev) === key(t) && aligned(prev, t)) last.push(t);
-    else out.push([t]);
+    if (opts.alone?.(t)) {
+      out.push([t]);
+      continue;
+    }
+    if (opts.inOrder) {
+      const last = out.at(-1);
+      const prev = last?.at(-1);
+      if (last && prev !== undefined && last.length < PACK_STEP_MAX && !opts.alone?.(prev) && key(prev) === key(t) && aligned(prev, t)) last.push(t);
+      else out.push([t]);
+      continue;
+    }
+    const k = key(t);
+    const step = open.get(k);
+    if (step && step.length < PACK_STEP_MAX) step.push(t);
+    else {
+      const fresh = [t];
+      out.push(fresh);
+      open.set(k, fresh);
+    }
   }
   return out;
 }
@@ -610,7 +628,7 @@ function pagesOf(project: Project): PackPage[] {
   }
   // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
-  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined) => {
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined, opts: { alone?: (it: GaItem) => boolean; inOrder?: boolean } = {}) => {
     const all = page.gaItems ?? [];
     // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
     const found = steel.find((s) => s.page === page);
@@ -624,7 +642,7 @@ function pagesOf(project: Project): PackPage[] {
     const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+ R\d+)$/, "") : found?.name) ?? (page.title || "Door");
     let n = 0;
     const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
-    for (const s of stepsOf(things, key, aligned)) {
+    for (const s of stepsOf(things, key, aligned, opts)) {
       const nos = new Map(s.map((it) => [it.id, numberOf?.(it) ?? ++n] as const));
       const items: PackItem[] = [
         ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
@@ -636,7 +654,9 @@ function pagesOf(project: Project): PackPage[] {
   };
   const fittedOn = new Map<string, Set<string>>();
   const fittedSet = (page: Page) => fittedOn.get(page.id) ?? (fittedOn.set(page.id, new Set()), fittedOn.get(page.id)!);
-  const alikeKey = (it: GaItem) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.upright ? 1 : 0}|${gaItemDevice(project, it)?.id ?? it.text ?? ""}`;
+  // Alike: the same kind of part, the same size and mounting (v0.9 E22). With no part set, the tag's letters stand in
+  // for it, so a lamp and a push button with no part aren't taken for alike.
+  const alikeKey = (it: GaItem) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.upright ? 1 : 0}|${gaItemDevice(project, it)?.id ?? it.text ?? `tag:${/^[A-Za-z]+/.exec(nameOf(project, it))?.[0] ?? ""}`}`;
   const byPlace = (a: GaItem, b: GaItem) => a.y - b.y || a.x - b.x;
   const length = (it: GaItem) => `${r1(it.upright ? it.h : it.w)} long`;
   const layouts = project.pages.filter((p) => p.ga && p.ga.view !== "detail" && !(p.ga.view === "door-front" && doorOwner(project, p) !== p));
@@ -647,7 +667,8 @@ function pagesOf(project: Project): PackPage[] {
   const screwedOf = (page: Page) =>
     (page.gaItems ?? []).filter((it) => it.kind === "earthbar" || (it.kind === "device" && !doorDevicePart(project, it) && partMounting(project, page, it) === "backplate")).sort(byPlace);
   for (const page of platesP)
-    fit("Screwed down", page, screwedOf(page), fittedSet(page), alikeKey, (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }));
+    // Each screwed down with fixings of its own: a step each (v0.9 E22).
+    fit("Screwed down", page, screwedOf(page), fittedSet(page), alikeKey, (it, no) => ({ no, what: it.kind === "earthbar" ? `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways` : nameOf(project, it), size: sizeOf(it) }), undefined, { alone: () => true });
   for (const page of [...platesP, ...insideP]) {
     const runs = (page.gaItems ?? []).filter((it) => it.kind === "trunking" || it.kind === "rail").sort((a, b) => (a.kind === b.kind ? byPlace(a, b) : a.kind === "trunking" ? -1 : 1));
     fit(
@@ -658,6 +679,8 @@ function pagesOf(project: Project): PackPage[] {
       (it) => `${it.kind}|${Math.round(it.upright ? it.h : it.w)}`,
       (it, no) => ({ no, what: it.kind === "rail" ? `DIN rail 35 mm${it.upright ? ", upright" : ""}` : `Trunking ${r1(it.upright ? it.w : it.h)} mm wide${it.upright ? ", upright" : ""}`, size: length(it) }),
       (it) => pieces.get(it.id),
+      // Each fixed with fixings of its own: a step each (v0.9 E22).
+      { alone: () => true },
     );
   }
   for (const page of [...doorsP, ...sidesP]) {
@@ -671,8 +694,9 @@ function pagesOf(project: Project): PackPage[] {
       const h = plateHoles(it, back);
       return h.at.length ? `${plateFixingWords(h.d, h.at.length)}, in its ${h.at.length} holes Ø${r1(h.d)}` : undefined;
     };
-    fit(`${where}: label plates`, page, plates, fittedSet(page), (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.fixing ?? ""}|${it.holeMm ?? ""}`, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(fixNote(it) ? { note: fixNote(it) } : {}) }));
-    fit(`${where}: what's fitted`, page, through, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }));
+    fit(`${where}: label plates`, page, plates, fittedSet(page), (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.fixing ?? ""}|${it.holeMm ?? ""}`, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(fixNote(it) ? { note: fixNote(it) } : {}) }), undefined, { alone: (it) => plateHoles(it, back).at.length > 0 });
+    // A handle goes on its isolator's shaft, which goes in first: a step of its own (v0.9 E22).
+    fit(`${where}: what's fitted`, page, through, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }), undefined, { alone: (it) => it.part === "handle" });
   }
   for (const page of [...platesP, ...insideP]) {
     const all = page.gaItems ?? [];
@@ -691,7 +715,7 @@ function pagesOf(project: Project): PackPage[] {
         const i = parts.indexOf(it);
         return i > 0 && startOf(it) - endOf(parts[i - 1]!) < 0.5;
       };
-      fit(`On rail ${pieces.get(r.id) ?? ""}`.trim(), page, parts, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }));
+      fit(`On rail ${pieces.get(r.id) ?? ""}`.trim(), page, parts, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }), undefined, { inOrder: true });
     }
   }
   return out;
