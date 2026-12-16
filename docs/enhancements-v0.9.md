@@ -200,7 +200,7 @@
 
   **To look at once built.** Both buttons on the bar, on and off, on KS-01's backplate.
 
-- [ ] **E17. Rails numbered on the layout; a part's cut number off it.** *Tweak. Layout. E9, E10, v0.8 E382. The badge is a piece cut to length's cut-list number (`pieceno`, `GaLayer.svelte`: a rail's or trunking's, drawn on screen only, not printed); Check's rail lines (*Rail 3: 313.4 of 330 mm*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E17. Rails numbered on the layout; a part's cut number off it.** *Built: PR 475.* *Tweak. Layout. E9, E10, v0.8 E382. The badge is a piece cut to length's cut-list number (`pieceno`, `GaLayer.svelte`: a rail's or trunking's, drawn on screen only, not printed); Check's rail lines (*Rail 3: 313.4 of 330 mm*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** The badge showing a piece's cut number on the layout comes off: it's for building (the cut list and the pack keep it), not for the layout. The badge is used instead on each DIN rail, with its rail number, on screen as the cut number was, so Check's capacity lines can be matched to a rail by looking, without clicking each rail to read its name.
 
