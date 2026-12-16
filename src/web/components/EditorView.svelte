@@ -827,7 +827,7 @@
         <LabelButton icon="place" label={editor.page.ga?.view === "detail" ? "Place detail…" : "Place parts…"} active={!!open.place} onclick={() => toggle("place")} title="Parts from the schematic not on a GA yet: pick one, then click on the sheet" />
         <LabelButton icon="pdf" label="Export label plates…" active={false} onclick={exportPlates} title={exporting ? "Exporting…" : "Every plate in the project as one PDF for the engraver: the schedule, then each plate dimensioned"} />
         <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
-        <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel's surfaces, a page each, apart from the drawing set: each at the largest layout scale that fits"} />
+        <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel as an orthographic set apart from the drawing set, split across pages, each at a stated scale; then its panel data and build notes"} />
         <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
       {/if}
       {#if editor.mode === "ga" && editor.page.surface}
@@ -1022,7 +1022,7 @@
 {#if layoutsAsk}
   <!-- *Export layouts…* (v0.9 E1): the surfaces a page each, apart from the set; its one tick, asked as it's exported. -->
   <Modal title="Export layouts" store="export-layouts" width={420} onclose={() => (layoutsAsk = false)}>
-    <p>Each of the panel's surfaces on a page of its own, at the largest layout scale that fits, apart from the drawing set.</p>
+    <p>The panel apart from the drawing set, as an orthographic set: the door with its sides, the backplate and the door's inside, split across pages as they need, each at the largest layout scale that fits; then the panel data and build notes.</p>
     <label class="check"><input type="checkbox" bind:checked={layoutsNotes} /> With their dimensions and notes</label>
     <div class="buttons">
       <button class="primary" disabled={!editor.project.pages.some((p) => p.surface)} onclick={() => ((layoutsAsk = false), void exportPdf(false, false, false, layoutsNotes ? "notes" : "plain"))}>Export</button>

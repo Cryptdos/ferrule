@@ -9,7 +9,8 @@
   import { EXPORT_HEAD_H } from "../../core/titleblock";
   import { resolveFields } from "../../core/fields";
   import { AREA_MM, AREA_UNITS, TITLE_BLOCK_MM, UNIT_MM } from "../../core/geometry";
-  import { GA_ORIGIN, layoutsToExport, scaleText } from "../../core/ga";
+  import { GA_ORIGIN, scaleText } from "../../core/ga";
+  import { layoutsToExport } from "../../core/layoutsexport";
 
   /** `solo`: show just that sheet, filling the window (for screenshots). */
   /** `only`: print those sheets alone (v0.8 E294: the network diagram's own PDF, a page a part since E325). */
@@ -46,7 +47,7 @@
     <svg class="sheet" xmlns="http://www.w3.org/2000/svg" width="{SHEET_MM.w}mm" height="{SHEET_MM.h}mm" viewBox="0 0 {SHEET_MM.w} {SHEET_MM.h}">
       <rect x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} fill="#fff" />
       <rect x="5" y="5" width={SHEET_MM.w - 10} height={SHEET_MM.h - 10} fill="none" stroke="#000" stroke-width="0.25" />
-      <ExportHead {project} title={page.title} sub="Layouts · {scaleText(1 / (page.gaItems?.[0]?.zoom ?? 1))}{layoutPages.length > 1 ? ` · page ${n + 1} of ${layoutPages.length}` : ''}" width={SHEET_MM.w} />
+      <ExportHead {project} title={page.title} sub="Layouts{page.gaItems?.length ? ` · ${scaleText(1 / (page.gaItems[0]!.zoom ?? 1))}` : ''}{layoutPages.length > 1 ? ` · page ${n + 1} of ${layoutPages.length}` : ''}" width={SHEET_MM.w} />
       <svg x="0" y={EXPORT_HEAD_H + 1} width={SHEET_MM.w} height={SHEET_MM.h - EXPORT_HEAD_H - 4} viewBox="0 {top} {SHEET_MM.w} {h}" preserveAspectRatio="xMidYMin meet">
         <Sheet {project} {page} bare />
       </svg>
