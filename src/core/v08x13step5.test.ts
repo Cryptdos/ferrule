@@ -8,14 +8,16 @@ import { updateGaItem } from "./ops";
 describe("E307: a lamp's own legend plate is set where the lamp is", () => {
   const { project } = buildKs01(null);
   const plates = platesToMake(project);
-  const nt = plates.find((p) => p.kind === "legend" && p.lines.some((l) => l.text === "NOT THROUGH"))!;
+  // Its words at 6 mm by its warning symbol since v0.9 E27: on two lines, NOT and THROUGH.
+  const nt = plates.find((p) => p.kind === "legend" && p.lines.some((l) => l.text === "THROUGH") && p.lines.some((l) => l.text === "NOT"))!;
   test("NOT THROUGH's plate is yellow with 2 holes, grown 2.5 × Ø each end to keep its words clear", () => {
     expect(nt.colour.name).toBe("Yellow, black text");
     expect(nt.fixing).toBe("2 holes");
     expect(nt.holes.d).toBe(4);
     expect(nt.holes.at).toEqual([[8, nt.h / 2], [nt.w - 8, nt.h / 2]]);
+    // Centred in the room right of its symbol (v0.9 E27).
     const words = nt.lines[0]!;
-    expect(words.at[0]).toBeCloseTo(nt.w / 2, 1);
+    expect(words.at[0]).toBeGreaterThan(nt.w / 2);
   });
   test("one left alone is white, black text, adhesive, as before", () => {
     const other = plates.find((p) => p.kind === "legend" && p.lines.some((l) => l.text === "ABOVE"))!;
@@ -26,7 +28,7 @@ describe("E307: a lamp's own legend plate is set where the lamp is", () => {
   test("set back to adhesive and white, nothing is kept", () => {
     const page = project.pages.find((p) => (p.gaItems ?? []).some((i) => i.legendPlate))!;
     const it = page.gaItems!.find((i) => i.legendPlate)!;
-    updateGaItem(project, page.id, it.id, { legendPlate: { colour: "white", fixing: undefined } });
+    updateGaItem(project, page.id, it.id, { legendPlate: { colour: "white", fixing: undefined, symbol: undefined, textMm: undefined } });
     expect(it.legendPlate).toBeUndefined();
   });
 });
