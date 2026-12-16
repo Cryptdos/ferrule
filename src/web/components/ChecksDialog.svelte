@@ -142,8 +142,9 @@
 {/snippet}
 
 <!-- A window in every workbench (v0.9 E41, turning v0.8 E348's side bar in Design round), with the side bar's look:
-     its levels as coloured chips with counts, Hide info. It opens where it was last, at the side bar's width. -->
-<Modal title="Check" store="checks" width={400} {onclose}><div class="inline">{@render body()}</div></Modal>
+     its levels as coloured chips with counts, Hide info. It opens where it was last, 960 px wide so a finding
+     reads on a line or two (v0.9 E66), and is sized by its edges (E71). -->
+<Modal title="Check" store="checks" width={960} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
   <div class="tabs counts" role="group" aria-label="Show">

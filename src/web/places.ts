@@ -9,6 +9,9 @@ export interface Place {
   x?: number;
   y?: number;
   min?: boolean;
+  /** Its size once dragged by its edges (v0.9 E71), in pixels; a window left alone has none and opens at its own. */
+  w?: number;
+  h?: number;
 }
 
 const places = new Map<string, Place>();

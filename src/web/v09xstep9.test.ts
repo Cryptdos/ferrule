@@ -15,7 +15,7 @@ describe("v0.9 E41: Check is a window, everywhere", () => {
   });
   test("with the side bar's look: its chips with counts and Hide info, at its width, where it was last", () => {
     const c = src("ChecksDialog.svelte");
-    expect(c).toContain('<Modal title="Check" store="checks" width={400} {onclose}><div class="inline">');
+    expect(c).toContain('<Modal title="Check" store="checks" width={960} {onclose}><div class="inline">');
     expect(c).toContain("Hide info");
     expect(c).not.toContain("inline = false");
   });

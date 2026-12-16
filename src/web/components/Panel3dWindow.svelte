@@ -234,8 +234,11 @@
     font-size: 12px;
     color: var(--text-2);
   }
+  /* 560 px tall; in a window sized by its edges (v0.9 E71), as tall as the window lets it be. */
   .view {
     height: 560px;
+    flex: 1 1 auto;
+    min-height: 200px;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--panel);
