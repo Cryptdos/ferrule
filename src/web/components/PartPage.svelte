@@ -12,6 +12,7 @@
   import DeviceSetUp from "./DeviceSetUp.svelte";
   import Flyout from "./Flyout.svelte";
   import Icon from "./Icon.svelte";
+  import { dismiss } from "../dismiss";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -27,6 +28,7 @@
   const setUp = $derived(!!row && setUpFor === row.key);
   const allRows = $derived(deviceRows(editor.project));
   let tab: "steps" | "edit" = $state("steps");
+  let menu = $state(false);
 </script>
 
 <div class="prow">
@@ -41,7 +43,15 @@
       </div>
       <span class="grow"></span>
       <button class="icon" class:active={setUp} onclick={() => ((setUpFor = setUp ? "" : row.key), (tab = "steps"))} title="Set up: its device, as steps"><Icon name="setup" /></button>
-      {#if at}<button onclick={() => editor.goTo(at, { workbench: true })} title="Go to it on the drawing">Go to it</button>{/if}
+      <!-- Its *···* (v0.9 E57, P4, P5): what's needed now and then, not a text button among the icons. -->
+      <span class="menu" use:dismiss={{ isOpen: () => menu, close: () => (menu = false) }}>
+        <button class="icon" class:active={menu} aria-label="More" title="Go to it on the drawing" aria-haspopup="menu" onclick={() => (menu = !menu)}><Icon name="more" /></button>
+        {#if menu}
+          <span class="items" role="menu">
+            <button role="menuitem" disabled={!at} title={at ? "" : "Not drawn"} onclick={() => { menu = false; if (at) editor.goTo(at, { workbench: true }); }}>Go to it on the drawing</button>
+          </span>
+        {/if}
+      </span>
     </div>
     <div class="card">
       <div class="chead">
@@ -59,7 +69,6 @@
             <option value="">● none yet</option>
             {#each offered as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
           </select>
-          <button class="link" onclick={() => ((setUpFor = row.key), (tab = "steps"))} title="Its device as steps in the fly-out">Set up</button>
         </div>
         {#if dev}
           <!-- What its device says (v0.8 E265): read here, edited in the fly-out (v0.8 E348). -->
@@ -127,6 +136,31 @@
     gap: 10px;
     padding: 10px 12px;
     overflow: auto;
+  }
+  .menu {
+    position: relative;
+  }
+  .items {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    min-width: 190px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px var(--shadow);
+  }
+  .items button {
+    text-align: left;
+    border: none;
+    background: none;
+  }
+  .items button:hover:not(:disabled) {
+    background: var(--hover);
   }
   .phead {
     display: flex;

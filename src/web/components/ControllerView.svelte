@@ -526,7 +526,8 @@
   }
   .cview {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
+    /* One width across Design's views, Equipment's (v0.9 E57). */
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
     gap: 10px;
     height: 100%;
     min-height: 0;
