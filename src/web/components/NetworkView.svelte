@@ -231,10 +231,16 @@
       {/if}
       <!-- Interface, not sheet (v0.8 E275): its lines and text in the theme's text on its panel. *Place as sheet* still makes ink on paper.
            The picked network's prims in the accent (v0.8 E326). -->
-      <div class="picture">
-        <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
-          <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />
-        </svg>
+      <!-- The diagram a titled card (v0.9 E57, P6): its icon, title, how many networks and its ?; placed and exported from
+           Design's bar (E42). -->
+      <div class="card diagram">
+        <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
+          <span class="q" title="Every network as the network sheet draws it, the picked one in the accent. Place as sheet and Export PDF are on Design's bar">?</span></div>
+        <div class="picture">
+          <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
+            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />
+          </svg>
+        </div>
       </div>
       {#if eqPick}
         {@const q = eqPick}
@@ -633,7 +639,8 @@
   }
   .nview {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
+    /* One width across Design's views, Equipment's (v0.9 E57). */
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
     gap: 10px;
     height: 100%;
     min-height: 0;
@@ -794,14 +801,15 @@
     background: var(--picked);
   }
   /* The picture (v0.8 E348): the whole diagram, on the theme's raised panel; it scrolls in its own box. */
-  .picture {
+  .card.diagram {
     flex: none;
+  }
+  .picture {
     max-height: 52vh;
     overflow: auto;
     padding: 12px;
     background: var(--raised);
-    border: 1px solid var(--line);
-    border-radius: 6px;
+    border-top: 1px solid var(--line);
   }
   svg {
     display: block;
