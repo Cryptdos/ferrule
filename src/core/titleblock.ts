@@ -137,6 +137,8 @@ export function exportDetails(project: Project, date: Date): { label: string; va
     { label: "Panel", value: info.panelName },
     { label: "Client", value: info.client },
     { label: "Revision", value: rev },
+    // The project's serial number on every print-out (v0.9 E38, the answer to v0.8 E385's call).
+    { label: "Serial no.", value: info.serialNo },
   ]
     .map((l) => ({ ...l, value: (l.value ?? "").trim() }))
     .filter((l) => l.value);
