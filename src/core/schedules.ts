@@ -716,6 +716,9 @@ export interface PointsRow {
   point: string;
   form: string;
   signal: string;
+  /** What a reading point measures, and its exact sensor (v0.9 E61): typed, for reference. */
+  measures: string;
+  sensorType: string;
   /** DI, DO, AI or AO: what the controller needs; empty for supplies and comms. */
   type: string;
   /** channel, via relay, panel only; empty where no channel is needed. */
@@ -737,6 +740,9 @@ export const POINTS_COLS: [keyof PointsRow, string][] = [
   ["form", "Form"],
   ["signal", "Signal"],
   ["type", "Type"],
+  // After the import's seven (v0.7 E21's layout), so a schedule still reads back in (v0.9 E61).
+  ["measures", "Measures"],
+  ["sensorType", "Sensor type"],
   ["goesTo", "Goes to"],
   ["controller", "Controller"],
   ["module", "Module"],
@@ -761,7 +767,7 @@ export function pointsSchedule(project: Project): PointsRow[] {
       const base = { system: g.name, tag: tag(plant), description: plant.description };
       const points = plant.points ?? [];
       if (!points.length) {
-        rows.push({ ...base, point: "", form: plant.connects === "comms" ? "comms" : "", signal: plant.protocol ?? "", type: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
+        rows.push({ ...base, point: "", form: plant.connects === "comms" ? "comms" : "", signal: plant.protocol ?? "", measures: "", sensorType: "", type: "", goesTo: "", controller: "", module: "", channel: "", via: "", wired: "" });
         continue;
       }
       for (const point of points) {
@@ -775,6 +781,8 @@ export function pointsSchedule(project: Project): PointsRow[] {
           point: point.name,
           form: formLabel(point.form).toLowerCase(),
           signal: point.signal ?? "",
+          measures: point.measures ?? "",
+          sensorType: point.sensorType ?? "",
           type: t ?? "",
           goesTo: t ? { channel: "channel", relay: "via relay", panel: "panel only" }[go] : "",
           controller: ctrl ? controllerName(project, ctrl) : "",

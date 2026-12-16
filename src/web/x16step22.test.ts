@@ -56,9 +56,12 @@ describe("E346: the fly-out and the row", () => {
     const s = src("PointSetUp.svelte");
     const order = ['key: "group"', 'key: "form"', 'key: "signal"', 'key: "sensor"', 'key: "goes"', 'key: "channel"', 'key: "terms"', 'key: "sim"'].map((k) => s.indexOf(k));
     expect(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1]!))).toBe(true);
-    expect(s.slice(s.indexOf("</script>"))).not.toContain("<select");
+    // One drop-down since v0.9 E61: the signal, a list grouped by family.
+    expect(s.slice(s.indexOf("</script>")).match(/<select/g)).toHaveLength(1);
+    expect(s).toContain('<select class="sigs" aria-label="Signal"');
     // A resistance sets Passive by itself; a form of another type lets its channel go.
-    expect(s).toContain('/^(PT|Ni|NTC)/.test(s) ? { sensor: "passive" } : {}');
+    // The op sets the one kind left since v0.9 E61 (a resistance Passive), not the fly-out.
+    expect(s).toContain("updateDesignPoint(p, id, name, { signal: s });");
     expect(s).toContain("if (point.channel && pointType(f) !== was) allocate(p, id, name, null);");
     expect(s).toContain("{refused.length} free that don't take it");
   });

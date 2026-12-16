@@ -2084,13 +2084,19 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const it = addPlant(p, "", desc, pins, { prefix: "B", points: pt });
     return { it, v: placePlantView(p, ana.id, it.id, [x, 52]) };
   };
-  const wire3 = (signal: string): IoPoint[] => [{ name: "Value", form: "analogue-out", pins: ["S", "G0", "G"], roles: { S: "signal", G0: "return", G: "supply" }, signal }];
-  // IO1: a 3-wire active 0–10 V sensor, its Supply (G) wired to nothing: warned.
+  // A 3-wire sensor is a plant with its power point (v0.9 E61: an analogue point has no Supply of its own), G0 its 0 V
+  // and its signal's return alike.
+  const wire3 = (signal: string): IoPoint[] => [
+    { name: "Power", form: "supply-in", pins: ["G", "G0"], roles: { G: "+v", G0: "0v" } },
+    { name: "Value", form: "analogue-out", pins: ["S", "G0"], roles: { S: "signal", G0: "return" }, signal },
+  ];
+  // IO1: a 3-wire active 0–10 V sensor, its power (G) wired to nothing: warned.
   const aOff = sensorAt("Active sensor, unpowered", ["G", "G0", "S"], wire3("0–10 V"), 8);
-  // IO2: the same, its Supply on the 24V rail: quiet.
+  // IO2: the same, its power on the 24V rail: quiet.
   const aOn = sensorAt("Active sensor, powered", ["G", "G0", "S"], wire3("0–10 V"), 24);
-  // IO3: a 2-wire 4–20 mA loop-powered transmitter, + to nothing, on an input that doesn't power the loop: warned.
-  const loopT = sensorAt("Loop transmitter", ["+", "-"], [{ name: "Value", form: "analogue-out", pins: ["-", "+"], roles: { "-": "signal", "+": "supply" }, signal: "4–20 mA" }], 40);
+  // IO3: a 2-wire 4–20 mA loop-powered transmitter, + to nothing, on an input that doesn't power the loop: warned. Its +
+  // has no role (v0.9 E61: the Supply role went; R10, nothing guessed in its place).
+  const loopT = sensorAt("Loop transmitter", ["+", "-"], [{ name: "Value", form: "analogue-out", pins: ["-", "+"], roles: { "-": "signal" }, signal: "4–20 mA" }], 40);
   // IO4: a 4–20 mA transmitter on IO4, set apart to take 0–10 V only: Check says IO4 doesn't take it (E340).
   const mA = sensorAt("Pressure transmitter", ["G", "G0", "S"], wire3("4–20 mA"), 54);
   // IO5: a PT1000 on an input that reads only driven signals: warned (E341, kind against channel).
@@ -2130,7 +2136,7 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   const caps = { di: true, do: false, ai: ["0–10 V", "4–20 mA"], ao: ["0–10 V"], loop: false };
   updateProjectDevice(p, limited.id, { channelCaps: { all: caps, by: { IO4: { ...caps, ai: ["0–10 V"] } } } });
   note(10, 70, [
-    "ANALOGUE CHECKS (E340, E341): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. Check warns: IO1's active sensor has no supply; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
+    "ANALOGUE CHECKS (E340, E341, v0.9 E61): this module's device takes 0–10 V and 4–20 mA in (IO4 0–10 V only), doesn't power a loop, 0–10 V out. A sensor's power is its plant's power point. Check warns: IO1's active sensor's power isn't wired; IO3's loop transmitter has nothing powering its loop; IO4 doesn't take 4–20 mA; IO5's PT1000 isn't excited; IO6's valve's G0 doesn't reach the module's common. IO2 is right and quiet.",
   ]);
   // ---------------------------------------------------------------- 34. Controller outputs (v0.8.x16, step 19)
   // E338: a DO-4 generated as relay outputs of 2 A each; E339: a power supply module's 24 V out of 0.2 A. Each with

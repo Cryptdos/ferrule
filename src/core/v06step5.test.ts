@@ -60,8 +60,9 @@ describe("v0.6 step 5: E27, each terminal's role is set by hand", () => {
     expect(roles("dry-in")).toEqual(["Input", "Common"]);
     expect(roles("powered-out")).toEqual(["Signal", "Return"]);
     expect(roles("powered-in")).toEqual(["Signal", "Return"]);
-    expect(roles("analogue-in")).toEqual(["Signal", "Return", "Supply"]);
-    expect(roles("analogue-out")).toEqual(["Signal", "Return", "Supply"]);
+    // No Supply since v0.9 E61: its plant's power point powers it.
+    expect(roles("analogue-in")).toEqual(["Signal", "Return"]);
+    expect(roles("analogue-out")).toEqual(["Signal", "Return"]);
     expect(roles("supply-in")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
     expect(roles("supply-out")).toEqual(["Line", "Neutral", "+V", "0V", "Earth"]);
     expect(roles("comms")).toEqual([]);
@@ -302,20 +303,22 @@ describe("v0.6 step 5: E14, plant commons", () => {
     expect(s.energised[k.id]).toBe(true);
   });
 
-  test("an actuator: G as Supply, Y as Signal, G0 the plant common, U a point of its own", () => {
+  // Its G a power point of its own since v0.9 E61 (an analogue point has no Supply).
+  test("an actuator: G its power, Y as Signal, G0 the plant common, U a point of its own", () => {
     const { p } = sheet();
     const act = addPlant(p, "", "Valve actuator", ["G", "G0", "Y", "U"], {
       prefix: "U",
       points: [
-        { name: "Position", form: "analogue-in", pins: ["G", "Y"], roles: { G: "supply", Y: "signal" } },
+        { name: "Power", form: "supply-in", pins: ["G", "G0"], roles: { G: "+v", G0: "0v" } },
+        { name: "Position", form: "analogue-in", pins: ["Y"], roles: { Y: "signal" } },
         { name: "Feedback", form: "analogue-out", pins: ["U"], roles: { U: "signal" } },
       ],
     });
     updatePin(p, act.id, "G0", { common: true });
     for (const pt of act.points!) expect(roleProblems(act, pt)).toEqual([]);
-    const sp = signalPins(act.points![0]!);
+    const sp = signalPins(act.points![1]!);
     expect({ sig: named(act, [sp.sig!])[0], ret: sp.ret }).toEqual({ sig: "Y", ret: undefined });
-    expect(named(act, carryingPins(act.points![0]!))).toEqual(["G", "Y"]);
+    expect(named(act, carryingPins(act.points![1]!))).toEqual(["Y"]);
   });
 
   test("the tick is kept per terminal, in the file; a module's commons are its own", () => {
@@ -471,11 +474,12 @@ describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () =
     const sigs = (f: string) => signalsFor(dev, dev.points!.find((q) => q.name === f)!);
     expect(sigs("contact")).toEqual(["Volt-free"]);
     expect(sigs("dry-in")).toEqual(["Volt-free"]);
-    expect(sigs("powered-in")).toEqual(["12 V DC", "24 V DC", "24 V AC", "48 V DC", "110 V AC", "230 V AC"]);
-    // A plant's analogue output is what the controller reads: a sensor's PT100 or NTC.
-    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "4–20 mA", "0–20 mA", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"]);
+    // By family since v0.9 E61, each group ending with its Other.
+    expect(sigs("powered-in")).toEqual(["12 V DC", "24 V DC", "48 V DC", "Other DC", "24 V AC", "110 V AC", "230 V AC", "Other AC"]);
+    // A plant's analogue output is what the controller reads: a sensor's PT100 or NTC, a potentiometer (v0.9 E61).
+    expect(sigs("analogue-out")).toEqual(["0–10 V", "2–10 V", "0–5 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k", "Other resistance", "Potentiometer", "Other potentiometer"]);
     // Its analogue input is what the controller drives.
-    expect(sigs("analogue-in")).toEqual(["0–10 V", "2–10 V", "4–20 mA", "0–20 mA", "PWM"]);
+    expect(sigs("analogue-in")).toEqual(["0–10 V", "2–10 V", "Other voltage", "4–20 mA", "0–20 mA", "Other current", "PWM", "Other pulse"]);
     expect(sigs("supply-in")).toEqual([]);
     expect(sigs("comms")).toEqual([]);
     // A controller's AI reads; its AO drives.
@@ -496,8 +500,9 @@ describe("v0.6 step 5: E41, signals and protocols from lists, and checked", () =
     const raw = JSON.parse(JSON.stringify(p));
     raw.plant[0].points[0].signal = "0..10 VDC";
     expect(parseProject(raw).plant[0]!.points![0]!.signal).toBeUndefined();
+    // A form with one signal is given it (v0.9 E61: a step left with one choice is set and skipped).
     updateDesignPoint(p, fan.id, "Speed", { form: "dry-in" });
-    expect(fan.points![0]!.signal).toBeUndefined();
+    expect(fan.points![0]!.signal).toBe("Volt-free");
   });
 
   /** A fan's speed on its PCB's output, plant to plant. */

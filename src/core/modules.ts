@@ -8,7 +8,7 @@
  * simulated like any plant; its controller lists it in rail order.
  */
 import { columnOf } from "./geometry";
-import { POINT_FORMS, plantLabel } from "./model";
+import { POINT_FORMS, POINT_ROLES, plantLabel } from "./model";
 import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
 
 export const MODULE_TYPES: {
@@ -96,6 +96,47 @@ export function outputLimit(project: Project, item: PlantItem, pt: IoPoint): { t
   const type = devType ?? (power ? undefined : pt.outType);
   const maxA = devMax ?? pt.maxA;
   return { ...(type ? { type } : {}), ...(maxA ? { maxA } : {}), typeFromDevice: !!devType, maxFromDevice: !!devMax, power };
+}
+
+/**
+ * The roles a point's terminals are offered (v0.9 E61): its form's, but a controller module's relay-like digital output
+ * (a contact) as its kind has them: *IN* (its Common: the panel's supply goes in), *NO* (out to the plant) and *NC* on a
+ * changeover relay only; with its kind not said, all three. `type` overrides its kind (a pattern's, at Generate).
+ */
+export function rolesFor(project: Project | undefined, item: PlantItem | undefined, pt: Pick<IoPoint, "form" | "outType">, type?: OutputType): { role: PinRole; label: string; does: string }[] {
+  const all = POINT_ROLES[pt.form];
+  if (!item?.module || pt.form !== "contact") return all;
+  const kind = type ?? (project ? outputLimit(project, item, pt as IoPoint)?.type : pt.outType);
+  const words: Partial<Record<PinRole, [string, string]>> = {
+    common: ["IN", "The panel's supply in: joined to NO while the output is on, to NC while it's off"],
+    no: ["NO", "Out to the plant: joined to IN while the output is on"],
+    nc: ["NC", "Joined to IN while the output is off"],
+  };
+  return all.filter((r) => r.role !== "nc" || !kind || kind === "relay").map((r) => (words[r.role] ? { role: r.role, label: words[r.role]![0], does: words[r.role]![1] } : r));
+}
+
+/** Clears a module output's role its kind no longer offers (v0.9 E61; R10: cleared, not guessed). */
+export function tidyOutputRoles(project: Project, only?: PlantItem): void {
+  for (const it of only ? [only] : project.plant) {
+    if (!it.module) continue;
+    for (const pt of it.points ?? []) {
+      if (pt.form !== "contact" || !pt.roles) continue;
+      const offered = new Set(rolesFor(project, it, pt).map((r) => r.role));
+      for (const [t, r] of Object.entries(pt.roles)) if (!offered.has(r)) delete pt.roles[t];
+      if (!Object.keys(pt.roles).length) delete pt.roles;
+    }
+  }
+}
+
+/**
+ * A controller module's digital inputs as they're judged (v0.9 E61): the voltage it wets a volt-free contact at and the
+ * voltages it reads, each its device's where the device holds it (R46), else the module's own.
+ */
+export function inputsOf(project: Project, item: PlantItem): { wets?: string; reads?: string[]; wetsFromDevice: boolean; readsFromDevice: boolean } {
+  const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
+  const wets = dev?.diWets ?? item.module?.diWets;
+  const reads = dev?.diReads ?? item.module?.diReads;
+  return { ...(wets ? { wets } : {}), ...(reads?.length ? { reads } : {}), wetsFromDevice: !!dev?.diWets, readsFromDevice: !!dev?.diReads?.length };
 }
 
 /** What a pattern gives each output it makes (v0.8 E338, E339): a digital output its kind and most; a power output its most. */

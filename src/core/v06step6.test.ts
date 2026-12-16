@@ -57,11 +57,13 @@ describe("v0.6 step 6: E11, analogue points simulate as present or not", () => {
     expect(things(p).map((t) => t.name)).toEqual(expect.arrayContaining(["Fan Speed (U1-28)", "Fan PCB Signal (U1-42)"]));
   });
 
-  test("with a Supply, an actuator takes its signal only while it's powered", () => {
+  // An analogue point's Supply went with v0.9 E61: the actuator is powered by its power point, and takes its signal only
+  // while that's powered.
+  test("powered by its power point, an actuator takes its signal only while it's powered", () => {
     const p = newProject("t");
     const pg = p.pages[0]!.id;
     const { cct, ov } = controlBusbars(p, pg);
-    const act = addPlant(p, "U4-12", "Valve actuator", ["G", "G0", "Y"], { points: [{ name: "Position", form: "analogue-in", pins: ["G", "Y"], roles: { G: "supply", Y: "signal" } }] });
+    const act = addPlant(p, "U4-12", "Valve actuator", ["G", "G0", "Y"], { points: [{ name: "Power", form: "supply-in", pins: ["G", "G0"], roles: { G: "+v", G0: "0v" } }, { name: "Position", form: "analogue-in", pins: ["Y"], roles: { Y: "signal" } }] });
     updatePin(p, act.id, "G0", { common: true });
     const ctrl = addController(p, "Controller");
     const ao = addModule(p, ctrl.id, { type: "ao", channels: 1, pattern: { channels: 1, ids: "VO RET", first: 1, group: "AO#", form: "analogue-out", roles: { VO: "signal", RET: "return" } } });
