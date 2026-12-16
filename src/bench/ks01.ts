@@ -636,6 +636,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   setWireLabelAt(p, page.id, wires.actControl.id, 0.85);
   setWireLabelAt(p, page.id, wires.actFeedback.id, 0.15);
   setExpectation(p, { kind: "should", point: pointRef(uio.id, "IO8"), when: [{ ref: pointRef(uio.id, "IO7"), on: true }], note: "after the actuator's 10 s travel" });
+  // One on the actuator's own points (v0.9 E60's case): the Expectations window lists it by plant, IO8's by channel.
+  setExpectation(p, { kind: "never", when: [{ ref: pointRef(act.id, "Feedback"), on: true }, { ref: pointRef(act.id, "Control"), on: false }], join: "and", note: "its feedback drops at once" });
   add("text", 34, 64, {
     label: [
       "WHAT TO CHECK",
