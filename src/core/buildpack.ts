@@ -20,6 +20,7 @@ import {
   gaSize,
   handleTie,
   isSideView,
+  itemStrip,
   layoutRules,
   overRail,
   paneName,
@@ -28,11 +29,14 @@ import {
   plateTag,
   railUnder,
   runsUp,
+  stripPartPieces,
   uprightRailUnder,
   gaWords,
 } from "./ga";
 import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
-import type { GaItem, Page, Project } from "./model";
+import type { Element, GaItem, Page, Project } from "./model";
+import { stripRows } from "./strips";
+import { displayTag } from "./tags";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
 export interface PackItem {
@@ -171,6 +175,25 @@ function nameOf(project: Project, it: GaItem): string {
   const label = els[0]?.label ? resolveFields(els[0].label, project, page ? { page } : {}).replace(/\s*\n\s*/g, " ").trim() : "";
   const name = gaItemName(project, it) || gaWords(project, it.text);
   return [name, label && !name.includes(label) ? label : ""].filter(Boolean).join(" · ") || it.kind;
+}
+
+/**
+ * A terminal strip built up a piece at a time (v0.9 E24), left to right along its rail, as its strip window lists it
+ * (`stripRows`): a run of one piece is one line with its count; its end clamps, marker carriers and end plates in
+ * their places. Each line: its number, the piece (its device's name, or what it is with none), its width, and the
+ * terminals it takes.
+ */
+export function stripBuildRows(project: Project, it: GaItem): PackRow[] {
+  const sheetOf = () => 0;
+  const rows = stripRows(stripPartPieces(project, it.refs ?? []), (el: Element) => displayTag(el, project), sheetOf);
+  return rows.map((r, i) => {
+    const name = r.device ? r.device.name || r.what : r.what;
+    const levels = r.levels > 1 ? `, ${r.levels} levels` : "";
+    // Its terminals by their tags; more than three, the first and the last (in order along the strip), so the line fits.
+    const tags = r.label.split(/, /);
+    const terms = r.kind !== "block" ? "" : r.label.includes(" over ") ? `terminals ${r.label}` : tags.length > 3 ? `${tags.length} terminals, ${tags[0]} to ${tags.at(-1)}` : r.ids.length > 1 ? `terminals ${r.label}` : `terminal ${r.label}`;
+    return { no: i + 1, what: `${r.count > 1 ? `${r.count} × ` : ""}${name}${levels}`, size: `${r1(r.w)}${r.count > 1 ? " each" : ""}`, ...(terms ? { note: terms } : {}) };
+  });
 }
 
 /** The most things a step adds (v0.8 E386): a few alike side by side, never a whole rail. */
@@ -528,7 +551,8 @@ export function buildPack(project: Project): PackPage[] {
       pages.forEach((tables, i) => out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables }));
       continue;
     }
-    out.push({ ...pg, step: ++step });
+    // A strip's lines carried on keep its step's number (v0.9 E24).
+    out.push({ ...pg, step: pg.title.endsWith(" (continued)") ? step : ++step });
   }
   return out;
 }
@@ -628,7 +652,9 @@ function pagesOf(project: Project): PackPage[] {
   }
   // 5 to 8. Fitting, by surface: screwed down, rail and trunking (backplate, then inside the door), the door (plates
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
-  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined, opts: { alone?: (it: GaItem) => boolean; inOrder?: boolean } = {}) => {
+  // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
+  // titled by it, its rows its pieces, the thing heavy with no number of its own.
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined, opts: { alone?: (it: GaItem) => boolean; inOrder?: boolean; built?: (it: GaItem) => { title: string; rows: PackRow[] } | undefined } = {}) => {
     const all = page.gaItems ?? [];
     // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
     const found = steel.find((s) => s.page === page);
@@ -642,13 +668,27 @@ function pagesOf(project: Project): PackPage[] {
     const name = (found?.kind === "door" ? found.name.replace(/: (Leaf \d+|C\d+ R\d+)$/, "") : found?.name) ?? (page.title || "Door");
     let n = 0;
     const aligned = (a: GaItem, b: GaItem) => Math.abs(a.y - b.y) < 1 || Math.abs(a.x - b.x) < 1;
-    for (const s of stepsOf(things, key, aligned, opts)) {
-      const nos = new Map(s.map((it) => [it.id, numberOf?.(it) ?? ++n] as const));
+    const alone = (it: GaItem) => !!opts.built?.(it) || !!opts.alone?.(it);
+    for (const s of stepsOf(things, key, aligned, { ...opts, alone })) {
+      const built = s.length === 1 ? opts.built?.(s[0]!) : undefined;
+      const nos = new Map(built ? [] : s.map((it) => [it.id, numberOf?.(it) ?? ++n] as const));
       const items: PackItem[] = [
         ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
-        ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, no: nos.get(it.id)! })),
+        ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, ...(built ? {} : { no: nos.get(it.id)! }) })),
       ];
-      out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [] });
+      if (built) {
+        // A long strip's lines carry on, on the next page, as the inventory's do (a note is a second line).
+        let at = 0;
+        let first = true;
+        while (first || at < built.rows.length) {
+          let lines = 0;
+          let end = at;
+          while (end < built.rows.length && (end === at || lines + (built.rows[end]!.note ? 2 : 1) <= PACK_BOX_LINES)) lines += built.rows[end++]!.note ? 2 : 1;
+          out.push({ title: first ? built.title : `${built.title} (continued)`, of: name, area, items, rows: built.rows.slice(at, end), dims: [] });
+          at = end;
+          first = false;
+        }
+      } else out.push({ title, of: name, area, items, rows: s.map((it) => rowOf(it, nos.get(it.id)!)), dims: [] });
       for (const it of s) fitted.add(it.id);
     }
   };
@@ -715,7 +755,14 @@ function pagesOf(project: Project): PackPage[] {
         const i = parts.indexOf(it);
         return i > 0 && startOf(it) - endOf(parts[i - 1]!) < 0.5;
       };
-      fit(`On rail ${pieces.get(r.id) ?? ""}`.trim(), page, parts, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }), undefined, { inOrder: true });
+      const railName = `On rail ${pieces.get(r.id) ?? ""}`.trim();
+      fit(railName, page, parts, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(touching(it) ? { note: "against the one before" } : {}) }), undefined, {
+        inOrder: true,
+        built: (it) => {
+          const strip = itemStrip(project, it);
+          return strip ? { title: `${railName}: terminal strip ${strip}`, rows: stripBuildRows(project, it) } : undefined;
+        },
+      });
     }
   }
   return out;

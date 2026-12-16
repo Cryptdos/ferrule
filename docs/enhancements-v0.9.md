@@ -252,7 +252,7 @@
 
   **To look at once built.** KS-01's PHASES plate's step: its fixings and its two holes.
 
-- [ ] **E24. Terminal strips built up a piece at a time.** *Feature. Output. E10. The pack's last step (KS-01's 76: the terminal blocks as one step); the strip as built (`StripWindow.svelte`, its pieces). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E24. Terminal strips built up a piece at a time.** *Built: PR 484.* *Feature. Output. E10. The pack's last step (KS-01's 76: the terminal blocks as one step); the strip as built (`StripWindow.svelte`, its pieces). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A step by step for building up each terminal strip, one piece after another in order along the rail: for example a feed-through 2.5 mm², then three feed-through 4 mm², then an end plate, and so on, with its end clamps and marker carrier. A run of the same piece may be one line with its count.
 

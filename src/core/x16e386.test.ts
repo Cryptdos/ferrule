@@ -16,7 +16,8 @@ describe("v0.8 E386: the build pack as numbered steps, a few things a step, each
     expect(pack[0]!.title).toBe("Build inventory");
     expect(pack[0]!.step).toBeUndefined();
     expect(steps.map((p) => p.step)).toEqual(steps.map((_, i) => i + 1));
-    for (const p of steps.filter((x) => !x.marks)) {
+    // A terminal strip's step lists its pieces, and has no number on the drawing (moved on by v0.9 E24).
+    for (const p of steps.filter((x) => !x.marks && !x.title.includes(": terminal strip "))) {
       expect(p.rows.length).toBeGreaterThan(0);
       expect(p.rows.length).toBeLessThanOrEqual(PACK_STEP_MAX);
       expect(p.items.filter((i) => i.heavy).map((i) => i.no)).toEqual(p.rows.map((r) => r.no));
