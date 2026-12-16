@@ -928,8 +928,8 @@
     <Modal title="Table" store="table" wide onclose={() => toggle("table")}>
       {#if editor.mode === "draft"}<TableView {editor} />{:else}<p class="hint">The table is for Draft.</p>{/if}
     </Modal>
-  {:else if name === "checks" && editor.mode !== "design"}
-    <!-- In Design, Check is the fly-out's (v0.8 E348): DesignView draws it. -->
+  {:else if name === "checks"}
+    <!-- A window everywhere (v0.9 E41), Design too: over a fly-out, both usable. -->
     <ChecksDialog {editor} onclose={() => toggle("checks")} />
   {:else if name === "templates"}
     <TemplatesDialog {editor} onclose={() => toggle("templates")} />

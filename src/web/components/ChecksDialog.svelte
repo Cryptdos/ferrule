@@ -7,7 +7,9 @@
   import Modal from "./Modal.svelte";
   import { onDestroy } from "svelte";
 
-  let { editor, onclose, inline = false }: { editor: Editor; onclose: () => void; inline?: boolean } = $props();
+  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  /** In Design (v0.9 E41: a window there as everywhere), a finding about a plant or a point shows it in Design's view. */
+  const inDesign = $derived(editor.mode === "design");
   /**
    * In Design (v0.8 E348), Check is in the fly-out's place: *Show* on a Design finding picks the thing and opens its
    * fly-out (its set-up, on the step the finding is about), the finding over the view with *Back to Check*.
@@ -99,12 +101,12 @@
           onclose();
         }}>Show</button
       >
-    {:else if f.design && (inline || !f.ids.length)}
+    {:else if f.design && (inDesign || !f.ids.length)}
       <!-- In Design (v0.8 E348), a finding about a plant or a point shows it there, whatever it picks on a sheet too. -->
       {@const d = f.design}
       <button
         onclick={() => {
-          if (inline) return showInDesign(f, d.plant, d.point);
+          if (inDesign) return showInDesign(f, d.plant, d.point);
           editor.mode = "design";
           // A module's finding opens Controller with it picked, as *Go to module* does (v0.8 E349).
           if (editor.project.plant.find((p) => p.id === d.plant)?.module) editor.designView = "controller";
@@ -139,11 +141,9 @@
   </li>
 {/snippet}
 
-{#if inline}
-  <div class="inline">{@render body()}</div>
-{:else}
-  <Modal title="Checks" {onclose} wide>{@render body()}</Modal>
-{/if}
+<!-- A window in every workbench (v0.9 E41, turning v0.8 E348's side bar in Design round), with the side bar's look:
+     its levels as coloured chips with counts, Hide info. It opens where it was last, at the side bar's width. -->
+<Modal title="Check" store="checks" width={400} {onclose}><div class="inline">{@render body()}</div></Modal>
 
 {#snippet body()}
   <div class="tabs counts" role="group" aria-label="Show">

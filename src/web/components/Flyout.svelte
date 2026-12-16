@@ -7,7 +7,7 @@
    * icon tile (`accent` on `picked`), its title and a line under it; ✕ or Esc closes it.
    * The page it's in is a row (`display: flex`, `position: relative`) with the page's own column first.
    */
-  import { getContext, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import type { IconName } from "../icons";
 
@@ -15,13 +15,11 @@
   /** Wide enough for the list, a page of 720 and the fly-out side by side (ruled 12 Dec 2026: a 1920 × 1080 laptop). */
   const FLYOUT_BESIDE = 1460;
   let w = $state(typeof window === "undefined" ? 1920 : window.innerWidth);
-  /** Check in the fly-out's place (v0.8 E348): while it's open, a view's fly-out keeps out of its way. */
-  const hidden = getContext<(() => boolean) | undefined>("flyoutHidden");
   /** Esc closes it, and nothing else (v0.8 E348): a window open over Design closes first, as Esc always had it; a box
    *  being typed in keeps its Esc. Caught before EditorView's, so the thing it's for stays picked. */
   $effect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || hidden?.()) return;
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       if (document.querySelector('.window[role="dialog"]:not(.away)')) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "SELECT" || t.isContentEditable)) return;
@@ -36,7 +34,6 @@
 
 <svelte:window bind:innerWidth={w} />
 
-{#if !hidden?.()}
 <aside class="fly" class:over={w < FLYOUT_BESIDE} role="region" aria-label={title}>
   <div class="fhead">
     <span class="tile"><Icon name={icon} size={16} /></span>
@@ -50,7 +47,6 @@
   <div class="fbody">{@render children()}</div>
   {#if foot}<div class="ffoot">{@render foot()}</div>{/if}
 </aside>
-{/if}
 
 <style>
   .fly {
