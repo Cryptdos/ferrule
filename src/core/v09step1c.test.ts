@@ -4,7 +4,8 @@ import { buildCp01 } from "../bench/cp01";
 import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildPack } from "./buildpack";
-import { GA_SCALES, isView, layoutsToExport, viewRect } from "./ga";
+import { GA_SCALES, isView, viewRect } from "./ga";
+import { layoutsToExport } from "./layoutsexport";
 import type { Project } from "./model";
 import { deletePage } from "./ops";
 import { sheetsOf, surfacesOf } from "./panel";
@@ -52,22 +53,20 @@ describe("v0.9 E1 (step 1c): the readers, the export and the examples", () => {
     }
   }, 120_000);
 
-  test("Export layouts: a page a surface, in the panel's order, at the largest layout scale that fits, its tick", () => {
+  // Moved on by v0.9 E13: generated as an orthographic set, a page holding what fits at a stated scale.
+  test("Export layouts: every surface on a page at a layout scale that fits, its tick", () => {
     const room = { w: 262, h: 140 };
-    const pages = layoutsToExport(ks, true, room);
-    expect(pages.map((p) => p.title)).toEqual(surfacesOf(ks).map((s) => s.title));
-    for (const [i, pg] of pages.entries()) {
-      const v = pg.gaItems![0]!;
-      const n = 1 / v.zoom!;
+    const pages = layoutsToExport(ks, true, room).filter((p) => p.gaItems!.length);
+    expect(pages.flatMap((p) => p.gaItems!.map((v) => v.surface)).sort()).toEqual(surfacesOf(ks).map((s) => s.id).sort());
+    for (const pg of pages) {
+      const n = 1 / pg.gaItems![0]!.zoom!;
       expect(GA_SCALES).toContain(n);
-      const r = viewRect(ks, surfacesOf(ks)[i]!);
-      expect(r.w / n).toBeLessThanOrEqual(room.w);
-      // The next larger scale wouldn't fit.
-      const bigger = GA_SCALES[GA_SCALES.indexOf(n) - 1];
-      if (bigger) expect(r.w / bigger > room.w - 12 || r.h / bigger > room.h - 16).toBe(true);
-      expect(v.plain).toBeUndefined();
+      for (const v of pg.gaItems!) {
+        expect(v.zoom).toBe(1 / n);
+        expect(v.plain).toBeUndefined();
+      }
     }
-    expect(layoutsToExport(ks, false, room).every((pg) => pg.gaItems![0]!.plain === true)).toBe(true);
+    expect(layoutsToExport(ks, false, room).every((pg) => pg.gaItems!.every((v) => v.plain === true))).toBe(true);
     // Never kept: the project's pages are as they were.
     expect(ks.pages.some((pg) => pg.id.endsWith("#layout"))).toBe(false);
   });

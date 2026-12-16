@@ -170,7 +170,7 @@
 
   **To look at once built.** KS-01 and CP-02: the whole panel on the canvas, worked on at 1 to 1; a view of the backplate placed on a sheet at a set scale; parts lined up across surfaces.
 
-- [ ] **E13. Layouts exported as generated views.** *Feature. Output. E1, E12. *Export layouts…* (a surface a page, from the surfaces as drawn). Raised 15 Dec 2026 in chat, on build 0.9.13. After E12.*
+- [x] **E13. Layouts exported as generated views.** *Built: PR 489.* *Feature. Output. E1, E12. *Export layouts…* (a surface a page, from the surfaces as drawn). Raised 15 Dec 2026 in chat, on build 0.9.13. After E12.*
 
   **What's wanted.** *Your remarks:* export layouts should be more generated, in the manner of a multi-view orthographic projection, split across pages as required to fit; not pulled from the layout pages, as the panel moves to one canvas. Annotate's sections, such as panel data and build notes, get a sheet of their own in the export instead of sitting on a layout sheet as on KS-01's.
 
