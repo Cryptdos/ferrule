@@ -437,25 +437,25 @@
 
   **To look at once built.** KS-01's U1-51 *Device* step: sorted, filtered as typed.
 
-- [ ] **E51. *Devices on it* fits its rows.** *Tweak. Network. A network's *Devices on it* card (a set height). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E51. *Devices on it* fits its rows.** *Built: PR 471.* *Tweak. Network. A network's *Devices on it* card (a set height). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** The card fits its contents, with a least height.
 
   **To look at once built.** KS-01's *M-Bus from the gateway* (one row and a set) and *LAN with a set*.
 
-- [ ] **E52. *Add equipment* at the list's head.** *Tweak. Network. *+ Add equipment…* at the foot of Network's list. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E52. *Add equipment* at the list's head.** *Built: PR 471.* *Tweak. Network. *+ Add equipment…* at the foot of Network's list. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *+ Add equipment* beside *+ Network* at the top of the list (review P2).
 
   **To look at once built.** Network's list head.
 
-- [ ] **E53. A network's kind offered by its protocol.** *Fix. Network. A network's set-up: *Protocol*, then *Kind*, *LAN* or *Bus*, whatever the protocol. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E53. A network's kind offered by its protocol.** *Built: PR 471.* *Fix. Network. A network's set-up: *Protocol*, then *Kind*, *LAN* or *Bus*, whatever the protocol. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** M-Bus can't be a LAN. *Kind* offers only what the protocol can be: an Ethernet protocol a LAN, a serial one (RS-485, M-Bus) a bus; where only one fits, it's set and not asked.
 
   **To look at once built.** A new network set to M-Bus, to Modbus RTU and to BACnet/IP.
 
-- [ ] **E54. Network equipment's ports edited in place.** *Tweak. Network. Turns round R49 in part (every Design view a list, a page and its fly-out). A piece of equipment's page: a read-only *Ports* table at the top, edited in a fly-out. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E54. Network equipment's ports edited in place.** *Built: PR 471.* *Tweak. Network. Turns round R49 in part (every Design view a list, a page and its fly-out). A piece of equipment's page: a read-only *Ports* table at the top, edited in a fly-out. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* ports at the top and a side bar is overkill; put them at the bottom for continuity with *Devices on it*, and edit in place. The ports a card under the diagram, edited where they are: kind, name, *Powers it*, ✕, and *Add*. No fly-out for them; the equipment's kind, device and description in its head's *Set up*.
 
