@@ -75,7 +75,11 @@ export type Prim = (
       /** A coil's tag in its box (v0.8 E136): a block of its own, dragged by itself (`tagAt`), not with the label. */
       ownTag?: boolean;
     }
-) & { net?: string };
+) & {
+  net?: string;
+  /** The tag of the box it's part of in a network diagram (v0.9 E69, E70): the view lights and picks by it; a sheet ignores it. */
+  of?: string;
+};
 
 export type TextRole = "tag" | "label" | "term" | "note" | "xref";
 

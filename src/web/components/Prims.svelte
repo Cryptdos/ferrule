@@ -4,17 +4,49 @@
 
   const THIN = lineUnits("thin");
 
-  /** `pick` (v0.8 E326): a network's id; its prims are drawn in the accent. Interface only: a sheet never passes it. */
-  let { prims, x = 0, y = 0, pick }: { prims: Prim[]; x?: number; y?: number; pick?: string } = $props();
+  /**
+   * `pick` (v0.8 E326): a network's id; its prims are drawn in the accent. `pickOf` (v0.9 E69): a box's tag; its prims
+   * too. `onpick` (v0.9 E70): a click on a prim `canPick` allows says what it was (its network, its box's tag). Interface
+   * only: a sheet never passes them.
+   */
+  let {
+    prims,
+    x = 0,
+    y = 0,
+    pick,
+    pickOf,
+    onpick,
+    canPick,
+  }: { prims: Prim[]; x?: number; y?: number; pick?: string; pickOf?: string; onpick?: (p: { net?: string; of?: string }) => void; canPick?: (p: { net?: string; of?: string }) => boolean } = $props();
+
+  const lit = (p: Prim) => (pick !== undefined && p.net === pick) || (pickOf !== undefined && p.of === pickOf);
+  /** What a click can pick (v0.9 E70): a box (clicked anywhere inside it), or a network's line or words. */
+  const pk = (p: Prim) => !!onpick && (!!p.net || !!p.of) && (canPick?.({ net: p.net, of: p.of }) ?? true);
+  function click(e: MouseEvent) {
+    if (!onpick) return;
+    const i = Number((e.target as Element).closest("[data-i]")?.getAttribute("data-i") ?? NaN);
+    const p = prims[i];
+    if (!p || !pk(p)) return;
+    e.stopPropagation();
+    onpick({ net: p.net, of: p.of });
+  }
 
   const pts = (p: [number, number][]) => p.map(([a, b]) => `${a},${b}`).join(" ");
 </script>
 
-<g transform="translate({x} {y})">
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<g transform="translate({x} {y})" onclick={onpick ? click : undefined}>
   {#each prims as p, i (i)}
     {#if p.t === "line"}
+      {#if pk(p) && !p.of}
+        <!-- A network's line is thin: a wider, unseen line over it takes the click (v0.9 E70). -->
+        <polyline class="hit" data-i={i} points={pts(p.pts)} />
+      {/if}
       <polyline
-        class:hl={pick !== undefined && p.net === pick}
+        class:hl={lit(p)}
+        class:pk={pk(p)}
+        class:box={!!p.of}
+        data-i={onpick ? i : undefined}
         points={pts(p.pts)}
         stroke-width={p.w ?? THIN}
         stroke-dasharray={p.dash === "dashdot" ? "1.6 0.45 0.15 0.45" : p.dash ? "0.6 0.4" : undefined}
@@ -24,10 +56,10 @@
         <!-- A highlight: a translucent marker band, multiplied so the drawing under it stays black. -->
         <polygon points={pts(p.pts)} class="tint" style:fill={p.tint} />
       {:else}
-        <polygon points={pts(p.pts)} class:filled={p.fill} class:bg={p.bg} class:hl={pick !== undefined && p.net === pick} />
+        <polygon points={pts(p.pts)} class:filled={p.fill} class:bg={p.bg} class:hl={lit(p)} class:pk={pk(p)} data-i={onpick ? i : undefined} />
       {/if}
     {:else if p.t === "circle"}
-      <circle cx={p.c[0]} cy={p.c[1]} r={p.r} class:filled={p.fill} class:hl={pick !== undefined && p.net === pick} />
+      <circle cx={p.c[0]} cy={p.c[1]} r={p.r} class:filled={p.fill} class:hl={lit(p)} />
     {:else if p.t === "ellipse"}
       <ellipse cx={p.c[0]} cy={p.c[1]} rx={p.rx} ry={p.ry} stroke-dasharray={p.dash ? "0.6 0.4" : undefined} />
     {:else if p.t === "arc"}
@@ -40,7 +72,9 @@
         text-anchor={p.anchor}
         class={p.role}
         class:bold={p.bold}
-        class:hl={pick !== undefined && p.net === pick}
+        class:hl={lit(p)}
+        class:pk={pk(p)}
+        data-i={onpick ? i : undefined}
         font-style={p.italic ? "italic" : undefined}
         transform={p.vertical ? `rotate(-90 ${p.at[0]} ${p.at[1]})` : undefined}>{p.text}</text
       >
@@ -88,6 +122,20 @@
   /* The picked network (v0.8 E326): its lines, boxes and words in the accent. */
   .hl {
     --prim-ink: var(--accent);
+  }
+  /* What a click picks (v0.9 E70): the hand; a box takes a click anywhere inside it, a line on its wider unseen copy. */
+  .pk {
+    cursor: pointer;
+  }
+  polyline.pk.box {
+    pointer-events: all;
+  }
+  polyline.hit {
+    stroke: transparent;
+    stroke-width: 1.4;
+    fill: none;
+    pointer-events: stroke;
+    cursor: pointer;
   }
   text.bold {
     stroke: var(--prim-ink, #000);
