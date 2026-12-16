@@ -246,7 +246,7 @@
 
   **To look at once built.** KS-01's pack: its door's parts in steps of up to four; a step's table listing each.
 
-- [ ] **E23. A plate fixed by holes says its fixings.** *Missing. Output. E10, E25. The pack's *The door: label plates* step. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E23. A plate fixed by holes says its fixings.** *Built: PR 480.* *Missing. Output. E10, E25. The pack's *The door: label plates* step. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A label plate fixed with holes is fitted with nothing in its step to say fixings are needed, or that its holes are to be fixed into. Its step names the fixings, how many, and the holes they go in.
 
@@ -258,7 +258,7 @@
 
   **To look at once built.** KS-01's strip X5 built up in the pack, piece by piece, matching its strip window.
 
-- [ ] **E25. Push rivets: a label plate's standard fixing.** *Tweak. Output, Label plates. E10, E23. A plate's fixing holes (Ø4 today) and the pack's fixings count (`fixingsCount`, `fixingsAlong`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E25. Push rivets: a label plate's standard fixing.** *Built: PR 480.* *Tweak. Output, Label plates. E10, E23. A plate's fixing holes (Ø4 today) and the pack's fixings count (`fixingsCount`, `fixingsAlong`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* the most common plate fixing is a nylon push rivet for a 3.1 to 3.2 mm hole gripping 3.0 to 4.0 mm, which covers thin and thick wall panels with a standard engraved plate. It's the default:
 

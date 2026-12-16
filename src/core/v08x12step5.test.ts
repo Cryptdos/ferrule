@@ -57,7 +57,8 @@ describe("E23: fixing", () => {
   test("a new plate has 2 holes (R9's exception), at mid height, twice their diameter in", () => {
     const { it } = door();
     expect(plateFixing(it, false)).toBe("2");
-    expect(plateHoles(it)).toEqual({ d: 4, at: [[8, 30], [232, 30]] });
+    // Ø3.2 to start since v0.9 E25 (the push rivet's hole), twice it in.
+    expect(plateHoles(it)).toEqual({ d: 3.2, at: [[6.4, 30], [240 - 6.4, 30]] });
   });
   test("4 holes a corner; adhesive none; a door back's adhesive only", () => {
     const { p, pg, it } = door();
@@ -86,13 +87,13 @@ describe("E23: a text height a line, and fields", () => {
 });
 
 describe("E23: in the file, and KS-01", () => {
-  test("read and written; White, 2 holes and Ø 4 not written", () => {
+  test("read and written; White, 2 holes and Ø 3.2 not written (v0.9 E25)", () => {
     const { p, pg, it } = door();
     updateGaItem(p, pg.id, it.id, { colour: "yellow", symbol: "arrow", arrow: "down", fixing: "4", holeMm: 5, text2Mm: 7 });
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     const b = back.pages.find((x) => x.id === pg.id)!.gaItems!.find((x) => x.id === it.id)!;
     expect([b.colour, b.symbol, b.arrow, b.fixing, b.holeMm, b.text2Mm]).toEqual(["yellow", "arrow", "down", "4", 5, 7]);
-    updateGaItem(p, pg.id, it.id, { colour: "white", fixing: undefined, holeMm: 4 });
+    updateGaItem(p, pg.id, it.id, { colour: "white", fixing: undefined, holeMm: 3.2 });
     expect([it.colour, it.fixing, it.holeMm]).toEqual([undefined, undefined, undefined]);
     expect(FORMAT_VERSION).toBeGreaterThanOrEqual(62);
   });

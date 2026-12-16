@@ -13,8 +13,9 @@ describe("E307: a lamp's own legend plate is set where the lamp is", () => {
   test("NOT THROUGH's plate is yellow with 2 holes, grown 2.5 × Ø each end to keep its words clear", () => {
     expect(nt.colour.name).toBe("Yellow, black text");
     expect(nt.fixing).toBe("2 holes");
-    expect(nt.holes.d).toBe(4);
-    expect(nt.holes.at).toEqual([[8, nt.h / 2], [nt.w - 8, nt.h / 2]]);
+    // Ø3.2 to start since v0.9 E25, its centres twice that in.
+    expect(nt.holes.d).toBe(3.2);
+    expect(nt.holes.at).toEqual([[6.4, nt.h / 2], [nt.w - 6.4, nt.h / 2]]);
     // Centred in the room right of its symbol (v0.9 E27).
     const words = nt.lines[0]!;
     expect(words.at[0]).toBeGreaterThan(nt.w / 2);

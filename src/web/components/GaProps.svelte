@@ -4,7 +4,7 @@
   const where = (pg: { number: number; title: string; surface?: true }) => (pg.surface ? pg.title : sheetName(pg).toLowerCase());
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
-  import { FIXING_NAMES, PLATE_COLOURS, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
+  import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
   import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
@@ -280,7 +280,7 @@
           {#if plateFixing(one, false) !== "adhesive"}
             <label>
               Hole Ø (mm)
-              <input type="number" min="1" step="0.5" value={one.holeMm ?? 4} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { holeMm: num(e.currentTarget.value) }))} />
+              <input type="number" min="1" step="0.5" value={one.holeMm ?? PLATE_HOLE_MM} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { holeMm: num(e.currentTarget.value) }))} />
             </label>
           {/if}
         </div>
@@ -505,7 +505,7 @@
         {#if lp.fixing}
           <label>
             Hole Ø (mm)
-            <input type="number" min="1" step="0.5" value={lp.holeMm ?? 4} onchange={(e) => setLp({ holeMm: num(e.currentTarget.value) })} />
+            <input type="number" min="1" step="0.5" value={lp.holeMm ?? PLATE_HOLE_MM} onchange={(e) => setLp({ holeMm: num(e.currentTarget.value) })} />
           </label>
         {/if}
       </div>

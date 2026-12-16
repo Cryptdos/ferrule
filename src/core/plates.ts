@@ -138,10 +138,16 @@ export function plateFixing(it: Pick<GaItem, "fixing">, doorBack: boolean): "2" 
   return it.fixing === "4" ? "4" : it.fixing === "adhesive" ? "adhesive" : "2";
 }
 export const FIXING_NAMES = { "2": "2 holes", "4": "4 holes", adhesive: "Adhesive" } as const;
+/** A plate's fixing hole to start (v0.9 E25): Ø3.2, for the usual nylon push rivet (it was Ø4). */
+export const PLATE_HOLE_MM = 3.2;
+/** The push rivet a Ø3.1–3.2 hole takes (v0.9 E25), named in the pack: a standard engraved plate's on thin and thick panels. */
+export const PUSH_RIVET = "push rivet, white nylon, Ø3.1–3.2 hole, 3.0–4.0 mm grip, head Ø6.4";
+/** Whether a hole takes the push rivet (v0.9 E25): Ø3.1 to 3.2. */
+export const takesRivet = (d: number): boolean => d >= 3.1 && d <= 3.2;
 
 /** A plate's fixing holes, mm from its top left corner: 2 at mid height at each end, or 4 a corner, centres twice their diameter in. */
 export function plateHoles(it: Pick<GaItem, "w" | "h" | "fixing" | "holeMm">, doorBack = false): { d: number; at: [number, number][] } {
-  const d = it.holeMm && it.holeMm > 0 ? it.holeMm : 4;
+  const d = it.holeMm && it.holeMm > 0 ? it.holeMm : PLATE_HOLE_MM;
   const f = plateFixing(it, doorBack);
   const inset = 2 * d;
   if (f === "2") return { d, at: [[inset, it.h / 2], [it.w - inset, it.h / 2]] };
@@ -187,7 +193,7 @@ export function plateLinesLayout(
 export function legendPlateBox(it: Pick<GaItem, "legendPlate">, box: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number; holes: [number, number, number][] } {
   const f = it.legendPlate?.fixing;
   if (!f) return { ...box, holes: [] };
-  const d = it.legendPlate?.holeMm && it.legendPlate.holeMm > 0 ? it.legendPlate.holeMm : 4;
+  const d = it.legendPlate?.holeMm && it.legendPlate.holeMm > 0 ? it.legendPlate.holeMm : PLATE_HOLE_MM;
   const g = 2.5 * d;
   const gy = f === "4" ? g : 0;
   const b = { x: box.x - g, y: box.y - gy, w: box.w + 2 * g, h: box.h + 2 * gy };
@@ -254,7 +260,7 @@ export function plateFitNote(f: ReturnType<typeof fitPlateText>, textMm: number,
 export function plateRoom(pl: Pick<GaItem, "w" | "h" | "symbol" | "fixing" | "holeMm">, back = false): { w: number; h: number } {
   const tb = plateTextBox(pl, back);
   const f = plateFixing(pl, back);
-  const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : 4;
+  const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : PLATE_HOLE_MM;
   const clear = f === "adhesive" ? 0 : 2.5 * d;
   const left = Math.max(tb.x, clear);
   return { w: Math.max(1, pl.w - clear - left) / 0.92, h: pl.h / 0.92 };

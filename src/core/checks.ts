@@ -8,7 +8,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
-import { fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
+import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
 import { resolveFields } from "./fields";
 import { compile, pinNode } from "./sim";
@@ -1674,7 +1674,7 @@ export function plateChecks(project: Project, page: Page): Finding[] {
     const sizes = plateLineSizes(pl, words.length);
     const tb = plateTextBox(pl, back);
     const f = plateFixing(pl, back);
-    const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : 4;
+    const d = pl.holeMm && pl.holeMm > 0 ? pl.holeMm : PLATE_HOLE_MM;
     const clear = f === "adhesive" ? 0 : 2.5 * d;
     const left = Math.max(tb.x, clear);
     const room = { w: pl.w - clear - left, h: pl.h };

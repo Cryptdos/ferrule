@@ -31,7 +31,7 @@ import {
   uprightRailUnder,
   gaWords,
 } from "./ga";
-import { plateHoles } from "./plates";
+import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
 import type { GaItem, Page, Project } from "./model";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
@@ -382,8 +382,33 @@ export function fixingsCount(project: Project): { piece: string; what: string; c
     const marks = marksOf(project, pc).filter((m) => m.kind === "pilot" || m.kind === "stud");
     if (marks.length) out.push({ piece: pc.name, what: pc.kind === "inside" ? "Stud positions, rail and trunking" : "Fixings, rail and trunking", count: marks.length });
   }
+  // The plates' fixings (v0.9 E25): a push rivet a Ø3.1–3.2 hole, the usual; any other hole a fixing to suit it.
+  const rivets = new Map<string, number>();
+  for (const h of plateFixings(project)) rivets.set(h.what, (rivets.get(h.what) ?? 0) + h.count);
+  for (const [what, count] of rivets) out.push({ piece: "Label plates", what, count });
   return out;
 }
+
+/** What a plate's holes take (v0.9 E25, E23): its push rivets where its holes are the usual Ø3.2, else fixings for its holes. */
+export function plateFixingWords(d: number, count: number): string {
+  return takesRivet(d) ? `${count} × ${PUSH_RIVET}` : `${count} fixings to suit its Ø${r1(d)} holes`;
+}
+
+/** Every plate fixed by holes (v0.9 E25), a label plate's or a device's own legend plate's: how many holes and what goes in them. */
+function plateFixings(project: Project): { what: string; count: number }[] {
+  const out: { what: string; count: number }[] = [];
+  for (const page of project.pages) {
+    const back = page.ga?.view === "door-back";
+    for (const it of page.gaItems ?? []) {
+      const holes = it.kind === "label" ? plateHoles(it, back).at.map((q) => [q[0], q[1], plateHoles(it, back).d] as [number, number, number]) : it.kind === "device" && it.legendPlate?.fixing ? legendPlateBox(it, { x: 0, y: 0, w: 0, h: 0 }).holes : [];
+      const n = holes.length;
+      const d = holes[0]?.[2] ?? PLATE_HOLE_MM;
+      if (n) out.push({ what: takesRivet(d) ? capitalise(PUSH_RIVET) : `Fixings to suit Ø${r1(d)} holes`, count: n });
+    }
+  }
+  return out;
+}
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------------------------------------------------------------------------
 // The pages
@@ -560,7 +585,13 @@ function pagesOf(project: Project): PackPage[] {
     const plates = all.filter((it) => it.kind === "label").sort((a, b) => (a.plateNo ?? 0) - (b.plateNo ?? 0));
     const through = all.filter((it) => it.kind === "device").sort(byPlace);
     const where = page.ga!.view === "door-front" ? "The door" : `The ${page.ga!.view === "side-right" ? "right" : "left"} side`;
-    fit(`${where}: label plates`, page, plates, fittedSet(page), (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}`, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }));
+    // A plate fixed by holes says its fixings (v0.9 E23): how many, what, and the holes they go in.
+    const back = page.ga!.view === "door-back";
+    const fixNote = (it: GaItem) => {
+      const h = plateHoles(it, back);
+      return h.at.length ? `${plateFixingWords(h.d, h.at.length)}, in its ${h.at.length} holes Ø${r1(h.d)}` : undefined;
+    };
+    fit(`${where}: label plates`, page, plates, fittedSet(page), (it) => `${it.kind}|${Math.round(it.w)}|${Math.round(it.h)}|${it.fixing ?? ""}|${it.holeMm ?? ""}`, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it), ...(fixNote(it) ? { note: fixNote(it) } : {}) }));
     fit(`${where}: what's fitted`, page, through, fittedSet(page), alikeKey, (it, no) => ({ no, what: nameOf(project, it), size: sizeOf(it) }));
   }
   for (const page of [...platesP, ...insideP]) {
