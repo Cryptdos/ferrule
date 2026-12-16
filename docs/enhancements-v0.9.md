@@ -278,13 +278,13 @@
 
   **To look at once built.** KS-01's SOURCE selector at 9, 12, 3, and back; a two-position handle at 6 and 9: its drawing, its plate's words and Simulate's.
 
-- [ ] **E27. Every legend plate has a label plate's features.** *Tweak. Layout, Label plates. The legend plate on a door part (`legendPlate`: colour, text colour, fixing) beside a label plate's (symbols, text sizes, second line and the rest). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E27. Every legend plate has a label plate's features.** *Built: PR 477.* *Tweak. Layout, Label plates. The legend plate on a door part (`legendPlate`: colour, text colour, fixing) beside a label plate's (symbols, text sizes, second line and the rest). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A part's legend is a label plate, but without a label plate's features. All plates have the same feature set: symbols, text sizes and the rest, on a legend plate as on a label plate.
 
   **To look at once built.** A lamp's legend plate on KS-01's door given a symbol and a larger text size: its drawing and its line in the label plates export.
 
-- [ ] **E28. A legend from its part's schematic label; a label isn't changed on the layout.** *Tweak. Layout. A door part's legend and a device's label on a layout (`GaProps.svelte`); *Names* (v0.8 E381). Raised 15 Dec 2026 in chat, on build 0.9.13. Asked for before.*
+- [x] **E28. A legend from its part's schematic label; a label isn't changed on the layout.** *Built: PR 477.* *Tweak. Layout. A door part's legend and a device's label on a layout (`GaProps.svelte`); *Names* (v0.8 E381). Raised 15 Dec 2026 in chat, on build 0.9.13. Asked for before.*
 
   **What's wanted.**
 
