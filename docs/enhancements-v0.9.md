@@ -577,7 +577,7 @@
 
   **To look at once built.** KS-01's A5-6: a module opened, then back to the overview each way. The same on CP-02.
 
-- [ ] **E68. One mark on a point's *Set up*.** *Tweak. Design. `DesignTable.svelte`: a point's *Set up* button carries two marks, both amber. One is a round count of the steps left to set, at its top right (`.d`, v0.8 E346). The other is a square *!* at its foot for a Check finding (`.m`, E63). Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E68. One mark on a point's *Set up*.** *Built: PR 494.* *Tweak. Design. `DesignTable.svelte`: a point's *Set up* button carries two marks, both amber. One is a round count of the steps left to set, at its top right (`.d`, v0.8 E346). The other is a square *!* at its foot for a Check finding (`.m`, E63). Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* why does it have two symbols, the dot count and something below it? *Ruled:* make them one mark, avoiding clutter and redundancy. The mark sits where the count is now:
   - it shows the steps left to set, in Check's colour where Check has a finding on the point (red for an error);

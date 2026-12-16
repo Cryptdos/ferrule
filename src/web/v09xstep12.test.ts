@@ -27,9 +27,9 @@ describe("v0.9 E63: a warning leaves a trail down to where it is (KS-01's unpowe
     expect(shortWords("a".repeat(30) + " " + "b".repeat(40))).toMatch(/…$/);
     expect(steps).toContain('{#if s.flag}<span class="fwords {s.flag.level}"');
   });
-  test("its point's Set up is marked, apart from its count", () => {
+  test("its point's Set up is marked (one mark with its count since v0.9 E68)", () => {
     expect(setUpFlag(findings, sensor.id, "Value")?.level).toBe("warning");
-    expect(readFileSync(join(import.meta.dir, "components/DesignTable.svelte"), "utf8")).toContain('{#if sf}<span class="m {sf.level}"');
+    expect(readFileSync(join(import.meta.dir, "components/DesignTable.svelte"), "utf8")).toContain('{#if mk}<span class="d {mk.level}">{mk.text}</span>{/if}');
   });
   test("its plant's row, its channel's row and its module's row in Controller are marked", () => {
     const flags = plantFlags(p, findings);
