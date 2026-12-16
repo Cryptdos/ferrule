@@ -31,7 +31,8 @@ describe("E379: a DIN rail and trunking are pulled from either end", () => {
 describe("E381: a layout shows names in place of tags, by a toggle", () => {
   test("*Names* on Layout's bar, beside Guides; kept for the project on this computer", () => {
     const view = src("components/EditorView.svelte");
-    expect(view).toContain('label="Names" active={editor.gaNames}');
+    // An icon by Symbols since v0.9 E16.
+    expect(view).toContain('<button class="icon" class:active={editor.gaNames}');
     expect(view).toContain("localStorage.setItem(namesKey(), ed.gaNames ? \"1\" : \"0\")");
   });
   test("on screen only: the canvas passes it, print doesn't", () => {

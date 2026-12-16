@@ -39,20 +39,78 @@
     if (!st.shown) width = 0;
   });
 
+  /**
+   * *Sheets*' height (v0.9 E15): its bottom border dragged, up to 75% of the browser's, kept with the project's view
+   * on this computer. Unset, it takes what its list needs, up to 55%.
+   */
+  const sheetsKey = () => `ferrule.browser.sheets.${new URLSearchParams(location.search).get("project") ?? ""}`;
+  function loadSheetsH(): number | null {
+    try {
+      const v = Number(localStorage.getItem(sheetsKey()));
+      return v > 0 ? Math.min(0.75, Math.max(0.15, v)) : null;
+    } catch {
+      return null;
+    }
+  }
+  let sheetsH: number | null = $state(loadSheetsH());
+  let sheetsEl: HTMLElement | undefined = $state();
+  function dragSheets(e: PointerEvent) {
+    const room = el?.parentElement?.clientHeight;
+    if (!sheetsEl || !room) return;
+    e.preventDefault();
+    const top = sheetsEl.getBoundingClientRect().top;
+    const most = room - 16;
+    const move = (m: PointerEvent) => (sheetsH = Math.min(0.75, Math.max(0.15, (m.clientY - top) / most)));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      try {
+        if (sheetsH) localStorage.setItem(sheetsKey(), String(Math.round(sheetsH * 1000) / 1000));
+      } catch {
+        /* storage may be unavailable */
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+  /** *Panel* (v0.9 E15): how many surfaces, and whether one is open. */
+  const surfaces = $derived(editor.project.pages.filter((p) => p.surface).length);
+
   const partsTitle = $derived(editor.mode === "ga" ? "Layout tools" : editor.mode === "annotate" ? "Annotations" : "Parts");
   const hasParts = $derived(editor.mode !== "simulate");
 </script>
 
 {#if st.shown}
-  <div class="browser" bind:this={el}>
+  <!-- Full height once Sheets has been sized (v0.9 E15), so its share is of the browser's height and Parts fills the rest. -->
+  <div class="browser" bind:this={el} style:height={sheetsH && hasParts && st.parts && st.sheets ? "calc(100% - 16px)" : undefined}>
     <div class="head">
       <span>Browser</span>
       <button class="icon" title="Fold the browser away" onclick={() => ((st.shown = false), save())}><Icon name="collapse" size={14} /></button>
     </div>
-    <section class:grow={!hasParts || !st.parts} class:open={st.sheets}>
+    <!-- *Panel* (v0.9 E15): the panel's canvas, in place of the Panel group in Sheets. -->
+    <button
+      class="panel"
+      class:on={!!editor.page.surface}
+      disabled={!surfaces}
+      onclick={() => editor.openPanel()}
+      title={surfaces ? "The panel's canvas: every surface at 1 to 1, where it's placed" : "No surfaces yet: add the backplate, a door or its inside with Surface… under ▾ in Sheets"}
+    >
+      <Icon name="ga" size={14} /> Panel <span class="count">{surfaces ? `${surfaces} surface${surfaces === 1 ? "" : "s"}` : "none yet"}</span>
+    </button>
+    <section
+      bind:this={sheetsEl}
+      class:grow={!hasParts || !st.parts}
+      class:open={st.sheets}
+      style:max-height={sheetsH && hasParts && st.parts && st.sheets ? `${sheetsH * 100}%` : undefined}
+      style:height={sheetsH && hasParts && st.parts && st.sheets ? `${sheetsH * 100}%` : undefined}
+    >
       <button class="sec" onclick={() => ((st.sheets = !st.sheets), save())}>{st.sheets ? "▾" : "▸"} Sheets</button>
       {#if st.sheets}<SheetTree {editor} />{/if}
     </section>
+    {#if hasParts && st.parts && st.sheets}
+      <!-- Its border dragged (v0.9 E15): Sheets taller or shorter, Parts the rest. -->
+      <div class="sizer" role="separator" aria-orientation="horizontal" title="Drag: Sheets taller or shorter" onpointerdown={dragSheets}></div>
+    {/if}
     {#if hasParts}
       <section class="grow" class:open={st.parts}>
         <button class="sec" onclick={() => ((st.parts = !st.parts), save())}>{st.parts ? "▾" : "▸"} {partsTitle}</button>
@@ -122,6 +180,40 @@
   section.grow.open {
     flex: 1 1 auto;
     max-height: none;
+  }
+  .panel {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 6px 4px;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--button);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    flex: none;
+  }
+  .panel.on {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .panel .count {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: 11px;
+    color: var(--text-3);
+  }
+  .sizer {
+    flex: none;
+    height: 5px;
+    margin-top: -3px;
+    cursor: row-resize;
+  }
+  .sizer:hover {
+    background: var(--hover);
   }
   .sec {
     border: none;

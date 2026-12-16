@@ -79,11 +79,8 @@
       })
       .filter((s) => s.show);
   });
-  /** Two groups (v0.9 E1): the drawing set's sheets, then the panel's surfaces under *Panel*. */
-  const groups = $derived([
-    { key: "sheets", name: "", rows: sheets.filter((s) => !s.page.surface) },
-    { key: "panel", name: "Panel", rows: sheets.filter((s) => s.page.surface) },
-  ]);
+  /** The drawing set's sheets (v0.9 E15: the *Panel* group went; the browser's *Panel* opens the panel's canvas). */
+  const groups = $derived([{ key: "sheets", name: "", rows: sheets.filter((s) => !s.page.surface) }]);
   /** The open page's own group, for moving it and deleting it. */
   const own = $derived(editor.project.pages.filter((p) => !!p.surface === !!editor.page.surface));
   const ownIndex = $derived(own.findIndex((p) => p.id === editor.pageId));
