@@ -88,8 +88,10 @@ export const FORMAT = "ferrule";
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  * 88: v0.9.x step 29a (v0.9 E12), the panel on one canvas at 1 to 1: a surface's place on it (`place`).
  * 89: v0.9.x step 29b (v0.9 E12), a surface locked in place on the canvas (`locked`).
+ * 90: v0.9.x step 31 (v0.9 E14), the panel data and build notes held once on the project (`panelData`, `buildNotes`),
+ *     a Panel data table showing one of them (`which`) in place of rows of its own.
  */
-export const FORMAT_VERSION = 89;
+export const FORMAT_VERSION = 90;
 
 export type ParamValue = string | number | boolean;
 
@@ -1387,6 +1389,13 @@ export interface Project {
    * inset from each end (20) and their most spacing (200). Unset, those figures.
    */
   layoutRules?: { trunkingRoom?: number; spareRail?: number; pilot?: number; fixInset?: number; fixSpacing?: number };
+  /**
+   * The panel data and the build notes (v0.9 E14), held once for the panel and set in its Panel window: each row's tick
+   * and value, rows of the drafter's own, and their order, as JSON (`panelDataOf`). A Panel data table on a sheet
+   * shows one of them. Unset, their rows as they start.
+   */
+  panelData?: string;
+  buildNotes?: string;
   /** Devices from the device table this project uses (copies of library entries, or its own). */
   devices?: ProjectDevice[];
   /**

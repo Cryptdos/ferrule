@@ -381,25 +381,24 @@ export function buildDb01(avoid: Avoid | null): Db01 {
   addGaItem(p, door.id, { kind: "label", x: 250, y: 200, w: 300, h: 90, text: "DANGER 400 VOLTS\nISOLATE BEFORE OPENING\nDB-01", textMm: 3 });
   const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle");
   if (handle) addGaItem(p, door.id, { kind: "device", x: 400 - handle.w / 2, y: 820, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
-  addElement(p, door.id, "paneldata", [84, 6], {
-    params: {
-      data: JSON.stringify({
-        maker: { value: "Example Panels Ltd" },
-        type: { value: "DB-01" },
-        builtTo: { value: "BS EN 61439-2" },
-        un: { value: "400 V 3PH+N" },
-        freq: { value: "50 Hz" },
-        ue: { value: "400/230 V AC" },
-        ina: { value: "250 A" },
-        icw: { value: "10 kA 1 s" },
-        scpd: { value: "By others, upstream" },
-        earthing: { on: true, value: "TN-S" },
-        ip: { value: "IP66" },
-        location: { on: true, value: "Outdoor, under a rain hood" },
-        enclosure: { value: "1200 × 800 × 400, steel, grey" },
-      }),
-    },
+  // The panel data, held once on the project (v0.9 E14), shown by a Panel data table on the door's layout sheet where
+  // the surface had it beside the door.
+  p.panelData = JSON.stringify({
+    maker: { value: "Example Panels Ltd" },
+    type: { value: "DB-01" },
+    builtTo: { value: "BS EN 61439-2" },
+    un: { value: "400 V 3PH+N" },
+    freq: { value: "50 Hz" },
+    ue: { value: "400/230 V AC" },
+    ina: { value: "250 A" },
+    icw: { value: "10 kA 1 s" },
+    scpd: { value: "By others, upstream" },
+    earthing: { on: true, value: "TN-S" },
+    ip: { value: "IP66" },
+    location: { on: true, value: "Outdoor, under a rain hood" },
+    enclosure: { value: "1200 × 800 × 400, steel, grey" },
   });
+  addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 52], { params: { width: 50 }, label: ["POWER SECTION", "BOTTOM ENTRY"].join("\n") });
 
   // Sheet 4: the backplate, every part in the board.

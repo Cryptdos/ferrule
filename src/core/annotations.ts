@@ -453,16 +453,21 @@ export interface PanelDataRow {
  * A row the order doesn't name goes where it stands in the list (a built-in row after the one before it).
  */
 export function panelData(el: Element): PanelDataRow[] {
+  return panelDataOf(String(el.params.data ?? "{}"));
+}
+
+/** The panel data's or the build notes' rows (v0.9 E14), from their JSON (as `panelDataJson` writes it). */
+export function panelDataOf(json: string, starts?: (r: (typeof PANEL_DATA_ROWS)[number], i: number) => boolean): PanelDataRow[] {
   let set: Record<string, unknown> = {};
   try {
-    const raw = JSON.parse(String(el.params.data ?? "{}")) as unknown;
+    const raw = JSON.parse(json || "{}") as unknown;
     if (raw && typeof raw === "object" && !Array.isArray(raw)) set = raw as typeof set;
   } catch {
     /* none set */
   }
-  const built: PanelDataRow[] = PANEL_DATA_ROWS.map((r) => {
+  const built: PanelDataRow[] = PANEL_DATA_ROWS.map((r, i) => {
     const s = (set[r.key] ?? {}) as { on?: unknown; value?: unknown };
-    return { ...r, on: typeof s.on === "boolean" ? s.on : r.on, value: typeof s.value === "string" ? s.value : "" };
+    return { ...r, on: typeof s.on === "boolean" ? s.on : starts ? starts(r, i) : r.on, value: typeof s.value === "string" ? s.value : "" };
   });
   const own: PanelDataRow[] = (Array.isArray(set._own) ? set._own : [])
     .filter((o): o is { id: string; name?: unknown; value?: unknown; on?: unknown } => !!o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string")
@@ -488,6 +493,20 @@ export function panelDataJson(rows: PanelDataRow[]): string {
   if (own.length) out._own = own;
   out._order = rows.map((r) => r.key);
   return JSON.stringify(out);
+}
+
+/** Which of the panel's two sets a Panel data table shows (v0.9 E14). */
+export type PanelSet = "panel" | "build";
+export const PANEL_SET_HEADINGS: Record<PanelSet, string> = { panel: "PANEL DATA", build: "BUILD NOTES" };
+/** Where the build rows start among the panel data's (v0.8 E150): the build notes tick these to start. */
+const BUILD_FROM = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
+
+/**
+ * The panel's data or build notes (v0.9 E14), held once on the project: its rows as set, or as they start (the panel
+ * data with its usual rows ticked; the build notes with the build rows, from the enclosure's material on).
+ */
+export function panelSet(project: Pick<Project, "panelData" | "buildNotes">, which: PanelSet): PanelDataRow[] {
+  return which === "build" ? panelDataOf(project.buildNotes ?? "", (_r, i) => i >= BUILD_FROM) : panelDataOf(project.panelData ?? "");
 }
 
 /** A row of the drafter's own added to a table's rows, at the end, ticked (v0.8 E150). */

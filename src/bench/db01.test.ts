@@ -119,8 +119,10 @@ describe("DB-01 fixture", () => {
     const door = p.pages.find((x) => x.ga?.view === "door-front")!;
     expect((door.gaItems ?? []).filter((it) => it.kind === "label").map((it) => it.text!.split("\n")[0])).toEqual(["DANGER 400 VOLTS"]);
     expect((door.gaItems ?? []).some((it) => it.part === "handle")).toBe(true);
-    const data = door.elements.find((e) => e.symbol === "paneldata")!;
-    expect(JSON.parse(String(data.params.data)).ip.value).toBe("IP66");
+    // The panel data is the project's (v0.9 E14), a table showing it on the door's layout sheet.
+    expect(door.elements.some((e) => e.symbol === "paneldata")).toBe(false);
+    expect(p.pages.some((x) => !x.surface && x.elements.some((e) => e.symbol === "paneldata"))).toBe(true);
+    expect(JSON.parse(String(p.panelData)).ip.value).toBe("IP66");
     expect(door.elements.some((e) => e.symbol === "text" && e.label === "RAIN HOOD")).toBe(true);
   });
 

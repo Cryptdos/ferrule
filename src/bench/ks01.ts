@@ -30,11 +30,11 @@ import { addController, addModule } from "../core/controllers";
 import { allocate, setPlantDesign, updateChannel, updateDesignPoint } from "../core/design";
 import { CAPTION_MM, detailAround, detailSpace, deviceSize, gaCandidates, plateTag } from "../core/ga";
 import { refreshConductors } from "../core/conductors";
-import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../core/annotations";
+import { PANEL_DATA_ROWS, addPanelDataRow, panelSet } from "../core/annotations";
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
-import { arrangeAsNet,
+import { setPanelSet, arrangeAsNet,
   addElement,
   addEarthBar,
   addGaItem,
@@ -1292,14 +1292,14 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     onRun.y = 180 - c.h / 2;
   }
   const ga: Record<string, GaItem> = { trunk1, trunk2, doorIsolatorBody: qBody, earthBar1: bar1, earthBar2: bar2, running: ga1, lamp1: ga2, lamp2: ga3, lampTest: ga4, estop: ga5, mode: ga6, inhibit: ga7, phasePlate, phase1: phaseGa[0]!, phase2: phaseGa[1]!, phase3: phaseGa[2]! };
-  // Beside the plate (E150): a Panel data table as it starts, and a second headed BUILD NOTES with the build rows
-  // ticked and one row of its own.
-  parts.panelData = addElement(p, doorPlate!.id, "paneldata", [76, 6]);
+  // Beside the plate's view on its layout sheet (E150; v0.9 E14: held once on the project, in the Panel window, and no
+  // longer on the surface): a Panel data table showing the panel data as it starts, and one showing the build notes,
+  // the build rows ticked and one row of its own.
+  parts.panelData = addElement(p, plateSheet.id, "paneldata", [76, 6]);
   const build = PANEL_DATA_ROWS.findIndex((r) => r.key === "encMaterial");
-  const rows = panelData(parts.panelData).map((r, i) => ({ ...r, on: i >= build, value: i >= build ? r.example || "Yes" : "" }));
-  parts.buildNotes = addElement(p, doorPlate!.id, "paneldata", [76, 39], {
-    params: { heading: "BUILD NOTES", data: panelDataJson([...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r))) },
-  });
+  const rows = panelSet(p, "build").map((r, i) => ({ ...r, on: i >= build, value: i >= build ? r.example || "Yes" : "" }));
+  setPanelSet(p, "build", [...addPanelDataRow(rows, "Cable glands")].map((r) => (r.own ? { ...r, value: "Nylon, IP68" } : r)));
+  parts.buildNotes = addElement(p, plateSheet.id, "paneldata", [76, 39], { params: { which: "build" } });
   // ---------------------------------------------------------------- 15. Details (E185, E187, E193)
   // On the door: A, made as the Detail tool's click on the PHASES plate makes it (E185), round the plate and its lamps;
   // B, a tall one dragged round RUNNING and LAMP TEST; C and D, clicks on MODE and the emergency stop. On the plate

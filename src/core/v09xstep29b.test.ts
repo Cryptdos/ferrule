@@ -45,7 +45,7 @@ describe("v0.9 E12: Arrange as net, a surface locked in place, the door edited f
     expect(() => lockSurface(ks, ks.pages[0]!.id, true)).toThrow();
   });
   test("locked is kept in the file; the format moved on", () => {
-    expect(FORMAT_VERSION).toBe(89);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(89);
     const { project: ks } = buildKs01(null);
     const plate = surfacesOf(ks).find((s) => s.title === "Backplate: C1 R1")!;
     lockSurface(ks, plate.id, true);

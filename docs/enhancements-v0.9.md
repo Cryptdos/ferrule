@@ -176,7 +176,7 @@
 
   **To look at once built.** KS-01's layouts exported: the views laid out as an orthographic set across pages; its panel data and build notes on a sheet of their own.
 
-- [ ] **E14. One place for the panel's settings.** *Feature. Layout. E4, E9. The panel's details (`ga.enclosure`), *Panel's rules of thumb* (`project.layoutRules`, in a surface's settings), panel data and build notes (Annotate). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: a *Panel* window from Layout's bar.*
+- [x] **E14. One place for the panel's settings.** *Built: PR 488.* *Feature. Layout. E4, E9. The panel's details (`ga.enclosure`), *Panel's rules of thumb* (`project.layoutRules`, in a surface's settings), panel data and build notes (Annotate). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: a *Panel* window from Layout's bar.*
 
   **What's wanted.** *Your remarks:* the panel's details, its rules of thumb and its panel data and build notes have no one place where they're all set up.
 

@@ -55,8 +55,8 @@ describe("v0.9 E9: three layout checks, each a figure to set", () => {
     expect(checkProject(p).filter((f) => ROOM.test(f.message) || SPARE.test(f.message) || CLEAR.test(f.message)).every((f) => f.level === "info")).toBe(true);
   });
 
-  test("the interface: the panel's figures in a surface's settings, Clear above and below on a device", () => {
-    expect(src("web/components/GaProps.svelte")).toContain("Panel's rules of thumb, and the pack's fixings");
+  test("the interface: the panel's figures in the Panel window (v0.9 E14; they were a surface's settings), Clear above and below on a device", () => {
+    expect(src("web/components/PanelWindow.svelte")).toContain("Room from trunking (mm)");
     expect(src("web/components/DeviceProps.svelte")).toContain("Clear above <input");
   });
 });

@@ -12,7 +12,7 @@ import { colourText } from "./wirecolours";
 import { contactMade, isSwitch, isTimed, linkPlace, locate, masterOf, xrefText } from "./xref";
 import { resolveFields } from "./fields";
 import { billOfMaterials, cutList, pieceNumbers } from "./schedules";
-import { cutTableRows } from "./annotations";
+import { panelSet, PANEL_SET_HEADINGS, type PanelSet, cutTableRows } from "./annotations";
 import { labelOnLinkEnd, routeOf, wireLabelOf } from "./wires";
 import { controllerMapEntries, makerModel, moduleTitle, otherSection, otherViewPlaces } from "./modules";
 import { legendEntries, revisionRows, wireSizeRows } from "./annotations";
@@ -140,6 +140,14 @@ function elementTextsOf(el: Element, project: Project): GeometryText {
     // A set its block lists (v0.8 E329, E337: *List each* and *Columns* in the block's Properties): its rows.
     const parts = blockParts(project, String(el.params.run ?? ""), blockListing(el));
     if (parts.some((x) => "rows" in x)) t.runParts = parts;
+  }
+  // The panel's data or build notes (v0.9 E14), held once on the project: the rows ticked, and its heading.
+  if (el.symbol === "paneldata") {
+    const which: PanelSet = el.params.which === "build" ? "build" : "panel";
+    t.rows = panelSet(project, which)
+      .filter((r) => r.on)
+      .map((r) => [r.name, r.value]);
+    t.name = PANEL_SET_HEADINGS[which];
   }
   if (el.symbol === "revtable") t.rows = revisionRows(project);
   else if (el.symbol === "wiresizes") t.rows = wireSizeRows(project, el);

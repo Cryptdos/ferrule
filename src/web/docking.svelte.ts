@@ -28,7 +28,8 @@ export const docking = $state<{
 // Devices tiles too (v0.8 E222): a full window, worked beside the sheet.
 // *To draw* (v0.8 E262) tiles as Devices does, in place of Draft's Plant window.
 // *Characters and fields* (v0.8 E334) moves, minimises and tiles as the others do.
-export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars"] as const;
+// The Panel window (v0.9 E14) moves and tiles as the Supplies window does.
+export const DOCKABLE = ["todraw", "templates", "schedules", "table", "distribution", "expectations", "checks", "place", "project", "settings", "devices", "chars", "panel"] as const;
 export type DockableName = (typeof DOCKABLE)[number];
 export const isDockable = (name: string): name is DockableName => (DOCKABLE as readonly string[]).includes(name);
 
@@ -46,4 +47,5 @@ export const WINDOW_TITLES: Record<DockableName, string> = {
   settings: "Settings",
   devices: "Devices",
   chars: "Characters and fields",
+  panel: "Panel",
 };
