@@ -269,7 +269,7 @@
 
 ### Door parts and plates
 
-- [ ] **E26. A selector's and a rotary handle's positions at set angles.** *Feature. Layout, Devices. E7. `SELECTOR_ANGLES` (`ga.ts`: two positions at −45° and +45°, three at −45°, 0° and +45°, four at −67.5° to +67.5°, from straight up), `selectorPlate`, `selectorAngle`; a rotary handle's 0 straight up and I at 90° (E7). Raised 15 Dec 2026 in chat, on build 0.9.13. Rare, but worth supporting.*
+- [x] **E26. A selector's and a rotary handle's positions at set angles.** *Built: PR 476.* *Feature. Layout, Devices. E7. `SELECTOR_ANGLES` (`ga.ts`: two positions at −45° and +45°, three at −45°, 0° and +45°, four at −67.5° to +67.5°, from straight up), `selectorPlate`, `selectorAngle`; a rotary handle's 0 straight up and I at 90° (E7). Raised 15 Dec 2026 in chat, on build 0.9.13. Rare, but worth supporting.*
 
   **What's wanted.** Each position's angle set, as a clock face, for a selector and a rotary isolator handle:
 
@@ -299,13 +299,13 @@
 
   **To look at once built.** KS-01's Q10-16 handle: its link to the body on the backplate, and the body's back.
 
-- [ ] **E39. A door handle drawn as it looks.** *Tweak. Layout. E7. A rotary handle's drawing on a door (`GaLayer.svelte`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13, from a picture of a range of enclosed isolators (not kept).*
+- [x] **E39. A door handle drawn as it looks.** *Built: PR 476.* *Tweak. Layout. E7. A rotary handle's drawing on a door (`GaLayer.svelte`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13, from a picture of a range of enclosed isolators (not kept).*
 
   **What's wanted.** A rotary isolator handle drawn more like the real thing, and more pleasing to look at: a square base, the grip across it, a pointer at its end, in the handle's colour over a dark base. Generic: no maker's look or name.
 
   **To look at once built.** KS-01's door handles, rotary and lever, on the canvas and printed, at off and at on.
 
-- [ ] **E40. A door handle's type is shown on the handle.** *Tweak. Layout, Devices. E7, E33. The handle's type and lever length are on its isolator's device only (`DeviceProps.svelte`, for a device of kind *isolator*), and the handle's *Devices →* link to it does nothing (E33). Raised 15 Dec 2026 in chat, on build 0.9.13: "can't find anywhere to configure a door handle from one type to the next".*
+- [x] **E40. A door handle's type is shown on the handle.** *Built: PR 476.* *Tweak. Layout, Devices. E7, E33. The handle's type and lever length are on its isolator's device only (`DeviceProps.svelte`, for a device of kind *isolator*), and the handle's *Devices →* link to it does nothing (E33). Raised 15 Dec 2026 in chat, on build 0.9.13: "can't find anywhere to configure a door handle from one type to the next".*
 
   **What's wanted.** A handle's Properties show its type (rotary or lever) and a lever's length, from its device as its cut-out is, with *Devices →* to change them there.
 
