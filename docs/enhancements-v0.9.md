@@ -240,7 +240,7 @@
 
   **To look at once built.** KS-01's backplate mark-out: the note beside its row.
 
-- [ ] **E22. Like fitting jobs together, up to four a step.** *Tweak. Output. E10. `stepsOf` (`buildpack.ts`: things aligned at one measurement down go in one step), the fitting pages (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E22. Like fitting jobs together, up to four a step.** *Built: PR 483.* *Tweak. Output. E10. `stepsOf` (`buildpack.ts`: things aligned at one measurement down go in one step), the fitting pages (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* steps 29 to 35 are independent of each other and each is the same operation with nothing particular to it (no fixings); they could be rolled into one or two steps. Group jobs that are alike and don't depend on each other, up to four a step: more gets overwhelming. The drawing moves to the right so the table can list every item of the step.
 
