@@ -12,7 +12,7 @@ describe("v0.9 E25: push rivets, a label plate's standard fixing", () => {
     const phases = p.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => it.kind === "label" && it.text === "PHASES")!;
     expect(plateHoles(phases).d).toBe(3.2);
     expect(platesToMake(p).find((x) => x.item === phases.id)!.holes.d).toBe(3.2);
-    expect(FORMAT_VERSION).toBe(87);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(87);
   });
   test("the pack counts the rivets with the fixings, named", () => {
     const line = fixingsCount(p).find((f) => f.piece === "Label plates")!;

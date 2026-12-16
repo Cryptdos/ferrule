@@ -3,7 +3,6 @@
  * history and autosave. All model changes go through `apply`, which calls
  * the core operations, records an undo step and schedules a save.
  */
-import type { PanelView } from "../core/panelview";
 import type { Project } from "../core/model";
 import { settleProject } from "../core/elementindex";
 import { OpError } from "../core/ops";
@@ -220,10 +219,6 @@ export class Editor {
    * screen's alone, as colour check is; print and PDF are with tags, always. Kept for the project on this computer.
    */
   gaNames: boolean = $state(false);
-  /** The panel seen whole (v0.9 E8): one surface, the door beside its backplate, or unfolded. The screen's, not saved. */
-  panelView: PanelView = $state("one");
-  /** In those, the door from inside rather than its front (v0.9 E8). */
-  doorInside: boolean = $state(false);
   /** Simulate's load figures, in amps or VA (v0.8 E103): the viewer's, not the drawing's. Starts on amps. */
   simUnit: "A" | "VA" = $state("A");
   /** What load figures print on the sheet in Simulate (v0.8 E113): the viewer's, kept while the project is open. */

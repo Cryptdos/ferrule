@@ -52,6 +52,7 @@
     closeUpGap,
     newPoles,
     type WireEnd,
+    placeSurface,
   } from "../../core/ops";
   import { paperColour, settings } from "../settings.svelte";
   import { benchOf, canRotate, codeRects, endNameRects, getSymbol, isBar, isTimerCoil, labelBlockRect, ratingBlockRect, tagBlockRect, localGeometry, defaultParams, formatPoints, nearestOnOutline, outlinePoint, partPoints, viewLayout, textBounds, PLANT, type Geometry } from "../../core/symbols";
@@ -175,7 +176,12 @@
   /** The sheet a wire carried on from a link end starts on (Link…, then bare paper: A27). */
   let carryPage = "";
 
-  const page = $derived(tile ? (editor.project.pages.find((p) => p.id === editor.tilePage(tile)) ?? editor.page) : editor.page);
+  const shown = $derived(tile ? (editor.project.pages.find((p) => p.id === editor.tilePage(tile)) ?? editor.page) : editor.page);
+  /**
+   * The page drawn (v0.9 E12): a surface at 1 to 1 on the panel's canvas, its scale kept in the file for its notes and
+   * the views of it on sheets; in Annotate it's drawn at that scale by itself, as its notes are laid out, to edit them.
+   */
+  const page = $derived(shown.surface && shown.ga && editor.mode !== "annotate" ? { ...shown, ga: { ...shown.ga, scale: 1 } } : shown);
   /** What can be picked: drafting (parts, wires, rails…) or annotation (text, boxes, sections, clouds…). */
   const bench = $derived(editor.mode === "annotate" ? "annotate" : "draft");
   const clouds = $derived(cloudsOn(editor.project, page.id));
@@ -208,6 +214,8 @@
   }
 
   export function fit(): void {
+    // A surface (v0.9 E12): the panel's whole canvas.
+    if (picture) return fitPicture();
     // Fit the sheet into the part of the canvas not covered by the browser.
     const inset = covered() < box.w * 0.5 ? covered() : 0;
     const aw = Math.max(1, box.w - inset);
@@ -438,10 +446,10 @@
   /** What part of the panel this sheet shows (a door leaf, or all of it), in its own mm. */
   const frame = $derived(page.ga ? gaFrame(editor.project, page) : null);
   /**
-   * The panel seen whole (v0.9 E8): where each surface's picture sits in the panel's mm, the one worked on among them;
-   * null on one surface. The others are drawn round it at its scale, each keeping its own datum.
+   * The panel on one canvas (v0.9 E12): where each surface sits on it, at 1 to 1, the one worked on among them; null on
+   * a sheet. The others are drawn round it, each keeping its own datum; one clicked is worked on in place.
    */
-  const picture = $derived(page.ga && page.surface ? panelPicture(editor.project, page, editor.panelView, editor.doorInside) : null);
+  const picture = $derived(page.ga && page.surface && editor.mode !== "annotate" ? panelPicture(editor.project, page) : null);
   const here = $derived(picture?.find((s) => s.page.id === page.id) ?? null);
   /** A panel mm (v0.9 E8) in this sheet's units. */
   const panelUnits = (x: number, y: number): Vec => [GA_ORIGIN[0] + mmToUnits(page.ga!, x - here!.x), GA_ORIGIN[1] + mmToUnits(page.ga!, y - here!.y)];
@@ -450,7 +458,7 @@
       ? picture.filter((s) => s.page.id !== page.id).map((s) => ({ page: s.page, dx: mmToUnits(page.ga!, s.x - here.x), dy: mmToUnits(page.ga!, s.y - here.y), scale: page.ga!.scale, w: mmToUnits(page.ga!, s.w), h: mmToUnits(page.ga!, s.h) }))
       : null,
   );
-  /** The whole picture in view (v0.9 E8), as *Fit* fits a sheet: on picking a view, and on a surface opened in it. */
+  /** The whole canvas in view (v0.9 E12), as *Fit* fits a sheet. */
   function fitPicture(): void {
     if (!picture || !here || !page.ga) return;
     const pts = picture.flatMap((s) => [panelUnits(s.x, s.y), panelUnits(s.x + s.w, s.y + s.h)]).map(([x, y]): Vec => [AREA_MM.x + x * UNIT_MM, AREA_MM.y + y * UNIT_MM]);
@@ -464,17 +472,24 @@
     const mmPerPx = Math.max((x1 - x0) / aw, (y1 - y0) / bh);
     view = { x: (x0 + x1) / 2 - (inset + aw / 2) * mmPerPx, y: (y0 + y1) / 2 - (bh / 2) * mmPerPx, w: box.w * mmPerPx };
   }
-  let fittedFor: string | null = null;
-  $effect(() => {
-    // A view picked (or one surface again): the picture fitted once, not on every surface opened in it.
-    const key = `${editor.panelView}|${editor.doorInside}`;
-    if (key === fittedFor) return;
-    const first = fittedFor === null;
-    fittedFor = key;
-    if (first) return;
-    if (picture) fitPicture();
-    else if (editor.panelView === "one") fit();
+  /** Where a layout drag stops, in units (v0.8 E186): the drawing area, or on the panel's canvas (v0.9 E12) its surface's own paper. */
+  function dragBounds(): { x0: number; y0: number; x1: number; y1: number } {
+    if (!here || !page.ga) return { x0: 0, y0: 0, x1: AREA_UNITS.w, y1: AREA_UNITS.h };
+    return { x0: GA_ORIGIN[0] - 6, y0: GA_ORIGIN[1] - 9, x1: GA_ORIGIN[0] + mmToUnits(page.ga, here.w) + 6, y1: GA_ORIGIN[1] + mmToUnits(page.ga, here.h) + 5 };
+  }
+  /** How far out the view zooms (v0.9 E12): four sheets' width, or twice the panel's canvas where that's wider. */
+  const zoomOut = $derived.by(() => {
+    if (!picture || !here || !page.ga) return SHEET_MM.w * 4;
+    const xs = picture.flatMap((s) => [panelUnits(s.x, s.y)[0], panelUnits(s.x + s.w, s.y)[0]]);
+    return Math.max(SHEET_MM.w * 4, (Math.max(...xs) - Math.min(...xs)) * UNIT_MM * 2);
   });
+  /**
+   * A surface moved on the canvas (v0.9 E12): by its name over its top left, dragged; it's placed where it's let go,
+   * to the whole mm. `at` is the pointer, `from` where it was taken, in units.
+   */
+  let surfDrag: { id: string; from: Vec; at: Vec } | null = $state(null);
+  /** A surface's name tag on the canvas, at a size that reads on screen whatever the zoom. */
+  const tagSize = $derived(Math.max(0.6, (view.w / UNIT_MM) * 0.011));
   /** The surface under a point outside the one worked on (v0.9 E8), to work on it in place. */
   function surfaceAt(pt: Vec): PlacedSurface | null {
     if (!picture || !here || !page.ga) return null;
@@ -1351,7 +1366,7 @@
     e.preventDefault();
     const [mx, my] = toMm(e);
     const factor = Math.exp(e.deltaY * (held(e, "zoom-fast") ? 0.01 : 0.0015));
-    const w = Math.min(SHEET_MM.w * 4, Math.max(20, view.w * factor));
+    const w = Math.min(zoomOut, Math.max(20, view.w * factor));
     const k = w / view.w;
     view = { x: mx - (mx - view.x) * k, y: my - (my - view.y) * k, w };
   }
@@ -1791,6 +1806,10 @@
     altHeld = held(e, "layout-free");
     keepMods(e);
     pointer = toUnits(e);
+    if (surfDrag) {
+      surfDrag = { ...surfDrag, at: pointer };
+      return;
+    }
     const g = gesture;
     if (!g) return;
     if (g.kind === "pan") {
@@ -1849,8 +1868,10 @@
           const y0 = Math.min(...rs.map((r) => r.y));
           const x1 = Math.max(...rs.map((r) => r.x + r.w));
           const y1 = Math.max(...rs.map((r) => r.y + r.h));
-          const fx = x0 < 0 ? -x0 : x1 > AREA_UNITS.w ? AREA_UNITS.w - x1 : 0;
-          const fy = y0 < 0 ? -y0 : y1 > AREA_UNITS.h ? AREA_UNITS.h - y1 : 0;
+          // On the panel's canvas (v0.9 E12) there's no sheet: it stops at its surface's own paper.
+          const b = dragBounds();
+          const fx = x0 < b.x0 ? b.x0 - x0 : x1 > b.x1 ? b.x1 - x1 : 0;
+          const fy = y0 < b.y0 ? b.y0 - y0 : y1 > b.y1 ? b.y1 - y1 : 0;
           if (fx || fy) g.delta = [g.delta[0] + Math.round(fx * k * 2) / 2, g.delta[1] + Math.round(fy * k * 2) / 2];
         }
       }
@@ -2012,6 +2033,17 @@
   let heldPush: string | null = null;
 
   function onPointerUp() {
+    if (surfDrag) {
+      // A surface let go (v0.9 E12): placed there, to the whole mm; one move undone in one.
+      const d = surfDrag;
+      surfDrag = null;
+      const s = picture?.find((q) => q.page.id === d.id);
+      if (s && page.ga && (d.at[0] !== d.from[0] || d.at[1] !== d.from[1])) {
+        const k = UNIT_MM * page.ga.scale;
+        editor.apply((p) => placeSurface(p, d.id, s.x + (d.at[0] - d.from[0]) * k, s.y + (d.at[1] - d.from[1]) * k));
+      }
+      return;
+    }
     if (heldButton && sim) {
       sim.hold(heldButton, false);
       heldButton = null;
@@ -3111,6 +3143,34 @@
       {#if gaNew}
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
       {/if}
+      {#if picture && here && !sim}
+        <!-- The panel's canvas (v0.9 E12): each surface's name over its top left, dragged to move it. -->
+        {#each picture as s (s.page.id)}
+          {@const [x0, y0] = panelUnits(s.x, s.y)}
+          {@const moved = surfDrag?.id === s.page.id ? surfDrag : null}
+          {@const dx = moved ? moved.at[0] - moved.from[0] : 0}
+          {@const dy = moved ? moved.at[1] - moved.from[1] : 0}
+          {#if moved}
+            {@const [x1, y1] = panelUnits(s.x + s.w, s.y + s.h)}
+            <rect class="band" x={x0 + dx} y={y0 + dy} width={x1 - x0} height={y1 - y0} />
+          {/if}
+          <text
+            class="surface-tag"
+            class:here={s.page.id === page.id}
+            x={x0 + dx}
+            y={y0 + dy - tagSize * 0.6}
+            font-size={tagSize}
+            role="button"
+            tabindex="-1"
+            onpointerdown={(e) => {
+              if (e.button !== 0) return;
+              e.stopPropagation();
+              const at = toUnits(e);
+              surfDrag = { id: s.page.id, from: at, at };
+            }}
+          >{s.page.title || "Surface"}</text>
+        {/each}
+      {/if}
       {#if levelGuide}
         <!-- Level with a part on the next surface (v0.9 E8): offered, nothing moves to it (R31). -->
         <line class="snap-guide level-across" x1={levelGuide[0]} y1={levelGuide[1]} x2={levelGuide[2]} y2={levelGuide[3]} />
@@ -3595,6 +3655,16 @@
     stroke-width: 0.15;
   }
   /* A snap guide while an edge or centre line matches (v0.8 E91). */
+  /* A surface's name on the panel's canvas (v0.9 E12): grabbed to move it. */
+  .surface-tag {
+    fill: var(--text-3);
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+  }
+  .surface-tag.here {
+    fill: var(--accent);
+  }
   .snap-guide {
     stroke: var(--guide);
     stroke-width: 0.12;

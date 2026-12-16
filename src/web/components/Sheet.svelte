@@ -17,7 +17,7 @@
   import ElementView from "./ElementView.svelte";
   import { benchOf, isBar } from "../../core/symbols";
   import GaLayer from "./GaLayer.svelte";
-  import { GA_ORIGIN } from "../../core/ga";
+  import { GA_ORIGIN, gaFrame, mmToUnits } from "../../core/ga";
   import type { GaItem } from "../../core/model";
   import Frame from "./Frame.svelte";
   import TitleBlock from "./TitleBlock.svelte";
@@ -72,6 +72,7 @@
     gaNames?: boolean;
     /** The panel's other surfaces drawn round this one (v0.9 E8), each moved by `dx`, `dy` units, at `scale`. */
     around?: { page: Page; dx: number; dy: number; scale: number; w: number; h: number }[] | null;
+
     /** Simulate's coils and switching parts, live on a layout (v0.9 E11). */
     simParts?: { on: Set<string>; flags: Record<string, "run" | "now">; closed: Map<string, boolean> } | null;
     /** GA items being dragged or sized: where they'd go. */
@@ -136,15 +137,24 @@
   /** Wires that share a terminal from the same side are drawn fanned in (v0.6 E46). */
   const fans = $derived(fanIn(page, (s) => routes?.get(s.id) ?? routeOf(page, s)));
   /** Terminal strip lines are drawn over the terminals they cross (v0.2.1 note 1). */
+  /** A surface on the panel's canvas (v0.9 E12): its drawn size in units, for its own paper. */
+  const onCanvas = $derived.by(() => {
+    if (!page.surface || !page.ga || !around?.length) return null;
+    const f = gaFrame(project, page);
+    return { w: mmToUnits(page.ga, f.w), h: mmToUnits(page.ga, f.h) };
+  });
   const drawOrder = $derived([...page.elements.filter((e) => e.symbol !== "strip-line"), ...page.elements.filter((e) => e.symbol === "strip-line")]);
 </script>
 
-<rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />
+<!-- On the panel's canvas (v0.9 E12) a surface is on paper of its own size, as the others round it are: no sheet. -->
+{#if !onCanvas}<rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />{/if}
 <!-- A panel's surface (v0.9 E1) isn't a sheet: no border and no title block; it's on paper only as a view on a layout sheet. -->
 {#if !page.surface}<Frame />{/if}
 {#if !bare && !page.surface}<TitleBlock {project} {page} />{/if}
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
-  {#if grid}
+  {#if onCanvas}
+    <rect class="paper" x={GA_ORIGIN[0] - 6} y={GA_ORIGIN[1] - 9} width={onCanvas.w + 12} height={onCanvas.h + 14} />
+  {:else if grid}
     <rect class="grid" x="0" y="0" width={AREA_UNITS.w} height={AREA_UNITS.h} fill="url(#ferrule-grid)" />
   {/if}
   {#each page.sections as sec (sec.id)}
@@ -236,8 +246,9 @@
       <circle cx={d[0]} cy={d[1]} r="0.35" />
     {/each}
   </g>
-  <!-- The panel seen whole (v0.9 E8): its other surfaces round the one worked on, at its scale, each where it sits;
-       notes (a table beside a plate) are left off, this one's too, so they don't fall over the next: they're edited on one surface. -->
+  <!-- The panel's canvas (v0.9 E12; E8's views): its other surfaces round the one worked on, at 1 to 1, each where it
+       sits; notes (a table beside a plate) are left off, this one's too, so they don't fall over the next: they're
+       edited in Annotate, where a surface is drawn by itself at its own scale. -->
   {#each around ?? [] as a (a.page.id)}
     <g class="around" transform="translate({a.dx} {a.dy})">
       <!-- On paper, as the surface worked on is, with room for its title and sizes. -->

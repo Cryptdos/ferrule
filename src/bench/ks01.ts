@@ -34,7 +34,7 @@ import { PANEL_DATA_ROWS, addPanelDataRow, panelData, panelDataJson } from "../c
 import { EARTH_DIST, type IoPoint, type Element, type GaItem, type Page, type ParamValue, type PlantItem, type Project, type Segment, newProject } from "../core/model";
 import { UNIT_MM, type Vec } from "../core/geometry";
 import type { ModulePattern } from "../core/modules";
-import {
+import { arrangeAsNet,
   addElement,
   addEarthBar,
   addGaItem,
@@ -2282,6 +2282,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   fillDevicesFromParts(p);
   // TIMED B's device leaves its maker's code empty (E291): the part's own stands. Filled from its part, it's cleared.
   delete p.devices!.find((d) => d.part === "TMR-INT")!.code;
+  // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  arrangeAsNet(p);
   return {
     project: p,
     sheets: { current, nosource, field, numbers, views, check, text, contacts, chain, door, feeds, doorFront, doorPlate: doorPlate!, backup, details, wtext, devices, network: netSheet, netDiagram, run: runSheet, plates: platesSheet, insideDoor, filters: filterSheet, plateDetails, legends: legendSheet, netEquipment: eqSheet, fields: fieldsSheet, fields2: fieldsSheet2, blank, below, rightSide },

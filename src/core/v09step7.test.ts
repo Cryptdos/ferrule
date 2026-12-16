@@ -17,37 +17,27 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
   const kPlate = surfacesOf(ks).find((s) => s.title === "Backplate: C1 R1")!;
   const kInside = surfacesOf(ks).find((s) => s.title === "Door: inside")!;
 
-  test("one surface is as before; a layout sheet has no picture", () => {
-    expect(panelPicture(cp, cPlate, "one")).toBeNull();
-    expect(panelPicture(ks, sheetsOf(ks)[11]!, "side")).toBeNull();
+  // Moved on by v0.9 E12: the three views are gone; every surface is on one canvas, laid out as the net was.
+  test("a layout sheet has no picture; a surface's is the whole canvas", () => {
+    expect(panelPicture(ks, sheetsOf(ks)[11]!)).toBeNull();
     expect(panelPlate(ks, sheets.rightSide)).toBe(kPlate);
+    expect(panelPicture(cp, cPlate)!.map((s) => s.page.title).sort()).toEqual(["Backplate", "Door"]);
   });
 
-  test("side by side: the door beside its backplate, level with it", () => {
-    const pic = panelPicture(cp, cPlate, "side")!;
-    expect(pic.map((s) => s.page.title)).toEqual(["Backplate", "Door"]);
-    const e = cPlate.ga!.enclosure;
-    expect(pic[1]!.x).toBe(e.w + PANEL_GAP);
-    // The same picture whichever of the two is worked on.
-    expect(panelPicture(cp, cDoor, "side")).toEqual(pic);
-  });
-
-  test("unfolded: the backplate in the middle, its side off its edge, the door beyond its hinged edge", () => {
-    const pic = panelPicture(ks, kPlate, "unfolded")!;
-    expect(pic.map((s) => s.page.title)).toEqual(["Backplate: C1 R1", "Right side", "Door"]);
-    const [plate, right, door] = pic;
-    expect(right).toMatchObject({ x: 400 + PANEL_GAP, y: 0, w: 250, h: 500 });
-    // KS-01's door is hinged on its left: beyond the plate's left edge.
-    expect(door!.x + door!.w).toBe(-PANEL_GAP);
-    expect(plate).toMatchObject({ x: 0, y: 0 });
-    // From inside, its inside in its place; the side worked on shows the same.
-    expect(panelPicture(ks, kPlate, "unfolded", true)!.map((s) => s.page.title)).toEqual(["Backplate: C1 R1", "Right side", "Door: inside"]);
-    expect(panelPicture(ks, sheets.rightSide, "unfolded")!.map((s) => s.page.id)).toEqual(pic.map((s) => s.page.id));
-    expect(panelPicture(ks, kInside, "side")!.map((s) => s.page.title)).toEqual(["Backplate: C1 R1", "Door: inside"]);
+  test("unfolded: the backplate, its side off its edge, the door beyond its hinged edge (the net, v0.9 E12)", () => {
+    const pic = panelPicture(ks, kPlate)!;
+    const at = (title: string) => pic.find((s) => s.page.title === title)!;
+    const plate = at("Backplate: C1 R1");
+    expect(at("Right side")).toMatchObject({ x: plate.x + 400 + PANEL_GAP, y: 0, w: 250, h: 500 });
+    // KS-01's door is hinged on its left: beyond the plate's left edge, its inside beyond it.
+    expect(at("Door").x + at("Door").w).toBe(plate.x - PANEL_GAP);
+    expect(at("Door: inside").x + at("Door: inside").w).toBe(at("Door").x - PANEL_GAP);
+    expect(plate.y).toBe(0);
+    expect(panelPicture(ks, sheets.rightSide)!.map((s) => s.page.id)).toEqual(pic.map((s) => s.page.id));
   });
 
   test("CP-02 unfolded: its isolator's handle on the door and its body on the plate, the guide where they're level", () => {
-    const pic = panelPicture(cp, cPlate, "unfolded")!;
+    const pic = panelPicture(cp, cPlate)!;
     const handle = cDoor.gaItems!.find((it) => it.part === "handle")!;
     const body = cPlate.gaItems!.find((it) => it.refs?.[0] === handle.refs![0] && !it.part)!;
     const at = (title: string) => pic.find((s) => s.page.title === title)!;
@@ -61,7 +51,7 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
   });
 
   test("KS-01 unfolded: DOOR ISOLATOR's handle, tied to its body behind it, level with it", () => {
-    const pic = panelPicture(ks, kPlate, "unfolded")!;
+    const pic = panelPicture(ks, kPlate)!;
     const handle = kDoor.gaItems!.find((it) => it.part === "handle")!;
     const body = kPlate.gaItems!.find((it) => it.refs?.[0] === handle.refs![0] && !it.part)!;
     const at = (title: string) => pic.find((s) => s.page.title === title)!;
@@ -70,17 +60,16 @@ describe("v0.9 E8: the panel seen whole, one surface, side by side, or unfolded"
     expect(levelAcross(ks, pic, kPlate.id, body)!.ids).toContain(handle.id);
   });
 
-  test("each surface keeps its own datum: only the picture moves it", () => {
-    const pic = panelPicture(ks, kPlate, "side")!;
+  test("each surface keeps its own datum: only its place on the canvas moves it", () => {
+    const pic = panelPicture(ks, kPlate)!;
     const f = gaFrame(ks, kPlate);
     expect([f.x0, f.y0]).toEqual([-25, -25]);
-    expect(pic[0]).toMatchObject({ x: 0, y: 0, w: 400, h: 500 });
+    expect(pic.find((s) => s.page.id === kPlate.id)).toMatchObject({ y: 0, w: 400, h: 500 });
   });
 
-  test("the bar's three, the door's switch, work on another surface in place, the guide drawn", () => {
+  test("work on another surface in place, the guide drawn (the bar's three went with v0.9 E12)", () => {
     const ev = src("web/components/EditorView.svelte");
-    expect(src("core/panelview.ts")).toContain('{ v: "one", name: "One surface" },');
-    expect(ev).toContain('label="Door from inside"');
+    expect(ev).not.toContain('label="Door from inside"');
     const cv = src("web/components/Canvas.svelte");
     expect(cv).toContain("const other = surfaceAt(pt);");
     expect(cv).toContain('class="snap-guide level-across"');

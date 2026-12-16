@@ -660,8 +660,9 @@
         </select>
       </label>
       {#if page.ga.view !== "detail"}
-      <label>
-        Scale
+      <!-- A surface is at 1 to 1 on the panel's canvas (v0.9 E12): its scale is its notes' and the views' of it on sheets. -->
+      <label title={page.surface ? "On the panel's canvas it's at 1 to 1. Its notes are laid out at this scale, and a view of it on a sheet starts at it" : undefined}>
+        {page.surface ? "Scale on paper" : "Scale"}
         <span class="scale">
           1:<input
             type="number"

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { sheetCount } from "../../core/panel";
-  import { PANEL_VIEWS, doorInside, panelDoor, panelPlate } from "../../core/panelview";
   import { benchOnArrival, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
@@ -828,17 +827,6 @@
       {#if editor.mode === "ga"}
         <!-- *Names* (v0.8 E381): beside Guides, the screen's as colour check is; print and PDF are with tags, always. -->
         <LabelButton icon="guides" label="Names" active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always" />
-      {/if}
-      {#if (editor.mode === "ga" || editor.mode === "simulate") && editor.page.surface && panelPlate(editor.project, editor.page)}
-        <!-- The panel seen whole (v0.9 E8), on Panel's surfaces: one surface, the door beside its backplate, or unfolded;
-             the door from its front or its inside. The screen's, not saved; each surface worked on in place. -->
-        <span class="sep"></span>
-        {#each PANEL_VIEWS as pv (pv.v)}
-          <LabelButton icon="guides" label={pv.name} active={editor.panelView === pv.v} onclick={() => (editor.panelView = pv.v)} title={pv.v === "one" ? "The surface by itself" : pv.v === "side" ? "The door beside its backplate, level with it" : "The net: the backplate in the middle, each side off its edge, the door beyond its hinged edge"} />
-        {/each}
-        {#if editor.panelView !== "one" && panelDoor(editor.project, panelPlate(editor.project, editor.page)!) && doorInside(editor.project, panelDoor(editor.project, panelPlate(editor.project, editor.page)!)!)}
-          <LabelButton icon="guides" label="Door from inside" active={editor.doorInside} onclick={() => (editor.doorInside = !editor.doorInside)} title="The door seen from its front, or from inside" />
-        {/if}
       {/if}
     </div>
   </header>
