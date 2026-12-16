@@ -357,7 +357,7 @@
 
   **To look at once built.** KS-01's layout text with the panel's name, on screen and exported.
 
-- [ ] **E37. A layout prints as it's drawn.** *Fix. Output, Layout. The layout on screen (`GaLayer.svelte` in the editor) beside the layouts export (the same layer in print). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E37. A layout prints as it's drawn.** *Built: PR 479.* *Fix. Output, Layout. The layout on screen (`GaLayer.svelte` in the editor) beside the layouts export (the same layer in print). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* they need to be identical, otherwise the draft and layout designs won't be the same as what's printed. Pixel-diffing KS-01's layout on screen against its export shows:
 

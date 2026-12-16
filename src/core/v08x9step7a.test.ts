@@ -28,7 +28,8 @@ describe("E231: the code is as large as fits", () => {
   });
   test("a heavy bezel, a bold black hatch, a push button's cap ring, an emergency stop's dashed head", () => {
     expect(layer).toMatch(/\.bezel \{\s*fill: #fff;\s*stroke: #000;\s*stroke-width: 0\.25;/);
-    expect(layer).toContain('stroke="#000" stroke-width="0.1"');
+    // In the lens's own units since v0.9 E37, so it scales with the part.
+    expect(layer).toContain('stroke="#000" stroke-width="0.036"');
     expect(layer).toContain('<circle class="button-in"');
     expect(layer).toContain('<circle class="head"');
   });

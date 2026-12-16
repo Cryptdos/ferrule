@@ -1948,14 +1948,14 @@ export function doorLegendText(project: Project, el: Element): string {
 }
 
 /**
- * A legend's text size, mm on the door, and whether its words are written at this scale (v0.8 E184): its engraving,
- * or larger where that would print under 1.8 mm, up to twice it; at a smaller scale still (past about 1:5.5) the words
- * would crowd the door, so the legend is drawn at its engraved size without them, and a detail at a larger scale
- * shows them.
+ * A legend's text size, mm on the door, and whether its words are written (v0.9 E37, the one rule for text at a scale):
+ * what's on the panel is drawn to scale everywhere, its engraving, the same on the canvas and in any view or export at
+ * any scale, never fitted again or wrapped differently. At a small scale it's small; a *Detail* at a larger scale shows
+ * it legibly. (v0.8 E184 raised it to 1.8 mm on paper, so a view at another scale wrapped it differently.) `scale` is
+ * kept for its callers: it no longer changes anything.
  */
-export function legendText(scale: number, base = LEGEND_TEXT_MM): { mm: number; words: boolean } {
-  const mm = Math.max(base, 1.8 * scale);
-  return mm <= base * 2 ? { mm, words: true } : { mm: base, words: false };
+export function legendText(_scale: number, base = LEGEND_TEXT_MM): { mm: number; words: boolean } {
+  return { mm: base, words: true };
 }
 export const legendTextMm = (scale: number, base = LEGEND_TEXT_MM): number => legendText(scale, base).mm;
 /** A legend's engraved text height (v0.9 E27): its legend plate's, as a label plate's is typed, else 5 mm. */

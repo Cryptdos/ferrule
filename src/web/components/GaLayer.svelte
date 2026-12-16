@@ -229,8 +229,9 @@
     <rect width="0.6" height="1.2" fill="#2f9e44" />
   </pattern>
   <!-- A lamp's lens on the door (v0.8 E141, E231): a bold diagonal hatch in black under its colour code. -->
-  <pattern id="ga-lens-hatch" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-    <line x1="0" y1="0" x2="0" y2="0.45" stroke="#000" stroke-width="0.1" />
+  <!-- In the lens's own units (v0.9 E37): it scales with the part, the same on the canvas and in any view or export. -->
+  <pattern id="ga-lens-hatch" width="0.16" height="0.16" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" patternTransform="rotate(45)">
+    <line x1="0" y1="0" x2="0" y2="0.16" stroke="#000" stroke-width="0.036" />
   </pattern>
 </defs>
 <g class="ga" data-dxf="LAYOUT">
