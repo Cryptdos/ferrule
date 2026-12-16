@@ -185,7 +185,7 @@
 
   **To look at once built.** KS-01: every panel setting in the one place; changing one there changes it where it's used.
 
-- [ ] **E15. The browser: *Panel*, then *Sheets* and *Parts*.** *Tweak. Layout, Sheets. E1, E12. `tiles.ts`, `Tiles.svelte`, the browser's groups (*Sheets*, *Panel*, *Parts*). Raised 15 Dec 2026 in chat, on build 0.9.13; reworded the same evening.*
+- [x] **E15. The browser: *Panel*, then *Sheets* and *Parts*.** *Built: PR 487.* *Tweak. Layout, Sheets. E1, E12. `tiles.ts`, `Tiles.svelte`, the browser's groups (*Sheets*, *Panel*, *Parts*). Raised 15 Dec 2026 in chat, on build 0.9.13; reworded the same evening.*
 
   **What's wanted.** *Your remarks:* the browser needs only two sections, *Sheets* and *Parts*. Rather than a set most, the bottom border of *Sheets* is draggable, setting its height up to 75% of the browser's. A *Panel* button at the top of the browser, just above *Sheets*, switches to the panel's canvas (E12).
 
@@ -194,7 +194,7 @@
 
   **To look at once built.** KS-01's browser: *Panel* at its top, opening the canvas; *Sheets*' border dragged down to its most and up; *Parts* filling the rest.
 
-- [ ] **E16. Names and Guides as buttons on the top bar.** *Tweak. Layout, the interface. The top bar's *Symbols* button and Select; *Names* (v0.8 E381) and the level guide (E8). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E16. Names and Guides as buttons on the top bar.** *Built: PR 487.* *Tweak. Layout, the interface. The top bar's *Symbols* button and Select; *Names* (v0.8 E381) and the level guide (E8). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Names* is a view option: an icon by *Symbols* on the top bar. *Guides* is a modifier: an icon button by Select.
 

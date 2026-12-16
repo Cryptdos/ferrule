@@ -71,6 +71,8 @@ export const ICONS = {
   expectations: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11"/><circle cx="5" cy="18" r="1.4"/>',
   schedules: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   // Snap guides (v0.8 E178): two boxes lined up, a dashed line along their tops.
+  // Names (v0.9 E16): a tag with words on it.
+  names: '<path d="M3 6h11l6 6-6 6H3z"/><path d="M6 10h7M6 14h5"/>',
   guides: '<rect x="3" y="9" width="7" height="10"/><rect x="14" y="9" width="7" height="7"/><path d="M2 9h20" stroke-dasharray="2 1.5"/>',
   place: '<rect x="4" y="12" width="16" height="8" rx="1"/><path d="M12 3v8M8.5 7.5L12 11l3.5-3.5"/>',
   devices: '<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h11"/><path d="M9 8h5"/>',

@@ -564,11 +564,28 @@ export class Editor {
     this.canRedo = this.redoStack.length > 0;
   }
 
+  /** The surface last worked on (v0.9 E15): *Panel* opens the canvas on it. */
+  lastSurface: string = $state("");
+
   setPage(id: string): void {
     if (id === this.pageId) return;
     this.pageId = id;
+    if (this.project.pages.find((p) => p.id === id)?.surface) this.lastSurface = id;
     this.selection = [];
     this.markSeen();
+  }
+
+  /**
+   * *Panel* (v0.9 E15): the panel's canvas, on the surface last worked on (else the first backplate, else the first
+   * surface), in Layout unless Simulate or Annotate is open. False with no surface.
+   */
+  openPanel(): boolean {
+    const surfaces = this.project.pages.filter((p) => p.surface);
+    const to = surfaces.find((p) => p.id === this.lastSurface) ?? surfaces.find((p) => p.ga?.view === "backplate") ?? surfaces[0];
+    if (!to) return false;
+    if (this.mode === "draft" || this.mode === "design") this.mode = "ga";
+    this.setPage(to.id);
+    return true;
   }
 
   /** The sheet a tile shows: the active one follows the sheet being worked on. */

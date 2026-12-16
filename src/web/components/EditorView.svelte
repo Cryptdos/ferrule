@@ -768,6 +768,10 @@
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
       {/if}
       {@render charsButton()}
+      {#if editor.mode === "ga"}
+        <!-- *Names* (v0.8 E381), a view option (v0.9 E16): an icon by Symbols, the screen's as colour check is; print and PDF are with tags, always. -->
+        <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
+      {/if}
       {/if}
       {#if editor.mode !== "simulate" && editor.mode !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
@@ -783,6 +787,10 @@
         <button class="icon" class:active={editor.tool === "select"} onclick={() => ((editor.tool = "select"), (editor.placeSymbol = null), (editor.gaPlace = null))} title="Select (S)">
           <Icon name="select" />
         </button>
+        {#if editor.mode === "ga" || editor.mode === "annotate"}
+          <!-- Snap guides (v0.8 E178), a modifier (v0.9 E16): an icon by Select, Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
+          <button class="icon" class:active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Guides: edges and middles snap to what's near while dragging, a line drawn to it. Hold Alt for one drag without"><Icon name="guides" /></button>
+        {/if}
         {#if editor.mode === "draft"}
           <button class="tool" class:active={editor.tool === "wire"} onclick={() => ((editor.tool = "wire"), (editor.placeSymbol = null))} title="Draw wires (W)">
             <Icon name="wire" /> Wire
@@ -818,15 +826,6 @@
         <!-- The build pack (v0.8 E383): the panel a stage a page, for the builder. -->
         <LabelButton icon="pdf" label="Export layouts…" active={false} onclick={() => (layoutsAsk = true)} title={exporting ? "Exporting…" : "The panel's surfaces, a page each, apart from the drawing set: each at the largest layout scale that fits"} />
         <LabelButton icon="pdf" label="Export build pack…" active={false} onclick={() => void exportPdf(false, false, true)} title={exporting ? "Exporting…" : "One PDF that walks the builder through the panel, a stage a page: what's in the box, trunking, rails, what's screwed down, what clips to each rail, the door, the plates"} />
-      {/if}
-      {#if editor.mode === "ga" || editor.mode === "annotate"}
-        <!-- Snap guides (v0.8 E178): Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
-        <span class="sep"></span>
-        <LabelButton icon="guides" label="Guides" active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Snap guides while dragging: edges and middles snap to what's near, a line drawn to it. Hold Alt for one drag without" />
-      {/if}
-      {#if editor.mode === "ga"}
-        <!-- *Names* (v0.8 E381): beside Guides, the screen's as colour check is; print and PDF are with tags, always. -->
-        <LabelButton icon="guides" label="Names" active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always" />
       {/if}
       {#if editor.mode === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->

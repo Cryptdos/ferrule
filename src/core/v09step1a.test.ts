@@ -110,7 +110,8 @@ describe("v0.9 E1 (step 1a): a panel's surfaces apart from its sheets", () => {
   }, 120_000);
 
   test("SOURCE: the browser's two groups, the new surface prompt, a surface with no border or title block", () => {
-    expect(src("components/SheetTree.svelte")).toContain('name: "Panel"');
+    // The Panel group went with v0.9 E15: the browser's Panel button opens the panel's canvas.
+    expect(src("components/Browser.svelte")).toContain("onclick={() => editor.openPanel()}");
     expect(src("components/SheetTree.svelte")).toContain(">Layout sheet</button>");
     expect(src("components/NewGaSheetDialog.svelte")).toContain('title="New surface"');
     expect(src("components/Sheet.svelte")).toContain("{#if !page.surface}<Frame />{/if}");
