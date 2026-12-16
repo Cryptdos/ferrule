@@ -588,13 +588,13 @@
 
   **To look at once built.** KS-01's B33-5 Value (its Power isn't powered) and M33-43: one mark on each *Set up*, with its hover. A point with steps left and no finding. A point with a finding and nothing left.
 
-- [ ] **E69. Picked network equipment lit on the diagram.** *Feature. Network. `NetworkView.svelte`: the diagram (`<Prims … pick={eqPick ? undefined : net?.id}>`) draws the picked network in the accent, and nothing when a piece of equipment is picked. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E69. Picked network equipment lit on the diagram.** *Built: PR 495.* *Feature. Network. `NetworkView.svelte`: the diagram (`<Prims … pick={eqPick ? undefined : net?.id}>`) draws the picked network in the accent, and nothing when a piece of equipment is picked. Raised 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* the network equipment selected doesn't highlight the network equipment on the drawing. The picked equipment's box is drawn in the accent, as a picked network's lines are.
 
   **To look at once built.** KS-01's U18-33 and U18-60 picked in turn. A network picked, as now.
 
-- [ ] **E70. A box on the diagram picks it.** *Feature. Network. The diagram on Network's pages is a picture only. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E70. A box on the diagram picks it.** *Built: PR 495.* *Feature. Network. The diagram on Network's pages is a picture only. Raised 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* should we be able to click on the box in the network view and have it select that element from the menu? A click on a piece of equipment's box picks it in Network's list and opens its page. A click on a network's line or its label picks the network. With E69, the one picked is lit. What a click on a device's or a controller's box does (they're Equipment's and Controller's, not in Network's list) is decided in the plan.
 
