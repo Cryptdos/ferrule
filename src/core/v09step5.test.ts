@@ -20,7 +20,12 @@ const ks = () => {
 };
 const unset = (p: Project) => checkProject(p).filter((f) => / has no cut-out set/.test(f.message)).map((f) => f.message);
 /** A piece's marks in the pack (v0.9 E10's *Mark out*), by what they're for. */
-const marksOn = (p: Project, of: string) => buildPack(p).find((x) => x.of === of && x.title === "Mark out")?.marks ?? [];
+// Every pass of a piece's mark-out (v0.9 E20), its marks once each.
+const marksOn = (p: Project, of: string) =>
+  buildPack(p)
+    .filter((x) => x.title === "Mark out" && (x.of === of || x.of.startsWith(`${of} (pass `)))
+    .flatMap((x) => x.marks ?? [])
+    .filter((m) => !m.done);
 const checklist = (p: Project) => buildPack(p).filter((x) => x.tables).flatMap((x) => x.tables!.find((t) => t.title === "Holes")?.rows ?? []);
 
 describe("v0.9 E6: a door isolator with no cut-out set says so", () => {

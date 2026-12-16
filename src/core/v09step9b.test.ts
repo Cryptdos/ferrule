@@ -33,8 +33,9 @@ describe("v0.9 E10 (step 9b): marking out from one datum, in running figures wit
     const door = p.pages.find((x) => x.surface && x.title === "Door")!;
     door.ga!.leaves = [{ w: 200, hinge: "left" }, { w: 200, hinge: "right" }];
     const pages = buildPack(p).filter((x) => x.title === "Mark out" && x.of.startsWith("Door: Leaf"));
-    expect(pages.map((x) => x.of)).toEqual(["Door: Leaf 1", "Door: Leaf 2"]);
-    const leaf1 = pages[0]!.runs!.filter((r) => r.dir === "v");
+    // In passes since v0.9 E20: a leaf's figures across its pages.
+    expect([...new Set(pages.map((x) => x.of.replace(/ \(pass \d+ of \d+\)$/, "")))]).toEqual(["Door: Leaf 1", "Door: Leaf 2"]);
+    const leaf1 = pages.filter((x) => x.of.startsWith("Door: Leaf 1")).flatMap((x) => x.runs!).filter((r) => r.dir === "v");
     // KS-01's lamps at 186 down on both sides of the joint.
     expect(leaf1.some((r) => r.note?.includes("level with Leaf 2"))).toBe(true);
   }, 60_000);

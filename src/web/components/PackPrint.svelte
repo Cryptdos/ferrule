@@ -170,10 +170,11 @@
         <text class="cell" x={dx + (right ? 4 : -4)} y={mf.y - 3.6} text-anchor={right ? "start" : "end"}>DATUM</text>
       {/if}
       {#each pg.marks as m, i (i)}
-        {@const heavy = !drill || m.heavy}
+        {@const heavy = (!drill || m.heavy) && !m.done}
         {@const cx = X(m.x)}
         {@const cy = Y(m.y)}
-        <g class="mark" class:light={!heavy}>
+        <!-- A mark made on an earlier pass (v0.9 E20): greyed, its figures on its own pass. -->
+        <g class="mark" class:light={!heavy} class:done={m.done}>
           {#if m.kind === "hole" || m.kind === "pilot"}
             <circle cx={cx} cy={cy} r={Math.max(0.5, (m.d ?? 2) / 2 * mf.k)} />
             <line x1={cx - 1.2} y1={cy} x2={cx + 1.2} y2={cy} /><line x1={cx} y1={cy - 1.2} x2={cx} y2={cy + 1.2} />

@@ -225,7 +225,7 @@
 
   **To look at once built.** KS-01's checklist: each table full width, every tag in full, the headings clear.
 
-- [ ] **E20. Marking out in passes, the figures 5 mm apart.** *Tweak. Output. E10. `marksOf`, `runsOf`, `splitOf` (`buildpack.ts`), the mark-out page (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E20. Marking out in passes, the figures 5 mm apart.** *Built: PR 482.* *Tweak. Output. E10. `marksOf`, `runsOf`, `splitOf` (`buildpack.ts`), the mark-out page (`PackPrint.svelte`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* marks such as 19 and 20 mm are so close on the drawing that it's hard to tell which figure is for which mark. Several mark-outs a piece, each showing only figures at least 5 mm apart; each pass adds more marks. For 4, 5, 10, 12, 15, 18 and 19 mm: the first pass 4, 10, 15; the second 5, 12, 18; the third 19.
 
