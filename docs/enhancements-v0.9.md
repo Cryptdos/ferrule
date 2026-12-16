@@ -538,7 +538,7 @@
 
   **To look at once built.** KS-01's M5-34 feedback: no warning; the same with M5-34's supply unwired: the warning.
 
-- [ ] **E63. A warning leaves a trail down to where it is.** *Tweak. Design. A point's fly-out marks a step with a warning dot (*Terminals*, on KS-01's M5-34 Feedback, with E62's supply warning), but its row's *Set up* icon has no mark (its badge counts only steps not yet set), so it's found only by opening each point. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E63. A warning leaves a trail down to where it is.** *Built: PR 468.* *Tweak. Design. A point's fly-out marks a step with a warning dot (*Terminals*, on KS-01's M5-34 Feedback, with E62's supply warning), but its row's *Set up* icon has no mark (its badge counts only steps not yet set), so it's found only by opening each point. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* there's no visual continuation of where this warning dot comes from, so it's hard to track down without clicking through all the points. A warning marks every level above it, each in the same amber:
 
@@ -555,7 +555,7 @@
 
   **To look at once built.** The Supplies window brought forward thirty times, then its *Core colour* and *Stripe* lists opened; the same in the Devices window and a fly-out.
 
-- [ ] **E65. A step's header folds it.** *Tweak. Design. The set-up fly-outs' steps (a plant's, a point's, a module's, a channel's): an open step closes only when another is opened. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E65. A step's header folds it.** *Built: PR 468.* *Tweak. Design. The set-up fly-outs' steps (a plant's, a point's, a module's, a channel's): an open step closes only when another is opened. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* clicking an expanded section header doesn't collapse it; you have to select another section, which is frustrating. A click on an open step's header folds it, showing what's set on its row; a click on a folded one opens it, as now.
 

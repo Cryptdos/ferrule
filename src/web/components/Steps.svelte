@@ -23,13 +23,17 @@
    */
   import type { Snippet } from "svelte";
   import { untrack } from "svelte";
+  import { shortWords } from "../checkdots";
 
   let { steps, open = $bindable(""), body, progress = true }: { steps: StepDef[]; open?: string; body: Snippet<[string]>; progress?: boolean } = $props();
 
   const answered = (s: StepDef) => s.answer !== undefined && s.answer !== "";
+  /** Every step folded (v0.9 E65: an open step's header clicked), not to be opened again by itself. */
+  const NONE = "~folded";
   const done = $derived(steps.filter(answered).length);
   /** Opened with nothing chosen: the first step still to answer; all answered, every one folded to its line. */
   $effect(() => {
+    if (open === NONE) return;
     if (!open || !steps.some((s) => s.key === open)) {
       const next = steps.find((s) => !answered(s))?.key ?? "";
       if (untrack(() => open) !== next) untrack(() => (open = next));
@@ -67,11 +71,13 @@
     {@const ok = answered(s)}
     <div class="step" class:open={isOpen} class:done={ok && !isOpen} data-step={s.key}>
       {#if isOpen}
-        <div class="shead">
+        <!-- Its header folds it (v0.9 E65), showing what's set on its line; a folded one's line opens it, as before. -->
+        <button class="shead" onclick={() => (open = NONE)} title="Fold it">
           <span class="num on">{i + 1}</span>
           <strong>{s.label}</strong>
           {#if s.hint}<span class="hint">{s.hint}</span>{/if}
-        </div>
+          <span class="fold" aria-hidden="true">▾</span>
+        </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
         <div class="sbody">{@render body(s.key)}</div>
       {:else}
@@ -81,6 +87,8 @@
           <span class="val" class:todo={!ok}>{ok ? s.answer : (s.hint ?? "")}{#if ok && s.auto}<span class="auto"> · set by itself</span>{/if}</span>
           {#if s.flag}<span class="dot {s.flag.level}" title={s.flag.text}></span>{/if}
           {#if ok}<span class="chg">Change</span>{/if}
+          <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
+          {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>
       {/if}
     </div>
@@ -130,7 +138,37 @@
     align-items: baseline;
     gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 8px;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .shead .fold {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 11px;
+  }
+  .shead:hover .fold {
+    color: var(--text);
+  }
+  /* Its warning's words on its folded line (v0.9 E63), the line's full width under the rest, in the level's colour. */
+  .fwords {
+    grid-column: 2 / -1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+  }
+  .fwords.warning {
+    color: var(--warn);
+  }
+  .fwords.error {
+    color: var(--error);
   }
   .shead .hint {
     font-size: 12px;

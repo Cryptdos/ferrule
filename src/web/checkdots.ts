@@ -20,6 +20,9 @@ export function plantFlags(project: Project, findings: Finding[]): Map<string, {
     if (f.level === "info") continue;
     const ids = new Set<string>();
     if (f.design?.plant) ids.add(f.design.plant);
+    // A point's finding marks the module whose channel it's on too (v0.9 E63): its trail down from Controller's list.
+    const on = onChannel(project, f);
+    if (on) ids.add(on.module);
     for (const id of f.ids ?? []) if (viewOwner.has(id)) ids.add(viewOwner.get(id)!);
     for (const id of ids) {
       const was = out.get(id);
@@ -37,4 +40,49 @@ export function elementFlags(findings: Finding[]): Map<string, Flag> {
     for (const id of f.ids ?? []) out.set(id, worse(out.get(id), f.level));
   }
   return out;
+}
+
+/** The channel a finding's point is on, if it's a plant's point given one (v0.9 E63). */
+function onChannel(project: Project, f: Finding): { module: string; point: string } | undefined {
+  if (!f.design?.point) return undefined;
+  const p = project.plant.find((x) => x.id === f.design!.plant);
+  if (!p || p.module) return undefined;
+  return p.points?.find((q) => q.name === f.design!.point)?.channel;
+}
+
+/**
+ * A channel's mark (v0.9 E63): its own findings (about the module and the channel in Design) and those about the point
+ * on it, its worst and their words, so a warning on a plant's point is followed down from Controller as from Equipment.
+ */
+export function channelFlags(project: Project, findings: Finding[]): Map<string, { level: Flag; n: number; said: string }> {
+  const out = new Map<string, { level: Flag; n: number; said: string }>();
+  for (const f of findings) {
+    if (f.level === "info" || f.expectation) continue;
+    const own = f.design?.point && project.plant.find((x) => x.id === f.design!.plant)?.module ? { module: f.design.plant, point: f.design.point } : undefined;
+    const at = own ?? onChannel(project, f);
+    if (!at) continue;
+    const key = `${at.module}:${at.point}`;
+    const was = out.get(key);
+    out.set(key, { level: worse(was?.level, f.level), n: (was?.n ?? 0) + 1, said: [was?.said, f.message].filter(Boolean).join("\n") });
+  }
+  return out;
+}
+
+/** A point's *Set up* mark (v0.9 E63): Check's findings about it that aren't an expectation's (those are *Exp*'s dot). */
+export function setUpFlag(findings: Finding[], plant: string, point: string): { level: Flag; said: string } | undefined {
+  const fs = findings.filter((f) => f.level !== "info" && !f.expectation && f.design?.plant === plant && f.design.point === point);
+  if (!fs.length) return undefined;
+  return { level: fs.some((f) => f.level === "error") ? "error" : "warning", said: fs.map((f) => f.message).join("\n") };
+}
+
+/**
+ * A finding's words cut to a row's room (v0.9 E63): its reason, after the point's own name (the words after the first
+ * *;*, where there's one), then cut at a word with *…*.
+ */
+export function shortWords(text: string, max = 48): string {
+  const i = text.indexOf("; ");
+  const why = (i > 0 ? text.slice(i + 2) : text).trim();
+  if (why.length <= max) return why;
+  const cut = why.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 12)).trim()}…`;
 }

@@ -17,6 +17,7 @@
   /** `bare` (v0.8 E348): on its plant's page, in its *Points* card, the table neither heads itself nor says the page's tag. */
   import Icon from "./Icon.svelte";
   import { expectationDot, interlockDot, interlocksApply, stepsLeft } from "../pointstatus";
+  import { setUpFlag } from "../checkdots";
   let { editor, only, bare = false }: { editor: Editor; only?: string[]; bare?: boolean } = $props();
 
   const groups = $derived(only ? [{ name: "", panel: undefined as true | undefined, plant: editor.project.plant.filter((p) => only.includes(p.id)) }] : systemGroups(editor.project));
@@ -123,9 +124,10 @@
                     <td class="acts" class:ptpick={pointPicked}>
                       {#if pt}
                         {@const left = stepsLeft(p, pt).left}
+                        {@const sf = setUpFlag(editor.findings, p.id, pt.name)}
                         {@const ed = expectationDot(editor.project, p, pt, editor.findings)}
                         {@const id = interlockDot(editor.project, p, pt, editor.findings)}
-                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{left ? `: ${left} still to set` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if left}<span class="d warning">{left}</span>{/if}</button>
+                        <button class="ib" class:open={pointPicked && editor.pointTab === "setup"} title="Set up{left ? `: ${left} still to set` : ""}{sf ? `\nCheck: ${sf.said}` : ""}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "setup"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="setup" size={14} />{#if left}<span class="d warning">{left}</span>{/if}{#if sf}<span class="m {sf.level}" title={sf.said}>!</span>{/if}</button>
                         <button class="ib" class:open={pointPicked && editor.pointTab === "expectations"} title="Expectations: {ed.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "expectations"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="expectations" size={14} />{#if ed.n}<span class="d {ed.level}">{ed.n}</span>{/if}</button>
                         {#if interlocksApply(pt)}
                           <button class="ib" class:open={pointPicked && editor.pointTab === "interlocks"} title="Interlocks: {id.said}" onclick={(e) => (e.stopPropagation(), (editor.pointTab = "interlocks"), (editor.designPick = { plant: [p.id], point: pt.name }))}><Icon name="interlock" size={14} />{#if id.n}<span class="d {id.level}">{id.n}</span>{/if}</button>
@@ -198,6 +200,26 @@
   }
   .d.count {
     background: var(--accent);
+  }
+  /* Check's mark on its Set up (v0.9 E63), apart from the steps' count: a small flag at its foot, amber or red. */
+  .m {
+    position: absolute;
+    bottom: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 12px;
+    text-align: center;
+    color: var(--on-accent);
+  }
+  .m.warning {
+    background: var(--warn);
+  }
+  .m.error {
+    background: var(--error);
   }
   .side {
     color: var(--accent);
