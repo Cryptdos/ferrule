@@ -5,7 +5,7 @@
  * a copy first.
  */
 import { SURFACE_TITLES, sheetCount } from "./panel";
-import { PLATE_COLOURS, PLATE_SYMBOLS } from "./plates";
+import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
@@ -2972,7 +2972,7 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     const lp: NonNullable<GaItem["legendPlate"]> = {};
     if (want.colour && want.colour !== "white" && PLATE_COLOURS.some((c) => c.value === want.colour)) lp.colour = want.colour;
     if (want.fixing === "2" || want.fixing === "4") lp.fixing = want.fixing;
-    if (typeof want.holeMm === "number" && want.holeMm > 0 && want.holeMm !== 4) lp.holeMm = want.holeMm;
+    if (typeof want.holeMm === "number" && want.holeMm > 0 && want.holeMm !== PLATE_HOLE_MM) lp.holeMm = want.holeMm;
     // A label plate's other features (v0.9 E27): a symbol (an arrow's way), its text heights; 5 mm and none are unset.
     if (want.symbol && PLATE_SYMBOLS.some((x) => x.value === want.symbol)) lp.symbol = want.symbol;
     if (lp.symbol === "arrow" && want.arrow && want.arrow !== "up") lp.arrow = want.arrow;
@@ -3002,7 +3002,7 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     }
     if ("holeMm" in patch) {
       if (patch.holeMm !== undefined && !(patch.holeMm > 0)) throw new OpError("A hole's diameter is more than 0 mm");
-      if (patch.holeMm && patch.holeMm !== 4) it.holeMm = patch.holeMm;
+      if (patch.holeMm && patch.holeMm !== PLATE_HOLE_MM) it.holeMm = patch.holeMm;
       else delete it.holeMm;
     }
     if ("text2Mm" in patch) {

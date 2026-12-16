@@ -8,7 +8,7 @@
  */
 import { isEquipmentKind, netPortsOf } from "./equipment";
 import type { StripSetup } from "./strips";
-import { PLATE_COLOURS, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
+import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS, type PlateArrow, type PlateColour, type PlateSymbol } from "./plates";
 import { spreadBlock } from "./blocks";
 import { PLANT_VIEW_KEYS, labelWidthFor } from "./ops";
 import { parseProjectDevices } from "./devices";
@@ -824,7 +824,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "label" && PLATE_SYMBOLS.some((c) => c.value === it.symbol) ? { symbol: it.symbol as PlateSymbol } : {}),
       ...(it.kind === "label" && it.symbol === "arrow" && ["down", "left", "right"].includes(it.arrow as string) ? { arrow: it.arrow as PlateArrow } : {}),
       ...(it.kind === "label" && (it.fixing === "4" || it.fixing === "adhesive") ? { fixing: it.fixing } : {}),
-      ...(it.kind === "label" && typeof it.holeMm === "number" && it.holeMm > 0 && it.holeMm !== 4 ? { holeMm: it.holeMm } : {}),
+      ...(it.kind === "label" && typeof it.holeMm === "number" && it.holeMm > 0 && it.holeMm !== PLATE_HOLE_MM ? { holeMm: it.holeMm } : {}),
       ...(it.kind === "label" && typeof it.text2Mm === "number" && it.text2Mm > 0 ? { text2Mm: it.text2Mm } : {}),
       ...(it.kind === "detail" && typeof it.around === "string" && it.around ? { around: it.around } : {}),
       ...(it.kind === "label" && typeof it.plateNo === "number" && Number.isInteger(it.plateNo) && it.plateNo > 0 ? { plateNo: it.plateNo } : {}),
@@ -908,7 +908,7 @@ function legendPlateOf(v: unknown): { legendPlate?: GaItem["legendPlate"] } {
   const lp = {
     ...(PLATE_COLOURS.some((c) => c.value === o.colour && c.value !== "white") ? { colour: o.colour as PlateColour } : {}),
     ...(o.fixing === "2" || o.fixing === "4" ? { fixing: o.fixing as "2" | "4" } : {}),
-    ...(typeof o.holeMm === "number" && o.holeMm > 0 && o.holeMm !== 4 ? { holeMm: o.holeMm } : {}),
+    ...(typeof o.holeMm === "number" && o.holeMm > 0 && o.holeMm !== PLATE_HOLE_MM ? { holeMm: o.holeMm } : {}),
     // A label plate's other features (v0.9 E27).
     ...(PLATE_SYMBOLS.some((x) => x.value === o.symbol) ? { symbol: o.symbol as PlateSymbol } : {}),
     ...(o.symbol === "arrow" && (o.arrow === "down" || o.arrow === "left" || o.arrow === "right") ? { arrow: o.arrow as PlateArrow } : {}),

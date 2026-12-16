@@ -25,7 +25,7 @@ import {
   throughPlate,
 } from "./ga";
 import type { GaItem, Page, Project } from "./model";
-import { FIXING_NAMES, fitPlateText, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, type PlateArrow } from "./plates";
+import { FIXING_NAMES, fitPlateText, plateColours, plateFitNote, plateRoom, plateFixing, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolName, PLATE_HOLE_MM, type PlateArrow } from "./plates";
 import { displayTag } from "./tags";
 import { textWidth } from "./textwidth";
 
@@ -206,7 +206,7 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
     lines: lines.map((t, i) => ({ text: t, mm: sz[i]!, at: [left + (w - left) / 2, LEGEND_PLATE_CLEAR + sz.slice(0, i).reduce((a, x) => a + x * 1.3, 0) + sz[i]! / 2] as [number, number], anchor: "middle" })),
     captions: [],
     cutouts: [],
-    holes: { d: 4, at: [] },
+    holes: { d: PLATE_HOLE_MM, at: [] },
     fixing: "Adhesive",
   });
 }
@@ -245,7 +245,7 @@ function throughLegendPlate(project: Project, page: Page, it: GaItem, lines: str
     })(),
     captions: [],
     cutouts: [cutoutOn(project, { ...it, x: box.x, y: box.y } as GaItem, it)].filter((c) => !!c),
-    holes: { d: 4, at: [] },
+    holes: { d: PLATE_HOLE_MM, at: [] },
     fixing: "Adhesive",
   });
 }
@@ -272,7 +272,7 @@ function selectorLegendPlate(project: Project, page: Page, it: GaItem): PlateToM
       ...sp.labels.map((l, i) => ({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" as const })),
     ],
     cutouts: [cutoutOn(project, { ...it, x: sp.x, y: sp.y } as GaItem, it)].filter((c) => !!c),
-    holes: { d: 4, at: [] },
+    holes: { d: PLATE_HOLE_MM, at: [] },
     fixing: "Adhesive",
   });
 }
@@ -288,7 +288,7 @@ function ownLegendPlate(it: GaItem, p: PlateToMake): PlateToMake {
   if (!lp) return p;
   const colour = plateColours({ colour: lp.colour });
   if (!lp.fixing) return { ...p, colour };
-  const d = lp.holeMm && lp.holeMm > 0 ? lp.holeMm : 4;
+  const d = lp.holeMm && lp.holeMm > 0 ? lp.holeMm : PLATE_HOLE_MM;
   const g = 2.5 * d;
   const gy = lp.fixing === "4" ? g : 0;
   const mv = (at: [number, number]): [number, number] => [at[0] + g, at[1] + gy];

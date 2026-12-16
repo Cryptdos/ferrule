@@ -1715,7 +1715,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.8.x16, step 13, under the symbols: E373, a plate whose line wraps at its space (BUS ENERGISED on two lines) and
   // one whose word won't fit (drawn, amber on screen; Properties and Check say so); E374, three plates at 3, 5 and 8 mm,
   // their second lines half that; E376, a plate made wider after its detail, the detail and its frame wider with it.
-  plateAt(20, 430, 50, 30, "BUS ENERGISED", 5);
+  // Its holes kept at Ø4 (v0.9 E25 made Ø3.2 the start), so its words still wrap as E373's case.
+  const busPlate = plateAt(20, 430, 50, 30, "BUS ENERGISED", 5);
+  updateGaItem(p, platesSheet.id, busPlate.id, { holeMm: 4 });
   plateAt(90, 430, 40, 15, "UNINTERRUPTIBLE", 5);
   for (const [i, mm] of [3, 5, 8].entries()) {
     const pl = plateAt(150 + i * 90, 430, 80, 40, "FIRST LINE\nSECOND", mm);
