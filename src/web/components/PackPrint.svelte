@@ -15,24 +15,24 @@
   const pages = $derived(buildPack(project));
   const T = 2.4;
   const LINE = T * 1.35;
-  /** The step's box: what to take for it, at the top left. */
-  const BOX = { x: 10, y: PLATES_TOP, w: 100 };
+  /** The step's box: what to take for it, at the left, wider so every item of the step is listed (v0.9 E22). */
+  const BOX = { x: 10, y: PLATES_TOP, w: 118 };
   const boxCols = [
     { title: "No.", w: 8 },
-    { title: "What", w: 66 },
-    { title: "Size, mm", w: 26 },
+    { title: "What", w: 82 },
+    { title: "Size, mm", w: 28 },
   ];
   const boxX = boxCols.reduce<number[]>((a, _c, i) => [...a, i ? a[i - 1]! + boxCols[i - 1]!.w : 0], []);
-  /** The drawing's room: the page's width, under the step's box, down to the foot; a margin round it for dimensions
-   *  that run out past the plate's edges. */
-  const ROOM = { x: 10, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
+  /** The drawing's room (v0.9 E22): to the right of the step's box, from the top down to the foot; a margin round it
+   *  for dimensions that run out past the plate's edges. */
+  const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + (r.note ? 2 : 1), 0);
 
   /** The drawing's place and scale, and each dimension's level. */
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
     if (!pg.area) return null;
-    const top = BOX.y + (boxLines(pg) + 1) * LINE + 4;
+    const top = BOX.y - LINE;
     const w = ROOM.r - ROOM.x - 2 * ROOM.margin;
     const h = ROOM.b - top - ROOM.margin;
     const k = Math.min(w / pg.area.w, h / pg.area.h);
