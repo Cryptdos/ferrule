@@ -383,13 +383,13 @@
 
   **To look at once built.** KS-01 in Design: Check opened over a point's open fly-out, both usable; Check from Draft, the same window.
 
-- [ ] **E42. Design's bar: its buttons in their usual place.** *Tweak. Design. v0.8 E348 (the bar's *Check* and *Schedules* pushed right; *Place as sheet* and *Export PDF* on a network's page). `DesignView.svelte`, the bar's snippets. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E42. Design's bar: its buttons in their usual place.** *Built: PR 466.* *Tweak. Design. v0.8 E348 (the bar's *Check* and *Schedules* pushed right; *Place as sheet* and *Export PDF* on a network's page). `DesignView.svelte`, the bar's snippets. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* why are these right justified? We've not done this before. The bar's buttons follow on from the left after the views, as other bars' do: *Check*, *Schedules*, *Devices* (E43), then *Place as sheet* and *Export PDF*, moved up from the network's page, enabled where the view has something to place or export.
 
   **To look at once built.** Design's bar on each view; *Place as sheet* and *Export PDF* on Network.
 
-- [ ] **E43. Devices is a window, from Design's bar.** *Tweak. Design, Devices. Rewords R12 (*Parts' Devices opened in Design*); v0.8 E348 (Devices as Parts' tab). `DesignView.svelte` (`partsShow === "devices"`: Parts' *Parts* and *Devices* tabs, with *Project* and *Library* inside), `DevicesWindow.svelte`. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E43. Devices is a window, from Design's bar.** *Built: PR 466.* *Tweak. Design, Devices. Rewords R12 (*Parts' Devices opened in Design*); v0.8 E348 (Devices as Parts' tab). `DesignView.svelte` (`partsShow === "devices"`: Parts' *Parts* and *Devices* tabs, with *Project* and *Library* inside), `DevicesWindow.svelte`. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* there's no Devices button in Design's top bar; Parts → Devices shows a Devices tab, and we voted against nested tabs; Devices should remain a window, as it is everywhere else. A *Devices* button on Design's bar opens the Devices window; Parts' *Devices* tab goes, and Parts' list head's *Devices* opens the window.
 
