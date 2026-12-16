@@ -16,7 +16,8 @@ describe("v0.9 E10 (step 9b): marking out from one datum, in running figures wit
 
   test("a row of three or more evenly pitched says so", () => {
     const runs = runsOf({ w: 600, h: 400 }, [hole(100, 50), hole(200, 50), hole(300, 50), hole(100, 90), hole(150, 90), hole(300, 90)]);
-    expect(runs.find((r) => r.dir === "v" && r.at === 50)!.note).toBe("equal pitches 100");
+    // Said as a builder would since v0.9 E21.
+    expect(runs.find((r) => r.dir === "v" && r.at === 50)!.note).toBe("3 at 100 mm centres");
     expect(runs.find((r) => r.dir === "v" && r.at === 90)!.note).toBeUndefined();
   });
 

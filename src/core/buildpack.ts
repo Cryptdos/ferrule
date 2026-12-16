@@ -150,6 +150,35 @@ function nameOf(project: Project, it: GaItem): string {
 export const PACK_STEP_MAX = 6;
 /** The first pages' lines a column (the cut list, the parts to fit, the checklist). */
 export const PACK_BOX_LINES = 38;
+/** The lines a checklist table's heading, its head row and the gap before the next take (v0.9 E19). */
+export const PACK_TABLE_HEAD = 4;
+/** A checklist table's columns, mm from its left, full width (v0.9 E19): Holes', and Parts to fit's. */
+export const checklistCols = (title: string, full: number): number[] => (title === "Holes" ? [0, 110, 170, full] : [0, 120, 150, full]);
+/**
+ * A checklist cell's lines (v0.9 E19: nothing cut short with *…*): its words onto more lines at its column's width, a
+ * list of tags broken after a comma, at the cell's 2.4 mm.
+ */
+export function cellLines(text: string, widthMm: number, t = 2.4): string[] {
+  const max = Math.max(4, Math.floor((widthMm - 1) / (t * 0.55)));
+  const out: string[] = [];
+  let line = "";
+  for (const w of text.split(/(?<=,) |\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${w}` : w;
+    if (next.length > max && line) {
+      out.push(line);
+      line = w;
+    } else line = next;
+  }
+  if (line || !out.length) out.push(line);
+  return out;
+}
+/** A checklist row's height in lines (v0.9 E19): its tallest cell's. */
+export const rowLines = (title: string, row: string[], full: number): number => {
+  const cols = checklistCols(title, full);
+  return Math.max(1, ...row.map((c, j) => cellLines(c, cols[j + 1]! - cols[j]!).length));
+};
+/** The checklist's full width, mm: the page's less its margins. */
+export const CHECKLIST_W = 277;
 
 /**
  * Things in fitting order cut into steps (v0.8 E386): one a step, or a run of alike ones (`key`) that sit side by side,
@@ -349,7 +378,8 @@ export function runsOf(piece: Pick<Piece, "w" | "h">, marks: PackMark[], opts: {
     const row = [...(rows.get(y) ?? [])].sort((a, b) => a - b);
     if (row.length >= 3) {
       const gaps = row.slice(1).map((x, i) => x - row[i]!);
-      if (gaps.every((g) => Math.abs(g - gaps[0]!) <= 1)) notes.push(`equal pitches ${gaps[0]}`);
+      // Said as a builder would (v0.9 E21): *3 at 145 mm centres*, how many marks and the even gap between them.
+      if (gaps.every((g) => Math.abs(g - gaps[0]!) <= 1)) notes.push(`${row.length} at ${gaps[0]} mm centres`);
     }
     for (const o of opts.level ?? []) if (o.ys.has(y)) notes.push(`level with ${o.name}`);
     return { dir: "v", at: y, text: String(y), check: String(H - y), ...(notes.length ? { note: notes.join(", ") } : {}) };
@@ -422,20 +452,35 @@ export function buildPack(project: Project): PackPage[] {
       const cut = pg.cut,
         parts = pg.parts ?? [],
         fix = pg.fixings ?? [];
-      const n = Math.max(1, Math.ceil(Math.max(cut.length + fix.length + (fix.length ? 3 : 0), parts.length) / PACK_BOX_LINES));
+      // A fixing's words in full take more lines where long (v0.9 E25).
+      const fixLines = fix.reduce((a, r) => a + cellLines(r[1] ?? "", (277 - 10) / 2 - 64).length, 0);
+      const n = Math.max(1, Math.ceil(Math.max(cut.length + fixLines + (fix.length ? 3 : 0), parts.length) / PACK_BOX_LINES));
       for (let i = 0; i < n; i++)
         out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, cut: cut.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES), parts: parts.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES), fixings: i === n - 1 ? fix : [] });
       continue;
     }
     if (pg.tables) {
-      // The checklist, a page a table's worth of lines.
-      const lines = pg.tables.flatMap((t) => t.rows.map((r) => ({ t, r })));
-      const n = Math.max(1, Math.ceil(lines.length / PACK_BOX_LINES));
-      for (let i = 0; i < n; i++) {
-        const these = lines.slice(i * PACK_BOX_LINES, (i + 1) * PACK_BOX_LINES);
-        const tables = pg.tables.map((t) => ({ ...t, rows: these.filter((l) => l.t === t).map((l) => l.r) })).filter((t) => t.rows.length);
-        out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables });
+      // The checklist (v0.9 E19): its tables one under another, full width, carried on to the next page where they're
+      // long; a table started on a page takes its heading and its head row too.
+      const pages: NonNullable<PackPage["tables"]>[] = [[]];
+      let used = 0;
+      for (const t of pg.tables) {
+        let rows = t.rows;
+        do {
+          if (used + PACK_TABLE_HEAD + 1 > PACK_BOX_LINES && pages.at(-1)!.length) {
+            pages.push([]);
+            used = 0;
+          }
+          // As many rows as their lines fit (a long list of tags takes more than one), at least one.
+          let room = 0;
+          let lines = 0;
+          while (room < rows.length && (room === 0 || used + PACK_TABLE_HEAD + lines + rowLines(t.title, rows[room]!, CHECKLIST_W) <= PACK_BOX_LINES)) lines += rowLines(t.title, rows[room++]!, CHECKLIST_W);
+          pages.at(-1)!.push({ ...t, rows: rows.slice(0, room) });
+          used += PACK_TABLE_HEAD + lines;
+          rows = rows.slice(room);
+        } while (rows.length);
       }
+      pages.forEach((tables, i) => out.push({ ...pg, title: i ? `${pg.title} (continued)` : pg.title, tables }));
       continue;
     }
     out.push({ ...pg, step: ++step });
