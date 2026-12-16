@@ -49,6 +49,7 @@ describe("E382: a cut list", () => {
     const sch = src("components/SchedulesDialog.svelte");
     expect(sch).toContain('onclick={() => (tab = "cut")}');
     expect(sch).toContain("cut list.csv");
-    expect(src("components/GaLayer.svelte")).toContain(':global(body.printing) .ga .pieceno');
+    // A rail's number on screen in its place since v0.9 E17; the cut number is the cut list's alone.
+    expect(src("components/GaLayer.svelte")).toContain(':global(body.printing) .ga .railno');
   });
 });
