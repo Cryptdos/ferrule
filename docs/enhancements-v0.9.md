@@ -561,6 +561,51 @@
 
   **To look at once built.** KS-01's U1-8 set-up: *Device* opened, its header clicked, folded; a point's *Signal* the same.
 
+## From testing 0.9.49
+
+*Logged 16 Dec 2026 from your first look at 0.9.49's Design screenshots; E71 the same afternoon. Planned and built the same day as v0.9's third build, `design-v0.9.x2.md`. Pointers are as read at 0.9.49.*
+
+- [ ] **E66. Check's window wide enough to read.** *Tweak. Check. `ChecksDialog.svelte`: `<Modal title="Check" … width={400}>`, the width Check's window had outside Design before v0.9. E41 made it the one Check window everywhere without widening it, so a finding's words wrap over three or four lines. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* why is Check so thin? It opens at a width where a finding reads on a line or two, in line with the other windows of its kind (the Expectations window is 960). It can then be sized by its edges, as every window can (E71).
+
+  **To look at once built.** KS-01 in Design with Check opened: the *Wiring* warnings. The same in Draft and Layout, and with Check tiled.
+
+- [ ] **E67. Back to the controller's overview from a module.** *Tweak. Controller. `ControllerView.svelte`: the overview (E47) shows while the controller itself is picked. From a module, the only way back is the controller's row at the list's head (*▾ A5-6 Test controller · 6 modules*), which reads as a heading and also opens the controller's settings (`ctrlSetUp`). Raised 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* how do you go back to viewing the controller overview after clicking on a module? An *Overview* row of the controller's own at the list's head shows the overview without opening its settings. A click on the open module's row again goes back to it too.
+
+  **To look at once built.** KS-01's A5-6: a module opened, then back to the overview each way. The same on CP-02.
+
+- [ ] **E68. One mark on a point's *Set up*.** *Tweak. Design. `DesignTable.svelte`: a point's *Set up* button carries two marks, both amber. One is a round count of the steps left to set, at its top right (`.d`, v0.8 E346). The other is a square *!* at its foot for a Check finding (`.m`, E63). Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* why does it have two symbols, the dot count and something below it? *Ruled:* make them one mark, avoiding clutter and redundancy. The mark sits where the count is now:
+  - it shows the steps left to set, in Check's colour where Check has a finding on the point (red for an error);
+  - it shows a *!* where there's a finding and nothing left to set;
+  - its hover says both.
+
+  The same holds wherever E63's mark sits beside a count.
+
+  **To look at once built.** KS-01's B33-5 Value (its Power isn't powered) and M33-43: one mark on each *Set up*, with its hover. A point with steps left and no finding. A point with a finding and nothing left.
+
+- [ ] **E69. Picked network equipment lit on the diagram.** *Feature. Network. `NetworkView.svelte`: the diagram (`<Prims … pick={eqPick ? undefined : net?.id}>`) draws the picked network in the accent, and nothing when a piece of equipment is picked. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* the network equipment selected doesn't highlight the network equipment on the drawing. The picked equipment's box is drawn in the accent, as a picked network's lines are.
+
+  **To look at once built.** KS-01's U18-33 and U18-60 picked in turn. A network picked, as now.
+
+- [ ] **E70. A box on the diagram picks it.** *Feature. Network. The diagram on Network's pages is a picture only. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* should we be able to click on the box in the network view and have it select that element from the menu? A click on a piece of equipment's box picks it in Network's list and opens its page. A click on a network's line or its label picks the network. With E69, the one picked is lit. What a click on a device's or a controller's box does (they're Equipment's and Controller's, not in Network's list) is decided in the plan.
+
+  **To look at once built.** KS-01: U18-33's box clicked, then *LAN with a set*'s line, then a device's box.
+
+- [ ] **E71. Every window sized by dragging its edges.** *Feature. The interface. `Modal.svelte`: a floating window keeps the place it's dragged to (per `store`), but its size is set by its `width` (or `vw`), and only a tiled window is sized, by its tile. Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
+
+  **What's wanted.** *Your remarks:* drag to resize all windows, probably necessary. Every floating window is sized by dragging its edges and corners, within the screen and above a least size of its own. It keeps that size as it keeps its place. Tiled windows are sized by their tiles, as now.
+
+  **To look at once built.** Check, Devices, Expectations, Supplies, Panel and *Panel in 3D*, each made wider and taller by an edge and a corner, closed and opened again. Check then tiled and floated again.
+
 ## Carried from v0.8, to rule
 
 *Not entries: nothing here is built until it's ruled and logged as one. Each is as its build left it. From `..\v0.8.0 Notes\qa-v0.8.231.md`, `qa-v0.8.243.md` and the sixteenth build's plan, §5 and §6.*
