@@ -864,6 +864,7 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
     // A panel's surface (v0.9 E1): a backplate or a door, never a layout sheet (`detail`).
     ...(pg.surface === true && ga && ga.view !== "detail" ? { surface: true as const } : {}),
     // Its place on the panel's canvas (v0.9 E12).
+    ...(pg.surface === true && ga && ga.view !== "detail" && pg.locked === true ? { locked: true as const } : {}),
     ...(pg.surface === true && ga && ga.view !== "detail" && isObj(pg.place) && Number.isFinite(pg.place.x) && Number.isFinite(pg.place.y) ? { place: { x: Number(pg.place.x), y: Number(pg.place.y) } } : {}),
   };
 }

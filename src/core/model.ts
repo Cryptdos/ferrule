@@ -87,8 +87,9 @@ export const FORMAT = "ferrule";
  * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  * 88: v0.9.x step 29a (v0.9 E12), the panel on one canvas at 1 to 1: a surface's place on it (`place`).
+ * 89: v0.9.x step 29b (v0.9 E12), a surface locked in place on the canvas (`locked`).
  */
-export const FORMAT_VERSION = 88;
+export const FORMAT_VERSION = 89;
 
 export type ParamValue = string | number | boolean;
 
@@ -258,6 +259,8 @@ export interface Page {
    * corner). Unset, it's where *Arrange as net* would put it.
    */
   place?: { x: number; y: number };
+  /** Locked in place on the panel's canvas (v0.9 E12): it isn't moved; its parts are still edited. Kept only when true. */
+  locked?: true;
   /** Printed by itself (v0.8 E294, the network diagram's own PDF): its title block says *1 of 1*. Never in a file. */
   alone?: boolean;
 }

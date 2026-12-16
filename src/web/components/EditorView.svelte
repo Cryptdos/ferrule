@@ -5,7 +5,7 @@
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
   import { untrack } from "svelte";
-  import {
+  import { arrangeAsNet,
     deleteClouds,
     deleteElements,
     deleteSections,
@@ -827,6 +827,11 @@
       {#if editor.mode === "ga"}
         <!-- *Names* (v0.8 E381): beside Guides, the screen's as colour check is; print and PDF are with tags, always. -->
         <LabelButton icon="guides" label="Names" active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always" />
+      {/if}
+      {#if editor.mode === "ga" && editor.page.surface}
+        <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
+        <span class="sep"></span>
+        <button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out round each backplate: its sides off its edges, the door beyond its hinged edge and its inside beyond that. A surface locked in place stays, the rest laid round it">Arrange as net</button>
       {/if}
     </div>
   </header>
