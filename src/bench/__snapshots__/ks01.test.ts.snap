@@ -32,7 +32,7 @@ exports[`KS-01 sheet 6 and the whole project: Check its findings, as the benchma
   "warning: Pump Enable (U#) goes to a channel and has none",
   "warning: Pressure transmitter Value (B#) is on A#:IO4, which doesn't take 4–20 mA",
   "warning: PT1000 sensor Value (B#) is a passive PT1000 sensor on A#:IO5, which doesn't excite a passive sensor",
-  "warning: Active sensor, unpowered Value (B#) is an active 0–10 V sensor; its Supply isn't wired to a supply",
+  "warning: Active sensor, unpowered Value (B#) is an active 0–10 V sensor; its plant has no power input to power it",
   "warning: Loop transmitter Value (B#) is a loop-powered 4–20 mA sensor; nothing powers its loop: A#:IO3 doesn't, and no supply is wired into it",
   "warning: Valve actuator Control (M#)'s signal has no reference: its Return doesn't reach A#:IO6's common or 0 V",
   "warning: A#:DO2 switches Panel heater Power (E#): 3.00 A at most, over its 2 A: switch it through a relay (an interposing relay's coil on the output, its contact switching the load)",

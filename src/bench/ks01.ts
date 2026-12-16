@@ -612,7 +612,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     points: [
       { name: "Power", form: "supply-in", pins: ["2", "1"], roles: { "2": "+v", "1": "0v" } },
       { name: "Control", form: "analogue-in", pins: ["3"], roles: { "3": "signal" } },
-      { name: "Feedback", form: "analogue-out", pins: ["5"], roles: { "5": "signal" } },
+      // An active 0–10 V sensor, powered by its plant's Power (v0.9 E62): Check says nothing of its power.
+      { name: "Feedback", form: "analogue-out", pins: ["5"], roles: { "5": "signal" }, signal: "0–10 V", sensor: "active-v" },
     ],
   });
   plant.actuator = act;

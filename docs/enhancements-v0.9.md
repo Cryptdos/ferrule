@@ -532,7 +532,7 @@
 
   **To look at once built.** A new analogue output set to 0–10 V (*Active voltage* only), to 4–20 mA (two), to PT1000 (*Passive*); a new analogue input's roles; a DI's voltages from its module's device; a DO channel of each output kind.
 
-- [ ] **E62. An active sensor powered by its plant isn't warned of.** *Fix. Check. E61. `checks.ts` (v0.8 E341's loop supply): an *Active voltage* or *Active current* point warns unless one of its own terminals is its *Supply* and wired, even where its plant is powered on its power point (KS-01's M5-34 feedback: *none of its terminals is its Supply*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E62. An active sensor powered by its plant isn't warned of.** *Built: PR 464.* *Fix. Check. E61. `checks.ts` (v0.8 E341's loop supply): an *Active voltage* or *Active current* point warns unless one of its own terminals is its *Supply* and wired, even where its plant is powered on its power point (KS-01's M5-34 feedback: *none of its terminals is its Supply*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* the active signal's power comes from the plant's power, just as its common comes from the plant common. Check takes an *Active voltage* or *Active current* point's power from its plant's power point (E61: the point has no *Supply* role), and warns where that power point isn't powered.
 
