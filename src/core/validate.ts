@@ -902,13 +902,18 @@ function parseConductors(v: unknown): Project["conductors"] {
 }
 
 /** A door device's own legend plate as read (v0.8 E307): kept only where it differs from how one starts. */
-function legendPlateOf(v: unknown): { legendPlate?: { colour?: PlateColour; fixing?: "2" | "4"; holeMm?: number } } {
+function legendPlateOf(v: unknown): { legendPlate?: GaItem["legendPlate"] } {
   if (!v || typeof v !== "object") return {};
   const o = v as Record<string, unknown>;
   const lp = {
     ...(PLATE_COLOURS.some((c) => c.value === o.colour && c.value !== "white") ? { colour: o.colour as PlateColour } : {}),
     ...(o.fixing === "2" || o.fixing === "4" ? { fixing: o.fixing as "2" | "4" } : {}),
     ...(typeof o.holeMm === "number" && o.holeMm > 0 && o.holeMm !== 4 ? { holeMm: o.holeMm } : {}),
+    // A label plate's other features (v0.9 E27).
+    ...(PLATE_SYMBOLS.some((x) => x.value === o.symbol) ? { symbol: o.symbol as PlateSymbol } : {}),
+    ...(o.symbol === "arrow" && (o.arrow === "down" || o.arrow === "left" || o.arrow === "right") ? { arrow: o.arrow as PlateArrow } : {}),
+    ...(typeof o.textMm === "number" && o.textMm > 0 && o.textMm !== 5 ? { textMm: o.textMm } : {}),
+    ...(typeof o.text2Mm === "number" && o.text2Mm > 0 ? { text2Mm: o.text2Mm } : {}),
   };
   return Object.keys(lp).length ? { legendPlate: lp } : {};
 }

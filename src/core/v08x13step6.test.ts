@@ -45,7 +45,10 @@ describe("E309: a plate's words where the export says, and it says", () => {
     expect(o.ys).toContain(Math.round(w.y * 10) / 10);
   });
   test("words centred both ways carry no ticks; the note says so", () => {
-    const p = legendOf("NOT THROUGH");
+    // NOT THROUGH's plate without v0.9 E27's symbol and size (its words then sit right of its symbol, not centred).
+    const plain = structuredClone(project);
+    for (const pg of plain.pages) for (const it of pg.gaItems ?? []) if (it.legendPlate?.symbol) it.legendPlate = { colour: it.legendPlate.colour, fixing: it.legendPlate.fixing };
+    const p = platesToMake(plain).find((x) => x.kind === "legend" && x.lines.some((l) => l.text === "NOT THROUGH"))!;
     expect(textCentred(p)).toBe(true);
     expect(ordinates(p).ys.filter((y) => y > 0 && y < p.h).length).toBe(1);
     expect(plateNote(p)).toContain("text centred");

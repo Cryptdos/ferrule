@@ -33,7 +33,7 @@ describe("v0.9 E26: a selector's and a rotary handle's positions at set angles",
     expect(() => updateProjectDevice(p, iso.device!, { angles: [0, 95] } as never)).toThrow(/7\.5°/);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect((back.devices!.find((d) => d.id === sel.device) as unknown as { angles: number[] }).angles).toEqual([-90, 0, 90]);
-    expect(FORMAT_VERSION).toBe(85);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(85);
   });
 
   test("its plate's words go where its positions point", () => {

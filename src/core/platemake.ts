@@ -17,6 +17,8 @@ import {
   doorLegendText,
   doorOwner,
   legendLines,
+  legendMm,
+  legendSizes,
   plateTag,
   plateUnder,
   selectorPlate,
@@ -89,8 +91,8 @@ export function platesToMake(project: Project): PlateToMake[] {
         if (sp && !sp.onPlate) legends.push(selectorLegendPlate(project, page, it));
         continue;
       }
-      const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_TEXT_MM);
-      const box = doorDeviceLayout(it, lines, LEGEND_TEXT_MM).legend;
+      const lines = legendLines(doorLegendText(project, dp.el), it.w, legendMm(it));
+      const box = doorDeviceLayout(it, lines, legendMm(it)).legend;
       if (!plateUnder(page, it, box)) legends.push(legendPlate(project, page, it));
     }
   }
@@ -130,12 +132,16 @@ function labelPlate(project: Project, page: Page, pl: GaItem): PlateToMake {
         sp.labels.forEach((l, i) => captions.push({ text: l, mm: sp.textMm, at: rel(pl, [sp.labelAt[0], sp.labelAt[1] + i * sp.textMm * 1.3]), anchor: "middle" }));
         continue;
       }
-      const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_TEXT_MM);
-      const box = doorDeviceLayout(it, lines, LEGEND_TEXT_MM).legend;
+      // At its legend's text height (v0.9 E27), each line at its own.
+      const lm = legendMm(it);
+      const lines = legendLines(doorLegendText(project, dp.el), it.w, lm);
+      const box = doorDeviceLayout(it, lines, lm).legend;
       if (plateUnder(page, it, box) !== pl) continue;
       const cs = cutoutOn(project, pl, it);
       if (cs) cutouts.push(cs);
-      lines.forEach((l, i) => captions.push({ text: l, mm: LEGEND_TEXT_MM, at: rel(pl, [box.x + box.w / 2, box.y + box.h / 2 + (i - (lines.length - 1) / 2) * LEGEND_TEXT_MM * 1.3]), anchor: "middle" }));
+      const sz = legendSizes(it, lines.length, lm);
+      const tot = sz.reduce((a, x) => a + x * 1.3, 0) - (sz.at(-1) ?? lm) * 0.3;
+      lines.forEach((l, i) => captions.push({ text: l, mm: sz[i]!, at: rel(pl, [box.x + box.w / 2, box.y + box.h / 2 - tot / 2 + sz.slice(0, i).reduce((a, x) => a + x * 1.3, 0) + sz[i]! / 2]), anchor: "middle" }));
     }
   }
   return {
@@ -168,14 +174,23 @@ function cutoutOn(project: Project, pl: GaItem, it: GaItem): PlateToMake["cutout
   return "d" in c ? { at, d: c.d, of } : { at, w: c.w, h: c.h, of };
 }
 
-/** A lamp's or push button's legend on no plate (ruled 11 Dec 2026): its words at 4 mm, 3 mm clear round them; white, black text, adhesive. */
+/**
+ * A lamp's or push button's legend on no plate (ruled 11 Dec 2026): its words at 4 mm, 3 mm clear round them; white,
+ * black text, adhesive. A label plate's features where its legend plate sets them (v0.9 E27): its text height and its
+ * second line's, and a symbol at its left, read as a label plate's are.
+ */
 function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
   const dp = doorDevicePart(project, it)!;
-  const lines = legendLines(doorLegendText(project, dp.el), it.w, LEGEND_PLATE_TEXT_MM);
-  const mm = LEGEND_PLATE_TEXT_MM;
+  const mm = it.legendPlate?.textMm && it.legendPlate.textMm > 0 ? it.legendPlate.textMm : LEGEND_PLATE_TEXT_MM;
+  const lines = legendLines(doorLegendText(project, dp.el), it.w, mm);
   if (it.through) return throughLegendPlate(project, page, it, lines);
-  const w = Math.max(...lines.map((l) => textWidth(l, mm))) + 2 * LEGEND_PLATE_CLEAR;
-  const h = lines.length * mm * 1.3 - mm * 0.3 + 2 * LEGEND_PLATE_CLEAR;
+  const sz = legendSizes({ legendPlate: { ...it.legendPlate, textMm: mm } }, lines.length, mm);
+  const th = sz.reduce((a, x) => a + x * 1.3, 0) - (sz.at(-1) ?? mm) * 0.3;
+  const h = th + 2 * LEGEND_PLATE_CLEAR;
+  // Its symbol's square at its left, two thirds of its height, a sixth in (as a label plate's).
+  const sym = it.legendPlate?.symbol ? { size: (h * 2) / 3, x: h / 6, y: h / 6 } : null;
+  const left = sym ? sym.x + sym.size : 0;
+  const w = left + Math.max(...lines.map((l, i) => textWidth(l, sz[i]!))) + 2 * LEGEND_PLATE_CLEAR;
   const tag = displayTag(dp.el, project);
   return ownLegendPlate(it, {
     tag: `${tag} legend`,
@@ -187,7 +202,8 @@ function legendPlate(project: Project, page: Page, it: GaItem): PlateToMake {
     w: round(w),
     h: round(h),
     colour: plateColours({}),
-    lines: lines.map((t, i) => ({ text: t, mm, at: [w / 2, LEGEND_PLATE_CLEAR + mm / 2 + i * mm * 1.3] as [number, number], anchor: "middle" })),
+    ...(sym ? { symbol: { value: it.legendPlate!.symbol!, name: symbolName(it.legendPlate!.symbol), ...(it.legendPlate!.arrow ? { arrow: it.legendPlate!.arrow } : {}), ...sym } } : {}),
+    lines: lines.map((t, i) => ({ text: t, mm: sz[i]!, at: [left + (w - left) / 2, LEGEND_PLATE_CLEAR + sz.slice(0, i).reduce((a, x) => a + x * 1.3, 0) + sz[i]! / 2] as [number, number], anchor: "middle" })),
     captions: [],
     cutouts: [],
     holes: { d: 4, at: [] },

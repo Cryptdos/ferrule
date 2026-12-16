@@ -1767,7 +1767,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     const side = sides[i]![1];
     updateGaItem(p, platesSheet.id, g.id, { ...(side ? { legend: side } : {}), ...(i < 4 ? { through: true as const } : {}) });
     // E307 (v0.8.x13): NOT THROUGH's own legend plate set yellow, with 2 holes: it grows to keep its words clear of them.
-    if (i === 4) updateGaItem(p, platesSheet.id, g.id, { legendPlate: { colour: "yellow", fixing: "2" } });
+    // v0.9 E27: and a label plate's features, a warning symbol at its left and its words at 6 mm.
+    if (i === 4) updateGaItem(p, platesSheet.id, g.id, { legendPlate: { colour: "yellow", fixing: "2", symbol: "warning", textMm: 6 } });
   });
   // ---------------------------------------------------------------- 26. More network equipment (E330)
   // v0.8.x14: a pulse converter (two pulse inputs, wired as any terminal, an RS-485 port, 24 V from the rails) and a media
