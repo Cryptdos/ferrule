@@ -473,7 +473,7 @@
 
   **To look at once built.** KS-01's lift alarms' *Mark* step.
 
-- [ ] **E57. Design's views follow Equipment's pattern.** *Tweak. Design. `design-review.md` (this folder): Equipment's pattern P1 to P10, and each view's gaps. `DesignView.svelte` and its views. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: "this equipment screenshot is a really good example of a very strong design; the rest of Design could inherit from here". After E41 to E56.*
+- [x] **E57. Design's views follow Equipment's pattern.** *Built: PR 474.* *Tweak. Design. `design-review.md` (this folder): Equipment's pattern P1 to P10, and each view's gaps. `DesignView.svelte` and its views. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: "this equipment screenshot is a really good example of a very strong design; the rest of Design could inherit from here". After E41 to E56.*
 
   **What's wanted.** Every view's page head, cards, toggles and fly-out as Equipment's, past what the entries above already do:
 
