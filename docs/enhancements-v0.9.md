@@ -565,7 +565,7 @@
 
 *Logged 16 Dec 2026 from your first look at 0.9.49's Design screenshots; E71 the same afternoon. Planned and built the same day as v0.9's third build, `design-v0.9.x2.md`. Pointers are as read at 0.9.49.*
 
-- [ ] **E66. Check's window wide enough to read.** *Tweak. Check. `ChecksDialog.svelte`: `<Modal title="Check" … width={400}>`, the width Check's window had outside Design before v0.9. E41 made it the one Check window everywhere without widening it, so a finding's words wrap over three or four lines. Raised 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E66. Check's window wide enough to read.** *Built: PR 492.* *Tweak. Check. `ChecksDialog.svelte`: `<Modal title="Check" … width={400}>`, the width Check's window had outside Design before v0.9. E41 made it the one Check window everywhere without widening it, so a finding's words wrap over three or four lines. Raised 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* why is Check so thin? It opens at a width where a finding reads on a line or two, in line with the other windows of its kind (the Expectations window is 960). It can then be sized by its edges, as every window can (E71).
 
@@ -600,7 +600,7 @@
 
   **To look at once built.** KS-01: U18-33's box clicked, then *LAN with a set*'s line, then a device's box.
 
-- [ ] **E71. Every window sized by dragging its edges.** *Feature. The interface. `Modal.svelte`: a floating window keeps the place it's dragged to (per `store`), but its size is set by its `width` (or `vw`), and only a tiled window is sized, by its tile. Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E71. Every window sized by dragging its edges.** *Built: PR 492.* *Feature. The interface. `Modal.svelte`: a floating window keeps the place it's dragged to (per `store`), but its size is set by its `width` (or `vw`), and only a tiled window is sized, by its tile. Raised and ruled 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* drag to resize all windows, probably necessary. Every floating window is sized by dragging its edges and corners, within the screen and above a least size of its own. It keeps that size as it keeps its place. Tiled windows are sized by their tiles, as now.
 

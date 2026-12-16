@@ -48,6 +48,8 @@ The user looked at 0.9.49's Design screenshots on the afternoon of 16 Dec 2026, 
 
 ## 6. Changed during build
 
+- **Step 1, E71, E66 (PR 492):** a window's grips are a 6 px band along each edge and a 12 px square at each corner, half outside its border, with the usual resize pointers; nothing is drawn for them. A press on one pins the window where it is (a window still at its opening place is then placed), so its left or top edge can move. Its size is kept with its place for the session and forgotten on a reload, as its place is (WN-11, v0.5 A73), not in the browser's settings. Once sized, its body is a column that fills it and scrolls; *Panel in 3D*'s picture takes the height it's given (200 px at least), as the entry's *To look at* asks. Folded away (–), it's its bar alone and keeps its size for when it opens. Check's width is 960 (§5 item 1); a window opens at its own width until it's sized, so no other window's opening size changes.
+
 ## 7. What follows
 
 v0.9's fix builds: what testing finds, as entries E72 on. v0.10: Verify, v0.8's round two and E359 (`C:\Temp\eCAD\v0.10.0 Notes\`).

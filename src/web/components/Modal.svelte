@@ -50,7 +50,9 @@
    * in the interface's greys. It can be dragged by its title bar, doesn't
    * block the drawing behind it, and stays where it was put for the session
    * (per `store`, the title by default), not after a reload (v0.5 A73). Esc
-   * closes it while it has the focus.
+   * closes it while it has the focus. It's sized by dragging its edges and
+   * corners (v0.9 E71), and keeps that size as it keeps its place; in a tile,
+   * its tile sizes it.
    */
   let {
     title,
@@ -76,6 +78,8 @@
   const saved = placeOf(KEY);
   let pos: { x: number; y: number } | null = $state(placed ?? (saved && saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : null));
   let min = $state(!!saved?.min);
+  /** Its size once dragged by an edge (v0.9 E71); none, and it opens at its own width and its content's height. */
+  let size: { w: number; h: number } | null = $state(saved?.w && saved?.h ? { w: saved.w, h: saved.h } : null);
   let z = $state(0);
   const me = { z: () => z, setZ: (v: number) => (z = v), close: () => onclose(), away: () => away };
   // A new window opens on top, in the band (v0.9 E64).
@@ -97,7 +101,46 @@
   const cssW = $derived(vw ? `min(max(${vw}vw, 380px), 96vw)` : `min(${w}px, 96vw)`);
 
   function save() {
-    keepPlace(KEY, { ...(pos ?? {}), min });
+    keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });
+  }
+  /** The least a window is sized to (v0.9 E71): the narrowest one opened before, and its bar with a few rows. */
+  const LEAST = { w: 380, h: 160 };
+  type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+  const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
+  let sizing: { edge: Edge; cx: number; cy: number; x: number; y: number; w: number; h: number } | null = null;
+  /** A press on an edge or a corner (v0.9 E71): the window follows the pointer on that side, within the screen. */
+  function sizeDown(e: PointerEvent, edge: Edge) {
+    if (!win || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = win.getBoundingClientRect();
+    pos = { x: r.left, y: r.top };
+    sizing = { edge, cx: e.clientX, cy: e.clientY, x: r.left, y: r.top, w: r.width, h: r.height };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function sizeMove(e: PointerEvent) {
+    const s = sizing;
+    if (!s) return;
+    const dx = e.clientX - s.cx;
+    const dy = e.clientY - s.cy;
+    let { x, y, w, h } = s;
+    if (s.edge.includes("e")) w = Math.min(window.innerWidth - x, Math.max(LEAST.w, s.w + dx));
+    if (s.edge.includes("s")) h = Math.min(window.innerHeight - y, Math.max(LEAST.h, s.h + dy));
+    if (s.edge.includes("w")) {
+      x = Math.max(0, Math.min(s.x + s.w - LEAST.w, s.x + dx));
+      w = s.x + s.w - x;
+    }
+    if (s.edge.includes("n")) {
+      y = Math.max(0, Math.min(s.y + s.h - LEAST.h, s.y + dy));
+      h = s.y + s.h - y;
+    }
+    pos = { x, y };
+    size = { w: Math.round(w), h: Math.round(h) };
+  }
+  function sizeUp() {
+    if (!sizing) return;
+    sizing = null;
+    save();
   }
   function clamp(p: { x: number; y: number }): { x: number; y: number } {
     const ww = win?.offsetWidth ?? w;
@@ -211,7 +254,10 @@
   aria-label={title}
   tabindex="-1"
   style:z-index={z}
-  style:width={cssW}
+  style:width={size ? `min(${size.w}px, 100vw)` : cssW}
+  style:height={size && !min ? `min(${size.h}px, 100vh)` : undefined}
+  style:max-height={size && !min ? "none" : undefined}
+  class:sized={!!size && !min}
   style:left={pos ? `${pos.x}px` : `calc(50% - ${cssW} / 2 + ${cascade}px)`}
   style:top={pos ? `${pos.y}px` : `${90 + cascade}px`}
   onpointerdowncapture={raise}
@@ -240,6 +286,10 @@
   </div>
   {#if !min}
     <div class="body">{@render children()}</div>
+    <!-- Its edges and corners (v0.9 E71): dragged, they size it. -->
+    {#each EDGES as edge (edge)}
+      <div class="grip {edge}" aria-hidden="true" onpointerdown={(e) => sizeDown(e, edge)} onpointermove={sizeMove} onpointerup={sizeUp} onpointercancel={sizeUp}></div>
+    {/each}
   {/if}
 </div>
 {/if}
@@ -312,6 +362,69 @@
     overflow-y: auto;
     min-height: 0;
     padding: 10px 18px 16px;
+  }
+  /* Sized by its edges (v0.9 E71): the body fills what's under the bar, its rows one under another, and scrolls. */
+  .window.sized .body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .grip {
+    position: absolute;
+    z-index: 1;
+  }
+  .grip.n,
+  .grip.s {
+    left: 8px;
+    right: 8px;
+    height: 6px;
+    cursor: ns-resize;
+  }
+  .grip.n {
+    top: -3px;
+  }
+  .grip.s {
+    bottom: -3px;
+  }
+  .grip.e,
+  .grip.w {
+    top: 8px;
+    bottom: 8px;
+    width: 6px;
+    cursor: ew-resize;
+  }
+  .grip.e {
+    right: -3px;
+  }
+  .grip.w {
+    left: -3px;
+  }
+  .grip.ne,
+  .grip.nw,
+  .grip.se,
+  .grip.sw {
+    width: 12px;
+    height: 12px;
+  }
+  .grip.ne {
+    top: -3px;
+    right: -3px;
+    cursor: nesw-resize;
+  }
+  .grip.sw {
+    bottom: -3px;
+    left: -3px;
+    cursor: nesw-resize;
+  }
+  .grip.nw {
+    top: -3px;
+    left: -3px;
+    cursor: nwse-resize;
+  }
+  .grip.se {
+    bottom: -3px;
+    right: -3px;
+    cursor: nwse-resize;
   }
   /* In a tile: it fills the tile and scrolls; the tile's bar has its name and close. */
   .docked {
