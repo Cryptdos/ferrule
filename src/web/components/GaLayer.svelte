@@ -48,6 +48,7 @@
     legendPad,
     selectorPlate,
     selectorAngle,
+    handleAngles,
     plateShowsText,
     plateTag,
     type DrawnGaItem,
@@ -427,33 +428,44 @@
           {@const lv = leverOf(project, it)!}
           {@const on = !!ops?.[dp.el.id]}
           {@const L = u(lv.length)}
-          {@const ax = on ? [1, 0] : [0, -1]}
+          <!-- Its 0 and I at its device's angles (v0.9 E26), 0 up and I at 3 unless set; its swing the arc between. -->
+          {@const [a0, a1] = handleAngles(project, dp.el)}
+          {@const dir = (a: number) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
+          {@const ax = dir(on ? a1 : a0)}
+          {@const d0 = dir(a0)}
+          {@const d1 = dir(a1)}
           {@const aw = Math.max(0.35, Math.min(w, h) * 0.1)}
-          <path class="lever-swing" d="M {cx} {cy} L {cx} {cy - L} A {L} {L} 0 0 1 {cx + L} {cy} Z" />
+          <path class="lever-swing" d="M {cx} {cy} L {cx + d0[0]! * L} {cy + d0[1]! * L} A {L} {L} 0 {Math.abs(a1 - a0) > 180 ? 1 : 0} {a1 > a0 ? 1 : 0} {cx + d1[0]! * L} {cy + d1[1]! * L} Z" />
           <rect class="device" {x} {y} width={w} height={h} />
           <line class="lever" x1={cx} y1={cy} x2={cx + ax[0]! * L} y2={cy + ax[1]! * L} style:stroke-width={aw} />
           <circle class="collar" {cx} {cy} r={Math.min(w, h) * 0.16} />
-          <text class="mark" x={cx - SMALLEST * 0.9} y={cy - r * 0.6} font-size={SMALLEST} text-anchor="middle">0</text>
-          <text class="mark" x={cx + r * 0.6} y={cy + SMALLEST * 1.3} font-size={SMALLEST}>I</text>
+          <text class="mark" x={cx + dir(a0 - 20)[0]! * r * 0.75} y={cy + dir(a0 - 20)[1]! * r * 0.75 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">0</text>
+          <text class="mark" x={cx + dir(a1 + 20)[0]! * r * 0.75} y={cy + dir(a1 + 20)[1]! * r * 0.75 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">I</text>
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {:else if dp.kind === "handle"}
-          <!-- A rotary isolator's handle (v0.8 E173): a collar of two rings, 0 at the top and I at the right each with a
-               tick, and a tapered grip through the hub, its pointer at the mark it's turned to; turned to I in Simulate
-               while it's on. -->
+          <!-- A rotary isolator's handle drawn as it looks (v0.9 E39, in place of v0.8 E173's collar): a square dark base,
+               1.3 times the grip, the grip across it in its device's colour (else black), a pointer at its end; 0 and I
+               each with a tick at its device's angles (v0.9 E26: 0 at 12 and I at 3 unless set); turned to I in Simulate
+               while it's on. Generic: no maker's look. -->
           {@const on = !!ops?.[dp.el.id]}
-          {@const ax = on ? [1, 0] : [0, -1]}
+          {@const [a0, a1] = handleAngles(project, dp.el)}
+          {@const dir = (a: number) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
+          {@const ax = dir(on ? a1 : a0)}
           {@const ac = [-ax[1]!, ax[0]!]}
-          {@const P = (t: number, s: number) => `${cx + ax[0]! * t * r + ac[0]! * s * r},${cy + ax[1]! * t * r + ac[1]! * s * r}`}
+          {@const S = Math.min(w, h) * 0.9}
+          {@const G = S / 1.3}
+          {@const P = (t: number, s: number) => `${cx + ax[0]! * t + ac[0]! * s},${cy + ax[1]! * t + ac[1]! * s}`}
+          {@const gripFill = ({ Rd: "#c62828", Ye: "#f2c200", Gn: "#2e7d32", Bu: "#1e5bd6", Wh: "#f2f2f2", Bk: "#151515" } as Record<string, string>)[deviceById(project, dp.el.device)?.colour ?? ""] ?? "#151515"}
           <rect class="device" {x} {y} width={w} height={h} />
-          <circle class="collar" {cx} {cy} r={r * 0.92} />
-          <circle class="collar" {cx} {cy} r={r * 0.74} />
-          <line class="tick" x1={cx} y1={cy - r * 0.92} x2={cx} y2={cy - r * 1.04} />
-          <line class="tick" x1={cx + r * 0.92} y1={cy} x2={cx + r * 1.04} y2={cy} />
-          <polygon class="grip" points="{P(0.86, -0.07)} {P(0.86, 0.07)} {P(-0.62, 0.22)} {P(-0.72, 0.16)} {P(-0.72, -0.16)} {P(-0.62, -0.22)}" />
-          <line class="grip-line" x1={cx + ax[0]! * r * 0.45} y1={cy + ax[1]! * r * 0.45} x2={cx + ax[0]! * r * 0.8} y2={cy + ax[1]! * r * 0.8} />
-          <polygon class="grip-slot" points="{P(-0.42, -0.09)} {P(-0.42, 0.09)} {P(-0.56, 0.09)} {P(-0.56, -0.09)}" />
-          <text class="mark" x={cx} y={cy - r * 1.1} font-size={SMALLEST} text-anchor="middle">0</text>
-          <text class="mark" x={cx + r * 1.1} y={cy + SMALLEST * 0.35} font-size={SMALLEST}>I</text>
+          <rect class="hbase" x={cx - S / 2} y={cy - S / 2} width={S} height={S} rx={S * 0.08} />
+          {#each [a0, a1] as a, i (i)}
+            {@const d = dir(a)}
+            <line class="tick" x1={cx + d[0]! * S * 0.58} y1={cy + d[1]! * S * 0.58} x2={cx + d[0]! * S * 0.7} y2={cy + d[1]! * S * 0.7} />
+            <text class="mark" x={cx + d[0]! * S * 0.8} y={cy + d[1]! * S * 0.8 + SMALLEST * 0.35} font-size={SMALLEST} text-anchor="middle">{i ? "I" : "0"}</text>
+          {/each}
+          <polygon class="hgrip" style:fill={gripFill} points="{P(G / 2, -G * 0.1)} {P(G / 2, G * 0.1)} {P(-G / 2, G * 0.13)} {P(-G / 2, -G * 0.13)}" />
+          <polygon class="hpointer" points="{P(G / 2 - G * 0.04, 0)} {P(G / 2 - G * 0.2, -G * 0.06)} {P(G / 2 - G * 0.2, G * 0.06)}" />
+          <circle class="hhub" {cx} {cy} r={G * 0.09} />
           <text class="tag halo" x={cx} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {:else}
           {#if lines.length}
@@ -542,7 +554,7 @@
             <circle class="button" {cx} {cy} r={r * 0.72} />
             <!-- In Simulate the knob points at the position it's stepped to, by E192's directions (v0.8 E255); on the
                  drawing it points as it always has. -->
-            {@const turn = positions && positions[dp.el.id] !== undefined ? selectorAngle(dp.el, positions[dp.el.id]!) : 0}
+            {@const turn = positions && positions[dp.el.id] !== undefined ? selectorAngle(dp.el, positions[dp.el.id]!, project) : 0}
             {#if dp.el.params.head === "key"}
               <rect class="knob" x={cx - r * 0.08} y={cy - r * 0.35} width={r * 0.16} height={r * 0.7} transform={turn ? `rotate(${turn} ${cx} ${cy})` : undefined} />
             {:else}
@@ -926,19 +938,25 @@
   .code.off {
     opacity: 0.4;
   }
-  /* A rotary isolator's grip handle (v0.8 E173). */
-  .grip {
-    fill: #222;
+  /* A rotary isolator's handle as it looks (v0.9 E39): a dark square base, the grip across it, a pointer at its end. */
+  .hbase {
+    fill: #3a3a3a;
     stroke: #000;
-    stroke-width: 0.05;
+    stroke-width: 0.08;
   }
-  .grip-line {
-    stroke: #fff;
-    stroke-width: 0.12;
-    stroke-linecap: round;
+  .hgrip {
+    stroke: #000;
+    stroke-width: 0.08;
   }
-  .grip-slot {
+  .hpointer {
     fill: #fff;
+    stroke: #000;
+    stroke-width: 0.03;
+  }
+  .hhub {
+    fill: #777;
+    stroke: #000;
+    stroke-width: 0.04;
   }
   .tick {
     stroke: #000;

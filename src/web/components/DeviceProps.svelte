@@ -13,7 +13,7 @@
    * in the place it lives (v0.8 E114): a project's device in the project, a library device in the library.
    * Editing one never changes the other; they're brought together only by a sync, from the Devices window.
    */
-  import { SUITS, suitsGrouped } from "../../core/ga";
+  import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, suitsGrouped } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
@@ -80,7 +80,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -406,11 +406,37 @@
                 <option value="lever">Lever</option>
               </select>
             </label>
+            <!-- Its handle's colour (v0.9 E39): the grip drawn in it on the door; unset, black. -->
+            <label class="row" title="Its handle's grip, drawn in this colour on the door. Unset, black">Colour
+              <select value={dev.colour ?? ""} onchange={(e) => save({ colour: e.currentTarget.value || undefined })}>
+                <option value="">Not said (black)</option>
+                {#each BUTTON_COLOURS as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+              </select>
+            </label>
             {#if dev.handle === "lever"}
               <label class="row" title="From its shaft to its end, mm">Length (mm)
                 <input type="number" min="1" step="5" value={dev.leverLength ?? ""} placeholder="e.g. 90" onchange={(e) => save({ leverLength: Number(e.currentTarget.value) || undefined })} />
               </label>
             {/if}
+          {/if}
+          {#if dev.kind === "selector" || dev.kind === "isolator"}
+            <!-- Its positions' angles (v0.9 E26), as a clock face: a selector's left to right, a handle's 0 and I; each in
+                 7.5° steps from straight up. Unset, the defaults. -->
+            {@const n = dev.kind === "isolator" ? 2 : (dev.positions ?? 2)}
+            {@const defaults = dev.kind === "isolator" ? HANDLE_ANGLES : (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!)}
+            {@const cur = dev.angles?.length === n ? dev.angles : defaults}
+            {@const names = dev.kind === "isolator" ? ["0", "I"] : Array.from({ length: n }, (_, i) => `Position ${i + 1}`)}
+            <div class="angles" title="Where each position points, degrees from straight up, in 7.5° steps: its drawing on the door, its plate's words and Simulate's follow">
+              <span class="capname">{dev.kind === "isolator" ? "Handle's positions" : "Positions' angles"}</span>
+              {#each names as nm, i (i)}
+                <label class="row">{nm}
+                  <select value={String(cur[i])} onchange={(e) => { const next = [...cur]; next[i] = Number(e.currentTarget.value); save({ angles: next.every((a, k) => a === defaults[k]) ? undefined : next }); }}>
+                    {#each Array.from({ length: 360 / ANGLE_STEP + 1 }, (_, k) => -180 + k * ANGLE_STEP) as a (a)}<option value={String(a)}>{a > 0 ? "+" : ""}{a}°, {clockText(a)}</option>{/each}
+                  </select>
+                </label>
+              {/each}
+              {#if dev.angles}<button class="link" onclick={() => save({ angles: undefined })}>Back to the usual</button>{/if}
+            </div>
           {/if}
           {#if dev.kind === "pushbutton"}
             <!-- A push button's colour (v0.8 E141): shown on the door layout as PB over its code; not on the schematic. -->

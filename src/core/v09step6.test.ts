@@ -59,7 +59,8 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     const layer = src("web/components/GaLayer.svelte");
     expect(layer).toContain('{#if dp.kind === "handle" && leverOf(project, it)}');
     expect(layer).toContain('<path class="lever-swing"');
-    expect(layer).toContain("{@const ax = on ? [1, 0] : [0, -1]}");
+    // At its angles since v0.9 E26: 0 up and I at 3 unless its device sets them.
+    expect(layer).toContain("{@const ax = dir(on ? a1 : a0)}");
     const dp = src("web/components/DeviceProps.svelte");
     expect(dp).toContain('<option value="lever">Lever</option>');
     expect(dp).toContain("Length (mm)");

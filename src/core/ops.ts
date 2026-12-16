@@ -67,7 +67,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
-import { DETAIL_ZOOMS, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -3491,6 +3491,13 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (n !== undefined && !(n > 0)) throw new OpError("A lever's length is in mm, more than 0");
     if (n && dev.handle === "lever") dev.leverLength = n;
     else delete dev.leverLength;
+  }
+  // A selector's or a rotary handle's positions' angles (v0.9 E26): each on a 7.5° step, or none (the defaults).
+  if ("angles" in patch) {
+    const a = patch.angles;
+    if (!a?.length) delete dev.angles;
+    else if (a.length < 2 || a.length > 4 || !a.every(isAngle)) throw new OpError("An angle is in steps of 7.5°, from −180° to 180°");
+    else dev.angles = [...a];
   }
   if ("ownPlate" in patch) {
     if (patch.ownPlate === true) dev.ownPlate = true;

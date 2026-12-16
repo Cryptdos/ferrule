@@ -120,7 +120,7 @@ describe("v0.9 E61: a point's choices narrow at each step", () => {
   });
 
   test("the format moves", () => {
-    expect(FORMAT_VERSION).toBe(84);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(84);
   });
 
   test("the fly-out: the signal a list grouped by family; the sensor only its signal's; Measures; a module's Inputs; a device's Inputs", () => {
