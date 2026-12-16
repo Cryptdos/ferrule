@@ -29,8 +29,8 @@ describe("E326: the picked network stands out", () => {
   });
   test("the view passes the picked network; the sheet and the PDF never do", () => {
     const view = src("components/NetworkView.svelte");
-    // A piece of equipment picked (v0.8 E348): no network stands out.
-    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />");
+    // A piece of equipment picked (v0.8 E348): no network stands out; its own box does (v0.9 E69), and a click picks (E70).
+    expect(view).toContain("<Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? plantLabel(eqPick) : undefined}");
     // The picked row in its list (v0.8 E348): tinted, an accent edge.
     expect(view).toMatch(/\.row\.picked \{\s*background: var\(--picked\);\s*box-shadow: inset 3px 0 0 var\(--accent\);/);
     const prims = src("components/Prims.svelte");
