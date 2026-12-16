@@ -707,7 +707,10 @@
         </select>
       </label>
     {/if}
-    {#if !page.ga.of && page.ga.view !== "detail"}
+    {#if !page.ga.of && page.ga.view !== "detail" && page.surface}
+      <!-- Its size is the panel's (v0.9 E14), set in the Panel window. -->
+      <p class="hint">{page.ga.enclosure.w} × {page.ga.enclosure.h}{page.ga.view === "backplate" && page.ga.enclosure.d ? ` × ${page.ga.enclosure.d} deep` : ""} mm{page.ga.view === "backplate" ? ", its enclosure" : ""}: set in the Panel window.</p>
+    {:else if !page.ga.of && page.ga.view !== "detail"}
       <div class="grid">
         <label>{page.ga.view === "backplate" ? "Enclosure width (mm)" : "Width (mm)"}<input type="number" step="10" value={page.ga.enclosure.w} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { enclosure: { w: num(e.currentTarget.value), h: page.ga!.enclosure.h } }))} /></label>
         <label>{page.ga.view === "backplate" ? "Enclosure height (mm)" : "Height (mm)"}<input type="number" step="10" value={page.ga.enclosure.h} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { enclosure: { w: page.ga!.enclosure.w, h: num(e.currentTarget.value) } }))} /></label>
@@ -866,16 +869,8 @@
       Positions are measured from {page.ga.view === "backplate" ? "the backplate's top-left corner" : "the enclosure's top-left corner, as this sheet sees it"}.
     </p>
     {#if page.surface}
-      <!-- The panel's rules of thumb (v0.9 E9), held once for the panel, not a surface: Check's info lines. -->
-      {@const lr = layoutRules(editor.project)}
-      <div class="placelabel" title="Rules of thumb a builder works to, for the whole panel: Check gives an info line, never an error">Panel's rules of thumb, and the pack's fixings</div>
-      <div class="grid">
-        <label title="A part on a rail nearer than this to trunking alongside it: an info line">Room from trunking (mm)<input type="number" min="0" step="5" value={lr.trunkingRoom} onchange={(e) => editor.apply((p) => setLayoutRules(p, { trunkingRoom: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-        <label title="A rail with less than this of its length free: an info line">Spare rail (%)<input type="number" min="0" max="100" step="5" value={lr.spareRail} onchange={(e) => editor.apply((p) => setLayoutRules(p, { spareRail: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-      <label title="The build pack's rail and trunking fixings (v0.9 E10): a pilot hole's size for a self-tapper">Pilot (mm)<input type="number" min="0.5" step="0.5" value={lr.pilot} onchange={(e) => editor.apply((p) => setLayoutRules(p, { pilot: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-        <label title="A fixing this far in from each end of a rail or trunking">Fixing inset (mm)<input type="number" min="0" step="5" value={lr.fixInset} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixInset: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-        <label title="Fixings between, evenly, no more than this apart">Fixing spacing (mm)<input type="number" min="10" step="10" value={lr.fixSpacing} onchange={(e) => editor.apply((p) => setLayoutRules(p, { fixSpacing: e.currentTarget.value === "" ? null : num(e.currentTarget.value) }))} /></label>
-      </div>
+      <!-- The panel's rules of thumb (v0.9 E9) and its enclosure are set in the Panel window (v0.9 E14). -->
+      <div class="buttons"><button onclick={() => (editor.open.panel = true)} title="The panel's enclosure, rules of thumb, panel data and build notes, in one place">Panel… →</button></div>
     {/if}
     <div class="buttons">
       <button onclick={() => (showSizes = !showSizes)} title="The size each kind of part has when no device is picked">{showSizes ? "Hide generic sizes" : "Generic sizes…"}</button>

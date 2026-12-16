@@ -68,6 +68,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
 
@@ -3386,6 +3387,16 @@ function detachDims(project: Project, gone: Set<string>): void {
           delete p.item;
           delete p.edge;
         }
+}
+
+/**
+ * The panel's data or build notes set (v0.9 E14), in its Panel window: their rows, ticks, values and order, held once
+ * on the project; every Panel data table showing them follows.
+ */
+export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRow[]): void {
+  const json = panelDataJson(rows);
+  if (which === "build") project.buildNotes = json;
+  else project.panelData = json;
 }
 
 /** Change a generic GA size for this project (null: back to the generic one). */

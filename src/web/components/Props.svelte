@@ -1,6 +1,5 @@
 <script lang="ts">
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
-  import { addPanelDataRow, movePanelDataRow, panelData, panelDataJson } from "../../core/annotations";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
   import { columnOf } from "../../core/geometry";
@@ -443,42 +442,9 @@
       {/if}
     {/if}
     {#if one.symbol === "paneldata"}
-      <!-- Every row there with its name (v0.7 E34): tick it to draw it, type its value. Nothing is filled in or checked. -->
-      {@const rows = panelData(one)}
-      {@const setRow = (key: string, patch: { on?: boolean; value?: string; name?: string }) => {
-        const next = rows.map((r) => (r.key === key ? { ...r, ...patch } : r));
-        setParam("data", panelDataJson(next), patch.value !== undefined || patch.name !== undefined ? `pd:${one.id}:${key}` : undefined);
-      }}
-      <!-- Its heading, typed (v0.8 E150): PANEL DATA to start, BUILD NOTES on a second table. -->
-      <label>
-        Heading
-        <input value={String(one.params.heading ?? "PANEL DATA")} onchange={(e) => setParam("heading", e.currentTarget.value.trim() || "PANEL DATA")} />
-      </label>
-      <div class="section">Rows</div>
-      <!-- Built-in rows and rows of your own (v0.8 E150), in the table's order: each moved up or down among the rest. -->
-      <div class="pdrows">
-        {#each rows as r, i (r.key)}
-          {#if r.own}
-            <label class="tick pdrow" title="A row of your own">
-              <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
-              <input class="pdownname" value={r.name} placeholder="Its name" onchange={(e) => setRow(r.key, { name: e.currentTarget.value })} />
-            </label>
-          {:else}
-            <label class="tick pdrow" title={r.name}>
-              <input type="checkbox" checked={r.on} onchange={(e) => setRow(r.key, { on: e.currentTarget.checked })} />
-              <span class="pdname">{r.name}</span>
-            </label>
-          {/if}
-          <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
-          <span class="pdmove">
-            <button class="x" title="Move it up" disabled={i === 0} onclick={() => setParam("data", panelDataJson(movePanelDataRow(rows, r.key, -1)))}>↑</button>
-            <button class="x" title="Move it down" disabled={i === rows.length - 1} onclick={() => setParam("data", panelDataJson(movePanelDataRow(rows, r.key, 1)))}>↓</button>
-            {#if r.own}<button class="x" title="Delete this row" onclick={() => setParam("data", panelDataJson(rows.filter((x) => x.key !== r.key)))}>✕</button>{/if}
-          </span>
-        {/each}
-      </div>
-      <button onclick={() => setParam("data", panelDataJson(addPanelDataRow(rows)))}>Add row</button>
-      <p class="hint">Every value is typed by you: Ferrule fills none in and checks none. A preferred set goes in a template.</p>
+      <!-- Its rows are the panel's (v0.9 E14), held once and set in the Panel window: this table shows one of the two sets. -->
+      <p class="hint">Its rows are the panel's {one.params.which === "build" ? "build notes" : "data"}, set once for the panel: every table showing them follows.</p>
+      <div class="buttons"><button onclick={() => (editor.open.panel = true)}>Panel… →</button></div>
     {/if}
     {#if one.symbol === "ctrlmap"}
       <label>
@@ -1239,40 +1205,6 @@
 </div>
 
 <style>
-  .pdrows {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
-    gap: 3px 6px;
-    align-items: center;
-  }
-  label.pdrow {
-    min-width: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-  }
-  .pdname {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pdvalue {
-    min-width: 0;
-  }
-  .pdownname {
-    min-width: 0;
-    flex: 1;
-  }
-  .pdmove {
-    display: flex;
-    gap: 0;
-  }
-  .pdmove button {
-    padding: 0 3px;
-    min-width: 0;
-    font-size: 11px;
-    line-height: 16px;
-  }
   .joblabel {
     display: grid;
     grid-template-columns: 44px 1fr;

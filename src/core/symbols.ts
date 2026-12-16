@@ -11,7 +11,7 @@
 import { CAP_HEIGHT, textWidth, wrapText } from "./textwidth";
 import { BUSBAR_COLOUR_OPTIONS } from "./wirecolours";
 import { BLOCK_HALF } from "./blocks";
-import { bomTable, cutTable, legendTable, notesLayout, panelData, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
+import { bomTable, cutTable, legendTable, notesLayout, panelDataTable, revisionTable, wireSizesTable, type LegendEntry } from "./annotations";
 import { NET_SHEET_H, networkDiagram, type NetworkData } from "./networkdraw";
 import {
   type Dir,
@@ -2300,10 +2300,8 @@ const SYMBOLS: SymbolDef[] = [
     group: "Tables",
     palette: true,
     params: [
-      // Each row's tick and value, as JSON (`panelData`): edited row by row in Properties.
-      { key: "data", label: "Rows", type: "text", default: "", hidden: true },
-      // Its heading, typed (v0.8 E150): a second table can read BUILD NOTES.
-      { key: "heading", label: "Heading", type: "text", default: "PANEL DATA", hidden: true },
+      // Which of the panel's two sets it shows (v0.9 E14): its rows are the project's, set in the Panel window.
+      { key: "which", label: "Shows", type: "select", default: "panel", options: [{ value: "panel", label: "Panel data" }, { value: "build", label: "Build notes" }] },
       {
         key: "size",
         label: "Size",
@@ -2313,9 +2311,9 @@ const SYMBOLS: SymbolDef[] = [
       },
     ],
     kind: () => null,
-    draw(el) {
+    draw(el, t) {
       const size = TEXT_SIZES[str(el, "size", "note")] ?? TEXT_SIZES.note!;
-      const r = panelDataTable(panelData(el).filter((x) => x.on), size, str(el, "heading", "PANEL DATA") || "PANEL DATA");
+      const r = panelDataTable((t?.rows ?? []).map(([name, value]) => ({ name: name ?? "", value: value ?? "" })), size, t?.name || (str(el, "which", "panel") === "build" ? "BUILD NOTES" : "PANEL DATA"));
       return { prims: r.prims, terminals: [], body: { x: 0, y: 0, w: r.w, h: r.h } };
     },
   },

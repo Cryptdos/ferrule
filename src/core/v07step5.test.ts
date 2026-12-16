@@ -11,7 +11,7 @@ import { wireSize } from "./conductors";
 import { cableSchedule, namedCables, wireMarkers } from "./schedules";
 import { controlBusbars } from "./testing";
 import { titleBlock } from "./titleblock";
-import { PANEL_DATA_ROWS, panelData, revisionRows } from "./annotations";
+import { PANEL_DATA_ROWS, panelSet, revisionRows } from "./annotations";
 import { localGeometry, requireSymbol } from "./symbols";
 import { elementTexts } from "./tags";
 import { parseProject } from "./validate";
@@ -86,14 +86,16 @@ describe("v0.7 step 5: E34, a Panel data table", () => {
 
   test("a row ticked draws with its typed value; unticked, it isn't drawn", () => {
     const { p, pg } = sheet();
-    const el = addElement(p, pg, "paneldata", [10, 10], { params: { data: JSON.stringify({ un: { on: true, value: "400 V 3PH+N" }, earthing: { on: true, value: "TN-S" }, maker: { on: false } }) } });
+    // The rows are the project's since v0.9 E14.
+    p.panelData = JSON.stringify({ un: { on: true, value: "400 V 3PH+N" }, earthing: { on: true, value: "TN-S" }, maker: { on: false } });
+    const el = addElement(p, pg, "paneldata", [10, 10]);
     const drawn = texts(el, p);
     expect(drawn).toEqual(expect.arrayContaining(["Rated voltage (Un)", "400 V 3PH+N", "Earthing system", "TN-S"]));
     expect(drawn).not.toContain("Manufacturer");
-    expect(panelData(el).find((r) => r.key === "un")).toMatchObject({ on: true, value: "400 V 3PH+N" });
+    expect(panelSet(p, "panel").find((r) => r.key === "un")).toMatchObject({ on: true, value: "400 V 3PH+N" });
     // A table's rows keep their order whatever's ticked.
     const order = drawn.filter((t) => PANEL_DATA_ROWS.some((r) => r.name === t));
-    expect(order).toEqual(PANEL_DATA_ROWS.filter((r) => panelData(el).find((x) => x.key === r.key)!.on).map((r) => r.name));
+    expect(order).toEqual(PANEL_DATA_ROWS.filter((r) => panelSet(p, "panel").find((x) => x.key === r.key)!.on).map((r) => r.name));
   });
 });
 

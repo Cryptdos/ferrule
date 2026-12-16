@@ -1157,24 +1157,23 @@ export function buildCp02(avoid: Avoid | null): Cp02 {
   const legends = addGaItem(p, door.id, { kind: "detail", x: grid.x0 - 10, y: grid.y0 - 10, w: grid.cols * grid.dx + 10, h: rows * grid.dy + 10, text: "Legend plates" });
   const handle = gaCandidates(p, (el) => el.tag).find((c) => c.part === "handle");
   if (handle) addGaItem(p, door.id, { kind: "device", x: 880, y: 1450, w: handle.w, h: handle.h, refs: handle.refs, part: "handle" });
-  addElement(p, door.id, "paneldata", [84, 6], {
-    params: {
-      data: JSON.stringify({
-        maker: { value: "Example Controls Ltd" },
-        type: { value: "CP-02" },
-        builtTo: { value: "BS EN 61439-2" },
-        un: { value: "230 V 1PH+N" },
-        freq: { value: "50 Hz" },
-        ue: { value: "230 V AC, 24 V AC, 24 V DC" },
-        ina: { value: "40 A" },
-        icw: { value: "6 kA 1 s" },
-        scpd: { value: "By others, upstream" },
-        ip: { value: "IP54" },
-        form: { on: true, value: "Form 1" },
-        enclosure: { value: "1800 × 1000 × 400, steel, RAL 7035" },
-      }),
-    },
+  // The panel data, held once on the project (v0.9 E14), shown by a Panel data table on the door's layout sheet where
+  // the surface had it beside the door.
+  p.panelData = JSON.stringify({
+    maker: { value: "Example Controls Ltd" },
+    type: { value: "CP-02" },
+    builtTo: { value: "BS EN 61439-2" },
+    un: { value: "230 V 1PH+N" },
+    freq: { value: "50 Hz" },
+    ue: { value: "230 V AC, 24 V AC, 24 V DC" },
+    ina: { value: "40 A" },
+    icw: { value: "6 kA 1 s" },
+    scpd: { value: "By others, upstream" },
+    ip: { value: "IP54" },
+    form: { on: true, value: "Form 1" },
+    enclosure: { value: "1800 × 1000 × 400, steel, RAL 7035" },
   });
+  addElement(p, doorSheet.id, "paneldata", [84, 6]);
   addElement(p, door.id, "text", [84, 56], { params: { width: 56 }, label: ["MOUNTING PLATE GALVANISED STEEL. 100 mm PLINTH.", "MAINS IN AND CABLES OUT AT THE TOP."].join("\n") });
 
   // Sheet 32: the legend plates, shown from the door at 1:5 (the original's label sheet).
