@@ -413,13 +413,13 @@
 
   **To look at once built.** The Devices window's list, Equipment's, Parts', Controller's and Network's, dark and light.
 
-- [ ] **E47. The controller's overview of every module's channels comes back.** *Feature. Controller. v0.8 E348 (the rail and a module's page, the overview gone). `ControllerView.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E47. The controller's overview of every module's channels comes back.** *Built: PR 469.* *Feature. Controller. v0.8 E348 (the rail and a module's page, the overview gone). `ControllerView.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* we've lost the overview where we could see all the modules at once; it was a much better implementation, easy to see the layout of the IO at a glance. With the controller picked, or no module, the page shows every module side by side in rail order, each with its channels and their points; picking a module there or on the rail opens its page.
 
   **To look at once built.** KS-01's and CP-02's controllers: the overview, every module's channels in sight; a module picked from it.
 
-- [ ] **E48. A module's actions in sight, above its channels.** *Tweak. Controller. v0.8 E348 (*← Move*, *Move →*, *Terminals…* and *Delete* under the fly-out's steps). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E48. A module's actions in sight, above its channels.** *Built: PR 469.* *Tweak. Controller. v0.8 E348 (*← Move*, *Move →*, *Terminals…* and *Delete* under the fly-out's steps). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* moving, terminals and delete have all been nested; we wanted them all visible above the channels. A module's page head as Equipment's (review P4, P5): *Set up*, *Terminals*, *← Move* and *Move →* as buttons in its head; *Delete* in its *···*.
 

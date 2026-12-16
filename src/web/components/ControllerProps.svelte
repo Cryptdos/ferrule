@@ -186,15 +186,7 @@
       <input type="checkbox" checked={!!m.commons?.length} onchange={(e) => editor.apply((p) => setModuleCommons(p, module.id, e.currentTarget.checked))} /> Commons linked inside
     </label>
   {/if}
-  <div class="acts">
-    <button disabled={slotIndex <= 0} onclick={() => move(-1)}>← Move</button>
-    <button disabled={slotIndex >= ctrl.slots.length - 1} onclick={() => move(1)}>Move →</button>
-    <button onclick={() => editor.openTerminals(module.id)}>Terminals…</button>
-    {#if !module.device}
-      <button title="Keep it as a device, its type, channels, terminals and points, so the next one is added whole from + Module" onclick={() => editor.apply((p) => void saveModuleDevice(p, module.id))}>Save as device</button>
-    {/if}
-    <button class="danger" onclick={removeModule}>Delete</button>
-  </div>
+  <!-- Its moves, Terminals, Save as device and Delete are in its page's head (v0.9 E48), not here. -->
 {:else if part === "strip" && ctrl && pick.slot !== undefined && ctrl.slots[pick.slot]?.spare}
   <div class="strip">
     <div class="who"><strong>Spare slot</strong> <span class="hint">slot {pick.slot + 1} of {ctrl.slots.length}: drawn dashed on the controller map</span></div>
@@ -323,12 +315,6 @@
 {/snippet}
 
 <style>
-  .acts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-  }
   .chips {
     display: flex;
     flex-wrap: wrap;
