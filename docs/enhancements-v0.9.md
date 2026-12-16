@@ -571,7 +571,7 @@
 
   **To look at once built.** KS-01 in Design with Check opened: the *Wiring* warnings. The same in Draft and Layout, and with Check tiled.
 
-- [ ] **E67. Back to the controller's overview from a module.** *Tweak. Controller. `ControllerView.svelte`: the overview (E47) shows while the controller itself is picked. From a module, the only way back is the controller's row at the list's head (*▾ A5-6 Test controller · 6 modules*), which reads as a heading and also opens the controller's settings (`ctrlSetUp`). Raised 16 Dec 2026 in chat, on build 0.9.49.*
+- [x] **E67. Back to the controller's overview from a module.** *Built: PR 493.* *Tweak. Controller. `ControllerView.svelte`: the overview (E47) shows while the controller itself is picked. From a module, the only way back is the controller's row at the list's head (*▾ A5-6 Test controller · 6 modules*), which reads as a heading and also opens the controller's settings (`ctrlSetUp`). Raised 16 Dec 2026 in chat, on build 0.9.49.*
 
   **What's wanted.** *Your remarks:* how do you go back to viewing the controller overview after clicking on a module? An *Overview* row of the controller's own at the list's head shows the overview without opening its settings. A click on the open module's row again goes back to it too.
 
