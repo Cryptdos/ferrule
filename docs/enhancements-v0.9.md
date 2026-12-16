@@ -501,7 +501,7 @@
 
   **To look at once built.** Four tiles across a narrow window: each its *···*, each closable; a drag stopped at 100 px.
 
-- [ ] **E60. Expectations on a channel, and the Expectations window brought up to Design's level.** *Feature. Design, Simulate. Expectations today: a point's *Exp* in Equipment, and the *Expectations…* window from Draft's bar (`setExpectation`, `judge` in `sim.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E60. Expectations on a channel, and the Expectations window brought up to Design's level.** *Built: PR 473.* *Feature. Design, Simulate. Expectations today: a point's *Exp* in Equipment, and the *Expectations…* window from Draft's bar (`setExpectation`, `judge` in `sim.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* expectations on a channel would be logical in a lot of ways; we already have them on a plant's point.
 
