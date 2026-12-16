@@ -307,7 +307,12 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
     }
     return { prims, h, feet, right: maxRight, lineY: ly0 };
   };
+  /** Every prim from `from` on is part of the box with that tag (v0.9 E69, E70). */
+  const ofTag = (prims: Prim[], from: number, tag: string | undefined) => {
+    if (tag) for (let i = from; i < prims.length; i++) prims[i]!.of = tag;
+  };
   const drawEntry = (prims: Prim[], feet: Map<string, [number, number]>, n: NetworkRun, e: Entry, bx: number, by: number) => {
+    const s0 = prims.length;
     if (e.kind === "device") {
       prims.push(box(bx, by, devW, DEV_H));
       feet.set(n.devices[e.k]!, [bx + devW / 2, by + DEV_H]);
@@ -320,6 +325,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
       }
       const a = n.addresses?.[e.k];
       if (addressed && a) prims.push(txt(bx + devW / 2, ty + 1.9, a, DETAIL));
+      ofTag(prims, s0, n.devices[e.k]);
     } else if (e.kind === "switch") {
       // A switch (v0.8 E293, E332): a box on its row, bold; what's through it is the row under it.
       const sw = n.switches![e.k]!;
@@ -327,6 +333,7 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
       feet.set(sw.tag, [bx + devW / 2, by + SW_H]);
       prims.push(txt(bx + devW / 2, by + 0.6 + NOTE * 0.75, sw.tag, NOTE, "middle", true));
       if (sw.description) prims.push(txt(bx + devW / 2, by + SW_H - 0.6, clip(sw.description, DETAIL), DETAIL));
+      ofTag(prims, s0, sw.tag);
     } else if (e.kind === "set") {
       // A stacked box (v0.8 E295): the set's many, one behind the other.
       prims.push(box(bx + 0.8, by - 0.8, devW, RUN_H));
@@ -404,19 +411,23 @@ export function networkDiagram(d: NetworkData, width = 150, opts: { height?: num
         for (const o of ab.others) {
           const ow = Math.max(devW, textWidth(o.tag, NOTE) + 2);
           prims.push(line([ox + ow / 2, abH], [ox + ow / 2, topY]));
+          const o0 = prims.length;
           prims.push(box(ox, topY, ow, DEV_H));
           prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75, o.tag, NOTE));
           if (o.description && described) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + 1.9, clip(o.description, DETAIL), DETAIL));
           if (o.address) prims.push(txt(ox + ow / 2, topY + 0.6 + NOTE * 0.75 + (described ? 3.8 : 1.9), o.address, DETAIL));
+          ofTag(prims, o0, o.tag);
           ox += ow + 4;
         }
         prims.push(line([cx + ctrlW / 2, abH + 1.5], [ox - 4 - Math.max(devW, textWidth(ab.others[ab.others.length - 1]!.tag, NOTE) + 2) / 2, abH + 1.5]));
       }
       if (ab.net) for (let i = s; i < prims.length; i++) prims[i]!.net = ab.net;
     }
+    const c0 = prims.length;
     prims.push(box(cx, topY, ctrlW, ctrlH));
     prims.push(txt(cx + ctrlW / 2, topY + 3, d.controller?.tag ?? "Controller", TAG, "middle", true));
     prims.push(txt(cx + ctrlW / 2, topY + 5.6, d.controller ? d.controller.description || "Controller" : "No controller yet", NOTE));
+    ofTag(prims, c0, d.controller?.tag);
     return { topY, ctrlH, exitAt: (k) => topY + first + k * LANE, below: Math.max(topY + ctrlH, othersH ? topY + DEV_H : 0) };
   };
   const ctrlRight = cx + ctrlW;

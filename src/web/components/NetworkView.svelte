@@ -31,6 +31,24 @@
   const equipment = $derived(equipmentOf(editor.project));
   let equipPick: string | null = $state(null);
   const eqPick = $derived(equipment.find((q) => q.id === equipPick));
+  /** Network equipment by its tag on the diagram (v0.9 E69, E70). */
+  const eqByTag = $derived(new Map(equipment.map((q) => [plantLabel(q), q])));
+  /**
+   * A click on the diagram (v0.9 E70): a piece of network equipment's box picks it; a network's line or words, or a
+   * device's box on it, pick the network. The controller's box isn't Network's to pick.
+   */
+  function diagramPick(q: { net?: string; of?: string }) {
+    const eq = q.of ? eqByTag.get(q.of) : undefined;
+    if (eq) {
+      equipPick = eq.id;
+      return;
+    }
+    if (q.net) {
+      editor.networkPick = q.net;
+      equipPick = null;
+    }
+  }
+  const diagramCanPick = (q: { net?: string; of?: string }) => (q.of ? eqByTag.has(q.of) : false) || !!q.net;
   const eqDevices = $derived((editor.project.devices ?? []).filter((d) => suitsKind(d, "netEquipment")));
   let dragPort: string | undefined = $state();
   let addCount = $state(1);
@@ -235,10 +253,10 @@
            Design's bar (E42). -->
       <div class="card diagram">
         <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Diagram</strong><span class="dim">{nets.length} {nets.length === 1 ? "network" : "networks"}</span>
-          <span class="q" title="Every network as the network sheet draws it, the picked one in the accent. Place as sheet and Export PDF are on Design's bar">?</span></div>
+          <span class="q" title="Every network as the network sheet draws it, the picked network or equipment in the accent; click a box or a network's line to pick it. Place as sheet and Export PDF are on Design's bar">?</span></div>
         <div class="picture">
           <svg viewBox="-2 -2 {diagram.w + 4} {diagram.h + 4}" style:aspect-ratio="{diagram.w + 4} / {diagram.h + 4}" style="--prim-ink: var(--text); --paper: var(--raised)">
-            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />
+            <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} pickOf={eqPick ? plantLabel(eqPick) : undefined} onpick={diagramPick} canPick={diagramCanPick} />
           </svg>
         </div>
       </div>
