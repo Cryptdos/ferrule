@@ -431,7 +431,7 @@
 
   **To look at once built.** KS-01: A5-6's *Device* step (modules only); X5's *Change device to…* (terminals only, with E32); U18-33's device (network equipment only); a plant's *Device* step still offering the fan and the meter.
 
-- [ ] **E50. A plant's device list sorted, with a search.** *Tweak. Equipment. A plant's *Device* step (`PlantSetUp.svelte`): every suiting device, in no order. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E50. A plant's device list sorted, with a search.** *Built: PR 470.* *Tweak. Equipment. A plant's *Device* step (`PlantSetUp.svelte`): every suiting device, in no order. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** The list sorted by name, with a search at its top; it can get quite long.
 
@@ -467,7 +467,7 @@
 
   **To look at once built.** KS-01's lift alarms (Q?): prefix *Other…*, *LA* typed, renumbered.
 
-- [ ] **E56. *Mark* shows what each mark is.** *Tweak. Equipment. A plant's *Mark* step: eleven chips in a loose wrap. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E56. *Mark* shows what each mark is.** *Built: PR 470.* *Tweak. Equipment. A plant's *Mark* step: eleven chips in a loose wrap. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* the mark layout is messy, and it doesn't show what the mark would actually be. Tidy rows of tiles, each with its mark drawn as it will be on the sheet, its name under it.
 
