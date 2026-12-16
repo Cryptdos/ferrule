@@ -1953,11 +1953,23 @@ export function doorLegendText(project: Project, el: Element): string {
  * would crowd the door, so the legend is drawn at its engraved size without them, and a detail at a larger scale
  * shows them.
  */
-export function legendText(scale: number): { mm: number; words: boolean } {
-  const mm = Math.max(LEGEND_TEXT_MM, 1.8 * scale);
-  return mm <= LEGEND_TEXT_MM * 2 ? { mm, words: true } : { mm: LEGEND_TEXT_MM, words: false };
+export function legendText(scale: number, base = LEGEND_TEXT_MM): { mm: number; words: boolean } {
+  const mm = Math.max(base, 1.8 * scale);
+  return mm <= base * 2 ? { mm, words: true } : { mm: base, words: false };
 }
-export const legendTextMm = (scale: number): number => legendText(scale).mm;
+export const legendTextMm = (scale: number, base = LEGEND_TEXT_MM): number => legendText(scale, base).mm;
+/** A legend's engraved text height (v0.9 E27): its legend plate's, as a label plate's is typed, else 5 mm. */
+export const legendMm = (it: Pick<GaItem, "legendPlate">): number => (it.legendPlate?.textMm && it.legendPlate.textMm > 0 ? it.legendPlate.textMm : LEGEND_TEXT_MM);
+/**
+ * Each of a legend's lines' heights at `mm` for its first (v0.9 E27, as a label plate's): its second line at its own
+ * typed height, scaled with the first, the rest at the first's.
+ */
+export function legendSizes(it: Pick<GaItem, "legendPlate">, lines: number, mm: number): number[] {
+  const t2 = it.legendPlate?.text2Mm;
+  return Array.from({ length: Math.max(1, lines) }, (_v, i) => (i === 1 && t2 && t2 > 0 ? (t2 * mm) / legendMm(it) : mm));
+}
+/** The room a legend's symbol takes at its left (v0.9 E27): its square, two thirds of the legend's height, a sixth each side. */
+export const legendSymbolRoom = (it: Pick<GaItem, "legendPlate">, h: number): number => (it.legendPlate?.symbol ? h * (2 / 3 + 1 / 3) : 0);
 
 /** A legend's lines (v0.8 E184): words onto more lines past its widest, which is the device's width or 36 mm. */
 export function legendLines(text: string, deviceW: number, textMm: number): string[] {
@@ -1977,12 +1989,14 @@ export function legendLines(text: string, deviceW: number, textMm: number): stri
  * box, its hole's centre the box's; the legend outside it, above (the start, E180), below, left or right, sized to
  * its text. A handle and a selector have none here (a selector's plate is `selectorPlate`).
  */
-export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend">, lines: string[] = [], textMm = LEGEND_TEXT_MM): { hole: { x: number; y: number; w: number; h: number }; legend: { x: number; y: number; w: number; h: number } } {
+export function doorDeviceLayout(it: Pick<GaItem, "x" | "y" | "w" | "h" | "legend"> & Partial<Pick<GaItem, "legendPlate">>, lines: string[] = [], textMm = LEGEND_TEXT_MM): { hole: { x: number; y: number; w: number; h: number }; legend: { x: number; y: number; w: number; h: number } } {
   const { x, y, w, h } = it;
   const hole = { x, y, w, h };
   const pad = legendPad(textMm);
-  const lw = Math.max(w, ...lines.map((l) => textWidth(l, textMm) + pad * 2));
-  const lh = lines.length * textMm * 1.3 + pad * 2 - textMm * 0.3;
+  // Each line at its own height (v0.9 E27: a legend plate's second line), and its symbol's room at its left.
+  const sizes = legendSizes(it, lines.length, textMm);
+  const lh = sizes.reduce((a, s) => a + s * 1.3, 0) - (sizes.at(-1) ?? textMm) * 0.3 + pad * 2;
+  const lw = Math.max(w, ...lines.map((l, i) => textWidth(l, sizes[i] ?? textMm) + pad * 2 + legendSymbolRoom(it, lh)));
   const side = it.legend ?? "above";
   if (side === "left") return { hole, legend: { x: x - LEGEND_GAP - lw, y: y + h / 2 - lh / 2, w: lw, h: lh } };
   if (side === "right") return { hole, legend: { x: x + w + LEGEND_GAP, y: y + h / 2 - lh / 2, w: lw, h: lh } };
@@ -2201,7 +2215,8 @@ export function doorLegendBox(project: Project, it: GaItem, scale: number, page?
     return sp && !sp.onPlate ? { x: sp.x, y: sp.y, w: sp.w, h: sp.h } : null;
   }
   if (!dp || dp.kind === "handle" || dp.kind === "selector") return null;
-  const tm = legendTextMm(scale);
+  // At its legend plate's text height (v0.9 E27).
+  const tm = legendTextMm(scale, legendMm(it));
   const legend = doorDeviceLayout(it, legendLines(doorLegendText(project, dp.el), it.w, tm), tm).legend;
   // Through its plate (v0.8 E296), off a label plate: the plate round the device and its legend is what it takes up.
   if (it.through && !(page && plateUnder(page, it, legend))) return throughPlate(it, legend, legendPad(tm));

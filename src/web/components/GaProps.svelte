@@ -5,7 +5,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, takeEarthBarDevice } from "../../core/ops";
+  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -327,7 +327,22 @@
     {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton")}
       <!-- A door device's legend (v0.8 E5): above (the start, E180), below, left or right of it; the device doesn't
            move. Its text is its part's label (E184). A selector's plate goes round it (E192): no Legend. -->
-      <label title="Where its legend is: the device stays where it is. It says the part's label, set in Draft">
+      <!-- Its legend's words (v0.9 E28): from its schematic label, followed until typed over here or in Draft; *Back to
+           its label* follows it again. Only a legend is written over: a device's label isn't, on a layout. -->
+      {@const lel = doorDevicePart(editor.project, one)?.el}
+      {#if lel && lel.symbol !== "isolator"}
+        {@const typed = typeof lel.params.legend === "string" && lel.params.legend.trim() ? lel.params.legend : ""}
+        <label title="What its legend reads: its part's label until typed over">
+          Legend's words
+          <FieldInput {editor} value={typed} placeholder={lel.label ? `as its label: ${lel.label}` : "as its label"} onchange={(v) => editor.apply((p) => updateElementAnywhere(p, lel.id, { params: { legend: v.trim() } }))} />
+        </label>
+        {#if typed}
+          <p class="hint">Typed over: its label reads {lel.label ? `“${lel.label}”` : "nothing"}. <button class="link-btn" onclick={() => editor.apply((p) => updateElementAnywhere(p, lel.id, { params: { legend: "" } }))}>Back to its label</button></p>
+        {:else}
+          <p class="hint">Follows its label: change the label on its sheet and the legend follows.</p>
+        {/if}
+      {/if}
+      <label title="Where its legend is: the device stays where it is">
         Legend
         <select value={one.legend ?? "above"} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { legend: e.currentTarget.value === "above" ? undefined : (e.currentTarget.value as DoorLegend) }))}>
           {#each DOOR_LEGENDS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
@@ -490,13 +505,43 @@
           </label>
         {/if}
       </div>
+      <!-- A label plate's other features (v0.9 E27): its text heights and a symbol at its left. -->
+      <div class="pair2">
+        <label title="Its legend's engraved height: on the door, in a detail and in the export">
+          Engraved text height (mm)
+          <input type="number" min="1" step="0.5" value={lp.textMm ?? 5} onchange={(e) => setLp({ textMm: num(e.currentTarget.value) })} />
+        </label>
+        <label title="Its second line's height: the first's unless typed">
+          Second line (mm)
+          <input type="number" min="1" step="0.5" value={lp.text2Mm ?? ""} placeholder={String(lp.textMm ?? 5)} onchange={(e) => setLp({ text2Mm: e.currentTarget.value ? num(e.currentTarget.value) : undefined })} />
+        </label>
+      </div>
+      <div class="placelabel">Symbol</div>
+      <div class="symbols">
+        <button class:on={!lp.symbol} title="None" onclick={() => setLp({ symbol: undefined })}>None</button>
+        {#each PLATE_SYMBOL_GROUPS as g (g)}
+          <div class="symgroup">{g}</div>
+          <div class="symrow">
+            {#each PLATE_SYMBOLS.filter((x) => x.group === g) as sy (sy.value)}
+              <button class="sym" class:on={lp.symbol === sy.value} title={sy.label} aria-label={sy.label} onclick={() => setLp({ symbol: sy.value })}>
+                <svg viewBox="0 0 100 100" width="22" height="22">{#each symbolPaths(sy.value) as sp, i (i)}<path d={sp.d} fill={sp.fill ? "currentColor" : "none"} stroke="currentColor" stroke-width="6" stroke-linejoin="round" />{/each}</svg>
+              </button>
+            {/each}
+          </div>
+        {/each}
+      </div>
+      {#if lp.symbol === "arrow"}
+        <label>
+          Arrow
+          <select value={lp.arrow ?? "up"} onchange={(e) => setLp({ arrow: e.currentTarget.value as PlateArrow })}>
+            {#each ["up", "down", "left", "right"] as a (a)}<option value={a}>{a[0]!.toUpperCase() + a.slice(1)}</option>{/each}
+          </select>
+        </label>
+      {/if}
     {/if}
     {#if one.kind === "device" && (one.refs?.length || one.module) && !doorDevice}
-      <!-- A door device's text is its part's label and nothing else (v0.8 E184): edited on the part in Draft. -->
-      <label>
-        Label (instead of its tag)
-        <FieldInput {editor} fields={false} value={one.text ?? ""} onchange={(v) => editor.apply((p) => updateGaItem(p, ip.id, one.id, { text: v }))} />
-      </label>
+      <!-- A device's label isn't changed on a layout (v0.9 E28): its part's, edited in Draft; *Names* switches labels and tags. -->
+      <p class="hint">Its label is its part's, set in Draft: <em>Names</em> on the bar shows labels or tags.</p>
     {/if}
     {#if one.kind === "earthbar"}
       <!-- An earth bar (v0.8 E149, E254): its thread and its ways picked; its size worked out, nothing sized by hand. No tag. -->

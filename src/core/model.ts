@@ -87,7 +87,7 @@ export const FORMAT = "ferrule";
  * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  */
-export const FORMAT_VERSION = 85;
+export const FORMAT_VERSION = 86;
 
 export type ParamValue = string | number | boolean;
 
@@ -425,10 +425,11 @@ export interface GaItem {
    */
   through?: true;
   /**
-   * A door device's own legend plate (v0.8 E307): its colour, fixing and holes, as a label plate's are; only where it
-   * differs from how one starts (white, black text, adhesive). Read by the door, the export and Check.
+   * A door device's own legend plate (v0.8 E307): its colour, fixing and holes, and a label plate's other features (v0.9
+   * E27): a symbol at its left (an arrow's way), its engraved text height and its second line's; only where it differs
+   * from how one starts (white, black text, adhesive, no symbol, 5 mm). Read by the door, the export and Check.
    */
-  legendPlate?: { colour?: PlateColour; fixing?: "2" | "4"; holeMm?: number };
+  legendPlate?: { colour?: PlateColour; fixing?: "2" | "4"; holeMm?: number; symbol?: PlateSymbol; arrow?: PlateArrow; textMm?: number; text2Mm?: number };
   /** A door device's legend (v0.8 E5): unset above it (v0.8 E180), or below, left or right of it. */
   legend?: DoorLegend;
   /** A dimension: what it measures and where its line is (x, y, w and h are its extent, worked out). */

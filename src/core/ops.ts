@@ -2973,6 +2973,11 @@ function updateGaItemAs(project: Project, pageId: string, id: string, patch: Par
     if (want.colour && want.colour !== "white" && PLATE_COLOURS.some((c) => c.value === want.colour)) lp.colour = want.colour;
     if (want.fixing === "2" || want.fixing === "4") lp.fixing = want.fixing;
     if (typeof want.holeMm === "number" && want.holeMm > 0 && want.holeMm !== 4) lp.holeMm = want.holeMm;
+    // A label plate's other features (v0.9 E27): a symbol (an arrow's way), its text heights; 5 mm and none are unset.
+    if (want.symbol && PLATE_SYMBOLS.some((x) => x.value === want.symbol)) lp.symbol = want.symbol;
+    if (lp.symbol === "arrow" && want.arrow && want.arrow !== "up") lp.arrow = want.arrow;
+    if (typeof want.textMm === "number" && want.textMm > 0 && want.textMm !== 5) lp.textMm = want.textMm;
+    if (typeof want.text2Mm === "number" && want.text2Mm > 0) lp.text2Mm = want.text2Mm;
     if (patch.legendPlate === undefined || !Object.keys(lp).length) delete it.legendPlate;
     else it.legendPlate = lp;
   }

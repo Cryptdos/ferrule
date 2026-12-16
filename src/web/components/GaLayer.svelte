@@ -44,6 +44,9 @@
     plateUnder,
     legendLines,
     legendTextMm,
+    legendMm,
+    legendSizes,
+    legendSymbolRoom,
     legendText,
     legendPad,
     selectorPlate,
@@ -147,7 +150,8 @@
     // A device with no schematic part (v0.4.x M5) prints its tag.
     // Short codes filled in (v0.9 E36), on screen and in print.
     if (it.kind === "device" && !it.refs?.length && !it.module && it.tag) return gaWords(project, it.tag, page);
-    if (it.text) return gaWords(project, it.text, page);
+    // A device's label isn't typed on a layout (v0.9 E28): its part's, by *Names*; text kept from before is ignored.
+    if (it.text && !(it.kind === "device" && (it.refs?.length || it.module))) return gaWords(project, it.text, page);
     // A controller's module: its tag and type.
     if (it.module) {
       const m = project.plant.find((p) => p.id === it.module);
@@ -408,7 +412,9 @@
         {@const r = (Math.min(w, h, u(cutD)) / 2) * 0.95}
         {@const ownPlate = dp.kind !== "handle" && deviceById(project, dp.el.device)?.ownPlate === true}
         {@const bigFace = dp.kind !== "handle" && Math.min(it.w, it.h) > cutD + 2}
-        {@const tm = legendTextMm(ga.scale)}
+        <!-- At its legend plate's text height (v0.9 E27), its second line at its own. -->
+        {@const tm = legendTextMm(ga.scale, legendMm(it))}
+        {@const lsz = legendSizes(it, 8, tm)}
         {@const lines = dp.kind === "handle" || dp.kind === "selector" ? [] : legendLines(doorLegendText(project, dp.el), it.w, tm)}
         <!-- With its own legend plate (E377) its words go on its face, under its lens or cap: nothing round it. -->
         {@const ownH = lines.length * tm * 1.3 + legendPad(tm) * 2 - tm * 0.3}
@@ -482,8 +488,18 @@
             {/if}
             <!-- Never left without its words (v0.8 E373): at a scale too small for 1.8 mm on paper, at their engraved size,
                  to scale, as a plate's are (E374). -->
+            <!-- Its symbol at its left (v0.9 E27), as a label plate's: two thirds of its height, a sixth in. -->
+            {@const sroom = legendSymbolRoom(it, lgm.h)}
+            {#if it.legendPlate?.symbol}
+              {@const ss = (lgm.h * 2) / 3}
+              {@const stc = plateColours({ colour: it.legendPlate.colour }).text}
+              <g transform="translate({X(lgm.x + lgm.h / 6)} {Y(lgm.y + lgm.h / 6)}) scale({u(ss) / 100})">
+                {#each symbolPaths(it.legendPlate.symbol, it.legendPlate.arrow) as sp, i (i)}<path d={sp.d} class="psym" style:fill={sp.fill ? stc : "none"} style:stroke={stc} style:stroke-width={6} />{/each}
+              </g>
+            {/if}
             {#each lines as line, i (i)}
-              <text class="tag" x={X(lgm.x + lgm.w / 2)} y={Y(lgm.y + legendPad(tm) + tm * (0.5 + i * 1.3))} font-size={u(tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
+              {@const yi = lsz.slice(0, i).reduce((a, s) => a + s * 1.3, 0) + (lsz[i] ?? tm) / 2}
+              <text class="tag" x={X(lgm.x + sroom + (lgm.w - sroom) / 2)} y={Y(lgm.y + legendPad(tm) + yi)} font-size={u(lsz[i] ?? tm)} text-anchor="middle" dominant-baseline="central">{line}</text>
             {/each}
           {/if}
           <!-- Its bezel, a heavy outer ring (E231). An emergency stop's mushroom head is a dashed ring outside its bezel, wider
