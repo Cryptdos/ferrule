@@ -90,8 +90,9 @@ export const FORMAT = "ferrule";
  * 89: v0.9.x step 29b (v0.9 E12), a surface locked in place on the canvas (`locked`).
  * 90: v0.9.x step 31 (v0.9 E14), the panel data and build notes held once on the project (`panelData`, `buildNotes`),
  *     a Panel data table showing one of them (`which`) in place of rows of its own.
+ * 91: v0.9.x step 33 (v0.9 E18), trunking's depth (`depth`), set beside its width.
  */
-export const FORMAT_VERSION = 90;
+export const FORMAT_VERSION = 91;
 
 export type ParamValue = string | number | boolean;
 
@@ -410,6 +411,8 @@ export interface GaItem {
    * runs the way it was drawn.
    */
   upright?: true;
+  /** Trunking's depth, mm (v0.9 E18, as v0.8 E382 left it to rule): set beside its width; unset, none is known. */
+  depth?: number;
   /** A label plate's engraved text height, mm. */
   textMm?: number;
   /** Where a label plate's text sits (v0.4.x T12): unset, in the middle. */

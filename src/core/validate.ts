@@ -843,6 +843,8 @@ function parsePage(pg: Record<string, unknown>, i: number): Project["pages"][num
       ...(it.kind === "frame" && it.turned === true ? { turned: true as const } : {}),
       // A device on an upright rail is drawn turned (v0.8 E378).
       ...((it.kind === "trunking" || it.kind === "rail" || it.kind === "device") && it.upright === true ? { upright: true as const } : {}),
+      // Trunking's depth (v0.9 E18).
+      ...(it.kind === "trunking" && typeof it.depth === "number" && Number.isFinite(it.depth) && it.depth > 0 ? { depth: it.depth } : {}),
       ...(it.kind === "dim" && typeof it.frame === "string" && it.frame ? { frame: it.frame } : {}),
       ...(it.kind === "dim" ? { dim: parseDim(it.dim) } : {}),
       // An earth bar (v0.8 E149): its thickness, points and their size; and its device.

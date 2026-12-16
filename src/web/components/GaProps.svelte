@@ -5,7 +5,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -599,6 +599,8 @@
           {#if !TRUNKING_WIDTHS.includes(ts.width)}<option value={String(ts.width)} disabled>{ts.width} (not a standard width)</option>{/if}
           {#each TRUNKING_WIDTHS as w (w)}<option value={String(w)}>{w}</option>{/each}
         </select></label>
+        <!-- Its depth (v0.9 E18), beside its width: the cut list gives 40 × 60, the 3D view and Check read it. -->
+        <label title="Its depth, for the cut list, the 3D view and Check's parts that meet. Empty: none is known">Depth (mm)<input type="number" step="5" min="5" placeholder="none" value={one.depth ?? ""} onchange={(e) => editor.apply((p) => setTrunkingDepth(p, ip.id, one.id, e.currentTarget.value === "" ? null : num(e.currentTarget.value)))} /></label>
         <label>Length (mm)<input type="number" step="5" min="5" value={ts.length} onchange={(e) => editor.apply((p) => updateGaItem(p, ip.id, one.id, one.upright ? { h: num(e.currentTarget.value) } : { w: num(e.currentTarget.value) }))} /></label>
       {:else if one.kind === "rail"}
         <!-- A DIN rail is 35 mm (v0.8 E251): only its length is typed or dragged. -->

@@ -3205,6 +3205,18 @@ function setTrunkingWidthAs(project: Project, pageId: string, id: string, width:
   }
 }
 
+/** Trunking's depth (v0.9 E18), mm, set beside its width; null clears it. */
+export function setTrunkingDepth(project: Project, pageId: string, id: string, depth: number | null): void {
+  const it = gaPage(project, pageId).gaItems.find((x) => x.id === id);
+  if (!it || it.kind !== "trunking") throw new OpError("Pick a run of trunking");
+  if (depth === null) {
+    delete it.depth;
+    return;
+  }
+  if (!(depth > 0) || depth > 500) throw new OpError("Trunking's depth is in mm, more than 0");
+  it.depth = Math.round(depth);
+}
+
 /** A device ticked for the backplate and not a DIN rail (v0.9 E3): placed where it's put, never onto a rail. */
 const screwedOnly = (m: readonly string[] | undefined): boolean => !!m?.includes("backplate") && !m.includes("din");
 

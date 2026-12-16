@@ -486,7 +486,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         add("rail", { item: "DIN rail 35 mm", maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
       } else if (it.kind === "trunking") {
         const across = Math.min(it.w, it.h);
-        add(`trunking:${across}`, { item: `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
+        add(`trunking:${across}:${it.depth ?? ""}`, { item: it.depth ? `Trunking ${across} × ${it.depth}` : `Trunking ${across} mm wide`, maker: "", part: "", quantity: Math.max(it.w, it.h) / 1000, unit: "m" }, []);
       } else if (it.kind === "earthbar") {
         // An earth bar (v0.8 E149, E254): its device when one's picked, else its thread, ways and length × width. No tag.
         const dev = gaItemDevice(project, it);
@@ -824,7 +824,8 @@ function cutOf(it: GaItem): { section: string; length: number } | null {
   // Cut to whole millimetres (v0.9 E2).
   const len = Math.round(up ? it.h : it.w);
   if (it.kind === "rail") return { section: "DIN rail 35 mm", length: len };
-  if (it.kind === "trunking") return { section: `Trunking ${Math.round(up ? it.w : it.h)} mm wide`, length: len };
+  // With its depth set (v0.9 E18): its width by its depth, *Trunking 40 × 60*.
+  if (it.kind === "trunking") return { section: it.depth ? `Trunking ${Math.round(up ? it.w : it.h)} × ${it.depth}` : `Trunking ${Math.round(up ? it.w : it.h)} mm wide`, length: len };
   if (it.kind === "earthbar") return { section: `Earth bar ${it.hole ?? "M5"}, ${it.points ?? 10} ways`, length: Math.round(Math.max(it.w, it.h) * 2) / 2 };
   return null;
 }

@@ -2462,11 +2462,38 @@ export interface DepthBox {
   z: [number, number];
 }
 
-/** What a part's depth is (v0.9 E4): its device's, where it's set. None is passed over, never guessed. */
-function depthOf(project: Project, it: GaItem): number | null {
+/** What a part's depth is (v0.9 E4): its device's, or trunking's own (v0.9 E18), where it's set. None is passed over, never guessed. */
+export function depthOf(project: Project, it: GaItem): number | null {
+  if (it.kind === "trunking") return it.depth && it.depth > 0 ? it.depth : null;
   if (it.kind !== "device") return null;
   const d = gaItemDevice(project, it)?.d;
   return d && d > 0 ? d : null;
+}
+
+/**
+ * The door in front of a backplate (v0.9 E4, E18): its front's page, where a door point (fx, fy) is in the enclosure,
+ * and which of the door's parts are this enclosure's (a modular door's pane). A plate behind none is the panel's one
+ * plate with the panel's one door, centred on it.
+ */
+export function doorMapping(project: Project, plate: Page): { front: Page | null; toEncl: (fx: number, fy: number) => [number, number]; within: (x: number, y: number, w: number, h: number) => boolean } {
+  const ga = plate.ga!;
+  const W = ga.enclosure.w;
+  const H = ga.enclosure.h;
+  const pr = plateRect(ga);
+  const off = plateOffset(project, plate);
+  if (off) {
+    const p = off.pane;
+    return { front: off.front, toEncl: (fx, fy) => [fx - off.dx + pr.x, fy - off.dy + pr.y], within: (x, y, w, h) => x < p.x + p.w && p.x < x + w && y < p.y + p.h && p.y < y + h };
+  }
+  if (!ga.behind) {
+    const plates = project.pages.filter((p) => p.ga?.view === "backplate" && !p.ga.behind);
+    const fronts = project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of);
+    if (plates.length === 1 && fronts.length === 1 && !platesOf(project, fronts[0]!).size) {
+      const e = fronts[0]!.ga!.enclosure;
+      return { front: fronts[0]!, toEncl: (fx, fy) => [fx - (e.w - W) / 2, fy - (e.h - H) / 2], within: () => true };
+    }
+  }
+  return { front: null, toEncl: (fx, fy) => [fx, fy], within: () => true };
 }
 
 /**
@@ -2496,25 +2523,7 @@ export function enclosureBoxes(project: Project, plate: Page): { backplate: Dept
       out.sides.push({ page: side, it, d, x: right ? [W - d, W] : [0, d], y: [it.y, it.y + it.h], z });
     }
   }
-  // The door in front of it: where a door point (fx, fy) is in the enclosure, and the part of the door that's this one's.
-  let front: Page | null = null;
-  let toEncl: (fx: number, fy: number) => [number, number] = (fx, fy) => [fx, fy];
-  let within: (x: number, y: number, w: number, h: number) => boolean = () => true;
-  const off = plateOffset(project, plate);
-  if (off) {
-    front = off.front;
-    toEncl = (fx, fy) => [fx - off.dx + pr.x, fy - off.dy + pr.y];
-    const p = off.pane;
-    within = (x, y, w, h) => x < p.x + p.w && p.x < x + w && y < p.y + p.h && p.y < y + h;
-  } else if (!ga.behind) {
-    const plates = project.pages.filter((p) => p.ga?.view === "backplate" && !p.ga.behind);
-    const fronts = project.pages.filter((p) => p.ga?.view === "door-front" && !p.ga.of);
-    if (plates.length === 1 && fronts.length === 1 && !platesOf(project, fronts[0]!).size) {
-      front = fronts[0]!;
-      const e = front.ga!.enclosure;
-      toEncl = (fx, fy) => [fx - (e.w - W) / 2, fy - (e.h - H) / 2];
-    }
-  }
+  const { front, toEncl, within } = doorMapping(project, plate);
   if (front) {
     const fw = front.ga!.enclosure.w;
     const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front!.id)];

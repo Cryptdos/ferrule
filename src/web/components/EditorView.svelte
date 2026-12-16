@@ -55,6 +55,7 @@
   import AddModuleMenu from "./AddModuleMenu.svelte";
   import AddNetworkMenu from "./AddNetworkMenu.svelte";
   import PanelWindow from "./PanelWindow.svelte";
+  import Panel3dWindow from "./Panel3dWindow.svelte";
   import SuppliesDialog from "./SuppliesDialog.svelte";
   import ExpectationsDialog from "./ExpectationsDialog.svelte";
   import ChecksDialog from "./ChecksDialog.svelte";
@@ -423,6 +424,8 @@
   let pdfKind = $state<"sheets" | "network" | "plates" | "pack" | "layouts">("sheets");
   /** *Export layouts…* (v0.9 E1): asked once as it's exported, with the surfaces' dimensions and notes or without. */
   let layoutsAsk = $state(false);
+  /** The panel in 3D (v0.9 E18), from Layout's bar on the canvas. */
+  let show3d = $state(false);
   let layoutsNotes = $state(true);
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
@@ -833,6 +836,7 @@
       {#if editor.mode === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
         <span class="sep"></span>
+        <button onclick={() => (show3d = true)} title="The panel in 3D, to look at: each part a block of its size and depth, the walls translucent, the door shut or open. Nothing is edited there">3D…</button>
         <button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out round each backplate: its sides off its edges, the door beyond its hinged edge and its inside beyond that. A surface locked in place stays, the rest laid round it">Arrange as net</button>
       {/if}
     </div>
@@ -1018,6 +1022,9 @@
     <p>There are no plates in this project to export: no label plates, and no door device with a legend.</p>
     <div class="buttons"><button onclick={() => (noPlates = false)}>Close</button></div>
   </Modal>
+{/if}
+{#if show3d}
+  <Panel3dWindow {editor} onclose={() => (show3d = false)} />
 {/if}
 {#if layoutsAsk}
   <!-- *Export layouts…* (v0.9 E1): the surfaces a page each, apart from the set; its one tick, asked as it's exported. -->
