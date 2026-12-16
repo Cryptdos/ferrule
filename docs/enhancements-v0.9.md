@@ -206,7 +206,7 @@
 
   **To look at once built.** KS-01's backplate: each rail's number on it, matching Check's lines; no cut numbers on the parts.
 
-- [ ] **E18. The panel in 3D, in blocks, to look at.** *Feature. Layout, Check. E4, E7, E8. A part's width, height and surface, the enclosure's depth and a device's depth (E4), a lever's swing (E7). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build.*
+- [x] **E18. The panel in 3D, in blocks, to look at.** *Built: PR 490.* *Feature. Layout, Check. E4, E7, E8. A part's width, height and surface, the enclosure's depth and a device's depth (E4), a lever's swing (E7). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build.*
 
   **What's wanted.** *Your remarks:* not 3D editing, but a view in 3D of a virtual panel, as another level of verification over the design: interferences between door parts and backplate parts, conflicts with side equipment, and how a door handle follows back onto the backplate. Cubes are fine, no real shapes.
 
