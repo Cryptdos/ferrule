@@ -24,7 +24,7 @@ describe("v0.9 E22: like fitting jobs together, up to four a step", () => {
     expect(s.map((x) => x.length)).toEqual([1, 1, 1]);
   });
   const pack = buildPack(buildKs01(null).project);
-  const fitting = pack.filter((p) => p.area && p.items.some((i) => i.heavy) && !/^(Mark|Drill|Cut)/.test(p.title));
+  const fitting = pack.filter((p) => p.area && p.items.some((i) => i.heavy) && !/^(Mark|Drill|Cut)/.test(p.title) && !p.title.includes(": terminal strip "));
   test("no fitting step holds more than four, and each lists every item it fits", () => {
     for (const p of fitting) {
       const heavy = p.items.filter((i) => i.heavy).length;

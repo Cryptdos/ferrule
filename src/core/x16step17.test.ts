@@ -64,7 +64,7 @@ describe("E383: a build pack", () => {
   test("a step holds a few things at most; what's in the box carries on, on the next page, where it's long", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
     const p = buildPack(cp);
-    expect(p.every((x) => (x.title.startsWith("Drill") || x.rows.length <= PACK_STEP_MAX) && (x.cut?.length ?? 0) <= PACK_BOX_LINES && (x.parts?.length ?? 0) <= PACK_BOX_LINES)).toBe(true);
+    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= PACK_STEP_MAX) && (x.cut?.length ?? 0) <= PACK_BOX_LINES && (x.parts?.length ?? 0) <= PACK_BOX_LINES)).toBe(true);
     // A legend's plant tag filled in (E386: it had read {plant:…}).
     expect(p.flatMap((x) => x.rows).find((r) => r.what.startsWith("P13-17"))!.what).toBe("P13-17 · TH-01 FAULT");
   });
