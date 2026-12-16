@@ -110,6 +110,12 @@
     });
   });
   const modulePicked = (id: string) => editor.designPick.plant.length === 1 && editor.designPick.plant[0] === id && !editor.designPick.point;
+  /** A module's row or rail tile opens its page; on the open module's, it goes back to the overview (v0.9 E67). */
+  function openModule(id: string) {
+    editor.designPick = modulePicked(id) ? { plant: [] } : { plant: [id] };
+  }
+  /** The overview shown on its own (v0.9 E67): nothing picked, not the controller's settings, not a spare slot. */
+  const overview = $derived(!editor.designPick.plant.length && editor.designPick.controller === undefined);
   /** The module the page shows (v0.8 E348): the one picked, or the one whose channel is. */
   const shown = $derived.by(() => {
     const id = editor.designPick.plant[0];
@@ -212,11 +218,16 @@
         <button class="crow" class:picked={editor.designPick.controller === c.id && editor.designPick.slot === undefined && !editor.designPick.plant.length} onclick={() => ((editor.designPick = { plant: [], controller: c.id }), (ctrlSetUp = true))} title="The controller itself: its description and prefix">
           ▾ {controllerTag(editor.project, c)} {c.description || "Controller"} · {c.slots.length} module{c.slots.length === 1 ? "" : "s"}
         </button>
+        <!-- Back to the overview from a module (v0.9 E67): a row of its own, which doesn't open the controller's settings. -->
+        <div class="mrow ov" role="button" tabindex="-1" class:picked={overview} onclick={() => (editor.designPick = { plant: [] })} onkeydown={() => {}} title="Every module's channels side by side">
+          <strong>Overview</strong>
+          <span class="dim">every module's channels</span>
+        </div>
         {#each c.slots as sl, i (sl.module ?? `spare-${i}`)}
           {@const m = mods.find((x) => x.id === sl.module)}
           {#if m && (!onlyCheck || flags.has(m.id))}
             {@const flag = flags.get(m.id)}
-            <div class="mrow" data-module={m.id} role="button" tabindex="-1" class:picked={shown?.id === m.id} onclick={() => (editor.designPick = { plant: [m.id] })} onkeydown={() => {}}>
+            <div class="mrow" data-module={m.id} role="button" tabindex="-1" class:picked={shown?.id === m.id} onclick={() => openModule(m.id)} onkeydown={() => {}}>
               <strong>{plantLabel(m)}</strong>
               <span class="dim fill">{fill(m)}</span>
               <span class="dim">{moduleTypeName(m.module!)}{outLine(m) ? ` · ${outLine(m)}` : ""}</span>
@@ -271,7 +282,7 @@
                   e.preventDefault();
                   railDrop(c.id, i);
                 }}
-                onclick={() => (editor.designPick = m ? { plant: [m.id] } : { plant: [], controller: c.id, slot: i })}
+                onclick={() => (m ? openModule(m.id) : (editor.designPick = { plant: [], controller: c.id, slot: i }))}
                 onkeydown={() => {}}
                 tabindex="0"
                 title={m ? `${plantLabel(m)}: drag along the rail to move it` : "Spare slot"}
@@ -655,6 +666,11 @@
   }
   .mrow.spare {
     color: var(--text-3);
+  }
+  /* The overview's row (v0.9 E67): a row like a module's, at the head of the modules. */
+  .mrow.ov > .dim {
+    grid-column: 1 / 3;
+    font-size: 12px;
   }
   .dot {
     align-self: start;
