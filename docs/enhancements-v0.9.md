@@ -155,7 +155,7 @@
 
 ### The panel
 
-- [ ] **E12. The panel on one canvas, at 1 to 1.** *Feature. Layout. E1, E4, E8. The surfaces as pages (`page.ga`, `ga.ts`), the browser's *Panel* group (`tiles.ts`, `Tiles.svelte`), `panelview.ts` (E8's whole picture), *Detail* (`frameView`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build. The file format moves on.*
+- [x] **E12. The panel on one canvas, at 1 to 1.** *Built: PRs 485 and 486.* *Feature. Layout. E1, E4, E8. The surfaces as pages (`page.ga`, `ga.ts`), the browser's *Panel* group (`tiles.ts`, `Tiles.svelte`), `panelview.ts` (E8's whole picture), *Detail* (`frameView`). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: in this build. The file format moves on.*
 
   **What's wanted.** *Your remarks:* panel pages aren't an infinite canvas, and panels aren't drawn at 1 to 1. Instead of a sheet for each surface, have each layout shown on one infinite canvas. A layout only needs an A4 layout and a set scale where it's placed on a drawing sheet.
 
