@@ -11,7 +11,7 @@
   import { deletePlant, ethernetGroups, portGroups, setDevices, updatePlant } from "../../core/ops";
   import { EQUIPMENT_KINDS, NET_PORT_KINDS, addEquipment, addEquipmentPorts, equipmentLabel, equipmentOf, moveEquipmentPort, portsText, removeEquipmentPort, setEquipmentKind, updateEquipmentPort } from "../../core/equipment";
   import { FIBRE_CONNECTORS, type EquipmentKind, type FibreConnector, type NetPortKind } from "../../core/model";
-  import { deleteNetwork, devicesOn, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
+  import { deleteNetwork, devicesOn, kindsFor, moveOnNetwork, networkData, networkOrder, networkDiagram, offeredFor, putOnNetwork, setGroupPlaces, updateNetwork } from "../../core/network";
   import { NET_SHEET_H } from "../../core/networkdraw";
   import { plantLabel } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -107,7 +107,8 @@
     net
       ? [
           { key: "protocol", label: "Protocol", answer: net.protocol },
-          { key: "kind", label: "Kind", hint: "a LAN or a bus", answer: net.kind === "lan" ? "LAN" : "Bus" },
+          // Only the kinds its protocol can be (v0.9 E53); with one, set by itself and folded.
+          { key: "kind", label: "Kind", hint: kindsFor(net.protocol).length > 1 ? "a LAN or a bus" : "its protocol's", answer: net.kind === "lan" ? "LAN" : "Bus", auto: kindsFor(net.protocol).length === 1 },
           { key: "port", label: "Port", hint: "the port it leaves from", answer: portName(net) || undefined },
           ...fields.network.map((f) => ({
             key: `f:${f.key}`,
@@ -158,7 +159,13 @@
   <!-- Its list (v0.8 E348): its networks, then its network equipment (E324). -->
   <div class="panel list">
     <!-- Network's own, from the bar (v0.8 E348): + Network, with its list. -->
-    {#if listActions}<div class="acts">{@render listActions()}</div>{/if}
+    <!-- + Network, and + Add equipment beside it at the list's head (v0.9 E52, review P2; it was at the list's foot). -->
+    <div class="acts">{#if listActions}{@render listActions()}{/if}
+      <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) ((equipPick = id), (setUp = true)); }}>
+          <option value="">+ Add equipment</option>
+          {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+        </select>
+    </div>
     <div class="scroll">
       <!-- Its Check chip (v0.8 E348): only what Check flags. -->
       <div class="chiprow" role="group" aria-label="Show">
@@ -189,12 +196,6 @@
       {:else}
         <p class="hint pad">None yet: a switch, a gateway, a converter or a patch point in the panel, with its ports.</p>
       {/each}
-      <div class="pad">
-        <select value="" aria-label="Add equipment" onchange={(e) => { const k = e.currentTarget.value as EquipmentKind; e.currentTarget.value = ""; if (!k) return; let id = ""; editor.apply((p) => void (id = addEquipment(p, k).id)); if (id) ((equipPick = id), (setUp = true)); }}>
-          <option value="">+ Add equipment…</option>
-          {#each EQUIPMENT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-        </select>
-      </div>
     </div>
   </div>
 
@@ -210,22 +211,7 @@
             <span class="sub">{[equipmentLabel(q.equipment!), q.description, portsText(q)].filter(Boolean).join(" · ")}</span>
           </div>
           <span class="grow"></span>
-          <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device, description and ports"><Icon name="setup" /></button>
-        </div>
-        <div class="card">
-          <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Ports</strong><span class="dim">{(q.ports ?? []).length}</span></div>
-          {#if q.ports?.length}
-            <table class="plain">
-              <thead><tr><th>Port</th><th>Kind</th><th></th></tr></thead>
-              <tbody>
-                {#each q.ports as port (port.key)}
-                  <tr><td><strong>{port.name}</strong></td><td>{NET_PORT_KINDS.find((k) => k.value === port.kind)?.label ?? port.kind}</td><td class="dim">{port.kind === "fibre" ? (FIBRE_CONNECTORS.find((c) => c.value === (port.connector ?? "sfp"))?.label ?? "") : port.powers ? "powers it (PoE)" : ""}</td></tr>
-                {/each}
-              </tbody>
-            </table>
-          {:else}
-            <p class="hint pad">No ports yet: add them in its Set up.</p>
-          {/if}
+          <button class="icon" class:active={setUp} onclick={() => (setUp = !setUp)} title="Set up: its kind, device and description"><Icon name="setup" /></button>
         </div>
       {:else if net}
         <!-- A network's page (v0.8 E348): its head, the picture, then Devices on it, each row with its address. -->
@@ -250,9 +236,53 @@
           <Prims prims={diagram.prims} pick={eqPick ? undefined : net?.id} />
         </svg>
       </div>
+      {#if eqPick}
+        {@const q = eqPick}
+        <!-- Its ports, a card under the diagram as Devices on it is, edited in place (v0.9 E54, turning R49 round in part: no fly-out for them): a row a port, its
+             kind, name, a fibre's connector or an Ethernet port's *Powers it*, ✕; *Add* at its foot. -->
+        <div class="card ports">
+          <div class="chead"><span class="tile sm"><Icon name="network" size={14} /></span><strong>Ports</strong><span class="dim">{(q.ports ?? []).length}</span>
+            <span class="q" title="Its ports, as a module's terminals are named: drag a row by its handle to reorder; PoE on one Ethernet port at most">?</span></div>
+          <div class="pbody">
+            {#if !q.ports?.length}<p class="hint">No ports yet: add them below.</p>{/if}
+            <!-- A row a port (E324): its kind and its name, as a module's terminal is named; dragged by its handle (E303). -->
+            {#each q.ports ?? [] as port, i (port.key)}
+              <div class="portrow" role="listitem" class:over={dragPort && dragPort !== port.key}
+                ondragover={(e) => { if (dragPort) e.preventDefault(); }}
+                ondrop={(e) => { e.preventDefault(); const d = dragPort; dragPort = undefined; if (d && d !== port.key) editor.apply((p) => moveEquipmentPort(p, q.id, d, i)); }}>
+                <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragPort = port.key; e.dataTransfer?.setData("text/plain", "port"); }} ondragend={() => (dragPort = undefined)}>⋮⋮</span>
+                <select value={port.kind} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { kind: e.currentTarget.value as NetPortKind }))}>
+                  {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+                </select>
+                <input value={port.name} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { name: e.currentTarget.value }))} />
+                {#if port.kind === "fibre"}
+                  <!-- A fibre port's connector (v0.8 E330): how it's drawn and what's written by it, nothing else. -->
+                  <select class="conn" aria-label="Connector" title="Connector: how the port is drawn and what's written by it" value={port.connector ?? "sfp"} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { connector: e.currentTarget.value as FibreConnector }))}>
+                    {#each FIBRE_CONNECTORS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+                  </select>
+                {:else if port.kind === "ethernet" && q.equipment !== "patch"}
+                  <!-- PoE (v0.8 E330): one port of an item at most; ticked, its + and − go. -->
+                  <label class="tick poe" title="Powered over this port (PoE): no + and − of its own. One port at most"><input type="checkbox" checked={port.powers === true} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { powers: e.currentTarget.checked }))} /> Powers it</label>
+                {/if}
+                <button class="x" title="Remove the port" onclick={() => editor.apply((p) => removeEquipmentPort(p, q.id, port.key))}>✕</button>
+              </div>
+            {/each}
+            <div class="portadd">
+              <input type="number" min="1" max="48" bind:value={addCount} aria-label="How many" />
+              <span>×</span>
+              <select bind:value={addKind} aria-label="Kind of port">
+                {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+              </select>
+              <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
+            </div>
+
+          </div>
+        </div>
+      {/if}
       {#if net && !eqPick}
-        <!-- Devices on it and their addresses (v0.7 E22), a card under the picture (v0.8 E348; E327's fold went). -->
-        <div class="card">
+        <!-- Devices on it and their addresses (v0.7 E22), a card under the picture (v0.8 E348; E327's fold went); it fits
+             its rows, with a least height (v0.9 E51). -->
+        <div class="card fits">
           <div class="chead">
             <span class="tile sm"><Icon name="points" size={14} /></span>
             <strong>Devices on it</strong><span class="dim">{devSaid}{order.drawn ? ", in order from the drawing" : net.kind === "bus" ? ", along the bus" : ""}</span>
@@ -413,37 +443,7 @@
           {#if q.equipment === "patch"}<p class="hint">A patch point has no power: it passes a cable straight through, port to port.</p>
           {:else if q.ports?.some((x) => x.powers)}<p class="hint">Powered over {q.ports.find((x) => x.powers)!.name} (PoE): no + and − of its own.</p>
           {:else}<p class="hint">Power: its + and − terminals, drafted and checked as any part's.</p>{/if}
-          <div class="sub">Ports</div>
-          <!-- A row a port (E324): its kind and its name, as a module's terminal is named; dragged by its handle (E303). -->
-          {#each q.ports ?? [] as port, i (port.key)}
-            <div class="portrow" role="listitem" class:over={dragPort && dragPort !== port.key}
-              ondragover={(e) => { if (dragPort) e.preventDefault(); }}
-              ondrop={(e) => { e.preventDefault(); const d = dragPort; dragPort = undefined; if (d && d !== port.key) editor.apply((p) => moveEquipmentPort(p, q.id, d, i)); }}>
-              <span class="grip" role="button" tabindex="-1" title="Drag to reorder" draggable="true" ondragstart={(e) => { dragPort = port.key; e.dataTransfer?.setData("text/plain", "port"); }} ondragend={() => (dragPort = undefined)}>⋮⋮</span>
-              <select value={port.kind} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { kind: e.currentTarget.value as NetPortKind }))}>
-                {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-              </select>
-              <input value={port.name} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { name: e.currentTarget.value }))} />
-              {#if port.kind === "fibre"}
-                <!-- A fibre port's connector (v0.8 E330): how it's drawn and what's written by it, nothing else. -->
-                <select class="conn" aria-label="Connector" title="Connector: how the port is drawn and what's written by it" value={port.connector ?? "sfp"} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { connector: e.currentTarget.value as FibreConnector }))}>
-                  {#each FIBRE_CONNECTORS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-                </select>
-              {:else if port.kind === "ethernet" && q.equipment !== "patch"}
-                <!-- PoE (v0.8 E330): one port of an item at most; ticked, its + and − go. -->
-                <label class="tick poe" title="Powered over this port (PoE): no + and − of its own. One port at most"><input type="checkbox" checked={port.powers === true} onchange={(e) => editor.apply((p) => updateEquipmentPort(p, q.id, port.key, { powers: e.currentTarget.checked }))} /> Powers it</label>
-              {/if}
-              <button class="x" title="Remove the port" onclick={() => editor.apply((p) => removeEquipmentPort(p, q.id, port.key))}>✕</button>
-            </div>
-          {/each}
-          <div class="portadd">
-            <input type="number" min="1" max="48" bind:value={addCount} aria-label="How many" />
-            <span>×</span>
-            <select bind:value={addKind} aria-label="Kind of port">
-              {#each NET_PORT_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
-            </select>
-            <button onclick={() => editor.apply((p) => void addEquipmentPorts(p, q.id, addKind, addCount))}>Add</button>
-          </div>
+          <!-- Its ports are edited in place on its page (v0.9 E54), not here. -->
           <button class="danger" onclick={() => { if (confirm(`Delete ${plantLabel(q)}? Its block on a sheet goes with it.`)) { editor.apply((p) => deletePlant(p, q.id)); equipPick = null; } }}>Delete equipment</button>
         </div>
       </Flyout>
@@ -543,9 +543,10 @@
     {:else if k === "kind"}
       <!-- A LAN or a bus (v0.8 E293): a LAN is drawn as it's wired, through any network switch it passes. -->
       <div class="chips">
-        <button class="chip" class:on={net.kind === "lan"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" }))}>LAN</button>
-        <button class="chip" class:on={net.kind === "bus"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" }))}>Bus</button>
+        {#if kindsFor(net.protocol).includes("lan")}<button class="chip" class:on={net.kind === "lan"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "lan" }))}>LAN</button>{/if}
+        {#if kindsFor(net.protocol).includes("bus")}<button class="chip" class:on={net.kind === "bus"} onclick={() => editor.apply((p) => updateNetwork(p, net.id, { kind: "bus" }))}>Bus</button>{/if}
       </div>
+      {#if kindsFor(net.protocol).length === 1}<p class="hint">{net.protocol} is always a {net.kind === "lan" ? "LAN" : "bus"}: set by its protocol.</p>{/if}
     {:else if k === "port"}
           <label>
             <select value={net.port ? `${net.port.plant}|${net.port.group}` : ""} onchange={(e) => { const v = e.currentTarget.value; const [plant, group] = v.split("|"); editor.apply((p) => updateNetwork(p, net.id, { port: v ? { plant: plant!, group: group! } : null })); }}
@@ -814,6 +815,11 @@
     border-radius: 6px;
     background: var(--panel);
   }
+  /* A card that fits its rows (v0.9 E51): never shrunk to a set height in the page's column, never under 96 px. */
+  .card.fits {
+    flex: none;
+    min-height: 96px;
+  }
   .chead {
     display: flex;
     align-items: center;
@@ -823,13 +829,6 @@
   }
   .card .addresses {
     padding: 8px 10px;
-  }
-  table.plain {
-    margin: 0;
-  }
-  table.plain td,
-  table.plain th {
-    padding: 5px 10px;
   }
   button.ftab {
     border: none;
@@ -853,8 +852,18 @@
     gap: 6px;
     align-items: center;
   }
+  /* The Ports card's body (v0.9 E54): its rows edited in place, Add at its foot. */
+  .ports .pbody {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px 10px;
+  }
   .portrow.over {
     border-top: 2px solid var(--accent);
+  }
+  .ports .portrow input:not([type="checkbox"]) {
+    max-width: 260px;
   }
   .portrow input:not([type="checkbox"]) {
     flex: 1;

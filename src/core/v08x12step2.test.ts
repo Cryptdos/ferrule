@@ -32,7 +32,9 @@ describe("E295: the Networked Devices block", () => {
     updateNetwork(project, net.id, { returnInPanel: false });
     expect(parts.runBlock!.params.ret).toBe(false);
     expect(sheets.run.segments.some((s) => [s.from, s.to].some((r) => r[0] === parts.runBlock!.id && r[1].startsWith("R")))).toBe(false);
-    updateNetwork(project, net.id, { kind: "lan" });
+    // A Modbus RTU network can't be a LAN since v0.9 E53: a LAN protocol picked makes it one.
+    updateNetwork(project, net.id, { protocol: "BACnet/IP" });
+    expect(net.kind).toBe("lan");
     expect(parts.runBlock!.params.lan).toBe(true);
   });
   test("placed once; its sets removed take the block and its wires", () => {
