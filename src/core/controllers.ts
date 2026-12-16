@@ -5,7 +5,7 @@
  * scheduled and simulated like plant.
  */
 import type { Controller, IoPoint, ModuleInfo, ModuleType, PlantItem, Project } from "./model";
-import { clone, newId } from "./model";
+import { DIGITAL_NAMED, DIGITAL_SIGNALS, clone, newId } from "./model";
 import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, nextPinNumber, setDevices, syncPlantViews, useLibraryDevice } from "./ops";
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
@@ -111,7 +111,7 @@ export function setModuleCommons(project: Project, plantId: string, on: boolean)
 export function updateModule(
   project: Project,
   plantId: string,
-  patch: { type?: ModuleType; channels?: number; address?: number | null; description?: string },
+  patch: { type?: ModuleType; channels?: number; address?: number | null; description?: string; diWets?: string | null; diReads?: string[] | null },
 ): void {
   const item = getPlant(project, plantId);
   const m = item.module;
@@ -127,6 +127,18 @@ export function updateModule(
     else delete m.address;
   }
   if (patch.description !== undefined) item.description = patch.description.trim();
+  // Its digital inputs where its device doesn't say (v0.9 E61): the voltage it wets a volt-free contact at, and the
+  // voltages it reads; from the list, or cleared.
+  if (patch.diWets !== undefined) {
+    if (patch.diWets && DIGITAL_SIGNALS.includes(patch.diWets)) m.diWets = patch.diWets;
+    else if (patch.diWets) throw new OpError(`${patch.diWets} isn't a voltage a digital input wets at`);
+    else delete m.diWets;
+  }
+  if (patch.diReads !== undefined) {
+    const r = DIGITAL_NAMED.filter((v) => patch.diReads?.includes(v));
+    if (r.length) m.diReads = r;
+    else delete m.diReads;
+  }
   syncPlantViews(project);
 }
 

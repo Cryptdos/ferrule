@@ -4,11 +4,12 @@
    * group's) → ***Signal*** (only its form's, grouped *Voltage*, *Current*, *Resistance*) → ***Sensor*** (a plant's
    * analogue output) → ***Goes to*** → ***Channel*** (only free channels that take it; those that don't folded under,
    * each with why) → ***Terminals*** (each terminal's role) → ***In Simulate*** (an output's). A step that doesn't apply
-   * isn't shown. One step open at a time, as buttons and chips, no drop-down; one option left is set by itself;
-   * *Change* on a line reopens it, and what's below it that no longer fits is cleared.
+   * isn't shown. One step open at a time, as buttons and chips; the signal a list grouped by family (v0.9 E61); each step
+   * offers only what the steps before allow, and one option left is set by itself and folded (E61); *Change* on a line
+   * reopens it, and what's below it that no longer fits is cleared.
    */
-  import { allocate, channelRefuses, channelTypes, channelsFor, channelsOfInRailOrder, goesTo, pointOnChannel, pointType, sensorKindsFor, signalsFor, updateDesignPoint, type PointDesign } from "../../core/design";
-  import { FORM_GROUPS, GOES_TO, POINT_FORMS, SENSOR_KINDS, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
+  import { allocate, channelRefuses, channelTypes, channelsFor, channelsOfInRailOrder, goesTo, pointOnChannel, pointType, sensorKindsFor, signalGroups, signalsOffered, updateDesignPoint, type PointDesign } from "../../core/design";
+  import { FORM_GROUPS, GOES_TO, MEASURES, POINT_FORMS, SENSOR_KINDS, isOtherSignal, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
   import { pointRef, things, isOutputForm, formLabel } from "../../core/points";
   import { plantLabel, updatePoint } from "../../core/ops";
   import { confirmWiring, wiringOf } from "../../core/wiring";
@@ -27,13 +28,16 @@
   const formOf = (f: PointForm) => POINT_FORMS.find((x) => x.value === f);
   const group = $derived(point.form !== "none" ? formOf(point.form)?.group : groupPick || undefined);
   const t = $derived(pointType(point.form));
-  const sigs = $derived(point.form === "none" ? [] : signalsFor(plant, point));
+  /** Only what its form allows, and on a digital input only the voltages its channel reads (v0.9 E61). */
+  const sigs = $derived(point.form === "none" ? [] : signalsOffered(editor.project, plant, point));
   const list = $derived(things(editor.project));
   const where = $derived(goesTo(point));
 
-  /** Its signals as the entry groups them. */
-  const kindOf = (s: string) => (/mA$/.test(s) ? "Current" : /^(PT|Ni|NTC)/.test(s) ? "Resistance" : /V( DC| AC)?$/.test(s) ? "Voltage" : "Other");
-  const sigGroups = $derived(["Voltage", "Current", "Resistance", "Other"].map((g) => ({ g, items: sigs.filter((s) => kindOf(s) === g) })).filter((x) => x.items.length));
+  /** Its signals in a list grouped by family, each group's *Other* last (v0.9 E61; a list, not a wrap of chips). */
+  const sigGroups = $derived(signalGroups(sigs));
+  /** Its sensor's kinds: only those its signal can be (v0.9 E61). */
+  const kinds = $derived(sensorKindsFor(point.signal));
+  const reading = $derived(point.form === "analogue-out" && !plant.module);
 
   /** Free channels of its type that won't take it, each with why (v0.8 E340, E341). */
   const refused = $derived.by(() => {
@@ -75,12 +79,12 @@
       });
     }
   }
-  /** A signal picked: a resistance sets *Passive* by itself (the one kind left); a channel that won't take it is let go. */
+  /** A signal picked: its sensor follows by the op (one kind left is set); a channel that won't take it is let go. */
   function pickSignal(s: string) {
     const id = plant.id;
     const name = point.name;
     editor.apply((p) => {
-      updateDesignPoint(p, id, name, { signal: s, ...(point.form === "analogue-out" && /^(PT|Ni|NTC)/.test(s) ? { sensor: "passive" } : {}) });
+      updateDesignPoint(p, id, name, { signal: s });
     });
     const after = editor.project.plant.find((x) => x.id === id)?.points?.find((q) => q.name === name);
     if (after?.channel) {
@@ -95,9 +99,11 @@
   const steps: StepDef[] = $derived([
     { key: "group", label: "Group", hint: "From the plant, To the plant, Power, Other", answer: groupLabel(group) },
     { key: "form", label: "Form", hint: group ? `only ${groupLabel(group)?.toLowerCase()}'s` : "its group first", answer: point.form !== "none" ? formOf(point.form)?.label : undefined },
-    ...(sigs.length ? [{ key: "signal", label: "Signal", hint: "only its form's", answer: point.signal }] : []),
-    ...(point.form === "analogue-out" && !plant.module
-      ? [{ key: "sensor", label: "Sensor", hint: "what kind of sensor it is", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, auto: !!point.signal && /^(PT|Ni|NTC)/.test(point.signal) && point.sensor === "passive" , flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i)}]
+    // A step left with one choice is set and skipped, folded to show what was set (v0.9 E61).
+    ...(sigs.length ? [{ key: "signal", label: "Signal", hint: point.form === "powered-out" && point.channel && sigs.length ? "what its channel reads" : "only its form's", answer: point.signal, auto: sigs.length === 1 && point.signal === sigs[0] }] : []),
+    ...(reading
+      ? [{ key: "sensor", label: "Sensor", hint: point.signal ? `what a ${point.signal} sensor can be` : "what kind of sensor it is", answer: SENSOR_KINDS.find((k) => k.value === point.sensor)?.label, auto: kinds.length === 1 && point.sensor === kinds[0]!.value, flag: flagFor(/sensor; |powers its loop|power input|isn't powered/i) },
+         { key: "measures", label: "Measures", hint: "what it measures and its exact type, for reference", answer: [point.measures, point.sensorType].filter(Boolean).join(" · ") || undefined }]
       : []),
     ...(t ? [{ key: "goes", label: "Goes to", hint: "Channel, Channel, via relay, Panel only", answer: GOES_TO.find((g) => g.value === where)?.label }] : []),
     ...(t && where !== "panel"
@@ -113,7 +119,7 @@
   }
   /** Its set-up so far, as one line (*Analogue output · 0–10 V · Active voltage → A24-25 AI2*). */
   const said = $derived.by(() => {
-    const parts = [point.form !== "none" ? formLabel(point.form) : "", point.signal ?? "", point.sensor ? (SENSOR_KINDS.find((k) => k.value === point.sensor)?.label ?? "") : ""].filter(Boolean).join(" · ");
+    const parts = [point.form !== "none" ? formLabel(point.form) : "", point.signal ?? "", point.sensor ? (SENSOR_KINDS.find((k) => k.value === point.sensor)?.label ?? "") : "", point.measures ?? ""].filter(Boolean).join(" · ");
     const to = where === "panel" ? " · panel only" : point.channel ? ` → ${plantLabel(editor.project.plant.find((x) => x.id === point.channel!.module) ?? plant)} ${point.channel.point}` : "";
     return parts + to;
   });
@@ -147,15 +153,24 @@
       {/each}
     {/if}
   {:else if k === "signal"}
-    {#each sigGroups as sg (sg.g)}
-      <div class="lbl">{sg.g}</div>
-      <div class="chips">{#each sg.items as s (s)}<button class="chip" class:on={point.signal === s} onclick={() => pickSignal(s)}>{s}</button>{/each}</div>
-    {/each}
-    {#if point.signal}<button class="link" onclick={() => set({ signal: "" })}>Not set</button>{/if}
+    <!-- A list grouped by family (v0.9 E61), each group ending with its Other. -->
+    <select class="sigs" aria-label="Signal" value={point.signal ?? ""} onchange={(e) => { const v = e.currentTarget.value; if (v) pickSignal(v); else set({ signal: "" }); }}>
+      <option value="">Not set</option>
+      {#each sigGroups as sg (sg.label)}
+        <optgroup label={sg.label}>{#each sg.list as s (s)}<option value={s}>{isOtherSignal(s) ? "Other" : s}</option>{/each}</optgroup>
+      {/each}
+    </select>
+    {#if point.signal && isOtherSignal(point.signal)}<p class="hint">An {point.signal.toLowerCase()}: its channel is judged only as far as that.</p>{/if}
   {:else if k === "sensor"}
     <div class="chips">
-      {#each sensorKindsFor(point.signal) as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={() => set({ sensor: kd.value })}>{kd.label}{kd.says ? ` (its ${point.signal})` : ""}</button>{/each}
+      {#each kinds as kd (kd.value)}<button class="chip" class:on={point.sensor === kd.value} title={kd.hint} onclick={() => set({ sensor: kd.value })}>{kd.label}</button>{/each}
     </div>
+    {#if kinds.length < 4 && point.signal}<p class="hint">Only what a {point.signal} sensor can be.</p>{/if}
+  {:else if k === "measures"}
+    <!-- For reference only (v0.9 E61): shown in the schedules; nothing reads them. -->
+    <datalist id="measures-list">{#each MEASURES as m (m)}<option value={m}></option>{/each}</datalist>
+    <label class="field">Measures <input list="measures-list" value={point.measures ?? ""} placeholder="e.g. Temperature" onchange={(e) => set({ measures: e.currentTarget.value })} /></label>
+    <label class="field">Type <input value={point.sensorType ?? ""} placeholder="a curve code or a part number" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
   {:else if k === "goes"}
     <div class="chips">
       {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={() => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); }}>{g.label}</button>{/each}
@@ -259,10 +274,15 @@
     font-size: 11px;
     color: var(--good);
   }
-  .lbl {
-    font-size: 12px;
-    color: var(--text-2);
-    margin: 6px 0 4px;
+  .sigs {
+    width: 100%;
+  }
+  .field {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
   }
   .hint {
     font-size: 12px;

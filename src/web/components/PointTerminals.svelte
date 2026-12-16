@@ -8,13 +8,15 @@
    */
   import { POINT_ROLES, ROLE_NOTES, type IoPoint, type PinRole, type PlantItem, type PointForm } from "../../core/model";
   import { updatePoint } from "../../core/ops";
+  import { rolesFor } from "../../core/modules";
   import { formLabel, plantCommons, roleProblems, signalPins } from "../../core/points";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
 
   let { editor, item, point }: { editor: Editor; item: PlantItem; point: IoPoint } = $props();
 
-  const offered = $derived(POINT_ROLES[point.form]);
+  /** Its form's roles; a module's digital output's by its kind (v0.9 E61): IN, NO, and NC on a changeover relay only. */
+  const offered = $derived(rolesFor(editor.project, item, point));
   const setRole = (pin: string, role: PinRole | "") => editor.apply((p) => updatePoint(p, item.id, point.name, { roles: { [pin]: role } }));
 
   /** The quick reference on terminals' roles (v0.6 E27): the form picked, or every form. */

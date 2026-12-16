@@ -511,7 +511,7 @@
 
   **To look at once built.** KS-01: an expectation added on A5-6's IO8 in Controller; the window listing it with the plant's; Simulate judging it.
 
-- [ ] **E61. A point's choices narrow at each step.** *Tweak. Design. Turns round v0.8 E341's *never forced* (a sensor's kinds offered all, those its signal says first). `sensorKindsFor` (`design.ts`), `SENSOR_KINDS`, `READ_SIGNALS`, `DRIVEN_SIGNALS`, `DIGITAL_SIGNALS`, `POINT_ROLES` (`model.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13; the hierarchy ruled the same evening in the sheet *Ferrule: point signal hierarchy* (its *Signals* table and questions), every ruling written below.*
+- [x] **E61. A point's choices narrow at each step.** *Built: PR 472.* *Tweak. Design. Turns round v0.8 E341's *never forced* (a sensor's kinds offered all, those its signal says first). `sensorKindsFor` (`design.ts`), `SENSOR_KINDS`, `READ_SIGNALS`, `DRIVEN_SIGNALS`, `DIGITAL_SIGNALS`, `POINT_ROLES` (`model.ts`). Raised 15 Dec 2026 in chat, on build 0.9.13; the hierarchy ruled the same evening in the sheet *Ferrule: point signal hierarchy* (its *Signals* table and questions), every ruling written below.*
 
   **What's wanted.** *Your remarks:* signal → sensor needs to narrow the list to what's possible; you can't have an active current 0–10 V input. These combinations all need sweeping and clearing up so the hierarchy narrows. Each step offers only what its earlier steps allow: form, then signal, then sensor, then the terminals' roles and where its power comes from, as the sheet rules. Where one choice is left, as the sheet's question 6 rules.
 

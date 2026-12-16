@@ -87,8 +87,8 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
     expect(m).toHaveLength(5);
     expect(m).toEqual(
       expect.arrayContaining([
-        // v0.9 E62: its power is its plant's power input, and its plant has none.
-        expect.stringMatching(/^Active sensor, unpowered Value \(B33-\d+\) is an active 0–10 V sensor; its plant has no power input to power it$/),
+        // v0.9 E62: its power is its plant's power input; v0.9 E61: a 3-wire sensor's is its Power point, here not wired.
+        expect.stringMatching(/^Active sensor, unpowered Value \(B33-\d+\) is an active 0–10 V sensor; its plant's Power isn't powered, and powers it$/),
         expect.stringMatching(/^Loop transmitter Value \(B33-\d+\) is a loop-powered 4–20 mA sensor; nothing powers its loop: A33-\d+:IO3 doesn't, and no supply is wired into it$/),
         expect.stringMatching(/^Pressure transmitter Value \(B33-\d+\) is on A33-\d+:IO4, which doesn't take 4–20 mA$/),
         expect.stringMatching(/^PT1000 sensor Value \(B33-\d+\) is a passive PT1000 sensor on A33-\d+:IO5, which doesn't excite a passive sensor$/),
@@ -133,12 +133,13 @@ describe("E341: a sensor's kind, its loop supply, its reference (KS-01 sheet 33)
     expect(() => updateDesignPoint(q, valve.id, "Control", { sensor: "passive" })).toThrow(/isn't a sensor/);
   });
 
-  test("its signal's kind offered first, never forced", () => {
-    expect(sensorKindsFor("NTC 10k").map((k) => [k.value, k.says])[0]).toEqual(["passive", true]);
-    expect(sensorKindsFor("4–20 mA").slice(0, 2).map((k) => k.value)).toEqual(["loop", "active-i"]);
-    expect(sensorKindsFor("0–10 V")[0]!.value).toBe("active-v");
-    expect(sensorKindsFor(undefined).every((k) => !k.says)).toBe(true);
-    expect(sensorKindsFor("PT1000")).toHaveLength(4);
+  // Turned round by v0.9 E61: only the kinds its signal can be are offered.
+  test("only the kinds its signal can be (v0.9 E61)", () => {
+    expect(sensorKindsFor("NTC 10k").map((k) => k.value)).toEqual(["passive"]);
+    expect(sensorKindsFor("4–20 mA").map((k) => k.value)).toEqual(["loop", "active-i"]);
+    expect(sensorKindsFor("0–10 V").map((k) => k.value)).toEqual(["active-v"]);
+    expect(sensorKindsFor(undefined)).toHaveLength(4);
+    expect(sensorKindsFor("PT1000")).toHaveLength(1);
     // Its Sensor step since v0.8 E346.
     expect(src("PointSetUp.svelte")).toContain("label: \"Sensor\"");
   });

@@ -31,7 +31,9 @@ import {
   type PinInfo,
   type PortKind,
   type PinRole,
-  POINT_ROLES,
+  DIGITAL_NAMED,
+  DIGITAL_SIGNALS,
+  isOutputType,
   type Expectation,
   type Condition,
   type Asset,
@@ -55,7 +57,7 @@ import {
   plantLabel,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
-import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection } from "./modules";
+import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
 import { channelLabel, renamePointDesign, tidyDesign } from "./design";
 import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, missingRefs, parseQuickEntry, pointOfPin, printedPin, tidyRoles } from "./points";
 import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
@@ -1647,7 +1649,8 @@ export function updatePoint(
   }
   if (patch.roles !== undefined) {
     // Each terminal's role, set by hand (v0.6 E27): the ones named change, an empty one clears.
-    const offered = POINT_ROLES[p.form];
+    // A module's output offers its kind's (v0.9 E61): IN, NO, and NC on a changeover relay only.
+    const offered = rolesFor(project, item, p);
     const roles: Record<string, PinRole> = { ...(p.roles ?? {}) };
     for (const [given, r] of Object.entries(patch.roles)) {
       // A terminal named by its number, or by an id only one of the point's has (v0.7 E4).
@@ -3495,8 +3498,20 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   }
   // Its outputs (v0.8 E338, E339): a kind, the most each switches or its power output gives; or nothing.
   if ("doType" in patch) {
-    if (patch.doType === "relay" || patch.doType === "transistor") dev.doType = patch.doType;
+    if (isOutputType(patch.doType)) dev.doType = patch.doType;
     else delete dev.doType;
+    // A kind with no NC (v0.9 E61): its modules' outputs lose an NC role it no longer offers (R10: cleared, not guessed).
+    tidyOutputRoles(project);
+  }
+  // Its digital inputs (v0.9 E61): the voltage it wets a volt-free contact at, the voltages it reads; or nothing.
+  if ("diWets" in patch) {
+    if (patch.diWets && DIGITAL_SIGNALS.includes(patch.diWets)) dev.diWets = patch.diWets;
+    else delete dev.diWets;
+  }
+  if ("diReads" in patch) {
+    const r = DIGITAL_NAMED.filter((v) => patch.diReads?.includes(v));
+    if (r.length) dev.diReads = r;
+    else delete dev.diReads;
   }
   for (const k of ["doMaxA", "outMaxA"] as const) {
     if (!(k in patch)) continue;

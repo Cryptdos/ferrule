@@ -5,8 +5,8 @@
  * here decides anything for the engineer: allocation is by hand, and a
  * reference to something that's gone is let go, never guessed.
  */
-import { isDigitalOut, moduleType } from "./modules";
-import { DIGITAL_SIGNALS, DRIVEN_SIGNALS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, type OutputType, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
+import { inputsOf, isDigitalOut, moduleType, tidyOutputRoles } from "./modules";
+import { DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
@@ -124,6 +124,10 @@ export function takenTypes(project: Project, module: PlantItem, channel: IoPoint
 
 const TYPE_WORDS: Record<IoType, string> = { DI: "digital inputs", DO: "digital outputs", AI: "analogue inputs", AO: "analogue outputs" };
 const isPassive = (s: string) => PASSIVE_SIGNALS.includes(s);
+/** What an *Other* is judged as (v0.9 E61), as said after a channel's name. */
+const FAMILY_WORDS: Record<string, string> = { voltage: "a voltage", current: "a current", passive: "a passive sensor", pulse: "a pulse" };
+/** Whether a channel's list takes a signal (v0.9 E61): a named one as ticked, an *Other* where any of its family is. */
+const listTakes = (list: string[], s: string) => (isOtherSignal(s) ? list.some((x) => signalFamily(x) === signalFamily(s)) : list.includes(s));
 
 /**
  * Why a channel won't take a point, by its device's capabilities (v0.8 E340, E341), as said after the channel's name:
@@ -138,21 +142,53 @@ export function channelRefuses(project: Project, module: PlantItem, channel: IoP
   if (t === "AI") {
     if (point.sensor === "passive" && !c.ai.some(isPassive)) return { says: "doesn't excite a passive sensor", kind: true };
     if (point.sensor && point.sensor !== "passive" && !c.ai.some((s) => !isPassive(s))) return { says: "reads only passive sensors", kind: true };
-    if (point.signal && !c.ai.includes(point.signal)) return { says: `doesn't take ${point.signal}` };
+    if (point.signal && !listTakes(c.ai, point.signal)) return { says: isOtherSignal(point.signal) ? `doesn't read ${FAMILY_WORDS[signalFamily(point.signal) ?? ""] ?? point.signal}` : `doesn't take ${point.signal}` };
   }
-  if (t === "AO" && point.signal && !c.ao.includes(point.signal)) return { says: `doesn't take ${point.signal}` };
+  if (t === "AO" && point.signal && !listTakes(c.ao, point.signal)) return { says: isOtherSignal(point.signal) ? `doesn't drive ${FAMILY_WORDS[signalFamily(point.signal) ?? ""] ?? point.signal}` : `doesn't take ${point.signal}` };
   return undefined;
 }
 
 /**
- * A sensor's kinds as offered for a plant's analogue output (v0.8 E341): those its signal already says first,
- * marked, then the rest; never forced. A resistance (NTC 10k) says *Passive*; a voltage, *Active voltage*; a current,
- * *Loop-powered* then *Active current*.
+ * A sensor's kinds as offered for a plant's analogue output (v0.9 E61, turning round v0.8 E341's *never forced*): only
+ * those its signal can be. A voltage (0–10 V, 2–10 V, 0–5 V, an *Other*) *Active voltage* only; 4–20 mA, or an *Other*
+ * current, *Loop-powered* or *Active current*; 0–20 mA *Active current* only; a resistance or a potentiometer *Passive*
+ * only. With no signal, all four.
  */
-export function sensorKindsFor(signal: string | undefined): { value: SensorKind; label: string; hint: string; says: boolean }[] {
-  const said: SensorKind[] = !signal ? [] : isPassive(signal) ? ["passive"] : /mA$/.test(signal) ? ["loop", "active-i"] : /V$/.test(signal) ? ["active-v"] : [];
-  const first = said.map((v) => SENSOR_KINDS.find((k) => k.value === v)!);
-  return [...first.map((k) => ({ ...k, says: true })), ...SENSOR_KINDS.filter((k) => !said.includes(k.value)).map((k) => ({ ...k, says: false }))];
+export function sensorKindsFor(signal: string | undefined): { value: SensorKind; label: string; hint: string }[] {
+  const f = signal ? signalFamily(signal) : undefined;
+  const ok: SensorKind[] | undefined =
+    f === "passive" ? ["passive"] : f === "voltage" ? ["active-v"] : signal === "0–20 mA" ? ["active-i"] : f === "current" ? ["loop", "active-i"] : undefined;
+  return ok ? ok.map((v) => SENSOR_KINDS.find((k) => k.value === v)!) : [...SENSOR_KINDS];
+}
+
+/** A list's signals in its groups (v0.9 E61), for a list grouped by family: those in `offered`, each group's *Other* last. */
+export function signalGroups(offered: string[]): SignalGroup[] {
+  const groups = [...DIGITAL_GROUPS, ...READ_GROUPS, ...DRIVEN_GROUPS];
+  const out: SignalGroup[] = [];
+  const seen = new Set<string>();
+  if (offered.includes(VOLT_FREE)) out.push({ label: "Volt-free", list: [VOLT_FREE] });
+  for (const g of groups) {
+    const list = g.list.filter((s) => offered.includes(s) && !seen.has(`${g.label}|${s}`));
+    if (!list.length) continue;
+    const same = out.find((x) => x.label === g.label);
+    for (const s of list) seen.add(`${g.label}|${s}`);
+    if (same) same.list = [...new Set([...same.list, ...list])];
+    else out.push({ label: g.label, list });
+  }
+  for (const g of out) g.list = [...g.list.filter((s) => !isOtherSignal(s)), ...g.list.filter(isOtherSignal)];
+  return out;
+}
+
+/**
+ * The signals a point is offered (v0.9 E61): its form's (`signalsFor`), and a plant's digital voltage point on a
+ * controller's digital input only the voltages its channel reads, where its module's device (or the module) says.
+ */
+export function signalsOffered(project: Project, item: PlantItem, p: IoPoint): string[] {
+  const all = signalsFor(item, p);
+  if (item.module || p.form !== "powered-out" || !p.channel) return all;
+  const m = project.plant.find((x) => x.id === p.channel!.module);
+  const reads = m ? inputsOf(project, m).reads : undefined;
+  return reads?.length ? all.filter((s) => reads.includes(s)) : all;
 }
 
 /**
@@ -514,6 +550,9 @@ export interface PointDesign {
   outType?: OutputType | "";
   /** A module's digital output's or power output's most, amps (v0.8 E338, E339); 0 clears it. */
   maxA?: number;
+  /** A reading point's *Measures* and *Type* (v0.9 E61), typed for reference; empty clears it. */
+  measures?: string;
+  sensorType?: string;
 }
 
 /** Add a point with no pins (design-v0.4 §2, `+ Point`): a form, a name and a signal. */
@@ -528,7 +567,7 @@ export function addDesignPoint(project: Project, plantId: string, p: { name?: st
   if (p.signal?.trim()) {
     if (!signalsFor(it, point).includes(p.signal.trim())) throw new OpError(`${p.signal.trim()} isn't a signal ${point.name} can have`);
     point.signal = p.signal.trim();
-  }
+  } else if (signalsFor(it, point).length === 1) point.signal = signalsFor(it, point)[0]!;
   it.points = [...(it.points ?? []), point];
   return point;
 }
@@ -570,8 +609,9 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     const kept = tidyRoles(p);
     if (kept.roles) p.roles = kept.roles;
     else delete p.roles;
-    // A signal the new form hasn't goes (v0.6 E41).
+    // A signal the new form hasn't goes (v0.6 E41); a form with one is given it, the step set and skipped (v0.9 E61).
     if (p.signal && !signalsFor(it, p).includes(p.signal)) delete p.signal;
+    if (!p.signal && signalsFor(it, p).length === 1) p.signal = signalsFor(it, p)[0]!;
     // A point that can't be on or off (analogue, comms) can't be interlocked.
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
   }
@@ -584,6 +624,12 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     }
     if (sig) p.signal = sig;
     else delete p.signal;
+    // Its sensor follows (v0.9 E61): one its signal can't be is cleared, and where one kind is left it's set.
+    if (p.form === "analogue-out" && !it.module) {
+      const kinds = sensorKindsFor(p.signal);
+      if (p.sensor && !kinds.some((k) => k.value === p.sensor)) delete p.sensor;
+      if (!p.sensor && p.signal && kinds.length === 1 && patch.sensor === undefined) p.sensor = kinds[0]!.value;
+    }
   }
   if (patch.goesTo !== undefined) {
     if (patch.goesTo === "channel") delete p.goesTo;
@@ -594,14 +640,30 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (!patch.sensor) delete p.sensor;
     else if (it.module || p.form !== "analogue-out") throw new OpError(`${p.name} isn't a sensor: only a plant's analogue output is`);
     else if (!SENSOR_KINDS.some((k) => k.value === patch.sensor)) throw new OpError(`No such kind of sensor: ${patch.sensor}`);
+    else if (!sensorKindsFor(p.signal).some((k) => k.value === patch.sensor))
+      throw new OpError(`A ${p.signal} sensor can't be ${SENSOR_KINDS.find((k) => k.value === patch.sensor)!.label.toLowerCase()}: ${sensorKindsFor(p.signal).map((k) => k.label).join(" or ")}`);
     else p.sensor = patch.sensor;
   }
   if (p.sensor && p.form !== "analogue-out") delete p.sensor;
+  // What a reading point measures and its exact type (v0.9 E61): typed, for reference; a plant's analogue output only.
+  for (const k of ["measures", "sensorType"] as const) {
+    if (patch[k] === undefined) continue;
+    const v = patch[k]!.trim();
+    if (!v) delete p[k];
+    else if (it.module || p.form !== "analogue-out") throw new OpError(`${p.name} isn't a reading point: only a plant's analogue output is`);
+    else p[k] = v;
+  }
+  if (p.form !== "analogue-out") {
+    delete p.measures;
+    delete p.sensorType;
+  }
   // A module's output's own kind and most (v0.8 E338, E339), each overridden from what Generate gave.
   if (patch.outType !== undefined) {
     if (!patch.outType) delete p.outType;
     else if (!it.module || !isDigitalOut(p.form)) throw new OpError(`${p.name} isn't a controller's digital output`);
+    else if (!isOutputType(patch.outType)) throw new OpError(`No such kind of output: ${patch.outType}`);
     else p.outType = patch.outType;
+    tidyOutputRoles(project, it);
   }
   if (patch.maxA !== undefined) {
     if (!(patch.maxA > 0)) delete p.maxA;

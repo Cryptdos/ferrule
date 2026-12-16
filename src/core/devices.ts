@@ -6,7 +6,7 @@
 
 import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { DRIVEN_SIGNALS, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_SIGNALS, clone } from "./model";
+import { DIGITAL_NAMED, DIGITAL_SIGNALS, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS } from "./ga";
 
@@ -44,15 +44,15 @@ export interface ChannelCapsSet {
   by?: Record<string, ChannelCaps>;
 }
 /** Everything ticked: what a channel with nothing set takes. */
-export const everyCap = (): ChannelCaps => ({ di: true, do: true, ai: [...READ_SIGNALS], ao: [...DRIVEN_SIGNALS], loop: true });
-/** The signals an analogue input reads by exciting a passive sensor (E341): a resistance. */
-export const PASSIVE_SIGNALS = ["PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"];
+export const everyCap = (): ChannelCaps => ({ di: true, do: true, ai: [...READ_NAMED], ao: [...DRIVEN_NAMED], loop: true });
+/** The signals an analogue input reads by exciting a passive sensor (E341): a resistance, a potentiometer (v0.9 E61). */
+export const PASSIVE_SIGNALS = READ_SIGNALS.filter((s) => signalFamily(s) === "passive");
 
 function parseCaps(v: unknown): ChannelCaps | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const o = v as Record<string, unknown>;
   const list = (x: unknown, from: string[]) => (Array.isArray(x) ? from.filter((s) => x.includes(s)) : []);
-  return { di: o.di === true, do: o.do === true, ai: list(o.ai, READ_SIGNALS), ao: list(o.ao, DRIVEN_SIGNALS), loop: o.loop === true };
+  return { di: o.di === true, do: o.do === true, ai: list(o.ai, READ_NAMED), ao: list(o.ao, DRIVEN_NAMED), loop: o.loop === true };
 }
 
 /** A device's channel capabilities as read from a file or the library: all of them, and any channel apart. */
@@ -236,6 +236,12 @@ export interface DeviceEntry {
   doMaxA?: number;
   /** A controller module's power output, its 24 V out (v0.8 E339): the most it can give, amps; governing its modules'. */
   outMaxA?: number;
+  /**
+   * A controller module's digital inputs (v0.9 E61): the voltage it wets a volt-free contact at, and the voltages it
+   * reads, which vary by maker; governing its modules' (R46).
+   */
+  diWets?: string;
+  diReads?: string[];
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -408,6 +414,12 @@ export interface ProjectDevice {
   doMaxA?: number;
   /** A controller module's power output, its 24 V out (v0.8 E339): the most it can give, amps; governing its modules'. */
   outMaxA?: number;
+  /**
+   * A controller module's digital inputs (v0.9 E61): the voltage it wets a volt-free contact at, and the voltages it
+   * reads, which vary by maker; governing its modules' (R46).
+   */
+  diWets?: string;
+  diReads?: string[];
   /** A lamp's test terminal (v0.8 E291). */
   testPin?: boolean;
   /** A transformer's safety isolating mark (v0.8 E291). */
@@ -460,7 +472,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -483,7 +495,9 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.clearAbove) ? { clearAbove: o.clearAbove as number } : {}),
     ...(pos(o.clearBelow) ? { clearBelow: o.clearBelow as number } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
-    ...(o.doType === "relay" || o.doType === "transistor" ? { doType: o.doType } : {}),
+    ...(isOutputType(o.doType) ? { doType: o.doType } : {}),
+    ...(typeof o.diWets === "string" && DIGITAL_SIGNALS.includes(o.diWets) ? { diWets: o.diWets } : {}),
+    ...(Array.isArray(o.diReads) && DIGITAL_NAMED.some((v) => (o.diReads as unknown[]).includes(v)) ? { diReads: DIGITAL_NAMED.filter((v) => (o.diReads as unknown[]).includes(v)) } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),

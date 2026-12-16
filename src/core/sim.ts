@@ -494,8 +494,10 @@ export function compile(project: Project): Circuit {
         states.set(key, (s) => !!s.energised[when]);
         continue;
       }
-      // An analogue point's Supply (v0.6 E11, E27): with one, its signal is there only while the plant is powered, Supply against Return.
-      const supplyPin = isAnalogueForm(pt.form) ? pinWithRole(pt, "supply") : undefined;
+      // An analogue point has no Supply of its own (v0.9 E61): an active sensor's power, and that of a plant an AO
+      // drives, is its plant's power input; with one, its signal is there (or taken) only while that's powered.
+      const powered = pt.form === "analogue-in" || (pt.form === "analogue-out" && (pt.sensor === "active-v" || pt.sensor === "active-i"));
+      const powerIns = powered ? (item.points ?? []).filter((q) => q.form === "supply-in").map((q) => pointRef(item.id, q.name)) : [];
       if (pt.form === "dry-in" || pt.form === "powered-in" || pt.form === "supply-in" || pt.form === "analogue-in") {
         // Sensed, by the roles set on its pins (v0.6 E27): a dry input when its Input and Common are
         // joined, the others when there's a voltage across Signal and Return, or Line and Neutral.
@@ -511,18 +513,13 @@ export function compile(project: Project): Circuit {
           const l = powerLoad(key, "plant", (lines.length ? lines : sig ? [sig] : []).map(pn), back, lines.map((t) => terminalLabel(item, t)));
           if (l) loads.push(l);
         } else if (sig && back) loads.push({ el: key, kind: pt.form === "dry-in" ? "dry" : "plant", a: pn(sig), b: back });
-        if (supplyPin && back) {
-          loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back });
-          states.set(key, (s) => !!s.energised[key] && !!s.energised[`${key}:supply`]);
-        } else states.set(key, (s) => !!s.energised[key]);
+        states.set(key, powerIns.length ? (s) => !!s.energised[key] && powerIns.some((r) => !!s.energised[r]) : (s) => !!s.energised[key]);
         continue;
       }
       // Outputs: clicked, or following their conditions (through a timer for the delay).
       const asked: (s: SimState) => boolean = pt.follows?.length ? (s) => !!s.timed[`${key}:f`] : (s) => (s.inputs[key] ?? 0) === 1;
-      // An analogue output with a Supply puts out its signal only while the plant is powered (E11).
-      const back0 = signalPins(pt).ret ? pn(signalPins(pt).ret!) : common;
-      if (supplyPin && back0) loads.push({ el: `${key}:supply`, kind: "plant", a: pn(supplyPin), b: back0 });
-      const on: (s: SimState) => boolean = supplyPin && back0 ? (s) => asked(s) && !!s.energised[`${key}:supply`] : asked;
+      // An active sensor puts out its signal only while its plant's power input is powered (v0.9 E61; E11's Supply gone).
+      const on: (s: SimState) => boolean = powerIns.length ? (s) => asked(s) && powerIns.some((r) => !!s.energised[r]) : asked;
       outputs.set(key, on);
       states.set(key, on);
       if (pt.follows?.length) {

@@ -23,7 +23,7 @@ describe("v0.9 E65: a step's header folds it", () => {
 describe("v0.9 E63: a warning leaves a trail down to where it is (KS-01's unpowered active sensor)", () => {
   test("the step's line carries the warning's words, shortened to its reason", () => {
     const f = findings.find((x) => x.design?.plant === sensor.id && /active 0–10 V sensor/.test(x.message))!;
-    expect(shortWords(f.message)).toBe("its plant has no power input to power it");
+    expect(shortWords(f.message)).toBe("its plant's Power isn't powered, and powers it");
     expect(shortWords("a".repeat(30) + " " + "b".repeat(40))).toMatch(/…$/);
     expect(steps).toContain('{#if s.flag}<span class="fwords {s.flag.level}"');
   });
@@ -35,6 +35,6 @@ describe("v0.9 E63: a warning leaves a trail down to where it is (KS-01's unpowe
     const flags = plantFlags(p, findings);
     expect(flags.get(sensor.id)?.level).toBe("warning");
     expect(flags.get(ch.module)?.n).toBeGreaterThan(0);
-    expect(channelFlags(p, findings).get(`${ch.module}:${ch.point}`)?.said).toMatch(/power input/);
+    expect(channelFlags(p, findings).get(`${ch.module}:${ch.point}`)?.said).toMatch(/isn't powered/);
   });
 });

@@ -18,7 +18,7 @@ import { screenCrossings } from "./schedules";
 import { MOUNTING_NAMES, ampsRating } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
-import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, pinWithRole, plantCommons, pointName, printedPin, signalPins, things } from "./points";
+import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
 import type { Conductor, Element, GaItem, IoPoint, Page, PlantItem, PointForm, PortKind, Project, Segment } from "./model";
 import { EARTH_DIST, portLabel, portsMate, plantLabel, supplyMark } from "./model";
 import { benchOf, codeRects, contactKind, contactOperator, contactPole, isolatorAux, getSymbol, isBar, labelBlockRect, localGeometry, mainPoles, ratingBlockRect, requireSymbol, terminalNames } from "./symbols";
@@ -1524,14 +1524,13 @@ function analogueChecks(project: Project): Finding[] {
     if (!shown(plant, pt.pins)) continue;
     const name = pointName(project, plant, pt);
     // Its power (v0.9 E62, rewording E341's): an active sensor is powered by its plant's power input, as its 0 V is the
-    // plant common, so it warns only where that isn't powered. A Supply of its own that's fed still counts (until E61
-    // takes the role away). A loop-powered one by its loop, from its channel where the channel's device powers the loop
-    // (nothing set: it may), or a supply wired into the loop.
+    // plant common, so it warns only where that isn't powered; it has no Supply of its own (v0.9 E61). A loop-powered one
+    // by its loop, from its channel where the channel's device powers the loop (nothing set: it may), or a supply wired
+    // into the loop.
     if (pt.form === "analogue-out" && (pt.sensor === "active-v" || pt.sensor === "active-i")) {
       const power = (plant.points ?? []).filter((q) => q.form === "supply-in");
       const powered = power.some((q) => q.pins.some((t) => fed.has(pinNode(plant.id, t))));
-      const own = pinWithRole(pt, "supply");
-      if (!powered && !(own && fed.has(pinNode(plant.id, own))))
+      if (!powered)
         out.push({
           level: "warning",
           message: `${name} is ${sensorWords(pt)}; ${power.length ? `its plant's ${power[0]!.name} isn't powered, and powers it` : "its plant has no power input to power it"}`,

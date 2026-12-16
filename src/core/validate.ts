@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { ALL_SIGNALS, DIGITAL_NAMED, DIGITAL_SIGNALS, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -521,6 +521,8 @@ function parseModule(v: unknown): { module?: ModuleInfo } {
       ...(typeof v.model === "string" && v.model ? { model: v.model } : {}),
       ...(address ? { address } : {}),
       ...(commons.length ? { commons } : {}),
+      ...(typeof v.diWets === "string" && DIGITAL_SIGNALS.includes(v.diWets) ? { diWets: v.diWets } : {}),
+      ...(DIGITAL_NAMED.filter((x) => arr(v.diReads).includes(x)).length ? { diReads: DIGITAL_NAMED.filter((x) => arr(v.diReads).includes(x)) } : {}),
       ...(typeof v.va === "number" && Number.isFinite(v.va) && v.va > 0 ? { va: v.va } : {}),
     },
   };
@@ -580,6 +582,8 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(typeof p.label === "string" && p.label.trim() ? { label: p.label.trim() } : {}),
         ...(ALL_SIGNALS.has(text(p.signal)) ? { signal: text(p.signal) } : {}),
         ...(p.form === "analogue-out" && SENSOR_KINDS.some((k) => k.value === p.sensor) ? { sensor: p.sensor as SensorKind } : {}),
+        ...(p.form === "analogue-out" && text(p.measures) ? { measures: text(p.measures) } : {}),
+        ...(p.form === "analogue-out" && text(p.sensorType) ? { sensorType: text(p.sensorType) } : {}),
         ...(isSupplyType(p.gives) ? { gives: { v: p.gives.v, ac: p.gives.ac } } : {}),
         ...(arr(p.accepts).filter(isSupplyType).length ? { accepts: arr(p.accepts).filter(isSupplyType).map((x) => ({ v: x.v, ac: x.ac })) } : {}),
         ...(typeof p.va === "number" && Number.isFinite(p.va) && p.va > 0 ? { va: p.va } : {}),
@@ -589,7 +593,7 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         ...(isObj(p.channel) && text(p.channel.module) && text(p.channel.point) ? { channel: { module: text(p.channel.module), point: text(p.channel.point) } } : {}),
         ...(text(p.confirmed) ? { confirmed: text(p.confirmed) } : {}),
         ...(p.universal === "in" || p.universal === "io" ? { universal: p.universal } : {}),
-        ...(p.outType === "relay" || p.outType === "transistor" ? { outType: p.outType } : {}),
+        ...(isOutputType(p.outType) ? { outType: p.outType } : {}),
         ...(typeof p.maxA === "number" && Number.isFinite(p.maxA) && p.maxA > 0 ? { maxA: p.maxA } : {}),
       };
       // What each pin does (v0.6 E27), as the form offers.

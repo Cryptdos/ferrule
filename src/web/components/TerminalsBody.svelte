@@ -11,7 +11,7 @@
   import { terminalLabel, terminalName, terminalsWithoutId } from "../../core/terminals";
   import { generateModule } from "../../core/controllers";
   import { pointType } from "../../core/design";
-  import { defaultPattern, generateAdds, isDigitalOut, moduleType, patternSummary, type ModulePattern } from "../../core/modules";
+  import { defaultPattern, generateAdds, isDigitalOut, moduleType, patternSummary, rolesFor, type ModulePattern } from "../../core/modules";
   import type { Editor } from "../editor.svelte";
 
   /** `id`: the plant item or module whose terminals these are. */
@@ -51,6 +51,11 @@
   // The generator, started from what the module has.
   let pattern: ModulePattern | null = $state(null);
   let patternFor = "";
+  /** The roles a channel's terminals are offered: its form's, a digital output's by the kind picked (v0.9 E61). */
+  const patternRoles = $derived.by(() => {
+    const pt = pattern as ModulePattern | null;
+    return pt ? rolesFor(undefined, item, { form: pt.form }, pt.outType) : [];
+  });
   $effect(() => {
     if (!item?.module || patternFor === item.id) return;
     patternFor = item.id;
@@ -150,7 +155,7 @@
         {/if}
         <!-- A controller's outputs (v0.8 E338, E339): their kind and the most each switches, given to every output made. -->
         {#if isDigitalOut(pattern.form)}
-          <label title="A relay's contact, or a transistor, which switches DC only: given to every output it makes, each overridable">Type
+          <label title="A changeover relay, a relay with NO only, a transistor (DC only), a triac (24 V AC) or a solid-state relay: given to every output it makes, each overridable">Type
             <select value={pattern.outType ?? ""} onchange={(e) => pattern && (pattern.outType = (e.currentTarget.value || undefined) as ModulePattern["outType"])}>
               <option value="">Not said</option>
               {#each OUTPUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
@@ -163,7 +168,7 @@
           </label>
         {/if}
       </div>
-      {#if patternIds.length && POINT_ROLES[pattern.form].length}
+      {#if patternIds.length && patternRoles.length}
         <!-- A role for each terminal id of one channel, set by hand once and given to every channel (v0.6 E27). -->
         <div class="roles" title="What each terminal of a channel does in Simulate: set by hand, given to every channel Generate makes">
           <span class="rl">Roles</span>
@@ -171,7 +176,7 @@
             <label>{id}
               <select value={pattern.roles?.[id] ?? ""} class:none={!pattern.roles?.[id]} onchange={(e) => setPatternRole(id, e.currentTarget.value)}>
                 <option value="">– none –</option>
-                {#each POINT_ROLES[pattern.form] as r (r.role)}<option value={r.role}>{r.label}</option>{/each}
+                {#each patternRoles as r (r.role)}<option value={r.role}>{r.label}</option>{/each}
               </select>
             </label>
           {/each}

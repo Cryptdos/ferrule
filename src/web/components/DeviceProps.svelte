@@ -17,7 +17,7 @@
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
-  import { DRIVEN_SIGNALS, OUTPUT_TYPES, PORT_KINDS, READ_SIGNALS, type PortKind } from "../../core/model";
+  import { DIGITAL_NAMED, DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
@@ -56,7 +56,7 @@
   }
   function tickSignal(list: "ai" | "ao", s: string, on: boolean) {
     const cur = capsShown[list];
-    setCap({ [list]: (list === "ai" ? READ_SIGNALS : DRIVEN_SIGNALS).filter((x) => (x === s ? on : cur.includes(x))) });
+    setCap({ [list]: (list === "ai" ? READ_NAMED : DRIVEN_NAMED).filter((x) => (x === s ? on : cur.includes(x))) });
   }
   function sameAsAll() {
     if (!dev?.channelCaps?.by?.[capsFor]) return;
@@ -80,7 +80,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -450,14 +450,28 @@
         <!-- A controller module's outputs (v0.8 E338, E339): held here, they govern every module that's this device (R46). -->
         <section>
           <h4>Outputs <span class="hint">set here, every module that's this device takes them; empty, each module's own stand</span></h4>
-          <label class="row" title="A relay's contact, or a transistor, which switches DC only">Digital outputs
-            <select value={dev.doType ?? ""} onchange={(e) => save({ doType: (e.currentTarget.value || undefined) as "relay" | "transistor" | undefined })}>
+          <label class="row" title="A changeover relay (IN, NO, NC), a relay with NO only, a transistor (DC only), a triac (24 V AC) or a solid-state relay">Digital outputs
+            <select value={dev.doType ?? ""} onchange={(e) => save({ doType: (e.currentTarget.value || undefined) as OutputType | undefined })}>
               <option value="">Not said</option>
               {#each OUTPUT_TYPES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
             </select>
           </label>
           <label class="row" title="The most each digital output can switch">Max current <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.doMaxA ?? ""} placeholder="–" onchange={(e) => save({ doMaxA: num(e.currentTarget.value) || undefined })} /> A a channel</span></label>
           <label class="row" title="The most its power output (a 24 V out for field devices) can give">24 V out <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.outMaxA ?? ""} placeholder="–" onchange={(e) => save({ outMaxA: num(e.currentTarget.value) || undefined })} /> A at most</span></label>
+        </section>
+        <!-- Its digital inputs (v0.9 E61): what it takes, which varies by maker; set here, every module that's this device takes them. -->
+        <section>
+          <h4>Inputs <span class="hint">set here, every module that's this device takes them; empty, each module's own stand</span></h4>
+          <label class="row" title="The voltage it wets a volt-free contact at">Volt-free, wets at
+            <select value={dev.diWets ?? ""} onchange={(e) => save({ diWets: e.currentTarget.value || undefined })}>
+              <option value="">Not said</option>
+              {#each DIGITAL_NAMED as v (v)}<option value={v}>{v}</option>{/each}
+            </select>
+          </label>
+          <div class="capgroup">
+            <span class="capname" title="The voltages its digital inputs read: a plant's digital voltage point on one is offered only these">Reads</span>
+            <span class="ticks">{#each DIGITAL_NAMED as v (v)}<label><input type="checkbox" checked={!!dev.diReads?.includes(v)} onchange={(e) => save({ diReads: e.currentTarget.checked ? [...(dev.diReads ?? []), v] : (dev.diReads ?? []).filter((x) => x !== v) })} /> {v}</label>{/each}</span>
+          </div>
         </section>
       {/if}
       {#if uniNames.length || dev.channelCaps}
@@ -476,12 +490,12 @@
           <label class="tick"><input type="checkbox" checked={capsShown.do} onchange={(e) => setCap({ do: e.currentTarget.checked })} /> Digital output</label>
           <div class="capgroup">
             <span class="capname">Analogue input</span>
-            <span class="ticks">{#each READ_SIGNALS as s (s)}<label><input type="checkbox" checked={capsShown.ai.includes(s)} onchange={(e) => tickSignal("ai", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
+            <span class="ticks">{#each READ_NAMED as s (s)}<label><input type="checkbox" checked={capsShown.ai.includes(s)} onchange={(e) => tickSignal("ai", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
             <label class="tick" title="It puts out 24 V to power a 2-wire 4–20 mA transmitter on its loop"><input type="checkbox" checked={capsShown.loop} disabled={!capsShown.ai.includes("4–20 mA")} onchange={(e) => setCap({ loop: e.currentTarget.checked })} /> Powers a 4–20 mA loop</label>
           </div>
           <div class="capgroup">
             <span class="capname">Analogue output</span>
-            <span class="ticks">{#each DRIVEN_SIGNALS as s (s)}<label><input type="checkbox" checked={capsShown.ao.includes(s)} onchange={(e) => tickSignal("ao", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
+            <span class="ticks">{#each DRIVEN_NAMED as s (s)}<label><input type="checkbox" checked={capsShown.ao.includes(s)} onchange={(e) => tickSignal("ao", s, e.currentTarget.checked)} /> {s}</label>{/each}</span>
           </div>
           <div class="capacts">
             {#if capsFor && dev.channelCaps?.by?.[capsFor]}<button class="link" onclick={sameAsAll}>Same as all</button>{/if}

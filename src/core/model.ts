@@ -87,7 +87,7 @@ export const FORMAT = "ferrule";
  * 79: v0.9 step 1b (v0.9 E1), a view of a whole surface on a layout sheet (a frame's `surface`, `plain`).
  * 80: v0.9 step 3 (v0.9 E3), a device's mounting as ticks (`mounting` a list); a placed part's own (`mount`).
  */
-export const FORMAT_VERSION = 83;
+export const FORMAT_VERSION = 84;
 
 export type ParamValue = string | number | boolean;
 
@@ -675,6 +675,12 @@ export interface ModuleInfo {
    * list per set that's linked. Set: *Commons are linked inside the module*.
    */
   commons?: string[][];
+  /**
+   * Its digital inputs (v0.9 E61), where its device doesn't say: the voltage it wets a volt-free contact at, and the
+   * voltages it reads. A plant's digital voltage point on one is offered only those.
+   */
+  diWets?: string;
+  diReads?: string[];
 }
 
 /**
@@ -830,9 +836,11 @@ export const FORM_GROUPS: { value: (typeof POINT_FORMS)[number]["group"]; label:
  * terminals from the roles its form offers. Nothing fills them in: a
  * terminal with no role does nothing in Simulate.
  */
-export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "supply" | "line" | "neutral" | "earth" | "+v" | "0v" | "in" | "out";
+export type PinRole = "common" | "no" | "nc" | "input" | "signal" | "return" | "line" | "neutral" | "earth" | "+v" | "0v" | "in" | "out";
 
 /** The roles each form offers, and what each does: for the list, the quick reference and the spec alike. */
+// An analogue point has no *Supply* of its own (v0.9 E61): an active sensor, or a plant an AO drives, is powered by its
+// plant's power input, as its 0 V is the plant common; a 3-wire transmitter is a plant of its own with its power point.
 export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does: string }[]> = {
   contact: [
     { role: "common", label: "Common", does: "Joined to Normally open while the point is on, to Normally closed while it's off" },
@@ -854,12 +862,10 @@ export const POINT_ROLES: Record<PointForm, { role: PinRole; label: string; does
   "analogue-out": [
     { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
     { role: "return", label: "Return", does: "The signal's return" },
-    { role: "supply", label: "Supply", does: "Powers the plant: with one, the signal is there only while it's powered, Supply against Return" },
   ],
   "analogue-in": [
     { role: "signal", label: "Signal", does: "The signal, against Return; with no Return, against the plant common" },
     { role: "return", label: "Return", does: "The signal's return" },
-    { role: "supply", label: "Supply", does: "Powers the plant: with one, it takes the signal only while it's powered, Supply against Return" },
   ],
   "supply-in": [
     { role: "line", label: "Line", does: "Powered against Neutral" },
@@ -996,6 +1002,12 @@ export interface IoPoint {
    * voltage or a current, or a 2-wire transmitter powered by its 4–20 mA loop. Unset, nothing is judged.
    */
   sensor?: SensorKind;
+  /**
+   * What a reading point measures, and the exact sensor it is (v0.9 E61): *Temperature*, *PT1000, class B*. For
+   * reference only, shown in the schedules; nothing reads them. A plant's analogue output only.
+   */
+  measures?: string;
+  sensorType?: string;
   /** Where it goes (§4). Unset: straight to a controller channel. */
   goesTo?: "relay" | "panel";
   /** The module channel it's allocated to: a module (plant id) and its point. Unset until allocated. */
@@ -1028,12 +1040,20 @@ export const GOES_TO: { value: "channel" | "relay" | "panel"; label: string; hin
  */
 export const VOLT_FREE = "Volt-free";
 
-/** A controller's digital output (v0.8 E338): a relay's contact, or a transistor, which switches DC only. */
-export type OutputType = "relay" | "transistor";
-export const OUTPUT_TYPES: { value: OutputType; label: string }[] = [
-  { value: "relay", label: "Relay" },
-  { value: "transistor", label: "Transistor" },
+/**
+ * A controller's digital output (v0.8 E338; v0.9 E61): a changeover relay (its terminals *IN*, *NO*, *NC*), a relay
+ * with *NO* only, a transistor (DC only), a triac (24 V AC) or a solid-state relay. The panel's supply goes into *IN*,
+ * *NO* out to the plant.
+ */
+export type OutputType = "relay" | "relay-no" | "transistor" | "triac" | "ssr";
+export const OUTPUT_TYPES: { value: OutputType; label: string; hint: string }[] = [
+  { value: "relay", label: "Relay, changeover", hint: "IN, NO and NC" },
+  { value: "relay-no", label: "Relay, NO only", hint: "IN and NO" },
+  { value: "transistor", label: "Transistor", hint: "Switches DC only" },
+  { value: "triac", label: "Triac", hint: "Switches 24 V AC" },
+  { value: "ssr", label: "Solid-state relay", hint: "IN and NO" },
 ];
+export const isOutputType = (v: unknown): v is OutputType => OUTPUT_TYPES.some((t) => t.value === v);
 
 /** A sensor's kind (v0.8 E341), on a plant's analogue output: what Check judges its loop and its input by. */
 export type SensorKind = "passive" | "active-v" | "active-i" | "loop";
@@ -1043,14 +1063,56 @@ export const SENSOR_KINDS: { value: SensorKind; label: string; hint: string }[] 
   { value: "active-i", label: "Active current", hint: "Powered on its own supply, it drives a current: 4–20 mA" },
   { value: "loop", label: "Loop-powered", hint: "A 2-wire 4–20 mA transmitter, powered by its loop" },
 ];
+/**
+ * A list's signals by family (v0.9 E61), picked from a list grouped so, each group ending with its *Other* so the list
+ * never stops a designer: an *Other* is judged only as far as its family goes (a voltage, a current, a resistance).
+ */
+export interface SignalGroup {
+  label: string;
+  list: string[];
+}
 /** A digital point's voltage: a digital input or output (voltage). */
-export const DIGITAL_SIGNALS = ["12 V DC", "24 V DC", "24 V AC", "48 V DC", "110 V AC", "230 V AC"];
+export const DIGITAL_GROUPS: SignalGroup[] = [
+  { label: "DC", list: ["12 V DC", "24 V DC", "48 V DC", "Other DC"] },
+  { label: "AC", list: ["24 V AC", "110 V AC", "230 V AC", "Other AC"] },
+];
 /** What the controller reads: a plant's analogue output, a controller's AI. */
-export const READ_SIGNALS = ["0–10 V", "2–10 V", "0–5 V", "4–20 mA", "0–20 mA", "PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k"];
+export const READ_GROUPS: SignalGroup[] = [
+  { label: "Voltage", list: ["0–10 V", "2–10 V", "0–5 V", "Other voltage"] },
+  { label: "Current", list: ["4–20 mA", "0–20 mA", "Other current"] },
+  { label: "Resistance (passive)", list: ["PT100", "PT1000", "Ni1000", "NTC 10k", "NTC 20k", "Other resistance"] },
+  { label: "Potentiometer", list: ["Potentiometer", "Other potentiometer"] },
+];
 /** What the controller drives: a plant's analogue input, a controller's AO. */
-export const DRIVEN_SIGNALS = ["0–10 V", "2–10 V", "4–20 mA", "0–20 mA", "PWM"];
+export const DRIVEN_GROUPS: SignalGroup[] = [
+  { label: "Voltage", list: ["0–10 V", "2–10 V", "Other voltage"] },
+  { label: "Current", list: ["4–20 mA", "0–20 mA", "Other current"] },
+  { label: "Pulse", list: ["PWM", "Other pulse"] },
+];
+/** A group's *Other* (v0.9 E61): held as *Other voltage*, shown in its group as *Other*. */
+export const isOtherSignal = (s: string): boolean => s.startsWith("Other ");
+const flat = (g: SignalGroup[]) => g.flatMap((x) => x.list);
+export const DIGITAL_SIGNALS = flat(DIGITAL_GROUPS);
+export const READ_SIGNALS = flat(READ_GROUPS);
+export const DRIVEN_SIGNALS = flat(DRIVEN_GROUPS);
+/** The named ones, for what a channel's device ticks: an *Other* is judged by its family, never ticked. */
+export const DIGITAL_NAMED = DIGITAL_SIGNALS.filter((s) => !isOtherSignal(s));
+export const READ_NAMED = READ_SIGNALS.filter((s) => !isOtherSignal(s));
+export const DRIVEN_NAMED = DRIVEN_SIGNALS.filter((s) => !isOtherSignal(s));
 /** Every signal on any list: what a file may hold. */
 export const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
+/** A signal's family (v0.9 E61): what its channel is judged by, an *Other* with its group. */
+export function signalFamily(s: string): "voltage" | "current" | "passive" | "pulse" | "digital" | "volt-free" | undefined {
+  if (s === VOLT_FREE) return "volt-free";
+  if (DIGITAL_SIGNALS.includes(s)) return "digital";
+  if (s === "PWM" || s === "Other pulse") return "pulse";
+  if (/mA$/.test(s) || s === "Other current") return "current";
+  if (/ V$/.test(s) || s === "Other voltage") return "voltage";
+  if (READ_GROUPS[2]!.list.includes(s) || READ_GROUPS[3]!.list.includes(s)) return "passive";
+  return undefined;
+}
+/** What a reading point measures (v0.9 E61), offered as it's typed; anything else may be typed. */
+export const MEASURES = ["Temperature", "Humidity", "Pressure", "Differential pressure", "CO₂", "Air quality", "Flow", "Level", "Light", "Position"];
 
 /**
  * A plant's or a network's protocol (v0.6 E41): one of the common ones, or

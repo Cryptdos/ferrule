@@ -5,11 +5,11 @@
    * `part="point"` is a module's channel or point, in the strip at the foot of the view that Equipment's points use.
    * A module's terminals are in the Terminals window.
    */
-  import { allocate, channelLabel, channelTypes, pointOnChannel, signalsFor, updateChannel } from "../../core/design";
+  import { allocate, channelLabel, channelTypes, pointOnChannel, signalGroups, signalsFor, updateChannel } from "../../core/design";
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
-  import { MODULE_TYPES, controllerTag, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
-  import { FORM_GROUPS, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type PointForm } from "../../core/model";
+  import { MODULE_TYPES, controllerTag, inputsOf, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
+  import { DIGITAL_NAMED, DIGITAL_SIGNALS, FORM_GROUPS, isOtherSignal, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type OutputType, type PointForm } from "../../core/model";
   import { plantLabel, setDevices, updatePlant, updatePoint } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
   import type { Editor } from "../editor.svelte";
@@ -62,7 +62,7 @@
       { key: "point", label: "Point", hint: "drag one onto it from Unallocated", answer: on ? pointName(editor.project, on.plant, on.point) : point.label ? `spare · ${point.label}` : "spare" },
       { key: "signal", label: "Signal", hint: "from the list for the types it takes", answer: point.signal || (on ? undefined : "Not set") },
       ...(lim && !lim.power
-        ? [{ key: "output", label: "Output", hint: "a relay's contact, or a transistor", answer: lim.type ? `${OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}${lim.typeFromDevice ? " · its device's" : odd("type") ? " · set here" : ""}` : undefined }]
+        ? [{ key: "output", label: "Output", hint: "a relay, a transistor, a triac or a solid-state relay", answer: lim.type ? `${OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}${lim.typeFromDevice ? " · its device's" : odd("type") ? " · set here" : ""}` : undefined }]
         : []),
       ...(lim ? [{ key: "max", label: "Max current", hint: "the most it can switch", answer: lim.maxA ? `${lim.maxA} A${lim.maxFromDevice ? " · its device's" : odd("maxA") ? " · set here" : ""}` : undefined }] : []),
       { key: "terms", label: "Terminals", hint: "each with its role", answer: roles || undefined },
@@ -81,6 +81,14 @@
   let modOpen = $state("");
   const outs = $derived(module ? (module.points ?? []).filter((q) => { const l = outputLimit(editor.project, module, q); return !!l && !l.power; }) : []);
   const modOut = $derived(module ? moduleOutputs(module) : {});
+  /** Its digital input channels (v0.9 E61), and their wetting and voltages: its device's, else the module's own. */
+  const ins = $derived(module ? (module.points ?? []).filter((q) => channelTypes(module, q).includes("DI")) : []);
+  const modIn = $derived(module ? inputsOf(editor.project, module) : { wetsFromDevice: false, readsFromDevice: false });
+  const setInputs = (patch: { diWets?: string | null; diReads?: string[] | null }) => {
+    if (!module) return;
+    const id = module.id;
+    editor.apply((p) => updateModule(p, id, patch));
+  };
   const modSteps: StepDef[] = $derived(
     module && ctrl
       ? [
@@ -88,6 +96,10 @@
           ...(moduleType(module.module!.type).channels ? [{ key: "channels", label: "Channels", answer: String(module.module!.channels ?? 8) }] : []),
           { key: "address", label: "Address", hint: "rail order, or as its DIP switches", answer: `${slotAddress(editor.project, ctrl, slotIndex)}${module.module!.address ? " · set by hand" : " · rail order"}` },
           { key: "device", label: "Device", hint: "the real module it is", answer: device?.name },
+          // Its digital inputs where its device doesn't say (v0.9 E61): the voltage it wets a volt-free contact at, the voltages it reads.
+          ...(ins.length
+            ? [{ key: "inputs", label: "Inputs", hint: "its digital inputs' wetting and the voltages they read", answer: [modIn.wets ? `volt-free at ${modIn.wets}` : "", modIn.reads?.length ? `reads ${modIn.reads.join(", ")}` : ""].filter(Boolean).join(" · ") + (modIn.wetsFromDevice || modIn.readsFromDevice ? " · its device's" : "") || undefined }]
+            : []),
           ...(outs.length
             ? [{ key: "outputs", label: "Outputs", hint: "its digital outputs' kind and most", answer: [modOut.type ? OUTPUT_TYPES.find((t) => t.value === modOut.type)?.label : "", modOut.maxA ? `${modOut.maxA} A` : ""].filter(Boolean).join(", ") || undefined }]
             : []),
@@ -95,7 +107,7 @@
       : [],
   );
   /** Every digital output given one kind or most (v0.8 E348): the module's, each channel still set apart after. */
-  function setOutputs(patch: { outType?: "relay" | "transistor" | ""; maxA?: number }) {
+  function setOutputs(patch: { outType?: OutputType | ""; maxA?: number }) {
     if (!module) return;
     const id = module.id;
     const names = outs.map((q) => q.name);
@@ -264,13 +276,34 @@
         <p class="hint">Its device says {OUTPUT_TYPES.find((t) => t.value === fromDev.type)?.label ?? fromDev.type}{fromDev.maxFromDevice ? `, ${fromDev.maxA} A` : ""}, for all its digital outputs.</p>
       {:else}
         <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} onclick={() => setOutputs({ outType: t.value })}>{t.label}</button>{/each}
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={modOut.type === t.value} title={t.hint} onclick={() => setOutputs({ outType: t.value })}>{t.label}</button>{/each}
         </div>
       {/if}
       {#if !fromDev?.maxFromDevice}
         <label>Max current, each <span class="amps"><input type="number" min="0" step="any" value={modOut.maxA ?? ""} placeholder="–" onchange={(e) => setOutputs({ maxA: Number(e.currentTarget.value) || 0 })} /> A</span></label>
       {/if}
       <p class="hint">Set for all {outs.length} of its digital outputs; a channel set apart after is marked on its row.</p>
+    {:else if k === "inputs"}
+      <!-- Its digital inputs (v0.9 E61): its device's where it says; else set here, for all of them. -->
+      {#if modIn.wetsFromDevice}
+        <p class="hint">Its device says it wets a volt-free contact at {modIn.wets}.</p>
+      {:else}
+        <label>Volt-free, wets at
+          <select value={modIn.wets ?? ""} onchange={(e) => setInputs({ diWets: e.currentTarget.value || null })}>
+            <option value="">Not said</option>
+            {#each DIGITAL_SIGNALS.filter((v) => !v.startsWith("Other ")) as v (v)}<option value={v}>{v}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#if modIn.readsFromDevice}
+        <p class="hint">Its device says it reads {modIn.reads?.join(", ")}.</p>
+      {:else}
+        <div class="lbl">Reads</div>
+        <div class="chips">
+          {#each DIGITAL_NAMED as v (v)}<button class="chip" class:on={!!modIn.reads?.includes(v)} onclick={() => setInputs({ diReads: modIn.reads?.includes(v) ? modIn.reads.filter((x) => x !== v) : [...(modIn.reads ?? []), v] })}>{v}</button>{/each}
+        </div>
+      {/if}
+      <p class="hint">Set for all {ins.length} of its digital inputs: a plant's digital voltage point on one is offered only the voltages it reads.</p>
     {/if}
   {/if}
 {/snippet}
@@ -291,14 +324,15 @@
       <!-- The channel's signal (v0.6 E41), from the lists for the types it takes: Check compares it with the point wired to it. -->
       <select value={point.signal ?? ""} onchange={(e) => editor.apply((p) => updateChannel(p, module.id, point.name, { signal: e.currentTarget.value }))}>
         <option value="">Not set</option>
-        {#each signalsFor(module, point) as sg (sg)}<option value={sg}>{sg}</option>{/each}
+        <!-- Grouped by family, each group's Other last (v0.9 E61). -->
+        {#each signalGroups(signalsFor(module, point)) as g (g.label)}<optgroup label={g.label}>{#each g.list as sg (sg)}<option value={sg}>{isOtherSignal(sg) ? "Other" : sg}</option>{/each}</optgroup>{/each}
       </select>
     {:else if k === "output" && lim}
       {#if lim.typeFromDevice}
         <p class="hint">Its module's device says {OUTPUT_TYPES.find((t) => t.value === lim.type)?.label ?? lim.type}, for all its digital outputs.</p>
       {:else}
         <div class="chips">
-          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" class:on={point.outType === t.value} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value }))}>{t.label}</button>{/each}
+          {#each OUTPUT_TYPES as t (t.value)}<button class="chip" title={t.hint} class:on={point.outType === t.value} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: t.value }))}>{t.label}</button>{/each}
           <button class="chip" class:on={!point.outType} onclick={() => editor.apply((p) => updateChannel(p, module.id, point.name, { outType: "" }))}>Not said</button>
         </div>
         <p class="hint">A transistor switches DC only: Check warns where one switches AC.</p>
@@ -315,6 +349,11 @@
 {/snippet}
 
 <style>
+  .lbl {
+    font-size: 12px;
+    color: var(--text-2);
+    margin: 6px 0 4px;
+  }
   .chips {
     display: flex;
     flex-wrap: wrap;
