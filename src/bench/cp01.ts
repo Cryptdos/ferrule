@@ -29,7 +29,7 @@ import { type Element, type IoPoint, type Page, type ParamValue, type PinInfo, t
 import type { ModulePattern } from "../core/modules";
 import { addNetwork, placeNetworkSheet, putOnNetwork } from "../core/network";
 import { addNetSet, placeSetBlock, setBlockListing, setGroups, setNetSetTags } from "../core/runs";
-import {
+import { arrangeAsNet,
   addCloud,
   addEarthBar,
   addElement,
@@ -1338,6 +1338,8 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   colourTheRest(p);
   // Its devices say what their parts are drawn with (v0.8 E291).
   fillDevicesFromParts(p);
+  // The panel on one canvas (v0.9 E12): its surfaces laid out as a net, as E8's *Unfolded* laid them.
+  arrangeAsNet(p);
   return {
     project: p,
     plant: { PSU, UPS, BAT1, BAT2, HMI, SF, EF, TW, DMP1, DMP2, VU1: VU[0]!, VU2: VU[1]!, ...Object.fromEntries(UNITS.map((u, i) => [`U${i + 1}`, u])) },

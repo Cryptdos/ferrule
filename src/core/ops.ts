@@ -68,6 +68,7 @@ import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
 
 export class OpError extends Error {}
@@ -2417,6 +2418,26 @@ export function placeView(project: Project, sheetId: string, surfaceId: string, 
   const sheet = getPage(project, sheetId);
   if (sheet.ga?.view !== "detail" || sheet.surface) throw new OpError("A view goes on a layout sheet");
   return addGaItem(project, sheetId, { kind: "frame", surface: surfaceId, x: at[0], y: at[1], w: 1, h: 1 });
+}
+
+/**
+ * A surface moved on the panel's canvas (v0.9 E12): its drawn area's top left to (`x`, `y`), mm, to the whole mm.
+ */
+export function placeSurface(project: Project, pageId: string, x: number, y: number): void {
+  const page = getPage(project, pageId);
+  if (!page.surface || !page.ga) throw new OpError("Only a surface of the panel is placed on its canvas");
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new OpError("A place is two numbers");
+  page.place = { x: Math.round(x), y: Math.round(y) };
+}
+
+/**
+ * *Arrange as net* (v0.9 E12): every surface laid out round its backplate, each side off its edge, the door beyond its
+ * hinged edge and its inside beyond that; after it they move freely.
+ */
+export function arrangeAsNet(project: Project): void {
+  for (const page of project.pages) delete page.place;
+  const net = netPlaces(project);
+  for (const page of project.pages) if (page.surface && page.ga) page.place = { ...(net.get(page.id) ?? { x: 0, y: 0 }) };
 }
 
 /** One or two leaves; two share the door's width. */

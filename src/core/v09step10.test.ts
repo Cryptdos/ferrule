@@ -35,7 +35,7 @@ describe("v0.9 E11: the panel live in Simulate", () => {
     const cv = src("web/components/Canvas.svelte");
     expect(cv).toContain("// On a backplate or a side (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as on the schematic.");
     expect(cv).toContain("sim!.isInput(el.id) || sim!.isFlaggable(el.id) || sim!.pushCoil(el.id)");
-    // The panel's views on Simulate's bar too.
-    expect(src("web/components/EditorView.svelte")).toContain('(editor.mode === "ga" || editor.mode === "simulate") && editor.page.surface');
+    // The panel's views on Simulate's bar went with v0.9 E12: Simulate runs on the panel's canvas, as Layout does.
+    expect(src("web/components/Canvas.svelte")).toContain('shown.surface && shown.ga && editor.mode !== "annotate"');
   });
 });
