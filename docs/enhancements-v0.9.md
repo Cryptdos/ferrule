@@ -219,7 +219,7 @@
 
 ### The build pack
 
-- [ ] **E19. The checklist's tables one under another.** *Tweak. Output. E10. The checklist page (`PackPrint.svelte`): *Holes* and *Parts to fit* side by side. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E19. The checklist's tables one under another.** *Built: PR 481.* *Tweak. Output. E10. The checklist page (`PackPrint.svelte`): *Holes* and *Parts to fit* side by side. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** The tables stacked one under another, not side by side, so every column has room and nothing is cut short with *…* (KS-01's tags are, today). Their headings, *Holes* and *Parts to fit*, in larger text, so they read as titles.
 
@@ -234,7 +234,7 @@
 
   **To look at once built.** KS-01's backplate: its passes, no two figures on a pass closer than 5 mm, each figure plainly its mark's.
 
-- [ ] **E21. *Equal pitches* said plainly.** *Tweak. Output. E10. `runsOf` (`buildpack.ts`: *equal pitches N*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E21. *Equal pitches* said plainly.** *Built: PR 481.* *Tweak. Output. E10. `runsOf` (`buildpack.ts`: *equal pitches N*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Equal pitches 145* means the marks along that row or column are each 145 mm from the next. Say it as a builder would: *3 at 145 mm centres*.
 

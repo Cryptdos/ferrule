@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, dimLevels, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -113,8 +113,12 @@
         <!-- How many fixings the rails and trunking take (v0.9 E10): a count only, their size and head the builder's. -->
         {@const y0 = PLATES_TOP + (pg.cut.length + 3) * LINE}
         <text class="b cell" x="10" y={y0}>Fixings</text>
+        <!-- Its words in full, onto a second line where long (v0.9 E25: the push rivet named whole). -->
         {#each [["Piece", "What", "Qty"], ...pg.fixings] as r, i (i)}
-          {#each r as c, j (j)}<text class="cell" class:b={i === 0} x={10 + [0, 52, half - 12][j]!} y={y0 + (i + 1.4) * LINE}>{clip(c, [52, half - 64, 12][j]!)}</text>{/each}
+          {@const at = [["Piece", "What", "Qty"], ...pg.fixings!].slice(0, i).reduce((a, q) => a + cellLines(q[1] ?? "", half - 64).length, 0)}
+          {#each r as c, j (j)}
+            {#each j === 1 ? cellLines(c, half - 64) : [clip(c, [52, half - 64, 12][j]!)] as ln, k (k)}<text class="cell" class:b={i === 0} x={10 + [0, 52, half - 12][j]!} y={y0 + (at + k + 1.4) * LINE}>{ln}</text>{/each}
+          {/each}
         {/each}
       {/if}
       {#if pg.parts?.length}
@@ -124,14 +128,20 @@
         {/each}
       {/if}
     {:else if pg.tables}
-      <!-- The checklist (v0.9 E10): every hole by size and piece, every part to fit. No tick boxes drawn. -->
-      {@const half = (PLATES_PAGE.w - 30) / 2}
+      <!-- The checklist (v0.9 E10): every hole by size and piece, every part to fit. No tick boxes drawn. Its tables one
+           under another, full width, so every column has room (v0.9 E19); their headings larger, as titles. -->
+      {@const full = PLATES_PAGE.w - 20}
+      {@const tall = (t: { title: string; rows: string[][] }) => t.rows.reduce((a, r) => a + rowLines(t.title, r, full), 0)}
       {#each pg.tables as t, ti (ti)}
-        {@const x0 = 10 + ti * (half + 10)}
-        {@const cols = t.head.length === 3 && t.title === "Holes" ? [0, half - 36, half - 12] : [0, half - 44, half - 24]}
-        <text class="b cell" x={x0} y={PLATES_TOP}>{t.title}</text>
-        {#each [t.head, ...t.rows] as r, i (i)}
-          {#each r as c, j (j)}<text class="cell" class:b={i === 0} x={x0 + cols[j]!} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(c, (cols[j + 1] ?? half) - cols[j]!)}</text>{/each}
+        {@const y0 = PLATES_TOP + pg.tables.slice(0, ti).reduce((a, q) => a + PACK_TABLE_HEAD + tall(q), 0) * LINE}
+        {@const cols = checklistCols(t.title, full)}
+        <text class="ttitle" x="10" y={y0 + LINE * 0.6}>{t.title}</text>
+        {#each t.head as c, j (j)}<text class="cell b" x={10 + cols[j]!} y={y0 + 2.2 * LINE}>{c}</text>{/each}
+        {#each t.rows as r, i (i)}
+          {@const at = t.rows.slice(0, i).reduce((a, q) => a + rowLines(t.title, q, full), 0)}
+          {#each r as c, j (j)}
+            {#each cellLines(c, cols[j + 1]! - cols[j]!) as ln, k (k)}<text class="cell" x={10 + cols[j]!} y={y0 + (at + k + 3.2) * LINE}>{ln}</text>{/each}
+          {/each}
         {/each}
       {/each}
     {:else if pg.marks && pg.area}
@@ -272,6 +282,11 @@
   }
   text {
     fill: #000;
+  }
+  /* A checklist table's heading (v0.9 E19): larger, a title. */
+  .ttitle {
+    font-size: 4.2px;
+    font-weight: bold;
   }
   .cell {
     font-size: 2.4px;
