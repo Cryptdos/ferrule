@@ -96,9 +96,10 @@ describe("E348: the windows folded in", () => {
     expect(bar).not.toContain(">Import points…</button>");
   });
   // v0.9 E41 turns the last of this round: Check is a window in Design as everywhere, its side bar gone.
-  test("To draw is the plant list's chip in Design; Devices is the Parts view; Check a window (v0.9 E41)", () => {
+  test("To draw is the plant list's chip in Design; Devices (v0.9 E43) and Check (v0.9 E41) windows", () => {
     expect(bar).not.toContain('<button class:active={!!open.todraw} onclick={() => toggle("todraw")}');
-    expect(src("DesignView.svelte")).toContain("<DevicesWindow {editor} inline");
+    // v0.9 E43: the Devices window from Design's bar, Parts' tab gone.
+    expect(src("DesignView.svelte")).not.toContain("<DevicesWindow");
     expect(src("DesignView.svelte")).not.toContain("<ChecksDialog");
     expect(bar).toContain('{:else if name === "checks"}');
     expect(src("ChecksDialog.svelte")).toContain("if (inDesign) return showInDesign(f, d.plant, d.point);");
