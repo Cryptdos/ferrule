@@ -76,6 +76,20 @@ export function setUpFlag(findings: Finding[], plant: string, point: string): { 
 }
 
 /**
+ * A point's *Set up* button's one mark (v0.9 E68, in place of E63's flag beside the count): the steps left to set, in
+ * Check's colour where Check flags the point (red for an error, amber otherwise); a *!* where it flags the point and
+ * nothing's left to set; none where there's neither. `said` is what its hover says, both where there are both.
+ */
+export function setUpMark(left: number, flag?: { level: Flag; said: string }): { text: string; level: Flag; said: string } | undefined {
+  if (!left && !flag) return undefined;
+  return {
+    text: left ? String(left) : "!",
+    level: flag?.level ?? "warning",
+    said: [left ? `${left} still to set` : "", flag ? `Check: ${flag.said}` : ""].filter(Boolean).join("\n"),
+  };
+}
+
+/**
  * A finding's words cut to a row's room (v0.9 E63): its reason, after the point's own name (the words after the first
  * *;*, where there's one), then cut at a word with *…*.
  */
