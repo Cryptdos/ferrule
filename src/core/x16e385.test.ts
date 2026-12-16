@@ -18,6 +18,8 @@ describe("v0.8 E385: every PDF export but the drawing set has a head of the set'
       { label: "Date exported", value: "14/12/2026" },
       { label: "Panel", value: "KS-01 TEST PANEL" },
       { label: "Revision", value: "A" },
+      // Its serial number on every print-out since v0.9 E38.
+      { label: "Serial no.", value: p.project.serialNo },
     ]);
     expect(exportDate(new Date(2027, 0, 3))).toBe("03/01/2027");
   });

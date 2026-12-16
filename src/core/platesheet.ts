@@ -101,7 +101,12 @@ export function layoutPlates(plates: PlateToMake[]): PlatesPage[] {
     rows.push(row);
   }
   if (rows.length) page.schedule = { y: top, rows, head: true };
-  y = (page.schedule ? page.schedule.y + SCHEDULE_HEAD_H + page.schedule.rows.reduce((a, r) => a + r.h, 0) : PLATES_TOP) + 8;
+  // The drawings from a fresh page after the table (v0.9 E30): never started under it.
+  if (page.schedule) {
+    page = { cells: [] };
+    pages.push(page);
+  }
+  y = PLATES_TOP;
   // The drawings, left to right, a row at a time.
   let x = M;
   let rowH = 0;

@@ -323,6 +323,10 @@
           <p class="hint">{one.part === "handle" ? "Its body" : "Its handle"} is on {where(other.page)}, with no backplate behind the door between them: each is placed and moved alone.</p>
         {/if}
       </div>
+      <!-- A link to the part it works or is worked by (v0.9 E29): the handle to its isolator's body on the backplate, and back. -->
+      {#if other}
+        <button class="link-btn" onclick={() => editor.goTo(other.it.id)} title={one.part === "handle" ? "Its isolator's body, on the backplate" : "Its handle, on the door"}>{one.part === "handle" ? `Show its body on ${where(other.page)} →` : `Show its handle on ${where(other.page)} →`}</button>
+      {/if}
     {/if}
     {#if one.kind === "device" && one.part !== "handle" && first && (first.symbol === "lamp" || first.symbol === "pushbutton")}
       <!-- A door device's legend (v0.8 E5): above (the start, E180), below, left or right of it; the device doesn't
