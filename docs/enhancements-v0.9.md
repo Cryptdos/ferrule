@@ -377,7 +377,7 @@
 
 *From your QA of Design on 0.9.13, the same evening, and the review it asked for: `design-review.md` in this folder takes Equipment apart as the pattern (P1 to P10) and goes view by view. Where the review and an entry disagree, the entry wins.*
 
-- [ ] **E41. Check is a window, everywhere.** *Tweak. Check, Design. Turns round v0.8 E348's call (Check in the fly-out's place in Design). `DesignView.svelte` (the `checkfly` side bar), `ChecksDialog.svelte` (the window elsewhere). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E41. Check is a window, everywhere.** *Built: PR 465.* *Tweak. Check, Design. Turns round v0.8 E348's call (Check in the fly-out's place in Design). `DesignView.svelte` (the `checkfly` side bar), `ChecksDialog.svelte` (the window elsewhere). Raised and ruled 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Your remarks:* open in Design, Check draws over the set-up and expectations side bar, so it isn't a working setup as a side bar. Check is a window in Design as everywhere else, with the side bar's look (its coloured chips with counts, *Hide info*); the side bar goes. *Show* and *← Back to Check* stay.
 
