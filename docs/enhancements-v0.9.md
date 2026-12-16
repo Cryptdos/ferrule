@@ -293,7 +293,7 @@
 
   **To look at once built.** KS-01's lamp P1-23: its legend taken from its schematic label, then the label changed on its sheet; a device's Properties with no label to type.
 
-- [ ] **E29. A door handle links to its isolator on the backplate.** *Tweak. Layout. The handle's Properties (`GaProps.svelte`: links to its schematic and *In Design*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E29. A door handle links to its isolator on the backplate.** *Built: PR 478.* *Tweak. Layout. The handle's Properties (`GaProps.svelte`: links to its schematic and *In Design*). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A door handle has links to its schematic and to Design, but none to the part it works on the backplate. A link from the handle to its isolator's body on the backplate, and back.
 
@@ -313,7 +313,7 @@
 
 ### The label plates export
 
-- [ ] **E30. The plates' drawings start on a fresh page.** *Tweak. Output. `PlatesPrint.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E30. The plates' drawings start on a fresh page.** *Built: PR 478.* *Tweak. Output. `PlatesPrint.svelte`. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** A plate's drawing (KS-01's LP1) isn't started on the page the table is on: a page break after the table, and the drawings from a fresh page.
 
@@ -367,7 +367,7 @@
 
   **To look at once built.** KS-01's door on screen and exported, side by side and diffed: the lenses, PRE FILTER and SOURCE alike.
 
-- [ ] **E38. The serial number on every print-out.** *Tweak. Output. v0.8 E385 (the serial number went with the title block). The head every export has. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: the answer to v0.8 E385's call.*
+- [x] **E38. The serial number on every print-out.** *Built: PR 478.* *Tweak. Output. v0.8 E385 (the serial number went with the title block). The head every export has. Raised and ruled 15 Dec 2026 in chat, on build 0.9.13: the answer to v0.8 E385's call.*
 
   **What's wanted.** The project's serial number on every print-out: a line in each export's head.
 
