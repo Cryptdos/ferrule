@@ -57,9 +57,8 @@
   import { displayTag } from "../../core/tags";
   import { fitPlateText, plateRoom, legendPlateBox, plateColours, plateHoles, plateLineSizes, plateLinesLayout, plateTextBox, symbolBox, symbolPaths } from "../../core/plates";
   import { resolveFields } from "../../core/fields";
-  import { cutPieces } from "../../core/schedules";
   import { lampGlow } from "../lamps";
-  import { deviceById, doorCutout, gaWords, lampColourOf } from "../../core/ga";
+  import { deviceById, doorCutout, gaWords, lampColourOf, railNumber } from "../../core/ga";
   import GaLayer from "./GaLayer.svelte";
 
   /** A GA sheet's enclosure (or door) and items, drawn at its scale (grid units, like the rest of the sheet). */
@@ -189,8 +188,11 @@
     const size = vertical ? up : flat;
     return { size: Math.max(SMALLEST, size), vertical, halo: size < SMALLEST };
   }
-  /** Each piece's number in the cut list (v0.8 E382). */
-  const pieceNo = $derived(new Map(cutPieces(project).map((p) => [p.id, p.no])));
+  /**
+   * Each DIN rail's number on its surface (v0.9 E17), as Check's capacity lines name it (*Rail 3: 313.4 of 330 mm*): the
+   * badge that was a cut piece's number (v0.8 E382), which is the cut list's and the pack's alone now.
+   */
+  const railNo = $derived(new Map(project.pages.flatMap((pg) => (pg.gaItems ?? []).filter((r) => r.kind === "rail").map((r) => [r.id, railNumber(pg, r)] as const))));
   /** A name read up its box (v0.8 E378: a device turned onto an upright rail), as large as fits. */
   function fitUp(text: string, w: number, h: number): { size: number; vertical: boolean; halo: boolean } {
     const size = Math.min(BEST, (h * 0.9) / (Math.max(1, text.length) * CHAR), w * 1.15);
@@ -699,12 +701,12 @@
       <text class="tag" class:halo={fit.halo} class:overfit={!fitted.fits} x={at.x} y={at.ys[i]} font-size={lineSizes[i]} text-anchor={at.anchor} dominant-baseline="central" style:fill={fitted.fits ? plateColours(it).text : undefined} style:stroke={plateColours(it).fill}>{line}</text>
     {/each}
   {/each}
-  <!-- Each piece cut to length numbered as the cut list numbers it (v0.8 E382): a tick at its start, on screen. -->
-  {#each drawn.filter((d) => pieceNo.has(d.it.id)) as d (d.it.id + (d.own ? "" : "~") + "piece")}
+  <!-- Each DIN rail's number in a circle at its left end (v0.9 E17), on screen only, as Check names it. -->
+  {#each drawn.filter((d) => railNo.has(d.it.id)) as d (d.it.id + (d.own ? "" : "~") + "railno")}
     {@const it = d.it}
-    <g class="pieceno">
+    <g class="railno">
       <circle cx={X(it.x) + SMALLEST * 0.9} cy={Y(it.y) + SMALLEST * 0.9} r={SMALLEST * 0.75} />
-      <text x={X(it.x) + SMALLEST * 0.9} y={Y(it.y) + SMALLEST * 0.9} font-size={SMALLEST * 0.85} text-anchor="middle" dominant-baseline="central">{pieceNo.get(it.id)}</text>
+      <text x={X(it.x) + SMALLEST * 0.9} y={Y(it.y) + SMALLEST * 0.9} font-size={SMALLEST * 0.85} text-anchor="middle" dominant-baseline="central">{railNo.get(it.id)}</text>
     </g>
   {/each}
   {#each frameDims as it (it.id)}
@@ -719,16 +721,16 @@
 </g>
 
 <style>
-  /* A cut piece's number (v0.8 E382): on screen only. */
-  .ga .pieceno circle {
+  /* A rail's number (v0.9 E17; a cut piece's, v0.8 E382, before it): on screen only. */
+  .ga .railno circle {
     fill: var(--panel, #fff);
     stroke: var(--accent);
     stroke-width: 0.2;
   }
-  .ga .pieceno text {
+  .ga .railno text {
     fill: var(--accent);
   }
-  :global(body.printing) .ga .pieceno {
+  :global(body.printing) .ga .railno {
     display: none;
   }
   /* The way up a device is fitted (v0.8 E378): on screen only, not on a layout's own print. */
