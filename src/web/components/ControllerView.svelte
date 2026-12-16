@@ -20,7 +20,8 @@
   import { channelFlags, plantFlags } from "../checkdots";
   import { controllerTag, moduleTypeName, modulesOf, slotAddress } from "../../core/modules";
   import { plantLabel } from "../../core/ops";
-  import { formLabel } from "../../core/points";
+  import { formLabel, pointRef } from "../../core/points";
+  import RuleSection from "./RuleSection.svelte";
   import { terminalLabel } from "../../core/terminals";
   import type { Editor } from "../editor.svelte";
   import TypeBadge from "./TypeBadge.svelte";
@@ -80,6 +81,14 @@
 
   /** A field plant's point picked (from Unallocated): its own panel, as on its page in Equipment (v0.8 E292, E321). */
   const plantPointPicked = $derived(!!picked && !picked.plant.module);
+  /** A channel picked (v0.9 E60): its fly-out has Set up and Expectations, the tab the editor's, as a point's is. */
+  const isChannel = $derived(!!picked && !!picked.plant.module && channelTypes(picked.plant, picked.point).length > 0);
+  const chanTab = $derived(editor.pointTab === "expectations" ? "expectations" : "setup");
+  const chanExps = $derived.by(() => {
+    if (!picked) return 0;
+    const self = pointRef(picked.plant.id, picked.point.name);
+    return editor.project.expectations.filter((x) => x.point === self || (x.kind === "never" && x.when.some((c) => c.ref === self))).length;
+  });
 
   // Dragging a module along the rail (A67).
   let railDrag: { ctrl: string; from: number } | null = $state(null);
@@ -434,14 +443,29 @@
       {:else if picked}
         <!-- A channel's or a point's details, in the fly-out (v0.8 E348; E321's panel): a field plant's point (picked from
              Unallocated) as its own, a module's channel or point as the channel's. ✕ or Esc closes it. -->
-        <Flyout
-          title="{plantPointPicked ? 'Point' : channelTypes(picked.plant, picked.point).length ? 'Channel' : 'Point'}: {picked.point.name}"
-          hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
-          icon={plantPointPicked ? "points" : "channel"}
-          onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
-        >
-          <ControllerProps {editor} part="point" />
-        </Flyout>
+        <!-- A channel's fly-out has Expectations, as a point's has (v0.9 E60): its tabs, Set up and Expectations. -->
+        {#if isChannel}
+          <Flyout title="Channel: {picked.point.name}" hint="of {plantLabel(picked.plant)} · {moduleTypeName(picked.plant.module!)} · Esc closes it" icon="channel" onclose={() => (editor.designPick = { plant: [picked.plant.id] })}>
+            {#snippet tabs()}
+              <button class="ftab" class:on={chanTab === "setup"} onclick={() => (editor.pointTab = "setup")}>Set up</button>
+              <button class="ftab" class:on={chanTab === "expectations"} onclick={() => (editor.pointTab = "expectations")}>Expectations <span class="fdot" class:none={!chanExps}>{chanExps}</span></button>
+            {/snippet}
+            {#if chanTab === "expectations"}
+              <RuleSection {editor} mode="expectation" plant={picked.plant} point={picked.point} />
+            {:else}
+              <ControllerProps {editor} part="point" />
+            {/if}
+          </Flyout>
+        {:else}
+          <Flyout
+            title="Point: {picked.point.name}"
+            hint="of {plantLabel(picked.plant)}{picked.plant.module ? ` · ${moduleTypeName(picked.plant.module)}` : ''} · Esc closes it"
+            icon="points"
+            onclose={() => (editor.designPick = { plant: [picked.plant.id] })}
+          >
+            <ControllerProps {editor} part="point" />
+          </Flyout>
+        {/if}
       {:else if shown && setUp}
         <Flyout title="Set up: {plantLabel(shown)}" hint="{moduleTypeName(shown.module!)} · Esc closes it" icon="setup" onclose={() => (setUpFor = "")}>
           <ControllerProps {editor} part="strip" />
@@ -452,6 +476,36 @@
 </div>
 
 <style>
+  button.ftab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    padding: 6px 8px;
+    color: var(--text-2);
+  }
+  button.ftab.on {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .fdot {
+    min-width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 15px;
+    text-align: center;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .fdot.none {
+    background: var(--raised);
+    color: var(--text-3);
+  }
   .chiprow {
     display: flex;
     gap: 4px;

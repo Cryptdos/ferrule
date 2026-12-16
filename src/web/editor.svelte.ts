@@ -150,6 +150,19 @@ export class Editor {
     this.designPick = { plant: [], ...(key ? { row: key } : {}) };
   }
   /**
+   * Go to where an expectation is set (v0.9 E60): a plant's point in Equipment, a channel in Controller, its fly-out
+   * open on *Expectations*. `ref` is a point's, `plant:<id>:<point>`; anything else isn't a point and goes nowhere.
+   */
+  goToExpectations(ref: string): boolean {
+    const r = /^plant:([^:]+):(.+)$/.exec(ref);
+    const item = r ? this.project.plant.find((p) => p.id === r[1]) : undefined;
+    if (!r || !item?.points?.some((q) => q.name === r[2])) return false;
+    this.showDevice(`plant:${item.id}`);
+    this.designPick = { plant: [item.id], point: r[2]! };
+    this.pointTab = "expectations";
+    return true;
+  }
+  /**
    * Go to a part's device (v0.8 E134): *Devices…* on the Project tab with it picked, to edit it there. It opens the
    * window alone (v0.8 E246): Design, and whatever's open, stays where it is.
    */
