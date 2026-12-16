@@ -401,13 +401,13 @@
 
   **To look at once built.** KS-01's *Isolator 2P 20 A*: *Handle*, *Lever length*, *Mountings*, *Clear above*, *below*; an MCB's and a relay's pages, their mountings and clearances.
 
-- [ ] **E45. Device kinds in order, under headings.** *Tweak. Devices. `SUITS` (the device's *Suits* list). Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E45. Device kinds in order, under headings.** *Built: PR 467.* *Tweak. Devices. `SUITS` (the device's *Suits* list). Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** *Suits* is massive now and unorganised: alphabetical, under group headings (for example *Coils and relays*, *Protection and switching*, *Terminals and strip parts*, *Power*, *On the door*, *Other*). The Devices window's *Every kind* filter in the same order.
 
   **To look at once built.** A device's *Suits* list and the window's filter.
 
-- [ ] **E46. A list's scroll area reads as one.** *Tweak. The interface. Design's lists and the Devices window's. Raised 15 Dec 2026 in chat, on build 0.9.13.*
+- [x] **E46. A list's scroll area reads as one.** *Built: PR 467.* *Tweak. The interface. Design's lists and the Devices window's. Raised 15 Dec 2026 in chat, on build 0.9.13.*
 
   **What's wanted.** The background of a list's scroll area a slightly lighter tint than the panel round it, in both themes, so it's evident it scrolls.
 
