@@ -91,7 +91,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
+  import { doorOwner, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -145,7 +145,7 @@
     | { kind: "cloudmove"; id: string; start: Vec; rect: Rect4; delta: Vec }
     | { kind: "elsize"; id: string; start: Vec; size: Vec; delta: Vec; keepShape: boolean }
     | { kind: "point"; id: string; index: number; start: Vec; points: Vec[]; delta: Vec }
-    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string }
+    | { kind: "gadrag"; ids: string[]; start: Vec; delta: Vec; pageId?: string; through?: FrameView; guides?: Guide[]; gaps?: boolean; drop?: string; mirror?: boolean }
     | { kind: "gasize"; id: string; start: Vec; size: Vec; delta: Vec; pageId?: string; through?: FrameView; fromStart?: boolean; at0?: Vec }
     | { kind: "ganew"; what: "rail" | "trunking" | "detail"; start: Vec; cur: Vec; through?: FrameView }
     | { kind: "cloudsize"; id: string; start: Vec; rect: Rect4; delta: Vec; edges: string }
@@ -464,8 +464,10 @@
     const pts = picture.flatMap((s) => [panelUnits(s.x, s.y), panelUnits(s.x + s.w, s.y + s.h)]).map(([x, y]): Vec => [AREA_MM.x + x * UNIT_MM, AREA_MM.y + y * UNIT_MM]);
     const x0 = Math.min(...pts.map((q) => q[0])) - 15;
     const x1 = Math.max(...pts.map((q) => q[0])) + 15;
-    const y0 = Math.min(...pts.map((q) => q[1])) - 15;
+    const top = Math.min(...pts.map((q) => q[1]));
     const y1 = Math.max(...pts.map((q) => q[1])) + 15;
+    // Room above for the surfaces' names (v0.9 E12).
+    const y0 = top - 15 - (y1 - top) * 0.06;
     const inset = covered() < box.w * 0.5 ? covered() : 0;
     const aw = Math.max(1, box.w - inset);
     const bh = Math.max(1, box.h);
@@ -606,6 +608,23 @@
       if (!r || !pointInRect(pt, r, 0.3)) continue;
       if (it.kind === "detail" && pointInRect(pt, { x: r.x + 0.6, y: r.y + 0.6, w: r.w - 1.2, h: r.h - 1.2 }, 0)) continue;
       return it;
+    }
+    return null;
+  }
+
+  /**
+   * The door's inside edited from either side (v0.9 E12): on it, the front's devices and label plates drawn there
+   * (mirrored, as seen from behind) are picked too; one dragged moves on the front, its way across turned round.
+   */
+  function hitMirror(pt: Vec): { it: GaItem; front: Page } | null {
+    if (page.ga?.view !== "door-back") return null;
+    const front = doorOwner(editor.project, page);
+    if (!front || front === page) return null;
+    const W = front.ga!.enclosure.w;
+    const items = (front.gaItems ?? []).filter((i) => i.kind === "device" || i.kind === "label");
+    for (const it of [...items.filter((i) => i.kind === "device"), ...items.filter((i) => i.kind === "label")]) {
+      const r = gaRect({ ...it, x: W - it.x - it.w });
+      if (r && pointInRect(pt, r, 0.3)) return { it, front };
     }
     return null;
   }
@@ -1264,6 +1283,13 @@
       gesture = { kind: "band", start: pt, cur: pt, add: true, ga: true, ...(hit ? { hit: hit.id } : {}) };
       return;
     }
+    // The front's devices seen from inside (v0.9 E12): picked and moved from here, on the front.
+    const mh = !hit ? hitMirror(pt) : null;
+    if (mh) {
+      editor.selection = [mh.it.id];
+      gesture = { kind: "gadrag", ids: [mh.it.id], start: mm, delta: [0, 0], pageId: mh.front.id, mirror: true };
+      return;
+    }
     if (hit) {
       // A picked one is taken out on release, if it wasn't dragged (v0.8 E237); one not yet picked is added now.
       if (held(e, "layout-pick-add")) {
@@ -1841,6 +1867,13 @@
       const mm = g.through ? toSourceMm(g.through, sheetToGa(frame, pointer)) : sheetToGa(frame, pointer);
       // 5 mm steps, 1 mm with Ctrl (v0.8 E206; it was Shift).
       g.delta = [snapMm(mm[0] - g.start[0], held(e, "layout-fine")), snapMm(mm[1] - g.start[1], held(e, "layout-fine"))];
+      // From the door's inside (v0.9 E12): a front's part moves the other way across, as seen from behind.
+      if (g.kind === "gadrag" && g.mirror) {
+        g.delta = [-g.delta[0], g.delta[1]];
+        g.guides = [];
+        g.gaps = false;
+        return;
+      }
       // Layout: the selection's edges and centre lines snap to other items' close by, a guide drawn (v0.8 E91).
       if (g.kind === "gadrag" && guidesOn(e)) {
         const s = layoutSnap(g.ids, g.delta, g.through);
@@ -3143,8 +3176,8 @@
       {#if gaNew}
         <rect class="band" x={gaNew.x} y={gaNew.y} width={Math.max(0.2, gaNew.w)} height={Math.max(0.2, gaNew.h)} />
       {/if}
-      {#if picture && here && !sim}
-        <!-- The panel's canvas (v0.9 E12): each surface's name over its top left, dragged to move it. -->
+      {#if picture && here}
+        <!-- The panel's canvas (v0.9 E12): each surface's name over its top left, dragged to move it (not in Simulate). -->
         {#each picture as s (s.page.id)}
           {@const [x0, y0] = panelUnits(s.x, s.y)}
           {@const moved = surfDrag?.id === s.page.id ? surfDrag : null}
@@ -3162,13 +3195,19 @@
             font-size={tagSize}
             role="button"
             tabindex="-1"
+            class:locked={!!s.page.locked}
             onpointerdown={(e) => {
-              if (e.button !== 0) return;
+              if (e.button !== 0 || sim) return;
               e.stopPropagation();
+              // Locked in place (v0.9 E12): it isn't moved; it's said why.
+              if (s.page.locked) {
+                editor.flash(`${s.page.title || "That surface"} is locked in place: untick Locked in place in its settings to move it`);
+                return;
+              }
               const at = toUnits(e);
               surfDrag = { id: s.page.id, from: at, at };
             }}
-          >{s.page.title || "Surface"}</text>
+          >{s.page.title || "Surface"}{s.page.locked ? " · locked" : ""}</text>
         {/each}
       {/if}
       {#if levelGuide}
@@ -3661,6 +3700,9 @@
     font-weight: 600;
     cursor: grab;
     user-select: none;
+  }
+  .surface-tag.locked {
+    cursor: default;
   }
   .surface-tag.here {
     fill: var(--accent);

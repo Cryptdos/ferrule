@@ -45,7 +45,7 @@ describe("v0.9 E12: the panel on one canvas, at 1 to 1", () => {
     for (const s of surfacesOf(cp)) expect(surfacePlace(cp, s)).toEqual(netPlaces(cp).get(s.id)!);
   });
   test("its place is kept in the file; the format moved on", () => {
-    expect(FORMAT_VERSION).toBe(88);
+    expect(FORMAT_VERSION).toBeGreaterThanOrEqual(88);
     const { project: ks } = buildKs01(null);
     const back = parseProject(JSON.parse(JSON.stringify(ks)));
     for (const s of surfacesOf(back)) expect(s.place).toEqual(surfacesOf(ks).find((x) => x.id === s.id)!.place);

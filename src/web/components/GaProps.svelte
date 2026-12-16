@@ -5,7 +5,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -678,6 +678,10 @@
       </label>
       {/if}
     </div>
+    {#if page.surface}
+      <!-- On the panel's canvas (v0.9 E12): locked, it isn't moved by accident; its parts are still edited. -->
+      <label class="check"><input type="checkbox" checked={!!page.locked} onchange={(e) => editor.apply((p) => lockSurface(p, editor.pageId, e.currentTarget.checked))} /> Locked in place</label>
+    {/if}
     {#if page.ga.view === "detail"}
       <p class="hint">Frames showing details drawn on other GA sheets, each at its own scale (Place detail…). No enclosure and no scale of its own.</p>
     {:else if isSideView(page.ga.view)}

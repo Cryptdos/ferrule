@@ -128,7 +128,17 @@
   const H = $derived(u(frame.h));
   const byId = $derived(new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e]))));
   const drawn = $derived(
-    drawnGaItems(project, page).map((d): DrawnGaItem => (d.own && preview?.get(d.it.id) ? { ...d, it: preview.get(d.it.id)! } : d)),
+    drawnGaItems(project, page).map((d): DrawnGaItem => {
+      const p = preview?.get(d.it.id);
+      if (!p) return d;
+      if (d.own) return { ...d, it: p };
+      // A front's part moved from the door's inside (v0.9 E12): drawn where it's going, mirrored as it's seen there.
+      if (d.back) {
+        const W = doorOwner(project, page)?.ga?.enclosure.w ?? 0;
+        return { ...d, it: { ...d.it, x: W - p.x - p.w, y: p.y } };
+      }
+      return d;
+    }),
   );
   const door = $derived(isDoorView(ga.view));
   /** A side (v0.9 E4), seen from outside: the panel's front at its left on the right side, at its right on the left. */

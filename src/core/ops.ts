@@ -2375,6 +2375,8 @@ export function addGaPage(project: Project, title: string, ga: GaSettings, after
   }
   page.ga = { scale: ga.scale, enclosure: { w: ga.enclosure.w, h: ga.enclosure.h }, view: ga.view };
   if (ga.view === "backplate" && ga.enclosure.d && ga.enclosure.d > 0) page.ga.enclosure.d = ga.enclosure.d;
+  // A backplate starts locked in place on the panel's canvas (v0.9 E12, the plan's §5): the rest are laid round it.
+  if (surface && ga.view === "backplate") page.locked = true;
   if (sideOf) {
     page.ga.of = sideOf.id;
     page.ga.enclosure = sideSize(sideOf, page);
@@ -2427,7 +2429,19 @@ export function placeSurface(project: Project, pageId: string, x: number, y: num
   const page = getPage(project, pageId);
   if (!page.surface || !page.ga) throw new OpError("Only a surface of the panel is placed on its canvas");
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new OpError("A place is two numbers");
+  if (page.locked) throw new OpError(`${page.title || "That surface"} is locked in place: unlock it in its settings to move it`);
   page.place = { x: Math.round(x), y: Math.round(y) };
+}
+
+/** A surface locked in place on the panel's canvas, or freed (v0.9 E12): its parts are still edited either way. */
+export function lockSurface(project: Project, pageId: string, locked: boolean): void {
+  const page = getPage(project, pageId);
+  if (!page.surface || !page.ga) throw new OpError("Only a surface of the panel is locked in place on its canvas");
+  if (locked) {
+    // Where it is now, kept: one with no place takes the one it's drawn at.
+    if (!page.place) page.place = { ...(netPlaces(project).get(page.id) ?? { x: 0, y: 0 }) };
+    page.locked = true;
+  } else delete page.locked;
 }
 
 /**
@@ -2435,9 +2449,17 @@ export function placeSurface(project: Project, pageId: string, x: number, y: num
  * hinged edge and its inside beyond that; after it they move freely.
  */
 export function arrangeAsNet(project: Project): void {
-  for (const page of project.pages) delete page.place;
   const net = netPlaces(project);
-  for (const page of project.pages) if (page.surface && page.ga) page.place = { ...(net.get(page.id) ?? { x: 0, y: 0 }) };
+  // A surface locked in place stays (v0.9 E12): the net is laid round the first one locked, the rest moved to it.
+  const anchor = project.pages.find((p) => p.surface && p.ga && p.locked && p.place && net.has(p.id));
+  const dx = anchor ? anchor.place!.x - net.get(anchor.id)!.x : 0;
+  const dy = anchor ? anchor.place!.y - net.get(anchor.id)!.y : 0;
+  for (const page of project.pages) {
+    // Locked and placed, it stays; locked with no place yet (a new backplate), it takes its place in the net.
+    if (!page.surface || !page.ga || (page.locked && page.place)) continue;
+    const at = net.get(page.id) ?? { x: 0, y: 0 };
+    page.place = { x: at.x + dx, y: at.y + dy };
+  }
 }
 
 /** One or two leaves; two share the door's width. */
