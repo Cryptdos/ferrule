@@ -8,7 +8,7 @@ import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, Suppl
 import type { DeviceComms } from "./addresses";
 import { DIGITAL_NAMED, DIGITAL_SIGNALS, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
-import { SUITS } from "./ga";
+import { SUITS, isAngle } from "./ga";
 
 /**
  * A controller module's model as entered from its datasheet (controller.md
@@ -222,6 +222,11 @@ export interface DeviceEntry {
   ownPlate?: boolean;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
+  /**
+   * A selector's or a rotary handle's positions' angles (v0.9 E26), degrees from straight up in 7.5° steps: a selector's
+   * left to right, a handle's 0 then I. Unset, the defaults (a selector's spread over the top, a handle's 0 at 12, I at 3).
+   */
+  angles?: number[];
   leverLength?: number;
   /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
   clearAbove?: number;
@@ -400,6 +405,11 @@ export interface ProjectDevice {
   ownPlate?: boolean;
   /** An isolator's door handle (v0.9 E7): *Rotary* (unset) or *Lever*, a lever its arm's length from its shaft, mm. */
   handle?: "rotary" | "lever";
+  /**
+   * A selector's or a rotary handle's positions' angles (v0.9 E26), degrees from straight up in 7.5° steps: a selector's
+   * left to right, a handle's 0 then I. Unset, the defaults (a selector's spread over the top, a handle's 0 at 12, I at 3).
+   */
+  angles?: number[];
   leverLength?: number;
   /** Room to keep clear above and below it, mm (v0.9 E9: a drive's 100), for its air: Check says what's fitted there. */
   clearAbove?: number;
@@ -472,7 +482,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -491,6 +501,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(parseMounting(o.mounting).length ? { mounting: parseMounting(o.mounting) } : {}),
     ...(o.ownPlate === true ? { ownPlate: true as const } : {}),
     ...(o.handle === "lever" ? { handle: "lever" as const } : {}),
+    ...(Array.isArray(o.angles) && o.angles.length >= 2 && o.angles.length <= 4 && o.angles.every(isAngle) ? { angles: o.angles as number[] } : {}),
     ...(o.handle === "lever" && pos(o.leverLength) ? { leverLength: o.leverLength as number } : {}),
     ...(pos(o.clearAbove) ? { clearAbove: o.clearAbove as number } : {}),
     ...(pos(o.clearBelow) ? { clearBelow: o.clearBelow as number } : {}),

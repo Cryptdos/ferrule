@@ -2055,17 +2055,50 @@ export function selectorWords(el: Element): string[] {
   return n === 2 ? [p("pos0"), p("pos1")] : n === 3 ? [p("pos1"), p("pos0"), p("pos2")] : [p("pos1"), p("pos2"), p("pos3"), p("pos4")];
 }
 
-/** Each position's direction, degrees from straight up, spread over the top (v0.8 E192). */
-const SELECTOR_ANGLES: Record<number, number[]> = { 2: [-45, 45], 3: [-45, 0, 45], 4: [-67.5, -22.5, 22.5, 67.5] };
+/** Each position's direction, degrees from straight up, spread over the top (v0.8 E192): the defaults (v0.9 E26). */
+export const SELECTOR_ANGLES: Record<number, number[]> = { 2: [-45, 45], 3: [-45, 0, 45], 4: [-67.5, -22.5, 22.5, 67.5] };
+/** A rotary isolator handle's 0 and I (v0.8 E173, E7): 0 straight up, I at 3 o'clock; the defaults (v0.9 E26). */
+export const HANDLE_ANGLES = [0, 90];
+/** A position's angle is set in steps of 7.5° (v0.9 E26, ruled 15 Dec 2026), from −180° to +180°, straight up 0. */
+export const ANGLE_STEP = 7.5;
+/** Whether a list of angles is one a device can hold (v0.9 E26): each on a step, −180 to 180. */
+export const isAngle = (a: unknown): a is number => typeof a === "number" && Number.isFinite(a) && a >= -180 && a <= 180 && Math.abs(a / ANGLE_STEP - Math.round(a / ANGLE_STEP)) < 1e-9;
+/** An angle as a clock face says it (v0.9 E26): −45° *about 10:30*, 90° *3*, 180° *6*. */
+export function clockText(a: number): string {
+  const h = (((a / 30) % 12) + 12) % 12;
+  const hr = Math.floor(h + 1e-9);
+  const min = Math.round((h - hr) * 60);
+  const hh = hr === 0 ? 12 : hr;
+  return min ? `about ${hh}:${String(min).padStart(2, "0")}` : String(hh);
+}
+
+/** A selector's positions on its part (v0.8 E192): 2, 3 or 4. */
+const selectorCount = (el: Element) => (el.params.positions === "3" ? 3 : el.params.positions === "4" ? 4 : 2);
 
 /**
- * The direction a selector's knob points in Simulate (v0.8 E255): its position's, by E192's directions, degrees from
- * straight up. `pos` is Simulate's: 0 off (or the first of two), 1 to 4 the numbered positions.
+ * A selector's positions' angles, left to right as `selectorWords` lists them (v0.9 E26): its device's where it holds
+ * one for each of the part's positions, else the defaults by how many it has.
  */
-export function selectorAngle(el: Element, pos: number): number {
-  const n = el.params.positions === "3" ? 3 : el.params.positions === "4" ? 4 : 2;
+export function selectorAngles(project: Project | undefined, el: Element): number[] {
+  const n = selectorCount(el);
+  const dev = project ? elementDevice(project, el) : undefined;
+  return dev?.angles?.length === n ? dev.angles : (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!);
+}
+
+/** A door handle's 0 and I angles (v0.9 E26): its isolator's device's where it holds two, else 0 at 12 and I at 3. */
+export function handleAngles(project: Project | undefined, el: Element): [number, number] {
+  const dev = project ? elementDevice(project, el) : undefined;
+  return dev?.angles?.length === 2 ? [dev.angles[0]!, dev.angles[1]!] : [HANDLE_ANGLES[0]!, HANDLE_ANGLES[1]!];
+}
+
+/**
+ * The direction a selector's knob points in Simulate (v0.8 E255): its position's, degrees from straight up, by its
+ * device's angles (v0.9 E26) or E192's. `pos` is Simulate's: 0 off (or the first of two), 1 to 4 the numbered positions.
+ */
+export function selectorAngle(el: Element, pos: number, project?: Project): number {
+  const n = selectorCount(el);
   const i = n === 2 ? (pos ? 1 : 0) : n === 3 ? (pos === 1 ? 0 : pos === 2 ? 2 : 1) : Math.max(0, Math.min(3, pos - 1));
-  return (SELECTOR_ANGLES[n] ?? SELECTOR_ANGLES[2]!)[i]!;
+  return selectorAngles(project, el)[i]!;
 }
 
 /** The label plate a door device sits on, if any: the one its middle is on. */
@@ -2088,7 +2121,8 @@ export function selectorPlate(project: Project, page: Page, it: GaItem, engraveM
   // At the sheet's legend size, or at a size to engrave (v0.8 E4: its real plate, for the export).
   const { mm: tm, words: shown } = engraveMm ? { mm: engraveMm, words: true } : legendText(page.ga?.scale ?? 1);
   const names = selectorWords(dp.el);
-  const angles = SELECTOR_ANGLES[names.length] ?? SELECTOR_ANGLES[2]!;
+  // Its device's angles, or the defaults (v0.9 E26).
+  const angles = selectorAngles(project, dp.el);
   const cx = it.x + it.w / 2;
   const cy = it.y + it.h / 2;
   // Round its knob, at its cut-out's size where its face is larger (v0.8 E377): a 30 mm knob on a 64 mm face.

@@ -50,7 +50,7 @@
   } from "../../core/ga";
   import type { DoorLeaf, DoorLegend, GaView, TextPlace } from "../../core/model";
   import { earthPointsLine } from "../../core/checks";
-  import { throughPage, deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
+  import { clockText, handleAngles, throughPage, deviceCutout, doorDevicePart, doorDeviceSize, earthBarPitch, earthBarSize, handleTie, hasDoorHandle, placedParts, TRUNKING_WIDTHS, trunkingSize } from "../../core/ga";
   import { DOOR_LEGENDS, EARTH_BAR_THREADS, EARTH_BAR_WAYS } from "../../core/model";
   /** The nine places for a label plate's text, row by row. */
   const PLACES: (TextPlace | "middle")[] = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
@@ -292,6 +292,18 @@
           <button class:on={(one.textAt ?? "middle") === pl} title={pl} aria-label={`Text ${pl}`} onclick={() => editor.apply((p) => updateGaItem(p, ip.id, one.id, { textAt: pl === "middle" ? undefined : pl }))}><span class="dot"></span></button>
         {/each}
       </div>
+    {/if}
+    {#if one.kind === "device" && one.part === "handle"}
+      <!-- Its type, a lever's length and its positions (v0.9 E40, E26): its isolator's device's, read only here, as its
+           cut-out is, changed there by Devices →. -->
+      {@const hdev = partDevice(editor.project, one)}
+      {@const hel = doorDevicePart(editor.project, one)?.el}
+      {@const [ha0, ha1] = hel ? handleAngles(editor.project, hel) : [0, 90]}
+      <label title="Its isolator's device says: change it in Devices, and the door's handle is redrawn">
+        Handle <span class="hint">{hdev ? "From its device" : "Its isolator has no device yet"}</span>
+        <span class="ro"><input value={hdev?.handle === "lever" ? `Lever, ${hdev.leverLength ?? "its own"} mm` : "Rotary"} readonly /> <button class="link-btn" onclick={() => (hdev ? editor.goToDevice(hdev.id) : editor.openDevices([]))}>Devices →</button></span>
+      </label>
+      <p class="hint">0 at {clockText(ha0)}, I at {clockText(ha1)}{hdev?.angles ? ", as its device sets them" : ""}.</p>
     {/if}
     {#if one.kind === "device" && first && hasDoorHandle(first)}
       <!-- An isolator worked through the door (v0.8 E115): its body and its handle kept in line, or freed. -->
