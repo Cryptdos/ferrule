@@ -48,7 +48,7 @@ describe("v0.9 E24: terminal strips built up a piece at a time", () => {
 });
 
 describe("v0.9 E24: a long strip carries on, on the next page, under its step's number", () => {
-  test("forty terminals with no device between them alternate: its lines go over a page", () => {
+  test("a line a piece since v0.9 E73, numbered in order along the strip; a strip of more than a page's lines carries on (v0.9 E73's tests)", () => {
     const { project } = buildKs01(null);
     const x0 = project.pages.flatMap((pg) => pg.gaItems ?? []).find((it) => itemStrip(project, it) === "X0")!;
     const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
@@ -59,10 +59,9 @@ describe("v0.9 E24: a long strip carries on, on the next page, under its step's 
     });
     const pack = buildPack(project);
     const pages = pack.filter((p) => p.title.includes(": terminal strip X0"));
-    expect(pages.length).toBeGreaterThan(1);
-    expect(pages[1]!.title.endsWith(" (continued)")).toBe(true);
     expect(new Set(pages.map((p) => p.step)).size).toBe(1);
-    const nos = pages.flatMap((p) => p.rows.map((r) => r.no));
-    expect(nos).toEqual(nos.map((_, i) => i + 1));
+    const lines = pages.flatMap((p) => p.strip!.lines);
+    expect(lines.map((l) => l.no)).toEqual(lines.map((_, i) => i + 1));
+    expect(lines).toHaveLength((x0.refs ?? []).length);
   });
 });

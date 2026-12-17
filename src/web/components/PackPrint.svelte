@@ -7,7 +7,7 @@
    * arrow, the way up it's fitted (E378), is drawn here as on screen.
    */
   import type { Project } from "../../core/model";
-  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun } from "../../core/buildpack";
+  import { buildPack, cellLines, checklistCols, dimLevels, rowLines, PACK_TABLE_HEAD, DIM_GAP, DIM_STEP, type PackDim, type PackMark, type PackPage, type PackRun, type StripStep } from "../../core/buildpack";
   import ExportHead from "./ExportHead.svelte";
   import { PLATES_BOTTOM, PLATES_PAGE, PLATES_TOP } from "../../core/platesheet";
 
@@ -28,6 +28,30 @@
   const ROOM = { x: BOX.x + BOX.w + 4, r: PLATES_PAGE.w - 10, b: PLATES_BOTTOM, margin: 12 };
   const DIM_T = 2;
   const boxLines = (pg: PackPage) => pg.rows.reduce((a, r) => a + (r.note ? 2 : 1), 0);
+  /** A strip's page (v0.9 E73): its left column (the pick list, where it goes), its right (the fitting list), the
+   *  strip's picture across the foot, from 162 mm to the content's foot. */
+  const STRIP_L = { x: 10, w: 104 };
+  const STRIP_R = { x: 122, w: PLATES_PAGE.w - 10 - 122 };
+  const STRIP_COLS = [0, 10, 34, STRIP_R.w - 10];
+  const STRIP_PIC = { x: 10, w: PLATES_PAGE.w - 20, y: 166, h: 26 };
+  function overFrame(area: { w: number; h: number }, top: number): { x: number; y: number; k: number; top: number } {
+    const y0 = top + LINE * 1.2;
+    const h = STRIP_PIC.y - 8 - y0;
+    const k = Math.min(STRIP_L.w / area.w, h / area.h);
+    return { x: STRIP_L.x, y: y0, k, top };
+  }
+  function stripPic(st: StripStep): { xs: number[]; k: number; w: number } {
+    const total = st.pic.reduce((a, q) => a + q.w, 0) || 1;
+    const k = Math.min(4, STRIP_PIC.w / total);
+    const w = total * k;
+    let x = STRIP_PIC.x + (STRIP_PIC.w - w) / 2;
+    const xs = st.pic.map((q) => {
+      const at = x;
+      x += q.w * k;
+      return at;
+    });
+    return { xs, k, w };
+  }
 
   /** The drawing's place and scale, and each dimension's level. */
   function frame(pg: PackPage): { x: number; y: number; k: number; levels: number[] } | null {
@@ -212,6 +236,62 @@
           {#if a.run.note}<text class="note" x={mf0.x + v.w * mf.k + 1.5} y={a.label + RUN_T * 0.35}>{a.run.note}</text>{/if}
         {/each}
       {/if}
+    {:else if pg.strip && pg.area}
+      <!-- A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): the pick list (its first page), the
+           whole backplate small under it in the left column, the fitting list at the right (a marker before each
+           terminal's clicked on, a jumper straight after the last terminal it joins), the strip across the foot. -->
+      {@const st = pg.strip}
+      {@const pickH = st.pick ? (st.pick.length + 2.4) * LINE : 0}
+      {#if st.pick}
+        <text class="b cell" x={STRIP_L.x} y={PLATES_TOP}>Pick list</text>
+        {#each st.pick as r, i (i)}
+          <text class="cell b" x={STRIP_L.x} y={PLATES_TOP + (i + 1.4) * LINE}>{r.n} ×</text>
+          <text class="cell" x={STRIP_L.x + 10} y={PLATES_TOP + (i + 1.4) * LINE}>{clip(r.what, STRIP_L.w - 10)}</text>
+        {/each}
+      {/if}
+      <!-- Where it goes: the whole backplate, the strip heavy, what's fitted already light. -->
+      {@const ov = overFrame(pg.area, PLATES_TOP + pickH - LINE * 0.4)}
+      <text class="b cell" x={STRIP_L.x} y={ov.top}>Where it goes</text>
+      <g transform="translate({ov.x} {ov.y}) scale({ov.k})">
+        <rect class="area" x="0" y="0" width={pg.area.w} height={pg.area.h} style:stroke-width={0.3 / ov.k} />
+        {#each pg.items as it (it.id)}
+          {#if !(it.kind === "cutout")}
+            <rect class="item" class:heavy={it.heavy} class:rail={it.kind === "rail"} class:trunking={it.kind === "trunking"} x={it.x} y={it.y} width={it.w} height={it.h} style:stroke-width={(it.heavy ? 0.4 : 0.15) / ov.k} />
+          {/if}
+        {/each}
+      </g>
+      <!-- The fitting list: #, marker, do, done. -->
+      {#each ["#", "Marker", "Do", "Done"] as c, j (j)}<text class="cell b" x={STRIP_R.x + STRIP_COLS[j]!} y={PLATES_TOP}>{c}</text>{/each}
+      <line class="rule" x1={STRIP_R.x} y1={PLATES_TOP + LINE * 0.45} x2={STRIP_R.x + STRIP_R.w} y2={PLATES_TOP + LINE * 0.45} />
+      {#each st.lines as l, i (i)}
+        {@const y = PLATES_TOP + (i + 1.4) * LINE}
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[0]!} {y}>{l.no}</text>
+        <text class="cell b" x={STRIP_R.x + STRIP_COLS[1]!} {y}>{clip(l.marker, STRIP_COLS[2]! - STRIP_COLS[1]! - 1)}</text>
+        <text class="cell" class:jump={l.jumper} x={STRIP_R.x + STRIP_COLS[2]!} {y}>{clip(l.what, STRIP_COLS[3]! - STRIP_COLS[2]! - 1)}</text>
+        <rect class="tick" x={STRIP_R.x + STRIP_COLS[3]! + 2} y={y - T * 0.8} width={T} height={T} />
+      {/each}
+      <!-- The strip across the foot: fitted on earlier pages grey, this page's solid, still to come outlined. -->
+      {@const sp = stripPic(st)}
+      {#each st.pic as q, i (i)}
+        {@const x = sp.xs[i]!}
+        {@const w = q.w * sp.k}
+        <g class="sp {q.at}">
+          <rect class="sp-body {q.kind}" {x} y={STRIP_PIC.y} width={w} height={STRIP_PIC.h} />
+          {#if q.kind === "earthTerminal" && q.at === "now"}<rect class="sp-stripe" x={x + w * 0.08} y={STRIP_PIC.y + 0.3} width={w * 0.18} height={STRIP_PIC.h - 0.6} />{/if}
+          {#if q.kind === "fuseTerminal"}<rect class="sp-fuse" x={x + w * 0.12} y={STRIP_PIC.y + STRIP_PIC.h * 0.6} width={w * 0.76} height={STRIP_PIC.h * 0.28} />{/if}
+          {#if q.kind === "disconnectTerminal"}<rect class="sp-knife" x={x + w * 0.1} y={STRIP_PIC.y + STRIP_PIC.h * 0.66} width={w * 0.8} height={STRIP_PIC.h * 0.08} />{/if}
+          {#each q.tags as t, n (n)}
+            {@const bh = STRIP_PIC.h / Math.max(1, q.levels)}
+            {#if n > 0}<line class="sp-level" x1={x} y1={STRIP_PIC.y + bh * n} x2={x + w} y2={STRIP_PIC.y + bh * n} />{/if}
+            {#if w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + bh * n + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + bh * n + 1})" font-size={Math.min(T, w * 0.8)}>{t}</text>{/if}
+          {/each}
+          {#if q.kind === "carrier" && w > T * 0.9}<text class="sp-tag" x={x + w / 2 + T * 0.3} y={STRIP_PIC.y + 1} transform="rotate(90 {x + w / 2 + T * 0.3} {STRIP_PIC.y + 1})" font-size={Math.min(T, w * 0.8)}>{st.name}</text>{/if}
+        </g>
+      {/each}
+      {#each st.jumpers as j, i (i)}
+        <rect class="sp-jumper {j.at}" x={sp.xs[j.from]! + (st.pic[j.from]!.w * sp.k) / 2 - 0.6} y={STRIP_PIC.y + STRIP_PIC.h - 3} width={sp.xs[j.to]! - sp.xs[j.from]! + ((st.pic[j.to]!.w - st.pic[j.from]!.w) * sp.k) / 2 + 1.2} height="1.6" />
+      {/each}
+      <rect class="sp-rail" x={sp.xs[0]! - 1} y={STRIP_PIC.y + STRIP_PIC.h + 1} width={sp.w + 2} height="2" />
     {:else if f && pg.area}
       <!-- What to take for this step (v0.8 E386): its number, its tag and name, its size or cut length. -->
       <rect class="box" x={BOX.x} y={BOX.y - LINE} width={BOX.w} height={(boxLines(pg) + 1.6) * LINE} />
@@ -298,6 +378,82 @@
   }
   .b {
     font-weight: bold;
+  }
+  .rule {
+    stroke: #000;
+    stroke-width: 0.2;
+  }
+  .tick {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.2;
+  }
+  .cell.jump {
+    fill: #8a2a20;
+  }
+  .sp-body {
+    stroke: #000;
+    stroke-width: 0.2;
+    fill: #fff;
+  }
+  .now .sp-body {
+    fill: #c8ccd1;
+  }
+  .now .sp-body.earthTerminal {
+    fill: #7fb069;
+  }
+  .now .sp-body.clamp,
+  .now .sp-body.plate {
+    fill: #5f6469;
+  }
+  .now .sp-body.carrier {
+    fill: #fff;
+  }
+  .done .sp-body {
+    fill: #e6e7e9;
+    stroke: #9a9ea3;
+  }
+  .later .sp-body {
+    stroke: #9a9ea3;
+  }
+  .sp-stripe {
+    fill: #e8d44d;
+  }
+  .sp-fuse {
+    fill: #2f3337;
+  }
+  .done .sp-fuse,
+  .later .sp-fuse {
+    fill: #b9bcc0;
+  }
+  .sp-knife {
+    fill: #e8892b;
+  }
+  .done .sp-knife,
+  .later .sp-knife {
+    fill: #f0c89d;
+  }
+  .sp-level {
+    stroke: #000;
+    stroke-width: 0.15;
+  }
+  .sp-tag {
+    font-family: inherit;
+    fill: #000;
+  }
+  .done .sp-tag,
+  .later .sp-tag {
+    fill: #8a8f94;
+  }
+  .sp-jumper {
+    fill: #b03a2e;
+  }
+  .sp-jumper.later,
+  .sp-jumper.done {
+    fill: #dba39c;
+  }
+  .sp-rail {
+    fill: #a9adb1;
   }
   .item {
     fill: none;
