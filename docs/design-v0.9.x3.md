@@ -54,6 +54,7 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 
 - **Step 1 (PR 497), E72:** the head's 3 mm is `DOOR_HEAD` (`panel3d.ts`), counted from a label plate on the door's front that overlaps the device's box, else the door's face. A device inside the door (on its back face) is unchanged.
 - **Step 1, E78:** *Switched fuse terminal* is gone from *Type*, its drawing (the knife with a fuse on its blade) with it; `strips.ts`, `ga.ts`, `schedules.ts`, `sim.ts`, `conductors.ts` and `simpanel.ts` no longer name it. No fixture drew one, so no print moves (the plan's §3 said CP-01's might). A file with one isn't converted: the format moves at step 4, so no file from before this build opens (R43).
+- **Step 2 (PR 498), E77:** the digit is read by its key's code (`Digit1` to `Digit6`), not its character, so it's the same on any keyboard layout. Alt with a number in Linux Chrome can't be tried here (the browser's own tab keys aren't in a headless browser): it's on the QA list to try. Picking a workbench sets the workbench last used on the sheet's kind to it before the sheet changes, so v0.8 E322's rule doesn't switch it straight back.
 
 ## 7. What follows
 

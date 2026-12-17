@@ -694,7 +694,7 @@
 
   **To look at once built.** Draft, Annotate and Layout: a part dragged onto square 1, then key 1; a contact dragged from the list onto a sheet; the bar turned off; a narrow window.
 
-- [ ] **E77. A modifier and a number go to a workbench; no workbench greyed out, each taking you to its last sheet: for review.** *Feature. The interface. The workbenches are changed by their buttons on the bar (*Design*, *Draft*, *Annotate*, *Layout*, *Simulate*; `benches.ts`), and a workbench works only on its kinds of sheet (`worksOn()`: Draft on a schematic, Layout on a layout). Nothing in `keys.ts` takes Alt with a number. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+- [x] **E77. A modifier and a number go to a workbench; no workbench greyed out, each taking you to its last sheet: for review.** *Built: PR 498.* *Feature. The interface. The workbenches are changed by their buttons on the bar (*Design*, *Draft*, *Annotate*, *Layout*, *Simulate*; `benches.ts`), and a workbench works only on its kinds of sheet (`worksOn()`: Draft on a schematic, Layout on a layout). Nothing in `keys.ts` takes Alt with a number. Raised 17 Dec 2026, by voice, on build 0.9.54.*
 
   **What's wanted.** *Your remarks:* a faster way to switch workbenches than now, such as Alt 1, Alt 2, Alt 3, each putting you in a workbench (Alt 1 Design). A modifier with 1 to 6 follows the bar's order: Design, Draft, Annotate, Layout, Simulate, and Verify (v0.10's) as the sixth once it comes. *Ruled 17 Dec 2026:* six, the hotbar's count too (E76); **Alt** with a number (Ctrl with a number switches the browser's tabs; F1 to F6 are the browser's own, F5 reloads the page, and many laptops need Fn for them). The bar's buttons and the keys' list say each key.
 

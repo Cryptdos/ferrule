@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sheetCount } from "../../core/panel";
-  import { benchOnArrival, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
+  import { BENCH_KEYS, benchOnArrival, sheetForBench, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
@@ -223,6 +223,31 @@
     }
   }
   $effect(() => () => sim?.stop());
+
+  /**
+   * A workbench picked by its button or Alt and its number (v0.9 E77): none is greyed. One that doesn't work on the
+   * open sheet goes to the last sheet worked on in it this session, else the nearest of its kind by number.
+   */
+  const lastSheet: Partial<Record<Bench, string>> = {};
+  $effect(() => {
+    const mode = editor.mode;
+    const id = editor.pageId;
+    if ((mode === "draft" || mode === "annotate" || mode === "ga") && worksOn(mode, sheetKind(editor.page))) lastSheet[mode] = id;
+  });
+  function pickBench(mode: Bench) {
+    const to = sheetForBench(mode, editor.project.pages, editor.pageId, lastSheet);
+    if (to === false) {
+      editor.flash(mode === "ga" ? "There's no layout sheet yet: add one from ▾ beside + in Sheets" : "There's no schematic sheet to draft on");
+      return;
+    }
+    if (to) {
+      // Arriving on it in this workbench: the workbench last used on its kind is this one now.
+      const pg = editor.project.pages.find((p) => p.id === to)!;
+      lastBench[sheetKind(pg)] = mode;
+      editor.setPage(to);
+    }
+    setMode(mode);
+  }
   // A device edited while Simulate runs (v0.8 E158), or which device a part or plant has: Simulate's figures follow at
   // once, from the project as it now is; nothing else of the simulation is reset.
   const deviceKey = $derived(
@@ -490,6 +515,13 @@
     if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
     // Windows don't block the drawing: keys work on it unless a window has the focus.
     if (isTyping(e.target) || inWindow(e.target)) return;
+    // Alt and 1 to 6 change workbench, in the bar's order (v0.9 E77); the sixth is Verify's, to come.
+    if (held(e, "bench-key") && !ctrlHeld(e) && /^Digit[1-6]$/.test(e.code)) {
+      e.preventDefault();
+      const b = BENCH_KEYS[Number(e.code.slice(5)) - 1];
+      if (b) pickBench(b);
+      return;
+    }
     const ctrl = ctrlHeld(e);
     // Keys 1 to 6 pick a part from the workbench's list (v0.6 E20).
     const n = /^[1-6]$/.test(e.key) && !ctrl && !held(e, "menu-alt") ? Number(e.key) : 0;
@@ -714,16 +746,16 @@
       <!-- The project's title, or its file's name until it has one (v0.6 E36); shortened first when the bar is narrow. -->
       <strong class="title" title={editor.filePath ? `${barTitle}\n${editor.filePath}` : barTitle}>{barTitle}</strong>
       <div class="workbench" role="group" aria-label="Workbench">
-        <LabelButton icon="design" label="Design" compact={compactBar} active={editor.mode === "design"} onclick={() => setMode("design")}
-          title="What the panel has: systems, plant and points, the controller. Nothing is drawn here" />
-        <LabelButton icon="draft" label="Draft" compact={compactBar} active={editor.mode === "draft"} onclick={() => setMode("draft")} disabled={!!editor.page.spare || !!editor.page.ga}
-          title={editor.page.spare ? "This is a spare sheet: annotations only" : editor.page.ga ? "This is a GA sheet: it's laid out in Layout" : "The electrical drawing: parts, wires, rails, plant"} />
-        <LabelButton icon="annotate" label="Annotate" compact={compactBar} active={editor.mode === "annotate"} onclick={() => setMode("annotate")}
-          title="Text, boxes, label plates, sections, revision clouds and pictures" />
-        <LabelButton icon="ga" label="Layout" compact={compactBar} active={editor.mode === "ga"} onclick={() => setMode("ga")} disabled={!editor.page.ga}
-          title={editor.page.spare ? "This is a spare sheet: annotations only" : !editor.page.ga ? "Layout works on GA sheets: add one from ▾ beside + in Sheets" : "General arrangement: the panel laid out at true scale"} />
-        <LabelButton icon="simulate" label="Simulate" compact={compactBar} active={editor.mode === "simulate"} onclick={() => setMode("simulate")}
-          title="Try the logic as drawn" />
+        <LabelButton icon="design" label="Design" compact={compactBar} active={editor.mode === "design"} onclick={() => pickBench("design")}
+          title="What the panel has: systems, plant and points, the controller. Nothing is drawn here (Alt+1)" />
+        <LabelButton icon="draft" label="Draft" compact={compactBar} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
+          title={worksOn("draft", sheetKind(editor.page)) ? "The electrical drawing: parts, wires, rails, plant (Alt+2)" : "The electrical drawing: goes to the schematic sheet last drafted on (Alt+2)"} />
+        <LabelButton icon="annotate" label="Annotate" compact={compactBar} active={editor.mode === "annotate"} onclick={() => pickBench("annotate")}
+          title="Text, boxes, label plates, sections, revision clouds and pictures (Alt+3)" />
+        <LabelButton icon="ga" label="Layout" compact={compactBar} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
+          title={editor.page.ga ? "General arrangement: the panel laid out at true scale (Alt+4)" : "General arrangement: goes to the layout sheet last worked on (Alt+4)"} />
+        <LabelButton icon="simulate" label="Simulate" compact={compactBar} active={editor.mode === "simulate"} onclick={() => pickBench("simulate")}
+          title="Try the logic as drawn (Alt+5)" />
       </div>
       <span class="grow"></span>
       <div class="group">
