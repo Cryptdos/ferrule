@@ -1,6 +1,6 @@
-# v0.9's fourth build: terminal strips, jumpers, the hotbar and the workbench keys (7 entries, one build)
+# v0.9's fourth build: terminal strips, jumpers, the hotbar and the workbench keys (8 entries, one build)
 
-*Written 17 Dec 2026, from `main` at 0.9.54 (v0.9's third build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E72 to E78**, logged and ruled 17 Dec 2026, E73 to E75 from the mock-ups. Where the list and this plan disagree, the list wins and this plan is corrected.*
+*Written 17 Dec 2026, from `main` at 0.9.54 (v0.9's third build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E72 to E79**, logged and ruled 17 Dec 2026, E73 to E75 from the mock-ups, E79 in chat while the build was under way. Where the list and this plan disagree, the list wins and this plan is corrected.*
 
 The user asked for all seven in one build the same morning, ahead of testing 0.9.54: none of them depends on that test.
 
@@ -28,7 +28,7 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 | 3 | E76 | None |
 | 4 | E74, part a: *Connection* on terminal devices | None |
 | 5 | E75: jumpers | KS-01's jumper case (a new sheet or a case added to its strip sheet); a sheet with a jumper draws its bracket |
-| 6 | E74, part b: the strip window | None |
+| 6 | E74, part b: the strip window; E79 | None |
 | 7 | E73: the pack's strip steps | None on a sheet (the pack isn't a sheet) |
 | — | **Build v0.9.62** | |
 
@@ -40,6 +40,7 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 - **Step 4, E74 a (`devices.ts`, the Devices window, `checks.ts`).** A terminal device (terminal, fused, disconnect, earth) has *Connection*: *Screw*, *Spring clamp* or *Push-in*, set in Devices; it's in the device's line on the bill of materials and in the pack's pick list. A terminal device with none set: Check warns. Format 92.
 - **Step 5, E75 (`model.ts`, `strips.ts`, `ops.ts`, `symbols.ts` or the sheet's drawing, `Props.svelte`, `schedules.ts`, `checks.ts`, KS-01).** A jumper is held once, on the drawing's terminals it goes over (`project.jumpers`: its terminals, by id, and its device), neighbours of one strip on one conductor. On a schematic sheet it's drawn as a thin bracket just under its terminals' boxes; a run over two sheets draws each sheet's part, open at the end that carries on. Picked on a sheet: two or more neighbouring terminals of one strip give *Add jumper* in Properties; a terminal on a jumper says which and gives *Take off*. On the bill of materials: the jumper's device, or *Jumper, n way*. Check: a jumper whose terminals are no longer neighbours, or no longer one conductor, is an error. Format 93. KS-01 gets the case.
 - **Step 6, E74 b (`StripWindow.svelte`, `StripDrawing.svelte`).** The window after Design's pattern (Equipment's: a head with the strip's tag and counts, toggles *Strip*, *Jumpers*, *On the bill*): the pieces to drag down its left (end clamp, end plate, marker carrier, jumper, then the terminal devices from Devices); the strip drawn large, each terminal's kind by its look (fused with its carrier, disconnect with its orange knife), levels as bands upper first, markers by tag; a device dropped on a terminal (or a picked run) gives it that device, and a row's × takes it off; an end, carrier or plate dropped on the strip sets the strip's tick for it; a jumper dragged across terminals adds one; *Jumpers* lists them with Ferrule's suggestions (neighbours on one conductor, not jumpered). The terminals stay the drawing's.
+- **Step 6 also, E79 (`ops.ts`, `Props.svelte`, `GaProps.svelte`).** *Split strip after this terminal* on a terminal in Draft: the terminals after it in the strip's order take a new strip's name (the next free, or typed), its set-up copied from the old strip's. Refused inside a jumpered run, as Layout's *Split here* is too.
 - **Step 7, E73 (`buildpack.ts`, `PackPrint.svelte`).** A strip's step: its pick list (every piece and how many, markers listed by tag), then the fitting list: line number, marker (the terminal's tag), what to do; a jumper its own line straight after the last terminal it joins; the whole backplate small in the left column under the pick list; the strip drawn across the foot, this page's pieces solid, earlier pages' pale, later ones faint. Over more than one page: *Step n (continued)*, the pick list on the first page only, the overview and strip on every page, numbers running on; a page breaks early to keep a jumpered run together, unless the run's longer than a page.
 
 ## 5. Built as drafted, to be judged in testing
