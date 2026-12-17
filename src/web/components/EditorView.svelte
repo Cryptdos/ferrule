@@ -34,6 +34,7 @@
     }
   }
   import { checkBadge, countFindings } from "../checkcount";
+  import Hotbar from "./Hotbar.svelte";
   import { partKeys, pickItem } from "../partkeys";
   import SheetProps from "./SheetProps.svelte";
   import DevicesWindow from "./DevicesWindow.svelte";
@@ -527,7 +528,7 @@
     const n = /^[1-6]$/.test(e.key) && !ctrl && !held(e, "menu-alt") ? Number(e.key) : 0;
     const keyBench = editor.mode === "draft" ? "draft" : editor.mode === "annotate" ? "annotate" : editor.mode === "ga" ? "layout" : null;
     if (n && keyBench) {
-      const key = partKeys(keyBench, settings.partKeys)[n - 1];
+      const key = partKeys(keyBench, settings.bar)[n - 1];
       if (key) {
         e.preventDefault();
         pickItem(editor, keyBench, key);
@@ -877,7 +878,7 @@
     {#if editor.mode === "design"}
       <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
-      <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /></div>
+      <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /><Hotbar {editor} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
     {/if}
     {#if editor.mode === "design"}
