@@ -32,7 +32,7 @@ export const DEFAULT_EFFICIENCY = 0.85;
 
 /**
  * The load through a protective or switching device (v0.8 E107): live and max, as a supply's, and each
- * pole's current. Read against its device's rated current, but a fused or switched fuse terminal's never.
+ * pole's current. Read against its device's rated current, but a fused terminal's never.
  */
 export interface DeviceLoad {
   /** The part's element id. */
@@ -46,9 +46,9 @@ export interface DeviceLoad {
   worstVa: number;
   /** Each pole's current, amps (NaN where no voltage is known): live and max. */
   poles: { live?: number[]; worst: number[] };
-  /** Its device's rated current, amps; never on a fused or switched fuse terminal. */
+  /** Its device's rated current, amps; never on a fused terminal. */
   ratedA?: number;
-  /** A fused or switched fuse terminal: its load read against its rating as any device's is (v0.8 E167, turning round E107). */
+  /** A fused terminal: its load read against its rating as any device's is (v0.8 E167, turning round E107). */
   fusedTerminal: boolean;
   /**
    * A controller's digital output (v0.8 E338): its rating is its most (`outputLimit`), and its kind; what it feeds,

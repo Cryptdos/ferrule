@@ -647,7 +647,7 @@ export function suitsKey(project: Project, el: Element): string {
   if (k === "door") return el.symbol;
   if (k === "terminal") {
     const fn = el.params.function;
-    return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" || fn === "fuse-disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
+    return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
   }
   return k;
 }
@@ -829,7 +829,7 @@ export function gaCandidates(project: Project, tagOf: (el: Element) => string): 
 export function bareTerminalSize(project: Project, el: Pick<Element, "params">): { w: number; h: number } {
   const sizes = gaSizes(project);
   const fn = el.params.function;
-  const t = (fn === "fuse" || fn === "fuse-disconnect" ? sizes.fuseTerminal : fn === "disconnect" ? sizes.disconnectTerminal : sizes.terminal)!;
+  const t = (fn === "fuse" ? sizes.fuseTerminal : fn === "disconnect" ? sizes.disconnectTerminal : sizes.terminal)!;
   return { w: t.w, h: t.h };
 }
 

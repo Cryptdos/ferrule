@@ -136,7 +136,7 @@ export interface Circuit {
   viewGroups: Map<string, string>;
   /**
    * Each protective or switching part's poles (v0.8 E107): an isolator's, breaker's, RCD's, motor
-   * protection breaker's or contactor's main poles, a fuse's, a fused or switched fuse terminal's,
+   * protection breaker's or contactor's main poles, a fuse's, a fused terminal's,
    * each its two nodes and its link, for the load through it. Its kind says whether its rating is read.
    */
   poles?: Map<string, { kind: "rated" | "fusedTerminal" | "output"; poles: Link[] }>;
@@ -157,9 +157,9 @@ export interface Circuit {
   openable: Set<string>;
 }
 
-/** A terminal that can be opened in Simulate (v0.8 E80): a fused, knife or switched fuse terminal. */
+/** A terminal that can be opened in Simulate (v0.8 E80): a fused or knife terminal. */
 export function isOpenableTerminal(el: Element): boolean {
-  return el.symbol === "terminal" && ["fuse", "disconnect", "fuse-disconnect"].includes(String(el.params.function ?? "plain"));
+  return el.symbol === "terminal" && ["fuse", "disconnect"].includes(String(el.params.function ?? "plain"));
 }
 
 export interface SimState {
@@ -403,13 +403,13 @@ export function compile(project: Project): Circuit {
           break;
         }
         case "terminal": {
-          // A fused, knife or switched fuse terminal opens in Simulate (v0.8 E80), as a fuse is blown:
+          // A fused or knife terminal opens in Simulate (v0.8 E80), as a fuse is blown:
           // clicked open, clicked closed, drawn open while open. Nothing is kept in the file.
           if (!isOpenableTerminal(el)) break;
           const closed = (s: SimState) => (s.inputs[el.id] ?? 1) === 1;
           link(el, "1", "2", closed);
-          // A fused or switched fuse terminal shows the load through it, read against its rating (v0.8 E167).
-          if (el.params.function === "fuse" || el.params.function === "fuse-disconnect") pole(el, "fusedTerminal");
+          // A fused terminal shows the load through it, read against its rating (v0.8 E167).
+          if (el.params.function === "fuse") pole(el, "fusedTerminal");
           ops.set(el.id, (s) => !closed(s));
           inputs.push({ el: el.id, kind: "toggle", label: el.label || "Terminal (click to open)", initial: 1 });
           break;

@@ -87,7 +87,7 @@ export function panelRows(project: Project, c: Circuit): PanelRow[] {
       const { tag, label: own } = tagAndLabel(project, e.el);
       // A terminal opened in Simulate (E80) says what it is where it has no label.
       const fn = e.el.symbol === "terminal" ? String(e.el.params.function ?? "") : "";
-      const label = own || (fn === "fuse" ? "Fused terminal" : fn === "disconnect" ? "Knife terminal" : fn === "fuse-disconnect" ? "Switched fuse terminal" : "");
+      const label = own || (fn === "fuse" ? "Fused terminal" : fn === "disconnect" ? "Knife terminal" : "");
       const sub = i.kind === "select" ? i.positions?.join(" · ") : undefined;
       out.push({ key: `operate:${i.el}`, tab: "operate", ref: i.el, at: i.el, sheet: e.page, order: placeOf(e.index, e.el), tag, label, kind: i.kind, ...(sub ? { sub } : {}) });
     } else if (parsePointRef(i.el)) {

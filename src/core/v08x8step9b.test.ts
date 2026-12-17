@@ -24,13 +24,13 @@ describe("E167: a fused terminal's rating", () => {
     expect(typedAmps("")).toBeUndefined();
     expect(typedAmps("fuse")).toBeUndefined();
   });
-  test("the Rating box: on a fused or switched fuse terminal only; greyed From its device where its strip's device says one", () => {
+  test("the Rating box: on a fused terminal only (the switched fuse folded in, v0.9 E78); greyed From its device where its strip's device says one", () => {
     const def = getSymbol("terminal")!.params.find((x) => x.key === "rating")!;
     const p = newProject("x");
     const pg = p.pages[0]!.id;
     const plain = addElement(p, pg, "terminal", [10, 10]);
     const fused = addElement(p, pg, "terminal", [20, 10], { params: { function: "fuse", strip: "X9" } });
-    const sw = addElement(p, pg, "terminal", [30, 10], { params: { function: "fuse-disconnect" } });
+    const sw = addElement(p, pg, "terminal", [30, 10], { params: { function: "fuse" } });
     const hide = def.hideOff as (el: typeof plain) => boolean;
     expect([hide(plain), hide(fused), hide(sw)]).toEqual([true, false, false]);
     expect(def.when!(fused, p)).toBe(true);

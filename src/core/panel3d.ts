@@ -44,6 +44,8 @@ const EARTHBAR_DEPTH = 15;
 /** A top hat rail's depth, mm. */
 const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
+/** How far a door device's head stands out from what's under it, its label plate or the door's face (v0.9 E72). */
+export const DOOR_HEAD = 3;
 /** A handle's grip out from the door's face, and its shaft's section, mm. */
 const HANDLE_DEPTH = 25;
 const SHAFT = 8;
@@ -135,7 +137,11 @@ export function panel3d(project: Project, plate: Page): Panel3d | null {
         // A door device's body behind the door (its device's depth), or what's fitted inside it, from its face in.
         const { d, guessed } = depthFor(project, it);
         const through = !back && !!doorDevicePart(project, it);
-        add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D - Math.min(d, D), through ? D + 3 : D], door: true, ...(guessed ? { guessed: true as const } : {}) });
+        // Its head stands out from what's under it (v0.9 E72): a label plate on the door's front where one lies under
+        // it, else the door's face.
+        const onPlate = through && (front.gaItems ?? []).some((l) => l.id !== it.id && kindOf(l) === "label" && l.x < it.x + it.w && it.x < l.x + l.w && l.y < it.y + it.h && it.y < l.y + l.h);
+        const head = (onPlate ? D + LABEL_DEPTH : D) + DOOR_HEAD;
+        add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D - Math.min(d, D), through ? head : D], door: true, ...(guessed ? { guessed: true as const } : {}) });
       }
     }
   }
