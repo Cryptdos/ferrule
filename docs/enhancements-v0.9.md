@@ -717,7 +717,8 @@
   **What's wanted.** *Your remarks:* a simple button on a terminal on the schematic, *split after this terminal*. Breaking a strip makes it another strip: a 30 terminal X0 broken in two leaves 15 on X0 and puts 15 on X1. Splitting on jumpered terminals is prevented.
   - **On a terminal in Draft:** *Split strip after this terminal*. The terminals after it in the strip's order go to a new strip, its name the next free one (typed over if you want another); their numbers stay.
   - **The new strip starts with the old one's ends and markers** (end clamps, carrier, end plates, and their devices).
-  - **Refused inside a jumpered run** (E75): allowed after the run's last terminal. Layout's *Split here* is refused there too, as a jumper can't cross rails; otherwise it stays as it is.
+  - **Refused inside a jumpered run** (E75): allowed after the run's last terminal.
+  - **Layout's *Split here* makes a new strip too** (*your remark, 17 Dec 2026:* X0 points to a terminal strip; two X0s would index X0 to two places): the same split, the new strip put on the next rail down as now. Deleting the second piece no longer joins them; undo does, or the terminals' *Terminal strip* changed back.
 
   **Ruled 17 Dec 2026:** in v0.9's fourth build, with E74's window (step 6).
 
