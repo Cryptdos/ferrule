@@ -1761,9 +1761,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   note(72, 78, [
     "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
     "2 earths; clamps, a carrier with no device, end plates.",
-    "Its window, its length on sheet 13, its bill of materials.",
-    "v0.9 E75: a 3 way jumper over the first three, drawn",
-    "under them; the next two and the double levels offered.",
+    "Its window, sheet 13, its bill. A jumper over the first",
+    "three (v0.9 E75), drawn under them; the next two offered.",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
