@@ -62,7 +62,6 @@
   import type { Editor } from "../editor.svelte";
 
   /** Layout workbench (GA sheets), right side: the selected item, or the sheet's enclosure and the size library. */
-  import SplitStripDialog from "./SplitStripDialog.svelte";
   let { editor }: { editor: Editor } = $props();
 
   const page = $derived(editor.page);
@@ -73,8 +72,7 @@
   const byId = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }]))));
   const sizes = $derived(gaSizes(editor.project));
   let showSizes = $state(false);
-  /** A strip being split (v0.9 E79): after which terminal, and where on the layout. */
-  let splitting: { after: string; ga: { pageId: string; item: string; at: string } } | null = $state(null);
+
 
   // Its device is picked in Design (v0.5 A70): here it's only shown, with a way there.
   // Its library device's pictures, once the library's been opened (v0.8 E114: a project reads nothing from it before).
@@ -384,7 +382,7 @@
           if (!at) return;
           const refs = one.refs ?? [];
           const before = refs[refs.indexOf(at) - 1];
-          if (before) splitting = { after: before, ga: { pageId: ip.id, item: one.id, at } };
+          if (before) editor.splitting = { after: before, ga: { pageId: ip.id, item: one.id, at } };
         }}>
           <option value="">Split the strip at…</option>
           {#each (one.refs ?? []).slice(1) as r (r)}
@@ -898,10 +896,6 @@
     {/if}
   {/if}
 </div>
-
-{#if splitting}
-  <SplitStripDialog {editor} after={splitting.after} ga={splitting.ga} onclose={() => (splitting = null)} />
-{/if}
 
 <style>
   /* Shown, not typed (v0.8 E229): an earth bar's length, from its points. */

@@ -197,6 +197,11 @@ export class Editor {
     this.terminalsOf = id;
     this.open.terminals = true;
   }
+  /**
+   * A strip being split (v0.9 E79): after which terminal, and from Layout where on the layout. Its window is the
+   * editor's, not Properties', so it isn't held inside the floating box.
+   */
+  splitting: { after: string; ga?: { pageId: string; item: string; at: string } } | null = $state(null);
   /** The terminal strip its window shows (v0.8 E316), by name. */
   stripOf: string | null = $state(null);
   /** Open a terminal strip's window (v0.8 E316): from its *Terminals…* in Layout, or its row in Devices. */

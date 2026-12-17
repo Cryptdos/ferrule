@@ -1,6 +1,5 @@
 <script lang="ts">
   import { jumperName, jumperOf, jumperProblem } from "../../core/jumpers";
-  import SplitStripDialog from "./SplitStripDialog.svelte";
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
@@ -76,8 +75,6 @@
   let { editor }: { editor: Editor } = $props();
 
   const page = $derived(editor.page);
-  /** The terminal a strip's being split after (v0.9 E79). */
-  let splitAfter: string | null = $state(null);
   const sel = $derived(page.elements.filter((e) => editor.selection.includes(e.id)));
   const segs = $derived(page.segments.filter((s) => editor.selection.includes(s.id)));
   const describe = (ref: [string, string]) => {
@@ -868,7 +865,7 @@
       <!-- A strip split into two strips after it (v0.9 E79), named in the split's window. -->
       {@const why = splitProblem(editor.project, one.id)}
       <div class="buttons">
-        <button disabled={!!why} title={why ?? "The terminals after this one, in the strip's order, go to a new strip: you name it next"} onclick={() => (splitAfter = one.id)}>Split strip after this terminal</button>
+        <button disabled={!!why} title={why ?? "The terminals after this one, in the strip's order, go to a new strip: you name it next"} onclick={() => (editor.splitting = { after: one.id })}>Split strip after this terminal</button>
       </div>
       <!-- Its jumper (v0.9 E75): which, and taken off here. -->
       {@const jmp = jumperOf(editor.project, one.id)}
@@ -1241,10 +1238,6 @@
     </div>
   {/if}
 </div>
-
-{#if splitAfter}
-  <SplitStripDialog {editor} after={splitAfter} onclose={() => (splitAfter = null)} />
-{/if}
 
 <style>
   .joblabel {

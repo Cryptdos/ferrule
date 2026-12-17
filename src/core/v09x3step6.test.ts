@@ -72,7 +72,8 @@ describe("v0.9 E79: a strip split into two strips, never inside a jumpered run",
   test("the interface: Draft's terminal and Layout's Split here open the naming window", () => {
     const props = readFileSync(new URL("../web/components/Props.svelte", import.meta.url), "utf8");
     expect(props).toContain("Split strip after this terminal");
-    expect(readFileSync(new URL("../web/components/GaProps.svelte", import.meta.url), "utf8")).toContain("splitting = { after: before");
+    expect(readFileSync(new URL("../web/components/GaProps.svelte", import.meta.url), "utf8")).toContain("editor.splitting = { after: before");
+    expect(readFileSync(new URL("../web/components/EditorView.svelte", import.meta.url), "utf8")).toContain("<SplitStripDialog");
     const dlg = readFileSync(new URL("../web/components/SplitStripDialog.svelte", import.meta.url), "utf8");
     expect(dlg).toContain("renumbering the strips after it");
   });
