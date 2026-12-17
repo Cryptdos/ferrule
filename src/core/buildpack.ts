@@ -35,7 +35,9 @@ import {
 } from "./ga";
 import { PLATE_HOLE_MM, PUSH_RIVET, legendPlateBox, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
-import { stripRows } from "./strips";
+import { stripBom, stripRows, terminalSuits } from "./strips";
+import { connectionText } from "./devices";
+import { jumperName, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 
 /** A thing drawn on a fitting page: light where it's fitted already, heavy and numbered where it's fitted now. */
@@ -160,6 +162,129 @@ export interface PackPage {
   datum?: "left" | "right";
   /** A part of a piece too big to read on a page (v0.9 E10): the window on it this page draws, in its mm. */
   view?: { x: number; y: number; w: number; h: number };
+  /** A terminal strip built up piece by piece and numbered as it goes (v0.9 E73). */
+  strip?: StripStep;
+}
+
+/** A line of a strip's fitting list (v0.9 E73): its number, the marker that goes in first (a terminal's tag), what to do. */
+export interface StripLine {
+  no: number;
+  marker: string;
+  what: string;
+  jumper?: true;
+}
+/** A piece of the strip's picture across the page's foot (v0.9 E73). */
+export interface StripPic {
+  kind: "clamp" | "carrier" | "plate" | "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal";
+  w: number;
+  levels: number;
+  tags: string[];
+  /** Fitted on an earlier page (grey), on this one (solid), or still to come (outline). */
+  at: "done" | "now" | "later";
+}
+export interface StripStep {
+  name: string;
+  /** What to pick up for it, on its first page only: how many of each. */
+  pick?: { n: number; what: string }[];
+  lines: StripLine[];
+  pic: StripPic[];
+  /** Jumpers by the pictured pieces they go from and to. */
+  jumpers: { from: number; to: number; at: "done" | "now" | "later" }[];
+}
+
+/** A strip's fitting lines on a page (v0.9 E73), from the real page: A4 across, content 30 to 200 mm, the strip's
+ *  picture at its foot, at 2.4 mm text on 3.24 mm lines. */
+export const STRIP_PACK_LINES = 34;
+
+/**
+ * A terminal strip built up piece by piece, numbered as it goes (v0.9 E73): a line a piece, left to right along its
+ * rail, each terminal's marker (its tag) put in before it's clicked on; a jumper a line of its own straight after the
+ * last terminal it joins; its pick list. Pages: lines run on, a page broken early to keep a jumpered run on one (where
+ * the run fits a page), the pick list on the first only.
+ */
+export function stripSteps(project: Project, it: GaItem, strip: string): StripStep[] {
+  const pieces = stripPartPieces(project, it.refs ?? []);
+  const tag = (e: Element) => displayTag(e, project);
+  const conn = (d?: { connection?: string }) => (connectionText(d) ? `, ${connectionText(d).toLowerCase()}` : "");
+  const jumpers = stripJumpers(project, strip).filter((j) => (it.refs ?? []).includes(j.terminals[0]!));
+  const pieceOf = (id: string) => pieces.findIndex((p) => p.terminals.some((e) => e.id === id));
+  const kindName: Record<string, string> = { terminal: "Feed-through", fuseTerminal: "Fused terminal", disconnectTerminal: "Disconnect terminal", earthTerminal: "Earth terminal" };
+  type L = Omit<StripLine, "no"> & { piece: number };
+  const lines: L[] = [];
+  pieces.forEach((p, i) => {
+    if (p.kind === "clamp") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End clamp"}: click it on, tight against the ${i === 0 ? "first piece" : "last piece"}` });
+    else if (p.kind === "carrier") lines.push({ piece: i, marker: strip, what: `${p.device?.name ?? "Marker carrier"}: its ${strip} marker in, click it on` });
+    else if (p.kind === "plate") lines.push({ piece: i, marker: "", what: `${p.device?.name ?? "End plate"}: click it on` });
+    else {
+      const k = terminalSuits(p.terminals[0]!);
+      const name = `${p.device?.name ?? kindName[k] ?? "Terminal"}${conn(p.device)}`;
+      const tags = p.terminals.map(tag);
+      const what = p.levels > 1 ? `${name}: markers ${tags.map((t, n) => `${t} (${["upper", "middle", "lower"][p.levels === 2 && n === 1 ? 2 : n]})`).join(" and ")} in, click it on` : `${name}: marker in, click it on`;
+      lines.push({ piece: i, marker: tags.join(" / "), what });
+    }
+    // A jumper straight after the last terminal it joins.
+    for (const j of jumpers.filter((x) => pieceOf(x.terminals[x.terminals.length - 1]!) === i)) {
+      const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
+      const ends = [j.terminals[0]!, j.terminals[j.terminals.length - 1]!].map((id) => pieces.flatMap((q) => q.terminals).find((e) => e.id === id));
+      lines.push({ piece: i, marker: "", what: `${d?.name ?? jumperName(j)}: into ${ends.every(Boolean) ? `${tag(ends[0]!)} to ${tag(ends[1]!)}` : "its terminals"}`, jumper: true });
+    }
+  });
+  // Pages: STRIP_PACK_LINES each, broken early before a jumpered run that would cross a page and fits on one.
+  const runOf = (n: number) => {
+    const l = lines[n]!;
+    const j = jumpers.find((x) => pieceOf(x.terminals[0]!) === l.piece && !l.jumper);
+    if (!j) return 0;
+    const last = lines.findIndex((q, k) => k >= n && q.jumper && q.piece === pieceOf(j.terminals[j.terminals.length - 1]!));
+    return last < 0 ? 0 : last - n + 1;
+  };
+  const cuts: number[] = [0];
+  let used = 0;
+  for (let n = 0; n < lines.length; n++) {
+    const run = runOf(n);
+    if (used > 0 && (used >= STRIP_PACK_LINES || (run > 0 && run <= STRIP_PACK_LINES && used + run > STRIP_PACK_LINES))) {
+      cuts.push(n);
+      used = 0;
+    }
+    used++;
+  }
+  cuts.push(lines.length);
+  // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
+  const bom = stripBom(pieces);
+  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : `${l.what}, no device picked` }));
+  const jb = new Map<string, number>();
+  for (const j of jumpers) {
+    const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
+    const k = d?.name ?? jumperName(j);
+    jb.set(k, (jb.get(k) ?? 0) + 1);
+  }
+  for (const [k, n] of jb) pick.push({ n, what: k });
+  const tags = pieces.flatMap((p) => p.terminals.map(tag));
+  if (tags.length) pick.push({ n: tags.length, what: `Number markers, ${tags[0]} to ${tags[tags.length - 1]}` });
+  const pieceKind = (p: (typeof pieces)[number]): StripPic["kind"] => (p.kind === "block" ? terminalSuits(p.terminals[0]!) : p.kind);
+  const out: StripStep[] = [];
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const from = cuts[c]!;
+    const to = cuts[c + 1]!;
+    if (from === to && c > 0) continue;
+    const page = lines.slice(from, to);
+    const first = page.length ? page[0]!.piece : 0;
+    const last = page.length ? page[page.length - 1]!.piece : -1;
+    const at = (i: number): StripPic["at"] => (i < first ? "done" : i <= last ? "now" : "later");
+    out.push({
+      name: strip,
+      ...(c === 0 ? { pick } : {}),
+      lines: page.map((l, k) => ({ no: from + k + 1, marker: l.marker, what: l.what, ...(l.jumper ? { jumper: true as const } : {}) })),
+      pic: pieces.map((p, i) => ({ kind: pieceKind(p), w: p.w, levels: p.levels, tags: p.terminals.map(tag), at: at(i) })),
+      jumpers: jumpers.map((j) => {
+        const a = pieceOf(j.terminals[0]!);
+        const b = pieceOf(j.terminals[j.terminals.length - 1]!);
+        const done = lines.findIndex((l) => l.jumper && l.piece === b) < from;
+        const now = lines.slice(from, to).some((l) => l.jumper && l.piece === b);
+        return { from: a, to: b, at: done ? ("done" as const) : now ? ("now" as const) : ("later" as const) };
+      }),
+    });
+  }
+  return out;
 }
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
@@ -654,7 +779,7 @@ function pagesOf(project: Project): PackPage[] {
   // first, then what goes through them) and the sides, then what goes on the rails, a rail at a time, left to right.
   // `built`, where it gives rows, is a thing built up a piece at a time (a terminal strip, v0.9 E24): a step of its own,
   // titled by it, its rows its pieces, the thing heavy with no number of its own.
-  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined, opts: { alone?: (it: GaItem) => boolean; inOrder?: boolean; built?: (it: GaItem) => { title: string; rows: PackRow[] } | undefined } = {}) => {
+  const fit = (title: string, page: Page, things: GaItem[], fitted: Set<string>, key: (it: GaItem) => string, rowOf: (it: GaItem, no: number) => PackRow, numberOf?: (it: GaItem) => number | undefined, opts: { alone?: (it: GaItem) => boolean; inOrder?: boolean; built?: (it: GaItem) => { title: string; rows: PackRow[]; strip?: StripStep[] } | undefined } = {}) => {
     const all = page.gaItems ?? [];
     // A door is fitted whole, from its own top left, whatever leaves it has; a plate or a side as its piece.
     const found = steel.find((s) => s.page === page);
@@ -676,7 +801,10 @@ function pagesOf(project: Project): PackPage[] {
         ...all.filter((it) => fitted.has(it.id)).map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: false })),
         ...s.map((it): PackItem => ({ id: it.id, kind: it.kind, ...box(it), heavy: true, ...(built ? {} : { no: nos.get(it.id)! }) })),
       ];
-      if (built) {
+      if (built?.strip) {
+        // A strip built up piece by piece (v0.9 E73): its pages as `stripSteps` breaks them.
+        built.strip.forEach((st, i) => out.push({ title: i ? `${built.title} (continued)` : built.title, of: name, area, items, rows: [], dims: [], strip: st }));
+      } else if (built) {
         // A long strip's lines carry on, on the next page, as the inventory's do (a note is a second line).
         let at = 0;
         let first = true;
@@ -760,7 +888,7 @@ function pagesOf(project: Project): PackPage[] {
         inOrder: true,
         built: (it) => {
           const strip = itemStrip(project, it);
-          return strip ? { title: `${railName}: terminal strip ${strip}`, rows: stripBuildRows(project, it) } : undefined;
+          return strip ? { title: `${railName}: terminal strip ${strip}`, rows: stripBuildRows(project, it), strip: stripSteps(project, it, strip) } : undefined;
         },
       });
     }
