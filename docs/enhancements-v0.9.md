@@ -610,7 +610,7 @@
 
 *Logged 17 Dec 2026, by voice, before testing 0.9.54. E73, with E74 and E75, was a design review, with mock-ups (four artboards made 17 Dec 2026: the pack's strip step, the strip window, jumpers, and terminal kinds and levels); E76 and E77 were for review. All seven ruled the same morning and planned and built the same day as v0.9's fourth build, `design-v0.9.x3.md`: none waits on testing 0.9.54. Pointers are as read at 0.9.54.*
 
-- [ ] **E72. A door device's head stands proud of its label plate in 3D.** *Tweak. Layout, the 3D view. `panel3d.ts`: a door device that goes through the door is drawn from its depth behind the door's face to a fixed 3 mm in front of it (`through ? D + 3 : D`). A label plate is drawn 1.5 mm thick on the face (`LABEL_DEPTH`), so a lamp on its plate stands 1.5 mm past the plate and looks flush with it. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+- [x] **E72. A door device's head stands proud of its label plate in 3D.** *Built: PR 497.* *Tweak. Layout, the 3D view. `panel3d.ts`: a door device that goes through the door is drawn from its depth behind the door's face to a fixed 3 mm in front of it (`through ? D + 3 : D`). A label plate is drawn 1.5 mm thick on the face (`LABEL_DEPTH`), so a lamp on its plate stands 1.5 mm past the plate and looks flush with it. Raised 17 Dec 2026, by voice, on build 0.9.54.*
 
   **What's wanted.** *Your remarks:* a lamp on a panel door, on top of a label plate, still has its head standing past the plate by a couple of millimetres, but the 3D view shows it flush. The head stands out from whatever is under it (its label plate where there is one, else the door's face) by a set head height, one figure for every door device.
 
@@ -704,13 +704,31 @@
 
   **To look at once built.** The keys 1 to 5 (6 once Verify is in) from a schematic sheet and from a layout sheet, in the Windows build. From Simulate entered on a layout sheet: *Draft* clicked, then Draft's key, each back to the last schematic sheet worked on. Layout's button from a schematic sheet in a new session.
 
-- [ ] **E78. A fused terminal is the one that disconnects at its fuse: no separate *switched fuse* kind.** *Tweak. Draft, Layout, the pack. A terminal's *Type* (`symbols.ts`) offers *Terminal*, *Fused terminal*, *Disconnect (knife) terminal*, *Switched fuse terminal (fuse disconnect)* and *Earth terminal*. The code doesn't agree on the fourth: `strips.ts` (`terminalSuits()`) and `ga.ts`'s kind call it a disconnect terminal, but `ga.ts`'s size and `schedules.ts` take a fused terminal's, and Simulate gives it a fuse. Raised 17 Dec 2026, on the mock-ups.*
+- [x] **E78. A fused terminal is the one that disconnects at its fuse: no separate *switched fuse* kind.** *Built: PR 497.* *Tweak. Draft, Layout, the pack. A terminal's *Type* (`symbols.ts`) offers *Terminal*, *Fused terminal*, *Disconnect (knife) terminal*, *Switched fuse terminal (fuse disconnect)* and *Earth terminal*. The code doesn't agree on the fourth: `strips.ts` (`terminalSuits()`) and `ga.ts`'s kind call it a disconnect terminal, but `ga.ts`'s size and `schedules.ts` take a fused terminal's, and Simulate gives it a fuse. Raised 17 Dec 2026, on the mock-ups.*
 
   **What's wanted.** *Your remarks:* there's no such thing as a fused disconnect terminal, as by nature of it being fused it can be disconnected. *Switched fuse terminal* folds into *Fused terminal* (its fuse carrier hinges out), leaving four kinds: feed-through, fused, disconnect (knife or slider, no fuse) and earth. A drawing with one picks up the fused kind and its device.
 
   **Ruled 17 Dec 2026:** folded in, in v0.9's fourth build.
 
   **To look at once built.** KS-01's fused and disconnect terminals: the *Type* list, the strip window's kinds, the schedules, the pack and Simulate.
+
+- [ ] **E79. A terminal strip split into two strips from the schematic, never inside a jumpered run.** *Feature. Draft, Layout. A strip is split today only in Layout, as one strip carried over two rails (*Split here* in Layout's Properties, `splitGaStrip()` in `ops.ts`, v0.4.x T4): the terminals keep their strip. To make two strips, each terminal's *Terminal strip* is changed by hand. Raised 17 Dec 2026 in chat, while v0.9's fourth build was under way.*
+
+  **What's wanted.** *Your remarks:* a simple button on a terminal on the schematic, *split after this terminal*. Breaking a strip makes it another strip: a 30 terminal X0 broken in two leaves 15 on X0 and puts 15 on X1. Splitting on jumpered terminals is prevented.
+  - **On a terminal in Draft:** *Split strip after this terminal*. The terminals after it in the strip's order go to a new strip; their numbers stay.
+  - **Its name, picked in a small window** (*your remarks, 17 Dec 2026:* strips indexable, X0 split making an X1 and pushing X1 along to X2; but X0 may have been designed to carry all of one function, so a split may not suit a new number): each choice says what it changes.
+    - **X1**, the one straight after, offered first where it's free.
+    - **X0A**, in X0's family: picked to start with where X1 is taken, as it renames nothing else.
+    - **X1, the strips after it renumbered**: the strips after it in the run (the same letters, a higher number) move up one, each with its terminals and set-up, listed (*X1 becomes X2*).
+    - **A name typed.**
+    Names stay free text; one outside the run is never renamed.
+  - **The new strip starts with the old one's ends and markers** (end clamps, carrier, end plates, and their devices).
+  - **Refused inside a jumpered run** (E75): allowed after the run's last terminal.
+  - **Layout's *Split here* makes a new strip too** (*your remarks, 17 Dec 2026:* X0 points to a terminal strip; two X0s would index X0 to two places; Layout's split is the shortcut for when the strip's plainly too long for its place): the same split, named the same way, the new strip put on the next rail down as now. Deleting the second piece no longer joins them; undo does, or the terminals' *Terminal strip* changed back.
+
+  **Ruled 17 Dec 2026:** in v0.9's fourth build, with E74's window (step 6).
+
+  **To look at once built.** KS-01: a strip of ten or more split from the schematic; the new strip in Layout's *Place parts*, the strip window and the pack; a split refused inside a jumper.
 
 ## Looked at and left as they are
 

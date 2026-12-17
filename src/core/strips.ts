@@ -28,7 +28,7 @@ export const STRIP_PART_W = { clamp: 8, carrier: 8, plate: 1.5 } as const;
 /** What a terminal device suits, by what the terminal is drawn as. */
 export function terminalSuits(el: Pick<Element, "params">): "terminal" | "fuseTerminal" | "disconnectTerminal" | "earthTerminal" {
   const fn = String(el.params.function ?? "plain");
-  return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" || fn === "fuse-disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
+  return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : fn === "earth" ? "earthTerminal" : "terminal";
 }
 
 /** A terminal device's levels (1 unless it says 2 or 3). */

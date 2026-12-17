@@ -153,7 +153,7 @@ export function partedTerminals(project: Project): Set<string> {
 }
 
 const isOpenable = (el: Element) =>
-  el.symbol === "terminal" && ["fuse", "disconnect", "fuse-disconnect"].includes(String(el.params.function ?? "plain"));
+  el.symbol === "terminal" && ["fuse", "disconnect"].includes(String(el.params.function ?? "plain"));
 
 export function refreshConductors(project: Project): void {
   const parted = partedTerminals(project);

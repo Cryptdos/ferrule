@@ -1,6 +1,6 @@
-# v0.9's fourth build: terminal strips, jumpers, the hotbar and the workbench keys (7 entries, one build)
+# v0.9's fourth build: terminal strips, jumpers, the hotbar and the workbench keys (8 entries, one build)
 
-*Written 17 Dec 2026, from `main` at 0.9.54 (v0.9's third build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E72 to E78**, logged and ruled 17 Dec 2026, E73 to E75 from the mock-ups. Where the list and this plan disagree, the list wins and this plan is corrected.*
+*Written 17 Dec 2026, from `main` at 0.9.54 (v0.9's third build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E72 to E79**, logged and ruled 17 Dec 2026, E73 to E75 from the mock-ups, E79 in chat while the build was under way. Where the list and this plan disagree, the list wins and this plan is corrected.*
 
 The user asked for all seven in one build the same morning, ahead of testing 0.9.54: none of them depends on that test.
 
@@ -28,7 +28,7 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 | 3 | E76 | None |
 | 4 | E74, part a: *Connection* on terminal devices | None |
 | 5 | E75: jumpers | KS-01's jumper case (a new sheet or a case added to its strip sheet); a sheet with a jumper draws its bracket |
-| 6 | E74, part b: the strip window | None |
+| 6 | E74, part b: the strip window; E79 | None |
 | 7 | E73: the pack's strip steps | None on a sheet (the pack isn't a sheet) |
 | — | **Build v0.9.62** | |
 
@@ -40,6 +40,7 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 - **Step 4, E74 a (`devices.ts`, the Devices window, `checks.ts`).** A terminal device (terminal, fused, disconnect, earth) has *Connection*: *Screw*, *Spring clamp* or *Push-in*, set in Devices; it's in the device's line on the bill of materials and in the pack's pick list. A terminal device with none set: Check warns. Format 92.
 - **Step 5, E75 (`model.ts`, `strips.ts`, `ops.ts`, `symbols.ts` or the sheet's drawing, `Props.svelte`, `schedules.ts`, `checks.ts`, KS-01).** A jumper is held once, on the drawing's terminals it goes over (`project.jumpers`: its terminals, by id, and its device), neighbours of one strip on one conductor. On a schematic sheet it's drawn as a thin bracket just under its terminals' boxes; a run over two sheets draws each sheet's part, open at the end that carries on. Picked on a sheet: two or more neighbouring terminals of one strip give *Add jumper* in Properties; a terminal on a jumper says which and gives *Take off*. On the bill of materials: the jumper's device, or *Jumper, n way*. Check: a jumper whose terminals are no longer neighbours, or no longer one conductor, is an error. Format 93. KS-01 gets the case.
 - **Step 6, E74 b (`StripWindow.svelte`, `StripDrawing.svelte`).** The window after Design's pattern (Equipment's: a head with the strip's tag and counts, toggles *Strip*, *Jumpers*, *On the bill*): the pieces to drag down its left (end clamp, end plate, marker carrier, jumper, then the terminal devices from Devices); the strip drawn large, each terminal's kind by its look (fused with its carrier, disconnect with its orange knife), levels as bands upper first, markers by tag; a device dropped on a terminal (or a picked run) gives it that device, and a row's × takes it off; an end, carrier or plate dropped on the strip sets the strip's tick for it; a jumper dragged across terminals adds one; *Jumpers* lists them with Ferrule's suggestions (neighbours on one conductor, not jumpered). The terminals stay the drawing's.
+- **Step 6 also, E79 (`ops.ts`, `Props.svelte`, `GaProps.svelte`).** *Split strip after this terminal* on a terminal in Draft: the terminals after it in the strip's order take a new strip's name, picked in a small window (the next in the run where it's free; the strip's own letter suffix, *X0A*; the next in the run with the strips after it moved up one; or typed), its set-up copied from the old strip's. Refused inside a jumpered run. Layout's *Split here* becomes the same split (a new strip, on the next rail down), so a strip's tag points to one place.
 - **Step 7, E73 (`buildpack.ts`, `PackPrint.svelte`).** A strip's step: its pick list (every piece and how many, markers listed by tag), then the fitting list: line number, marker (the terminal's tag), what to do; a jumper its own line straight after the last terminal it joins; the whole backplate small in the left column under the pick list; the strip drawn across the foot, this page's pieces solid, earlier pages' pale, later ones faint. Over more than one page: *Step n (continued)*, the pick list on the first page only, the overview and strip on every page, numbers running on; a page breaks early to keep a jumpered run together, unless the run's longer than a page.
 
 ## 5. Built as drafted, to be judged in testing
@@ -50,6 +51,9 @@ The user asked for all seven in one build the same morning, ahead of testing 0.9
 4. **E74, an end plate dropped between terminals** turns on the strip's end plates (where the profile changes and at its open side): the strip holds no plate at a place of its own.
 
 ## 6. Changed during build
+
+- **Step 1 (PR 497), E72:** the head's 3 mm is `DOOR_HEAD` (`panel3d.ts`), counted from a label plate on the door's front that overlaps the device's box, else the door's face. A device inside the door (on its back face) is unchanged.
+- **Step 1, E78:** *Switched fuse terminal* is gone from *Type*, its drawing (the knife with a fuse on its blade) with it; `strips.ts`, `ga.ts`, `schedules.ts`, `sim.ts`, `conductors.ts` and `simpanel.ts` no longer name it. No fixture drew one, so no print moves (the plan's §3 said CP-01's might). A file with one isn't converted: the format moves at step 4, so no file from before this build opens (R43).
 
 ## 7. What follows
 

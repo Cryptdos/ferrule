@@ -225,10 +225,8 @@ describe("terminal block on the panel boundary", () => {
     expect(routesStale(p.pages[0]!)).toBe(true); // the editor and the print view route it again
     const lines = localGeometry(t, elementTexts(t, p)).prims.filter((x) => x.t === "line");
     expect(lines.length).toBeGreaterThan(2);
-    // A switched fuse: the knife with the fuse on its blade.
-    updateElement(p, pg, t.id, { params: { function: "fuse-disconnect" } });
-    const sw = localGeometry(t, elementTexts(t, p)).prims.filter((x) => x.t === "line");
-    expect(sw.length).toBeGreaterThan(lines.length);
+    // A knife: drawn open on its hinge, the same height (the switched fuse folded into the fused, v0.9 E78).
+    updateElement(p, pg, t.id, { params: { function: "disconnect" } });
     expect(terminalPoint(t, "1")).toEqual([20, 75]);
   });
 

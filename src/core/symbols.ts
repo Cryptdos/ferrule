@@ -1494,7 +1494,6 @@ const SYMBOLS: SymbolDef[] = [
           { value: "plain", label: "Terminal" },
           { value: "fuse", label: "Fused terminal" },
           { value: "disconnect", label: "Disconnect (knife) terminal" },
-          { value: "fuse-disconnect", label: "Switched fuse terminal (fuse disconnect)" },
           { value: "earth", label: "Earth terminal (green-yellow)" },
         ],
       },
@@ -1506,7 +1505,7 @@ const SYMBOLS: SymbolDef[] = [
         when: (el) => el.params.onBlock !== true,
         fixed: "Shown on the terminal block",
       },
-      // A fused or switched fuse terminal's fuse rating (v0.8 E167): its strip's device's rated current where that
+      // A fused terminal's fuse rating (v0.8 E167): its strip's device's rated current where that
       // says one, else typed; read against its load in Simulate, printed with it.
       {
         key: "rating",
@@ -1537,31 +1536,21 @@ const SYMBOLS: SymbolDef[] = [
       // times the size it was, in 3 units of wire where it had 2 (v0.7 E18).
       const top = fn === "plain" || fn === "earth" ? -half : -half - 3;
       const y0 = -half; // where the terminal itself starts
-      // Opened in Simulate (v0.8 E80): a fused terminal drawn blown, as a fuse is (SM-4); a knife or
-      // switched fuse terminal with its blade swung right out.
+      // Opened in Simulate (v0.8 E80): a fused terminal (the switched fuse folded into it, v0.9 E78) drawn blown, as a
+      // fuse is (SM-4); a knife terminal with its blade swung right out.
       const opened = opOf(el);
       if (fn === "fuse") {
-        // IEC fuse: a rectangle with the conductor through it, the size of a switched fuse's on its
+        // IEC fuse: a rectangle with the conductor through it, the size a switched fuse's was on its
         // blade (v0.8 E27): 0.66 wide and 1.5 long, in the middle of its lead.
         const rectP = line([-0.33, y0 - 2.2], [0.33, y0 - 2.2], [0.33, y0 - 0.7], [-0.33, y0 - 0.7], [-0.33, y0 - 2.2]);
         if (opened)
           prims.push(line([0, top], [0, y0 - 1.75]), line([0, y0 - 1.15], [0, y0]), line([-0.33, y0 - 2.2], [0.33, y0 - 0.7]), line([0.33, y0 - 2.2], [-0.33, y0 - 0.7]), rectP);
         else prims.push(line([0, top], [0, y0]), rectP);
-      } else if (fn === "disconnect" || fn === "fuse-disconnect") {
-        // Knife link drawn open, hinged at the bottom; a switched fuse carries the fuse on the blade.
+      } else if (fn === "disconnect") {
+        // Knife link drawn open, hinged at the bottom.
         const pivot: Vec = [0, y0 - 0.375];
         const tip: Vec = opened ? [-1.9, y0 - 1.3] : [-0.75, y0 - 2.4];
         prims.push(line([0, top], [0, y0 - 2.4]), line([-0.45, y0 - 2.4], [0.45, y0 - 2.4]), line(pivot, [0, y0]), line(pivot, tip), { t: "circle", c: pivot, r: 0.18, fill: true });
-        if (fn === "fuse-disconnect") {
-          const dx = tip[0] - pivot[0];
-          const dy = tip[1] - pivot[1];
-          const len = Math.hypot(dx, dy);
-          const u: Vec = [dx / len, dy / len];
-          const n: Vec = [-u[1] * 0.33, u[0] * 0.33];
-          const a: Vec = [pivot[0] + u[0] * 0.45, pivot[1] + u[1] * 0.45];
-          const b: Vec = [pivot[0] + u[0] * (len - 0.22), pivot[1] + u[1] * (len - 0.22)];
-          prims.push(line([a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]], [a[0] + n[0], a[1] + n[1]]));
-        }
       }
       const earth = fn === "earth";
       // A fused terminal's rating (v0.8 E167), its device's where it has one: printed where a label would go, the label
@@ -4721,9 +4710,9 @@ function drawView(el: Element, t?: GeometryText): { prims: Prim[]; terminals: Te
  * Does a protective or switching part print its rating from its device (v0.8 E107)? Its device has a
  * rated current: an isolator's every function but an overload relay's, and a fuse.
  */
-/** A fused or switched fuse terminal (v0.8 E167). */
+/** A fused terminal (v0.8 E167; the switched fuse folded in, v0.9 E78). */
 export function isFusedTerminal(el: Element): boolean {
-  return el.symbol === "terminal" && (el.params.function === "fuse" || el.params.function === "fuse-disconnect");
+  return el.symbol === "terminal" && el.params.function === "fuse";
 }
 
 /** A typed rating's current, amps (v0.8 E167): its first number, in mA where it says so (*500mA*, *2 A T*). */

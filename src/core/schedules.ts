@@ -570,7 +570,7 @@ const waysNeeded = (n: number) => `, needs at least ${n} way${n === 1 ? "" : "s"
 /** A terminal's generic size: plain, fused or disconnect. */
 function terminalKind(el: Element): string {
   const fn = el.params.function;
-  return fn === "fuse" || fn === "fuse-disconnect" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : "terminal";
+  return fn === "fuse" ? "fuseTerminal" : fn === "disconnect" ? "disconnectTerminal" : "terminal";
 }
 
 // ---------------------------------------------------------------------------

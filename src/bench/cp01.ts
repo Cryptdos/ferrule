@@ -461,7 +461,7 @@ export function buildCp01(avoid: Avoid | null): Cp01 {
   let strip = "X1";
   // A fused terminal's fuse is its rating (v0.8 E167), not its label.
   const term = (x: number, y: number, fn = "plain", label = "") =>
-    add("terminal", x, y, fn === "fuse" || fn === "fuse-disconnect" ? { params: { function: fn, strip, rating: label } } : { label, params: { function: fn, strip } });
+    add("terminal", x, y, fn === "fuse" ? { params: { function: fn, strip, rating: label } } : { label, params: { function: fn, strip } });
   const coil = (x: number, y: number, label: string) => add("coil", x, y, { label });
   const contact = (x: number, y: number, of: Element | null, kind: "no" | "nc" | "co" = "no") => {
     const c = add("contact", x, y, kind === "no" ? {} : { params: { contact: kind } });
