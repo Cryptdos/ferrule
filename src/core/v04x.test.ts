@@ -996,15 +996,15 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     expect(stripsOf(p)).toEqual(once);
   });
 
-  test("a strip on the GA splits at a terminal onto the next rail; each part prints its range and keeps up with the schematic", () => {
+  test("a strip on the GA splits at a terminal onto the next rail, a strip of its own since v0.9 E79; each keeps up with the schematic", () => {
     const { project: p } = fresh();
     const ga = p.pages.find((pg) => pg.ga?.view === "backplate")!;
     const x1 = ga.gaItems!.find((it) => itemStrip(p, it) === "X1")!;
     const all = [...x1.refs!];
     const w = x1.w;
     expect(stripLabel(p, x1)).toBe("X1");
-    expect(() => splitGaStrip(p, ga.id, x1.id, all[0]!)).toThrow(/after the first/);
-    const part = splitGaStrip(p, ga.id, x1.id, all[30]!);
+    expect(() => splitGaStrip(p, ga.id, x1.id, all[0]!, "X9")).toThrow(/after the first/);
+    const part = splitGaStrip(p, ga.id, x1.id, all[30]!, "X9");
     expect(x1.refs).toEqual(all.slice(0, 30));
     expect(part.refs).toEqual(all.slice(30));
     expect(Math.abs(x1.w + part.w - w)).toBeLessThan(0.5);
@@ -1015,9 +1015,12 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     expect(part.y + part.h / 2).toBeCloseTo(next.y + next.h / 2, 0);
     const els = new Map(p.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
     const tag = (id: string) => els.get(id)!.tag;
-    expect(stripLabel(p, x1)).toBe(`X1: ${tag(all[0]!)}\u2013${tag(all[29]!)}`);
-    expect(stripLabel(p, part)).toBe(`X1: ${tag(all[30]!)}\u2013${tag(all[all.length - 1]!)}`);
-    expect(stripParts(p, "X1")).toHaveLength(2);
+    void tag;
+    // Two strips now (v0.9 E79): X1 and X9, each its own.
+    expect(stripLabel(p, x1)).toBe("X1");
+    expect(stripLabel(p, part)).toBe("X9");
+    expect(stripParts(p, "X1")).toHaveLength(1);
+    expect(all.slice(30).every((id) => els.get(id)!.params.strip === "X9")).toBe(true);
     // Sync keeps the split where it is.
     syncGaStrips(p);
     expect(x1.refs).toEqual(all.slice(0, 30));
@@ -1028,14 +1031,10 @@ describe("step 11: terminal strips (T4; follow on since v0.5 A51)", () => {
     syncGaStrips(p);
     expect(x1.refs).toEqual(all.slice(0, 30).filter((_, i) => i !== 3));
     expect(part.refs).toEqual(all.slice(30));
-    // The BOM counts both parts as one strip.
-    const bom = billOfMaterials(p).filter((r) => r.tags === "X1");
-    expect(bom.reduce((a, r) => a + r.quantity, 0)).toBe(all.length - 1);
-    // Delete the second part: its terminals go back to the first.
+    // Delete the second part: its strip is unplaced, X1 as it was.
     deleteGaItems(p, ga.id, [part.id]);
     syncGaStrips(p);
-    expect(x1.refs).toEqual(all.filter((_, i) => i !== 3));
-    expect(stripLabel(p, x1)).toBe("X1");
+    expect(x1.refs).toEqual(all.slice(0, 30).filter((_, i) => i !== 3));
   });
 });
 

@@ -5,7 +5,7 @@
   import FieldInput from "./FieldInput.svelte";
   import { moduleTypeName } from "../../core/modules";
   import { FIXING_NAMES, PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOL_GROUPS, PLATE_SYMBOLS, plateColours, plateFixing, symbolPaths, type PlateArrow, type PlateColour } from "../../core/plates";
-  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, splitGaStrip, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
+  import { lockSurface, addPlatesForDoors, setHandleFree, setTrunkingWidth, setTrunkingDepth, deleteGaItems, joinDoorBelow, setPlateBehind, sizePlateFromDoor, rotateGaItems, setDevices, setGaSettings, setGaSize, setLayoutRules, splitDoor, updateDoor, updateGaItem, updateElementAnywhere, takeEarthBarDevice } from "../../core/ops";
   import { earthBarDiffers, earthBarDriven } from "../../core/drives";
   import {
     GA_SCALES,
@@ -72,6 +72,7 @@
   const byId = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, { e, pg }]))));
   const sizes = $derived(gaSizes(editor.project));
   let showSizes = $state(false);
+
 
   // Its device is picked in Design (v0.5 A70): here it's only shown, with a way there.
   // Its library device's pictures, once the library's been opened (v0.8 E114: a project reads nothing from it before).
@@ -371,16 +372,17 @@
       </div>
     {/if}
     {#if first?.symbol === "terminal" && !one.part && (one.refs?.length ?? 0) > 1}
-      <!-- A strip longer than its rail is split, the rest on the next rail (v0.4.x T4). -->
-      <label title="This terminal and the ones after it go on a second item, on the next rail down; delete that item to join them again">
+      <!-- A strip longer than its rail is split, the rest on the next rail (v0.4.x T4); a strip of its own since
+           v0.9 E79, named in the split's window, so a strip's name points to one place. -->
+      <label title="This terminal and the ones after it go to a new strip, named in the next window, on the next rail down">
         Split here
         <select value="" onchange={(e) => {
           const at = e.currentTarget.value;
           e.currentTarget.value = "";
           if (!at) return;
-          let made = "";
-          editor.apply((p) => (made = splitGaStrip(p, ip.id, one.id, at).id));
-          if (made) editor.selection = [made];
+          const refs = one.refs ?? [];
+          const before = refs[refs.indexOf(at) - 1];
+          if (before) editor.splitting = { after: before, ga: { pageId: ip.id, item: one.id, at } };
         }}>
           <option value="">Split the strip at…</option>
           {#each (one.refs ?? []).slice(1) as r (r)}

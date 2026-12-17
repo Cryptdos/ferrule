@@ -642,7 +642,7 @@
 
   **To look at once built.** KS-01's strips in the build pack: X0's or another strip of ten or more, one with end plates between kinds, and one that runs past a page.
 
-- [ ] **E74. The terminal strip's window reads at a glance, after Design's pattern: part of E73's design review.** *Tweak. Layout and Devices. `StripWindow.svelte` (v0.8 E316): *Terminal strip X…*, opened from a strip's *Terminals…* in Layout or its row in Devices, has *The strip, as it's built · left to right* (`StripDrawing.svelte`), then *Its terminals* (rows picked together for *Change device to…*), *Ends and markers* (ticks), *Terminal devices · from Devices* and *On the bill of materials*. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+- [x] **E74. The terminal strip's window reads at a glance, after Design's pattern: part of E73's design review.** *Built: PRs 500 and 502.* *Tweak. Layout and Devices. `StripWindow.svelte` (v0.8 E316): *Terminal strip X…*, opened from a strip's *Terminals…* in Layout or its row in Devices, has *The strip, as it's built · left to right* (`StripDrawing.svelte`), then *Its terminals* (rows picked together for *Change device to…*), *Ends and markers* (ticks), *Terminal devices · from Devices* and *On the bill of materials*. Raised 17 Dec 2026, by voice, on build 0.9.54.*
 
   **What's wanted.** *Your remarks:* when you look at it, it isn't immediately obvious what's going on, or how you know which terminals you can select. The window uses Design's elements (Equipment's pattern, `design-review.md`), so it reads as the rest of Ferrule does. Drag and drop could be one of them: the strip drawn as a row of its pieces, with terminals, end plates, end stops and marker carriers dragged into place.
 
@@ -712,7 +712,7 @@
 
   **To look at once built.** KS-01's fused and disconnect terminals: the *Type* list, the strip window's kinds, the schedules, the pack and Simulate.
 
-- [ ] **E79. A terminal strip split into two strips from the schematic, never inside a jumpered run.** *Feature. Draft, Layout. A strip is split today only in Layout, as one strip carried over two rails (*Split here* in Layout's Properties, `splitGaStrip()` in `ops.ts`, v0.4.x T4): the terminals keep their strip. To make two strips, each terminal's *Terminal strip* is changed by hand. Raised 17 Dec 2026 in chat, while v0.9's fourth build was under way.*
+- [x] **E79. A terminal strip split into two strips from the schematic, never inside a jumpered run.** *Built: PR 502.* *Feature. Draft, Layout. A strip is split today only in Layout, as one strip carried over two rails (*Split here* in Layout's Properties, `splitGaStrip()` in `ops.ts`, v0.4.x T4): the terminals keep their strip. To make two strips, each terminal's *Terminal strip* is changed by hand. Raised 17 Dec 2026 in chat, while v0.9's fourth build was under way.*
 
   **What's wanted.** *Your remarks:* a simple button on a terminal on the schematic, *split after this terminal*. Breaking a strip makes it another strip: a 30 terminal X0 broken in two leaves 15 on X0 and puts 15 on X1. Splitting on jumpered terminals is prevented.
   - **On a terminal in Draft:** *Split strip after this terminal*. The terminals after it in the strip's order go to a new strip; their numbers stay.

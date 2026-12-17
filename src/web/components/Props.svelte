@@ -51,6 +51,7 @@
     setSelectorPole,
     addJumper,
     removeJumper,
+    splitProblem,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
@@ -861,6 +862,11 @@
       {#if page.boundaryY !== null}<span> · {one.zone === "external" ? "Field (below boundary)" : "In panel"}</span>{/if}
     </div>
     {#if one.symbol === "terminal" && one.zone !== "external"}
+      <!-- A strip split into two strips after it (v0.9 E79), named in the split's window. -->
+      {@const why = splitProblem(editor.project, one.id)}
+      <div class="buttons">
+        <button disabled={!!why} title={why ?? "The terminals after this one, in the strip's order, go to a new strip: you name it next"} onclick={() => (editor.splitting = { after: one.id })}>Split strip after this terminal</button>
+      </div>
       <!-- Its jumper (v0.9 E75): which, and taken off here. -->
       {@const jmp = jumperOf(editor.project, one.id)}
       {#if jmp}
