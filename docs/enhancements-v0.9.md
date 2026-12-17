@@ -606,6 +606,116 @@
 
   **To look at once built.** Check, Devices, Expectations, Supplies, Panel and *Panel in 3D*, each made wider and taller by an edge and a corner, closed and opened again. Check then tiled and floated again.
 
+## Raised 17 Dec 2026
+
+*Logged 17 Dec 2026, by voice, before testing 0.9.54. E73, with E74 and E75, was a design review, with mock-ups (four artboards made 17 Dec 2026: the pack's strip step, the strip window, jumpers, and terminal kinds and levels); E76 and E77 were for review. All seven ruled the same morning and planned and built the same day as v0.9's fourth build, `design-v0.9.x3.md`: none waits on testing 0.9.54. Pointers are as read at 0.9.54.*
+
+- [ ] **E72. A door device's head stands proud of its label plate in 3D.** *Tweak. Layout, the 3D view. `panel3d.ts`: a door device that goes through the door is drawn from its depth behind the door's face to a fixed 3 mm in front of it (`through ? D + 3 : D`). A label plate is drawn 1.5 mm thick on the face (`LABEL_DEPTH`), so a lamp on its plate stands 1.5 mm past the plate and looks flush with it. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* a lamp on a panel door, on top of a label plate, still has its head standing past the plate by a couple of millimetres, but the 3D view shows it flush. The head stands out from whatever is under it (its label plate where there is one, else the door's face) by a set head height, one figure for every door device.
+
+  **Ruled 17 Dec 2026:** **3 mm** proud of what's under it, for every door device. It's outside the panel on the door's face, so the figure barely matters: standing 3 mm proud takes about a millimetre off what's inside, and a panel that tight has a bigger problem with the wires on the back. No data sheet needed.
+
+  **To look at once built.** KS-01's *Panel in 3D*, door shut: the lamps on their legend plates, and a lamp or button with no plate.
+
+- [ ] **E73. A terminal strip built up piece by piece, numbered as it goes: a design review, with mock-ups.** *Feature. The build pack. `buildpack.ts`: `stripBuildRows()` (v0.9 E24) gives a strip its own *On rail* step, but its rows are `stripRows()` (`strips.ts`) with alike terminals run together (*10 terminals, X0:1 to X0:10*). A strip's end clamps, marker carriers and end plates are in its set-up (`project.strips`, v0.8 E316) and in its rows. Nothing says which number marker goes on which terminal, and nothing shows the strip as a picture of its pieces. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* a builder goes, right, I'm building terminal strip X0; there's an itemised list of what they need; they go and pick up all the items; then it says one, snap that in, two, snap that in, and they go snap, snap, snap. As they make it they need to put the number markers in, and we're not showing them that. If the terminals don't get numbered as they go in, they either won't get numbered or they'll get numbered wrong. Everything that builds up the strip is shown: end plates, end stops, marker carriers, whatever it is.
+
+  For each strip:
+  - **A pick list:** every piece it takes and how many (the terminals by kind, end clamps, end plates, marker carriers, jumpers, number markers).
+  - **A fitting sequence, one line a piece, left to right:** its number, then the **marker** (the terminal's own tag, *4-12*, as the drawing numbers it: no strip name before it), then what to do (*Feed-through, grey: marker in, click on*), and each end plate, clamp, carrier and jumper where it goes (*ruled 17 Dec 2026: the marker column beside the line number*).
+  - **A picture of the strip** across the whole foot of the page (*ruled 17 Dec 2026*), its pieces in order with their markers (tags) on, so it keeps every terminal readable; the fitting list gets shorter for it.
+  - **An overview of where it goes** (*your remark on the mock-up, ruled 17 Dec 2026*): the whole backplate, as the pack's other steps draw their surface, not zoomed in, in the **left column under the pick list** (*ruled 17 Dec 2026, in place of the top right: it gives the fitting list back its height*). The strip is drawn solid and what's already fitted grey, with the strip's distance from its rail's end, so the builder knows where on the panel to start clicking terminals on.
+
+  **Over more than one page** (*asked 17 Dec 2026; ruled the same morning, mocked up as strip X1 over two pages*). The pack continues a step today as *Step 14 (continued)* under the same number, at so many lines a page (`PACK_BOX_LINES`). For a strip:
+  - **The pick list is on the first page only;** the fitting list carries on, its numbers running on (*18. …*), not starting again.
+  - **The overview is on every page,** in the left column, so each page says where on the panel it is.
+  - **The strip's picture is on every page,** the whole strip, with what earlier pages fitted grey and this page's pieces solid, so the builder sees where they've got to.
+  - **A page breaks early to keep a jumpered run on one page** (*ruled*): only between pieces, best at an end plate or where the kind changes. A run longer than a page (25 terminals on one jumper) breaks as any other.
+  - **A jumper is its own line straight after the last terminal it joins** (*ruled*): *1, 2, 3, 4, then a 3 way jumper into 2 to 4.*
+  - **Lines on a page are counted from the real page, not the mock-ups** (*your note, 17 Dec 2026: the mock-ups have no head*). A pack page is A4 across, its content from 30 mm (under the head) to 200 mm, 170 mm in all, with text at 2.4 mm on 3.24 mm lines (`platesheet.ts`, `PackPrint.svelte`). With the strip across its foot (about 40 mm) and the headings, that's roughly 30 lines, against the mock-ups' 24 at their larger type; the build sets the figure.
+
+  **Mock-up looked at 17 Dec 2026:** *E73 is good*, with the overview added.
+
+  **A design review first, with mock-ups.** It's to be looked at before it's planned: how the pick list, the sequence and the picture sit on a pack page; how a long strip runs on to the next page; and where a strip's jumpers and markers come from (a marker's text is its terminal's number; nothing in the project holds jumpers yet, E75).
+
+  **To look at once built.** KS-01's strips in the build pack: X0's or another strip of ten or more, one with end plates between kinds, and one that runs past a page.
+
+- [ ] **E74. The terminal strip's window reads at a glance, after Design's pattern: part of E73's design review.** *Tweak. Layout and Devices. `StripWindow.svelte` (v0.8 E316): *Terminal strip X…*, opened from a strip's *Terminals…* in Layout or its row in Devices, has *The strip, as it's built · left to right* (`StripDrawing.svelte`), then *Its terminals* (rows picked together for *Change device to…*), *Ends and markers* (ticks), *Terminal devices · from Devices* and *On the bill of materials*. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* when you look at it, it isn't immediately obvious what's going on, or how you know which terminals you can select. The window uses Design's elements (Equipment's pattern, `design-review.md`), so it reads as the rest of Ferrule does. Drag and drop could be one of them: the strip drawn as a row of its pieces, with terminals, end plates, end stops and marker carriers dragged into place.
+
+  **With E73.** The window and the pack show one strip the same way, so they're mocked up together.
+
+  **Mock-up looked at 17 Dec 2026:** *better, a good direction: the concept driver for this entry.* As it works:
+  - **The terminals are the drawing's, and fixed here:** their numbers and order are Draft's; the window adds none and takes none away.
+  - **A device is dragged onto a terminal** (or a picked run) to give it that device; its **×** takes the device off.
+  - **Ends, end plates, marker carriers and jumpers are dragged in** between terminals.
+  - **A terminal device says how it clamps** (*asked 17 Dec 2026*): *Connection*, one of *Screw*, *Spring clamp* or *Push-in*, set on every terminal device (as the standard for terminal blocks splits them, screw-type and screwless), so the pick list and the bill of materials name the right part. It isn't drawn.
+  - **A terminal's kind shows by its look,** the same in the window and the pack: feed-through grey (blue for N), earth green-yellow, fused with its carrier, disconnect with its orange knife or slider.
+  - **Double and triple level terminals** (*your remark: a better visual concept*): one piece drawn in bands, upper first, each band its own number and marker, with a small stepped side view. A device of two or three levels dropped on a terminal takes the terminals that follow with it, outlined until it's let go. The pack fits it as one piece: *push markers X0:11 (upper) and X0:12 (lower) in, click it on.*
+
+  **To look at once built.** KS-01's strips in the window: picking terminals, changing their device, adding an end plate between kinds, a strip of ten or more.
+
+- [ ] **E75. Jumpers between terminals: shown, added and taken off, and through to the pack: part of E73's design review.** *Feature. Draft, Layout, the build pack. Nothing in Ferrule holds a jumper between two terminals. `bridged` (`symbols.ts`) is a part's own sides joined: a terminal's two sides, a block's taps. Two terminals at one potential are joined by drawn wires; no jumper is on a sheet, a strip, the bill of materials or the pack. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* on a terminal strip's layout we need to show where the bridges are, and be able to add bridges or remove bridges. *Ruled 17 Dec 2026: they're **jumpers** in the interface* (*Jumper, 4 way*, *Add jumper*), as you call them; *link* is taken by a wire's link end, and a search finds *bridge* and *link* too. No standard fixes the word: the one for terminal blocks names their clamping (screw-type, screwless) and test disconnect blocks, as far as can be found, and makers each name their own. You thought the schematic showed bridged terminals and bridged them by itself where terminals at the same potential are next to each other, and that the bill of materials had them; neither is so in 0.9.54. This needs bringing up to speed with the rest of Ferrule.
+
+  **The schematic drives it** (*ruled 17 Dec 2026*). A jumper is held once, on the drawing's terminals it goes over (R6), and edited from either side:
+  - **On the schematic:** neighbouring terminals of one strip picked, then *Add jumper*; a jumper picked and deleted takes it off. It's drawn as the thin bracket.
+  - **From the layout:** the strip window's suggestion, or a jumper dragged across terminals, adds it to those terminals, so it shows on the schematic at once.
+
+  **For the review.**
+  - **Neighbours on different sheets:** a strip's terminals run on from sheet to sheet, so a jumper can join the last terminal on one sheet to the first on the next. How each sheet draws its part of it.
+  - **Whether Ferrule offers them:** neighbours on one conductor are the obvious place to suggest one; you place or take one off.
+  - **How a sheet draws one** (*ruled 17 Dec 2026: shown, and not intrusive*): it tells you the terminals are bridged. The mock-up has a thin bracket under the bridged run's numbers.
+  - **The bill of materials:** a jumper's device and count.
+  - **The pack:** E73's sequence fits each jumper where it goes.
+
+  **Mock-up looked at 17 Dec 2026:** *good.* A disconnect terminal has its own look too (an orange knife or slider across it), on the *Terminal kinds and levels* board with E74's.
+
+  **To look at once built.** KS-01: a strip with neighbours at one potential, a jumper added and taken off; the window, the sheet, the bill of materials and the pack's sequence.
+
+- [ ] **E76. A hotbar of six, set by dragging a part onto it; parts dragged onto the sheet: for review.** *Feature. Draft, Annotate, Layout. `partkeys.ts` (v0.6 E20): keys 1 to 6 pick a part or tool from the open workbench's list, set under Settings' *Part keys* as six drop-downs a workbench (`SettingsDialog.svelte`), starting as the first six in its list. A part in the list is picked up by a click and placed by another; nothing in the list can be dragged. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* you never use the keys, because going into Settings, reading a list and setting a key takes too long. Settings' *Part keys* list goes. In its place:
+  - **A hotbar:** six squares across the foot of the sheet, translucent so it doesn't clutter. Each holds a part or a tool, and keys 1 to 6 pick them. *Ruled 17 Dec 2026:* six, as there'll be six workbenches with Verify (E77), so the count is the same everywhere. You'd first said five, since six is a reach.
+  - **One bar for each workbench** with a list (ruled): Draft's parts, Annotate's, Layout's tools. Empty to start.
+  - **Set by dragging:** a part or tool dragged from the list onto a square sets that key.
+  - **Drag and drop onto the sheet:** a part pressed in the list and dragged onto the sheet is placed where it's let go, beside today's click to pick up and click to place. It should feel natural to some, and the interaction already picks up on a click.
+  - **A setting turns the hotbar off,** where it's too much on a small screen.
+
+  **Always shown** (*ruled 17 Dec 2026*): it doesn't hide while you place. It goes more see-through while a part is held. It isn't placed through: it's small and at the bottom, so you pan the sheet if you need what's under it.
+
+  **For the review.** Taking a part off a square or changing it (dragged off, or another dropped on). Where the bar sits on the sheet. Whether a dragged part keeps the keys a placed one has (rotate, flip) while it's held.
+
+  **Ruled 17 Dec 2026:** a square's part **dragged off the bar clears it**; a part **dropped on a full square replaces** what was there.
+
+  **To look at once built.** Draft, Annotate and Layout: a part dragged onto square 1, then key 1; a contact dragged from the list onto a sheet; the bar turned off; a narrow window.
+
+- [ ] **E77. A modifier and a number go to a workbench; no workbench greyed out, each taking you to its last sheet: for review.** *Feature. The interface. The workbenches are changed by their buttons on the bar (*Design*, *Draft*, *Annotate*, *Layout*, *Simulate*; `benches.ts`), and a workbench works only on its kinds of sheet (`worksOn()`: Draft on a schematic, Layout on a layout). Nothing in `keys.ts` takes Alt with a number. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+
+  **What's wanted.** *Your remarks:* a faster way to switch workbenches than now, such as Alt 1, Alt 2, Alt 3, each putting you in a workbench (Alt 1 Design). A modifier with 1 to 6 follows the bar's order: Design, Draft, Annotate, Layout, Simulate, and Verify (v0.10's) as the sixth once it comes. *Ruled 17 Dec 2026:* six, the hotbar's count too (E76); **Alt** with a number (Ctrl with a number switches the browser's tabs; F1 to F6 are the browser's own, F5 reloads the page, and many laptops need Fn for them). The bar's buttons and the keys' list say each key.
+
+  **No workbench greyed out** (*ruled 17 Dec 2026*). Today a workbench that doesn't work on the open sheet is greyed: from Simulate, entered from a layout sheet, *Draft* can't be clicked, so you go back to Layout, move to a schematic sheet, then click Draft, which isn't a great process. Instead every workbench's button, and its key, is always live. One that doesn't work on the open sheet takes you straight to the last sheet you worked on in it, or the closest sheet of its kind where there's none yet.
+
+  **For the review.** Whether Chrome on Linux gives Alt with a number up to the page: it switches tabs with it there (and with Ctrl and a number, as on Windows, so Ctrl is no way round it). It's the browser's computer that counts, not the server's. If it won't let go, a key for Linux is found then. Where no sheet has been worked on in it yet, it goes to the nearest of its kind by number (*ruled 17 Dec 2026*).
+
+  **To look at once built.** The keys 1 to 5 (6 once Verify is in) from a schematic sheet and from a layout sheet, in the Windows build. From Simulate entered on a layout sheet: *Draft* clicked, then Draft's key, each back to the last schematic sheet worked on. Layout's button from a schematic sheet in a new session.
+
+- [ ] **E78. A fused terminal is the one that disconnects at its fuse: no separate *switched fuse* kind.** *Tweak. Draft, Layout, the pack. A terminal's *Type* (`symbols.ts`) offers *Terminal*, *Fused terminal*, *Disconnect (knife) terminal*, *Switched fuse terminal (fuse disconnect)* and *Earth terminal*. The code doesn't agree on the fourth: `strips.ts` (`terminalSuits()`) and `ga.ts`'s kind call it a disconnect terminal, but `ga.ts`'s size and `schedules.ts` take a fused terminal's, and Simulate gives it a fuse. Raised 17 Dec 2026, on the mock-ups.*
+
+  **What's wanted.** *Your remarks:* there's no such thing as a fused disconnect terminal, as by nature of it being fused it can be disconnected. *Switched fuse terminal* folds into *Fused terminal* (its fuse carrier hinges out), leaving four kinds: feed-through, fused, disconnect (knife or slider, no fuse) and earth. A drawing with one picks up the fused kind and its device.
+
+  **Ruled 17 Dec 2026:** folded in, in v0.9's fourth build.
+
+  **To look at once built.** KS-01's fused and disconnect terminals: the *Type* list, the strip window's kinds, the schedules, the pack and Simulate.
+
+## Looked at and left as they are
+
+- **Barrier blocks** (17 Dec 2026): no concept of their own. In UK control panels they're mostly older or heavy-current kit; one can be a device mounted *Backplate* (screwed) with its ways.
+
 ## Carried from v0.8, to rule
 
 *Not entries: nothing here is built until it's ruled and logged as one. Each is as its build left it. From `..\v0.8.0 Notes\qa-v0.8.231.md`, `qa-v0.8.243.md` and the sixteenth build's plan, §5 and §6.*
