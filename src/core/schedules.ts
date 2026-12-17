@@ -16,6 +16,7 @@ import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
 import { connectionText, deviceRatingText } from "./devices";
+import { jumperName } from "./jumpers";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
@@ -522,6 +523,13 @@ export function billOfMaterials(project: Project): BomRow[] {
               const generic = l.what === "Fused terminal" ? "fuseTerminal" : l.what === "Disconnect terminal" ? "disconnectTerminal" : "terminal";
               add(`gen:${generic}`, { item: `${sizes[generic]!.label} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
             } else add(`gen:${l.what}`, { item: `${l.what} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);
+          }
+          // Its jumpers (v0.9 E75): each its device, else by its ways (*Jumper, 3 way*), counted once, with the strip.
+          const inIt = new Set(it.refs ?? []);
+          for (const j of (project.jumpers ?? []).filter((x) => inIt.has(x.terminals[0]!))) {
+            const jd = j.device ? project.devices?.find((d) => d.id === j.device) : undefined;
+            if (jd) add(`dev:${jd.id}`, { item: jd.name, maker: jd.maker, part: jd.part, quantity: 1, unit: "each" }, tags);
+            else add(`gen:${jumperName(j)}`, { item: `${jumperName(j)} (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, tags);
           }
           continue;
         }

@@ -7,6 +7,7 @@ import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } fro
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
 import { pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
+import { jumperFault, jumperName } from "./jumpers";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, plateDoor, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
 import { textWidth } from "./textwidth";
@@ -185,7 +186,7 @@ export const CHECK_GROUPS: [RegExp, CheckGroup][] = [
   // Network.
   [/network|address|Address|talks |serial port|BACnet|subnet|port takes|port doesn't speak|bus address|devices; .* port/, "Network"],
   // Devices before plant: *Design → Devices* and a device's ways or poles.
-  [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device/, "Devices"],
+  [/no device yet|its device, |uses \d+ poles|has \d+ wires and its device|doesn't say its connection/, "Devices"],
   // Layout.
   [/the layout|layout sheet|on the GA|\bGA\b|earth bar|earth connection|detail|frame shows|door|backplate|plate|legend|enclosure|rail \d+: |mm used|runs off the end of the rail|two devices overlap|on trunking|is off the|lies across|terminal strip .* has changed/, "Layout"],
   // Supplies and loads.
@@ -433,6 +434,7 @@ function checkAll(project: Project): Finding[] {
   out.push(...leverChecks(project));
   out.push(...deviceDiffersChecks(project));
   out.push(...stripChecks(project));
+  out.push(...jumperChecks(project));
 
   // With a GA drawn, say what isn't on it yet; and GA devices whose schematic part has gone.
   if (project.pages.some((p) => p.ga)) {
@@ -966,6 +968,25 @@ export function stripChecks(project: Project): Finding[] {
       const kind = (k: string) => SUITS.find((x) => x.key === k)?.label.toLowerCase() ?? k;
       out.push({ level: "warning", message: `Strip ${name}: terminal ${displayTag(e, project)} is a ${kind(terminalSuits(e))}, and its device, ${dev.name}, is a ${kind(dev.kind)}: give it one that suits it (Terminals…)`, ...(pg ? { pageId: pg.id } : {}), ids: [e.id], devices: `strip:${name}` });
     }
+  }
+  return out;
+}
+
+/**
+ * A jumper that no longer fits the drawing (v0.9 E75, CK-120): a terminal it went over gone, its terminals no longer
+ * neighbours on one strip, or no longer on one conductor (a jumper would join two). An error: it's built as drawn.
+ */
+export function jumperChecks(project: Project): Finding[] {
+  const out: Finding[] = [];
+  const pageOf = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, pg] as const)));
+  const byId = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
+  for (const j of project.jumpers ?? []) {
+    const fault = jumperFault(project, j);
+    if (!fault) continue;
+    const here = j.terminals.filter((id) => byId.has(id));
+    const tags = here.map((id) => displayTag(byId.get(id)!, project));
+    const pg = here.length ? pageOf.get(here[0]!) : undefined;
+    out.push({ level: "error", message: `${jumperName(j)}${tags.length ? ` (${tags[0]} to ${tags[tags.length - 1]})` : ""}: ${fault.charAt(0).toLowerCase()}${fault.slice(1)}. Take it off, or put it right on the sheet`, ...(pg ? { pageId: pg.id } : {}), ids: here });
   }
   return out;
 }

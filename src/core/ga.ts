@@ -539,6 +539,8 @@ export const SUITS: { key: string; label: string }[] = [
   { key: "endPlate", label: "End plate" },
   { key: "endClamp", label: "End clamp" },
   { key: "markerCarrier", label: "Marker carrier" },
+  // A jumper across neighbouring terminals (v0.9 E75): its ways set; on the bill with its strip.
+  { key: "jumper", label: "Jumper" },
   { key: "transformer", label: "Transformer" },
   { key: "socket", label: "Socket outlet" },
   { key: "connBlock", label: "Earth block" },
@@ -578,6 +580,7 @@ const SUIT_GROUP: Record<string, (typeof SUIT_GROUPS)[number]> = {
   endPlate: "Terminals and strip parts",
   endClamp: "Terminals and strip parts",
   markerCarrier: "Terminals and strip parts",
+  jumper: "Terminals and strip parts",
   connBlock: "Terminals and strip parts",
   transformer: "Power",
   block: "Power",

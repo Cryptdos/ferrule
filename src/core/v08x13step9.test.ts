@@ -47,6 +47,8 @@ describe("E316b: KS-01's X5", () => {
       "End clamp": 2,
       "End plate": 3,
       "Marker carrier (no device picked)": 1,
+      // Its jumper over the first three (v0.9 E75), with no device.
+      "Jumper, 3 way (no device picked)": 1,
     });
     expect(stripBom(pieces).reduce((a, l) => a + l.n, 0)).toBe(15);
   });

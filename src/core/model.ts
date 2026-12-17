@@ -92,8 +92,9 @@ export const FORMAT = "ferrule";
  *     a Panel data table showing one of them (`which`) in place of rows of its own.
  * 91: v0.9.x step 33 (v0.9 E18), trunking's depth (`depth`), set beside its width.
  * 92: v0.9.x3 step 4 (v0.9 E74), a terminal device's connection (`connection`): screw, spring clamp or push-in.
+ * 93: v0.9.x3 step 5 (v0.9 E75), jumpers (`jumpers`), each across neighbouring terminals of a strip.
  */
-export const FORMAT_VERSION = 92;
+export const FORMAT_VERSION = 93;
 
 export type ParamValue = string | number | boolean;
 
@@ -204,6 +205,15 @@ export interface Segment {
    * Unset: *Auto*, on its left where it has room, else along. Its colour goes with it (E239).
    */
   numberWay?: "across" | "along";
+}
+
+/** A jumper (v0.9 E75): across neighbouring terminals of one strip at one potential. */
+export interface Jumper {
+  id: string;
+  /** The terminals it goes across, by element id, in the strip's order: two or more. */
+  terminals: string[];
+  /** Its device, where one's picked (a *Jumper* device). */
+  device?: string;
 }
 
 export interface Conductor {
@@ -1407,6 +1417,11 @@ export interface Project {
    * that starts off, with a device of its own. A terminal's device is on the terminal (`device`), where a strip had one.
    */
   strips?: Record<string, StripSetup>;
+  /**
+   * Jumpers (v0.9 E75): each across neighbouring terminals of one strip on one conductor, by their ids in the strip's
+   * order, with its device where one's picked. Held once, here, and edited from the schematic or the strip window.
+   */
+  jumpers?: Jumper[];
   /** Offer the shared device library in this project. Off: only the project's own devices. */
   useDeviceLibrary?: boolean;
   /** Rolling backups (v0.5 A12): a dated copy at most every so many minutes, while it changes, so many kept (none: no copies). */
