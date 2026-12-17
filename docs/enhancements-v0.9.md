@@ -677,7 +677,7 @@
 
   **To look at once built.** KS-01: a strip with neighbours at one potential, a jumper added and taken off; the window, the sheet, the bill of materials and the pack's sequence.
 
-- [ ] **E76. A hotbar of six, set by dragging a part onto it; parts dragged onto the sheet: for review.** *Feature. Draft, Annotate, Layout. `partkeys.ts` (v0.6 E20): keys 1 to 6 pick a part or tool from the open workbench's list, set under Settings' *Part keys* as six drop-downs a workbench (`SettingsDialog.svelte`), starting as the first six in its list. A part in the list is picked up by a click and placed by another; nothing in the list can be dragged. Raised 17 Dec 2026, by voice, on build 0.9.54.*
+- [x] **E76. A hotbar of six, set by dragging a part onto it; parts dragged onto the sheet: for review.** *Built: PR 499.* *Feature. Draft, Annotate, Layout. `partkeys.ts` (v0.6 E20): keys 1 to 6 pick a part or tool from the open workbench's list, set under Settings' *Part keys* as six drop-downs a workbench (`SettingsDialog.svelte`), starting as the first six in its list. A part in the list is picked up by a click and placed by another; nothing in the list can be dragged. Raised 17 Dec 2026, by voice, on build 0.9.54.*
 
   **What's wanted.** *Your remarks:* you never use the keys, because going into Settings, reading a list and setting a key takes too long. Settings' *Part keys* list goes. In its place:
   - **A hotbar:** six squares across the foot of the sheet, translucent so it doesn't clutter. Each holds a part or a tool, and keys 1 to 6 pick them. *Ruled 17 Dec 2026:* six, as there'll be six workbenches with Verify (E77), so the count is the same everywhere. You'd first said five, since six is a reach.
