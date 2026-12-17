@@ -27,7 +27,7 @@ describe("E316a: a terminal strip from terminal devices", () => {
     expect(SUITS.filter((s) => ["endPlate", "endClamp", "markerCarrier"].includes(s.key)).map((s) => s.label)).toEqual(["End plate", "End clamp", "Marker carrier"]);
     for (const k of ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"]) expect(deviceSays(k).terminal).toBe(true);
     expect(deviceSays("relay").terminal).toBe(false);
-    expect(kindColumns("terminal", [])).toEqual(["levels", "conductor"]);
+    expect(kindColumns("terminal", [])).toEqual(["levels", "conductor", "connection"]);
     expect(kindColumns("endClamp", [{ va: 3 }])).toEqual([]);
   });
 

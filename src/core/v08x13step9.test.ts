@@ -40,9 +40,10 @@ describe("E316b: KS-01's X5", () => {
   test("the bill of materials counts each: a double-level once a block, plates, clamps, the carrier with no device", () => {
     const bom = billOfMaterials(p).filter((r) => r.tags.split(" ").includes("X5"));
     expect(Object.fromEntries(bom.map((r) => [r.item, r.quantity]))).toEqual({
-      "Feed-through 2.5 mm²": 5,
+      // Each named with its connection where its device says one (v0.9 E74).
+      "Feed-through 2.5 mm², push-in": 5,
       "Double-level 2.5 mm²": 2,
-      "Earth 2.5 mm²": 2,
+      "Earth 2.5 mm², screw": 2,
       "End clamp": 2,
       "End plate": 3,
       "Marker carrier (no device picked)": 1,
@@ -73,7 +74,8 @@ describe("E316b: Check", () => {
   test("a level left spare", () => {
     const { p, ts, dbl } = strip();
     setDevices(p, ts.map((t) => `el:${t.id}`), dbl.id);
-    const f = stripChecks(p);
+    // Its device saying no connection is a finding of its own (v0.9 E74, CK-119).
+    const f = stripChecks(p).filter((x) => !/doesn't say its connection/.test(x.message));
     expect(f.length).toBe(1);
     expect(f[0]!.message).toMatch(/^Strip X1: terminal .* leaves a level spare on its device, Double-level \(2 levels\)/);
     expect(f[0]!.ids).toEqual([ts[2]!.id]);
