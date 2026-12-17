@@ -30,3 +30,32 @@ export function benchOnArrival(kind: SheetKind, from: SheetKind | null, bench: B
   const to = back && worksOn(back, kind) ? back : worksOn(bench, kind) && from === null ? bench : OPENS_IN[kind];
   return to === bench ? null : to;
 }
+
+/** The workbenches in the bar's order, for Alt and 1 to 6 (v0.9 E77): the sixth is Verify's, to come. */
+export const BENCH_KEYS: Bench[] = ["design", "draft", "annotate", "ga", "simulate"];
+
+/**
+ * The sheet a workbench goes to when it's picked (v0.9 E77): no workbench is greyed, so one that doesn't work on the
+ * open sheet takes you to the last sheet worked on in it this session, else the nearest of a kind it works on by
+ * number (the lower where two are as near). Null: stay on the open sheet. False: no sheet of a kind it works on.
+ */
+export function sheetForBench(
+  bench: Bench,
+  pages: { id: string; ga?: unknown; spare?: unknown }[],
+  open: string,
+  last: Partial<Record<Bench, string>>,
+): string | null | false {
+  if (bench === "design") return null;
+  const at = pages.findIndex((p) => p.id === open);
+  const here = pages[at];
+  if (!here || worksOn(bench, sheetKind(here))) return null;
+  const back = last[bench] ? pages.find((p) => p.id === last[bench]) : undefined;
+  if (back && worksOn(bench, sheetKind(back))) return back.id;
+  let best: { id: string; d: number } | null = null;
+  pages.forEach((p, i) => {
+    if (!worksOn(bench, sheetKind(p))) return;
+    const d = Math.abs(i - at);
+    if (!best || d < best.d || (d === best.d && i < at)) best = { id: p.id, d };
+  });
+  return best ? (best as { id: string }).id : false;
+}
