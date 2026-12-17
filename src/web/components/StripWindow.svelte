@@ -5,11 +5,16 @@
    * terminals it has, their numbers and their order; this says what each is made of (its device, picked rows together:
    * *Change device to…*) and what sits round them (end clamps, a marker carrier, end plates: ticks, all off to start).
    * Nothing here adds a terminal. Opened from a strip's *Terminals…* in Layout, or its row in Devices.
+   * Since v0.9 E74, after Design's pattern: the pieces to drag down its left (ends, plates, the carrier, a jumper, the
+   * terminal devices), each dropped on the strip; a row's × takes its device off; each kind by its look. Jumpers
+   * (v0.9 E75) listed with those Ferrule offers, added and taken off here as on the schematic.
    */
   import { SUITS, bareTerminalSize } from "../../core/ga";
   import { STRIP_PART_W, stripBom, stripExtent, stripNames, stripPieces, stripRows, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
-  import { TERMINAL_KINDS, sizeText, type ProjectDevice } from "../../core/devices";
-  import { setDevices, setStripSetup } from "../../core/ops";
+  import { TERMINAL_KINDS, connectionText, sizeText, type ProjectDevice } from "../../core/devices";
+  import { addJumper, removeJumper, setDevices, setJumperDevice, setStripSetup } from "../../core/ops";
+  import { jumperName, stripJumpers, suggestJumpers } from "../../core/jumpers";
+  import { stripTerminals } from "../../core/strips";
   import { displayTag } from "../../core/tags";
   import type { Element } from "../../core/model";
   import type { Editor } from "../editor.svelte";
@@ -63,6 +68,59 @@
   const has = (v: StripSetup["clamps"], side: "left" | "right") => v === side || v === "both";
 
   const tagOf = (e: Element) => displayTag(e, editor.project);
+  const elById = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const))));
+  const tagById = (id: string) => (elById.get(id) ? tagOf(elById.get(id)!) : "?");
+
+  /** Jumpers (v0.9 E75) on this strip, and those Ferrule offers, by the pieces they go from and to. */
+  const jumpers = $derived(exists ? stripJumpers(editor.project, name) : []);
+  const offers = $derived(exists ? suggestJumpers(editor.project, name) : []);
+  const pieceOf = (id: string) => pieces.findIndex((p) => p.terminals.some((e) => e.id === id));
+  const span = (ids: string[], title: string) => ({ from: pieceOf(ids[0]!), to: pieceOf(ids[ids.length - 1]!), title });
+  const jumperDevices = $derived(ofKind("jumper"));
+  const runText = (ids: string[]) => `${tagById(ids[0]!)} to ${tagById(ids[ids.length - 1]!)}`;
+
+  /** What's being dragged from the list down the left (v0.9 E74): a terminal device, or a piece round the strip. */
+  let dragging: { device: string } | { part: "clamp" | "plate" | "carrier" | "jumper" } | null = $state(null);
+  /** A piece let go on the strip: given to the terminal it's on (or the rows picked, where it's one of them). */
+  function dropOn(i: number, side: "left" | "right") {
+    const d = dragging;
+    dragging = null;
+    if (!d) return;
+    const row = rowOfPiece(i);
+    const onPicked = !!row && picked.includes(row.from) && pickedRows.length > 0;
+    if ("device" in d) {
+      const dev = devices.find((x) => x.id === d.device);
+      const p = pieces[i]!;
+      if (p.kind !== "block") return editor.flash("Drop a terminal device on a terminal");
+      // On one terminal (a piece), or on every row picked where it's dropped on one of them.
+      let ids = onPicked ? pickedIds : p.terminals.map((e) => e.id);
+      // A block of two or three levels dropped on one terminal takes the ones after it with it, upper first.
+      const lv = dev?.levels ?? 1;
+      if (!onPicked && lv > 1) {
+        const order = stripTerminals(editor.project, name).map((e) => e.id);
+        const at = order.indexOf(p.terminals[0]!.id);
+        ids = order.slice(at, at + lv);
+      }
+      editor.apply((pr) => setDevices(pr, ids.map((x) => `el:${x}`), d.device));
+      return;
+    }
+    if (d.part === "clamp") return set({ clamps: clampSide(side === "left" || has(setup.clamps, "left"), side === "right" || has(setup.clamps, "right")) });
+    if (d.part === "carrier") return set({ carrier: setup.carrier && setup.carrier !== side ? "both" : side });
+    if (d.part === "plate") return set({ plates: true });
+    // A jumper: across the rows picked, else across the run Ferrule offers there.
+    const p = pieces[i]!;
+    const ids = onPicked ? pickedIds : (offers.find((o) => p.terminals.some((e) => o.includes(e.id))) ?? []);
+    if (ids.length < 2) return editor.flash("Pick the terminals it goes across first (Shift or Ctrl for more), then drop it on them");
+    editor.apply((pr) => addJumper(pr, ids));
+  }
+  /** A row's ×: a terminal's device taken off, or an end, carrier or plate turned off. */
+  function takeOff(r: StripRow) {
+    if (r.kind === "block") return editor.apply((p) => setDevices(p, r.ids.map((x) => `el:${x}`), null));
+    const left = r.from === 0;
+    if (r.kind === "clamp") return set({ clamps: clampSide(!left && has(setup.clamps, "left"), left && has(setup.clamps, "right")) });
+    if (r.kind === "carrier") return set({ carrier: setup.carrier === "both" ? (left ? "right" : "left") : null });
+    if (r.kind === "plate") return set({ plates: null });
+  }
   const bom = $derived(stripBom(pieces));
   const sheetsText = (s: number[]) => (s.length ? `sheet${s.length === 1 ? "" : "s"} ${s.join(", ")}` : "");
 </script>
@@ -72,17 +130,76 @@
     <p class="hint">There's no terminal strip {name} now: its terminals have gone from the sheets, or it's been renamed.</p>
   {:else}
     <div class="split">
+      <!-- What's dragged onto the strip (v0.9 E74): the pieces round it, then the project's terminal devices. -->
+      <div class="pal">
+        <h4>Drag onto the strip</h4>
+        {#each [{ part: "clamp", label: "End clamp" }, { part: "plate", label: "End plate" }, { part: "carrier", label: "Marker carrier" }, { part: "jumper", label: "Jumper" }] as it (it.part)}
+          <div
+            class="chip drag {it.part}"
+            role="button"
+            tabindex="-1"
+            draggable="true"
+            title={it.part === "jumper" ? "Drop it on the terminals picked, or on a run Ferrule offers (dashed)" : it.part === "plate" ? "Drop it on the strip: an end plate wherever the profile changes, and at its open side" : "Drop it at the strip's left or right end"}
+            ondragstart={(e) => {
+              dragging = { part: it.part as "clamp" | "plate" | "carrier" | "jumper" };
+              e.dataTransfer?.setData("text/plain", it.part);
+            }}
+            ondragend={() => (dragging = null)}>
+            <span class="sw"></span>{it.label}
+          </div>
+        {/each}
+        <h4>Terminal devices · from Devices</h4>
+        {#if !terminalDevices.length}
+          <p class="hint">No terminal devices in the project yet: add them in Devices… (a terminal, fused, disconnect or earth terminal).</p>
+        {/if}
+        {#each terminalDevices as d (d.id)}
+          {@const fits = !!pickedKind && d.kind === pickedKind}
+          <button
+            class="card"
+            class:on={pickedRows.length > 0 && pickedRows.every((r) => r.device?.id === d.id)}
+            draggable="true"
+            ondragstart={(e) => {
+              dragging = { device: d.id };
+              e.dataTransfer?.setData("text/plain", d.id);
+            }}
+            ondragend={() => (dragging = null)}
+            title={fits ? `Give the rows picked ${d.name}, or drag it onto a terminal` : `Drag it onto a terminal it suits (a ${kindLabel(d.kind).toLowerCase()})`}
+            onclick={() => fits && giveDevice(d.id)}>
+            <b>{d.name}</b>
+            <span class="chips">
+              <span class="chip">{sizeText(d)}</span>
+              <span class="chip">{kindLabel(d.kind)}</span>
+              <span class="chip">{d.levels ?? 1} level{(d.levels ?? 1) === 1 ? "" : "s"}</span>
+              {#if d.conductor}<span class="chip">{d.conductor} mm²</span>{/if}
+              {#if d.connection}<span class="chip">{connectionText(d)}</span>{:else}<span class="chip warn">connection not set</span>{/if}
+              {#if d.ratedA}<span class="chip">{d.ratedA} A</span>{/if}
+            </span>
+          </button>
+        {/each}
+      </div>
+
       <div class="main">
         <div class="chips">
           <span class="chip"><b>{terminals}</b> terminal{terminals === 1 ? "" : "s"} from Draft</span>
           <span class="chip"><b>{blocks}</b> block{blocks === 1 ? "" : "s"}</span>
+          <span class="chip"><b>{jumpers.length}</b> jumper{jumpers.length === 1 ? "" : "s"}</span>
           <span class="chip">Length <b>{ext.w} mm</b></span>
           <span class="chip">Tallest <b>{ext.h} mm</b></span>
         </div>
         <h4>The strip, as it's built · left to right</h4>
         <div class="draw">
-          <StripDrawing {pieces} {name} picked={picked} rowOf={rowOfPiece} onpick={(r, e) => pick(r, e)} tag={tagOf} />
-          <p class="key">Grey: end clamp, end plate · white: marker carrier · beige: a terminal of one level · blue: of two or three · green: earth</p>
+          <StripDrawing
+            {pieces}
+            {name}
+            picked={picked}
+            rowOf={rowOfPiece}
+            onpick={(r, e) => pick(r, e)}
+            tag={tagOf}
+            jumpers={jumpers.map((j) => span(j.terminals, `${jumperName(j)}, ${runText(j.terminals)}`))}
+            offered={offers.map((o) => span(o, `Offered: a ${o.length} way jumper, ${runText(o)}, one conductor`))}
+            takes={() => !!dragging}
+            ondrop={(i, side) => dropOn(i, side)} />
+          <p class="key">Its terminals are the drawing's: drop a device on one (or on the rows picked) to give it that device. Grey a feed-through, green with its stripe an earth, a dark carrier a fused terminal, an orange knife a disconnect; levels in bands, upper first; each marker its terminal's tag. Red a jumper, dashed one Ferrule offers.</p>
         </div>
 
         <div class="bar">
@@ -101,9 +218,10 @@
             {#each suiting as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
             <option value="">No device</option>
           </select>
+          <button disabled={pickedIds.length < 2} title="A jumper across the terminals picked: neighbours on one conductor" onclick={() => editor.apply((p) => addJumper(p, pickedIds))}>Add jumper</button>
         </div>
         <table>
-          <thead><tr><th>Terminal</th><th>Device</th><th>Width</th><th>Levels</th><th>Wires</th></tr></thead>
+          <thead><tr><th>Terminal</th><th>Device</th><th>Width</th><th>Levels</th><th>Wires</th><th></th></tr></thead>
           <tbody>
             {#each rows as r (r.from)}
               <tr class:on={picked.includes(r.from)} class:part={r.kind !== "block"} onclick={(e) => pick(r, e)}>
@@ -112,11 +230,45 @@
                 <td>{r.w} mm</td>
                 <td>{r.kind === "block" ? r.levels : ""}{#if r.spare}<span class="warn"> · {r.spare} spare</span>{/if}</td>
                 <td>{sheetsText(r.sheets)}</td>
+                <td class="x">
+                  {#if r.kind !== "block" || r.device}
+                    <button class="x" title={r.kind === "block" ? "Take its device off" : "Take it off the strip"} onclick={(e) => (e.stopPropagation(), takeOff(r))}>×</button>
+                  {/if}
+                </td>
               </tr>
             {/each}
           </tbody>
         </table>
-        <p class="hint">Draft says which terminals the strip has, their numbers and their order; this window says what each is made of and what sits round them, and never adds a terminal. A device of two or three levels takes that many terminals next to each other, upper first; one left over leaves a level spare, and Check says so.</p>
+
+        <!-- Jumpers (v0.9 E75): on this strip, and those Ferrule offers. -->
+        <h4>Jumpers</h4>
+        {#if !jumpers.length && !offers.length}<p class="hint">None, and none to offer: no neighbours here share a conductor.</p>{/if}
+        <table class="jumpers">
+          <tbody>
+            {#each jumpers as j (j.id)}
+              <tr>
+                <td>{jumperName(j)}</td>
+                <td>{runText(j.terminals)}</td>
+                <td>
+                  <select value={j.device ?? ""} onchange={(e) => { const v = e.currentTarget.value; editor.apply((p) => setJumperDevice(p, j.id, v || null)); }}>
+                    <option value="">No device</option>
+                    {#each jumperDevices as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
+                  </select>
+                </td>
+                <td class="x"><button class="x" title="Take the jumper off, on the sheets too" onclick={() => editor.apply((p) => removeJumper(p, j.id))}>×</button></td>
+              </tr>
+            {/each}
+            {#each offers as o, n (n)}
+              <tr class="offer">
+                <td>Offered: {o.length} way</td>
+                <td>{runText(o)}</td>
+                <td class="hint">one conductor</td>
+                <td><button onclick={() => editor.apply((p) => addJumper(p, o))}>Add jumper</button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <p class="hint">Draft says which terminals the strip has, their numbers and their order; this window says what each is made of and what sits round them, and never adds a terminal. A device of two or three levels takes that many terminals next to each other, upper first; one left over leaves a level spare, and Check says so. A jumper goes across neighbours on one conductor, and shows on the schematic at once.</p>
       </div>
 
       <div class="side">
@@ -140,32 +292,12 @@
           {@render partDevice("plateDevice", "endPlate", !!setup.plates, STRIP_PART_W.plate)}
         </div>
 
-        <h4>Terminal devices · from Devices</h4>
-        {#if !terminalDevices.length}
-          <p class="hint">No terminal devices in the project yet: add them in Devices… (a terminal, fused, disconnect or earth terminal).</p>
-        {/if}
-        {#each terminalDevices as d (d.id)}
-          {@const fits = !!pickedKind && d.kind === pickedKind}
-          <button
-            class="card"
-            class:on={pickedRows.length > 0 && pickedRows.every((r) => r.device?.id === d.id)}
-            disabled={!fits}
-            title={fits ? `Give the rows picked ${d.name}` : pickedRows.length ? `${d.name} is a ${kindLabel(d.kind).toLowerCase()}: it doesn't suit the terminals picked` : "Pick rows to give them this device"}
-            onclick={() => giveDevice(d.id)}>
-            <b>{d.name}</b>
-            <span class="chips">
-              <span class="chip">{sizeText(d)}</span>
-              <span class="chip">{kindLabel(d.kind)}</span>
-              <span class="chip">{d.levels ?? 1} level{(d.levels ?? 1) === 1 ? "" : "s"}</span>
-              {#if d.conductor}<span class="chip">{d.conductor} mm²</span>{/if}
-              {#if d.ratedA}<span class="chip">{d.ratedA} A</span>{/if}
-            </span>
-          </button>
-        {/each}
-
         <h4>On the bill of materials</h4>
         {#each bom as l, i (i)}
-          <div class="bom">{l.n} × {l.device ? l.device.name : `${l.what}, no device`}</div>
+          <div class="bom">{l.n} × {l.device ? `${l.device.name}${connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""}` : `${l.what}, no device`}</div>
+        {/each}
+        {#each jumpers as j (j.id)}
+          <div class="bom">1 × {j.device ? (devices.find((d) => d.id === j.device)?.name ?? jumperName(j)) : `${jumperName(j)}, no device`}</div>
         {/each}
       </div>
     </div>
@@ -186,8 +318,64 @@
 <style>
   .split {
     display: grid;
-    grid-template-columns: 1fr 300px;
+    grid-template-columns: 220px 1fr 260px;
     gap: 16px;
+  }
+  .pal {
+    border-right: 1px solid var(--line);
+    padding-right: 12px;
+  }
+  .chip.drag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 24px;
+    margin-bottom: 5px;
+    cursor: grab;
+    color: var(--text);
+    border-radius: 4px;
+  }
+  .chip.drag .sw {
+    width: 10px;
+    height: 16px;
+    border: 1px solid #3b3f44;
+    background: #5f6469;
+  }
+  .chip.drag.carrier .sw {
+    background: #fff;
+  }
+  .chip.drag.jumper .sw {
+    width: 16px;
+    height: 6px;
+    background: #b03a2e;
+  }
+  .chip.warn {
+    color: var(--warn);
+  }
+  td.x {
+    width: 24px;
+    text-align: right;
+  }
+  button.x {
+    border: none;
+    background: none;
+    color: var(--text-3);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  button.x:hover {
+    color: var(--danger, #d9534f);
+  }
+  tr.offer td {
+    color: var(--text-2);
+  }
+  table.jumpers td {
+    cursor: default;
+  }
+  table.jumpers button {
+    white-space: nowrap;
   }
   .main {
     min-width: 0;
@@ -195,6 +383,9 @@
   .side {
     border-left: 1px solid var(--line);
     padding-left: 14px;
+  }
+  .card {
+    cursor: grab;
   }
   h4 {
     margin: 10px 0 6px;

@@ -67,7 +67,7 @@ import { turnLinkEnd } from "./routing";
 import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
-import { stripNames, terminalSuits, type StripSetup } from "./strips";
+import { stripNames, stripTerminals, terminalSuits, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
@@ -3337,12 +3337,89 @@ function duplicateGaItemsAs(project: Project, pageId: string, ids: string[], d: 
 }
 
 /**
- * Split a placed terminal strip at one of its terminals (v0.4.x T4): that
- * terminal and the rest go on a new GA item, put on the next rail down when
- * there is one (or beside it, for a strip turned upright). Both keep the
- * strip's name and print their range. Returns the new item.
+ * The names a strip split takes (v0.9 E79): `next` the one straight after in its run (X0 gives X1), and whether it's
+ * taken; `family`, the strip's own name with the first free letter after it (X0A); `moves`, the strips moved up one
+ * where `next` is taken and the run's renumbered (X1 becomes X2, X2 becomes X3: only as far as the run goes on).
  */
-export function splitGaStrip(project: Project, pageId: string, id: string, at: string): GaItem {
+export function stripSplitNames(project: Project, strip: string): { next: string; taken: boolean; family: string; moves: [string, string][] } {
+  const names = new Set(stripNames(project));
+  const m = /^(.*?)(\d+)$/.exec(strip);
+  const prefix = m ? m[1]! : strip;
+  const n = m ? Number(m[2]) : 0;
+  const width = m ? m[2]!.length : 0;
+  const name = (k: number) => `${prefix}${String(k).padStart(width, "0")}`;
+  const next = name(n + 1);
+  const moves: [string, string][] = [];
+  for (let k = n + 1; names.has(name(k)); k++) moves.push([name(k), name(k + 1)]);
+  let family = "";
+  for (const c of "ABCDEFGHJKLMNPQRSTUVWXYZ") if (!names.has(`${strip}${c}`)) {
+    family = `${strip}${c}`;
+    break;
+  }
+  return { next, taken: names.has(next), family, moves: moves.reverse() };
+}
+
+/** Rename a strip everywhere it's held (v0.9 E79): its terminals, its set-up and its placed items. */
+function renameStrip(project: Project, from: string, to: string): void {
+  for (const pg of project.pages) {
+    for (const e of pg.elements) if (e.symbol === "terminal" && String(e.params.strip ?? "X1") === from) e.params.strip = to;
+    for (const it of pg.gaItems ?? []) if (it.strip === from) it.strip = to;
+  }
+  if (project.strips?.[from]) {
+    project.strips[to] = project.strips[from]!;
+    delete project.strips[from];
+  }
+}
+
+/**
+ * A strip split into two strips after one of its terminals (v0.9 E79): the terminals after it, in the strip's order,
+ * take `name`, their numbers kept, with the old strip's ends and markers copied. With `renumber`, `name` is the next
+ * in the run and the strips from it on move up one first. Refused inside a jumpered run. Returns the new strip's name.
+ */
+/** Why a strip can't be split after this terminal (v0.9 E79), or null: its last, or inside a jumpered run. */
+export function splitProblem(project: Project, afterId: string): string | null {
+  const el = project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).find((e) => e.id === afterId);
+  if (!el || el.symbol !== "terminal" || el.zone === "external") return "Pick a terminal of the panel's";
+  const strip = String(el.params.strip ?? "X1");
+  const order = stripTerminals(project, strip);
+  const i = order.findIndex((e) => e.id === afterId);
+  if (i === order.length - 1) return `${displayTag(el, project)} is ${strip}'s last terminal: there's nothing after it to split off`;
+  const after = order[i + 1]!;
+  if ((project.jumpers ?? []).some((x) => x.terminals.includes(el.id) && x.terminals.includes(after.id)))
+    return `${displayTag(el, project)} and ${displayTag(after, project)} are jumpered: split after the jumper's last terminal, or take it off first`;
+  return null;
+}
+
+export function splitStrip(project: Project, afterId: string, name: string, opts: { renumber?: boolean } = {}): string {
+  const problem = splitProblem(project, afterId);
+  if (problem) throw new OpError(problem);
+  const el = project.pages.flatMap((pg) => (pg.ga ? [] : pg.elements)).find((e) => e.id === afterId)!;
+  const strip = String(el.params.strip ?? "X1");
+  const order = stripTerminals(project, strip);
+  const i = order.findIndex((e) => e.id === afterId);
+  const target = name.trim();
+  if (!target) throw new OpError("Give the new strip a name");
+  if (opts.renumber) {
+    const names = stripSplitNames(project, strip);
+    if (target !== names.next) throw new OpError(`Renumbering makes the new strip ${names.next}`);
+    for (const [from, to] of names.moves) renameStrip(project, from, to);
+  } else if (target === strip || stripNames(project).includes(target)) throw new OpError(`There's a strip ${target} already: give it another name, or renumber`);
+  // The first is typed, so Renumber's follow-on (v0.5 A51) starts the new strip there; the rest follow it.
+  order.slice(i + 1).forEach((e, k) => {
+    e.params.strip = target;
+    if (k === 0) delete e.params.stripAuto;
+  });
+  if (project.strips?.[strip]) project.strips[target] = clone(project.strips[strip]!);
+  return target;
+}
+
+/**
+ * Split a placed terminal strip at one of its terminals (v0.4.x T4): that terminal and the rest go on a new GA item,
+ * put on the next rail down when there is one (or beside it, for a strip turned upright). Since v0.9 E79 they're a
+ * new strip, named as the schematic's split names it (`splitStrip`), so a strip's name points to one place. Returns
+ * the new item.
+ */
+export function splitGaStrip(project: Project, pageId: string, id: string, at: string, name: string, opts: { renumber?: boolean } = {}): GaItem {
   const page = gaPage(project, pageId);
   const it = page.gaItems.find((x) => x.id === id);
   const strip = it && !it.part ? itemStrip(project, it) : null;
@@ -3354,8 +3431,9 @@ export function splitGaStrip(project: Project, pageId: string, id: string, at: s
   const upright = it.h > it.w;
   const head = refs.slice(0, i);
   const tail = refs.slice(i);
+  const made = splitStrip(project, head[head.length - 1]!, name, opts);
   const size = (r: string[]) => stripSize(project, r).w;
-  const part: GaItem = { ...clone(it), id: newId("g"), refs: tail, seen: [...tail] };
+  const part: GaItem = { ...clone(it), id: newId("g"), refs: tail, seen: [...tail], strip: made };
   it.refs = head;
   it.seen = [...head];
   if (upright) {
