@@ -9,7 +9,7 @@ import { PLATE_COLOURS, PLATE_HOLE_MM, PLATE_SYMBOLS } from "./plates";
 import { fitBlock, freeCellX, spreadBlock } from "./blocks";
 import { addressField } from "./addresses";
 import { earthBarDiffers, partDiffers } from "./drives";
-import { drivenFields, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
+import { drivenFields, isConnection, isSerial, parseChannelCaps, parseTakes, newSerial, nextName, parseComms, parseDeviceTerminals, parseModuleTemplate, projectCopy, syncPatch, parseMounting, suitsKind, type DeviceEntry, type DeviceTerminal, type ProjectDevice, CUTOUT_RE } from "./devices";
 import { resolveFields } from "./fields";
 import { textWidth } from "./textwidth";
 import { displayTag } from "./tags";
@@ -3654,6 +3654,13 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (v === undefined || v === null || !(v > 0)) delete dev.conductor;
     else if (!Number.isFinite(v)) throw new OpError("Give a number");
     else dev.conductor = v;
+  }
+  // How it clamps (v0.9 E74): screw, spring clamp or push-in; empty to unset.
+  if ("connection" in patch) {
+    const v = patch.connection;
+    if (v === undefined || v === null || (v as unknown) === "") delete dev.connection;
+    else if (!isConnection(v)) throw new OpError("A terminal clamps by screw, spring clamp or push-in");
+    else dev.connection = v;
   }
   if (old.w !== dev.w || old.h !== dev.h || "levels" in patch) resizeDeviceItems(project, id, old, dev);
 }

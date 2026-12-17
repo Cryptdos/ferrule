@@ -151,7 +151,7 @@ describe("DB-01 fixture", () => {
 
   test("the bill of materials has every part in the board", () => {
     const items = billOfMaterials(p).map((r) => r.item);
-    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "10 terminals"]));
+    expect(items).toEqual(expect.arrayContaining(["Energy meter, three phase, 100 A direct, Modbus RTU", "Enclosure heater 30 W, 230 V", "10 terminals, screw"]));
   });
 
   test("it saves and opens again unchanged", () => {
