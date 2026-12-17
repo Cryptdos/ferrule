@@ -47,6 +47,7 @@ import { setPanelSet, arrangeAsNet,
   addProjectDevice,
   setDevices,
   setStripSetup,
+  addJumper,
   addPlant,
   addSection,
   addSupply,
@@ -1761,6 +1762,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     "Strip X5 (E316): 5 feed-throughs, 2 double-level blocks,",
     "2 earths; clamps, a carrier with no device, end plates.",
     "Its window, its length on sheet 13, its bill of materials.",
+    "v0.9 E75: a 3 way jumper over the first three, drawn",
+    "under them; the next two and the double levels offered.",
   ]);
   routePage(avoid, legendSheet);
   const at = [[690, 345], [760, 320], [850, 330], [690, 450], [800, 455]] as const;
@@ -2264,6 +2267,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
     setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);
     setStripSetup(p, "X5", { clamps: "both", clampDevice: tdev("End clamp", "endClamp", 9.5, 45), carrier: "left", plates: true, plateDevice: tdev("End plate", "endPlate", 1.5, 60) });
+    // v0.9 E75: a jumper over X5's first three feed-throughs, one conductor along their top; the rest offered.
+    addJumper(p, x5.slice(0, 3).map((e) => e.id));
     addGaItem(p, doorPlate!.id, { kind: "rail", x: 120, y: 390, w: 100, h: 35 });
     const c = gaCandidates(p, () => "").find((x) => x.label.startsWith("X5"))!;
     addGaItem(p, doorPlate!.id, { kind: "device", x: 130, y: 407.5 - c.h / 2, w: c.w, h: c.h, refs: c.refs });

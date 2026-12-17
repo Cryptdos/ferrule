@@ -132,11 +132,12 @@
       const c = typeof x === "number" && typeof y === "number" ? x - y : String(sort.col === "status" ? statusText(a.status) : x).localeCompare(String(sort.col === "status" ? statusText(b.status) : y), undefined, { numeric: true });
       return c * sort.dir || a.name.localeCompare(b.name, undefined, { numeric: true });
     };
+    // A jumper is found by *bridge* and *link* too (v0.9 E75), as others call it.
     const says = (l: Line) => kindColumns(l.kind, [l.dev]).map((c) => deviceCell(l.dev, c, l.kind).text);
     // Opened on some devices (v0.8 E164, the draws not set): those first, on the Project tab.
     const first = tab === "project" ? editor.devicesFirst : [];
     const firstCmp = (a: Line, b: Line) => Number(first.includes(b.id)) - Number(first.includes(a.id)) || cmp(a, b);
-    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
+    return lines.filter((l) => (kindPick === "*" || l.kind === kindPick) && passes(l) && (!t || [l.name, l.maker, l.part, l.kindLabel, l.kind === "jumper" ? "bridge link" : "", ...says(l), l.size, statusText(l.status), l.serial].join(" ").toLowerCase().includes(t))).sort(firstCmp);
   });
   /** Grouped by what they suit, in the order Suits lists them, *Anything* last. */
   const groups = $derived.by(() => {

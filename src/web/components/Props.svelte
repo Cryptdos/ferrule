@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { jumperName, jumperOf, jumperProblem } from "../../core/jumpers";
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
@@ -48,6 +49,8 @@
     hasWires,
     setContactMade,
     setSelectorPole,
+    addJumper,
+    removeJumper,
   } from "../../core/ops";
   import { channelItems, channelRuns, channelShown, channelsFree, controllerName, elsewhereByView, moduleTitle, otherSection, powerTerminals, sectionsDrawn } from "../../core/modules";
   import { readImage } from "../images";
@@ -857,6 +860,17 @@
       <span>Rotation {one.rot}°</span>
       {#if page.boundaryY !== null}<span> · {one.zone === "external" ? "Field (below boundary)" : "In panel"}</span>{/if}
     </div>
+    {#if one.symbol === "terminal" && one.zone !== "external"}
+      <!-- Its jumper (v0.9 E75): which, and taken off here. -->
+      {@const jmp = jumperOf(editor.project, one.id)}
+      {#if jmp}
+        {@const ends = [jmp.terminals[0]!, jmp.terminals[jmp.terminals.length - 1]!].map((id) => editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id))}
+        <div class="row jumper">
+          <span>On a jumper: {jumperName(jmp)}{ends.every(Boolean) ? `, ${displayTag(ends[0]!, editor.project)} to ${displayTag(ends[1]!, editor.project)}` : ""}</span>
+          <button onclick={() => editor.apply((p) => removeJumper(p, jmp.id))} title="Take the jumper off its terminals, on every sheet and the strip">Take off jumper</button>
+        </div>
+      {/if}
+    {/if}
   {:else if secs.length === 1 && sel.length === 0 && segs.length === 0}
     {@const sec = secs[0]!}
     <h3>Section box</h3>
@@ -1137,6 +1151,21 @@
         />
         Show the strip identifier beside them
       </label>
+      {#if terms.length > 1}
+        <!-- A jumper across them (v0.9 E75): neighbours on one strip, on one conductor. -->
+        {@const jr = jumperProblem(editor.project, terms.map((t) => t.id))}
+        <div class="buttons">
+          <button
+            disabled={"problem" in jr}
+            title={"problem" in jr ? jr.problem : `A jumper across these ${terms.length} terminals: on the sheet, the strip, the bill of materials and the build pack`}
+            onclick={() => {
+              const ids = terms.map((t) => t.id);
+              editor.apply((p) => addJumper(p, ids));
+            }}>Add jumper</button
+          >
+        </div>
+        {#if "problem" in jr}<p class="hint">{jr.problem}</p>{/if}
+      {/if}
     {/if}
     {#if segs.some((s) => s.route === "manual")}
       <div class="buttons">

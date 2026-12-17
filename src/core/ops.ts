@@ -55,6 +55,7 @@ import {
   cleanSize,
   newId,
   plantLabel,
+  type Jumper,
 } from "./model";
 import { canFlip, linkEndTurn, partName, viewLayout, viewLeastWidth, viewTerminalKey, allowedRotation, benchOf, canRotate, nextRotation, tidySelector, parseMade, selectorPoles, selectorPositions, defaultParams, isBar, formatPoints, getSymbol, partPoints, requireSymbol, terminalPoint, terminalNames, viewSides, type ViewSide } from "./symbols";
 import { channelShown, controllerOfModule, moduleTitle, channelsFree, firstFreeChannel, freeSections, moduleType, moduleTypeName, plantDrawnOnce, powerTerminals, runFromTerminals, runTerminals, sectionTerminals, sectionsDrawn, sharedPins, tidyPower, tidyRuns, viewSections, viewsOf, type PlantSection, rolesFor, tidyOutputRoles } from "./modules";
@@ -67,6 +68,7 @@ import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xr
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { stripNames, terminalSuits, type StripSetup } from "./strips";
+import { jumperProblem } from "./jumpers";
 import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, MAX_COLUMNS, MAX_DOORS, PLATE_MARGIN, allDetails, detailOf, detailSpace, doorColumns, doorOwner, doorPanes, paneName, platesOf, plateDoor, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
@@ -4165,6 +4167,42 @@ function deleteConductor(project: Project, id: string): void {
  * off (R9), and the device picked beside it. A device must suit what it's for; cleared, it's drawn at its width with no
  * device and Check counts it. Every placed part of the strip takes its new length.
  */
+/**
+ * A jumper across neighbouring terminals of one strip on one conductor (v0.9 E75), from the schematic or the strip
+ * window; refused with why where it can't go (`jumperProblem`). Returns it.
+ */
+export function addJumper(project: Project, ids: string[], device?: string): Jumper {
+  const r = jumperProblem(project, ids);
+  if ("problem" in r) throw new OpError(r.problem);
+  const dev = device ? devicesOf(project).find((d) => d.id === device) : undefined;
+  if (device && !dev) throw new OpError(`No device "${device}" in this project`);
+  const j: Jumper = { id: newId("j"), terminals: r.terminals, ...(dev ? { device: dev.id } : {}) };
+  (project.jumpers ??= []).push(j);
+  return j;
+}
+
+/** A jumper taken off (v0.9 E75). */
+export function removeJumper(project: Project, id: string): void {
+  const before = project.jumpers?.length ?? 0;
+  project.jumpers = (project.jumpers ?? []).filter((j) => j.id !== id);
+  if (project.jumpers.length === before) throw new OpError("No such jumper");
+  if (!project.jumpers.length) delete project.jumpers;
+}
+
+/** A jumper's device (v0.9 E75): a *Jumper* device, or none. */
+export function setJumperDevice(project: Project, id: string, device: string | null): void {
+  const j = project.jumpers?.find((x) => x.id === id);
+  if (!j) throw new OpError("No such jumper");
+  if (!device) {
+    delete j.device;
+    return;
+  }
+  const dev = devicesOf(project).find((d) => d.id === device);
+  if (!dev) throw new OpError(`No device "${device}" in this project`);
+  if (dev.kind && dev.kind !== "jumper") throw new OpError(`${dev.name} isn't a jumper`);
+  j.device = dev.id;
+}
+
 export function setStripSetup(project: Project, strip: string, patch: Partial<Record<keyof StripSetup, string | boolean | null>>): void {
   if (!stripNames(project).includes(strip)) throw new OpError(`No terminal strip "${strip}"`);
   const st: StripSetup = { ...(project.strips?.[strip] ?? {}) };

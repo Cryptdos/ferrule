@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, DIGITAL_NAMED, DIGITAL_SIGNALS, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { ALL_SIGNALS, DIGITAL_NAMED, DIGITAL_SIGNALS, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -247,6 +247,19 @@ export function parseProject(input: unknown): Project {
       if (Object.keys(st).length) out[k] = st;
     }
     if (Object.keys(out).length) project.strips = out;
+  }
+  // Jumpers (v0.9 E75): each over two or more terminals by id, its device where it's in the project. Check says
+  // where one no longer fits the drawing.
+  if (Array.isArray(input.jumpers)) {
+    const out: Jumper[] = [];
+    for (const v of input.jumpers) {
+      if (!isObj(v)) continue;
+      const o = v as Record<string, unknown>;
+      const ts = Array.isArray(o.terminals) ? [...new Set(o.terminals.filter((t): t is string => typeof t === "string" && !!t))] : [];
+      if (typeof o.id !== "string" || !o.id || ts.length < 2) continue;
+      out.push({ id: o.id, terminals: ts, ...(typeof o.device === "string" && devices.some((d) => d.id === o.device) ? { device: o.device } : {}) });
+    }
+    if (out.length) project.jumpers = out;
   }
   if (input.useDeviceLibrary === false) project.useDeviceLibrary = false;
   project.conductors = parseConductors(input.conductors);

@@ -643,7 +643,7 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
     // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
     poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
     // An earth block's terminals, a connector's ways and an earth bar's ways are its part's (v0.8 E291).
-    ways: any || ["block", "connBlock", "plugSocket", "earthBar"].includes(kind),
+    ways: any || ["block", "connBlock", "plugSocket", "earthBar", "jumper"].includes(kind),
     // A protective or switching device's rated current and what prints with it (v0.8 E107), and a fused terminal's
     // (E167); not a plain terminal strip's.
     rated: any || ["mcb", "isolator", "fuse", "contactor", "fuseTerminal"].includes(kind),
@@ -847,6 +847,7 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   disconnectTerminal: ["levels", "conductor", "connection"],
   earthTerminal: ["levels", "conductor", "connection"],
   endPlate: [],
+  jumper: ["ways"],
   endClamp: [],
   markerCarrier: [],
   transformer: ["takes", "gives", "ratingVa", "efficiency"],
