@@ -4,6 +4,7 @@
   import SymbolIcon from "./SymbolIcon.svelte";
   import { paletteItems, partKeys, pickItem, type PaletteItem } from "../partkeys";
   import { settings } from "../settings.svelte";
+  import { hot, startDrag } from "../hotbar.svelte";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -22,7 +23,7 @@
     return [...out];
   });
   /** The number key that picks each part (v0.6 E20), shown beside it. */
-  const keys = $derived(partKeys(bench, settings.partKeys));
+  const keys = $derived(partKeys(bench, settings.bar));
 
   function isActive(it: PaletteItem): boolean {
     if (it.tool) return editor.tool === it.tool;
@@ -53,7 +54,14 @@
   {#each groups as [group, symbols] (group)}
     <div class="title">{group}</div>
     {#each symbols as s (s.key)}
-      <button class="sym" class:active={isActive(s)} title={s.tool ? `Draw: ${s.name}` : `Place: ${s.name}`} onclick={() => pick(s)}>
+      <button
+        class="sym"
+        class:active={isActive(s)}
+        title={s.tool ? `Draw: ${s.name}. Drag it onto the hotbar to give it a key` : `Place: ${s.name}. Or drag it onto the sheet, or onto the hotbar to give it a key`}
+        draggable="true"
+        ondragstart={(e) => startDrag(e, { bench, key: s.key, from: "list" })}
+        ondragend={() => (hot.drag = null)}
+        onclick={() => pick(s)}>
         <span class="icon">{#if s.icon}<Icon name={s.icon} size={16} />{:else}<SymbolIcon symbol={s.symbol!} size={18} />{/if}</span>
         <span class="name">{s.name}</span>
         {#if keys.includes(s.key)}<span class="key" title="Press {keys.indexOf(s.key) + 1} to pick it">{keys.indexOf(s.key) + 1}</span>{/if}

@@ -13,8 +13,13 @@ export interface Settings {
   paper: PaperName;
   /** The colour for *Custom*, as typed (`#rrggbb`). */
   paperCustom: string;
-  /** What keys 1 to 6 pick on each workbench with a list (v0.6 E20); unset, the first six in the list. */
-  partKeys: Partial<Record<"draft" | "annotate" | "layout", string[]>>;
+  /**
+   * The hotbar's six squares on each workbench with a list (v0.9 E76), what keys 1 to 6 pick (v0.6 E20): empty to
+   * start, set by dragging. It was *Part keys* in Settings, read as the first six in the list; that's not read now.
+   */
+  bar: Partial<Record<"draft" | "annotate" | "layout", string[]>>;
+  /** The hotbar shown at the sheet's foot (v0.9 E76): on to start with. */
+  hotbar: boolean;
   /** Check's window shows errors and warnings only (v0.8 E49). */
   hideInfo: boolean;
   /** Snap guides in Annotate and Layout (v0.8 E178): on to start with. */
@@ -52,12 +57,13 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", partKeys: {}, hideInfo: false, guides: true };
+  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", bar: {}, hotbar: true, hideInfo: false, guides: true };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { dark?: boolean };
     // The dark tick before v0.8 E260 is the Dark theme.
     const theme = THEMES.some((t) => t.value === kept.theme) ? kept.theme! : kept.dark ? "dark" : "light";
     delete kept.dark;
+    delete (kept as { partKeys?: unknown }).partKeys;
     return { ...base, ...kept, theme };
   } catch {
     return base;

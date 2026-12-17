@@ -1,15 +1,6 @@
 <script lang="ts">
   import { api, type Status } from "../api";
   import { PAPERS, THEMES, paperColour, saveSettings, settings } from "../settings.svelte";
-  import { benchList, KEY_BENCHES, PART_KEYS, partKeys, type KeyBench } from "../partkeys";
-
-  /** Set what a number key picks on a workbench (v0.6 E20); kept for this browser. */
-  function setKey(bench: KeyBench, i: number, key: string) {
-    const keys = [...partKeys(bench, settings.partKeys)];
-    keys[i] = key;
-    settings.partKeys = { ...settings.partKeys, [bench]: keys };
-    saveSettings();
-  }
   import Modal from "./Modal.svelte";
 
   /**
@@ -108,26 +99,10 @@
     <span class="swatch" style:background={paperColour(settings)}></span>
   </label>
 
-  <h3>Part keys</h3>
-  <p class="note">Keys 1 to 6 pick a part or tool from the list of the workbench that's open, ready to place. Each shows its number beside it in the list.</p>
-  <table class="keys">
-    <thead><tr><th>Key</th>{#each KEY_BENCHES as b (b.bench)}<th>{b.name}</th>{/each}</tr></thead>
-    <tbody>
-      {#each Array.from({ length: PART_KEYS }, (_, i) => i) as i (i)}
-        <tr>
-          <td class="k">{i + 1}</td>
-          {#each KEY_BENCHES as b (b.bench)}
-            <td>
-              <select value={partKeys(b.bench, settings.partKeys)[i]} onchange={(e) => setKey(b.bench, i, e.currentTarget.value)}>
-                {#each benchList(b.bench) as it (it.key)}<option value={it.key}>{it.name}</option>{/each}
-              </select>
-            </td>
-          {/each}
-        </tr>
-      {/each}
-    </tbody>
-  </table>
-  <button class="reset" onclick={() => ((settings.partKeys = {}), saveSettings())}>Back to the first six in each list</button>
+  <!-- The hotbar (v0.9 E76) in place of the Part keys list: set by dragging a part onto it. -->
+  <label class="row" title="Six squares at the foot of the sheet, one bar for each of Draft, Annotate and Layout: drag a part from the list onto a square, then press its number to pick it">
+    <input type="checkbox" bind:checked={settings.hotbar} onchange={saveSettings} /> Show the hotbar
+  </label>
 
   <h3>Status</h3>
   {#if stopped}
@@ -273,33 +248,5 @@
     border: 1px solid var(--line-strong);
     border-radius: 3px;
     vertical-align: middle;
-  }
-  .keys {
-    border-collapse: collapse;
-    margin: 4px 0 6px;
-    font-size: 12px;
-  }
-  .keys th {
-    text-align: left;
-    font-weight: 600;
-    padding: 2px 6px;
-  }
-  .keys td {
-    padding: 2px 6px;
-  }
-  .keys td.k {
-    font-weight: 600;
-    text-align: center;
-  }
-  .keys select {
-    width: 160px;
-  }
-  .note {
-    font-size: 12px;
-    color: var(--text-3);
-    margin: 0 0 4px;
-  }
-  .reset {
-    font-size: 12px;
   }
 </style>

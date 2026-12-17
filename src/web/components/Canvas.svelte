@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { hot } from "../hotbar.svelte";
+  import { paletteItems, pickItem } from "../partkeys";
   import { sheetCount } from "../../core/panel";
   import { labelDrag, snapAlong, tableRelease } from "../labeldrag";
   import { placeSetBlock } from "../../core/runs";
@@ -1495,31 +1497,7 @@
     }
 
     if (editor.tool === "place" && editor.placeSymbol) {
-      const symbol = editor.placeSymbol;
-      const params = { ...editor.placeParams };
-      let id = "";
-      editor.apply((p) => {
-        const at = clampToArea(snapVec(pt));
-        // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369).
-        if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));
-        id =
-          symbol === "plant-view"
-            ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
-              placePlantView(p, editor.pageId, String(params.plant), at, 0).id
-            : symbol === "run"
-              ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
-                placeSetBlock(p, editor.pageId, String(params.run), at).id
-              : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
-      });
-      if (id) editor.selection = [id];
-      // Place one, then back to Select (note 72), unless the setting says keep placing or
-      // Alt is held: each Alt+click keeps the part for the next (A14, v0.8 E206; it was Ctrl). A plant view is always
-      // placed once.
-      if (symbol === "plant-view" || symbol === "run" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
-        editor.tool = "select";
-        editor.placeSymbol = null;
-        editor.placeParams = {};
-      }
+      placeHeld(pt, e);
       return;
     }
 
@@ -2341,10 +2319,57 @@
     return [x, y, w, h];
   }
 
+  /** A part from Draft's or Annotate's list being dragged over the sheet, to place where it's let go (v0.9 E76). */
+  function takesPart(): { bench: "draft" | "annotate"; key: string } | null {
+    const d = hot.drag;
+    if (!d || d.from !== "list" || (d.bench !== "draft" && d.bench !== "annotate") || d.bench !== editor.mode) return null;
+    const it = paletteItems(d.bench).find((x) => x.key === d.key);
+    return it && !it.tool && it.symbol ? { bench: d.bench, key: d.key } : null;
+  }
+
+  /** The part held, placed at `pt` (a click, or a part dropped from the list, v0.9 E76). */
+  function placeHeld(pt: Vec, e: MouseEvent) {
+    if (!editor.placeSymbol) return;
+    const symbol = editor.placeSymbol;
+    const params = { ...editor.placeParams };
+    let id = "";
+    editor.apply((p) => {
+      const at = clampToArea(snapVec(pt));
+      // A new isolator, breaker or contactor takes the poles last set for its function, 2 the first time (v0.8 E369).
+      if (symbol === "isolator" && params.poles === undefined) params.poles = newPoles(p, String(params.function ?? "isolator"));
+      id =
+        symbol === "plant-view"
+          ? // Plant shows every terminal (v0.8 E88); a module view starts blank, its Channels to pick (E94).
+            placePlantView(p, editor.pageId, String(params.plant), at, 0).id
+          : symbol === "run"
+            ? // A network's Networked Devices block (v0.8 E295, E299), placed once.
+              placeSetBlock(p, editor.pageId, String(params.run), at).id
+            : addElement(p, editor.pageId, symbol, at, { params, rot: editor.placeRot }).id;
+    });
+    if (id) editor.selection = [id];
+    // Place one, then back to Select (note 72), unless the setting says keep placing or
+    // Alt is held: each Alt+click keeps the part for the next (A14, v0.8 E206; it was Ctrl). A plant view is always
+    // placed once.
+    if (symbol === "plant-view" || symbol === "run" || (!settings.keepPlacing && !held(e, "keep-placing"))) {
+      editor.tool = "select";
+      editor.placeSymbol = null;
+      editor.placeParams = {};
+    }
+  }
+
   /** Pictures dropped on the sheet go where they're dropped (Annotate workbench). */
   async function onDrop(e: DragEvent) {
     if (sim) return;
     if (!isActive) editor.activateTile(tile);
+    // A part dragged from Draft's or Annotate's list is placed where it's let go (v0.9 E76).
+    const d = takesPart();
+    if (d) {
+      e.preventDefault();
+      hot.drag = null;
+      pickItem(editor, d.bench, d.key);
+      placeHeld(toUnits(e), e);
+      return;
+    }
     const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
     e.preventDefault();
@@ -2882,6 +2907,10 @@
   ondblclick={onDblClick}
   ondragover={(e) => {
     if (!sim && e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    else if (!sim && takesPart()) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    }
   }}
   ondrop={(e) => void onDrop(e)}
   onpointerleave={() => (pointer = null)}

@@ -8,6 +8,7 @@
   import Icon from "./Icon.svelte";
   import { GA_TOOLS, partKeys, pickItem } from "../partkeys";
   import { settings } from "../settings.svelte";
+  import { hot, startDrag } from "../hotbar.svelte";
 
   /**
    * Layout workbench, the browser's lower section: the GA tools (DIN rail,
@@ -23,7 +24,7 @@
 
   const TOOLS = GA_TOOLS;
   /** The number key that picks each tool (v0.6 E20), shown beside it. */
-  const keys = $derived(partKeys("layout", settings.partKeys));
+  const keys = $derived(partKeys("layout", settings.bar));
   const active = $derived(TOOLS.find((t) => t.tool === editor.tool));
   /** The panel's surfaces, each with the layout sheets its views are on (v0.9 E1). */
   const surfaces = $derived(
@@ -46,6 +47,9 @@
         class:active={editor.tool === t.tool}
         disabled={!ok}
         title={ok ? t.how : page.ga?.view === "detail" ? "A detail sheet holds frames: Place detail…" : t.kind === "label" ? "Label plates go on a door front, inside a door or on a backplate" : t.kind === "earthbar" ? "An earth bar goes on the backplate" : t.kind === "dim" ? "" : "Rail and trunking go on the backplate or the door back"}
+        draggable="true"
+        ondragstart={(e) => startDrag(e, { bench: "layout", key: t.tool, from: "list" })}
+        ondragend={() => (hot.drag = null)}
         onclick={() => pickItem(editor, "layout", t.tool, { toggle: true })}
       >
         <Icon name={t.icon} size={16} /> <span>{t.name}</span>

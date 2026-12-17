@@ -1,9 +1,8 @@
 /**
- * Keys 1 to 6 pick a part (v0.6 E20): each workbench with a list (Draft,
- * Annotate, Layout) has six, set in Settings and kept for this browser. They
- * start as the first six in its list, top down. The lists themselves are
- * here, in the order they're drawn, so the Browser, Settings and the keys
- * read one place.
+ * Keys 1 to 6 pick a part (v0.6 E20) from the hotbar (v0.9 E76): each workbench with a list (Draft, Annotate,
+ * Layout) has a bar of six, set by dragging a part from its list onto a square, kept for this browser, and empty to
+ * start. The lists themselves are here, in the order they're drawn, so the Browser, the bar and the keys read one
+ * place.
  */
 import { listSymbols } from "../core/symbols";
 import type { GaItem } from "../core/model";
@@ -65,24 +64,38 @@ export const KEY_BENCHES: { bench: KeyBench; name: string }[] = [
   { bench: "annotate", name: "Annotate" },
   { bench: "layout", name: "Layout" },
 ];
-/** How many number keys pick a part. */
+/** How many number keys pick a part: the hotbar's squares (v0.9 E76). */
 export const PART_KEYS = 6;
+export type Bar = Partial<Record<KeyBench, string[]>>;
 
-/** A workbench's list as key and name, for Settings. */
+/** A workbench's list as key and name. */
 export function benchList(bench: KeyBench): { key: string; name: string }[] {
   return bench === "layout" ? GA_TOOLS.map((t) => ({ key: t.tool, name: t.name })) : paletteItems(bench).map((i) => ({ key: i.key, name: i.name }));
 }
 
 /**
- * What keys 1 to 6 pick on a workbench: what's set in Settings, or the first
- * six in its list. A setting naming something no longer in the list falls
- * back to the default for that key.
+ * What keys 1 to 6 pick on a workbench: its hotbar's squares (v0.9 E76), "" where a square's empty. Empty to start;
+ * a square naming something no longer in the list is empty.
  */
-export function partKeys(bench: KeyBench, set?: Partial<Record<KeyBench, string[]>>): string[] {
+export function partKeys(bench: KeyBench, set?: Bar): string[] {
   const list = benchList(bench).map((x) => x.key);
   const mine = set?.[bench] ?? [];
-  return Array.from({ length: PART_KEYS }, (_, i) => (mine[i] && list.includes(mine[i]!) ? mine[i]! : (list[i] ?? "")));
+  return Array.from({ length: PART_KEYS }, (_, i) => (mine[i] && list.includes(mine[i]!) ? mine[i]! : ""));
 }
+
+/**
+ * A square set (v0.9 E76): a part dropped on it takes it, replacing what was there; one already on another square
+ * moves (a part is on the bar once). "" clears it, as a part dragged off the bar does.
+ */
+export function setSlot(set: Bar, bench: KeyBench, i: number, key: string): Bar {
+  if (i < 0 || i >= PART_KEYS) return set;
+  const keys = partKeys(bench, set).map((k) => (key && k === key ? "" : k));
+  keys[i] = key;
+  return { ...set, [bench]: keys };
+}
+
+/** The workbench whose bar is shown, from the workbench open: none in Design or Simulate. */
+export const barBench = (mode: string): KeyBench | null => (mode === "draft" ? "draft" : mode === "annotate" ? "annotate" : mode === "ga" ? "layout" : null);
 
 /** The number key (1 to 6) for an item on a workbench, if it has one. */
 export function keyFor(bench: KeyBench, key: string, set?: Partial<Record<KeyBench, string[]>>): number | null {
