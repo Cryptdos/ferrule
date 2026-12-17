@@ -339,16 +339,16 @@
   .chip.drag .sw {
     width: 10px;
     height: 16px;
-    border: 1px solid #3b3f44;
-    background: #5f6469;
+    border: 1px solid var(--line-strong);
+    background: var(--text-3);
   }
   .chip.drag.carrier .sw {
-    background: #fff;
+    background: var(--field);
   }
   .chip.drag.jumper .sw {
     width: 16px;
     height: 6px;
-    background: #b03a2e;
+    background: var(--error);
   }
   .chip.warn {
     color: var(--warn);
@@ -366,7 +366,7 @@
     padding: 0 4px;
   }
   button.x:hover {
-    color: var(--danger, #d9534f);
+    color: var(--error);
   }
   tr.offer td {
     color: var(--text-2);
