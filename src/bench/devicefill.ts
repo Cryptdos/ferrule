@@ -8,6 +8,7 @@ import { DRIVES, ownParam } from "../core/drives";
 import { SUITS, bareTerminalSize, elementDevice } from "../core/ga";
 import { addProjectDevice, setDevices } from "../core/ops";
 import { stripTerminals, terminalSuits } from "../core/strips";
+import { TERMINAL_KINDS } from "../core/devices";
 import type { Project } from "../core/model";
 
 export function fillDevicesFromParts(p: Project): void {
@@ -65,5 +66,10 @@ export function fillStripKinds(p: Project, strip: string): void {
     if (!id) id = addProjectDevice(p, { name, maker: "Generic", part: "", d: 0, kind, ...size }).id;
     made.set(key, id);
     setDevices(p, [`el:${el.id}`], id);
+  }
+  // Each says how it clamps (v0.9 E74): screw, for a generic terminal, so Check's CK-119 is quiet on the examples.
+  for (const el of stripTerminals(p, strip)) {
+    const d = p.devices?.find((x) => x.id === el.device);
+    if (d && TERMINAL_KINDS.includes(d.kind ?? "") && !d.connection) d.connection = "screw";
   }
 }

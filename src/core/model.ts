@@ -91,8 +91,9 @@ export const FORMAT = "ferrule";
  * 90: v0.9.x step 31 (v0.9 E14), the panel data and build notes held once on the project (`panelData`, `buildNotes`),
  *     a Panel data table showing one of them (`which`) in place of rows of its own.
  * 91: v0.9.x step 33 (v0.9 E18), trunking's depth (`depth`), set beside its width.
+ * 92: v0.9.x3 step 4 (v0.9 E74), a terminal device's connection (`connection`): screw, spring clamp or push-in.
  */
-export const FORMAT_VERSION = 91;
+export const FORMAT_VERSION = 92;
 
 export type ParamValue = string | number | boolean;
 

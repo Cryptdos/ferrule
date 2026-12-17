@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
+  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
@@ -80,7 +80,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -339,6 +339,13 @@
             </select>
           </label>
           <label class="row" title="The largest conductor it takes, from the datasheet">Conductor size <span class="wh"><input class="short" type="number" min="0" step="any" value={dev.conductor ?? ""} placeholder="–" onchange={(e) => save({ conductor: num(e.currentTarget.value) || 0 })} /> mm²</span></label>
+          <!-- How it clamps (v0.9 E74): named on the pick list and the bill; Check warns with none. -->
+          <label class="row" title="How it clamps its conductors: named on the strip's pick list and the bill of materials, so the right part is picked; Check warns where it isn't set">Connection
+            <select value={dev.connection ?? ""} onchange={(e) => save({ connection: (e.currentTarget.value || undefined) as DeviceEntry["connection"] })}>
+              <option value="">Not set</option>
+              {#each CONNECTIONS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+            </select>
+          </label>
         {/if}
         {#if says.rated}
           <label class="row" title="What else prints with its rated current on the part: a curve, a breaking capacity">Prints <input value={dev.prints ?? ""} placeholder="e.g. type B" onchange={(e) => save({ prints: e.currentTarget.value })} /></label>

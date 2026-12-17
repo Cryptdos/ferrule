@@ -202,6 +202,8 @@ export interface DeviceEntry {
   levels?: number;
   /** A terminal device's conductor size, mm² (v0.8 E316). */
   conductor?: number;
+  /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
+  connection?: TerminalConnection;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -385,6 +387,8 @@ export interface ProjectDevice {
   levels?: number;
   /** A terminal device's conductor size, mm² (v0.8 E316). */
   conductor?: number;
+  /** How a terminal device clamps its conductors (v0.9 E74): screw, spring clamp or push-in. Not drawn; on the pick list and the bill. */
+  connection?: TerminalConnection;
   /** What a device sets on its part (v0.8 E291, src/core/drives.ts): a timer's kind of timing and its maker's code. */
   timing?: string;
   code?: string;
@@ -482,7 +486,7 @@ export function parseMounting(v: unknown): Mounting[] {
   return MOUNTINGS.filter((m) => given.includes(m));
 }
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -515,6 +519,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
     ...(o.levels === 2 || o.levels === 3 ? { levels: o.levels } : {}),
     ...(pos(o.conductor) ? { conductor: o.conductor as number } : {}),
+    ...(isConnection(o.connection) ? { connection: o.connection } : {}),
     ...drivenFields(o),
   };
 }
@@ -647,6 +652,17 @@ export function deviceSays(kind: string): { takes: boolean; gives: boolean; pole
   };
 }
 
+/** How a terminal device clamps its conductors (v0.9 E74), as the standard for terminal blocks splits them. */
+export type TerminalConnection = "screw" | "spring" | "pushin";
+export const CONNECTIONS: { value: TerminalConnection; label: string }[] = [
+  { value: "screw", label: "Screw" },
+  { value: "spring", label: "Spring clamp" },
+  { value: "pushin", label: "Push-in" },
+];
+export const isConnection = (v: unknown): v is TerminalConnection => CONNECTIONS.some((c) => c.value === v);
+/** A terminal device's connection, as said: *Push-in*; "" with none. */
+export const connectionText = (d: { connection?: string } | undefined): string => CONNECTIONS.find((c) => c.value === d?.connection)?.label ?? "";
+
 /** The four kinds a terminal is (v0.8 E316), as Draft draws it. */
 export const TERMINAL_KINDS = ["terminal", "fuseTerminal", "disconnectTerminal", "earthTerminal"];
 
@@ -707,6 +723,7 @@ const FIELD_LABEL: Record<string, string> = {
   cutout: "Door cut-out (mm)",
   levels: "Levels",
   conductor: "Conductor size (mm²)",
+  connection: "Connection",
   prints: "Prints",
   poles: "Poles",
   ways: "Ways",
@@ -740,6 +757,7 @@ export function fieldText(k: string, d: object): string {
   if (k === "efficiency") return `${Math.round((v as number) * 100)}`;
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (k === "kind") return SUITS.find((x) => x.key === v)?.label ?? String(v);
+  if (k === "connection") return connectionText({ connection: v as string }) || String(v);
   if (k === "module") return `${(v as ModuleTemplate).type}, ${(v as ModuleTemplate).terminals.length} terminals`;
   // A plant device's terminals (v0.8 E267): how many, and each as it's read (*3 terminals: 1 L, 2 N, 3 PE*).
   if (k === "terminals") {
@@ -798,7 +816,7 @@ export function nextName(name: string, names: string[]): string {
 
 
 /** A column of the Devices window's table, by kind (v0.8 E125): a field a device says. */
-export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms" | "levels" | "conductor";
+export type DeviceCol = "takes" | "va" | "poles" | "ratedA" | "prints" | "gives" | "ratingVa" | "efficiency" | "ways" | "comms" | "levels" | "conductor" | "connection";
 /** Each column's heading. */
 export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   takes: "Takes",
@@ -813,8 +831,9 @@ export const DEVICE_COL_LABELS: Record<DeviceCol, string> = {
   comms: "Network",
   levels: "Levels",
   conductor: "Conductor",
+  connection: "Connection",
 };
-const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms", "levels", "conductor"];
+const COL_ORDER: DeviceCol[] = ["takes", "va", "gives", "ratingVa", "efficiency", "poles", "ratedA", "prints", "ways", "comms", "levels", "conductor", "connection"];
 /** The columns each kind has (v0.8 E125); a kind not named shows every one its devices have set. */
 const KIND_COLS: Record<string, DeviceCol[]> = {
   relay: ["takes", "va", "poles"],
@@ -823,10 +842,10 @@ const KIND_COLS: Record<string, DeviceCol[]> = {
   mcb: ["ratedA", "prints"],
   isolator: ["ratedA", "prints"],
   fuse: ["ratedA", "prints"],
-  terminal: ["levels", "conductor"],
-  fuseTerminal: ["levels", "conductor", "ratedA", "prints"],
-  disconnectTerminal: ["levels", "conductor"],
-  earthTerminal: ["levels", "conductor"],
+  terminal: ["levels", "conductor", "connection"],
+  fuseTerminal: ["levels", "conductor", "connection", "ratedA"],
+  disconnectTerminal: ["levels", "conductor", "connection"],
+  earthTerminal: ["levels", "conductor", "connection"],
   endPlate: [],
   endClamp: [],
   markerCarrier: [],

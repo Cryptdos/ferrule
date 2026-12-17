@@ -2250,14 +2250,16 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   refreshConductors(p);
   // The door switch reaches DI1 through a selector: to review, and confirmed by hand (E57).
   confirmWiring(p, sw.id, "Open");
+  // v0.9 E74: the feed-through device says push-in and the earth screw, on the pick list and the bill; the double
+  // level says none, and Check warns (CK-119).
   // E316 (v0.8.x13): X5's terminals each take a device; its clamps and plates a device each, its carrier none (Check
   // counts it with the things that have no device). Placed on sheet 13 on a rail of its own, at its worked-out length.
   {
     const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
       addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;
-    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5 });
+    const feed = tdev("Feed-through 2.5 mm²", "terminal", 5.1, 60, { conductor: 2.5, connection: "pushin" });
     const dbl = tdev("Double-level 2.5 mm²", "terminal", 5.1, 69.5, { conductor: 2.5, levels: 2 });
-    const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5 });
+    const pe = tdev("Earth 2.5 mm²", "earthTerminal", 5.1, 60, { conductor: 2.5, connection: "screw" });
     setDevices(p, x5.slice(0, 5).map((e) => `el:${e.id}`), feed);
     setDevices(p, x5.slice(5, 9).map((e) => `el:${e.id}`), dbl);
     setDevices(p, x5.slice(9).map((e) => `el:${e.id}`), pe);

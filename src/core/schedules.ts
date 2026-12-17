@@ -15,7 +15,7 @@ import { controllerName, controllerOfModule, controllersInOrder, moduleTypeName,
 import { formLabel, printedPin } from "./points";
 import { terminalLabel } from "./terminals";
 import { isBar, isFusedTerminal, ratedByDevice, ratingDevice } from "./symbols";
-import { deviceRatingText } from "./devices";
+import { connectionText, deviceRatingText } from "./devices";
 import { blockWays, earthConductors, isEarthBar, isFieldWire, isOnEarth, routeOf } from "./wires";
 import { railFedTests, supplyOf, wireSize } from "./conductors";
 import { lockedBlank } from "./locks";
@@ -516,7 +516,8 @@ export function billOfMaterials(project: Project): BomRow[] {
         // its kind, a terminal each; an end, a marker or a plate with none by what it is.
         if (strip) {
           for (const l of stripBom(stripPartPieces(project, it.refs ?? []))) {
-            if (l.device) add(`dev:${l.device.id}`, { item: l.device.name, maker: l.device.maker, part: l.device.part, quantity: l.n, unit: "each" }, tags);
+            // A terminal device's connection named with it (v0.9 E74): *Feed-through 2.5 mm², push-in*.
+            if (l.device) add(`dev:${l.device.id}`, { item: l.device.name + (connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""), maker: l.device.maker, part: l.device.part, quantity: l.n, unit: "each" }, tags);
             else if (l.terminals) {
               const generic = l.what === "Fused terminal" ? "fuseTerminal" : l.what === "Disconnect terminal" ? "disconnectTerminal" : "terminal";
               add(`gen:${generic}`, { item: `${sizes[generic]!.label} (no device picked)`, maker: "", part: "", quantity: l.n, unit: "each" }, tags);

@@ -15,7 +15,7 @@ import { compile, pinNode } from "./sim";
 import { suppliedNodes } from "./feed";
 import { ampsText, highestPole, supplyLoads } from "./supplyload";
 import { screenCrossings } from "./schedules";
-import { MOUNTING_NAMES, ampsRating } from "./devices";
+import { MOUNTING_NAMES, TERMINAL_KINDS, ampsRating } from "./devices";
 import { controllerName, modulesOf, moduleTypeName, outputLimit, slotAddress, viewsOf } from "./modules";
 import { isBlankKey, terminalLabel, terminalName, terminalsWithoutId } from "./terminals";
 import { contactPins, elementName, isAnalogueForm, isInputForm, missingRefs, describeExpectation, plantCommons, pointName, printedPin, signalPins, things } from "./points";
@@ -950,6 +950,15 @@ export function stripChecks(project: Project): Finding[] {
       const pg = pageOf.get(b.terminals[0]!.id);
       const n = b.terminals.map((e) => displayTag(e, project)).join(" over ");
       out.push({ level: "warning", message: `Strip ${name}: terminal${b.terminals.length === 1 ? "" : "s"} ${n} leave${b.terminals.length === 1 ? "s" : ""} ${b.spare === 1 ? "a level" : `${b.spare} levels`} spare on its device, ${b.device!.name} (${b.levels} levels): a terminal next to ${b.terminals.length === 1 ? "it" : "them"} with the same device fills it`, ...(pg ? { pageId: pg.id } : {}), ids: b.terminals.map((e) => e.id), devices: `strip:${name}` });
+    }
+    // A terminal device says how it clamps (v0.9 E74, CK-119): with none, the pick list and the bill can't name the part.
+    const pieces = stripPieces(project, name, (el) => bareTerminalSize(project, el));
+    const unsaid = new Map<string, Element[]>();
+    for (const p of pieces) if (p.kind === "block" && p.device && TERMINAL_KINDS.includes(p.device.kind ?? "") && !p.device.connection) unsaid.set(p.device.id, [...(unsaid.get(p.device.id) ?? []), ...p.terminals]);
+    for (const [id, els] of unsaid) {
+      const dev = deviceById(project, id)!;
+      const pg = pageOf.get(els[0]!.id);
+      out.push({ level: "warning", message: `Strip ${name}: its terminal device ${dev.name} doesn't say its connection (screw, spring clamp or push-in), so the pick list and the bill can't name the part: set it in Devices`, ...(pg ? { pageId: pg.id } : {}), ids: els.map((e) => e.id), devices: `strip:${name}` });
     }
     for (const e of unsuited) {
       const pg = pageOf.get(e.id);
