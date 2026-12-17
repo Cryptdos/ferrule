@@ -716,7 +716,12 @@
 
   **What's wanted.** *Your remarks:* a simple button on a terminal on the schematic, *split after this terminal*. Breaking a strip makes it another strip: a 30 terminal X0 broken in two leaves 15 on X0 and puts 15 on X1. Splitting on jumpered terminals is prevented.
   - **On a terminal in Draft:** *Split strip after this terminal*. The terminals after it in the strip's order go to a new strip; their numbers stay.
-  - **Its name** (*your remark, 17 Dec 2026: strips indexable, X0 split makes an X1 and pushes X1 along to X2*): the one straight after (X0 gives X1). Where that's taken, the strips after it in the run (the same letters, a higher number) move up one, each with its terminals and its set-up, and the confirm lists what's renamed (*X1 becomes X2*). Another name can be typed instead (*X0A*), and then nothing else moves. Names stay free text; one outside the run is never renamed.
+  - **Its name, picked in a small window** (*your remarks, 17 Dec 2026:* strips indexable, X0 split making an X1 and pushing X1 along to X2; but X0 may have been designed to carry all of one function, so a split may not suit a new number): each choice says what it changes.
+    - **X1**, the one straight after, offered first where it's free.
+    - **X0A**, in X0's family: picked to start with where X1 is taken, as it renames nothing else.
+    - **X1, the strips after it renumbered**: the strips after it in the run (the same letters, a higher number) move up one, each with its terminals and set-up, listed (*X1 becomes X2*).
+    - **A name typed.**
+    Names stay free text; one outside the run is never renamed.
   - **The new strip starts with the old one's ends and markers** (end clamps, carrier, end plates, and their devices).
   - **Refused inside a jumpered run** (E75): allowed after the run's last terminal.
   - **Layout's *Split here* makes a new strip too** (*your remarks, 17 Dec 2026:* X0 points to a terminal strip; two X0s would index X0 to two places; Layout's split is the shortcut for when the strip's plainly too long for its place): the same split, named the same way, the new strip put on the next rail down as now. Deleting the second piece no longer joins them; undo does, or the terminals' *Terminal strip* changed back.
