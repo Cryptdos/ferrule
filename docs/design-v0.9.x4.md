@@ -120,6 +120,7 @@ The user tests the final build only: **one build, one release**, its steps run s
 
 - **Step 0, the readiness sweep (18 Dec 2026):** every entry from E80 to E159 is in one step and no other (E154 in three parts), and every file and function an entry points to was there at 0.9.62. Corrected: R4 against E149 (§2). The list's two notes that say *not yet ruled into a build*, and E153's *to rule*, were written before the kickoff, which says all are ruled: read as ruled.
 - **The full suite** takes over twenty minutes where this is built: each step runs its own tests, the interface's and the fixtures' here, and CI's `check` runs the whole suite on each PR before it merges.
+- **Step 1 (PR 505), E80:** the page asks its own Ferrule every ten minutes, so a page left open says so within ten minutes of the server's hourly check. The link opens in a new tab. The dot sits on the Settings button's corner, where Check's badge sits on its.
 
 ## 7. What follows
 

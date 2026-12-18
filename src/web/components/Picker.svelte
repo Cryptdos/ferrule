@@ -7,8 +7,11 @@
   import BackupsDialog from "./BackupsDialog.svelte";
   import logo from "../logo/ferrule.svg";
   import SheetThumb from "./SheetThumb.svelte";
+  import { inDevelopment } from "../../core/version";
+  import { update, watchUpdates } from "../updates.svelte";
   /** Which Ferrule this is (v0.8 E298): a page left open says which build it is. */
   let version = $state("");
+  watchUpdates();
   void api.status().then((st) => (version = st.version)).catch(() => {});
 
   let { onopen }: { onopen: (id: string) => void } = $props();
@@ -161,6 +164,16 @@
 />
 <div class="picker">
   <h1><img src={logo} alt="" width="40" height="40" /> Ferrule {#if version}<span class="ver" title="The version of Ferrule this page is from">{version}</span>{/if}</h1>
+  {#if update.release}
+    <p class="newer">You're not on the latest release: <a href={update.release.url} target="_blank" rel="noreferrer" title="Opens its page on GitHub">v{update.release.version} is out</a></p>
+  {/if}
+  {#if inDevelopment(version)}
+    <!-- Before 1.0 a file may not open in a later build (R42, R43): said before anyone makes one, every time (v0.9 E81). -->
+    <p class="dev" role="note">
+      <strong>Ferrule is in development.</strong> A project saved in one build may not open in a later one: keep the build you made it with, and
+      export a PDF of anything you need to keep.
+    </p>
+  {/if}
   <form onsubmit={create}>
     <input bind:value={name} placeholder="New project's file name" title="What you type is the file you get, capitals and spaces included (none of \ / : * ? &quot; < > |). Its title and the rest of the title block go in Project… once it's made" />
     <button type="submit" disabled={!name.trim()}>Create project</button>
@@ -286,6 +299,27 @@
     max-width: 760px;
     margin: 48px auto;
     padding: 0 16px;
+  }
+  .newer {
+    font-size: 13px;
+    color: var(--text-2);
+    margin: -6px 0 12px;
+  }
+  .newer a {
+    color: var(--accent);
+  }
+  .dev {
+    padding: 10px 14px;
+    margin: 0 0 18px;
+    border: 1px solid var(--warn);
+    border-radius: 5px;
+    background: var(--warn-bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .dev strong {
+    color: var(--warn);
   }
   h1 {
     font-size: 22px;

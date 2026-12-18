@@ -9,6 +9,7 @@ import { routesStale } from "../core/wires";
 import type { AssetSource } from "./assets";
 import { PdfError, type PdfRenderer } from "./pdf";
 import type { McpServer } from "./mcp";
+import type { Updates } from "./updates";
 
 export interface AppOptions {
   storage: Storage;
@@ -30,6 +31,8 @@ export interface AppOptions {
   quit?: () => void;
   /** Show a file in its folder, on the machine Ferrule runs on (v0.8 E188); unset where there's none to show it on. */
   reveal?: (path: string) => void;
+  /** A newer release, if one is out (v0.9 E80); unset where nothing asks. */
+  updates?: () => Updates;
 }
 
 /** Only pages served from this machine may call /mcp from a browser (DNS-rebinding guard). */
@@ -48,7 +51,7 @@ function fileName(s: string): string {
   return s.replace(/[^A-Za-z0-9._ -]+/g, "-").trim() || "drawing";
 }
 
-export function createApp({ storage, library, designs, devices, assets, version = "dev", pdf, selfUrl, mcp, examples, command, quit, reveal }: AppOptions): Hono {
+export function createApp({ storage, library, designs, devices, assets, version = "dev", pdf, selfUrl, mcp, examples, command, quit, reveal, updates }: AppOptions): Hono {
   const app = new Hono();
 
   app.onError((err, c) => {
@@ -61,6 +64,8 @@ export function createApp({ storage, library, designs, devices, assets, version 
   });
 
   app.get("/api/health", (c) => c.json({ ok: true, version }));
+  // A newer release (v0.9 E80): what the last check heard, never waited on.
+  app.get("/api/updates", (c) => c.json(updates?.() ?? { any: null, full: null }));
 
   // The Status page (design-v0.2 §11): what's running where, and whether Claude is connected.
   app.get("/api/status", (c) => {

@@ -101,6 +101,8 @@ PDF export uses Microsoft Edge in the background (or Chrome, if Edge isn't there
 
 To build it yourself: install [Bun](https://bun.sh), then `bun install` and `bun run build:exe` (→ `dist/ferrule.exe`). [docs/BUILDING.md](docs/BUILDING.md) goes through it step by step, on Windows, Mac or Linux. CI also builds it on every pull request; it's attached to the run as the `ferrule-windows` artifact.
 
+Ferrule looks at this repository's releases when it starts and once an hour, and says *Update available*, with a link, when a newer one is out. Nothing of yours is sent.
+
 ### Running it on a server
 
 `ferrule-linux-v<version>` is the same program for Linux, so one machine on the network can keep every drawing in one place and serve Ferrule to any browser that can reach it (over a VPN, say). Make it executable and start it listening on the network, with no browser of its own:

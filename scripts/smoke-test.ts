@@ -19,7 +19,7 @@ if (!bin) {
 const port = 4890 + Math.floor(Math.random() * 9);
 const base = `http://127.0.0.1:${port}`;
 const dir = await mkdtemp(join(tmpdir(), "ferrule-smoke-"));
-const proc = Bun.spawn([resolve(bin), "--projects", dir, "--no-open", "--host", "127.0.0.1", "--port", String(port)], { stdout: "pipe", stderr: "inherit" });
+const proc = Bun.spawn([resolve(bin), "--projects", dir, "--no-open", "--host", "127.0.0.1", "--port", String(port)], { stdout: "pipe", stderr: "inherit", env: { ...process.env, FERRULE_RELEASES: "" } });
 
 function check(ok: unknown, what: string): void {
   if (!ok) throw new Error(what);
