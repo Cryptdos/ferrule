@@ -93,7 +93,7 @@
     textAt?: (seg: Segment) => number | null;
     /** A wire's colour being slid on its own (v0.8 E276): where it shows while dragged. */
     colourTextAt?: (seg: Segment) => number | null;
-    /** No title block (v0.8 E385): the network diagram printed by itself, its head the set's details. */
+    /** No title block (v0.8 E385) and no sheet's frame (v0.9 E148): printed by itself under an export's head and border, as the build pack's pages are. */
     bare?: boolean;
   } = $props();
   const dimDraft = $derived(focus === "annotate");
@@ -150,7 +150,7 @@
 <!-- On the panel's canvas (v0.9 E12) a surface is on paper of its own size, as the others round it are: no sheet. -->
 {#if !onCanvas}<rect class="paper" x="0" y="0" width={SHEET_MM.w} height={SHEET_MM.h} />{/if}
 <!-- A panel's surface (v0.9 E1) isn't a sheet: no border and no title block; it's on paper only as a view on a layout sheet. -->
-{#if !page.surface}<Frame />{/if}
+{#if !page.surface && !bare}<Frame />{/if}
 {#if !bare && !page.surface}<TitleBlock {project} {page} />{/if}
 <g transform="translate({AREA_MM.x} {AREA_MM.y}) scale({UNIT_MM})" style={STYLE_VARS}>
   {#if onCanvas}
