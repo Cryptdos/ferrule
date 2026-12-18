@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { keepPlace, placeOf } from "./places";
+import { EDGES } from "./sizing";
 
 const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 describe("v0.9 E71: every window sized by dragging its edges", () => {
   const m = read("components/Modal.svelte");
   test("a floating window has a grip on each edge and corner; a tiled one has none", () => {
-    expect(m).toContain('const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];');
+    expect(EDGES).toEqual(["n", "s", "e", "w", "ne", "nw", "se", "sw"]);
     expect(m).toContain('<div class="grip {edge}" aria-hidden="true" onpointerdown={(e) => sizeDown(e, edge)}');
     // The grips are in the floating window's branch, after its body: a docked window is its tile's size.
     const docked = m.indexOf("{#if docked}");
@@ -16,11 +17,8 @@ describe("v0.9 E71: every window sized by dragging its edges", () => {
     for (const c of ["ns-resize", "ew-resize", "nesw-resize", "nwse-resize"]) expect(m).toContain(`cursor: ${c};`);
   });
   test("it's held above its least size and within the screen", () => {
-    expect(m).toContain("const LEAST = { w: 380, h: 160 };");
-    expect(m).toContain("w = Math.min(window.innerWidth - x, Math.max(LEAST.w, s.w + dx));");
-    expect(m).toContain("h = Math.min(window.innerHeight - y, Math.max(LEAST.h, s.h + dy));");
-    expect(m).toContain("x = Math.max(0, Math.min(s.x + s.w - LEAST.w, s.x + dx));");
-    expect(m).toContain("y = Math.max(0, Math.min(s.y + s.h - LEAST.h, s.y + dy));");
+    // How is `sizing.ts` since v0.9 E146, tested there (v09x4step2.test.ts).
+    expect(m).toContain("sizedBy(s.edge, s, e.clientX - s.cx, e.clientY - s.cy, { w: window.innerWidth, h: window.innerHeight })");
   });
   test("its size is kept as its place is, and given back when it opens again", () => {
     expect(m).toContain("keepPlace(KEY, { ...(pos ?? {}), min, ...(size ?? {}) });");

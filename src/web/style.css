@@ -21,7 +21,8 @@ html,
 body {
   margin: 0;
   height: 100%;
-  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  /* The interface's font, as Settings has it (v0.9 E149); a drawing's is --drawing-font. */
+  font-family: var(--ui-font, system-ui, "Segoe UI", Arial, sans-serif);
   font-size: 14px;
   color: var(--text);
   background: var(--panel);

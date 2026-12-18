@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Status } from "../api";
   import { PAPERS, THEMES, paperColour, saveSettings, settings } from "../settings.svelte";
+  import { FONTS } from "../uifont";
   import { update } from "../updates.svelte";
   import Modal from "./Modal.svelte";
 
@@ -10,6 +11,15 @@
    * and Quit Ferrule.
    */
   let { onclose }: { onclose: () => void } = $props();
+
+  /** Only the faces this computer has (v0.9 E149); the one picked stays in the list wherever the page is opened. */
+  const fonts = FONTS.filter((f) => f === settings.font || hasFont(f));
+  function hasFont(name: string): boolean {
+    const c = document.createElement("canvas").getContext("2d");
+    if (!c) return true;
+    const width = (font: string) => ((c.font = font), c.measureText("Terminal strip X1 · 0123456789 mmWW").width);
+    return ["monospace", "serif"].some((base) => width(`40px "${name}", ${base}`) !== width(`40px ${base}`));
+  }
 
   let status = $state<Status | null>(null);
   let error = $state("");
@@ -78,6 +88,13 @@
     Theme
     <select bind:value={settings.theme} onchange={saveSettings} title="The interface's colours; the sheet stays paper-coloured, the drawing black, and print and PDF are untouched">
       {#each THEMES as t (t.value)}<option value={t.value}>{t.label}</option>{/each}
+    </select>
+  </label>
+  <label class="row">
+    Font
+    <select bind:value={settings.font} onchange={saveSettings} title="The interface's font, for a screen it's hard to read on; drawings, print and PDF keep theirs">
+      <option value="">Ferrule's own</option>
+      {#each fonts as f (f)}<option value={f} style:font-family={f}>{f}</option>{/each}
     </select>
   </label>
   <label class="row">

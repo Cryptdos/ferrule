@@ -270,7 +270,7 @@
                   {:else}
                     <td class="role">{ROLE_NAMES[d.role]}</td>
                   {/if}
-                  <td><input value={d.name} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { name: e.currentTarget.value }))} /></td>
+                  <td class="name"><input value={d.name} onchange={(e) => editor.apply((p) => updateDistribution(p, d.id, { name: e.currentTarget.value }))} /></td>
                   <td class="tag">
                     <!-- Kept, greyed, while its name marks its wires (v0.8 E232): it comes back when the tick is taken off. -->
                     <input
@@ -562,6 +562,8 @@
   col.c-role {
     width: 10.5em;
   }
+  /* The name has its own width, as the tag has (v0.9 E147): with none, the fixed columns left it nothing. */
+  col.c-name,
   col.c-tag {
     width: 5.5em;
   }

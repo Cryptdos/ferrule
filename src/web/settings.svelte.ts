@@ -1,3 +1,5 @@
+import { fontFamily } from "./uifont";
+
 /**
  * Preferences for this browser (not saved in projects): how placing works,
  * the interface theme (design-v0.2 §10) and how buttons show (design-v0.3 §8).
@@ -24,6 +26,8 @@ export interface Settings {
   hideInfo: boolean;
   /** Snap guides in Annotate and Layout (v0.8 E178): on to start with. */
   guides: boolean;
+  /** The interface's font (v0.9 E149), one of `FONTS` by name: "" is Ferrule's own. Drawings and prints keep theirs. */
+  font: string;
   /** A pre-release counts as an update (v0.9 E80): on to start with, as every release is one before 1.0. */
   betas: boolean;
 }
@@ -59,7 +63,7 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", bar: {}, hotbar: true, hideInfo: false, guides: true, betas: true };
+  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", bar: {}, hotbar: true, hideInfo: false, guides: true, font: "", betas: true };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { dark?: boolean };
     // The dark tick before v0.8 E260 is the Dark theme.
@@ -74,7 +78,7 @@ function load(): Settings {
 
 export const settings: Settings = $state(load());
 
-/** Save the settings and apply the theme. */
+/** Save the settings and apply the theme and the font. */
 export function saveSettings(): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
@@ -85,5 +89,7 @@ export function saveSettings(): void {
 }
 
 export function applyTheme(): void {
-  if (typeof document !== "undefined") document.documentElement.dataset.theme = settings.theme;
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.style.setProperty("--ui-font", fontFamily(settings.font));
 }
