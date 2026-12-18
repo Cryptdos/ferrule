@@ -1,0 +1,126 @@
+# v0.9's fifth build: the panel in one place, its parts in 3D, and the fixes from testing 0.9.62 (80 entries, one build)
+
+*Written 17 Dec 2026, from `main` at 0.9.62 (v0.9's fourth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E80 to E159**, logged and ruled 17 Dec 2026: E80 and E81 in chat that afternoon, E82 to E159 from the evening's testing of 0.9.62, in chat and on the mock-ups. Where the list and this plan disagree, the list wins and this plan is corrected.*
+
+The user tests the final build only: **one build, one release**, its steps run straight through.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. The list, E80 to E159, in full, and the entries they name. Read the section's two notes first: the entries' pointers are as read at 0.9.62, and **the mock-ups show what goes where and what it does, not the look**: built, each takes the interface's own styles and, on a drawing, the drawing's (R22, R47).
+3. The pictures, brought into `docs/mockups/` at step 0 from the folder's `mockups\`. An entry names its mock-up by the board's name; the files are:
+
+   | Board | File |
+   |---|---|
+   | *StripWindow2* | `e101-strip-window.png` |
+   | *JumperSchematic* | `e104-jumper-schematic.png` |
+   | *Compartments* | `e90-compartments.png` |
+   | *Compartments2* | `e90-e150-match-merge-wall.png` |
+   | *PanelViews* | `e116-panel-views.png` |
+   | *SheetsBenches* | `e119-sheets-workbenches.png` |
+   | *Isolators* | `e94-e151-handles-selectors-3d.png` |
+   | *LeverHandle* | `e94-handles-2d.png` |
+   | *PanAssembly* | `e153-pan-assembly.png` |
+   | *Models3D*, *Models3D2*, *Models3D3* | `e154-models-1.png`, `-2`, `-3` |
+   | *Models3D4* | `e154-e157-e158-models-4.png` |
+   | *PanelShots* | `e154-e155-panel-shots.png` |
+
+   Where an entry and its picture disagree, the entry wins (later rulings were made after some pictures: E143 drops the strip window's left *Drag onto the strip* column; E90's swing lines meet at the hinge; E116's Simulate opens where you were; E153's incomer is modular, not rotary).
+4. `docs/functional-specification.md`: the statements each entry leads to.
+
+## 2. Ground rules
+
+- **The version** goes on from `0.9.62`: step 0 is `0.9.63`, each PR after it one more, so the build is `v0.9.88` (§3's 26 PRs).
+- **Entries are named with their version** in code, tests, the specification and commits (*v0.9 E85*).
+- **R40 is reworded at step 13 (E119):** the workbench *Layout* becomes *Panel*; a *Layout sheet* is what a spare sheet was (annotations, views and details), and *Spare sheet*, *Surface…* and *New surface* go; the entries' new names are added (*Panel* views *Net*, *Door*, *Backplate*, *Field*; *Match the doors*, *Add wall*; *Handle colours*; *Style* with *22 mm*, *Cam switch*, *Rotary*, *Modular*; *Illuminated*; *Show pan ways*; *Export picture…*, *Place on a sheet…*, *Retake*; *Clear*; *Door edge clearance*; *Mark-out spacing*; *Font*). **R4 is reworded in part at step 2 (E149):** it says *No font pickers*, and E149 gives the interface a *Font*; a drawing's and a print's font stays the one font (found at step 0, not in the plan as written). No other rule is turned round: **R23** holds for E156 (its lamp's X1 and X2 are the terminals' names in Properties and the lists; no marking is drawn), and **R22** for E159 (a picture placed on a sheet prints as the picture it is, as a project's pictures do; the drawing stays black on white). E116 turns round in part v0.9 E8's ruling (one canvas, no views bar): an entry's ruling, not a rule.
+- **Rules that bear hardest:** R22 (one drawing, drawn one way: E94's 2D handles go to line only, no colour), R46 and R48 (a device's data governs its part: E92, E93, E142), R42 and R43 (the format moves wherever a step changes what a file must hold: steps 6, 7, 10, 11, 12, 13, 16, 18, 19, 20, 21, 25; the examples and KS-01 are rebuilt; nothing older is converted, so E119's *today's layout sheets become Layout sheets* and E85's *Plates door* moving are the build scripts' to do), R45 (every model generic: no maker's name, mark or distinctive look; the user's product pictures never come in).
+- **No library is added:** E149's fonts are the system's, and E154 uses three.js, in already (v0.9 E18).
+- **One build,** when step 25 is merged, as `CLAUDE.md`'s *Builds* says, with `qa-v0.9.88.md` in the v0.9 folder and the change log on its release.
+
+## 2a. Where the entries meet
+
+- **The panel's surfaces:** E85 (five always there, a net in a row), E150 (top, bottom, internal walls), E90 (the compartments editor that sets doors, backplates and walls), E91 (names without C/R where there's one), E86 (*Arrange as net*), E116 (presets of the one canvas), E119 (the Panel workbench is where all of it is done). Build in that order: the model (step 11), the editor (step 12), the workbench and sheets (step 13), the canvas's views (step 14).
+- **Handles and selectors:** E94 (2D line only, colourways, 3D forms), E98 (*Colour* becomes *Handle colours*), E151 (selector *Style*), E158 (switch disconnector *Style*), E128 and E154 (3D). 2D at step 17; styles at step 18; 3D at steps 22 to 24.
+- **Joined conductors:** E152 (a jumper joins its terminals' conductors) is what E153's busbar uses (a device on a way joined to the incomer without wires): step 8 before step 20.
+- **The 3D view:** E87, E126, E127, E129 first (step 21), then the models (22, 23), the states (24), the picture (25); E159 places E155's picture on a sheet.
+- **Workbench keys and Annotate:** E77 (built) with E99 (Alt shows the keys), E100 (Annotate picked on the panel goes to a sheet), E119 (Alt+4 opens Panel).
+- **The strip window:** E101 with E143 (no drag column) and E144 (amber rows); E102 and E152 (what's offered vs what's allowed).
+- **Set-up marks:** E130 (count agrees, the step marked) with E131 (E68's order kept, the module cards too).
+
+## 3. The order of work
+
+| Step | Entries | Moves on a print |
+|---|---|---|
+| 0 | The fifth build set up: this plan, E80 to E159 in the list, the pictures, the version, `CLAUDE.md`, the change log from v0.9.62 | None |
+| 1 | E80, E81 | None |
+| 2 | E145, E146, E147, E149 | None |
+| 3 | E148 | The network diagrams' sheets (their border) |
+| 4 | E97, E99, E100, E118, E120 | None |
+| 5 | E130, E131, E134, E135, E136, E137, E138, E139, E140 | None |
+| 6 | E132, E133 | None |
+| 7 | E106 to E113 | None on a sheet (the pack isn't one) |
+| 8 | E102, E104, E105, E141, E144, E152 | Sheets with a jumper (its mark, E104); KS-01's case for E152 |
+| 9 | E101, E143, E122, E123, E124, E125 | None |
+| 10 | E103 | KS-01's strip sheet (a fused-over-feed-through block, the case) |
+| 11 | E85, E86, E91, E150 | Layout sheets naming a surface (*Backplate: C1 R1* to *Backplate*); KS-01's label plates sheet (its plates on its door); KS-01's case for E150 (a bottom gland plate) |
+| 12 | E90 | KS-01's layout sheet with the internal wall case |
+| 13 | E119 (R40) | None (a sheet's badge isn't printed) |
+| 14 | E116, E89, E82, E83, E84, E88, E121 | KS-01's case for E88 (rail on a side wall) |
+| 15 | E117, E114, E115 | None |
+| 16 | E92, E93, E95, E96, E98, E142 | None (Check's snapshot moves) |
+| 17 | E94 (2D) | Door layouts with a handle (CP-01, CP-02, KS-01) |
+| 18 | E151, E157, E158 | KS-01's door and backplate layouts (the cases) |
+| 19 | E156 | KS-01's case: a schematic sheet and its door |
+| 20 | E153 | KS-01's case: a schematic sheet and a layout |
+| 21 | E87, E126, E127, E129 | None |
+| 22 | E154 a: door parts and the enclosure; E128 | None |
+| 23 | E154 b: rail and screwed parts, plant's models | None |
+| 24 | E154 c: states in Simulate | None |
+| 25 | E155, E159 | None (KS-01 holds no 3D picture: see §5) |
+| — | **Build v0.9.88** | |
+
+## 4. The steps
+
+- **Step 0.** The plan in (`docs/design-v0.9.x4.md`); the list level with the folder's (E80 to E159 and the section notes); the pictures from the folder's `mockups\` into `docs/mockups/` (the fourteen in §1, nothing else from there); `package.json` to `0.9.63`; `CLAUDE.md` naming this build; `scripts/changelog.ts` reading from v0.9.62. Nothing of Ferrule changes.
+- **Step 1, E80 (`src/server/app.ts`, `SettingsDialog.svelte`, `EditorView.svelte`, `Picker.svelte`), E81 (`Picker.svelte`).** The server asks GitHub's releases for the latest at start and hourly, silently, nothing sent; *Tell me about beta releases too* (ticked to start). An amber dot on Settings' button, *Update available* by the version, a footer line, a project-list line, each a link to the release page. The development notice across the top of the project list while the version is under 1.0. Tests mock the request; nothing in CI reaches GitHub.
+- **Step 2, E145 (`Tiles.svelte`), E146 (`Modal.svelte`), E147 (the Supplies window), E149 (Settings, the styles).** A tile's title and buttons on its bar where there's room, *···* where there isn't; a middle click on the bar closes it. A window held to the screen when dragged by an edge or corner, 500 × 300 px at least. The Supplies window's *Name* column. *Font* in Settings (§5).
+- **Step 3, E148.** The network diagram's PDF takes the build pack's border.
+- **Step 4, E97, E99, E100, E118, E120.** Properties reopened in Layout as in Draft; Alt held shows each workbench's key; Annotate picked on a panel surface goes to a sheet; a high-contrast drawing cursor; each sheet and the panel's canvas keep their own zoom and centre.
+- **Step 5, Design: E130, E131, E134 to E140.** The set-up count agrees with its steps, each unset step marked, the tip listing them and Check's findings; E68's order on the module cards too; an IO point opens its module with it picked; a module's head coloured by its IO type; its terminals a fly-out from the bottom; *Collapse all* and *Expand all*; *Place as sheet* and *Export PDF* only where they work; Expectations naming the point and going to its IO on the schematic; the bars' order.
+- **Step 6, E132, E133.** *Clear* on a set step; a digital input's wetting and reading voltages typed and checked as a voltage with AC or DC, the common ones offered, the wetting voltage ticked in *Reads*. Format.
+- **Step 7, the pack: E106 to E113.** Tables in one format grouped by piece, *Length, mm*; the header's details in two columns; fields filled in the lists; *Mark-out spacing* (10 mm) in Rules of thumb, passes split by it; a row at centres joined by a dashed line; drill and screw-down steps with their dimensions from the datum, close holes in passes; like operations on one surface near each other one step; a fused terminal drawn with its fuse. Format (the setting).
+- **Step 8, E102, E104, E105, E141, E144, E152.** Jumpers level to level, none offered on earths or across an end plate; the schematic's mark on the block's top edge (a dot each, dashed between); *Connection not set*'s tip; all terminal devices under *Terminals*; a terminal with no device amber; a jumper allowed on any neighbours, joining their conductors (wire numbers, Supplies and Simulate follow), Check flagging one that joins two supplies. KS-01: a case of a jumper as the only link.
+- **Step 9, E101, E143, E122 to E125.** The strip window rearranged (the strip across the top, tags left to right; three columns: terminal devices, a row a terminal with what it does, ends and markers and the bill); no *Drag onto the strip*; a strip placed lying along its rail; its length from its blocks; its name heading its Properties; *Place parts* folds away while placing.
+- **Step 10, E103.** A terminal device of two or three levels says each level's kind; a terminal must suit its level; drawn so in the strip window and the pack. Format. KS-01's case.
+- **Step 11, E85, E86, E91, E150.** Every panel has its door, door inside, left side, backplate and right side, and its top and bottom, always; internal walls where set (two faces each); laid out as E85 says, nothing overlapping; a surface stands with its panel only (KS-01's *Plates door* goes, its plates on its door); *Backplate* and *Door* without C/R where there's one. Rail, trunking, parts, cut-outs and drill holes on the top and bottom as on any surface. Format. KS-01: a bottom gland plate case.
+- **Step 12, E90.** The Panel window's first page: the enclosure's front, *Door* and *Backplate* views, each door with its swing lines (meeting at its hinge), each backplate dashed and named; picked (Shift for several): *Split across*, *Split down*, *Merge* (neighbours), *Remove*, *Match the doors*, *Add wall* (between two picked), a door's hinge side. Merging moves nothing; splitting puts each part on the plate its centre is on, Check flagging any across the line. Format (walls). KS-01: an internal wall case.
+- **Step 13, E119 (R40).** The Layout workbench becomes *Panel* (Alt+4), its tools only there; layout sheets go; spare sheets become *Layout sheets*, where Annotate places views and details; the browser's *Panel* link and *Surface…* go. Every example's layout sheets are rebuilt as Layout sheets with their views and details. R40 reworded (§2). Format.
+- **Step 14, E116, E89, E82, E83, E84, E88, E121.** The net the default on the one canvas, *Door*, *Backplate* and *Field* presets beside it (an edit in one is an edit on the net); Simulate opens on the view showing; the overview frames what's placed; a locked surface's padlock by its name, clicked to unlock; a surface moved leaves the view; names at a surface's top left at a fixed size, outlined round when picked; rail and trunking on side walls; a Check finding opens the canvas with its part picked and framed. KS-01: a side wall's rail.
+- **Step 15, E117, E114, E115.** On the canvas a part's tag and marks at a readable size within it, its physical text true to scale; every on position of a selector shown on; every surface showing its parts' state, whichever is picked.
+- **Step 16, E92, E93, E95, E96, E98, E142.** A part with a device shows its size, not edits it; a door-worked device's two sizes, the body's and the handle's; the part drawn on top picked first, a part over a handle's sweep warned at once; *Door edge clearance* (25 mm) warned; *Colour* only where it does something, an isolator's as *Handle colours*; a device's clearances its own where set, the project's until then. Format.
+- **Step 17, E94 (2D).** Both handles in line only in the door devices' style (*LeverHandle*): the rotary's collar, grip and pointer; the lever's collar, outlined taper and dashed swing. No colour in 2D.
+- **Step 18, E151, E157, E158.** A selector's *Style* (22 mm, Cam switch); a meter mounted on the door (96 mm front, 92 mm cut-out, its body behind), line only in 2D; a switch disconnector's *Style* (Rotary, Modular: 18 mm a pole, one toggle). Format. KS-01's cases.
+- **Step 19, E156.** A push button's device *Illuminated*, with a lamp's colour and voltage: the lamp a symbol of its own on its own rung (X1, X2), one device and tag with the button's contacts; on the door its head hatched as a lens; lit in Simulate when its lamp is. Format. KS-01's case.
+- **Step 20, E153.** The *Assembly* device (pan assemblies only): ways and poles and pitch, rails from the ways, the incomer's place (modular switch disconnector or terminal block), N and E bars from their holes, the outer size typed; placed as one piece, ways and slot as snap points; a device on a way fed from the incomer as E152 joins it; *Show pan ways* (off to start); the pack's one line and one step. Format. KS-01's case.
+- **Step 21, E87, E126, E127, E129.** The 3D view keeps its camera; the door's front hides what's behind it, plates stand on it; a door device stands proud by its own front depth (13 mm for a 22 mm lamp, its device's), the door 2 mm thick (a setting); the 3D view tiled like any window. Format (the setting).
+- **Steps 22 to 24, E154 (with E128).** The models as the list says, each from its device's size, generic, in three PRs: the door's parts and the enclosure (22); the rail and screwed parts and plant's models by class and mark (23); their states while Simulate runs, without the scene being rebuilt (24). Any other kind stays a box.
+- **Step 25, E155, E159.** *Export picture…*: a PNG of the view (1920 × 1080 or twice that, white or clear behind, nothing else in it), with *Front*, *Three-quarter* and *Door open* set views; *Place on a sheet…* puts the picture on a Layout sheet in a box drawn there, kept in the project, *Retake* in its Properties. Format.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E80, the check's failures:** no network, a refusal or a slow answer says nothing and retries at the next hour; GitHub's rate limit (sixty an hour unauthenticated) is never near.
+2. **E149, the fonts offered:** the current interface font first, then faces Windows carries for screen reading (Segoe UI, Verdana, Tahoma, Calibri, Arial); nothing downloaded, nothing bundled.
+3. **E153, *Show pan ways*:** a project setting, off to start, beside the sheet's other drawing settings.
+4. **E155, the clear background** is offered as well as white; the sizes are the view's shape at 1920 or 3840 wide.
+5. **E159, KS-01 carries no 3D picture:** a headless browser's WebGL can't be relied on for the print pictures; a test places a stored picture instead.
+6. **E132, *Clear*** asks nothing: undo brings the entries back.
+7. **E117, the tags' size on the canvas:** the schematic's tag size on screen, smaller only where a part can't hold it.
+
+## 6. Changed during build
+
+- **Step 0, the readiness sweep (18 Dec 2026):** every entry from E80 to E159 is in one step and no other (E154 in three parts), and every file and function an entry points to was there at 0.9.62. Corrected: R4 against E149 (§2). The list's two notes that say *not yet ruled into a build*, and E153's *to rule*, were written before the kickoff, which says all are ruled: read as ruled.
+- **The full suite** takes over twenty minutes where this is built: each step runs its own tests, the interface's and the fixtures' here, and CI's `check` runs the whole suite on each PR before it merges.
+
+## 7. What follows
+
+v0.9's fix builds from testing 0.9.88: entries E160 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159 is a snapshot). v0.10: Verify, v0.8's round two and E359.
