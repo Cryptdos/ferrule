@@ -32,7 +32,7 @@ import { displayTag, elementTexts, tagPrefix } from "./tags";
 import { elementLocked, keepsTag, numberingLocked } from "./locks";
 import { columnOf } from "./geometry";
 import { addressChecks } from "./addresses";
-import { address, isMaster, isSlave, isSwitch, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
+import { address, isMaster, isSlave, isSwitch, lampIn, masterOf, partnerOf, slavesOf, switchPoles } from "./xref";
 import { channelCaps, channelRefuses, drawnOn, fieldPlant, needsChannel, onNetworkOnly } from "./design";
 import { devicesOn, networkChain, portName } from "./network";
 import { Nets, wiringOf } from "./wiring";
@@ -250,6 +250,13 @@ function checkAll(project: Project): Finding[] {
       // A switch worked by a quantity (v0.7 E25) has no coil, by design.
       if (isSlave(el) && el.symbol !== "isolator" && !contactOperator(el) && !masterOf(project, el)) {
         out.push({ level: "warning", message: `${sheetName(page)}: contact ${tag} isn't driven by a coil`, pageId: page.id, ids: [el.id] });
+      }
+      // An illuminated push button's lamp (v0.9 E156): drawn, where its device says it has one; and said where it doesn't.
+      if (el.symbol === "pushbutton") {
+        const dev = deviceById(project, el.device);
+        const lamp = lampIn(project, el);
+        if (dev?.illuminated && !lamp) out.push({ level: "warning", message: `${sheetName(page)}: push button ${tag} is illuminated and its lamp isn't drawn: place an Indicator lamp and pick it as its Lit push button`, pageId: page.id, ids: [el.id] });
+        if (dev && !dev.illuminated && lamp) out.push({ level: "warning", message: `${sheetName(page)}: push button ${tag} has a lamp and its device, ${dev.name}, isn't Illuminated`, pageId: page.id, ids: [el.id, lamp.el.id] });
       }
       // A switch with no contacts apart is just drawn whole (v0.8 E363): only a coil needs some.
       if (el.symbol === "coil" && slavesOf(project, el).length === 0) {

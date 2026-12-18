@@ -644,7 +644,7 @@ export const TOOLS: Tool[] = [
   {
     name: "link",
     description:
-      "Link a contact (NO/NC/changeover/timer contact, or contactor main contacts) to the coil that drives it, or pair two link ends (the bare ends of wires that carry on to another sheet: link_end and other). coil/other null unlinks. A link end's partner becomes the other of the pair: one source, one destination.",
+      "Link a contact (NO/NC/changeover/timer contact, or contactor main contacts) to the coil that drives it, or pair two link ends (the bare ends of wires that carry on to another sheet: link_end and other). coil/other null unlinks. Or put a lamp in a push button whose device is Illuminated (lamp and button): one part with the button's tag; button null takes it out. A link end's partner becomes the other of the pair: one source, one destination.",
     inputSchema: obj(
       {
         project,
@@ -652,6 +652,8 @@ export const TOOLS: Tool[] = [
         coil: { type: ["string", "null"] },
         link_end: { type: "string" },
         other: { type: ["string", "null"] },
+        lamp: { type: "string" },
+        button: { type: ["string", "null"] },
       },
       ["project"],
     ),
@@ -659,7 +661,8 @@ export const TOOLS: Tool[] = [
       edit(ctx, str(a, "project"), (p) => {
         if (typeof a.contact === "string") op.linkContact(p, a.contact, typeof a.coil === "string" ? a.coil : null);
         else if (typeof a.link_end === "string") op.pairLinkEnds(p, a.link_end, typeof a.other === "string" ? a.other : null);
-        else throw new ArgError("Give contact (+ coil) or link_end (+ other)");
+        else if (typeof a.lamp === "string") op.tieLamp(p, a.lamp, typeof a.button === "string" ? a.button : null);
+        else throw new ArgError("Give contact (+ coil), link_end (+ other) or lamp (+ button)");
         return { ok: true };
       }),
   },

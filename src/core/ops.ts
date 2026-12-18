@@ -67,12 +67,12 @@ import { cleanPoints, formLabel, formatQuickEntry, mergePoints, isInputForm, mis
 import { isBlankKey, isWholeNumber, numberTerminals, numbersHidden, terminalById, terminalName, terminalNumber, terminalLabel, terminalsWithoutId } from "./terminals";
 import { isFieldWire, isOrthogonal, nearestPointOnRoute, routeOf, simplifyRoute, wiresOffPart } from "./wires";
 import { turnLinkEnd } from "./routing";
-import { contactMade, isMaster, isSlave, isSwitch, locate, masterOf } from "./xref";
+import { contactMade, isMaster, isSlave, isSwitch, lampIn, locate, masterOf } from "./xref";
 import { barColour, colourCode, knownColour, lampColour, arrowConductor } from "./wirecolours";
 import { arrowBar, autoColourOfLeg, connectedOfColour, fillColours, refollow } from "./legcolours";
 import { levelKinds, levelProblem, stripNames, stripTerminals, terminalSuits, tidyBelow, type StripSetup } from "./strips";
 import { jumperProblem } from "./jumpers";
-import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
+import { DETAIL_ZOOMS, isAngle, TRUNKING_WIDTHS, duplicable, placeOnRail, railPlacement, railRow, railUnder, gaFrame, sheetToGa, allDetails, detailOf, detailSpace, doorCells, doorOwner, doorPanes, ENCL, paneName, paneRef, panelPlates, plateRect, wallName, gaSize, isWallView, freeHandlesOutOfLine, panelFront, panelWall, plateBehind, plateCell, plateNames, surfaceName, wallSize, fitScale, fitZoom, frameOf, itemStrip, stripSize, nextDetailLetter, sheetTakes, syncDetailFrames, viewTakes, isView, viewScales, GA_SCALES, gaItemDevice, setDoorLegend, moduleGaSize, deviceSize, suitsKey, gaSizes, handleTie, hasDoorHandle, placedParts, plateOffset, wontGo, earthBarSize, fitEarthBar, doorDevicePart, handleSize, deviceById, syncButtonLamps, METER_FRONT, partDeviceSize, doorDeviceSize, withRailKit, DIN_RAIL_MM, runsUp, onTrunking, gaItemName, wholeMm, isDoorView, isSideView, sideSize } from "./ga";
 import { panelDataJson, type PanelSet, type PanelDataRow } from "./annotations";
 import { netPlaces } from "./panelview";
 export { earthBarSize } from "./ga";
@@ -1108,6 +1108,35 @@ export function linkContact(project: Project, contactId: string, coilId: string 
   // Driven by a selector (v0.8 E363): made in the positions it says, I to start; drawn closed where that's its rest.
   if (m.el.symbol === "selector") setContactMade(project, c.el.id, contactMade(project, c.el));
   else delete c.el.params.made;
+}
+
+/**
+ * Put a lamp in a push button (v0.9 E156), or take it out (null): an illuminated push button, its lamp drawn on a rung
+ * of its own with the button's tag and device. One lamp a button; a button whose device isn't *Illuminated* takes none.
+ * Off the door as a lamp of its own.
+ */
+export function tieLamp(project: Project, lampId: string, buttonId: string | null): void {
+  const l = locate(project, lampId);
+  if (l?.el.symbol !== "lamp") throw new OpError("That isn't a lamp");
+  if (!buttonId) {
+    unlinkAll(project, l.el, () => false);
+    syncButtonLamps(project);
+    return;
+  }
+  const b = locate(project, buttonId);
+  if (b?.el.symbol !== "pushbutton") throw new OpError("A lamp goes in a push button");
+  const tag = displayTag(b.el, project);
+  const other = lampIn(project, b.el);
+  if (other && other.el.id !== lampId) throw new OpError(`${tag} has a lamp already`);
+  const dev = deviceById(project, b.el.device);
+  if (dev && !dev.illuminated) throw new OpError(`${tag}'s device, ${dev.name}, isn't Illuminated: tick it in Devices`);
+  unlinkAll(project, l.el, () => false);
+  l.el.links.push(b.el.id);
+  b.el.links.push(l.el.id);
+  l.el.tag = "";
+  delete l.el.params.locked;
+  for (const pg of project.pages) if (pg.gaItems) pg.gaItems = pg.gaItems.filter((it) => !(it.refs?.length === 1 && it.refs[0] === lampId));
+  syncButtonLamps(project);
 }
 
 /**
@@ -3919,6 +3948,15 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (n !== undefined && !(n >= 0)) throw new OpError("A clearance is in mm, 0 or more");
     if (n !== undefined) dev[k] = n;
     else delete dev[k];
+  }
+  // A push button with a lamp in it (v0.9 E156): unticked, what's its lamp's goes.
+  if ("illuminated" in patch) {
+    if (patch.illuminated && dev.kind === "pushbutton") dev.illuminated = true;
+    else if (dev.illuminated) {
+      delete dev.illuminated;
+      delete dev.takes;
+      delete dev.va;
+    }
   }
   // Its style (v0.9 E151, E158): a selector's, a switch disconnector's; a modular one has no handle.
   if ("style" in patch) {

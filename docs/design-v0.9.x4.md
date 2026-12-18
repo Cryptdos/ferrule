@@ -158,6 +158,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 18, PR 522 (E157).** Ferrule knows an energy meter by its plant's mark, so KS-01's P18-33 is marked one now and its view on sheet 18 gains the *kWh* box: sheets 12, 18 and 22 move (§3 named the door's and the backplate's). Its cut-out isn't drawn on its front, 2 mm inside its edge: it's on the inside of the door and in the pack.
 - **Step 18, PR 522 (E158).** A *Modular* device put on an isolator worked through the door in Draft is let be: its handle is drawn as a usual one's. A thing for Check to say, perhaps: not in the entry, so not built.
 - **Step 18, PR 522.** KS-01's cases: SOURCE's cam switch (sheet 21's door) and MAINS's isolator, now *Modular* (sheet 13's backplate); neither's drawing moves, as ruled. The 3D halves of E151, E157 and E158 are in steps 22 and 23, where each entry is ticked.
+- **Step 19, PR 523 (E156).** One *Colour* on the device is its head's and its lamp's: the head is the lens. Empty, it's the colour the lamp's drawn with. An emergency stop or a key head can be *Illuminated* too; the door shows those as they were. The lamp keeps its own label on the sheet, and has no *Legend*, as it isn't on the door.
+- **Step 19, PR 523.** KS-01's case is START on sheet 23 (*Filter lamps*), beside FANS, its lamp lit by FANS ON's contact, and on the door (sheets 12 and 22). FANS ON has a contact now, so Check's *has no contacts* for it goes.
 
 ## 7. What follows
 

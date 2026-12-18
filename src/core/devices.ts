@@ -195,8 +195,10 @@ export interface DeviceEntry {
   prints?: string;
   /** A distribution block's ways (v0.5 A23): Check warns when a block needs more. */
   ways?: number;
-  /** A push button's colour (v0.8 E141). */
+  /** A push button's colour (v0.8 E141), a lamp's, or an illuminated push button's lamp's. */
   colour?: string;
+  /** A push button with a lamp in it (v0.9 E156): its colour, what it takes and what it draws are its lamp's. */
+  illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
   /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
@@ -398,8 +400,11 @@ export interface ProjectDevice {
   /**
    * A push button's colour (v0.8 E141), a code from `BUTTON_COLOURS`; with none, black. Shown on the door layout only.
    * A lamp's (v0.8 E264): set, every lamp given the device is that colour, its own kept under it; empty, its own stands.
+   * An illuminated push button's is its lamp's.
    */
   colour?: string;
+  /** A push button with a lamp in it (v0.9 E156): its colour, what it takes and what it draws are its lamp's. */
+  illuminated?: boolean;
   /** Its door cut-out (v0.8 E297), mm, as typed: *22.3* round or *92 x 92*. Set, every door device given it takes it. */
   cutout?: string;
   /** A terminal device's levels (v0.8 E316): 1, 2 or 3; one of two takes two terminals that follow each other. */
@@ -528,7 +533,7 @@ export const styleOf = (kind: unknown, v: unknown): "cam" | "modular" | undefine
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && d.style !== "modular") || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -562,6 +567,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(Array.isArray(o.diReads) && sortDigital(o.diReads.map(String)).length ? { diReads: sortDigital(o.diReads.map(String)) } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
+    ...(o.kind === "pushbutton" && o.illuminated === true ? { illuminated: true as const } : {}),
     // A push button's or a lamp's alone (v0.9 E98): an isolator's is its handle's colours.
     ...(typeof o.colour === "string" && o.kind !== "isolator" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),
     ...(typeof o.cutout === "string" && CUTOUT_RE.test(o.cutout) ? { cutout: o.cutout.trim() } : {}),
@@ -681,13 +687,14 @@ export function deviceLabel(d: Pick<ProjectDevice, "name" | "maker" | "part" | "
  * and draws, a supply what it gives with its rating and efficiency, a relay
  * its poles, a block its ways. A device for anything says all of it.
  */
-export function deviceSays(kind: string): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean; terminal: boolean } {
+export function deviceSays(kind: string, illuminated = false): { takes: boolean; gives: boolean; poles: boolean; ways: boolean; comms: boolean; rated: boolean; terminal: boolean } {
   const any = !kind;
   return {
     // What it can do on a network (v0.7 E22): a controller's module or plant.
     comms: any || ["module", "plant"].includes(kind),
     // A motor and a socket outlet are loads too (v0.8 E106, E111): what they take and draw.
-    takes: any || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "motor", "socket"].includes(kind),
+    // An illuminated push button's lamp is one (v0.9 E156).
+    takes: any || illuminated || ["relay", "contactor", "timer", "lamp", "transformer", "module", "plant", "motor", "socket"].includes(kind),
     gives: any || ["transformer", "module", "plant"].includes(kind),
     // A switching or protective part's poles are its part's (v0.8 E291) as well as a relay's for Check.
     poles: any || ["relay", "contactor", "timer", "mcb", "isolator", "fuse", "pushbutton", "selector"].includes(kind),
