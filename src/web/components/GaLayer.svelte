@@ -18,6 +18,7 @@
     detailLabel,
     frameCaption,
     frameView,
+    isDoorMeter,
     isDoorView,
     isSideView,
     isWallView,
@@ -683,6 +684,18 @@
           {#if c}
             <text class="dimtext halo" x={cx} y={y + h + SMALLEST * 2.3} text-anchor="middle">{cutoutText(cs)}</text>
           {/if}
+        {/if}
+      {:else if isDoorMeter(project, page, it)}
+        <!-- An energy meter through the door (v0.9 E157), line only: its square front, its display and its four buttons;
+             its name under it, or on the panel's canvas on its display. Its cut-out is on the door's drilling. -->
+        <rect class="device" {x} {y} width={w} height={h} />
+        <rect class="button" x={x + w * 0.12} y={y + h * 0.13} width={w * 0.76} height={h * 0.5} />
+        {#each [0.2, 0.4, 0.6, 0.8] as f (f)}<circle class="button" cx={x + w * f} cy={y + h * 0.81} r={Math.min(w, h) * 0.055} />{/each}
+        {#if screen}
+          {@const ts = fitLabel(text, w * 0.76, h * 0.5)}
+          <text class="tag" x={x + w / 2} y={y + h * 0.38} font-size={ts.size} text-anchor="middle" dominant-baseline="central">{text}</text>
+        {:else}
+          <text class="tag halo" x={x + w / 2} y={y + h + SMALLEST * 1.05} font-size={SMALLEST} text-anchor="middle">{text}</text>
         {/if}
       {:else}
         {@const n = it.refs?.length ?? 0}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES } from "../../core/devices";
+  import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES, hasFront } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
@@ -88,7 +88,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -336,7 +336,7 @@
       <section>
         <h4>Size and print</h4>
         <div class="row" title="Width × height as seen on the backplate (along the rail × up the panel), and depth, from the datasheet's dimensions">
-          <span>{dev.kind === "isolator" ? "Body W × H × D" : "W × H × D"}</span>
+          <span>{hasFront(dev) ? "Body W × H × D" : "W × H × D"}</span>
           <span class="wh">
             <input class="mm" type="number" min="1" step="0.1" value={dev.w} onchange={(e) => num(e.currentTarget.value) > 0 && save({ w: num(e.currentTarget.value) })} /> ×
             <input class="mm" type="number" min="1" step="0.1" value={dev.h} onchange={(e) => num(e.currentTarget.value) > 0 && save({ h: num(e.currentTarget.value) })} /> ×
@@ -432,7 +432,26 @@
               </span>
             </div>
           {/if}
-          {#if dev.kind === "isolator"}
+          {#if dev.kind === "selector" || dev.kind === "isolator"}
+            <!-- Its style (v0.9 E151, E158): how the 3D view shows it; on the drawings it's as it was. -->
+            <label class="row" title={dev.kind === "selector" ? "22 mm: a bezel and a knob with a bar grip, its contact blocks behind the door. Cam switch: a square front plate and a lever. The 3D view shows which; its drawing is the same" : "Rotary: worked by its front handle, or a handle on the door. Modular: on a DIN rail, 18 mm a pole, one toggle across its poles. The 3D view shows which"}>Style
+              <select value={dev.style ?? ""} onchange={(e) => save({ style: (e.currentTarget.value || undefined) as DeviceEntry["style"] })}>
+                <option value="">{dev.kind === "selector" ? "22 mm" : "Rotary"}</option>
+                {#if dev.kind === "selector"}<option value="cam">Cam switch</option>{:else}<option value="modular">Modular</option>{/if}
+              </select>
+            </label>
+            {#if dev.style === "cam"}
+              <!-- Its front plate on the door, apart from its body behind it (v0.9 E93). -->
+              <div class="row" title="Its front plate on the door. Empty, as wide and as high as its body, under Size and print">
+                <span>Front plate</span>
+                <span class="wh">
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleW ?? ""} placeholder={String(dev.w)} aria-label="Front plate's width, mm" onchange={(e) => save({ handleW: num(e.currentTarget.value) || undefined })} /> ×
+                  <input class="mm" type="number" min="1" step="0.1" value={dev.handleH ?? ""} placeholder={String(dev.h)} aria-label="Front plate's height, mm" onchange={(e) => save({ handleH: num(e.currentTarget.value) || undefined })} /> mm
+                </span>
+              </div>
+            {/if}
+          {/if}
+          {#if dev.kind === "isolator" && dev.style !== "modular"}
             <!-- Its door handle (v0.9 E7): rotary, as drawn before, or a lever on its shaft, its arm's length. -->
             <label class="row" title="How it's worked through the door: a rotary grip, or a lever on a shaft, drawn at its length with its swing between off and on, and Check says where its swing crosses another part or a plate">Handle
               <select value={dev.handle ?? "rotary"} onchange={(e) => save({ handle: e.currentTarget.value === "lever" ? "lever" : undefined })}>
@@ -461,7 +480,7 @@
               </label>
             {/if}
           {/if}
-          {#if dev.kind === "selector" || dev.kind === "isolator"}
+          {#if dev.kind === "selector" || (dev.kind === "isolator" && dev.style !== "modular")}
             <!-- Its positions' angles (v0.9 E26), as a clock face: a selector's left to right, a handle's 0 and I; each in
                  7.5° steps from straight up. Unset, the defaults. -->
             {@const n = dev.kind === "isolator" ? 2 : (dev.positions ?? 2)}

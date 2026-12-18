@@ -1964,6 +1964,12 @@ export function handleSize(project: Project, el: Element): { w: number; h: numbe
   return { w: dev?.handleW ?? s.w, h: dev?.handleH ?? s.h, from: dev?.handleW || dev?.handleH ? "device" : "default" };
 }
 
+/** A panel meter's front to start (v0.9 E157): a square face in a square hole. */
+export const METER_FRONT = { w: 96, h: 96, cutout: "92 x 92" } as const;
+/** An energy meter on a door front (v0.9 E157): drawn by its front, its display and its buttons. */
+export const isDoorMeter = (project: Project, page: Page, it: GaItem): boolean =>
+  it.kind === "device" && !!it.module && page.ga?.view === "door-front" && project.plant.find((x) => x.id === it.module)?.mark === "meter";
+
 /**
  * The size a placed part takes from its device (v0.9 E92), the way it's turned: null where it has none (its own size, as
  * typed), and for what's sized another way, a door device (`doorDeviceSize`) or a terminal strip (its blocks).
@@ -1983,7 +1989,8 @@ export function doorDeviceSize(project: Project, it: Pick<GaItem, "kind" | "refs
   if (!dp) return null;
   if (dp.kind === "handle") return handleSize(project, dp.el);
   const dev = deviceById(project, dp.el.device);
-  if (dev) return { w: dev.w, h: dev.h, from: "device" };
+  // A cam switch's front plate (v0.9 E93, E151), where its device gives it a size of its own.
+  if (dev) return { w: (dev.style === "cam" && dev.handleW) || dev.w, h: (dev.style === "cam" && dev.handleH) || dev.h, from: "device" };
   const s = gaSizes(project).door!;
   return { w: s.w, h: s.h, from: "default" };
 }

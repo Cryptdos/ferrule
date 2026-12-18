@@ -57,7 +57,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
     const tables = pack.filter((p) => p.tables).flatMap((p) => p.tables!);
     const holes = tables.filter((t) => t.title === "Holes").flatMap((t) => t.rows);
     expect(holes).toContainEqual(["Door", "Ø22.3", expect.any(String)]);
-    expect(holes).toContainEqual(["Door", "95 × 95 cut-out", "1"]);
+    expect(holes).toContainEqual(["Door", "92 × 92 cut-out", "1"]);
     expect(holes.some((r) => r[0] === "Backplate C2" && r[1] === "Ø2")).toBe(true);
     expect(tables.filter((t) => t.title === "Parts to fit").flatMap((t) => t.rows).length).toBeGreaterThan(5);
   });

@@ -2064,9 +2064,9 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   linkContact(p, apartMains.id, sw3.id);
   setContactMade(p, apartOff.id, [0, 2]);
   setContactMade(p, apartMains.id, [1]);
-  // E377 (v0.8.x16, step 14): SOURCE on sheet 21's door, a cam switch with a 64 mm square face and its own legend
+  // E377 (v0.8.x16, step 14): SOURCE on sheet 21's door, a cam switch (its *Style*, v0.9 E151) with a 64 mm square face and its own legend
   // plate, its cut-out 30 mm: a 30 mm knob on its face, MAINS, OFF and GEN on it, and no legend plate made for it.
-  setDevices(p, [`el:${sw3.id}`], addProjectDevice(p, { name: "Cam switch 64 mm, own plate", maker: "Maker A", part: "CAM-64", kind: "selector", w: 64, h: 64, d: 80, cutout: "30", ownPlate: true }).id);
+  setDevices(p, [`el:${sw3.id}`], addProjectDevice(p, { name: "Cam switch 64 mm, own plate", maker: "Maker A", part: "CAM-64", kind: "selector", w: 64, h: 64, d: 80, cutout: "30", ownPlate: true, style: "cam" }).id);
   addGaItem(p, platesSheet.id, { kind: "device", x: 770, y: 30, w: 64, h: 64, refs: [sw3.id] });
   // E378: on the backplate, an upright rail at the top, the relay and the timer from Contacts on it, turned, each with
   // its arrow.
@@ -2084,19 +2084,20 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   // v0.9 E4: the panel 250 mm deep, and its right side, a view of it on sheet 12 beside the door's. On
   // it, IN's fan (sheet 29), its device ticked *Side*, 80 mm deep; behind it, at the plate's right edge, MAINS (Q14-6),
   // given a deep body, 120 mm: they meet inside the enclosure, and Check says so, naming both. Moved up clear, nothing.
-  setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120 }).id);
+  setDevices(p, [`el:${qm.id}`], addProjectDevice(p, { maker: "Maker A", name: "Isolator 2P 63 A, deep body", part: "ISO-63D", kind: "isolator", w: 36, h: 90, d: 120, style: "modular" }).id); // modular (v0.9 E158): one toggle across its poles
   const fanDev = addProjectDevice(p, { maker: "Maker A", name: "Filter fan 120 mm", part: "FAN-120", kind: "plant", w: 120, h: 120, d: 80, mounting: ["side"] });
   setDevices(p, [`plant:${plant.fanIn!.id}`], fanDev.id);
   const rightSide = surface("side-right");
   addGaItem(p, rightSide.id, { kind: "device", x: 60, y: 230, w: 120, h: 120, refs: [], module: plant.fanIn!.id });
   placeView(p, doorSheet.id, rightSide.id, [165, 0]);
-  // v0.9 E5, E6: on the door, the energy meter (P18-33, sheet 18), its face 100 × 100 and its cut-out 95 × 95, both
-  // drawn, the lip resting on the door; the fan's cut-out 112 × 112 in its 120 face; DOOR ISOLATOR's handle with its
+  // v0.9 E5, E6, E157: on the door, the energy meter (P18-33, sheet 18, marked one), its front 96 × 96 drawn with its
+  // display and its buttons, its cut-out 92 × 92 in the pack and from inside, the lip resting on the door; the fan's cut-out 112 × 112 in its 120 face; DOOR ISOLATOR's handle with its
   // device's cut-out, 22.5 round. Take the handle's off (its device's *Cut-out* emptied): Check warns, naming it, and
   // the pack marks *cut-out not set* at its centre.
-  const meterDev = addProjectDevice(p, { maker: "Maker A", name: "Energy meter, panel mounted 100 × 100", part: "EM-100", kind: "plant", w: 100, h: 100, d: 60, cutout: "95x95", mounting: ["door"] });
+  const meterDev = addProjectDevice(p, { maker: "Maker A", name: "Energy meter, panel mounted 96 × 96", part: "EM-96", kind: "plant", w: 96, h: 96, d: 60, cutout: "92 x 92", mounting: ["door"] });
   setDevices(p, [`plant:${mtr.id}`], meterDev.id);
-  addGaItem(p, doorFront.id, { kind: "device", x: 270, y: 75, w: 100, h: 100, refs: [], module: mtr.id });
+  setPlantDesign(p, mtr.id, { mark: "meter" });
+  addGaItem(p, doorFront.id, { kind: "device", x: 272, y: 77, w: 96, h: 96, refs: [], module: mtr.id });
   updateProjectDevice(p, fanDev.id, { cutout: "112x112" });
   updateProjectDevice(p, q1.device!, { cutout: "22.5" });
   // v0.9 E7: DOOR ISOLATOR's handle a lever, 80 mm from its shaft, its swing light from 0 up to I at its right, clear of

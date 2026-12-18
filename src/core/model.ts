@@ -102,8 +102,9 @@ export const FORMAT = "ferrule";
  * 98: v0.9.x4 step 12 (v0.9 E90), a modular door's doors each where it is (`doors`, in place of `columns`).
  * 99: v0.9.x4 step 13 (v0.9 E119), no spare sheets (`spare`): a sheet of annotations, views and details is a Layout sheet.
  * 100: v0.9.x4 step 16 (v0.9 E93, E96, E98, E142), an isolator's device's handle's own size and colours, *Door edge clearance*.
+ * 101: v0.9.x4 step 18 (v0.9 E151, E158), a selector's and a switch disconnector's device's *Style*.
  */
-export const FORMAT_VERSION = 100;
+export const FORMAT_VERSION = 101;
 
 export type ParamValue = string | number | boolean;
 
