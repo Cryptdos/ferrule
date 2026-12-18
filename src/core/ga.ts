@@ -2075,7 +2075,7 @@ export const DOOR_CODE_GAP = 0.4;
  * centre, down, to its baseline: placed by the capitals' height, not the font's middle line, so the code sits in the
  * middle of the circle (E224).
  */
-export function doorCode(lines: string[], radius: number, smallest: number): { size: number; baselines: number[] } | null {
+export function doorCode(lines: string[], radius: number, smallest: number, largest = Infinity): { size: number; baselines: number[] } | null {
   const n = lines.length;
   if (!n || radius <= 0) return null;
   // At size 1: the widest line, and the block's height from the top of the first capitals to the last baseline.
@@ -2083,7 +2083,7 @@ export function doorCode(lines: string[], radius: number, smallest: number): { s
   const h1 = n * CAP_HEIGHT + (n - 1) * DOOR_CODE_GAP;
   // Its corners kept a little in from the circle; at the smallest size they may reach it, as before (E141).
   const k = Math.hypot(w1 / 2, h1 / 2);
-  const size = Math.max((radius * 0.86) / k, Math.min(smallest, radius / k));
+  const size = Math.min(largest, Math.max((radius * 0.86) / k, Math.min(smallest, radius / k)));
   if (size < smallest) return null;
   const top = (-h1 * size) / 2;
   return { size, baselines: lines.map((_, i) => top + size * (CAP_HEIGHT + i * (CAP_HEIGHT + DOOR_CODE_GAP))) };
@@ -2174,6 +2174,16 @@ export function selectorAngle(el: Element, pos: number, project?: Project): numb
   const n = selectorCount(el);
   const i = n === 2 ? (pos ? 1 : 0) : n === 3 ? (pos === 1 ? 0 : pos === 2 ? 2 : 1) : Math.max(0, Math.min(3, pos - 1));
   return selectorAngles(project, el)[i]!;
+}
+
+/**
+ * Whether a selector is on where it stands (v0.9 E114): every position but OFF. OFF is the one whose word says so
+ * (*OFF* or *0*); with none, its 0, which a switch of four positions doesn't have.
+ */
+export function selectorOn(el: Element, pos: number): boolean {
+  const off = (k: number) => /^(off|0)$/i.test(String(el.params[`pos${k}`] ?? "").trim());
+  const named = [0, 1, 2, 3, 4].filter((k) => (selectorCount(el) === 4 ? k > 0 : k < selectorCount(el)) && off(k));
+  return named.length ? !named.includes(pos) : pos !== 0;
 }
 
 /** The label plate a door device sits on, if any: the one its middle is on. */

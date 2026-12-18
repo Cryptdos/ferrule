@@ -79,6 +79,7 @@
     gaFrame,
     mmToUnits,
     nearestDimTarget,
+    selectorOn,
     sheetTakes,
     sheetToGa,
     snapToRail,
@@ -1434,10 +1435,12 @@
     if (e.button !== 0) return;
     const pt = toUnits(e);
     // The panel seen whole (v0.9 E8): a click on another surface works on it there.
+    // In Simulate one on a part that operates works it too (v0.9 E115): its surface shows it as clickable as this one's.
+    const there = sim ? doorPartAt(pt) : null;
     const other = surfaceAt(pt);
     if (other) {
       workOn(other);
-      return;
+      if (!there) return;
     }
 
     if (sim) {
@@ -1452,7 +1455,7 @@
       // contact, as in Draft (v0.8 E156). The table isn't dragged here: nothing is edited in Simulate.
       if (hitTable(pt)) return;
       // A door device is its schematic part (v0.8 E223), held, latched, stepped or turned as that is.
-      const hit = hitElement(pt) ?? doorPartAt(pt);
+      const hit = (other ? null : hitElement(pt)) ?? there;
       const input = hit ? simInputAt(hit, pt) : null;
       // Alt and a click latches it (v0.8 E206; it was Shift).
       if (input && sim.isPress(input) && !held(e, "sim-latch")) {
@@ -1957,7 +1960,8 @@
   /**
    * Simulate on a door (v0.8 E223): each door device whose schematic part is worked in Simulate (a push button, a
    * selector, an isolator's handle, an emergency stop), where it's drawn on this sheet, or through a frame that shows
-   * it; its outline as a picked item's. A click on one is a click on its part: the door has no logic of its own.
+   * it; its outline as a picked item's. A click on one is a click on its part: the door has no logic of its own. On the
+   * panel's canvas, every surface's it shows, whichever is worked on (v0.9 E115).
    */
   const doorInputs = $derived.by((): { el: Element; r: { x: number; y: number; w: number; h: number } }[] => {
     if (!sim || !page.ga) return [];
@@ -1966,18 +1970,27 @@
       const dp = it.kind === "device" ? doorDevicePart(editor.project, it) : null;
       if (dp && r && dp.kind !== "lamp" && sim!.isInput(dp.el.id)) out.push({ el: dp.el, r });
     };
-    if (page.ga.view === "door-front") for (const it of page.gaItems ?? []) take(it, gaRect(it));
-    // On a backplate or a side (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as on the schematic.
-    if (page.ga.view === "backplate" || page.ga.view === "side-left" || page.ga.view === "side-right" || page.ga.view === "door-back")
-      for (const it of page.gaItems ?? []) {
-        if (it.kind !== "device" || it.part || it.refs?.length !== 1) continue;
-        const el = page.ga && editor.project.pages.flatMap((p) => p.elements).find((e) => e.id === it.refs![0]);
-        const r = gaRect(it);
-        if (el && r && (sim!.isInput(el.id) || sim!.isFlaggable(el.id) || sim!.pushCoil(el.id))) out.push({ el, r });
-      }
+    const els = new Map(editor.project.pages.flatMap((p) => p.elements.map((e) => [e.id, e] as const)));
+    const surface = (pg: Page, at: (it: GaItem) => { x: number; y: number; w: number; h: number } | null) => {
+      if (pg.ga!.view === "door-front") for (const it of pg.gaItems ?? []) take(it, at(it));
+      // On a backplate, inside the door or on a wall (v0.9 E11): a breaker, a fuse, an isolator, a coil's flag, clicked as
+      // on the schematic.
+      else if (pg.ga!.view !== "detail")
+        for (const it of pg.gaItems ?? []) {
+          if (it.kind !== "device" || it.part || it.refs?.length !== 1) continue;
+          const el = els.get(it.refs[0]!);
+          const r = at(it);
+          if (el && r && (sim!.isInput(el.id) || sim!.isFlaggable(el.id) || sim!.pushCoil(el.id))) out.push({ el, r });
+        }
+    };
+    surface(page, gaRect);
+    for (const s of picture ?? []) if (s.page.id !== page.id && s.page.ga) surface(s.page, (it) => partBox(s, it));
     for (const v of frameViews) if (v.page.ga?.view === "door-front") for (const it of throughSeen(v)) take(it, throughOutline(v, it));
     return out;
   });
+  /** Whether what operates is shown on (SM-1): a selector in any position but OFF (v0.9 E114); a coil or poles, flagged by hand. */
+  const shownOn = (el: Element): boolean =>
+    !!sim && (!sim.isInput(el.id) ? !!sim.flagOf(sim.pushCoil(el.id) ?? el.id) : el.symbol === "selector" ? selectorOn(el, sim.value(el.id)) : sim.value(el.id) === 1);
   /** The schematic part a door device under the pointer works, in Simulate (v0.8 E223). */
   const doorPartAt = (pt: Vec): Element | null => doorInputs.find((d) => pointInRect(pt, d.r, 0))?.el ?? null;
 
@@ -3014,6 +3027,7 @@
     positions={simPositions}
     colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
     gaNames={editor.gaNames && !!page.ga}
+    gaScreen={picture ? px : undefined}
     {gaPreview}
     {around}
     {simParts}
@@ -3047,7 +3061,7 @@
               <!-- What operates is outlined in orange (SM-1): a contactor's poles too, pushed in by hand (v0.8 E119). -->
               <rect
                 class="sim-input"
-                class:active={sim.isInput(el.id) ? sim.value(el.id) === 1 : !!sim.flagOf(sim.pushCoil(el.id) ?? el.id)}
+                class:active={shownOn(el)}
                 x={el.pos[0] + g.bbox.x - 0.4}
                 y={el.pos[1] + g.bbox.y - 0.4}
                 width={g.bbox.w + 0.8}
@@ -3115,7 +3129,7 @@
         {#each doorInputs as d, i (i)}
           <!-- A door device that works its part (v0.8 E223), outlined in orange as the part is (SM-1), over the door so a
                plate doesn't hide it. -->
-          <rect class="sim-input door" class:active={sim.value(d.el.id) === 1} x={d.r.x - 0.3} y={d.r.y - 0.3} width={d.r.w + 0.6} height={d.r.h + 0.6} />
+          <rect class="sim-input door" class:active={shownOn(d.el)} x={d.r.x - 0.3} y={d.r.y - 0.3} width={d.r.w + 0.6} height={d.r.h + 0.6} />
         {/each}
       {/if}
       {#each page.gaItems ?? [] as it (it.id)}
@@ -3849,6 +3863,14 @@
   }
   .panelled .sel {
     stroke-dasharray: 5px 3px;
+  }
+  .panelled .sim-input {
+    vector-effect: non-scaling-stroke;
+    stroke-width: 1.5px;
+    stroke-dasharray: 5px 3px;
+  }
+  .panelled .sim-input.active {
+    stroke-dasharray: none;
   }
   .surface-box {
     fill: var(--panel);

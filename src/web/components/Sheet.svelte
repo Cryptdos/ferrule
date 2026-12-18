@@ -37,6 +37,7 @@
     positions = null,
     colourCheck = false,
     gaNames = false,
+    gaScreen = undefined,
     around = null,
     simParts = null,
     gaPreview = null,
@@ -71,6 +72,8 @@
     colourCheck?: boolean;
     /** A layout's devices by their names (v0.8 E381): on screen only. */
     gaNames?: boolean;
+    /** On the panel's canvas (v0.9 E117): one screen pixel in units, so parts' tags and marks are one size on screen. */
+    gaScreen?: number;
     /** The panel's other surfaces drawn round this one (v0.9 E8), each moved by `dx`, `dy` units, at `scale`. */
     around?: { page: Page; dx: number; dy: number; scale: number; w: number; h: number }[] | null;
 
@@ -254,10 +257,10 @@
     <g class="around" transform="translate({a.dx} {a.dy})">
       <!-- On paper, as the surface worked on is, with room for its title and sizes. -->
       <rect class="paper" x={GA_ORIGIN[0] - 6} y={GA_ORIGIN[1] - 9} width={a.w + 12} height={a.h + 14} />
-      <GaLayer {project} page={a.page} zoomScale={a.scale} whole={{ plain: false }} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} />
+      <GaLayer {project} page={a.page} zoomScale={a.scale} whole={{ plain: false }} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} screen={gaScreen} />
     </g>
   {/each}
-  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} />{/if}
+  {#if page.ga}<GaLayer {project} {page} preview={gaPreview} lit={litLamps} {ops} {positions} live={simParts} names={gaNames} screen={gaScreen} />{/if}
   {#each around?.length ? [] : drawOrder as el (el.id)}
     {@const o = offset?.(el.id)}
     <!-- Its DXF layer by what it is (v0.7 E20): a part, an annotation, or a layout item. -->
