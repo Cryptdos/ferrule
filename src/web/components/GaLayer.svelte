@@ -496,52 +496,50 @@
         <!-- A legend on a label plate is the plate's engraving: words alone, no box (E226), as a selector's (E192). -->
         {@const onPlate = ownPlate || !!plateUnder(page, it, lgm ? { x: lgm.x, y: lgm.y, w: lgm.w, h: lgm.h } : null)}
         {#if ownPlate || bigFace}<rect class="face" {x} {y} width={w} height={h} />{/if}
-        {#if dp.kind === "handle" && leverOf(project, it)}
-          <!-- A lever handle (v0.9 E7): its boss on the door, its arm from the shaft at its real length, up at 0 (off),
-               to the right at I (on), and its swing between the two shown light; turned to I in Simulate while it's on. -->
-          {@const lv = leverOf(project, it)!}
-          {@const on = !!ops?.[dp.el.id]}
-          {@const L = u(lv.length)}
-          <!-- Its 0 and I at its device's angles (v0.9 E26), 0 up and I at 3 unless set; its swing the arc between. -->
-          {@const [a0, a1] = handleAngles(project, dp.el)}
-          {@const dir = (a: number) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
-          {@const ax = dir(on ? a1 : a0)}
-          {@const d0 = dir(a0)}
-          {@const d1 = dir(a1)}
-          {@const aw = Math.max(0.35, Math.min(w, h) * 0.1)}
-          <path class="lever-swing" d="M {cx} {cy} L {cx + d0[0]! * L} {cy + d0[1]! * L} A {L} {L} 0 {Math.abs(a1 - a0) > 180 ? 1 : 0} {a1 > a0 ? 1 : 0} {cx + d1[0]! * L} {cy + d1[1]! * L} Z" />
-          <rect class="device" {x} {y} width={w} height={h} />
-          <line class="lever" x1={cx} y1={cy} x2={cx + ax[0]! * L} y2={cy + ax[1]! * L} style:stroke-width={aw} />
-          <circle class="collar" {cx} {cy} r={Math.min(w, h) * 0.16} />
-          {@const ms = markIn(r * 0.4)}
-          <text class="mark" x={cx + dir(a0 - 20)[0]! * r * 0.75} y={cy + dir(a0 - 20)[1]! * r * 0.75 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">0</text>
-          <text class="mark" x={cx + dir(a1 + 20)[0]! * r * 0.75} y={cy + dir(a1 + 20)[1]! * r * 0.75 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">I</text>
-          {@render under(text, cx, x, y, w, h)}
-        {:else if dp.kind === "handle"}
-          <!-- A rotary isolator's handle drawn as it looks (v0.9 E39, in place of v0.8 E173's collar): a square dark base,
-               1.3 times the grip, the grip across it in its device's colour (else black), a pointer at its end; 0 and I
-               each with a tick at its device's angles (v0.9 E26: 0 at 12 and I at 3 unless set); turned to I in Simulate
-               while it's on. Generic: no maker's look. -->
+        {#if dp.kind === "handle"}
+          <!-- An isolator's handle (v0.9 E94, in place of E39's dark base and E7's black bar): line only, in the door
+               devices' style: its plate; its collar the heavy ring a lamp, a button or a selector has; its pointer a solid
+               bar, as a selector's knob is; 0 and I ticked from the ring at its device's angles (v0.9 E26). A rotary's grip
+               is its two sides across the collar, narrowing to where it points. A lever is an outlined taper from its
+               collar at its device's length, its swing a dashed arc at its tip. In Simulate it's at I while it's on. -->
+          {@const lv = leverOf(project, it)}
           {@const on = !!ops?.[dp.el.id]}
           {@const [a0, a1] = handleAngles(project, dp.el)}
-          {@const dir = (a: number) => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
+          {@const m = Math.min(w, h)}
+          {@const R = m * (lv ? 0.2 : 0.28)}
+          {@const dir = (a: number): [number, number] => [Math.sin((a * Math.PI) / 180), -Math.cos((a * Math.PI) / 180)]}
           {@const ax = dir(on ? a1 : a0)}
-          {@const ac = [-ax[1]!, ax[0]!]}
-          {@const S = Math.min(w, h) * 0.9}
-          {@const G = S / 1.3}
-          {@const P = (t: number, s: number) => `${cx + ax[0]! * t + ac[0]! * s},${cy + ax[1]! * t + ac[1]! * s}`}
-          {@const gripFill = ({ Rd: "#c62828", Ye: "#f2c200", Gn: "#2e7d32", Bu: "#1e5bd6", Wh: "#f2f2f2", Bk: "#151515" } as Record<string, string>)[deviceById(project, dp.el.device)?.colour ?? ""] ?? "#151515"}
+          <!-- A point along the way it points, and off to one side of it. -->
+          {@const P = (t: number, s: number) => `${cx + ax[0] * t - ax[1] * s},${cy + ax[1] * t + ax[0] * s}`}
+          {@const ms = markIn(m * 0.16)}
+          {@const ringW = Math.min(0.25, R * 0.33)}
+          <!-- 0 and I just past their ticks, on the plate, or past its edge where it's too small on paper to hold them; a
+               lever's beside them, off its swing, clear of its arm. -->
+          {@const off = lv ? (a1 > a0 ? 30 : -30) : 0}
+          {@const at = m / 2 - R < ms * 0.95 ? m / 2 + ms * 0.65 : Math.min(R * 1.65, m / 2 - ms * 0.5)}
           <rect class="device" {x} {y} width={w} height={h} />
-          <rect class="hbase" x={cx - S / 2} y={cy - S / 2} width={S} height={S} rx={S * 0.08} />
           {#each [a0, a1] as a, i (i)}
             {@const d = dir(a)}
-            <line class="tick" x1={cx + d[0]! * S * 0.58} y1={cy + d[1]! * S * 0.58} x2={cx + d[0]! * S * 0.7} y2={cy + d[1]! * S * 0.7} />
-            {@const ms = markIn(S * 0.2)}
-            <text class="mark" x={cx + d[0]! * S * 0.8} y={cy + d[1]! * S * 0.8 + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
+            {@const e = dir(i ? a + off : a - off)}
+            {@const far = lv ? R * 1.35 : Math.min(R * 1.35, at - ms * 0.45)}
+            <line class="tick" x1={cx + d[0] * R} y1={cy + d[1] * R} x2={cx + d[0] * far} y2={cy + d[1] * far} />
+            <text class="mark" x={cx + e[0] * (lv ? R * 1.35 + ms * 0.5 : at)} y={cy + e[1] * (lv ? R * 1.35 + ms * 0.5 : at) + ms * 0.35} style:font-size="{ms}px" text-anchor="middle">{i ? "I" : "0"}</text>
           {/each}
-          <polygon class="hgrip" style:fill={gripFill} points="{P(G / 2, -G * 0.1)} {P(G / 2, G * 0.1)} {P(-G / 2, G * 0.13)} {P(-G / 2, -G * 0.13)}" />
-          <polygon class="hpointer" points="{P(G / 2 - G * 0.04, 0)} {P(G / 2 - G * 0.2, -G * 0.06)} {P(G / 2 - G * 0.2, G * 0.06)}" />
-          <circle class="hhub" {cx} {cy} r={G * 0.09} />
+          {#if lv}
+            {@const L = u(lv.length)}
+            {@const d0 = dir(a0)}
+            {@const d1 = dir(a1)}
+            <path class="lever-swing" d="M {cx + d0[0] * L} {cy + d0[1] * L} A {L} {L} 0 {Math.abs(a1 - a0) > 180 ? 1 : 0} {a1 > a0 ? 1 : 0} {cx + d1[0] * L} {cy + d1[1] * L}" />
+            <polygon class="lever" points="{P(0, -R * 0.5)} {P(Math.max(R, L - R * 0.35), -R * 0.32)} {P(L, 0)} {P(Math.max(R, L - R * 0.35), R * 0.32)} {P(0, R * 0.5)}" />
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+          {:else}
+            <circle class="bezel" {cx} {cy} r={R} style:stroke-width={ringW} />
+            <!-- Each side from the ring to the ring: where a line that far off the middle meets it. -->
+            {@const on2 = (s: number) => Math.sqrt(Math.max(0, 1 - s * s)) * R}
+            <polyline class="grip" points="{P(on2(0.17), -R * 0.17)} {P(-on2(0.38), -R * 0.38)}" />
+            <polyline class="grip" points="{P(on2(0.17), R * 0.17)} {P(-on2(0.38), R * 0.38)}" />
+          {/if}
+          <polygon class="knob" points="{P(R * 0.78, -R * 0.11)} {P(R * 0.78, R * 0.11)} {P(-R * 0.2, R * 0.11)} {P(-R * 0.2, -R * 0.11)}" />
           {@render under(text, cx, x, y, w, h)}
         {:else}
           {#if lines.length}
@@ -1005,12 +1003,6 @@
     stroke-width: 0.08;
     stroke-dasharray: 5.5 2.83;
   }
-  /* A rotary isolator's collar (v0.8 E173), as drawn. */
-  .collar {
-    fill: #fff;
-    stroke: #000;
-    stroke-width: 0.12;
-  }
   .detailbox {
     fill: none;
     stroke: #000;
@@ -1047,26 +1039,6 @@
   }
   .code.off {
     opacity: 0.4;
-  }
-  /* A rotary isolator's handle as it looks (v0.9 E39): a dark square base, the grip across it, a pointer at its end. */
-  .hbase {
-    fill: #3a3a3a;
-    stroke: #000;
-    stroke-width: 0.08;
-  }
-  .hgrip {
-    stroke: #000;
-    stroke-width: 0.08;
-  }
-  .hpointer {
-    fill: #fff;
-    stroke: #000;
-    stroke-width: 0.03;
-  }
-  .hhub {
-    fill: #777;
-    stroke: #000;
-    stroke-width: 0.04;
   }
   .tick {
     stroke: #000;
@@ -1114,16 +1086,22 @@
   .mark {
     font-size: var(--detail);
   }
-  /* A lever's swing (v0.9 E7), light, and its arm. */
-  .lever-swing {
-    fill: rgba(0, 0, 0, 0.06);
-    stroke: #999;
-    stroke-width: 0.12;
-    stroke-dasharray: 0.6 0.4;
-  }
+  /* An isolator's handle in line only (v0.9 E94): a rotary's grip, a lever and the dashed arc its tip swings on. */
+  .grip,
   .lever {
+    fill: #fff;
     stroke: #000;
-    stroke-linecap: round;
+    stroke-width: 0.07;
+    stroke-linejoin: round;
+  }
+  .grip {
+    fill: none;
+  }
+  .lever-swing {
+    fill: none;
+    stroke: #000;
+    stroke-width: 0.07;
+    stroke-dasharray: 0.5 0.35;
   }
   /* Live in Simulate (v0.9 E11). */
   .sim-energised {

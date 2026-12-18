@@ -55,9 +55,10 @@ describe("v0.9 E7: a door isolator's handle, rotary or lever", () => {
     void handle;
   });
 
-  test("drawn as an arm at its length, its swing light; turned in Simulate as the grip is; Handle on the device's page", () => {
+  test("drawn as an outlined taper at its length, its swing a dashed arc (v0.9 E94); turned in Simulate as the grip is; Handle on the device's page", () => {
     const layer = src("web/components/GaLayer.svelte");
-    expect(layer).toContain('{#if dp.kind === "handle" && leverOf(project, it)}');
+    expect(layer).toContain("{@const lv = leverOf(project, it)}");
+    expect(layer).toContain('<polygon class="lever"');
     expect(layer).toContain('<path class="lever-swing"');
     // At its angles since v0.9 E26: 0 up and I at 3 unless its device sets them.
     expect(layer).toContain("{@const ax = dir(on ? a1 : a0)}");
