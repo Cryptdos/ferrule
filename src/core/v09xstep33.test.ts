@@ -6,6 +6,7 @@ import { depthOf, enclosureBoxes } from "./ga";
 import { FORMAT_VERSION } from "./model";
 import { setTrunkingDepth } from "./ops";
 import { GUESS_DEPTH, PROUD, panel3d } from "./panel3d";
+import { USUAL_DEPTH } from "./partmodels";
 import { cutList } from "./schedules";
 import { parseProject } from "./validate";
 
@@ -26,8 +27,10 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
     // A backplate part with its device's depth, from the plate out; one with none at the stand-in, guessed.
     const known = m.blocks.find((b) => !b.door && b.kind === "device" && !b.guessed)!;
     expect(known.z[0]).toBe(0);
+    // One with a model stands at its kind's usual depth (v0.9 E154); a box at the one stand-in.
     const guessed = m.blocks.find((b) => !b.door && b.kind === "device" && b.guessed)!;
-    expect(guessed.z).toEqual([0, GUESS_DEPTH.device]);
+    expect(guessed.z).toEqual([0, USUAL_DEPTH.strip!]);
+    expect(GUESS_DEPTH.device).toBe(40);
     expect(m.blocks.filter((b) => b.kind === "trunking" && b.z[0] === 0).every((b) => b.guessed && b.z[1] === GUESS_DEPTH.trunking)).toBe(true);
   });
   test("the door's parts behind its face; the fan on the right side, against its wall", () => {

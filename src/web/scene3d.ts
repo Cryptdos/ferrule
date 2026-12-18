@@ -165,11 +165,11 @@ function addPrism(THREE: typeof T3, g: Gather, s: Extract<Solid, { t: "prism" }>
 }
 
 /** How each material takes the light. */
-const MATERIAL: Record<Mat, { roughness: number; metalness: number; opacity?: number }> = {
+const MATERIAL: Record<Mat, { roughness: number; metalness: number; envMapIntensity?: number; opacity?: number }> = {
   plastic: { roughness: 0.62, metalness: 0 },
   gloss: { roughness: 0.3, metalness: 0 },
-  metal: { roughness: 0.38, metalness: 0.75 },
-  steel: { roughness: 0.22, metalness: 0.95 },
+  metal: { roughness: 0.42, metalness: 0.45, envMapIntensity: 2.2 },
+  steel: { roughness: 0.3, metalness: 0.6, envMapIntensity: 2.6 },
   paint: { roughness: 0.55, metalness: 0.05 },
   rubber: { roughness: 0.95, metalness: 0 },
   clear: { roughness: 0.12, metalness: 0, opacity: 0.32 },

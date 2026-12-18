@@ -1,0 +1,505 @@
+/**
+ * The 3D view's models of what's on rails and screwed down (v0.9 E154): each from its device's size, `w` along its rail,
+ * `h` across it and `d` out from the plate, in its kind's common form. Generic, as the door's are (`models3d.ts`, R45).
+ * A part on a rail starts just over its lips.
+ */
+import { TONE } from "./models3d";
+import { panBarLength, type PanParts, type PanSpec } from "./pan";
+import { box, group, prism, round, text, type Look, type Solid } from "./solids";
+
+export interface Size {
+  w: number;
+  h: number;
+  d: number;
+}
+/** Where a part on a rail starts, out from the plate: over the rail's lips. */
+const BACK = 5;
+const SCREW = { m: "metal" as const };
+/** A terminal's screw in its hole, its head `r` wide. */
+const screw = (x: number, y: number, z: number, r: number): Solid[] => [round(x, y, r * 1.25, z, z + 0.15, TONE.black), round(x, y, r, z, z + 0.5, TONE.steel, SCREW), box(x - r * 0.75, y - r * 0.14, z + 0.5, x + r * 0.75, y + r * 0.14, z + 0.62, TONE.dark)];
+/** A light on its face, lit by `key`. */
+const led = (x: number, y: number, z: number, s: number, key: string, on: string, off = "#2b3a30"): Solid => box(x - s, y - s * 0.7, z, x + s, y + s * 0.7, z + 0.5, off, { m: "lens", glow: key, on });
+
+/** A modular device's stepped body (the DIN profile): its terminals' shoulders, its nose 45 mm high through a cover's slot. Says where its nose is, and how far out its shoulders are. */
+function modular({ w, h, d }: Size, c: string, nose = c, gap = 0.2): { solids: Solid[]; y0: number; y1: number; z: number; step: number } {
+  const n = Math.min(45, h * 0.52);
+  const y0 = (h - n) / 2;
+  const y1 = y0 + n;
+  const step = BACK + (d - BACK) * 0.68;
+  const mid = BACK + (d - BACK) * 0.84;
+  return {
+    solids: [
+      prism([[0, BACK], [0, step], [h * 0.11, step], [h * 0.13, mid], [y0 - 1, mid], [y0 - 1, BACK]], [gap, w - gap], c, { axis: "x" }),
+      prism([[h, BACK], [h, step], [h * 0.89, step], [h * 0.87, mid], [y1 + 1, mid], [y1 + 1, BACK]], [gap, w - gap], c, { axis: "x" }),
+      prism([[y0 - 1, BACK], [y0 - 1, mid], [y0 + 1, d], [y1 - 1, d], [y1 + 1, mid], [y1 + 1, BACK]], [gap, w - gap], nose, { axis: "x" }),
+    ],
+    y0,
+    y1,
+    z: d,
+    step,
+  };
+}
+/** Its terminals' screws, a pole each, on its shoulders at `z`. */
+const poleScrews = (s: Size, poles: number, z: number): Solid[] => {
+  const p = s.w / poles;
+  const r = Math.min(2.6, p * 0.18);
+  return Array.from({ length: poles }, (_, i) => [...screw((i + 0.5) * p, s.h * 0.065, z, r), ...screw((i + 0.5) * p, s.h * 0.935, z, r)]).flat();
+};
+
+/** A breaker, an RCD, an RCBO or an overload: a module a pole, its toggles linked, a window by each; a test button on one that trips on earth leakage. */
+export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", says: string): Solid[] {
+  const m = modular(s, "#e9eae7");
+  const p = s.w / poles;
+  const cy = (m.y0 + m.y1) / 2;
+  const th = (m.y1 - m.y0) * 0.17;
+  const out: Solid[] = [...m.solids, ...poleScrews(s, poles, m.step)];
+  for (let i = 1; i < poles; i++) out.push(box(i * p - 0.15, 0.5, BACK, i * p + 0.15, s.h - 0.5, s.d + 0.05, "#b4b8ba"));
+  for (let i = 0; i < poles; i++) {
+    const x = (i + 0.5) * p;
+    out.push(box(x - p * 0.24, cy - th * 2.1, m.z, x + p * 0.24, cy + th * 2.1, m.z + 0.2, "#c9cccd"), box(x - p * 0.17, cy - th * 2.9, m.z, x + p * 0.17, cy - th * 2.35, m.z + 0.2, "#2f8f4a", { glow: "closed", on: "#d2281e" }));
+  }
+  out.push(
+    group("toggle", [s.w / 2, cy], [
+      ...Array.from({ length: poles }, (_, i) => box((i + 0.5) * p - p * 0.2, cy - th, m.z, (i + 0.5) * p + p * 0.2, cy + th, m.z + Math.min(9, s.d * 0.12), TONE.black, { m: "gloss" })),
+      ...(poles > 1 ? [box(p * 0.3, cy - th * 0.35, m.z + 4, s.w - p * 0.3, cy + th * 0.35, m.z + Math.min(8, s.d * 0.11), TONE.black, { m: "gloss" })] : []),
+    ], { dy: th * 1.05 }),
+  );
+  if (kind === "rcd") out.push(box(s.w - p * 0.42, m.y1 - 6, m.z, s.w - p * 0.16, m.y1 - 2.2, m.z + 1.4, TONE.white), text(s.w - p * 0.29, m.y1 - 4.1, m.z + 1.45, 2, "T", TONE.black));
+  if (says) out.push(text(p * 0.5, m.y0 + 4.2, m.z + 0.06, Math.min(3, (p * 1.5) / says.length), says, "#33383d"));
+  return out;
+}
+
+/** A modular switch disconnector (v0.9 E158): 18 mm a pole, one red toggle across its poles, its strip green while it's on. */
+export function switchModel(s: Size, poles: number): Solid[] {
+  const m = modular(s, "#f0f0ec");
+  const cy = (m.y0 + m.y1) / 2;
+  const n = m.y1 - m.y0;
+  return [
+    ...m.solids,
+    ...poleScrews(s, poles, m.step),
+    box(s.w * 0.06, m.y0 + n * 0.1, m.z, s.w * 0.94, m.y0 + n * 0.22, m.z + 0.2, "#b7bdc1", { glow: "closed", on: "#2fa04f" }),
+    group("toggle", [s.w / 2, cy], [box(s.w * 0.04, cy - n * 0.13, m.z, s.w * 0.96, cy + n * 0.1, m.z + Math.min(11, s.d * 0.15), TONE.red, { m: "gloss" })], { dy: n * 0.2 }),
+  ];
+}
+
+/** A rotary switch disconnector: its body, its terminals at each end under clear shrouds, and its front plate with a handle, or for one worked through the door the socket its shaft goes in. */
+export function rotaryModel(s: Size, poles: number, door: boolean): Solid[] {
+  const end = s.h * 0.24;
+  const p = s.w / poles;
+  const top = s.d * (door ? 0.94 : 0.84);
+  const out: Solid[] = [box(0, end * 0.8, BACK, s.w, s.h - end * 0.8, top, TONE.dark), box(0.5, 0, BACK, s.w - 0.5, s.h, top * 0.55, "#3a3f44")];
+  for (let i = 0; i < poles; i++)
+    for (const y of [end * 0.42, s.h - end * 0.42]) {
+      const x = (i + 0.5) * p;
+      out.push(box(x - p * 0.3, y - end * 0.3, top * 0.55, x + p * 0.3, y + end * 0.3, top * 0.62, TONE.brass, SCREW), ...screw(x, y, top * 0.62, Math.min(4, p * 0.2)));
+    }
+  for (const y of [0, s.h - end * 0.8]) out.push(box(0.5, y, top * 0.55, s.w - 0.5, y + end * 0.8, top * 0.86, "#9fc3dd", { m: "clear" }));
+  const [cx, cy] = [s.w / 2, s.h / 2];
+  const r = Math.min(s.w, s.h - end * 1.6) * 0.36;
+  if (door) return [...out, round(cx, cy, r * 0.5, top, s.d, "#708593", { m: "gloss" })];
+  return [
+    ...out,
+    round(cx, cy, r, top, top + (s.d - top) * 0.3, "#708593", { m: "gloss" }),
+    group("turn", [cx, cy], [prism([[cx - r * 0.22, cy - r * 0.95], [cx + r * 0.22, cy - r * 0.95], [cx + r * 0.3, cy + r * 0.95], [cx - r * 0.3, cy + r * 0.95]], [top + (s.d - top) * 0.3, s.d], "#8ba0ae", { m: "gloss" }), box(cx - r * 0.05, cy - r * 0.85, s.d, cx + r * 0.05, cy - r * 0.4, s.d + 0.2, TONE.white)], { turn: 0 }),
+  ];
+}
+
+/** A plug-in relay on its base: the stepped base with its screws, the relay in its clear case with its coil and contacts, its test button, its light and flag, and the clip that holds it. */
+export function relayModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const base = d * 0.42;
+  const [y0, y1] = [h * 0.24, h * 0.76];
+  const out: Solid[] = [
+    prism([[0, BACK], [0, base * 0.72], [h * 0.12, base * 0.72], [h * 0.12, base * 1.1], [h * 0.23, base * 1.1], [h * 0.23, base], [h * 0.77, base], [h * 0.77, base * 1.1], [h * 0.88, base * 1.1], [h * 0.88, base * 0.72], [h, base * 0.72], [h, BACK]], [0.2, w - 0.2], TONE.black, { axis: "x" }),
+  ];
+  const n = Math.max(2, Math.round(w / 7));
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) * w) / n;
+    for (const [y, z] of [[h * 0.06, base * 0.72], [h * 0.175, base * 1.1], [h * 0.825, base * 1.1], [h * 0.94, base * 0.72]] as const) out.push(...screw(x, y, z, Math.min(1.8, (w / n) * 0.24)));
+  }
+  const e = w * 0.07;
+  out.push(
+    // Its coil and its contacts, seen through the case.
+    round(w / 2, (y0 + y1) / 2 + h * 0.06, w * 0.24, base + 3, d * 0.82, "#c9c2a8"),
+    round(w / 2, (y0 + y1) / 2 + h * 0.06, w * 0.3, d * 0.8, d * 0.84, "#7d848a", SCREW),
+    ...[0.22, 0.4, 0.6, 0.78].map((f) => box(w * f - 0.8, y0 + h * 0.05, base + 4, w * f + 0.8, y0 + h * 0.13, d * 0.86, TONE.brass, SCREW)),
+    box(e, y0, base, w - e, y1, d, "#8fb6d6", { m: "clear" }),
+    // On its front: its light, its flag and its test button.
+    led(w * 0.32, y0 + h * 0.045, d, Math.min(2.2, w * 0.1), "coil", "#ff8a1e", "#5a3a1e"),
+    box(w * 0.55, y0 + h * 0.03, d, w * 0.8, y0 + h * 0.06, d + 0.3, "#3a4147", { glow: "coil", on: "#ff5a36" }),
+    round(w * 0.5, y1 - h * 0.05, Math.min(2.6, w * 0.11), d, d + 1.2, TONE.orange),
+    // Its clip, over both ends.
+    ...[y0, y1].map((y, i) => box(w * 0.2, i ? y : y - 1.2, base, w * 0.8, i ? y + 1.2 : y, d + 1.6, TONE.black)),
+    ...[y0 - 1.2, y1 - 2.5].map((y) => box(w * 0.2, y, d, w * 0.8, y + 3.7, d + 1.6, TONE.black)),
+  );
+  return out;
+}
+
+/** A dial with a pointer, `r` its knob. */
+const dial = (x: number, y: number, z: number, r: number, c: string, turn: number): Solid[] => {
+  const a = (turn * Math.PI) / 180;
+  return [round(x, y, r, z, z + r * 0.8, c, { e: r * 0.15, m: "gloss" }), prism([[x + Math.cos(a) * r * 0.12, y + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 + Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 + Math.sin(a) * r * 0.12], [x + Math.sin(a) * r * 0.9 - Math.cos(a) * r * 0.12, y - Math.cos(a) * r * 0.9 - Math.sin(a) * r * 0.12], [x - Math.cos(a) * r * 0.12, y - Math.sin(a) * r * 0.12]], [z + r * 0.8, z + r * 0.8 + 0.15], TONE.white)];
+};
+/** A timer relay, or a panel's thermostat (one dial, its scale): one slim module, its lights and its dials. */
+export function timerModel(s: Size, dials = 3): Solid[] {
+  const m = modular(s, TONE.slate, "#e7e8e5");
+  const r = Math.min(s.w * 0.28, ((m.y1 - m.y0) * 0.8) / (dials * 2.3));
+  const n = Math.max(1, Math.round(s.w / 9));
+  return [
+    ...m.solids,
+    ...poleScrews(s, n, m.step),
+    ...(dials > 1 ? [led(s.w * 0.32, m.y0 + 4, m.z, 1.4, "coil", "#35e06a"), led(s.w * 0.68, m.y0 + 4, m.z, 1.4, "timed", "#ffab1f", "#4a3a1c")] : []),
+    ...Array.from({ length: dials }, (_, i) => dial(s.w / 2, m.y0 + 8 + r + i * r * 2.35, m.z, dials > 1 ? r : s.w * 0.36, dials > 1 ? "#c9cccd" : TONE.blue, [-60, 20, 100][i] ?? 0)).flat(),
+  ];
+}
+
+/** A contactor: its body, its terminals top and bottom, and its plunger, which pulls in. */
+export function contactorModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const body = d * 0.72;
+  const out: Solid[] = [box(0, 0, BACK, w, h, body * 0.78, TONE.dark), box(w * 0.02, h * 0.16, body * 0.78, w * 0.98, h * 0.84, body, TONE.black)];
+  for (let i = 0; i < 3; i++) for (const y of [h * 0.08, h * 0.92]) out.push(...screw(((i + 0.5) * w) / 3, y, body * 0.78, Math.min(3.4, w * 0.07)));
+  for (const x of [w * 0.1, w * 0.9]) for (const y of [h * 0.22, h * 0.78]) out.push(...screw(x, y, body, Math.min(2, w * 0.04)));
+  out.push(
+    box(w * 0.2, h * 0.24, body, w * 0.8, h * 0.76, d * 0.94, "#34393e"),
+    box(w * 0.26, h * 0.28, d * 0.94, w * 0.74, h * 0.36, d * 0.945, TONE.pale),
+    group("plunger", [w / 2, h / 2], [box(w * 0.38, h * 0.44, d * 0.7, w * 0.62, h * 0.66, d, "#59636b"), box(w * 0.42, h * 0.48, d, w * 0.58, h * 0.62, d + 0.15, "#7c868d", { glow: "coil", on: TONE.amber })]),
+  );
+  return out;
+}
+
+/** A modular fuse holder: a carrier a pole that pulls out, its window red when it's blown. */
+export function fuseModel(s: Size, poles: number, says: string): Solid[] {
+  const m = modular(s, TONE.dark);
+  const p = s.w / poles;
+  const n = m.y1 - m.y0;
+  return [
+    ...m.solids,
+    ...poleScrews(s, poles, m.step),
+    ...Array.from({ length: poles }, (_, i): Solid[] => {
+      const x = (i + 0.5) * p;
+      return [
+        box(x - p * 0.36, m.y0 + n * 0.08, m.z, x + p * 0.36, m.y1 - n * 0.08, m.z + s.d * 0.06, "#4a5158"),
+        box(x - p * 0.3, m.y1 - n * 0.2, m.z + s.d * 0.06, x + p * 0.3, m.y1 - n * 0.1, m.z + s.d * 0.09, "#4a5158"),
+        box(x - p * 0.14, m.y0 + n * 0.4, m.z + s.d * 0.06, x + p * 0.14, m.y0 + n * 0.56, m.z + s.d * 0.06 + 0.2, "#22272b", { glow: "blown", on: "#ff2d20" }),
+        ...(says ? [text(x, m.y0 + n * 0.24, m.z + s.d * 0.06 + 0.1, Math.min(2.6, (p * 0.62 * 1.6) / says.length), says, TONE.white)] : []),
+      ];
+    }).flat(),
+  ];
+}
+
+/** One piece of a terminal strip: an end clamp, a marker carrier, an end plate, or a block of one to three levels. */
+export interface StripBit {
+  kind: "clamp" | "carrier" | "plate" | "block";
+  w: number;
+  h: number;
+  levels: number;
+  /** Its upper terminal's kind, and what its marker says. */
+  type: "plain" | "fuse" | "disconnect" | "earth";
+  says: string;
+}
+/** A terminal strip as it's built: each block's profile, screws and marker, the earths green and yellow, its ends. */
+export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
+  const out: Solid[] = [];
+  let x = 0;
+  for (const b of bits) {
+    const [x0, x1] = [x + 0.12, x + b.w - 0.12];
+    const top = (s.h - b.h) / 2;
+    const at = (f: number) => top + b.h * f;
+    const d = s.d;
+    x += b.w;
+    if (b.kind !== "block") {
+      const tall = b.kind === "plate" ? 0.98 : b.kind === "clamp" ? 0.8 : 1.02;
+      out.push(prism([[at(0.04), BACK], [at(0.04), d * 0.5], [at(0.3), d * tall], [at(0.7), d * tall], [at(0.96), d * 0.5], [at(0.96), BACK]], [x0, x1], b.kind === "plate" ? "#8f979d" : TONE.slate, { axis: "x" }));
+      if (b.kind === "clamp") out.push(...screw((x0 + x1) / 2, at(0.5), d * tall, Math.min(2.4, b.w * 0.28)));
+      if (b.kind === "carrier") out.push(box(x0, at(0.34), d * tall, x1, at(0.66), d * tall + 0.2, TONE.white));
+      continue;
+    }
+    const earth = b.type === "earth";
+    const c = earth ? "#4f9a3c" : b.type === "fuse" ? TONE.dark : "#b7bcbf";
+    // Each level a step down and out from the one over it.
+    const steps: [number, number][] = [[at(0), BACK]];
+    for (let i = b.levels - 1; i >= 0; i--) {
+      const z = d * (b.levels === 1 ? 0.78 : 0.45 + (0.4 * (b.levels - i)) / b.levels);
+      const f = 0.24 - (i * 0.24) / Math.max(1, b.levels);
+      steps.push([at(b.levels === 1 ? 0 : 0.22 - 0.22 * ((i + 1) / b.levels) + 0.0), z], [at(b.levels === 1 ? 0.24 : f), z]);
+    }
+    steps.push([at(0.3), d], [at(0.7), d]);
+    const mirror = steps.slice(0, -1).filter((_, i) => i < steps.length - 2).reverse().map(([y, z]) => [2 * at(0.5) - y, z] as [number, number]);
+    out.push(prism([...steps, ...mirror], [x0, x1], c, { axis: "x" }));
+    if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
+    const r = Math.min(2.3, b.w * 0.3);
+    for (const f of [0.14, 0.86]) out.push(...screw((x0 + x1) / 2, at(f), d * (b.levels === 1 ? 0.78 : 0.85), r));
+    if (b.type === "fuse") out.push(box(x0 + 0.2, at(0.32), d, x1 - 0.2, at(0.68), d * 1.18, "#3d4349"), box((x0 + x1) / 2 - b.w * 0.16, at(0.58), d * 1.18, (x0 + x1) / 2 + b.w * 0.16, at(0.64), d * 1.18 + 0.2, "#22272b", { glow: "blown", on: "#ff2d20" }));
+    if (b.type === "disconnect") out.push(box(x0 + b.w * 0.18, at(0.46), d, x1 - b.w * 0.18, at(0.64), d * 1.12, TONE.orange));
+    // Its marker, white, with what it's numbered.
+    const my = b.type === "fuse" || b.type === "disconnect" ? 0.37 : 0.5;
+    out.push(box(x0 + 0.1, at(my - 0.05), d * (b.type === "fuse" ? 1.18 : 1), x1 - 0.1, at(my + 0.05), d * (b.type === "fuse" ? 1.18 : 1) + 0.3, TONE.white));
+    if (b.says) out.push(text((x0 + x1) / 2, at(my), d * (b.type === "fuse" ? 1.18 : 1) + 0.32, Math.min(2.4, (b.w * 1.45) / b.says.length), b.says, TONE.black));
+  }
+  return out;
+}
+
+/** A distribution block: its conductor's colour, a row of screws along it, under a clear cover. */
+export function blockModel(s: Size, ways: number, c: string): Solid[] {
+  const { w, h, d } = s;
+  const along = w >= h;
+  const n = Math.max(2, Math.min(ways, Math.floor((along ? w : h) / 7)));
+  return [
+    box(0, 0, BACK, w, h, d * 0.8, c),
+    box(along ? 1.5 : w * 0.28, along ? h * 0.28 : 1.5, d * 0.8, along ? w - 1.5 : w * 0.72, along ? h * 0.72 : h - 1.5, d * 0.86, TONE.brass, SCREW),
+    ...Array.from({ length: n }, (_, i) => (along ? screw(((i + 0.5) * w) / n, h / 2, d * 0.86, Math.min(3, h * 0.14)) : screw(w / 2, ((i + 0.5) * h) / n, d * 0.86, Math.min(3, w * 0.14)))).flat(),
+    box(0.4, 0.4, d * 0.8, w - 0.4, h - 0.4, d, "#c7dbe8", { m: "clear" }),
+  ];
+}
+
+/** An energy or a usage meter on its rail: its display, its pulse light and its buttons. */
+export function meterModel(s: Size, unit: string): Solid[] {
+  const m = modular(s, "#eceeed");
+  const n = m.y1 - m.y0;
+  const { w } = s;
+  return [
+    ...m.solids,
+    ...poleScrews(s, Math.max(2, Math.round(w / 18)), m.step),
+    box(0.3, m.y0 + 1.5, m.z, w - 0.3, m.y0 + 2.6, m.z + 0.1, "#3f8f57"),
+    box(w * 0.36, m.y0 + n * 0.2, m.z, w * 0.94, m.y0 + n * 0.58, m.z + 0.2, "#55624e", { m: "screen", glow: "power", on: "#b3c795" }),
+    text(w * 0.91, m.y0 + n * 0.36, m.z + 0.25, Math.min(5, (w * 0.5) / 5), "00482.6", TONE.black, { anchor: "end", when: "power" }),
+    text(w * 0.91, m.y0 + n * 0.51, m.z + 0.25, Math.min(2.6, w * 0.05), unit, TONE.black, { anchor: "end", when: "power" }),
+    led(w * 0.14, m.y0 + n * 0.28, m.z, 1.6, "power", "#35e06a"),
+    led(w * 0.14, m.y0 + n * 0.44, m.z, 1.6, "pulse", "#ff4a36", "#4a2420"),
+    ...[0.42, 0.62, 0.82].map((f) => box(w * f, m.y0 + n * 0.68, m.z, w * (f + 0.12), m.y0 + n * 0.82, m.z + 1.2, "#b9bfc3")),
+  ];
+}
+
+/** A 13 A socket's face, its middle at (cx, cy): white, the earth's slot upright over the live's and the neutral's. `k` its scale, 44 mm wide at 1. */
+const socketFace = (cx: number, cy: number, z: number, k: number): Solid[] => [
+  box(cx - 22 * k, cy - 21 * k, z, cx + 22 * k, cy + 21 * k, z + 1.4, TONE.white),
+  box(cx - 2.2 * k, cy - 13 * k, z + 1.4, cx + 2.2 * k, cy - 4 * k, z + 1.5, TONE.black),
+  box(cx - 14.5 * k, cy + 6 * k, z + 1.4, cx - 7 * k, cy + 10 * k, z + 1.5, TONE.black),
+  box(cx + 7 * k, cy + 6 * k, z + 1.4, cx + 14.5 * k, cy + 10 * k, z + 1.5, TONE.black),
+];
+/** Its switch, its top left corner at (x, y): a white rocker with its flash near its top, red while it's on. */
+const socketSwitch = (x: number, y: number, z: number, k: number): Solid[] => [
+  box(x, y, z, x + 12 * k, y + 22 * k, z + 2.4, TONE.white),
+  box(x + 3 * k, y + 3.5 * k, z + 2.4, x + 9 * k, y + 7.5 * k, z + 2.5, "#d9d9d2", { glow: "power", on: "#e0281e" }),
+];
+/** The RCD built into it, its top middle at (cx, y): its test button, its indicator, red on and black off or tripped, and its reset. */
+const socketRcd = (cx: number, y: number, z: number, k: number): Solid[] => [
+  box(cx - 10 * k, y, z, cx + 10 * k, y + 37 * k, z + 1.2, TONE.white),
+  box(cx - 7.5 * k, y + 3 * k, z + 1.2, cx + 7.5 * k, y + 12 * k, z + 3.4, "#9fabb4"),
+  box(cx - 4 * k, y + 15.5 * k, z + 1.2, cx + 4 * k, y + 20.5 * k, z + 1.4, "#15181b", { glow: "power", on: "#e0281e" }),
+  box(cx - 7.5 * k, y + 24 * k, z + 1.2, cx + 7.5 * k, y + 34 * k, z + 3.4, TONE.dark),
+];
+/**
+ * A UK socket outlet as it was settled (*Models3D2*): a metal-clad plate on its surface back box, one gang or two by its
+ * shape, wherever it's fitted. One gang: its switch at its top left, its RCD beside it, its socket under them. Two: a
+ * socket each side with its switch over its left, the RCD between. A brass screw at each side.
+ */
+export function socketModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const two = w > h * 1.35;
+  // As large as its plate holds; on a wide one, as the plate's drawn round it.
+  const k = two ? Math.min(h / 86, w / 156) : Math.min(w / 48, h / 88, w < 70 ? Infinity : (w * 0.47) / 44);
+  const edge = Math.min(8, d * 0.15);
+  const z = d - 3.4;
+  const face = z - edge;
+  const inset = Math.min(w, h) * 0.035;
+  const out: Solid[] = [box(inset, inset, 0, w - inset, h - inset, face, "#767e84", { m: "paint" }), box(0, 0, face, w, h, z, "#aab1b7", { m: "paint" })];
+  if (two) {
+    for (const x of [w * 0.205, w * 0.795]) out.push(...socketFace(x, h - 25 * k, z, k), ...socketSwitch(x - 21 * k, h - 73 * k, z, k));
+    out.push(...socketRcd(w / 2, h / 2 - 34 * k, z, k));
+  } else {
+    const wide = w >= 70;
+    out.push(...socketFace(wide ? w * 0.53 : w / 2, h - 25 * k, z, k), ...socketSwitch(wide ? w * 0.04 : w / 2 - 21 * k, h - 85 * k, z, k), ...socketRcd(wide ? w * 0.63 : w / 2 + 9 * k, h - 85 * k, z, k));
+  }
+  const sy = two ? h * 0.54 : w < 70 ? h - 85 * k + 29 * k : h * 0.56;
+  for (const x of two || w >= 70 ? [w * 0.06, w * 0.94] : [w / 2 - 15 * k]) out.push(round(x, sy, Math.min(3.4, 3.4 * k), z, z + 1, TONE.brass, SCREW));
+  return out;
+}
+
+/** A DIN rail power supply: a metal case with its vents, its terminals at each end, its light and its adjuster. */
+export function supplyModel(s: Size, says: string): Solid[] {
+  const { w, h, d } = s;
+  const n = Math.max(3, Math.min(10, Math.round(w / 8)));
+  const ends = (y: number): Solid[] => [box(w * 0.05, y, d, w * 0.95, y + h * 0.09, d + 0.4, TONE.black), ...Array.from({ length: n }, (_, i) => screw(w * 0.05 + ((i + 0.5) * w * 0.9) / n, y + h * 0.045, d + 0.4, Math.min(2.2, (w / n) * 0.26))).flat()];
+  return [
+    box(0, 0, BACK, w, h, d, "#c6cbce", { m: "metal" }),
+    ...Array.from({ length: Math.floor((d - 24) / 6) }, (_, i) => box(w * 0.12, -0.05, 14 + i * 6, w * 0.88, 0.2, 16.5 + i * 6, TONE.black)),
+    ...ends(h * 0.03),
+    ...ends(h * 0.88),
+    led(w * 0.5, h * 0.22, d, Math.min(2.4, w * 0.06), "power", "#35e06a"),
+    ...dial(w * 0.5, h * 0.31, d, Math.min(3, w * 0.07), TONE.blue, 40),
+    ...(says ? [text(w / 2, h * 0.52, d + 0.1, Math.min(6, (w * 1.4) / says.length), says, "#33383d")] : []),
+  ];
+}
+
+/** A network switch, or another piece of network equipment: its ports in two columns, a link light by each. */
+export function netSwitchModel(s: Size, ports: number): Solid[] {
+  const { w, h, d } = s;
+  const cols = w > 34 ? 2 : 1;
+  const rows = Math.max(1, Math.ceil(ports / cols));
+  const pw = Math.min(15, (w * 0.8) / cols);
+  const ph = Math.min(13, (h * 0.7) / rows - 2);
+  return [
+    box(0, 0, BACK, w, h, d, TONE.black),
+    box(w * 0.06, h * 0.03, d, w * 0.94, h * 0.12, d + 0.3, TONE.dark),
+    box(w * 0.3, -0.5, d * 0.5, w * 0.7, h * 0.02, d * 0.8, TONE.green),
+    ...Array.from({ length: Math.min(ports, rows * cols) }, (_, i): Solid[] => {
+      const x = w / 2 + ((i % cols) - (cols - 1) / 2) * (pw + 2);
+      const y = h * 0.18 + Math.floor(i / cols) * (ph + 2) + ph / 2;
+      return [
+        box(x - pw / 2, y - ph / 2, d, x + pw / 2, y + ph / 2, d + 0.6, "#b9bfc3", { m: "metal" }),
+        box(x - pw * 0.38, y - ph * 0.34, d + 0.6, x + pw * 0.38, y + ph * 0.36, d + 0.7, "#050708"),
+        box(x - pw * 0.36, y - ph * 0.47, d + 0.6, x - pw * 0.16, y - ph * 0.37, d + 0.8, "#1d3323", { m: "lens", glow: "link", on: "#3ce073" }),
+      ];
+    }).flat(),
+    led(w * 0.18, h * 0.93, d, 1.6, "power", "#35e06a"),
+  ];
+}
+
+/** What each of a controller's modules is: its plugs' colour by what they carry, and what its front says. */
+const MODULE: Record<string, { plug: string; says: string }> = {
+  psu: { plug: TONE.orange, says: "PSU" },
+  host: { plug: TONE.green, says: "CPU" },
+  di: { plug: "#2aa17a", says: "DI" },
+  do: { plug: TONE.orange, says: "DO" },
+  uio: { plug: "#e8e8e3", says: "UIO" },
+  ai: { plug: "#3f86c6", says: "AI" },
+  ao: { plug: "#8a63b5", says: "AO" },
+};
+/** A controller's module: one family in one housing, its pluggable terminals coloured by what they carry, its status lights; the host its network ports. */
+export function moduleModel(s: Size, type: string, channels: number): Solid[] {
+  const { w, h, d } = s;
+  const k = MODULE[type] ?? { plug: TONE.light, says: type.toUpperCase().slice(0, 4) };
+  const [y0, y1] = [h * 0.15, h * 0.85];
+  const low = d * 0.66;
+  const pw = 24;
+  const n = Math.max(1, Math.min(8, Math.round((w * 0.92) / pw)));
+  const step = (w * 0.94) / n;
+  const plugs = (y: number, from = 0, c = k.plug): Solid[] =>
+    Array.from({ length: n - from }, (_, j): Solid[] => {
+      const i = j + from;
+      const x = w * 0.03 + i * step + 0.6;
+      const pins = Math.max(2, Math.round((step - 1.2) / 5));
+      return [box(x, y, low * 0.8, x + step - 1.2, y + h * 0.11, low + (d - low) * 0.55, c), ...Array.from({ length: pins }, (_, q) => round(x + ((q + 0.5) * (step - 1.2)) / pins, y + h * 0.055, Math.min(1.4, step * 0.06), low + (d - low) * 0.55, low + (d - low) * 0.55 + 0.2, TONE.steel, SCREW)).flat()];
+    }).flat();
+  const lights = type === "psu" ? 2 : type === "host" ? 6 : Math.max(4, Math.min(16, channels || 8));
+  const gap = Math.min(5.2, ((y1 - y0) * 0.84) / lights);
+  return [
+    box(0.2, 0, BACK, w - 0.2, h, low, "#4d575f"),
+    prism([[y0 - 2, low], [y0, d], [y1, d], [y1 + 2, low]], [0.2, w - 0.2], TONE.slate, { axis: "x" }),
+    ...(type === "host"
+      ? [...[0, 1].map((i) => box(w * 0.06 + i * 17, h * 0.02, low, w * 0.06 + i * 17 + 15, h * 0.13, d * 0.92, "#c2c8cc", { m: "metal" })), ...[0, 1].map((i) => box(w * 0.06 + i * 17 + 2, h * 0.04, d * 0.92, w * 0.06 + i * 17 + 13, h * 0.11, d * 0.92 + 0.1, "#050708")), ...plugs(h * 0.02, Math.min(n, Math.ceil(36 / step)))]
+      : plugs(h * 0.02, 0, type === "psu" ? "#e8e8e3" : k.plug)),
+    ...plugs(h * 0.87),
+    ...Array.from({ length: lights }, (_, i) => led(Math.min(5, w * 0.12), y0 + (y1 - y0) * 0.1 + i * gap, d, Math.min(1.5, gap * 0.34), i === 0 ? "power" : `io${i}`, "#4dea7c")),
+    text(w * 0.6, h * 0.42, d + 0.05, Math.min(6, w * 0.14), k.says, "#dfe4e8"),
+  ];
+}
+
+/** A control transformer: its foot, its core, its two windings and its terminal board. */
+export function transformerModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  return [
+    ...[0, 1].map((i) => box(i ? w * 0.88 : 0, h * 0.06, 0, i ? w : w * 0.12, h * 0.94, 3, TONE.zinc, SCREW)),
+    ...[0.06, 0.94].flatMap((x) => [h * 0.14, h * 0.86].flatMap((y) => screw(w * x, y, 3, Math.min(3, w * 0.035)))),
+    box(w * 0.08, h * 0.2, 2, w * 0.92, h * 0.8, d * 0.8, "#4a5056", { m: "metal" }),
+    ...Array.from({ length: 6 }, (_, i) => box(w * 0.08 - 0.1, h * 0.2 + ((i + 0.5) * h * 0.6) / 6, 2, w * 0.92 + 0.1, h * 0.2 + ((i + 0.5) * h * 0.6) / 6 + 0.4, d * 0.8 + 0.1, "#2f3438")),
+    ...[0.3, 0.7].map((x) => round(w * x, h * 0.5, Math.min(w * 0.17, h * 0.3), d * 0.2, d * 0.86, TONE.copper, { e: 2 })),
+    box(w * 0.1, h * 0.04, d * 0.66, w * 0.9, h * 0.2, d, TONE.black),
+    box(w * 0.1, h * 0.8, d * 0.66, w * 0.9, h * 0.96, d, TONE.black),
+    ...[0.12, 0.88].flatMap((y) => [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((x) => screw(w * x, h * y, d, Math.min(2.4, w * 0.03)))),
+  ];
+}
+
+/** A variable speed drive: its case, its vents, its keypad and display, and its terminal cover. */
+export function driveModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  return [
+    box(0, 0, 0, w, h, d * 0.96, "#8f979d"),
+    box(w * 0.03, h * 0.02, d * 0.96, w * 0.97, h * 0.98, d, "#d3d7d9"),
+    ...Array.from({ length: 6 }, (_, i) => box(w * (0.14 + i * 0.12), h * 0.035, d, w * (0.22 + i * 0.12), h * 0.07, d + 0.1, TONE.black)),
+    box(w * 0.18, h * 0.14, d, w * 0.82, h * 0.46, d + 3, TONE.dark),
+    box(w * 0.26, h * 0.17, d + 3, w * 0.74, h * 0.27, d + 3.2, "#151b20", { m: "screen", glow: "power", on: "#5a9fd8" }),
+    text(w * 0.7, h * 0.22, d + 3.25, Math.min(8, h * 0.05), "42.0 Hz", TONE.white, { anchor: "end", when: "power" }),
+    ...[0, 1, 2, 3, 4, 5].map((i) => box(w * (0.28 + (i % 3) * 0.16), h * (0.31 + Math.floor(i / 3) * 0.07), d + 3, w * (0.28 + (i % 3) * 0.16) + w * 0.11, h * (0.31 + Math.floor(i / 3) * 0.07) + h * 0.045, d + 4, i === 3 ? TONE.green : i === 5 ? TONE.red : "#6b747b")),
+    led(w * 0.88, h * 0.16, d, Math.min(2.4, w * 0.02), "power", "#35e06a"),
+    box(w * 0.07, h * 0.58, d, w * 0.93, h * 0.95, d + 1, "#c4c9cc"),
+    ...screw(w * 0.5, h * 0.62, d + 1, 2.4),
+  ];
+}
+
+/** A battery: its case and lid, its two posts, and what it gives where its device says. */
+export function batteryModel(s: Size, says: string): Solid[] {
+  const { w, h, d } = s;
+  const r = Math.min(6, w * 0.05);
+  return [
+    box(0, h * 0.1, 0, w, h, d, "#25292d"),
+    box(-0.6, h * 0.1, -0, w + 0.6, h * 0.2, d + 0.6, TONE.black),
+    ...([[0.12, TONE.red], [0.88, TONE.black]] as const).flatMap(([x, c]) => [round(w * x, d * 0.5, r, h * 0.1, h * 0.04, c, { axis: "y" }), round(w * x, d * 0.5, r * 0.55, h * 0.04, 0, TONE.zinc, { axis: "y", m: "metal" })]),
+    box(w * 0.14, h * 0.36, d, w * 0.86, h * 0.82, d + 0.2, "#e9e8e2"),
+    ...(says ? [text(w / 2, h * 0.59, d + 0.25, Math.min(14, (w * 0.9) / says.length), says, TONE.black)] : []),
+  ];
+}
+
+/** An earth bar on its insulators: copper, a screw at each way. */
+export function earthBarModel(s: Size, points: readonly (readonly [number, number])[], slots: readonly (readonly [number, number])[], r: number): Solid[] {
+  const lift = Math.max(4, s.d - 5);
+  return [
+    ...slots.map(([x, y]) => round(x, y, Math.min(s.w, s.h) * 0.42, 0, lift, TONE.yellow)),
+    box(0, 0, lift, s.w, s.h, s.d, TONE.copper, { m: "metal" }),
+    ...points.flatMap(([x, y]) => screw(x, y, s.d, r)),
+    ...slots.flatMap(([x, y]) => screw(x, y, s.d, r)),
+  ];
+}
+
+/** DIN rail: the top hat's section along its length, its slots. `w` its length. */
+export function railModel(w: number, h: number, slots: readonly { along: number; length: number }[], slotW: number): Solid[] {
+  const d = 7.5;
+  const e = h * 0.14;
+  return [
+    prism([[0, d], [e + 1, d], [e + 1, 1], [h - e - 1, 1], [h - e - 1, d], [h, d], [h, d - 1], [h - e, d - 1], [h - e, 0], [e, 0], [e, d - 1], [0, d - 1]], [0, w], TONE.steel, { axis: "x", m: "steel" }),
+    ...slots.map((q) => box(q.along - q.length / 2, h / 2 - slotW / 2, 1, q.along + q.length / 2, h / 2 + slotW / 2, 1.06, "#5d656b")),
+  ];
+}
+
+/** Slotted trunking: its two sides in fingers, and its lid. `w` its length. */
+export function trunkingModel(s: Size): Solid[] {
+  const { w, h, d } = s;
+  const c = "#b3b8bc";
+  const n = Math.max(1, Math.floor(w / 12.5));
+  const top = d - 3;
+  return [
+    box(0, 0, 0, w, h, 2, c),
+    box(0, 0, 0, w, 1.6, top, c),
+    box(0, h - 1.6, 0, w, h, top, c),
+    ...Array.from({ length: n }, (_, i) => {
+      const x = ((i + 0.5) * w) / n;
+      return [box(x - 2, -0.06, d * 0.3, x + 2, 0.1, top, "#555c62"), box(x - 2, h - 0.1, d * 0.3, x + 2, h + 0.06, top, "#555c62")];
+    }).flat(),
+    box(0, -0.8, top, w, h + 0.8, d, "#c5c9cc"),
+  ];
+}
+
+/** A pan assembly (v0.9 E153): its plate, its busbar, its ways' rails, its neutral and earth bars on their insulators, its fixings. What's on it is drawn by itself. */
+export function panModel(s: Size, spec: PanSpec, p: PanParts): Solid[] {
+  const lie = (b: { x: number; y: number; w: number; h: number }, z0: number, z1: number, c: string, look: Partial<Look> = {}) => box(b.x, b.y, z0, b.x + b.w, b.y + b.h, z1, c, look);
+  const bar = (b: { x: number; y: number; w: number; h: number }, holes: number, foot: string, c: string): Solid[] => {
+    const step = (b.h * (panBarLength(holes) - 20)) / panBarLength(holes) / holes;
+    const from = (b.h - step * holes) / 2;
+    return [lie({ x: b.x + b.w * 0.1, y: b.y + 2, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie({ x: b.x + b.w * 0.1, y: b.y + b.h - 14, w: b.w * 0.8, h: 12 }, 2, 14, foot), lie(b, 14, 22, c, { m: "metal" }), ...Array.from({ length: holes }, (_, i) => screw(b.x + b.w / 2, b.y + from + (i + 0.5) * step, 22, 2.6)).flat()];
+  };
+  return [
+    box(0, 0, 0, s.w, s.h, 2, "#dfe2dd", { m: "paint" }),
+    lie(p.bus, 2, 34, TONE.copper, { m: "metal" }),
+    ...[0.2, 0.5, 0.8].map((f) => box(p.bus.x + p.bus.w * f - 1, p.bus.y, 34, p.bus.x + p.bus.w * f + 1, p.bus.y + p.bus.h, 36, "#8f5a30", { m: "metal" })),
+    ...p.rails.map((r) => lie(r, 2, 7.5, TONE.steel, { m: "steel" })),
+    box(p.slot.x - 6, p.slot.y + p.slot.h / 2 - 17, 2, p.slot.x + p.slot.w + 6, p.slot.y + p.slot.h / 2 + 18, 7.5, TONE.steel, { m: "steel" }),
+    ...p.neutral.flatMap((b) => bar(b, spec.nHoles, TONE.blue, TONE.brass)),
+    ...p.earth.flatMap((b) => bar(b, spec.eHoles, TONE.yellow, TONE.brass)),
+    ...p.fixings.flatMap(([x, y]) => screw(x, y, 2, 3.4)),
+  ];
+}
+
+/** How deep a part stands with no depth set, mm, by what it is: a stand-in, never checked against. */
+export const USUAL_DEPTH: Record<string, number> = { breaker: 70, switch: 70, rotary: 75, relay: 75, timer: 75, contactor: 85, fuse: 70, strip: 45, block: 45, meter: 65, socket: 55, psu: 115, net: 105, module: 60, transformer: 85, drive: 165, battery: 65 };
