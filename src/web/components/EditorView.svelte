@@ -1,6 +1,6 @@
 <script lang="ts">
   import { sheetCount } from "../../core/panel";
-  import { BENCH_KEYS, benchOnArrival, sheetForBench, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
+  import { BENCH_KEYS, SIMULATE_KEY, benchOnArrival, sheetForBench, sheetKind, worksOn, type Bench, type SheetKind } from "../benches";
   import { ctrlHeld, held } from "../keys";
   import { exportDxf } from "../dxf";
   import { putBackRefused } from "../refused";
@@ -212,24 +212,40 @@
     requestAnimationFrame(fitRowOne);
   });
 
-  function setMode(mode: "design" | "draft" | "annotate" | "ga" | "simulate") {
+  function setMode(mode: "design" | "draft" | "annotate" | "ga") {
     if (mode === editor.mode) return;
-    sim?.stop();
-    sim = null;
     editor.mode = mode;
     // Each workbench has its own things to pick: start with nothing picked.
     editor.tool = "select";
     editor.placeSymbol = null;
     editor.gaPlace = null;
     editor.selection = [];
-    if (mode === "simulate") {
-      editor.tool = "select";
-      editor.placeSymbol = null;
-      editor.selection = [];
-      sim = new Simulator($state.snapshot(editor.project) as typeof editor.project);
+  }
+  /**
+   * Simulate on or off (v0.9 E204): a layer over the workbenches, so one simulation runs, its clock and all it's been
+   * set to with it, whichever of Design, Draft and Panel is open. Off, it's over, and the workbench stays where it is.
+   * Annotate isn't open while it's on: turned on from there, it's Draft's sheet last drafted on.
+   */
+  function toggleSimulate() {
+    if (editor.simulating) {
+      editor.simulating = false;
+      sim?.stop();
+      sim = null;
+      return;
     }
+    if (editor.mode === "annotate") pickBench("draft");
+    editor.tool = "select";
+    editor.placeSymbol = null;
+    editor.gaPlace = null;
+    editor.linking = null;
+    editor.selection = [];
+    simOf = editor.project;
+    sim = new Simulator(editor.project);
+    editor.simulating = true;
   }
   $effect(() => () => sim?.stop());
+  /** How the bar, the keys and the windows are set out (v0.9 E204): the workbench's own way, or *live* on a sheet or the panel with Simulate on. */
+  const bench = $derived(editor.live ? "live" : editor.mode);
 
   /**
    * A workbench picked by its button or Alt and its number (v0.9 E77): none is greyed. One that doesn't work on the
@@ -255,34 +271,14 @@
     }
     setMode(mode);
   }
-  // A device edited while Simulate runs (v0.8 E158), or which device a part or plant has: Simulate's figures follow at
-  // once, from the project as it now is; nothing else of the simulation is reset.
-  const deviceKey = $derived(
-    editor.mode === "simulate"
-      ? JSON.stringify([
-          editor.project.devices ?? [],
-          editor.project.pages.map((pg) => pg.elements.map((e) => e.device ?? "")),
-          editor.project.plant.map((p) => p.device ?? ""),
-        ])
-      : "",
-  );
-  let lastDeviceKey = "";
+  // The project changed while Simulate's on (v0.9 E204; its devices' figures alone before, v0.8 E158): the simulation
+  // carries on with it as it now is. Read by the project itself, which every change, undo and load makes anew.
+  let simOf: typeof editor.project | null = null;
   $effect(() => {
-    const key = deviceKey;
-    const s = sim;
-    if (!s || !key) {
-      lastDeviceKey = key;
-      return;
-    }
-    if (lastDeviceKey && key !== lastDeviceKey) untrack(() => s.devicesChanged($state.snapshot(editor.project) as typeof editor.project));
-    lastDeviceKey = key;
-  });
-  // Leaving Simulate some other way (Check's Show goes to the item's own workbench, v0.6 E21) stops it too.
-  $effect(() => {
-    if (editor.mode !== "simulate" && sim) {
-      sim.stop();
-      sim = null;
-    }
+    const now = editor.project;
+    if (!sim || now === simOf) return;
+    simOf = now;
+    untrack(() => sim!.projectChanged(now));
   });
   // Place parts… has nothing to place onto off a GA sheet: floating, it closes when the sheet in view stops being one
   // (A59); tiled, it stays until it's closed, greyed with *Pick a layout to place on* (v0.8 E380). What was picked goes.
@@ -295,13 +291,13 @@
 
   // The workbench changes by itself only when the kind of sheet does (v0.8 E322): a GA opens in Layout, a schematic
   // in Draft, a spare sheet in Annotate, or each in the workbench last used on that kind (`benches.ts`). Moving to a
-  // sheet of the same kind leaves it alone; Simulate stays. Each is greyed out where it can't work (A35).
+  // sheet of the same kind leaves it alone.
   let lastKind: SheetKind | null = null;
   const lastBench: Partial<Record<SheetKind, Bench>> = {};
   $effect(() => {
     const kind = sheetKind(editor.page);
     const mode = editor.mode;
-    const to = benchOnArrival(kind, lastKind, mode, lastBench);
+    const to = benchOnArrival(kind, lastKind, mode, lastBench, editor.simulating);
     lastKind = kind;
     if (to) setMode(to);
   });
@@ -309,7 +305,7 @@
   $effect(() => {
     const mode = editor.mode;
     const kind = sheetKind(editor.page);
-    if (mode !== "design" && mode !== "simulate" && worksOn(mode, kind)) lastBench[kind] = mode;
+    if (mode !== "design" && !editor.simulating && worksOn(mode, kind)) lastBench[kind] = mode;
   });
 
   /** Split the active tile: the new half, to its right, shows the same sheet. */
@@ -321,13 +317,13 @@
   }
   /** What the alignment tools act on (design-v0.3 §5): this workbench's parts, or the GA's items. */
   const alignable = $derived.by(() => {
-    if (editor.mode === "simulate") return [];
+    if (editor.live) return [];
     if (editor.onLayout) {
       const items = editor.page.gaItems ?? [];
       return editor.selection.filter((id) => items.some((i) => i.id === id && !i.dim));
     }
-    const bench = editor.mode === "annotate" ? "annotate" : "draft";
-    return editor.selection.filter((id) => editor.page.elements.some((e) => e.id === id && e.symbol !== "junction" && benchOf(e) === bench));
+    const own = editor.mode === "annotate" ? "annotate" : "draft";
+    return editor.selection.filter((id) => editor.page.elements.some((e) => e.id === id && e.symbol !== "junction" && benchOf(e) === own));
   });
   const ALIGN: { how: AlignHow; name: string; icon: "alignLeft" | "alignCentre" | "alignRight" | "alignTop" | "alignMiddle" | "alignBottom" }[] = [
     { how: "left", name: "Align left", icon: "alignLeft" },
@@ -404,7 +400,7 @@
     if (existing && !confirm(`Sheet ${existing.number} already has the network on it. Add another sheet with it?`)) return;
     let id = "";
     if (!editor.apply((p) => (id = placeNetworkSheet(p).id))) return;
-    setMode("annotate");
+    if (!editor.simulating) setMode("annotate");
     editor.setPage(id);
     editor.flash("The network is on its own sheet: it's redrawn as Design's networks change");
   }
@@ -499,6 +495,8 @@
   function placeShotOn(sheet: string, held: { asset: Asset; shot: Shot }) {
     let id = sheet;
     if (id === "new" && !editor.apply((p) => void (id = addLayoutSheet(p, undefined, p.pages.at(-1)?.id).id))) return;
+    // Annotate isn't open while Simulate's on (v0.9 E204): the picture's taken already, as it was, so it's turned off.
+    if (editor.simulating) toggleSimulate();
     lastBench.layout = "annotate";
     editor.setPage(id);
     setMode("annotate");
@@ -540,17 +538,19 @@
     if (e.key === "Alt" && !isTyping(e.target)) e.preventDefault();
     // Windows don't block the drawing: keys work on it unless a window has the focus.
     if (isTyping(e.target) || inWindow(e.target)) return;
-    // Alt and 1 to 6 change workbench, in the bar's order (v0.9 E77); the sixth is Verify's, to come.
+    // Alt and 1 to 4 change workbench, in the bar's order (v0.9 E77); Alt and 5 turns Simulate on and off (v0.9 E204); the sixth is Verify's, to come.
     if (held(e, "bench-key") && !ctrlHeld(e) && /^Digit[1-6]$/.test(e.code)) {
       e.preventDefault();
-      const b = BENCH_KEYS[Number(e.code.slice(5)) - 1];
-      if (b) pickBench(b);
+      const n = Number(e.code.slice(5));
+      const b = BENCH_KEYS[n - 1];
+      if (n === SIMULATE_KEY) toggleSimulate();
+      else if (b && !(b === "annotate" && editor.simulating)) pickBench(b);
       return;
     }
     const ctrl = ctrlHeld(e);
     // Keys 1 to 6 pick a part from the workbench's list (v0.6 E20).
     const n = /^[1-6]$/.test(e.key) && !ctrl && !held(e, "menu-alt") ? Number(e.key) : 0;
-    const keyBench = editor.mode === "draft" ? "draft" : editor.mode === "annotate" ? "annotate" : editor.mode === "ga" ? "layout" : null;
+    const keyBench = bench === "draft" ? "draft" : bench === "annotate" ? "annotate" : bench === "ga" ? "layout" : null;
     if (n && keyBench) {
       const key = partKeys(keyBench, settings.bar)[n - 1];
       if (key) {
@@ -640,8 +640,8 @@
       }
       return;
     }
-    // Simulating: only moving about (sheets, fit); nothing is edited.
-    if (editor.mode === "simulate") {
+    // Simulating: only moving about (sheets, fit); nothing is edited on a sheet or the panel.
+    if (editor.live) {
       if (e.key === "Escape") closeTopmost();
       if (e.key === "PageDown" || e.key === "PageUp") {
         e.preventDefault();
@@ -752,7 +752,8 @@
   }}
   onpaste={(e) => {
     // Ctrl+V with a picture on the clipboard puts it on the sheet (Annotate).
-    if (editor.mode === "simulate" || editor.mode === "ga" || editor.mode === "design" || isTyping(e.target) || inWindow(e.target) || open.project) return;
+    if (bench !== "annotate" && bench !== "draft") return;
+    if (isTyping(e.target) || inWindow(e.target) || open.project) return;
     const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
     e.preventDefault();
@@ -777,12 +778,15 @@
           title="What the panel has: systems, plant and points, the controller. Nothing is drawn here (Alt+1)" />
         <LabelButton icon="draft" label="Draft" compact={compactBar} keycap={altDown ? "2" : ""} active={editor.mode === "draft"} onclick={() => pickBench("draft")}
           title={worksOn("draft", sheetKind(editor.page)) ? "The electrical drawing: parts, wires, rails, plant (Alt+2)" : "The electrical drawing: goes to the schematic sheet last drafted on (Alt+2)"} />
-        <LabelButton icon="annotate" label="Annotate" compact={compactBar} keycap={altDown ? "3" : ""} active={editor.mode === "annotate"} onclick={() => pickBench("annotate")}
-          title="Text, boxes, sections, revision clouds and pictures, and on a layout sheet views and details of the panel (Alt+3)" />
+        <LabelButton icon="annotate" label="Annotate" compact={compactBar} keycap={altDown ? "3" : ""} active={editor.mode === "annotate" && !editor.live} disabled={editor.simulating} onclick={() => pickBench("annotate")}
+          title={editor.simulating ? "Not while Simulate's on: nothing in Annotate is simulated. Turn Simulate off to annotate" : "Text, boxes, sections, revision clouds and pictures, and on a layout sheet views and details of the panel (Alt+3)"} />
         <LabelButton icon="ga" label="Panel" compact={compactBar} keycap={altDown ? "4" : ""} active={editor.mode === "ga"} onclick={() => pickBench("ga")}
           title="The panel laid out at true size: its door, its backplates, its sides, all on one canvas (Alt+4)" />
-        <LabelButton icon="simulate" label="Simulate" compact={compactBar} keycap={altDown ? "5" : ""} active={editor.mode === "simulate"} onclick={() => pickBench("simulate")}
-          title="Try the logic as drawn (Alt+5)" />
+      </div>
+      <!-- On or off over the workbenches, not one of them (v0.9 E204). -->
+      <div class="workbench layer">
+        <LabelButton icon="simulate" label="Simulate" compact={compactBar} keycap={altDown ? "5" : ""} active={editor.simulating} onclick={toggleSimulate}
+          title={editor.simulating ? "Simulate is on, in Design, Draft and Panel alike: click to turn it off, everything back at rest (Alt+5)" : "Try the logic as drawn: on, and it runs whichever of Design, Draft and Panel is open (Alt+5)"} />
       </div>
       <span class="grow"></span>
       <div class="group">
@@ -799,13 +803,13 @@
     </div>
     <div class="row two">
       <!-- The same order on every workbench (v0.5 A34): undo and redo | Fit and Split | align and distribute | Select | the workbench's own. -->
-      {#if editor.mode !== "simulate"}
+      {#if bench !== "live"}
         <button class="icon" disabled={!editor.canUndo} onclick={() => editor.undo()} title="Undo (Ctrl+Z)"><Icon name="undo" /></button>
         <button class="icon" disabled={!editor.canRedo} onclick={() => editor.redo()} title="Redo (Ctrl+Y)"><Icon name="redo" /></button>
-        {#if editor.mode === "design"}{@render charsButton()}{/if}
+        {#if bench === "design"}{@render charsButton()}{/if}
         <span class="sep"></span>
       {/if}
-      {#if editor.mode === "design"}
+      {#if bench === "design"}
         <!-- Design's bar (v0.9 E42, E43; v0.8 E348 before them): the four views, then from the left as other bars are,
              *Check*, *Schedules*, *Expectations…* (v0.9 E140) and *Devices* (its window, as everywhere), and on Network
              *Place as sheet* and *Export PDF*. Nothing pushed right. -->
@@ -830,17 +834,17 @@
       {:else}
       <button class="icon" onclick={() => canvas?.fit()} title="Fit sheet (tap Space)"><Icon name="fit" /></button>
       <button class="icon" onclick={split} title="Split: the active tile in two, side by side, both showing its sheet. Each tile has its own bar to split right or down and to close"><Icon name="split" /></button>
-      {#if editor.mode === "draft"}
+      {#if bench === "draft"}
         <button class="icon" class:active={editor.colourCheck} onclick={() => (editor.colourCheck = !editor.colourCheck)}
           title="Colour check: every wire and busbar in its core colour (grey dashes: no colour set). Print and PDF stay black"><Icon name="colours" /></button>
       {/if}
       {@render charsButton()}
-      {#if editor.mode === "ga"}
+      {#if bench === "ga"}
         <!-- *Names* (v0.8 E381), a view option (v0.9 E16): an icon by Symbols, the screen's as colour check is; print and PDF are with tags, always. -->
         <button class="icon" class:active={editor.gaNames} onclick={() => { editor.gaNames = !editor.gaNames; saveGaNames(editor); }} title="Names: each device by its name (its legend, or its label) in place of its tag, on screen. Print and PDF are with tags, always"><Icon name="names" /></button>
       {/if}
       {/if}
-      {#if editor.page.surface && (editor.mode === "ga" || editor.mode === "simulate")}
+      {#if editor.page.surface && (bench === "ga" || bench === "live")}
         <!-- The panel's views (v0.9 E116): the net, where it's laid out, and three presets of it, in Panel and in Simulate, which opens on the one showing. -->
         <span class="sep"></span>
         <div class="seg" role="group" aria-label="View of the panel">
@@ -849,7 +853,7 @@
           {/each}
         </div>
       {/if}
-      {#if editor.mode !== "simulate" && editor.mode !== "design"}
+      {#if bench !== "live" && bench !== "design"}
         <!-- Align and distribute (design-v0.3 §5): always icons, the name on hover. -->
         <span class="sep"></span>
         {#each ALIGN as a (a.how)}
@@ -858,32 +862,30 @@
         <button class="icon" disabled={alignable.length < 3} onclick={() => distribute("across")} title="Distribute across: equal gaps between them, the outer two staying put (three or more)"><Icon name="distributeAcross" /></button>
         <button class="icon" disabled={alignable.length < 3} onclick={() => distribute("down")} title="Distribute down: equal gaps between them, the outer two staying put (three or more)"><Icon name="distributeDown" /></button>
       {/if}
-      {#if editor.mode !== "simulate" && editor.mode !== "design"}
+      {#if bench !== "live" && bench !== "design"}
         <span class="sep"></span>
         <button class="icon" class:active={editor.tool === "select"} onclick={() => ((editor.tool = "select"), (editor.placeSymbol = null), (editor.gaPlace = null))} title="Select (S)">
           <Icon name="select" />
         </button>
-        {#if editor.mode === "ga" || editor.mode === "annotate"}
+        {#if bench === "ga" || bench === "annotate"}
           <!-- Snap guides (v0.8 E178), a modifier (v0.9 E16): an icon by Select, Annotate's and Layout's alone, on to start with, kept for you and not in the file. -->
           <button class="icon" class:active={settings.guides !== false} onclick={() => { settings.guides = settings.guides === false; saveSettings(); }} title="Guides: edges and middles snap to what's near while dragging, a line drawn to it. Hold Alt for one drag without"><Icon name="guides" /></button>
         {/if}
-        {#if editor.mode === "draft"}
+        {#if bench === "draft"}
           <button class="tool" class:active={editor.tool === "wire"} onclick={() => ((editor.tool = "wire"), (editor.placeSymbol = null))} title="Draw wires (W)">
             <Icon name="wire" /> Wire
           </button>
         {/if}
       {/if}
-      {#if editor.mode === "simulate"}
+      {#if bench === "live"}
         <span class="sep"></span>
-        <span class="simnote">Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Editing is off.</span>
-        <!-- The panel run from any sheet (v0.9 E119: the browser's *Panel* went). -->
-        <LabelButton icon="ga" label="Panel" active={!!editor.page.surface} onclick={() => (editor.page.surface ? editor.setPage(editor.lastSheetId()) : editor.openPanel())} title="Run it on the panel, its door and its backplates live; again, back to the sheet" />
+        <span class="simnote">{editor.page.surface ? "Simulating: click the door's switches and buttons, a breaker, a fuse or a relay. Nothing on the panel is edited while it's on." : editor.page.ga ? "Simulating: a layout sheet stays as it prints. Work the panel in Panel." : "Simulating: click switches, buttons and plant outputs on the drawing, or a coil to flag it; double-click to follow a link. Nothing on a sheet is edited while it's on."}</span>
         <!-- The panel in 3D while it runs (v0.9 E154): its lamps, switches and relays as they are, from any sheet. -->
         {#if editor.project.pages.some((p) => p.surface)}{@render button3d()}{/if}
         <LabelButton icon="expectations" label="Expectations…" active={!!open.expectations} onclick={() => toggle("expectations")} title="What the drawing should do: judged live as you operate it" />
         <!-- The Devices window over Simulate (v0.8 E164): one window, as the one in Design is; a draw typed there moves the figures. -->
         <LabelButton icon="devices" label="Devices" active={!!open.devices} onclick={() => toggle("devices")} title="Every device, in one window over Simulate: change a draw and the figures move" />
-      {:else if editor.mode === "draft"}
+      {:else if bench === "draft"}
         <span class="sep"></span>
         <!-- Draft's bar (v0.9 E140; v0.8 E283 before it): Check, To draw (v0.8 E262), Supplies, Renumber, Expectations | Schedules, Templates, Table. -->
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
@@ -895,7 +897,7 @@
         <LabelButton icon="schedules" label="Schedules" active={!!open.schedules} onclick={toggleSchedules} title="Terminal, cable and IO schedules" />
         <LabelButton icon="templates" label="Templates" active={!!open.templates} onclick={() => toggle("templates")} title="Save and stamp sheet and section templates" />
         <LabelButton icon="table" label="Table" active={!!open.table} onclick={() => toggle("table")} title="Table: every element in the project, to filter, edit and find-and-replace" />
-      {:else if editor.mode === "ga"}
+      {:else if bench === "ga"}
         <span class="sep"></span>
         <LabelButton icon="check" label="Check" active={!!open.checks} badge={checkCount} onclick={() => toggle("checks")} title={checkHover} />
         <!-- The Panel window (v0.9 E14): the enclosure, the rules of thumb, the panel data and build notes, in one place. -->
@@ -916,7 +918,7 @@
         <span class="sep"></span>
         <LabelButton icon="place" label="Place detail…" active={!!open.place} onclick={() => toggle("place")} title="Details of the panel not shown on a sheet yet: pick one, then click where it goes" />
       {/if}
-      {#if editor.mode === "ga" && editor.page.surface}
+      {#if bench === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
         <span class="sep"></span>
         {@render button3d()}
@@ -925,17 +927,18 @@
     </div>
   </header>
   <main>
-    {#if editor.mode === "design"}
+    {#if bench === "design"}
       <div class="pane"><DesignView {editor} {partsActions} {controllerActions} {networkActions} /></div>
     {:else}
       <div class="pane"><Tiles {editor} node={editor.tiles} {sim} insetLeft={browserWidth} window={tileWindow} /><Hotbar {editor} /></div>
       <Browser {editor} bind:width={browserWidth} onplace={() => (open.place = true)} />
     {/if}
-    {#if editor.mode === "design"}
-      <!-- Design has its own Properties beside its table. -->
-    {:else if sim}
+    {#if sim}
+      <!-- Over Design too (v0.9 E204): a warning is seen to go as what caused it is put right. -->
       <FloatBox title="Simulation" store="sim" width={420}><SimPanel {editor} {sim} onexpectations={() => (open.expectations = true)} /></FloatBox>
-    {:else if editor.mode === "ga" || (editor.onLayoutSheet && gaSelected)}
+    {:else if bench === "design"}
+      <!-- Design has its own Properties beside its table. -->
+    {:else if bench === "ga" || (editor.onLayoutSheet && gaSelected)}
       {#if gaSelected || editor.sheetSettings}
         <FloatBox title={gaSelected ? "Properties" : editor.page.surface ? "Surface" : "Sheet"} store="props" ask={editor.propsAsk} onclose={closeProps}>
           {#if editor.sheetSettings && !gaSelected}<SheetProps {editor} />{/if}
@@ -951,10 +954,10 @@
       <!-- A strip split into two strips (v0.9 E79), from Draft's Properties or Layout's Split here. -->
       <SplitStripDialog {editor} after={editor.splitting.after} ga={editor.splitting.ga} onclose={() => (editor.splitting = null)} />
     {/if}
-    {#if editor.mode === "design" && editor.open.designDuplicate}
+    {#if bench === "design" && editor.open.designDuplicate}
       <DuplicateDialog {editor} onclose={() => (editor.open.designDuplicate = false)} />
     {/if}
-    {#if editor.mode === "design" && editor.open.designSuggest}
+    {#if bench === "design" && editor.open.designSuggest}
       <SuggestDialog {editor} onclose={() => (editor.open.designSuggest = false)} />
     {/if}
     {#if editor.linking}
@@ -986,15 +989,15 @@
        the sheet, the zoom and when it was last saved. Nothing on it is a button; a newer release is a link (v0.9 E80). -->
   <footer class="bottombar" aria-label="Status">
     <div class="bb-hints" role="note" aria-label="Keys">
-      {#if editor.mode !== "design" && editor.bar?.rows.length}
+      {#if bench !== "design" && editor.bar?.rows.length}
         {#if editor.bar.title}<span class="bb-title">{editor.bar.title}</span>{/if}
         {#each editor.bar.rows as r (r.id)}<span class="bb-row" class:lit={r.lit}><span class="bb-key">{r.key}</span> {r.does}</span>{/each}
       {/if}
     </div>
     <span class="bb-st">{pickedCount} picked</span>
-    {#if editor.mode !== "design" && editor.bar?.place}<span class="bb-st">Pointer at {editor.bar.place}</span>{/if}
-    {#if editor.mode !== "design"}<span class="bb-st">{editor.page.surface ? `Panel: ${editor.page.title}` : `Sheet ${editor.page.number} / ${sheetCount(editor.project)}`}</span>{/if}
-    {#if editor.mode !== "design" && editor.bar?.zoom}<span class="bb-st">{editor.bar.zoom}</span>{/if}
+    {#if bench !== "design" && editor.bar?.place}<span class="bb-st">Pointer at {editor.bar.place}</span>{/if}
+    {#if bench !== "design"}<span class="bb-st">{editor.page.surface ? `Panel: ${editor.page.title}` : `Sheet ${editor.page.number} / ${sheetCount(editor.project)}`}</span>{/if}
+    {#if bench !== "design" && editor.bar?.zoom}<span class="bb-st">{editor.bar.zoom}</span>{/if}
     {#if update.release}<a class="bb-st bb-update" href={update.release.url} target="_blank" rel="noreferrer" title="Opens v{update.release.version}'s page on GitHub">Update available</a>{/if}
     <span class="bb-st" class:bb-good={editor.saveState === "saved" && editor.savedAt} class:bb-bad={editor.saveState === "error"}>{savedText}</span>
   </footer>
@@ -1028,7 +1031,7 @@
     <ExpectationsDialog {editor} onclose={() => toggle("expectations")} />
   {:else if name === "table"}
     <Modal title="Table" store="table" wide onclose={() => toggle("table")}>
-      {#if editor.mode === "draft"}<TableView {editor} />{:else}<p class="hint">The table is for Draft.</p>{/if}
+      {#if bench === "draft"}<TableView {editor} />{:else}<p class="hint">The table is for Draft.</p>{/if}
     </Modal>
   {:else if name === "checks"}
     <!-- A window everywhere (v0.9 E41), Design too: over a fly-out, both usable. -->
@@ -1072,7 +1075,7 @@
   <Dockable {name} {tile}>{@render windowBody(name)}</Dockable>
 {/snippet}
 {#each DOCKABLE as name (name)}
-  {#if open[name] && !inTile.has(name) && (name !== "table" || editor.mode === "draft") && (name !== "place" || editor.mode === "ga" || editor.onLayoutSheet)}
+  {#if open[name] && !inTile.has(name) && (name !== "table" || bench === "draft") && (name !== "place" || bench === "ga" || editor.onLayoutSheet)}
     <Dockable {name}>{@render windowBody(name)}</Dockable>
   {/if}
 {/each}
@@ -1266,6 +1269,10 @@
   }
   .workbench :global(button + button) {
     margin-left: -1px;
+  }
+  /* Simulate, apart from the workbenches it's over (v0.9 E204). */
+  .workbench.layer {
+    margin-left: 10px;
   }
   /* Design's views as tabs (v0.8 E263): joined to the view under them, the picked one open into it; the buttons
      beside them stay buttons. */

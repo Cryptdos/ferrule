@@ -1,11 +1,13 @@
 /**
- * The Simulate workbench (DESIGN.md §9): the same sheets, but clicking a
- * switch operates it, coils pull in, lamps light and timers run.
+ * Simulate (DESIGN.md §9), a layer over the workbenches since v0.9 E204: the same sheets and the same panel, but
+ * clicking a switch operates it, coils pull in, lamps light and timers run. One runs while it's on, whichever
+ * workbench is open.
  */
 import type { Expectation, Project } from "../core/model";
 import { supplyLoads, usesLoads, type DeviceLoad, type SupplyLoad } from "../core/supplyload";
 import {
   advance,
+  carryState,
   compile,
   describeAction,
   flag,
@@ -26,7 +28,7 @@ import {
 } from "../core/sim";
 
 export class Simulator {
-  circuit: Circuit;
+  circuit: Circuit = $state.raw()!;
   state: SimState = $state()!;
   running = $state(true);
   speed = $state(1);
@@ -65,11 +67,16 @@ export class Simulator {
   }
 
   /**
-   * A device edited while Simulate runs (v0.8 E158), or a part given another: the figures are worked out again from the
-   * project as it now is, at once, off the drawing's thread as before, and the simulated state is kept.
+   * The project changed while Simulate runs (v0.9 E204; v0.8 E158 followed its devices' figures alone): the circuit is
+   * worked out again from it as it now is, and the simulation carried on to it (`carryState`), with its figures, at
+   * once, off the drawing's thread as before.
    */
-  devicesChanged(project: Project): void {
+  projectChanged(project: Project): void {
     this.project = project;
+    const circuit = compile(project);
+    const state = carryState(circuit, $state.snapshot(this.state) as SimState);
+    this.circuit = circuit;
+    this.state = state;
     this.loaderReady = false;
     if (this.stopEffect) this.requestLoads(this.state);
     else this.followLoads();

@@ -116,7 +116,7 @@
 
   let {
     editor,
-    sim = null,
+    sim: running = null,
     insetLeft = 0,
     atlas = false,
     tile = "",
@@ -192,6 +192,13 @@
   const page = $derived(shown.surface && shown.ga && editor.mode !== "annotate" ? { ...shown, ga: { ...shown.ga, scale: 1 } } : shown);
   /** What can be picked: drafting (parts, wires, rails…) or annotation (text, boxes, sections, clouds…). */
   const bench = $derived(editor.mode === "annotate" ? "annotate" : "draft");
+  /** Simulate on over this canvas (v0.9 E204): a click works what's on it, and nothing on it is edited. */
+  const live = $derived(!!running);
+  /**
+   * The simulation this canvas shows: none on a Layout sheet (v0.9 E205, over v0.8 E223's frames), which is drawn as it
+   * prints, its views and details of the panel with it. The panel is worked on the panel.
+   */
+  const sim = $derived(shown.ga && !shown.surface ? null : running);
   const clouds = $derived(cloudsOn(editor.project, page.id));
   // Each part's texts and shape, its parts found by an index while they're worked out (v0.8 E84).
   const geoms = $derived(
@@ -314,7 +321,7 @@
 
   /** The one selected element that can be sized by dragging its corner, if any. */
   function resizable(): { el: Element; size: Vec; corner: Vec } | null {
-    if (sim || editor.selection.length !== 1) return null;
+    if (live || editor.selection.length !== 1) return null;
     const el = page.elements.find((e) => e.id === editor.selection[0]);
     if (!el || !["image", "box", "highlight"].includes(el.symbol) || el.rot !== 0) return null;
     const size: Vec = [Number(el.params.w) || 20, Number(el.params.h) || 10];
@@ -323,7 +330,7 @@
 
   /** The one selected arrow or polygon, with its corners: each has a handle to drag. */
   function pointed(): { el: Element; points: Vec[] } | null {
-    if (sim || bench !== "annotate" || editor.selection.length !== 1) return null;
+    if (live || bench !== "annotate" || editor.selection.length !== 1) return null;
     const el = page.elements.find((e) => e.id === editor.selection[0]);
     const points = el ? partPoints(el) : null;
     return el && points ? { el, points } : null;
@@ -917,7 +924,7 @@
    * the *Guides* switch (E178), as while dragging; none on a detail sheet, where items are seen through frames.
    */
   const pickedGaps = $derived.by((): PickedGap[] => {
-    if (sim || editor.mode !== "ga" || !frame || !page.ga || gesture || settings.guides === false) return [];
+    if (live || editor.mode !== "ga" || !frame || !page.ga || gesture || settings.guides === false) return [];
     if (editor.selection.length !== 1) return [];
     if (page.ga.view === "detail") return [];
     const it = (page.gaItems ?? []).find((i) => i.id === editor.selection[0]);
@@ -1496,6 +1503,11 @@
       } else gesture = { kind: "pan", client: [e.clientX, e.clientY], start: { x: view.x, y: view.y } };
       return;
     }
+    // A Layout sheet with Simulate on (v0.9 E205): moved about, nothing on it worked or edited.
+    if (live) {
+      gesture = { kind: "pan", client: [e.clientX, e.clientY], start: { x: view.x, y: view.y } };
+      return;
+    }
 
     // On the panel; and on a Layout sheet (v0.9 E119), a dimension being drawn in a frame or a detail being placed.
     if (editor.mode === "ga" || (editor.onLayoutSheet && (editor.tool === "ga-dim" || editor.gaPlace))) {
@@ -1740,11 +1752,12 @@
    */
   let mods = $state<Mods | null>(null);
   const keepMods = (e: Mods) => (mods = modsOf(e));
-  const hintBench = $derived<Bench>(sim ? "simulate" : editor.onLayout ? "layout" : bench);
+  const hintBench = $derived<Bench>(live ? "simulate" : editor.onLayout ? "layout" : bench);
   const hintContext = $derived.by((): KeyContext[] => {
     if (!isActive) return [];
     const g = gesture;
     const at = pointer;
+    if (live && !sim) return [];
     if (sim) {
       if (!at) return [];
       const hit = hitElement(at) ?? doorPartAt(at);
@@ -1977,9 +1990,9 @@
 
   /**
    * Simulate on a door (v0.8 E223): each door device whose schematic part is worked in Simulate (a push button, a
-   * selector, an isolator's handle, an emergency stop), where it's drawn on this sheet, or through a frame that shows
-   * it; its outline as a picked item's. A click on one is a click on its part: the door has no logic of its own. On the
-   * panel's canvas, every surface's it shows, whichever is worked on (v0.9 E115).
+   * selector, an isolator's handle, an emergency stop), where it's drawn on the panel's canvas: every surface's it
+   * shows, whichever is worked on (v0.9 E115), and nowhere else (v0.9 E205). A click on one is a click on its part: the
+   * door has no logic of its own.
    */
   const doorInputs = $derived.by((): { el: Element; r: { x: number; y: number; w: number; h: number } }[] => {
     if (!sim || !page.ga) return [];
@@ -2003,7 +2016,6 @@
     };
     surface(page, gaRect);
     for (const s of picture ?? []) if (s.page.id !== page.id && s.page.ga) surface(s.page, (it) => partBox(s, it));
-    for (const v of frameViews) if (v.page.ga?.view === "door-front") for (const it of throughSeen(v)) take(it, throughOutline(v, it));
     return out;
   });
   /** Whether what operates is shown on (SM-1): a selector in any position but OFF (v0.9 E114); a coil or poles, flagged by hand. */
@@ -2433,7 +2445,7 @@
 
   /** Pictures dropped on the sheet go where they're dropped (Annotate workbench). */
   async function onDrop(e: DragEvent) {
-    if (sim) return;
+    if (live) return;
     if (!isActive) editor.activateTile(tile);
     // A part dragged from Draft's or Annotate's list is placed where it's let go (v0.9 E76).
     const d = takesPart();
@@ -2744,7 +2756,7 @@
 
   /** Resize cursors over section edges, a move cursor over labels and contact tables. */
   const hoverCursor = $derived.by(() => {
-    if (sim || editor.tool !== "select" || !pointer || gesture) return "";
+    if (live || editor.tool !== "select" || !pointer || gesture) return "";
     const sz = resizable();
     if (sz && Math.abs(pointer[0] - sz.corner[0]) < 0.9 && Math.abs(pointer[1] - sz.corner[1]) < 0.9) return "nwse";
     if (hitPoint(pointer)) return "move";
@@ -3019,8 +3031,8 @@
   onpointerup={onPointerUp}
   ondblclick={onDblClick}
   ondragover={(e) => {
-    if (!sim && e.dataTransfer?.types.includes("Files")) e.preventDefault();
-    else if (!sim && takesPart()) {
+    if (!live && e.dataTransfer?.types.includes("Files")) e.preventDefault();
+    else if (!live && takesPart()) {
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
     }
@@ -3048,7 +3060,7 @@
   <Sheet
     project={editor.project}
     {page}
-    grid={!sim}
+    grid={!live}
     {offset}
     routes={previewRoutes}
     {sectionRects}
@@ -3057,13 +3069,13 @@
     flow={simFlow}
     ops={simOps}
     positions={simPositions}
-    colourCheck={editor.colourCheck && editor.mode === "draft" && !sim}
+    colourCheck={editor.colourCheck && editor.mode === "draft" && !live}
     gaNames={editor.gaNames && !!page.ga}
     gaScreen={picture ? px : undefined}
     {gaPreview}
     {around}
     {simParts}
-    focus={sim || page.ga ? null : bench}
+    focus={live || page.ga ? null : bench}
     {litLamps}
     textAt={wireTextAt}
     colourTextAt={wireColourAt}

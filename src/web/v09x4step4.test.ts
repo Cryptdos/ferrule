@@ -9,7 +9,7 @@ const pages = [{ id: "s1" }, { id: "s2" }, { id: "g3", ga: {} }, { id: "bp", ga:
 describe("v0.9 E100: Annotate picked on a panel surface goes to a sheet", () => {
   test("a surface is a kind of its own: Layout and Simulate work on it, Annotate and Draft don't", () => {
     expect(sheetKind({ ga: {}, surface: true })).toBe("surface");
-    expect(["draft", "annotate", "ga", "simulate"].map((b) => worksOn(b as "ga", "surface"))).toEqual([false, false, true, true]);
+    expect(["draft", "annotate", "ga"].map((b) => worksOn(b as "ga", "surface"))).toEqual([false, false, true]);
   });
   test("the last sheet annotated, else the nearest", () => {
     expect(sheetForBench("annotate", pages, "bp", { annotate: "s1" })).toBe("s1");

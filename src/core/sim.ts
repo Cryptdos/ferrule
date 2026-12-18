@@ -644,6 +644,32 @@ export function initialState(c: Circuit): SimState {
   return settle(c, { t: 0, inputs: {}, energised: {}, flags: {}, timed: {}, since: {}, lamps: {}, live: [], returns: [], short: false, unstable: false });
 }
 
+/**
+ * A running simulation carried on to the circuit as it's since become (v0.9 E204), after a change to the project: every
+ * switch's position, flag and timer, and the time, kept by what each is of; what's gone dropped; what's new at rest. A
+ * selector given fewer positions goes to one it has.
+ */
+export function carryState(c: Circuit, s: SimState): SimState {
+  const inputs = new Map(c.inputs.map((i) => [i.el, i] as const));
+  const coils = new Set<string>([...c.loads.filter((l) => l.kind !== "lamp").map((l) => l.el), ...c.followers.map((f) => `${f.id}:f`), ...c.outputs.keys(), ...c.timers.keys(), ...c.supplies.flatMap((x) => (x.when ? [x.when] : []))]);
+  const only = <V>(o: Record<string, V> | undefined, has: (id: string) => boolean): Record<string, V> => Object.fromEntries(Object.entries(o ?? {}).filter(([id]) => has(id)));
+  const set = Object.fromEntries(
+    Object.entries(only(s.inputs, (id) => inputs.has(id))).map(([id, v]) => {
+      const at = inputs.get(id)!;
+      return [id, at.positions && !(at.face ?? at.positions.map((_, i) => i)).includes(v) ? at.initial : v];
+    }),
+  );
+  return settle(c, {
+    ...s,
+    inputs: set,
+    ...(s.steps ? { steps: only(s.steps, (id) => inputs.has(id)) } : {}),
+    energised: only(s.energised, (id) => coils.has(id)),
+    flags: only(s.flags, (id) => c.flaggable.has(id)),
+    timed: only(s.timed, (id) => c.timers.has(id)),
+    since: only(s.since, (id) => c.timers.has(id)),
+  });
+}
+
 /** One pass: which loads are energised with the contacts as they are. */
 function pass(c: Circuit, s: SimState) {
   const uf = new UF();

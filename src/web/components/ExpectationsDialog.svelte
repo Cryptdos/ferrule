@@ -132,7 +132,7 @@
             <span class="grow"></span>
             {#if s}
               {@const at = drawnAt(s)}
-              <button class="icon" disabled={!at} title={at ? `Go to it on the schematic, ${at.address}` : "Not drawn yet"} aria-label="Go to it on the schematic" onclick={() => at && editor.goTo(at.el.id, { workbench: true })}><Icon name="draft" size={14} /></button>
+              <button class="icon" disabled={!at} title={at ? `Go to it on the schematic, ${at.address}` : "Not drawn yet"} aria-label="Go to it on the schematic" onclick={() => at && editor.goTo(at.el.id)}><Icon name="draft" size={14} /></button>
             {/if}
             {#if s}<button class="icon" title={s.item.module ? "Go to its channel in Controller, on Expectations" : "Go to its point in Equipment, on Expectations"} aria-label="Go to where it's set" onclick={() => goTo(e)}><Icon name={s.item.module ? "channel" : "points"} size={14} /></button>{/if}
           </div>

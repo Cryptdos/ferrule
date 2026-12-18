@@ -419,7 +419,7 @@
             <div class="usedby">
               {#each usedRows as r (r.key)}
                 {@const at = targetOf(r.key)}
-                <button class="link" disabled={!at} onclick={() => at && editor.goTo(at, { workbench: true })} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
+                <button class="link" disabled={!at} onclick={() => at && editor.goTo(at)} title={at ? "Go to it on the drawing" : "Not drawn yet"}>{r.tag || r.what}</button>
               {/each}
               {#if !usedRows.length}<span class="hint">{tab === "project" ? "Nothing yet." : "Nothing in this project."}</span>{/if}
             </div>

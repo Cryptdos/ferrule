@@ -9,7 +9,14 @@ import { moduleParam, plantPinsParam } from "../core/ops";
 import type { Editor } from "./editor.svelte";
 import { blockParams, blockSheets, findGroup } from "../core/runs";
 
+/** Nothing's placed while Simulate's on (v0.9 E204): the sheets aren't edited. Says so, and whether it's so. */
+export function heldBySimulate(editor: Editor): boolean {
+  if (editor.simulating) editor.flash("Simulate is on: turn it off to place something on a sheet");
+  return editor.simulating;
+}
+
 export function startPlacing(editor: Editor, item: PlantItem): boolean {
+  if (heldBySimulate(editor)) return false;
   if (!item.terminals.length) {
     editor.flash(`${item.tag || "It"} has no terminals yet: give it terminals first`);
     return false;
@@ -53,7 +60,7 @@ export function startPlacing(editor: Editor, item: PlantItem): boolean {
 /** Placing a network's *Networked Devices* block (v0.8 E295, E299): once, on a schematic sheet in Draft, its terminals as its network says. */
 export function startPlacingSets(editor: Editor, groupId: string): boolean {
   const f = findGroup(editor.project, groupId);
-  if (!f) return false;
+  if (!f || heldBySimulate(editor)) return false;
   const where = blockSheets(editor.project, groupId);
   if (where.length) {
     editor.flash(`${f.net.name}'s Networked Devices are drawn already, on sheet ${where[0]}`);

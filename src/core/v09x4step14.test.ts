@@ -44,7 +44,7 @@ describe("E116: four views of the panel", () => {
   });
   test("SOURCE: on the bar in Panel and in Simulate, which keeps the one showing; going to a surface it doesn't show goes to the net", () => {
     const ev = src("components/EditorView.svelte");
-    expect(ev).toContain('{#if editor.page.surface && (editor.mode === "ga" || editor.mode === "simulate")}');
+    expect(ev).toContain('{#if editor.page.surface && (bench === "ga" || bench === "live")}');
     expect(ev).toContain("onclick={() => editor.showPanelView(v.view)}");
     expect(src("editor.svelte.ts")).toContain('if (to?.surface && !inView(this.panelView, to)) this.panelView = "net";');
     expect(src("components/Canvas.svelte")).toContain("panelPicture(editor.project, page, editor.panelView)");
@@ -109,7 +109,7 @@ describe("E89, E121: the overview, and a finding on the panel", () => {
     expect(src("components/Canvas.svelte")).toContain("panel={overview}");
   });
   test("Show picks every part a finding names, on whichever surface, and frames them", () => {
-    expect(src("components/ChecksDialog.svelte")).toContain("editor.goToAll(f.ids, { workbench: true });");
+    expect(src("components/ChecksDialog.svelte")).toContain("editor.goToAll(f.ids);");
     const ed = src("editor.svelte.ts");
     expect(ed).toContain("this.selection = ids.filter((id) => here.has(id) || panel?.has(id));");
     const c = src("components/Canvas.svelte");
