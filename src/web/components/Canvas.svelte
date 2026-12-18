@@ -2938,7 +2938,8 @@
       for (const it of p.gaItems ?? [])
         for (const r of it.kind === "device" ? (it.refs ?? []) : []) {
           const el = els.get(r);
-          if (el && (el.symbol === "isolator" || el.symbol === "fuse") && !closed.has(r)) closed.set(r, sim.isOn(r));
+          // A fuse is *on* to the simulation when it's operated, so open (v0.9 E154): its setting says which.
+          if (el && (el.symbol === "isolator" || el.symbol === "fuse") && !closed.has(r)) closed.set(r, el.symbol === "fuse" ? sim.value(r) !== 0 : sim.isOn(r));
         }
     return { on, flags: sim.state.flags, closed };
   });

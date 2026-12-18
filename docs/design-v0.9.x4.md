@@ -187,6 +187,9 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 24, PR 528 (E162).** The tick is on every conductor, not only a neutral, as *Mark with name* is. A wire on it that lands on no terminal (a panel light's neutral) keeps the conductor's number, though on a pan it has a hole of its own: it has no terminal to be named by.
 - **Step 24, PR 528.** KS-01's pan (sheets 36 and 37) is switched from its *Three phase* supply, its PAN_N numbered by terminal. No wire's print moves by it: a drop to a terminal prints no number of its own, as before.
 - **Step 25, PR 529 (E160).** The page shows the panel twice, door shut and door open: the open one is what a builder is working towards, the shut one is what the customer sees. The print view's own *Save as PDF* takes the pictures itself.
+- **Step 26, PR 530 (E154).** *3D…* is on Simulate's bar too, on any sheet: it was on the panel's canvas alone, so it couldn't be opened while Simulate ran. It's watched only, as ruled.
+- **Step 26, PR 530 (E154).** A lit part glows in its own colour with no halo round it. A meter's figures and a screen's picture are the same on every one: they're a look, not readings.
+- **Step 26, PR 530.** Found on the way: on the panel's canvas in Simulate a fuse was the wrong way round, marked *0* and greyed while it was in and *I* with it out (the simulation calls a fuse *operated* when it's open). Put right, and the 3D view reads it the same way. And a controller module's last channel had no light in 3D: its lights are its own and one a channel.
 
 ## 7. What follows
 

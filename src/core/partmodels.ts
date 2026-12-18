@@ -62,7 +62,7 @@ export function breakerModel(s: Size, poles: number, kind: "breaker" | "rcd", sa
     group("toggle", [s.w / 2, cy], [
       ...Array.from({ length: poles }, (_, i) => box((i + 0.5) * p - p * 0.2, cy - th, m.z, (i + 0.5) * p + p * 0.2, cy + th, m.z + Math.min(9, s.d * 0.12), TONE.black, { m: "gloss" })),
       ...(poles > 1 ? [box(p * 0.3, cy - th * 0.35, m.z + 4, s.w - p * 0.3, cy + th * 0.35, m.z + Math.min(8, s.d * 0.11), TONE.black, { m: "gloss" })] : []),
-    ], { dy: th * 1.05 }),
+    ], { dy: th * 1.05, to: { dy: -th * 1.05 } }),
   );
   if (kind === "rcd") out.push(box(s.w - p * 0.42, m.y1 - 6, m.z, s.w - p * 0.16, m.y1 - 2.2, m.z + 1.4, TONE.white), text(s.w - p * 0.29, m.y1 - 4.1, m.z + 1.45, 2, "T", TONE.black));
   if (says) out.push(text(p * 0.5, m.y0 + 4.2, m.z + 0.06, Math.min(3, (p * 1.5) / says.length), says, "#33383d"));
@@ -78,7 +78,7 @@ export function switchModel(s: Size, poles: number): Solid[] {
     ...m.solids,
     ...poleScrews(s, poles, m.step),
     box(s.w * 0.06, m.y0 + n * 0.1, m.z, s.w * 0.94, m.y0 + n * 0.22, m.z + 0.2, "#b7bdc1", { glow: "closed", on: "#2fa04f" }),
-    group("toggle", [s.w / 2, cy], [box(s.w * 0.04, cy - n * 0.13, m.z, s.w * 0.96, cy + n * 0.1, m.z + Math.min(11, s.d * 0.15), TONE.red, { m: "gloss" })], { dy: n * 0.2 }),
+    group("toggle", [s.w / 2, cy], [box(s.w * 0.04, cy - n * 0.13, m.z, s.w * 0.96, cy + n * 0.1, m.z + Math.min(11, s.d * 0.15), TONE.red, { m: "gloss" })], { dy: n * 0.2, to: { dy: 0 } }),
   ];
 }
 
@@ -163,7 +163,7 @@ export function contactorModel(s: Size): Solid[] {
   out.push(
     box(w * 0.2, h * 0.24, body, w * 0.8, h * 0.76, d * 0.94, "#34393e"),
     box(w * 0.26, h * 0.28, d * 0.94, w * 0.74, h * 0.36, d * 0.945, TONE.pale),
-    group("plunger", [w / 2, h / 2], [box(w * 0.38, h * 0.44, d * 0.7, w * 0.62, h * 0.66, d, "#59636b"), box(w * 0.42, h * 0.48, d, w * 0.58, h * 0.62, d + 0.15, "#7c868d", { glow: "coil", on: TONE.amber })]),
+    group("plunger", [w / 2, h / 2], [box(w * 0.38, h * 0.44, d * 0.7, w * 0.62, h * 0.66, d, "#59636b"), box(w * 0.42, h * 0.48, d, w * 0.58, h * 0.62, d + 0.15, "#7c868d", { glow: "coil", on: TONE.amber })], { to: { dz: -d * 0.09 } }),
   );
   return out;
 }
@@ -197,6 +197,8 @@ export interface StripBit {
   /** Its upper terminal's kind, and what its marker says. */
   type: "plain" | "fuse" | "disconnect" | "earth";
   says: string;
+  /** Its place among the strip's terminals, from 1: its fuse's state is its own (*blown3*). */
+  n?: number;
 }
 /** A terminal strip as it's built: each block's profile, screws and marker, the earths green and yellow, its ends. */
 export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
@@ -230,7 +232,7 @@ export function stripModel(s: Size, bits: readonly StripBit[]): Solid[] {
     if (earth) out.push(box(x0 - 0.02, at(0.3), BACK + 2, x0 + (x1 - x0) * 0.45, at(0.7), d + 0.1, TONE.yellow));
     const r = Math.min(2.3, b.w * 0.3);
     for (const f of [0.14, 0.86]) out.push(...screw((x0 + x1) / 2, at(f), d * (b.levels === 1 ? 0.78 : 0.85), r));
-    if (b.type === "fuse") out.push(box(x0 + 0.2, at(0.32), d, x1 - 0.2, at(0.68), d * 1.18, "#3d4349"), box((x0 + x1) / 2 - b.w * 0.16, at(0.58), d * 1.18, (x0 + x1) / 2 + b.w * 0.16, at(0.64), d * 1.18 + 0.2, "#22272b", { glow: "blown", on: "#ff2d20" }));
+    if (b.type === "fuse") out.push(box(x0 + 0.2, at(0.32), d, x1 - 0.2, at(0.68), d * 1.18, "#3d4349"), box((x0 + x1) / 2 - b.w * 0.16, at(0.58), d * 1.18, (x0 + x1) / 2 + b.w * 0.16, at(0.64), d * 1.18 + 0.2, "#22272b", { glow: `blown${b.n ?? ""}`, on: "#ff2d20" }));
     if (b.type === "disconnect") out.push(box(x0 + b.w * 0.18, at(0.46), d, x1 - b.w * 0.18, at(0.64), d * 1.12, TONE.orange));
     // Its marker, white, with what it's numbered.
     const my = b.type === "fuse" || b.type === "disconnect" ? 0.37 : 0.5;
@@ -350,7 +352,7 @@ export function netSwitchModel(s: Size, ports: number): Solid[] {
       return [
         box(x - pw / 2, y - ph / 2, d, x + pw / 2, y + ph / 2, d + 0.6, "#b9bfc3", { m: "metal" }),
         box(x - pw * 0.38, y - ph * 0.34, d + 0.6, x + pw * 0.38, y + ph * 0.36, d + 0.7, "#050708"),
-        box(x - pw * 0.36, y - ph * 0.47, d + 0.6, x - pw * 0.16, y - ph * 0.37, d + 0.8, "#1d3323", { m: "lens", glow: "link", on: "#3ce073" }),
+        box(x - pw * 0.36, y - ph * 0.47, d + 0.6, x - pw * 0.16, y - ph * 0.37, d + 0.8, "#1d3323", { m: "lens", glow: `link${i + 1}`, on: "#3ce073" }),
       ];
     }).flat(),
     led(w * 0.18, h * 0.93, d, 1.6, "power", "#35e06a"),
@@ -383,7 +385,8 @@ export function moduleModel(s: Size, type: string, channels: number): Solid[] {
       const pins = Math.max(2, Math.round((step - 1.2) / 5));
       return [box(x, y, low * 0.8, x + step - 1.2, y + h * 0.11, low + (d - low) * 0.55, c), ...Array.from({ length: pins }, (_, q) => round(x + ((q + 0.5) * (step - 1.2)) / pins, y + h * 0.055, Math.min(1.4, step * 0.06), low + (d - low) * 0.55, low + (d - low) * 0.55 + 0.2, TONE.steel, SCREW)).flat()];
     }).flat();
-  const lights = type === "psu" ? 2 : type === "host" ? 6 : Math.max(4, Math.min(16, channels || 8));
+  // Its own light, then one a channel; the power supply's and the host's are their own.
+  const lights = type === "psu" ? 2 : type === "host" ? 6 : 1 + Math.max(4, Math.min(16, channels || 8));
   const gap = Math.min(5.2, ((y1 - y0) * 0.84) / lights);
   return [
     box(0.2, 0, BACK, w - 0.2, h, low, "#4d575f"),
