@@ -9,6 +9,8 @@
     answer?: string;
     /** Whether it's still to set, where the caller counts its steps itself (a point's, v0.9 E130); else an empty answer is. */
     todo?: boolean;
+    /** Empties it, back to still to set (v0.9 E132): what was put in for now, to come back to. Only where it holds something. */
+    clear?: () => void;
     /** For reference: never counted, never marked (a point's *Measures*, v0.9 E130). */
     optional?: boolean;
     /** Set by itself (one choice left, or from what's above): its line says so. */
@@ -33,6 +35,11 @@
 
   const answered = (s: StepDef) => (s.todo !== undefined ? !s.todo : !!s.optional || (s.answer !== undefined && s.answer !== ""));
   const counted = $derived(steps.filter((s) => !s.optional));
+  /** *Clear* (v0.9 E132): emptied, it's still to set again; it stays folded, as it was asked to be left for later. */
+  function clear(s: StepDef) {
+    s.clear?.();
+    open = NONE;
+  }
   /** Every step folded (v0.9 E65: an open step's header clicked), not to be opened again by itself. */
   const NONE = "~folded";
   const done = $derived(counted.filter(answered).length);
@@ -86,7 +93,9 @@
         </button>
         {#if s.flag}<p class="banner {s.flag.level}">{s.flag.level === "error" ? "✕" : "⚠"} {s.flag.text}</p>{/if}
         <div class="sbody">{@render body(s.key)}</div>
+        {#if s.clear && s.answer}<div class="sfoot"><button class="clear" onclick={() => clear(s)} title="Empty it: still to set again, to come back to. Undo brings it back">Clear</button></div>{/if}
       {:else}
+        <div class="lrow">
         <button class="line" onclick={() => (open = s.key)} title={ok ? `Change its ${s.label.toLowerCase()}` : s.hint ?? s.label}>
           {#if ok && !(s.optional && !s.answer)}<span class="num tick" aria-label="set">✓</span>{:else}<span class="num">{i + 1}</span>{/if}
           <span class="lbl">{s.label}</span>
@@ -97,12 +106,40 @@
           <!-- Its warning's words, shortened, on its line (v0.9 E63), not only once it's open. -->
           {#if s.flag}<span class="fwords {s.flag.level}" title={s.flag.text}>{shortWords(s.flag.text)}</span>{/if}
         </button>
+        {#if ok && s.clear && s.answer}<button class="clear" onclick={() => clear(s)} title="Empty it: still to set again, to come back to. Undo brings it back">Clear</button>{/if}
+        </div>
       {/if}
     </div>
   {/each}
 </div>
 
 <style>
+  .lrow {
+    display: flex;
+    align-items: center;
+    padding-right: 4px;
+  }
+  .lrow > .line {
+    flex: 1;
+    min-width: 0;
+  }
+  .sfoot {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 10px 8px;
+  }
+  /* As *Change* beside it: words, not a box, to leave the answer its room. */
+  .clear {
+    flex: none;
+    font-size: 12px;
+    padding: 2px 4px;
+    border: none;
+    background: none;
+    color: var(--text-2);
+  }
+  .clear:hover {
+    text-decoration: underline;
+  }
   .steps {
     display: flex;
     flex-direction: column;

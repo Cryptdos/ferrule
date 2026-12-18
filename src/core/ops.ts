@@ -31,8 +31,8 @@ import {
   type PinInfo,
   type PortKind,
   type PinRole,
-  DIGITAL_NAMED,
-  DIGITAL_SIGNALS,
+  sortDigital,
+  digitalVoltage,
   isOutputType,
   type Expectation,
   type Condition,
@@ -3663,11 +3663,11 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
   }
   // Its digital inputs (v0.9 E61): the voltage it wets a volt-free contact at, the voltages it reads; or nothing.
   if ("diWets" in patch) {
-    if (patch.diWets && DIGITAL_SIGNALS.includes(patch.diWets)) dev.diWets = patch.diWets;
+    if (patch.diWets && digitalVoltage(patch.diWets)) dev.diWets = digitalVoltage(patch.diWets)!;
     else delete dev.diWets;
   }
   if ("diReads" in patch) {
-    const r = DIGITAL_NAMED.filter((v) => patch.diReads?.includes(v));
+    const r = sortDigital(patch.diReads ?? []);
     if (r.length) dev.diReads = r;
     else delete dev.diReads;
   }

@@ -6,7 +6,7 @@
 
 import type { IoPoint, ModuleType, OutputType, PinInfo, PinRole, PortKind, SupplyType } from "./model";
 import type { DeviceComms } from "./addresses";
-import { DIGITAL_NAMED, DIGITAL_SIGNALS, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
+import { isDigitalVoltage, sortDigital, DRIVEN_NAMED, POINT_FORMS, POINT_ROLES, PORT_KINDS, READ_NAMED, READ_SIGNALS, clone, isOutputType, signalFamily } from "./model";
 import { MODULE_TYPES as TYPES } from "./modules";
 import { SUITS, isAngle } from "./ga";
 
@@ -511,8 +511,8 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(pos(o.clearBelow) ? { clearBelow: o.clearBelow as number } : {}),
     ...(parseChannelCaps(o.channelCaps) ? { channelCaps: parseChannelCaps(o.channelCaps)! } : {}),
     ...(isOutputType(o.doType) ? { doType: o.doType } : {}),
-    ...(typeof o.diWets === "string" && DIGITAL_SIGNALS.includes(o.diWets) ? { diWets: o.diWets } : {}),
-    ...(Array.isArray(o.diReads) && DIGITAL_NAMED.some((v) => (o.diReads as unknown[]).includes(v)) ? { diReads: DIGITAL_NAMED.filter((v) => (o.diReads as unknown[]).includes(v)) } : {}),
+    ...(typeof o.diWets === "string" && isDigitalVoltage(o.diWets) ? { diWets: o.diWets } : {}),
+    ...(Array.isArray(o.diReads) && sortDigital(o.diReads.map(String)).length ? { diReads: sortDigital(o.diReads.map(String)) } : {}),
     ...(pos(o.doMaxA) ? { doMaxA: o.doMaxA as number } : {}),
     ...(pos(o.outMaxA) ? { outMaxA: o.outMaxA as number } : {}),
     ...(typeof o.colour === "string" && BUTTON_COLOURS.some((c) => c.code === o.colour) ? { colour: o.colour } : {}),

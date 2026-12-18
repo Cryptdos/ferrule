@@ -17,6 +17,7 @@
   import { deviceAddresses } from "../../core/addresses";
   import { familyOf, freeTag, tagFamilies, tagTaken } from "../tagfamilies";
   import type { Editor } from "../editor.svelte";
+  import { answerStep, clearPlantStep, plantTodo, type PlantStep } from "../../core/steps";
   import FieldInput from "./FieldInput.svelte";
   import ProtocolSelect from "./ProtocolSelect.svelte";
   import Steps, { type StepDef } from "./Steps.svelte";
@@ -26,7 +27,17 @@
   let open = $state("");
   /** Steps picked on a new plant, though what's picked is its default (v0.8 E348). */
   let seen: string[] = $state([]);
-  const saw = (k: string) => !seen.includes(k) && (seen = [...seen, k]);
+  const saw = (k: string) => {
+    if (!seen.includes(k)) seen = [...seen, k];
+    // A default picked by hand sets a step that was cleared (v0.9 E132).
+    if (plant.todo?.includes(k)) editor.apply((p) => answerStep(p, plant.id, k));
+  };
+  /** *Clear* on a step (v0.9 E132): what it holds emptied, and it's still to set again, kept in the file till it is. */
+  function clear(k: string) {
+    seen = seen.filter((x) => x !== k);
+    if (k === "system") autoSystem = false;
+    editor.apply((p) => clearPlantStep(p, plant.id, k as PlantStep));
+  }
   const has = (k: string, set: boolean) => set || !fresh || seen.includes(k);
 
   const comms = $derived(plant.connects === "comms" || plant.connects === "both");
@@ -107,7 +118,7 @@
   const powerLabel = (v?: string) => (v === "others" ? "By others" : v === "panel" ? "From the panel" : "None");
   const markLabel = (v?: string) => (v ? (v === "other" ? `Other: ${plant.markText ?? ""}` : (PLANT_MARKS.find((m) => m.value === v)?.label ?? v)) : "None");
 
-  const steps: StepDef[] = $derived([
+  const drawnSteps: StepDef[] = $derived([
     ...(start ? [{ key: "start", label: "Start from", hint: "Blank, a template, import points or a copy", answer: start.answer }] : []),
     { key: "device", label: "Device", hint: "the real device it is: its terminals come with it", answer: dev?.name, flag: flagFor(/device/i) },
     {
@@ -129,9 +140,13 @@
     { key: "power", label: "Power", hint: "none, by others, or from the panel", answer: has("power", !!plant.power) ? powerLabel(plant.power) : undefined, flag: flagFor(/power/i) },
     { key: "info", label: "Information", hint: "printed under its box; in the panel", answer: has("info", !!plant.info || !!plant.inPanel) ? [plant.info, plant.inPanel ? "in the panel" : ""].filter(Boolean).join(" · ") || "None" : undefined },
   ]);
+  const steps: StepDef[] = $derived.by(() => {
+    const todo: string[] = plantTodo(plant);
+    return drawnSteps.map((s) => (s.key === "start" ? s : { ...s, ...(todo.includes(s.key) ? { answer: undefined, auto: false } : {}), clear: () => clear(s.key) }));
+  });
   /** A network set by itself (v0.8 E348): comms, and only one network its protocol could be on. */
   $effect(() => {
-    if (comms && !plant.network && nets.length === 1 && open === "network") set({ network: nets[0]!.id });
+    if (comms && !plant.network && !plant.todo?.includes("network") && nets.length === 1 && open === "network") set({ network: nets[0]!.id });
   });
 </script>
 

@@ -77,14 +77,15 @@
 
   let open = $state("");
   const steps: StepDef[] = $derived([
-    { key: "kind", label: "Kind", hint: "the kind of device it is", answer: kind ? kindLabel(kind) : undefined, auto: kinds.length === 1 },
+    { key: "kind", label: "Kind", hint: "the kind of device it is", answer: kind ? kindLabel(kind) : undefined, auto: kinds.length === 1, ...(kinds.length > 1 ? { clear: () => void (kindPick = "") } : {}) },
     {
       key: "says",
       label: "What it says",
       hint: cols.length ? cols.map((c) => DEVICE_COL_LABELS[c]).join(", ") : "nothing to narrow",
       answer: Object.values(filters).some(Boolean) ? Object.entries(filters).filter(([, v]) => v).map(([c, v]) => `${DEVICE_COL_LABELS[c as DeviceCol]} ${v}`).join(" · ") : saidAny || !cols.length || current ? "Any" : undefined,
+      ...(Object.values(filters).some(Boolean) || saidAny ? { clear: () => ((filters = {}), (saidAny = false)) } : {}),
     },
-    { key: "device", label: "Device", hint: `${offered.length} that fit`, answer: current?.name },
+    { key: "device", label: "Device", hint: `${offered.length} that fit`, answer: current?.name, clear: () => { const ks = rows.map((r) => r.key); editor.apply((p) => void setDevices(p, ks, null)); } },
   ]);
 </script>
 

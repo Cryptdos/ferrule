@@ -6,7 +6,7 @@
  * reference to something that's gone is let go, never guessed.
  */
 import { inputsOf, isDigitalOut, moduleType, tidyOutputRoles } from "./modules";
-import { DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
+import { isDigitalVoltage, sortDigital, DIGITAL_GROUPS, DIGITAL_SIGNALS, DRIVEN_GROUPS, DRIVEN_SIGNALS, READ_GROUPS, READ_SIGNALS, SENSOR_KINDS, VOLT_FREE, clone, isOtherSignal, isOutputType, signalFamily, type OutputType, type SignalGroup, type SensorKind, markLetters, newId, type ChannelRef, type Condition, type DesignTemplate, type Interlock, type IoPoint, type PlantItem, type PlantMark, type PointForm, type Project, plantLabel } from "./model";
 import { OpError, getPlant, renamePointRefs, syncPlantViews } from "./ops";
 import { MAX_CONDITIONS, newInterlock, syncInterlocks } from "./interlocks";
 import { things, tidyRoles } from "./points";
@@ -168,7 +168,9 @@ export function signalGroups(offered: string[]): SignalGroup[] {
   const seen = new Set<string>();
   if (offered.includes(VOLT_FREE)) out.push({ label: "Volt-free", list: [VOLT_FREE] });
   for (const g of groups) {
-    const list = g.list.filter((s) => offered.includes(s) && !seen.has(`${g.label}|${s}`));
+    // A digital voltage off the list (v0.9 E133) goes with its AC or DC.
+    const typed = g.label === "DC" || g.label === "AC" ? offered.filter((s) => isDigitalVoltage(s) && s.endsWith(g.label)) : [];
+    const list = [...new Set([...sortDigital([...typed, ...g.list.filter((s) => offered.includes(s))]), ...g.list.filter((s) => offered.includes(s))])].filter((s) => !seen.has(`${g.label}|${s}`));
     if (!list.length) continue;
     const same = out.find((x) => x.label === g.label);
     for (const s of list) seen.add(`${g.label}|${s}`);
@@ -188,8 +190,15 @@ export function signalsOffered(project: Project, item: PlantItem, p: IoPoint): s
   if (item.module || p.form !== "powered-out" || !p.channel) return all;
   const m = project.plant.find((x) => x.id === p.channel!.module);
   const reads = m ? inputsOf(project, m).reads : undefined;
-  return reads?.length ? all.filter((s) => reads.includes(s)) : all;
+  // Any voltage it reads (v0.9 E133), one of the list's or not.
+  return reads?.length ? reads : all;
 }
+
+/** Whether a point can be given a signal: one of its form's, or on a digital one any voltage with AC or DC (v0.9 E133). */
+export const signalFits = (item: PlantItem, p: IoPoint, s: string): boolean => {
+  const all = signalsFor(item, p);
+  return all.includes(s) || (isDigitalVoltage(s) && all.includes(DIGITAL_SIGNALS[0]!));
+};
 
 /**
  * A module device's universal channels by name (v0.8 E340), for its *Universal channels* to set one apart: those of
@@ -610,7 +619,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
     if (kept.roles) p.roles = kept.roles;
     else delete p.roles;
     // A signal the new form hasn't goes (v0.6 E41); a form with one is given it, the step set and skipped (v0.9 E61).
-    if (p.signal && !signalsFor(it, p).includes(p.signal)) delete p.signal;
+    if (p.signal && !signalFits(it, p, p.signal)) delete p.signal;
     if (!p.signal && signalsFor(it, p).length === 1) p.signal = signalsFor(it, p)[0]!;
     // A point that can't be on or off (analogue, comms) can't be interlocked.
     if (!interlockable(p.form)) for (const x of project.plant) if (x.interlocks) x.interlocks = x.interlocks.filter((il) => !(x.id === it.id && il.point === p.name) && !il.when.some((c) => c.ref === `plant:${it.id}:${p.name}`));
@@ -618,7 +627,7 @@ function editDesignPoint(project: Project, it: PlantItem, name: string, patch: P
   if (patch.signal !== undefined) {
     // Picked from its form's list (v0.6 E41), never typed.
     const sig = patch.signal.trim();
-    if (sig && !signalsFor(it, p).includes(sig)) {
+    if (sig && !signalFits(it, p, sig)) {
       const offered = signalsFor(it, p);
       throw new OpError(offered.length ? `${sig} isn't a signal for ${p.name}: ${offered.join(", ")}` : `${p.name} has no signal: its form takes none`);
     }

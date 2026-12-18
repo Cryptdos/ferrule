@@ -5,7 +5,7 @@
  * scheduled and simulated like plant.
  */
 import type { Controller, IoPoint, ModuleInfo, ModuleType, PlantItem, Project } from "./model";
-import { DIGITAL_NAMED, DIGITAL_SIGNALS, clone, newId } from "./model";
+import { clone, digitalVoltage, newId, sortDigital } from "./model";
 import { OpError, addGaItem, addPlant, addProjectDevice, deletePlant, getPlant, nextPinNumber, setDevices, syncPlantViews, useLibraryDevice } from "./ops";
 import type { DeviceEntry, ModuleTemplate, ProjectDevice } from "./devices";
 import { moduleGaSize, snapToRail } from "./ga";
@@ -128,14 +128,15 @@ export function updateModule(
   }
   if (patch.description !== undefined) item.description = patch.description.trim();
   // Its digital inputs where its device doesn't say (v0.9 E61): the voltage it wets a volt-free contact at, and the
-  // voltages it reads; from the list, or cleared.
+  // voltages it reads; any typed with AC or DC (v0.9 E133), or cleared.
   if (patch.diWets !== undefined) {
-    if (patch.diWets && DIGITAL_SIGNALS.includes(patch.diWets)) m.diWets = patch.diWets;
-    else if (patch.diWets) throw new OpError(`${patch.diWets} isn't a voltage a digital input wets at`);
+    const v = patch.diWets ? digitalVoltage(patch.diWets) : undefined;
+    if (v) m.diWets = v;
+    else if (patch.diWets) throw new OpError(`${patch.diWets} isn't a voltage with AC or DC: type it as 12 V DC`);
     else delete m.diWets;
   }
   if (patch.diReads !== undefined) {
-    const r = DIGITAL_NAMED.filter((v) => patch.diReads?.includes(v));
+    const r = sortDigital(patch.diReads ?? []);
     if (r.length) m.diReads = r;
     else delete m.diReads;
   }
