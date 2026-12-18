@@ -6,6 +6,7 @@
    * for the panel, every Panel data table showing them following.
    */
   import { addPanelDataRow, movePanelDataRow, panelSet, type PanelSet } from "../../core/annotations";
+  import { LOCK_KEYS } from "../../core/doorlock";
   import { layoutRules } from "../../core/ga";
   import { setLayoutRules, setPanelSet } from "../../core/ops";
   import type { Editor } from "../editor.svelte";
@@ -79,6 +80,7 @@
             <span class="grow"></span>
             <button onclick={() => setRows(which, addPanelDataRow(rows))}>+ Row</button>
           </div>
+          <datalist id="ferrule-lock-keys">{#each LOCK_KEYS as k (k.name)}<option value={k.name}></option>{/each}</datalist>
           <div class="pdrows">
             {#each rows as r, i (r.key)}
               {#if r.own}
@@ -92,7 +94,8 @@
                   <span class="pdname">{r.name}</span>
                 </label>
               {/if}
-              <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
+              <!-- The key its locks take (v0.9 E191): picked from the list, or typed. -->
+              <input class="pdvalue" value={r.value} placeholder={r.example} disabled={!r.on} list={r.key === "lock" ? "ferrule-lock-keys" : undefined} title={r.key === "lock" ? "The key its locks take: pick one, or type your own. One from the list is on the lock in the 3D view; anything else is a plain round lock" : undefined} onchange={(e) => setRow(r.key, { value: e.currentTarget.value })} />
               <span class="pdmove">
                 <button title="Move it up" disabled={i === 0} onclick={() => setRows(which, movePanelDataRow(rows, r.key, -1))}>↑</button>
                 <button title="Move it down" disabled={i === rows.length - 1} onclick={() => setRows(which, movePanelDataRow(rows, r.key, 1))}>↓</button>

@@ -333,8 +333,31 @@ export function doorFrameModel(w: number, h: number, t: number, inner: { side: n
   return out;
 }
 
+/** The least height of a door with a centre latch, mm (v0.9 E191). */
+export const LATCH_FROM = 600;
+/**
+ * What's behind a door's lock (v0.9 E191), in the door's mm from its face: its case, a rod up and a rod down the door's
+ * edge, each in its guides, so it's held at its top and its bottom; and from 600 mm high a latch by the lock too, which
+ * turns behind the enclosure's rim.
+ */
+function rodLock(x: number, leaf: { w: number; h: number; t: number }, left: boolean): Solid[] {
+  const [cy, z] = [leaf.h / 2, -leaf.t];
+  const metal = { m: "metal" as const };
+  const out: Solid[] = [box(x - 11, cy - 24, z - 17, x + 11, cy + 24, z, TONE.zinc, metal)];
+  for (const up of [true, false]) {
+    const [from, to] = up ? [8, cy - 24] : [cy + 24, leaf.h - 8];
+    if (to - from < 20) continue;
+    out.push(round(x, z - 10, 4.5, from, to, TONE.steel, { m: "steel", axis: "y" }));
+    // One guide near its end, and one half way where it's long.
+    const end = up ? from + 26 : to - 26;
+    for (const y of to - from > 260 ? [end, (from + to) / 2] : [end]) out.push(box(x - 9, y - 7, z - 17, x + 9, y + 7, z, TONE.grey, metal));
+  }
+  if (leaf.h >= LATCH_FROM) out.push(box(x + (left ? -6 : 6), cy - 7, z - 21, x + (left ? 24 : -24), cy + 7, z - 17, TONE.zinc, metal));
+  return out;
+}
+
 /** A door's hinges outside its hinged edge, and its lock by the other, mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
-export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean): Solid[] {
+export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean, lockOn: (x: number, y: number) => Solid[] = () => []): Solid[] {
   const left = leaf.hinge === "left";
   const at = leaf.h > 1400 ? [0.1, 0.5, 0.9] : [0.14, 0.86];
   const H = Math.min(70, leaf.h * 0.12);
@@ -349,10 +372,7 @@ export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "l
         ? [box(x, y, -leaf.t - 16, x + s * 11, y + H, 0.5, TONE.zinc, { m: "metal" }), round(x + s * 11, -4, 4.5, y, y + H, TONE.steel, { m: "steel", axis: "y" })]
         : [box(x - s * 1, y, 0, x - s * 9, y + H, 2.5, TONE.zinc, { m: "metal" })];
     }),
-    round(lock, leaf.h / 2, 13, 0, 4, TONE.dark, { e: 1 }),
-    round(lock, leaf.h / 2, 8.5, 4, 6, TONE.zinc, { m: "metal" }),
-    box(lock - 1, leaf.h / 2 - 6, 6, lock + 1, leaf.h / 2 + 6, 6.4, TONE.black),
-    // Its cam behind.
-    box(lock - 6, leaf.h / 2 - 4, -leaf.t - 8, lock + (left ? 24 : -24), leaf.h / 2 + 4, -leaf.t - 5, TONE.zinc, { m: "metal" }),
+    ...lockOn(lock, leaf.h / 2),
+    ...rodLock(lock, leaf, left),
   ];
 }
