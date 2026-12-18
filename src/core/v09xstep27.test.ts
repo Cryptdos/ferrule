@@ -32,8 +32,8 @@ describe("v0.9 E22: like fitting jobs together, up to four a step", () => {
       expect(p.rows.length).toBe(heavy);
     }
   });
-  test("what's screwed down, and rails and trunking, a step each", () => {
-    for (const p of fitting.filter((x) => /^(Screwed down|DIN rails|Trunking)/.test(x.title))) expect(p.rows.length).toBe(1);
+  test("what's screwed down, and rails and trunking, a line each, near ones in one step (v0.9 E112; a step each before)", () => {
+    for (const t of ["Screwed down", "Rail and trunking"]) expect(fitting.filter((x) => x.title === t).some((p) => p.rows.length > 1)).toBe(true);
   });
   test("KS-01's door: alike parts fitted through it together", () => {
     const door = fitting.filter((p) => /what's fitted/.test(p.title));

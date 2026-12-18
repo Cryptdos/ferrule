@@ -1,6 +1,7 @@
 /**
  * Terminal and cable schedules, generated from the drawing (DESIGN.md §7).
  */
+import { resolveFields } from "./fields";
 import { plantLabel, supplyMark } from "./model";
 import { colourText } from "./wirecolours";
 import type { Element, GaItem, IoPoint, Page, PlantItem, Project, Segment } from "./model";
@@ -495,7 +496,7 @@ export function billOfMaterials(project: Project): BomRow[] {
         if (dev) add(`dev:${dev.id}`, { item: dev.name, maker: dev.maker, part: dev.part, quantity: 1, unit: "each" }, []);
         else add(`ebar:${z.hole}:${z.points}:${z.length}x${z.width}`, { item: `Earth bar ${z.hole}, ${z.points} ways, ${z.length} × ${z.width} mm (no device picked)`, maker: "", part: "", quantity: 1, unit: "each" }, []);
       } else if (it.kind === "label") {
-        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [(it.text ?? "").replace(/\n/g, " / ")]);
+        add(`label:${it.w}x${it.h}`, { item: `Label plate ${it.w} × ${it.h} mm`, maker: "", part: "", quantity: 1, unit: "each" }, [resolveFields(it.text ?? "", project).replace(/\n/g, " / ")]);
       } else if (it.kind === "device") {
         const refs = (it.refs ?? []).map((r) => els.get(r)).filter((e): e is Element => !!e);
         const first = refs[0];

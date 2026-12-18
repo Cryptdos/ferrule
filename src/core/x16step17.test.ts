@@ -19,7 +19,7 @@ describe("E383: a build pack", () => {
     expect(ops.every((t) => rank(t) >= 0)).toBe(true);
     expect(ops.map(rank)).toEqual([...ops.map(rank)].sort((a, b) => a - b));
     // Numbered steps after the inventory and the checklist.
-    const steps = pack.filter((x) => !x.cut && !x.tables);
+    const steps = pack.filter((x) => !x.tables);
     expect(steps.map((x) => x.step)).toEqual(steps.map((_, i) => i + 1));
     // The door: its label plates, then what goes through them.
     const door = pack.filter((p) => p.of === "Door").map((p) => p.title);
@@ -27,10 +27,12 @@ describe("E383: a build pack", () => {
   });
 
   test("the build inventory: the cut list with each piece's numbers, and the parts to fit, counted by device", () => {
-    const box = pack[0]!;
-    expect(box.cut!.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "150" && r[2] === "2")).toBe(true);
-    expect(box.cut!.some((r) => r[0]!.startsWith("Total"))).toBe(true);
-    expect(box.parts!.length).toBeGreaterThan(5);
+    const inv = pack.filter((p) => p.title.startsWith("Build inventory")).flatMap((p) => p.tables!);
+    const cut = inv.find((x) => x.title === "Cut to length")!;
+    expect(cut.head[1]).toBe("Length, mm");
+    expect(cut.rows.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "150" && r[2] === "2")).toBe(true);
+    expect(cut.rows.some((r) => r[0] === "DIN rail 35 mm" && r[1] === "1027 in all")).toBe(true);
+    expect(inv.filter((x) => x.title === "Parts to fit").flatMap((x) => x.rows).length).toBeGreaterThan(5);
   });
 
   test("each step's things heavy and numbered, what's fitted before it light; rails and trunking by their cut-list numbers", () => {
@@ -64,7 +66,7 @@ describe("E383: a build pack", () => {
   test("a step holds a few things at most; what's in the box carries on, on the next page, where it's long", { timeout: 60000 }, () => {
     const { project: cp } = buildCp02(null);
     const p = buildPack(cp);
-    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= PACK_STEP_MAX) && (x.cut?.length ?? 0) <= PACK_BOX_LINES && (x.parts?.length ?? 0) <= PACK_BOX_LINES)).toBe(true);
+    expect(p.every((x) => (x.title.startsWith("Drill") || x.title.includes(": terminal strip ") || x.rows.length <= PACK_STEP_MAX) && (x.tables ?? []).every((q) => q.rows.length <= PACK_BOX_LINES))).toBe(true);
     // A legend's plant tag filled in (E386: it had read {plant:…}).
     expect(p.flatMap((x) => x.rows).find((r) => r.what.startsWith("P13-17"))!.what).toBe("P13-17 · TH-01 FAULT");
   });

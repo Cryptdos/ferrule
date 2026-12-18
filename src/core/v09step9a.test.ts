@@ -44,8 +44,10 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("the build inventory: the cut list, the parts to fit, and how many fixings, a count only", () => {
     const inv = pack.filter((p) => p.title.startsWith("Build inventory"));
-    expect(inv[0]!.cut!.length).toBeGreaterThan(0);
-    const fix = inv.flatMap((p) => p.fixings ?? []);
+    // Its tables since v0.9 E106, as the checklist's.
+    const table = (title: string) => inv.flatMap((p) => p.tables!).filter((x) => x.title === title).flatMap((x) => x.rows);
+    expect(table("Cut to length").length).toBeGreaterThan(0);
+    const fix = table("Fixings");
     expect(fix).toEqual(fixingsCount(ks).map((f) => [f.piece, f.what, String(f.count)]));
     expect(fix.find((r) => r[0] === "Backplate: C1 R1")![1]).toBe("Fixings, rail and trunking");
     expect(fix.find((r) => r[0] === "Door: inside")![1]).toBe("Stud positions, rail and trunking");
@@ -118,8 +120,7 @@ describe("v0.9 E10 (step 9a): the build pack by routine", () => {
 
   test("the print: the inventory's fixings, the checklist's tables, a piece marked out from its datum", () => {
     const pp = src("web/components/PackPrint.svelte");
-    expect(pp).toContain("{#if pg.fixings?.length}");
-    expect(pp).toContain("{:else if pg.tables}");
+    expect(pp).toContain("{#if pg.tables}");
     expect(pp).toContain(">DATUM</text>");
   });
 });

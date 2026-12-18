@@ -209,6 +209,7 @@ export function parseProject(input: unknown): Project {
       ...(pos(r.pilot) && (r.pilot as number) > 0 ? { pilot: r.pilot as number } : {}),
       ...(pos(r.fixInset) ? { fixInset: r.fixInset as number } : {}),
       ...(pos(r.fixSpacing) && (r.fixSpacing as number) > 0 ? { fixSpacing: r.fixSpacing as number } : {}),
+      ...(pos(r.markSpacing) && (r.markSpacing as number) > 0 ? { markSpacing: r.markSpacing as number } : {}),
     };
     if (Object.keys(lr).length) project.layoutRules = lr;
   }
