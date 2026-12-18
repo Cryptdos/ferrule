@@ -269,7 +269,7 @@ export function whereOf(project: Project, page: Page, cell?: Box, part?: Box): P
   if (!isWallView(view)) {
     // A part is in the plate's mm, the plate in the middle of its compartment.
     const c = plateCell(page);
-    const at = plateRect(page.ga!);
+    const at = plateRect(page.ga!, project.panel);
     return { ...size, cells, ...(part ? { part: { x: c.x + at.x + part.x, y: c.y + at.y + part.y, w: part.w, h: part.h } } : {}) };
   }
   const wall = box.walls?.find((w) => w.id === page.ga!.wall?.id);

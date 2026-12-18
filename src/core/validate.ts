@@ -259,7 +259,7 @@ export function parseProject(input: unknown): Project {
       .filter(isObj)
       .filter((w) => typeof w.id === "string" && [w.at, w.from, w.to].every((n) => typeof n === "number" && n >= 0))
       .map((w) => ({ id: w.id as string, upright: w.upright === true, at: w.at as number, from: w.from as number, to: w.to as number }));
-    project.panel = { w: size(o.w, NEW_PANEL.w), h: size(o.h, NEW_PANEL.h), d: size(o.d, NEW_PANEL.d), ...(walls.length ? { walls } : {}) };
+    project.panel = { w: size(o.w, NEW_PANEL.w), h: size(o.h, NEW_PANEL.h), d: size(o.d, NEW_PANEL.d), ...(typeof o.standoff === "number" && Number.isFinite(o.standoff) && o.standoff >= 0 ? { standoff: o.standoff } : {}), ...(o.frame === true ? { frame: true as const } : {}), ...(walls.length ? { walls } : {}) };
   }
   // A door handle placed out of line with its body reads as freed (v0.8 E115): nothing moves by itself.
   freeHandlesOutOfLine(project);

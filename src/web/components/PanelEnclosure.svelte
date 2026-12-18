@@ -4,10 +4,10 @@
    * picked (Shift for several) and split, merged, matched, taken out, with internal walls between backplates (v0.9 E150).
    */
   import { doorPanes, paneName, panelFront, panelPlates, plateCell, plateNames, wallName } from "../../core/ga";
-  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setPanelSize, splitDoor, splitPlate, updateDoor } from "../../core/ops";
+  import { addPlate, addWall, barePlaces, matchDoors, mergeDoors, mergePlates, removeDoor, removePlate, removeWall, resizePlate, setPanelFrame, setPanelSize, setStandoff, splitDoor, splitPlate, updateDoor } from "../../core/ops";
   import { SURFACE_TITLES } from "../../core/panel";
   import { type Cell, lineBetween, unionOf } from "../../core/tiling";
-  import type { Project } from "../../core/model";
+  import { BACKPLATE_OFF, type Project } from "../../core/model";
   import type { Editor } from "../editor.svelte";
   import { held } from "../keys";
 
@@ -44,6 +44,8 @@
   const mergeable = $derived(on.length > 1 && on.every((p) => p.kind !== "bare") && !!unionOf(on.map((p) => p.cell)));
   const beside = $derived(on.length === 2 && on.every((p) => p.kind === "plate") && !!lineBetween(on[0]!.cell, on[1]!.cell));
 
+  /** With a frame, its sizes are the ones on its sheet (v0.9 E190): the figures for it are taken off those. */
+  const OVERALL = "The overall size, from its sheet: the size it's sold as is often a few millimetres out";
   // Drawn to fit, in screen px.
   const PAD = 10;
   const k = $derived(box ? Math.min(640 / box.w, 340 / box.h) : 1);
@@ -95,9 +97,11 @@
 
 {#if box}
   <div class="sizes">
-    <label>Width (mm)<input type="number" min="50" step="10" value={box.w} onchange={(e) => editor.apply((p) => setPanelSize(p, { w: num(e.currentTarget.value) }))} /></label>
-    <label>Height (mm)<input type="number" min="50" step="10" value={box.h} onchange={(e) => editor.apply((p) => setPanelSize(p, { h: num(e.currentTarget.value) }))} /></label>
-    <label title="Front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it">Depth (mm)<input type="number" min="20" step="10" value={box.d} onchange={(e) => editor.apply((p) => setPanelSize(p, { d: num(e.currentTarget.value) }))} /></label>
+    <label title={box.frame ? OVERALL : "Across, inside"}>Width (mm)<input type="number" min="50" step="10" value={box.w} onchange={(e) => editor.apply((p) => setPanelSize(p, { w: num(e.currentTarget.value) }))} /></label>
+    <label title={box.frame ? OVERALL : "Up and down, inside"}>Height (mm)<input type="number" min="50" step="10" value={box.h} onchange={(e) => editor.apply((p) => setPanelSize(p, { h: num(e.currentTarget.value) }))} /></label>
+    <label title={box.frame ? OVERALL : "Front to back, inside: its sides, its top and its bottom are worked out from it, and Check reads parts' depths against it"}>Depth (mm)<input type="number" min="20" step="10" value={box.d} onchange={(e) => editor.apply((p) => setPanelSize(p, { d: num(e.currentTarget.value) }))} /></label>
+    <label title="How far each backplate's face is from the enclosure's back: Check reads the depths of what's on it, and the 3D view shows it, from there. 51 mm to start; less where your enclosure's sheet says so">Backplate stands off (mm)<input type="number" min="0" step="1" value={box.standoff ?? BACKPLATE_OFF} onchange={(e) => editor.apply((p) => setStandoff(p, e.currentTarget.value === "" ? undefined : num(e.currentTarget.value)))} /></label>
+    <label class="check" title="The enclosure has a perforated frame inside it and inside its doors, as a floor-standing one often has. The backplate starts 100 mm narrower and 112 mm shorter than the enclosure, to go inside it (50 mm each way without); Check warns of a part on a door that's on the door's frame; and the 3D view shows it. Nothing is fixed to it here"><input type="checkbox" checked={!!box.frame} onchange={(e) => editor.apply((p) => setPanelFrame(p, e.currentTarget.checked))} /> Mounting frame</label>
   </div>
   <div class="views">
     <button class:active={view === "door"} onclick={() => show("door")} title="The panel's doors, from the front, each with its swing">Door</button>
@@ -188,7 +192,7 @@
     {#if wall}An internal wall is a surface with two faces on the panel's canvas, beside the right side, each taking rail, trunking and parts.
     {:else if view === "door"}Each door is its own piece of steel: a part belongs to the door its centre is on. Split and merged, nothing on it moves.
     {:else}Split, each part goes to the backplate its centre is on, and Check says what's across the line. Merged, nothing moves: parts are measured from the merged plate.{/if}
-    Sizes are inside. Made wider or taller, the panel grows at the right and the foot.
+    {box.frame ? "Sizes are the overall ones, from the enclosure's sheet." : "Sizes are inside."} Made wider or taller, the panel grows at the right and the foot.
   </p>
 {/if}
 
@@ -205,6 +209,13 @@
     gap: 3px;
     font-size: 12px;
     color: var(--text-2);
+  }
+  .sizes label.check {
+    flex-direction: row;
+    align-items: center;
+    align-self: end;
+    gap: 6px;
+    padding-bottom: 5px;
   }
   .views,
   .acts,

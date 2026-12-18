@@ -12,7 +12,7 @@ describe("step 9: a backplate sheet sized by its enclosure (A58)", () => {
   test("the size typed is the enclosure's; the plate is 25 mm in, and positions are measured from its corner", () => {
     const p = newProject("t");
     const ga = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
-    expect(plateRect(ga.ga!)).toEqual({ x: 25, y: 25, w: 550, h: 750 });
+    expect(plateRect(ga.ga!, undefined)).toEqual({ x: 25, y: 25, w: 550, h: 750 });
     // The enclosure's corner is where the sheet starts; the plate's corner, 25 mm in, is 0 mm.
     const f = gaFrame(p, ga);
     expect(gaToSheet(f, [-25, -25])).toEqual(GA_ORIGIN);
@@ -31,13 +31,13 @@ describe("step 9: a backplate sheet sized by its enclosure (A58)", () => {
     const p = newProject("t");
     const ga = addGaPage(p, "", { scale: 10, enclosure: { w: 600, h: 800 }, view: "backplate" });
     setGaSettings(p, ga.id, { plate: { w: 560, h: 740 } });
-    expect(plateRect(ga.ga!)).toEqual({ x: 20, y: 30, w: 560, h: 740 });
+    expect(plateRect(ga.ga!, undefined)).toEqual({ x: 20, y: 30, w: 560, h: 740 });
     expect(() => setGaSettings(p, ga.id, { plate: { w: 700, h: 740 } })).toThrow(/larger than its enclosure/);
     const back = parseProject(JSON.parse(JSON.stringify(p)));
     expect(back.pages.find((x) => x.id === ga.id)!.ga!.plate).toEqual({ w: 560, h: 740 });
     // A smaller enclosure it no longer fits: back to 25 mm in.
     setGaSettings(p, ga.id, { enclosure: { w: 500, h: 700 } });
-    expect(plateRect(ga.ga!)).toEqual({ x: 25, y: 25, w: 450, h: 650 });
+    expect(plateRect(ga.ga!, undefined)).toEqual({ x: 25, y: 25, w: 450, h: 650 });
     setGaSettings(p, ga.id, { plate: { w: 400, h: 600 } });
     setGaSettings(p, ga.id, { plate: null });
     expect(ga.ga!.plate).toBeUndefined();

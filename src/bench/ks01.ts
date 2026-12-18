@@ -2531,6 +2531,11 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   });
   // v0.9 E156: START on the door, its legend above it; its lamp isn't a part of its own.
   addGaItem(p, surface("door-front").id, { kind: "device", x: 489, y: 114, w: 22, h: 22, refs: [parts.start!.id] });
+  // v0.9 E203: the power supply (T14-6), 130 mm deep, screwed to the plate behind the cam switch on the door (S31-11, 80 mm
+  // deep). From the enclosure's back they'd clear by 40 mm; the plate stands 51 mm off it, so they meet, and Check says
+  // so. *Backplate stands off* at 0: it goes.
+  updateProjectDevice(p, psu.device!, { d: 130, mounting: ["backplate"] });
+  addGaItem(p, panelPlates(p)[1]!.id, { kind: "device", x: 257, y: 500, w: 40, h: 90, refs: [], module: psu.id });
   // v0.9 E153: sheets 36 and 37's board on backplate C1, a detail of it on sheet 38: each part dropped by its way goes onto it.
   {
     const c1 = panelPlates(p)[0]!;

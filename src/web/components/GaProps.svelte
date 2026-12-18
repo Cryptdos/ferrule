@@ -709,7 +709,7 @@
     {/if}
     {#if page.ga.view === "backplate"}
       <!-- The plate inside the enclosure (v0.5 A58): 25 mm in from each edge unless typed over; positions are measured from its corner. -->
-      {@const pr = plateRect(page.ga)}
+      {@const pr = plateRect(page.ga, editor.project.panel)}
       <div class="grid" title="The backplate is drawn inside the enclosure, 25 mm in from each edge unless typed over here. Positions and dimensions are measured from its top-left corner">
         <label>Backplate width (mm)<input type="number" step="5" value={pr.w} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: { w: num(e.currentTarget.value), h: pr.h } }))} /></label>
         <label>Backplate height (mm)<input type="number" step="5" value={pr.h} onchange={(e) => editor.apply((p) => setGaSettings(p, editor.pageId, { plate: { w: pr.w, h: num(e.currentTarget.value) } }))} /></label>

@@ -277,6 +277,62 @@ export function glandModel(w: number, h: number, d: number, sheet: number): Soli
 /** A grommet through a wall: a rubber ring each side of its hole. */
 export const grommetModel = (w: number, h: number, d: number, sheet: number): Solid[] => [ring(w / 2, h / 2, d * 0.4, d * 0.62, 0, 3, TONE.black, { m: "rubber", e: 1 }), ring(w / 2, h / 2, d * 0.4, d * 0.62, -sheet, -sheet - 3, TONE.black, { m: "rubber", e: 1 })];
 
+/** A frame's holes along a face, at 25 mm: each a dark slot a little proud of it. */
+function holesAlong(from: number, to: number, at: (a: number) => Solid): Solid[] {
+  const n = Math.max(0, Math.floor((to - from - 20) / 25));
+  const s = (to - from - (n - 1) * 25) / 2;
+  return Array.from({ length: n }, (_, i) => at(from + s + i * 25));
+}
+const HOLE = "#4b5157";
+const FRAME = "#b9bfc3";
+/**
+ * A panel's mounting frame (v0.9 E190), generic, in the enclosure's mm: a perforated post in each corner, front and back,
+ * and a cross member between each two at the top and the bottom, all inside what the backplate leaves for it.
+ */
+export function frameModel(w: number, h: number, d: number): Solid[] {
+  const P = 44;
+  const [x0, x1, y0, y1] = [2, w - 2, 2, h - 2];
+  const [z0, z1] = [2, Math.max(2 + 2 * P, d - 12)];
+  const out: Solid[] = [];
+  const bar = (a: [number, number, number], b: [number, number, number]) => out.push(box(...a, ...b, FRAME, { m: "metal" }));
+  for (const left of [true, false])
+    for (const front of [false, true]) {
+      const [a, b] = left ? [x0, x0 + P] : [x1 - P, x1];
+      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
+      bar([a, y0, c], [b, y1, e]);
+      // Its holes: on its front, and on its face to the inside.
+      out.push(...holesAlong(y0 + P, y1 - P, (y) => box((a + b) / 2 - 4, y - 6, e, (a + b) / 2 + 4, y + 6, e + 0.15, HOLE)));
+      const s = left ? b : a;
+      out.push(...holesAlong(y0 + P, y1 - P, (y) => box(s, y - 6, (c + e) / 2 - 4, s + (left ? 0.15 : -0.15), y + 6, (c + e) / 2 + 4, HOLE)));
+    }
+  for (const top of [true, false]) {
+    const [a, b] = top ? [y0, y0 + P] : [y1 - P, y1];
+    for (const front of [false, true]) {
+      const [c, e] = front ? [z1 - P, z1] : [z0, z0 + P];
+      bar([x0 + P, a, c], [x1 - P, b, e]);
+      out.push(...holesAlong(x0 + P, x1 - P, (x) => box(x - 6, (a + b) / 2 - 4, e, x + 6, (a + b) / 2 + 4, e + 0.15, HOLE)));
+    }
+    for (const [c, e] of [[x0, x0 + P], [x1 - P, x1]] as const) bar([c, a, z0 + P], [e, b, z1 - P]);
+  }
+  return out;
+}
+/** The frame inside a door (v0.9 E190), in the door's mm from its face, its inner edge `inner` mm in from the door's, where Check reads it: it swings with the door. */
+export function doorFrameModel(w: number, h: number, t: number, inner: { side: number; end: number }): Solid[] {
+  const [sx, sy, B] = [inner.side, inner.end, 30];
+  if (w < 2 * sx + 20 || h < 2 * sy + 20) return [];
+  const [z0, z1] = [-t, -t - 22];
+  const out: Solid[] = [];
+  for (const [a, b] of [[sx - B, sx], [w - sx, w - sx + B]] as const) {
+    out.push(box(a, sy - B, z1, b, h - sy + B, z0, FRAME, { m: "metal" }));
+    out.push(...holesAlong(sy, h - sy, (y) => box((a + b) / 2 - 4, y - 6, z1, (a + b) / 2 + 4, y + 6, z1 - 0.15, HOLE)));
+  }
+  for (const [a, b] of [[sy - B, sy], [h - sy, h - sy + B]] as const) {
+    out.push(box(sx, a, z1, w - sx, b, z0, FRAME, { m: "metal" }));
+    out.push(...holesAlong(sx, w - sx, (x) => box(x - 6, (a + b) / 2 - 4, z1, x + 6, (a + b) / 2 + 4, z1 - 0.15, HOLE)));
+  }
+  return out;
+}
+
 /** A door's hinges outside its hinged edge, and its lock by the other, mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
 export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean): Solid[] {
   const left = leaf.hinge === "left";

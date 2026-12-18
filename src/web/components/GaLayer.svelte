@@ -247,7 +247,7 @@
   }
   const LENS: Record<string, string> = { Rd: "#e03131", Ye: "#fcc419", Gn: "#2f9e44", Bu: "#1c7ed6", Wh: "#ffffff", Cl: "#f1f3f5" };
   /** A backplate sheet's plate, in its own mm (it's measured from its corner). */
-  const plate = $derived(ga.view === "backplate" && !inFrame ? { w: plateRect(ga).w, h: plateRect(ga).h } : null);
+  const plate = $derived(ga.view === "backplate" && !inFrame ? { w: plateRect(ga, project.panel).w, h: plateRect(ga, project.panel).h } : null);
   /** Where a door or a plate is (v0.9 E1): a surface by its name, a sheet by its number. */
   const where = (pg: Page) => (pg.surface ? pg.title.toUpperCase() : `DOOR ON SHEET ${pg.number}`);
   const title = $derived.by(() => {
@@ -264,7 +264,7 @@
     const leaf = modular && one ? ` · ${paneName(one).toUpperCase()}` : ga.leaf !== undefined && sheetLeaves(project, page).length > 1 ? (ga.leaf === 0 ? " · LEFT LEAF" : " · RIGHT LEAF") : "";
     const of = owner && owner !== page ? ` · ${where(owner)}` : "";
     // A compartment's plate says which (v0.9 E91); the panel's one backplate is just that.
-    const p = ga.view === "backplate" ? plateRect(ga) : null;
+    const p = ga.view === "backplate" ? plateRect(ga, project.panel) : null;
     const cell = p ? plateNames(project).get(page.id) : "";
     const across = ga.view === "top" || ga.view === "bottom" || (ga.view === "wall" && ga.wall?.face !== "left" && ga.wall?.face !== "right");
     const sizes = p ? `${p.w} W × ${p.h} H mm IN ${cell ? "A COMPARTMENT" : "AN ENCLOSURE"} ${frame.w} × ${frame.h} mm` : wall ? (across ? `${frame.w} W × ${frame.h} DEEP mm` : `${frame.w} DEEP × ${frame.h} H mm`) : `${frame.w} W × ${frame.h} H mm`;

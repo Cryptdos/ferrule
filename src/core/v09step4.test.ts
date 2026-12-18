@@ -6,7 +6,7 @@ import { checkProject } from "./checks";
 import { candidateFits, depthClashes, enclosureBoxes, gaCandidates, gaSize, placedAs, wontGo } from "./ga";
 import type { Project } from "./model";
 import { FORMAT_VERSION, newProject } from "./model";
-import { addGaItem, deletePage, ensurePanel, setPanelSize, updateGaItem, updateProjectDevice } from "./ops";
+import { addGaItem, deletePage, ensurePanel, setPanelSize, setStandoff, updateGaItem, updateProjectDevice } from "./ops";
 import { surfacesOf } from "./panel";
 import { parseProject } from "./validate";
 
@@ -14,6 +14,8 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "ut
 const ks = () => {
   const k = buildKs01(null);
   const p = k.project;
+  // The depths as E4 measured them, from the enclosure's back; a plate's standoff is v0.9 E203's (its step's tests).
+  setStandoff(p, 0);
   const plate = surfacesOf(p).find((s) => s.title === "Backplate C2")!;
   const side = k.sheets.rightSide;
   const fan = side.gaItems!.find((it) => it.module === k.plant.fanIn!.id)!;

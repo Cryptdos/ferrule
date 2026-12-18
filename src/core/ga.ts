@@ -9,7 +9,7 @@
  * GA items are kept in real millimetres, measured from the enclosure's
  * top-left corner; they're drawn at the sheet's scale.
  */
-import { EARTH_BAR, plantLabel } from "./model";
+import { BACKPLATE_OFF, EARTH_BAR, plantLabel } from "./model";
 import { AREA_UNITS, UNIT_MM, type Vec } from "./geometry";
 import { gridNames } from "./tiling";
 import type { DoorCell, DoorLeaf, Element, GaDimPoint, GaItem, GaSettings, GaView, Page, PanelBox, PanelWall, PlantItem, Project, TextPlace } from "./model";
@@ -317,15 +317,27 @@ export function surfaceName(project: Project, page: Page, plates = plateNames(pr
   return SURFACE_TITLES[v] ?? page.title;
 }
 
+/** What a mounting frame takes round a backplate, mm (v0.9 E190): its posts each side, its cross members above and below. */
+export const FRAME_ROOM = { side: 50, end: 56 } as const;
+/** How far in from a door's edges the frame inside it comes, mm (v0.9 E190): what's nearer is on it. */
+export const DOOR_FRAME = { side: 72, end: 89 } as const;
+
 /**
- * A backplate sheet's plate, in the enclosure's mm (v0.5 A58): typed over, or
- * 25 mm in from each edge; in the middle of the enclosure either way.
+ * A backplate sheet's plate, in its compartment's mm (v0.5 A58): typed over, or 25 mm in from each edge, and from an edge
+ * the panel's frame runs along, inside the frame (v0.9 E190); in the middle of what's left either way. `panel`, the box
+ * it's in, says whether it has a frame and which of the compartment's edges are its own.
  */
-export function plateRect(ga: Pick<GaSettings, "enclosure" | "plate">): { x: number; y: number; w: number; h: number } {
+export function plateRect(ga: Pick<GaSettings, "enclosure" | "plate" | "at">, panel: PanelBox | undefined): { x: number; y: number; w: number; h: number } {
   const e = ga.enclosure;
-  const w = ga.plate?.w ?? Math.max(10, e.w - 2 * PLATE_MARGIN);
-  const h = ga.plate?.h ?? Math.max(10, e.h - 2 * PLATE_MARGIN);
-  return { x: (e.w - w) / 2, y: (e.h - h) / 2, w, h };
+  const [ax, ay] = ga.at ?? [0, 0];
+  const room = (framed: boolean, frame: number) => (panel?.frame && framed ? frame : PLATE_MARGIN);
+  const l = room(ax < 0.5, FRAME_ROOM.side);
+  const r = room(!!panel && ax + e.w > panel.w - 0.5, FRAME_ROOM.side);
+  const t = room(ay < 0.5, FRAME_ROOM.end);
+  const b = room(!!panel && ay + e.h > panel.h - 0.5, FRAME_ROOM.end);
+  const w = ga.plate?.w ?? Math.max(10, e.w - l - r);
+  const h = ga.plate?.h ?? Math.max(10, e.h - t - b);
+  return { x: l + (e.w - l - r - w) / 2, y: t + (e.h - t - b - h) / 2, w, h };
 }
 
 /**
@@ -337,7 +349,7 @@ export function gaFrame(project: Project, page: Page): GaFrame {
   const ga = page.ga!;
   const size = gaSize(project, page);
   if (ga.view === "backplate") {
-    const p = plateRect(ga);
+    const p = plateRect(ga, project.panel);
     return { scale: ga.scale, x0: -p.x, y0: -p.y, w: size.w, h: size.h };
   }
   if (isDoorView(ga.view) && (ga.pane || ga.doors?.length || doorOwner(project, page)?.ga?.doors?.length)) {
@@ -1463,7 +1475,7 @@ export const paneRef = (p: Pick<Pane, "col" | "row">) => `@pane:${p.col}:${p.row
 export function dimFrame(project: Project, page: Page): { size: { w: number; h: number; x0: number; y0: number }; panes: { id: string; x: number; y: number; w: number; h: number }[] } {
   // A backplate is measured from its plate, never from the enclosure round it (v0.5 A58).
   if (page.ga?.view === "backplate") {
-    const p = plateRect(page.ga);
+    const p = plateRect(page.ga, project.panel);
     return { size: { w: p.w, h: p.h, x0: 0, y0: 0 }, panes: [] };
   }
   const f = gaFrame(project, page);
@@ -2436,7 +2448,7 @@ export function plateOffset(project: Project, plate: Page): { front: Page; dx: n
   const front = panelFront(project);
   if (!front || plate.ga?.view !== "backplate" || (!project.panel && !plate.ga.at)) return null;
   const c = plateCell(plate);
-  const r = plateRect(plate.ga);
+  const r = plateRect(plate.ga, project.panel);
   return { front, dx: c.x + r.x, dy: c.y + r.y };
 }
 
@@ -2491,7 +2503,7 @@ export function handleInLine(t: { body: PlacedItem; handle: PlacedItem; dx: numb
 export function wontGo(project: Project, page: Page, r: Pick<GaItem, "x" | "y" | "w" | "h">, ignore: string[] = []): string | null {
   const e = 0.01;
   if (page.ga?.view === "backplate") {
-    const p = plateRect(page.ga);
+    const p = plateRect(page.ga, project.panel);
     if (r.x < -e || r.y < -e || r.x + r.w > p.w + e || r.y + r.h > p.h + e) return "off the plate";
   } else if (isWallView(page.ga?.view)) {
     const s = gaSize(project, page);
@@ -2714,23 +2726,27 @@ export function doorMapping(project: Project, plate?: Page): { front: Page | nul
   return { front: own, toEncl: (fx, fy) => [fx - ox, fy - oy] };
 }
 
+/** How far the panel's backplates' faces stand off its back, mm (v0.9 E203); a plate in no panel, none. */
+export const plateOff = (project: Project): number => (project.panel ? (project.panel.standoff ?? BACKPLATE_OFF) : 0);
+
 /**
- * Every part with a depth in the panel (v0.9 E4), by the surface it's on: the backplates' (at the back, no standoff),
- * its walls' (its sides', its top's and bottom's, its internal walls'), and its door's, front and inside (hung from the
+ * Every part with a depth in the panel (v0.9 E4), by the surface it's on: the backplates' (from their face, as far off the
+ * enclosure's back as the panel says, v0.9 E203), its walls' (its sides', its top's and bottom's, its internal walls'), and its door's, front and inside (hung from the
  * door's inside face). Null with no depth.
  */
 export function enclosureBoxes(project: Project, plate?: Page): { backplate: DepthBox[]; sides: DepthBox[]; door: DepthBox[] } | null {
   const box = boxOf(project, plate);
   if (!box?.d) return null;
   const D = box.d;
+  const off = plateOff(project);
   const out = { backplate: [] as DepthBox[], sides: [] as DepthBox[], door: [] as DepthBox[] };
   for (const pl of project.panel || !plate ? panelPlates(project) : [plate]) {
     const c = plateCell(pl);
-    const r = plateRect(pl.ga!);
+    const r = plateRect(pl.ga!, project.panel);
     const [ox, oy] = [c.x + r.x, c.y + r.y];
     for (const it of pl.gaItems ?? []) {
       const d = depthOf(project, it);
-      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + it.y, oy + it.y + it.h], z: [0, d] });
+      if (d) out.backplate.push({ page: pl, it, d, x: [ox + it.x, ox + it.x + it.w], y: [oy + it.y, oy + it.y + it.h], z: [off, off + d] });
     }
   }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
@@ -2865,6 +2881,37 @@ export function nearDoorEdge(project: Project, page: Page, room: number): { it: 
     const lg = it.kind === "device" ? doorLegendBox(project, it, page.ga.scale, page) : null;
     const gap = lg ? Math.min(own, gapOf(lg)) : own;
     if (gap < room - e) out.push({ it, gap: Math.round(gap * 10) / 10, plate: gap < own - e });
+  }
+  return out;
+}
+
+/**
+ * What's on a door's own frame (v0.9 E190), where the panel has one: each part on a door, its front or its inside, whose
+ * body is nearer an edge of its door than the frame's inner edge, with how near and which edge. Its body is its cut-out
+ * where it has one, else its outline. A label plate is on the door's face, so it isn't read.
+ */
+export function onDoorFrame(project: Project, page: Page): { it: GaItem; gap: number; edge: "side" | "end" }[] {
+  if (!project.panel?.frame || !isDoorView(page.ga?.view)) return [];
+  const back = page.ga!.view === "door-back";
+  const front = back ? doorOwner(project, page) : page;
+  if (!front?.ga || (page !== front && !back)) return [];
+  const panes = doorPanes(front);
+  // Half a millimetre is nothing a drill keeps to.
+  const e = 0.5;
+  const out: { it: GaItem; gap: number; edge: "side" | "end" }[] = [];
+  for (const it of page.gaItems ?? []) {
+    if (it.kind !== "device" && !(back && (it.kind === "rail" || it.kind === "trunking" || it.kind === "earthbar"))) continue;
+    const c = it.kind === "device" && !back ? doorCutout(project, it) : null;
+    const b = c ? cutoutBox(c, doorHoleCentre(it)) : { x: it.x, y: it.y, w: it.w, h: it.h };
+    const x = back ? front.ga.enclosure.w - b.x - b.w : b.x;
+    const pane = panes.find((p) => x + b.w / 2 >= p.x && x + b.w / 2 <= p.x + p.w && b.y + b.h / 2 >= p.y && b.y + b.h / 2 <= p.y + p.h);
+    if (!pane) continue;
+    const side = Math.max(0, Math.min(x - pane.x, pane.x + pane.w - x - b.w));
+    const end = Math.max(0, Math.min(b.y - pane.y, pane.y + pane.h - b.y - b.h));
+    if (side >= DOOR_FRAME.side - e && end >= DOOR_FRAME.end - e) continue;
+    // Said of the edge it's further onto.
+    const edge = DOOR_FRAME.side - side >= DOOR_FRAME.end - end ? "side" : "end";
+    out.push({ it, gap: Math.round((edge === "side" ? side : end) * 10) / 10, edge });
   }
   return out;
 }

@@ -3,9 +3,9 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
+import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
-import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
@@ -69,6 +69,10 @@ export interface Panel3d {
   h: number;
   d: number;
   depthSet: boolean;
+  /** How far the backplates' faces stand off its back, mm (v0.9 E203). */
+  off: number;
+  /** Its mounting frame (v0.9 E190), in the enclosure's mm; none without one. There to be seen: it isn't picked. */
+  frame?: Solid[];
   /** The backplates' rectangles in the enclosure (v0.9 E85): one, or one a compartment. */
   plates: { x: number; y: number; w: number; h: number }[];
   /** Its internal walls (v0.9 E150). */
@@ -356,7 +360,7 @@ function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Sol
 }
 
 /**
- * The panel in blocks (v0.9 E18): the backplates' parts from the plate out; each wall's from its face inward (its
+ * The panel in blocks (v0.9 E18): the backplates' parts from the plate out, as far off the back as the panel says (v0.9 E203); each wall's from its face inward (its
  * sides', its top's and bottom's, its internal walls'); the door's from its inside face in (a lamp's or button's body
  * behind the door), its label plates and a handle's grip on its face, and a handle's shaft back to its isolator's body
  * where it's on a plate. A part with no depth is drawn at a stand-in, dashed. Null with no backplate. `at`: of a project
@@ -370,6 +374,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
   const depthSet = box.d > 0;
   const D = depthSet ? box.d : GUESS_DEPTH.enclosure;
   const whole = { ...box, d: D };
+  const off = plateOff(project);
   const blocks: Block3d[] = [];
   const add = (b: Block3d) => blocks.push(b);
   const els = new Map(project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const)));
@@ -402,14 +407,14 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
   };
   const plates = pages.map((page) => {
     const c = plateCell(page);
-    const r = plateRect(page.ga!);
+    const r = plateRect(page.ga!, project.panel);
     return { page, x: c.x + r.x, y: c.y + r.y, w: r.w, h: r.h };
   });
   for (const pr of plates)
     for (const it of pr.page.gaItems ?? []) {
       const kind = kindOf(it);
       if (!kind) continue;
-      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [0, Math.min(d, D)] }), [0, 0, 1], [0, 1, 0]);
+      fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0]);
     }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
@@ -440,7 +445,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     // Each of its doors by itself (v0.9 E90), hung where the enclosure's side is, or between two.
     for (const p of doorPanes(front)) {
       const outside = p.hinge === "left" ? p.x < 0.5 : p.x + p.w > fe.w - 0.5;
-      leaves.push({ x: dx + p.x, y: dy + p.y, w: p.w, h: p.h, hinge: p.hinge, furniture: doorFurniture({ w: p.w, h: p.h, t, hinge: p.hinge }, outside) });
+      leaves.push({ x: dx + p.x, y: dy + p.y, w: p.w, h: p.h, hinge: p.hinge, furniture: [...doorFurniture({ w: p.w, h: p.h, t, hinge: p.hinge }, outside), ...(project.panel?.frame ? doorFrameModel(p.w, p.h, t, DOOR_FRAME) : [])] });
     }
     const leafOf = (x: number, y: number) => Math.max(0, leaves.findIndex((l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h));
     const fw = fe.w;
@@ -495,7 +500,7 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
           const body = plates.flatMap((p) => p.page.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
           const cx = x + it.w / 2;
           const cy = y + it.h / 2;
-          const from = body ? Math.min(depthFor(project, body, fittedKind(project, plates[0]!.page, body, els)).d, D) : D - GUESS_DEPTH.device;
+          const from = body ? Math.min(off + depthFor(project, body, fittedKind(project, plates[0]!.page, body, els)).d, D) : D - GUESS_DEPTH.device;
           add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, F], model: shaftModel(SHAFT, F - from), frame: { o: [cx - SHAFT / 2, cy - SHAFT / 2, from], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }, ...(body ? {} : { guessed: true as const }) });
           continue;
         }
@@ -514,5 +519,5 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       }
     }
   }
-  return { w: W, h: H, d: D, depthSet, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, leaves, blocks };
+  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, leaves, blocks };
 }

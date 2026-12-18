@@ -130,7 +130,8 @@ describe("E154: a model by what a part is", () => {
     const { p, pg, back } = plate();
     const el = addElement(p, pg.id, "isolator", [20, 20], { params: { function: "breaker" } });
     addGaItem(p, back.id, { kind: "device", x: 50, y: 50, w: 18, h: 85, refs: [el.id] });
-    expect([only(p).z[1], only(p).guessed]).toEqual([70, true]);
+    // From the plate's face, 51 mm off the back (v0.9 E203).
+    expect([only(p).z[1] - only(p).z[0], only(p).guessed]).toEqual([70, true]);
   });
 });
 
