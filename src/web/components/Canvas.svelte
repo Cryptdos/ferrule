@@ -93,7 +93,7 @@
   import { withElementIndex } from "../../core/elementindex";
   import { routePage } from "../../core/routing";
   import { stampTemplate } from "../../core/templates";
-  import { doorOwner, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
+  import { doorOwner, itemStrip, detailAround, lampColourOf, withRailKit, doorDevicePart, handleTie, dragGaps, gapMove, nextAtPitch, nextOnRail, placedParts, railMidway, rowGap, trunkingRun, onTrunking, plateTag } from "../../core/ga";
   import { deviceFigureLines, deviceOver, loadFigureLines, overRating, placeFigures, supplyFigureLines } from "../../core/supplyload";
   import { distanceToRoute, dragLeg, fanIn, fractionAlong, nearestPointOnRoute, routeOf, simpleRoute, simplifyRoute } from "../../core/wires";
   import type { Element, Page, Segment } from "../../core/model";
@@ -767,8 +767,8 @@
     if (editor.selection.length !== 1) return null;
     const it = (page.gaItems ?? []).find((x) => x.id === editor.selection[0]);
     // A frame's size comes from its detail and its scale; a door device's from its device (v0.8 E189).
-    // An earth bar's from its thread and ways (v0.8 E254): no handle.
-    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it))) return null;
+    // An earth bar's from its thread and ways (v0.8 E254), a terminal strip's from its blocks (v0.9 E123): no handle.
+    if (it && (it.kind === "dim" || it.kind === "frame" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || itemStrip(editor.project, it))) return null;
     if (!it) return null;
     const r = gaRect(it);
     return it && r ? { it, at: handleAt(it, r) } : null;
@@ -778,7 +778,7 @@
     if (editor.selection.length !== 1) return null;
     const v = throughOf(editor.selection[0]!);
     const it = v ? throughItems(v).find((x) => x.id === editor.selection[0]) : undefined;
-    if (!v || !it || it.kind === "dim" || it.kind === "earthbar" || doorDevicePart(editor.project, it)) return null;
+    if (!v || !it || it.kind === "dim" || it.kind === "earthbar" || doorDevicePart(editor.project, it) || itemStrip(editor.project, it)) return null;
     const r = throughRect(v, it);
     return r ? { it, v, at: handleAt(it, r) } : null;
   }
@@ -3100,8 +3100,8 @@
           {#if r}
             <!-- Over the layout (v0.8 E225), so a label plate doesn't hide the outlines of the devices on it. -->
             <rect class="sel through" x={r.x - 0.3} y={r.y - 0.3} width={r.w + 0.6} height={r.h + 0.6} />
-            <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254). -->
-            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it)}
+            <!-- No corner square on a door device: it's its device's size (v0.8 E189); nor on an earth bar (E254) or a terminal strip (v0.9 E123). -->
+            {#if editor.selection.length === 1 && it.kind !== "frame" && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !itemStrip(editor.project, it)}
               {@const at = handleAt(it, r)}
               <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
               <!-- A rail's or trunking's second handle, at its start (v0.8 E379). -->
@@ -3119,7 +3119,7 @@
             {@const o = throughOutline(v, gaPreview?.get(it.id) ?? it)}
             {#if o}
               <rect class="sel through" x={o.x} y={o.y} width={o.w} height={o.h} />
-              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it)}
+              {#if o.whole && editor.selection.length === 1 && it.kind !== "dim" && it.kind !== "earthbar" && !doorDevicePart(editor.project, it) && !itemStrip(editor.project, it)}
                 {@const at = handleAt(it, { x: o.x + 0.3, y: o.y + 0.3, w: o.w - 0.6, h: o.h - 0.6 })}
                 <rect class="handle" x={at[0] - 0.5} y={at[1] - 0.5} width="1" height="1" />
               {/if}

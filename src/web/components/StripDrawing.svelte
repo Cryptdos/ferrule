@@ -4,9 +4,11 @@
    * so its colours are its own (E260 exempts drawing components). Since v0.9 E74 each kind shows by its look, as the
    * build pack draws it: a feed-through grey, an earth green with its yellow stripe, a fused terminal with its fuse
    * carrier, a disconnect with its orange knife; a block of two or three levels in bands, upper first, each band its
-   * marker; each terminal's marker (its tag) at its top; end clamps and plates dark grey, the marker carrier white with
-   * the strip's name. Jumpers (v0.9 E75) a red bar across their terminals, those offered dashed. A click on a piece
-   * picks its row; a device or a piece from the window's list dropped on one is given to it (`ondrop`).
+   * own; end clamps and plates dark grey, the marker carrier white with the strip's name. Each terminal's marker, its
+   * tag, is at the top of its band, **reading left to right** (v0.9 E101): the strip is drawn as wide as that needs,
+   * across the window, and scrolls where it's longer. A terminal with no device is edged in amber (v0.9 E144). Jumpers
+   * (v0.9 E75) a red bar across their terminals, those offered dashed. A click on a piece picks its row; a device from
+   * the window's list dropped on one is given to it (`ondrop`).
    */
   import { terminalSuits, type StripPiece, type StripRow } from "../../core/strips";
   import type { Element } from "../../core/model";
@@ -32,115 +34,137 @@
     /** Jumpers by the pieces they go from and to, and how far down them the level they're on ends (1 the foot). */
     jumpers?: { from: number; to: number; foot: number; title: string }[];
     offered?: { from: number; to: number; foot: number; title: string }[];
-    ondrop?: (i: number, side: "left" | "right", e: DragEvent) => void;
+    ondrop?: (i: number) => void;
     takes?: () => boolean;
   } = $props();
 
-  const DRAW_W = 1000;
-  const TOP = 8;
-  const BODY = 110;
-  const DRAW_H = TOP + BODY + 26;
+  const TOP = 4;
+  const BODY = 112;
+  const PAD = 8;
+  /** A marker's height, and how wide a tag needs it to be. */
+  const MARK = 17;
+  const markW = (s: string) => s.length * 6.6 + 8;
+  /** The room across the window, and the most a millimetre is drawn. */
+  let room = $state(1000);
+  const MOST = 13;
   const total = $derived(pieces.reduce((a, p) => a + p.w, 0));
-  const scale = $derived(total ? Math.min(12, (DRAW_W - 20) / total) : 1);
+  /** As wide as fits, but never so narrow that a tag couldn't read across its marker. */
+  const scale = $derived.by(() => {
+    const need = Math.max(0, ...pieces.filter((p) => p.kind === "block" && p.w > 0).map((p) => (Math.max(24, ...p.terminals.map((e) => markW(tag(e)))) + 4) / p.w));
+    return Math.max(need, Math.min(MOST, total ? (room - 2 * PAD) / total : 1));
+  });
   const xs = $derived.by(() => {
-    let x = 10;
+    let x = PAD;
     return pieces.map((p) => {
       const at = x;
       x += p.w * scale;
       return at;
     });
   });
+  const wide = $derived(total * scale + 2 * PAD);
   const kindOf = (p: StripPiece) => (p.kind === "block" ? terminalSuits(p.terminals[0]!) : p.kind);
-  const fillOf = (p: StripPiece) => {
-    const k = kindOf(p);
-    return k === "clamp" || k === "plate" ? "#5f6469" : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : "#c8ccd1";
-  };
+  const fillOf = (k: string, bare: boolean) => (k === "clamp" || k === "plate" ? "#5f6469" : k === "carrier" ? "#ffffff" : k === "earthTerminal" ? "#7fb069" : bare ? "#dcd3bf" : "#c8ccd1");
   const mid = (i: number) => xs[i]! + (pieces[i]!.w * scale) / 2;
   let over: number | null = $state(null);
-  let svg: SVGSVGElement | undefined = $state();
-  const sideOf = (e: DragEvent): "left" | "right" => {
-    const r = svg?.getBoundingClientRect();
-    return r && e.clientX > r.left + r.width / 2 ? "right" : "left";
-  };
+
+  /** The row picked last brought into the strip's view, where the strip scrolls. */
+  let box: HTMLDivElement | undefined = $state();
+  $effect(() => {
+    const i = picked[picked.length - 1];
+    if (i === undefined || !box || xs[i] === undefined) return;
+    const [a, b] = [xs[i]! - 20, xs[i]! + pieces[i]!.w * scale + 20];
+    if (a < box.scrollLeft) box.scrollLeft = a;
+    else if (b > box.scrollLeft + box.clientWidth) box.scrollLeft = b - box.clientWidth;
+  });
 </script>
 
-<svg bind:this={svg} viewBox="0 0 {DRAW_W} {DRAW_H}" width="100%" role="img" aria-label="Terminal strip {name}, as it's built">
-  {#each pieces as p, i (i)}
-    {@const x = xs[i]!}
-    {@const w = p.w * scale}
-    {@const row = rowOf(i)}
-    {@const on = !!row && picked.includes(row.from)}
-    {@const k = kindOf(p)}
-    <g
-      class="piece"
-      class:over={over === i}
-      role="button"
-      tabindex="-1"
-      onclick={(e) => row && onpick(row, e)}
-      onkeydown={() => {}}
-      ondragover={(e) => {
-        if (!takes?.()) return;
-        e.preventDefault();
-        over = i;
-      }}
-      ondragleave={() => (over = over === i ? null : over)}
-      ondrop={(e) => {
-        over = null;
-        if (!takes?.()) return;
-        e.preventDefault();
-        ondrop?.(i, sideOf(e), e);
-      }}>
-      <title>{p.kind === "block" ? p.terminals.map(tag).join(" over ") + (p.device ? ` · ${p.device.name}` : " · no device") : p.kind === "carrier" ? `Marker carrier, ${name}` : p.kind === "clamp" ? "End clamp" : "End plate"}</title>
-      <rect {x} y={TOP} width={w} height={BODY} fill={fillOf(p)} class:on />
-      {#if k === "earthTerminal"}
-        <rect class="stripe" x={x + w * 0.38} y={TOP + 1} width={w * 0.24} height={BODY - 2} />
-      {/if}
-      {#if p.kind === "block"}
-        {@const lh = BODY / p.levels}
-        {#each Array.from({ length: p.levels }, (_, n) => n) as n (n)}
-          {@const y0 = TOP + lh * n}
-          {#if n > 0}<line class="level" x1={x} y1={y0} x2={x + w} y2={y0} />{/if}
-          <!-- Its marker, the terminal's tag, at the top of its band. -->
-          {@const mh = Math.min(lh * 0.55, 46)}
-          <rect class="marker" x={x + w * 0.15} y={y0 + 3} width={w * 0.7} height={mh} />
-          {#if w > 7}
-            <text x={x + w / 2} y={y0 + 3 + mh / 2} class="num" text-anchor="middle" dominant-baseline="central" transform="rotate(90 {x + w / 2} {y0 + 3 + mh / 2})"
->{p.terminals[n] ? tag(p.terminals[n]!) : "spare"}</text
-            >
-          {/if}
-        {/each}
-        {#if k === "fuseTerminal"}
-          <!-- Its fuse carrier, hinged at its foot. -->
-          <rect class="carrier" x={x + w * 0.12} y={TOP + BODY * 0.58} width={w * 0.76} height={BODY * 0.3} />
-          <rect class="fuse" x={x + w * 0.36} y={TOP + BODY * 0.63} width={w * 0.28} height={BODY * 0.2} />
-        {:else if k === "disconnectTerminal"}
-          <!-- Its knife, orange. -->
-          <rect class="knife" x={x + w * 0.1} y={TOP + BODY * 0.66} width={w * 0.8} height={BODY * 0.1} />
+<div class="scroll" bind:this={box} bind:clientWidth={room}>
+  <svg width={Math.max(wide, 10)} height={TOP + BODY + 20} role="img" aria-label="Terminal strip {name}, as it's built">
+    {#each pieces as p, i (i)}
+      {@const x = xs[i]!}
+      {@const w = p.w * scale}
+      {@const row = rowOf(i)}
+      {@const on = !!row && picked.includes(row.from)}
+      {@const bare = p.kind === "block" && !p.device}
+      <g
+        class="piece"
+        class:over={over === i}
+        role="button"
+        tabindex="-1"
+        onclick={(e) => row && onpick(row, e)}
+        onkeydown={() => {}}
+        ondragover={(e) => {
+          if (!takes?.()) return;
+          e.preventDefault();
+          over = i;
+        }}
+        ondragleave={() => (over = over === i ? null : over)}
+        ondrop={(e) => {
+          over = null;
+          if (!takes?.()) return;
+          e.preventDefault();
+          ondrop?.(i);
+        }}>
+        <title>{p.kind === "block" ? p.terminals.map(tag).join(" over ") + (p.device ? ` · ${p.device.name}` : " · no device") : p.kind === "carrier" ? `Marker carrier, ${name}` : p.kind === "clamp" ? "End clamp" : "End plate"}</title>
+        <rect {x} y={TOP} width={w} height={BODY} fill={fillOf(kindOf(p), bare)} class:on class:bare />
+        {#if p.kind === "block"}
+          {@const lh = BODY / p.levels}
+          {#each Array.from({ length: p.levels }, (_, n) => n) as n (n)}
+            {@const y0 = TOP + lh * n}
+            {@const k = p.terminals[n] ? terminalSuits(p.terminals[n]!) : "terminal"}
+            {#if n > 0}<line class="level" x1={x} y1={y0} x2={x + w} y2={y0} />{/if}
+            {#if k === "earthTerminal"}<rect class="stripe" x={x + w * 0.06} y={y0 + 1} width={w * 0.14} height={lh - 2} />{/if}
+            <!-- Its marker, the terminal's tag, across the top of its band. -->
+            <rect class="marker" x={x + 3} y={y0 + 4} width={Math.max(0, w - 6)} height={MARK} />
+            <text x={x + w / 2} y={y0 + 4 + MARK / 2} class="num" text-anchor="middle" dominant-baseline="central">{p.terminals[n] ? tag(p.terminals[n]!) : "spare"}</text>
+            {@const by = y0 + MARK + 8}
+            {@const bh = Math.min(30, lh - MARK - 22)}
+            {#if k === "fuseTerminal"}
+              <!-- Its fuse carrier, its fuse across it. -->
+              <rect class="carrier" x={x + w * 0.14} y={by} width={w * 0.72} height={bh} />
+              <rect class="fuse" x={x + w * 0.28} y={by + bh * 0.32} width={w * 0.44} height={bh * 0.36} />
+            {:else if k === "disconnectTerminal"}
+              <!-- Its knife, orange. -->
+              <rect class="knife" x={x + w * 0.12} y={by + bh * 0.3} width={w * 0.76} height={Math.min(11, bh * 0.5)} />
+            {/if}
+          {/each}
+        {:else if p.kind === "carrier" && w > 7}
+          <text x={x + w / 2} y={TOP + 4 + MARK / 2} class="num" text-anchor="middle" dominant-baseline="central">{name}</text>
         {/if}
-      {:else if p.kind === "carrier" && w > 7}
-        <text x={x + w / 2} y={TOP + BODY / 2} class="num" text-anchor="middle" dominant-baseline="central" transform="rotate(90 {x + w / 2} {TOP + BODY / 2})">{name}</text>
-      {/if}
-    </g>
-  {/each}
-  <!-- Jumpers across their terminals: placed solid, offered dashed. -->
-  {#each offered as j, n (n)}
-    <rect class="jumper offered" x={mid(j.from) - 2} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
-  {/each}
-  {#each jumpers as j, n (n)}
-    <rect class="jumper" x={mid(j.from) - 2} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 4} height={7}><title>{j.title}</title></rect>
-  {/each}
-  <!-- The rail under it. -->
-  <rect class="rail" x={6} y={TOP + BODY + 6} width={Math.max(0, (xs.at(-1) ?? 10) + (pieces.at(-1)?.w ?? 0) * scale + 4 - 6)} height={8} />
-</svg>
+      </g>
+    {/each}
+    <!-- Jumpers across their terminals: placed solid, offered dashed. -->
+    {#each offered as j, n (n)}
+      <rect class="jumper offered" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+    {/each}
+    {#each jumpers as j, n (n)}
+      <rect class="jumper" x={mid(j.from) - 4} y={TOP + BODY * j.foot - 14} width={mid(j.to) - mid(j.from) + 8} height={7}><title>{j.title}</title></rect>
+    {/each}
+    <!-- The rail under it. -->
+    <rect class="rail" x={PAD - 4} y={TOP + BODY + 6} width={Math.max(0, total * scale + 8)} height={8} />
+  </svg>
+</div>
 
 <style>
+  .scroll {
+    overflow-x: auto;
+  }
+  svg {
+    display: block;
+  }
   rect {
     stroke: #3b3f44;
     stroke-width: 0.8;
   }
+  rect.bare {
+    stroke: #d9962b;
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+  }
   rect.on {
     stroke: #1e6ee6;
     stroke-width: 2.5;
+    stroke-dasharray: none;
   }
   .over rect:first-of-type {
     stroke: #1e6ee6;
@@ -186,6 +210,7 @@
   }
   .num {
     font-size: 11px;
+    font-weight: 600;
     fill: #1c1f24;
     pointer-events: none;
   }

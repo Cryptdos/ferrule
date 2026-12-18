@@ -809,7 +809,7 @@
 
 ### Terminal strips and jumpers
 
-- [ ] **E101. The strip window rearranged: the strip across the top, a row a terminal, and what each terminal does.** *Tweak. `StripWindow.svelte`, `StripDrawing.svelte` (v0.9 E74).* *Your remarks and crude mock-up:*
+- [x] **E101. The strip window rearranged: the strip across the top, a row a terminal, and what each terminal does.** *Built: PR 513.* *Tweak. `StripWindow.svelte`, `StripDrawing.svelte` (v0.9 E74).* *Your remarks and crude mock-up:*
   - **The strip across the top**, the whole width, its chips above it; below it three columns: the terminal devices from Devices (left: dropped on a terminal, or on the rows picked; E143 drops *Drag onto the strip*), its terminals (middle), ends and markers and the bill (right).
   - **Terminal devices smaller and neater:** no dimensions (they don't matter here); what's left (kind, levels, conductor size, connection) in pills, as elsewhere.
   - **Tags in the strip read left to right**, not turned on their side, as they're easier to read.
@@ -867,13 +867,13 @@
 
 - [ ] **E121. A Check finding on the panel picks and frames its part.** *Fix. Check's *Layout* findings (*Door: inside: LP23 … is over P9-49's cut-out*), going to the panel's canvas.* *Your remark:* a finding just takes you to the panel; it doesn't highlight or zoom to the part in question. Clicked, a finding opens the panel's canvas on its surface with its part (or both, for a clash) picked and in view.
 
-- [ ] **E122. A terminal strip lies along its rail when placed.** *Fix. *Place parts* (`PlacePartsDialog.svelte`), a strip placed.* *Your picture:* a strip freshly placed from the part picker is drawn on its side. It's placed lying along the rail, as a strip is drawn once on it.
+- [x] **E122. A terminal strip lies along its rail when placed.** *Built: PR 513.* *Fix. *Place parts* (`PlacePartsDialog.svelte`), a strip placed.* *Your picture:* a strip freshly placed from the part picker is drawn on its side. It's placed lying along the rail, as a strip is drawn once on it.
 
-- [ ] **E123. A terminal strip's length is its blocks', not sized by hand.** *Tweak. Layout's Properties for a strip (`GaProps.svelte`).* *Your question:* a strip can be sized by hand: does that make sense when it has a computed size? Its length is shown (*82.5 mm, from its blocks*), not edited; drag handles along its length go.
+- [x] **E123. A terminal strip's length is its blocks', not sized by hand.** *Built: PR 513.* *Tweak. Layout's Properties for a strip (`GaProps.svelte`).* *Your question:* a strip can be sized by hand: does that make sense when it has a computed size? Its length is shown (*82.5 mm, from its blocks*), not edited; drag handles along its length go.
 
-- [ ] **E124. A terminal strip's Properties name it.** *Fix. `GaProps.svelte`.* *Your remark:* Properties for a strip doesn't say which strip it is. Its name (*X5*) heads them, as a part's tag does.
+- [x] **E124. A terminal strip's Properties name it.** *Built: PR 513.* *Fix. `GaProps.svelte`.* *Your remark:* Properties for a strip doesn't say which strip it is. Its name (*X5*) heads them, as a part's tag does.
 
-- [ ] **E125. *Place parts* folds away while you place, and comes back once placed.** *Tweak. `PlacePartsDialog.svelte`.* *Your remark:* picking up a part doesn't collapse the window while you place it; it should, and expand again once it's placed, unless another part has been picked up with Alt.
+- [x] **E125. *Place parts* folds away while you place, and comes back once placed.** *Built: PR 513.* *Tweak. `PlacePartsDialog.svelte`.* *Your remark:* picking up a part doesn't collapse the window while you place it; it should, and expand again once it's placed, unless another part has been picked up with Alt.
 
 #### The 3D view
 
@@ -915,7 +915,7 @@
 
 - [ ] **E142. A device's clearances start from the project's, and can be set per device.** *Feature, ruled 17 Dec 2026 as written. Check's clearances (*clear above*, *clear below*), Devices (`devices.ts`).* *Your question:* with the project's clearance values above and below for devices like terminals, should they be copied into the devices, prefilled with the same clearances and overridden per device? A device shows the project's clearances as its own until set; set, its own are used by Check and the layout.
 
-- [ ] **E143. The strip window loses *Drag onto the strip*.** *Tweak. `StripWindow.svelte`; E101's mock-up (*StripWindow2*, updated for it and E144).* *Your remark:* with the options in *Ends and markers*, *Drag onto the strip* isn't needed: everything is set up there (assuming no end clamps mid-strip, which E102 rules), and it saves space. The jumper is added from the rows picked (*Add jumper*).
+- [x] **E143. The strip window loses *Drag onto the strip*.** *Built: PR 513.* *Tweak. `StripWindow.svelte`; E101's mock-up (*StripWindow2*, updated for it and E144).* *Your remark:* with the options in *Ends and markers*, *Drag onto the strip* isn't needed: everything is set up there (assuming no end clamps mid-strip, which E102 rules), and it saves space. The jumper is added from the rows picked (*Add jumper*).
 
 - [x] **E144. A terminal with no device reads in amber.** *Built: PR 512.* *Tweak. The strip window's rows (v0.9 E74).* *Your remark and picture:* change the row's text colour to red or amber where a terminal has no device. Amber, as a warning is (E68's colours, red for errors).
 

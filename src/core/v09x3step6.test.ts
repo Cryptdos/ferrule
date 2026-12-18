@@ -80,9 +80,11 @@ describe("v0.9 E79: a strip split into two strips, never inside a jumpered run",
 });
 
 describe("v0.9 E74: the strip window after Design's pattern", () => {
-  test("pieces dragged from its list; a row's ×; jumpers listed with those offered", () => {
+  test("devices dragged from its list; a row's ×; jumpers listed with those offered", () => {
     const w = readFileSync(new URL("../web/components/StripWindow.svelte", import.meta.url), "utf8");
-    expect(w).toContain("Drag onto the strip");
+    // Its ends and markers are set up in their column only (v0.9 E143).
+    expect(w).not.toContain("Drag onto the strip");
+    expect(w).toContain("Ends and markers");
     expect(w).toContain("takeOff(r)");
     expect(w).toContain("suggestJumpers(editor.project, name)");
     const d = readFileSync(new URL("../web/components/StripDrawing.svelte", import.meta.url), "utf8");

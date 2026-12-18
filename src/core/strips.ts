@@ -34,6 +34,9 @@ export function terminalSuits(el: Pick<Element, "params">): "terminal" | "fuseTe
 /** A terminal device's levels (1 unless it says 2 or 3). */
 export const levelsOf = (d: Pick<ProjectDevice, "levels"> | undefined): number => (d?.levels === 2 || d?.levels === 3 ? d.levels : 1);
 
+/** A level's name on a block of two or three: *Upper*, *Middle*, *Lower*. */
+export const levelName = (levels: number, n: number): string => (n === 0 ? "Upper" : n === levels - 1 ? "Lower" : "Middle");
+
 const nat = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 
 /**
@@ -182,6 +185,26 @@ export function stripRows(pieces: StripPiece[], tag: (el: Element) => string, sh
     delete (r as { tags?: string[] }).tags;
   }
   return out;
+}
+
+/**
+ * The strip window's rows (v0.9 E101): a row a piece, so each terminal is picked and changed by itself; a block of
+ * levels one row, its tags upper first (*25-51 / 25-53*), a level with nothing on it *spare*.
+ */
+export function stripPieceRows(pieces: StripPiece[], tag: (el: Element) => string, sheetOf: (el: Element) => number): StripRow[] {
+  return pieces.map((p, i) => ({
+    kind: p.kind,
+    label: p.kind === "block" ? p.terminals.map(tag).join(" / ") : "—",
+    what: pieceWhat(p),
+    ids: p.terminals.map((e) => e.id),
+    ...(p.device ? { device: p.device } : {}),
+    w: p.w,
+    levels: p.levels,
+    spare: p.spare,
+    sheets: [...new Set(p.terminals.map(sheetOf))],
+    from: i,
+    count: 1,
+  }));
 }
 
 /** A line of a strip's bill of materials (v0.8 E316): a device and how many, or what has none and how many. */
