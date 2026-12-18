@@ -67,6 +67,8 @@ export class Editor {
   activeTile: string = $state("");
   /** Windows open, by name: floating, or in a tile when a tile shows them. */
   open: Record<string, boolean> = $state({});
+  /** The 3D view's slider and its door (v0.9 E129): for the session, kept as it goes into a tile and out. */
+  view3d: { walls: number; open: boolean } = $state({ walls: 0.15, open: false });
   /** Selected element ids on the current page. */
   selection: string[] = $state([]);
   /** The selection as a box last picked it: while it's unchanged, it has no first item to align to. */

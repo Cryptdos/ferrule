@@ -142,7 +142,7 @@
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
   watchUpdates();
-  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars";
+  type DialogName = "panel" | "expectations" | "todraw" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars" | "view3d";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
   const inTile = $derived(new Set(leaves(editor.tiles).flatMap((l) => (l.content.type === "window" ? [l.content.name] : []))));
@@ -453,8 +453,6 @@
   let pdfKind = $state<"sheets" | "network" | "plates" | "pack" | "layouts">("sheets");
   /** *Export layouts…* (v0.9 E1): asked once as it's exported, with the surfaces' dimensions and notes or without. */
   let layoutsAsk = $state(false);
-  /** The panel in 3D (v0.9 E18), from Layout's bar on the canvas. */
-  let show3d = $state(false);
   let layoutsNotes = $state(true);
   let pdfCommand = $state("");
   let pdfCopied = $state(false);
@@ -900,7 +898,7 @@
       {#if editor.mode === "ga" && editor.page.surface}
         <!-- The panel's canvas (v0.9 E12): one action lays the surfaces out round each backplate; after it they move freely. -->
         <span class="sep"></span>
-        <button onclick={() => (show3d = true)} title="The panel in 3D, to look at: each part a block of its size and depth, the walls translucent, the door shut or open. Nothing is edited there">3D…</button>
+        <button class:active={!!open.view3d} onclick={() => toggle("view3d")} title="The panel in 3D, to look at: the walls see-through by a slider, the door shut or open. It follows the panel as you work, floating or in a tile beside it. Nothing is edited there">3D…</button>
         {#if editor.panelView === "net"}<button onclick={() => editor.apply((p) => arrangeAsNet(p))} title="Lay the surfaces out as the panel unfolds: the door's inside, the door, the left side, the backplate and the right side in a row, the top above and the bottom below. One locked in place stays, the rest laid round it">Arrange as net</button>{/if}
       {/if}
     </div>
@@ -992,6 +990,8 @@
 {#snippet windowBody(name: string)}
   {#if name === "panel"}
     <PanelWindow {editor} onclose={() => toggle("panel")} />
+  {:else if name === "view3d"}
+    <Panel3dWindow {editor} onclose={() => toggle("view3d")} />
   {:else if name === "distribution"}
     <SuppliesDialog {editor} onclose={() => toggle("distribution")} />
   {:else if name === "todraw"}
@@ -1087,9 +1087,6 @@
     <p>There are no plates in this project to export: no label plates, and no door device with a legend.</p>
     <div class="buttons"><button onclick={() => (noPlates = false)}>Close</button></div>
   </Modal>
-{/if}
-{#if show3d}
-  <Panel3dWindow {editor} onclose={() => (show3d = false)} />
 {/if}
 {#if layoutsAsk}
   <!-- *Export layouts…* (v0.9 E1): the surfaces a page each, apart from the set; its one tick, asked as it's exported. -->

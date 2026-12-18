@@ -5,7 +5,7 @@ import { buildKs01 } from "../bench/ks01";
 import { depthOf, enclosureBoxes } from "./ga";
 import { FORMAT_VERSION } from "./model";
 import { setTrunkingDepth } from "./ops";
-import { GUESS_DEPTH, panel3d } from "./panel3d";
+import { GUESS_DEPTH, PROUD, panel3d } from "./panel3d";
 import { cutList } from "./schedules";
 import { parseProject } from "./validate";
 
@@ -40,9 +40,10 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
   });
   test("the isolator's handle on the door's face, its shaft back to its body on the plate", () => {
     const handle = m.blocks.find((b) => b.kind === "handle")!;
-    expect(handle.z).toEqual([m.d, m.d + 25]);
+    // From the door's face, its sheet 2 mm thick (v0.9 E127): KS-01's is a lever.
+    expect(handle.z).toEqual([m.d + 2, m.d + 2 + PROUD.lever]);
     const shaft = m.blocks.find((b) => b.kind === "shaft")!;
-    expect(shaft.z[1]).toBe(m.d);
+    expect(shaft.z[1]).toBe(m.d + 2);
     expect(shaft.guessed).toBeUndefined();
     const cx = (handle.x[0] + handle.x[1]) / 2;
     expect((shaft.x[0] + shaft.x[1]) / 2).toBeCloseTo(cx, 5);
@@ -70,7 +71,7 @@ describe("v0.9 E18: the panel in 3D, in blocks", () => {
   test("3D… on Layout's bar; three.js loaded only when it opens; walls by a slider, the door shut or open", () => {
     expect(src("web/components/EditorView.svelte")).toContain(">3D…</button>");
     const w = src("web/components/Panel3dWindow.svelte");
-    expect(w).toContain('await import("three")');
+    expect(src("web/scene3d.ts")).toContain('await import("three")');
     expect(w).toContain('type="range" min="0" max="1"');
     expect(w).toContain(">Door open</button>");
     expect(src("web/components/GaProps.svelte")).toContain("setTrunkingDepth(p, ip.id, one.id");

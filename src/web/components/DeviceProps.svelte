@@ -2,7 +2,7 @@
   import { CONNECTIONS, MOUNTINGS, MOUNTING_NAMES, hasFront } from "../../core/devices";
   import { TERMINAL_KINDS, TERMINAL_KIND_SHORT, levelKinds, levelName, levelsOf } from "../../core/strips";
   import type { Snippet } from "svelte";
-  import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
+  import { deviceChips, goesThrough, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
   import DigitalInputs from "./DigitalInputs.svelte";
   import PositionsGrid from "./PositionsGrid.svelte";
@@ -18,6 +18,7 @@
   import { ANGLE_STEP, HANDLE_ANGLES, SELECTOR_ANGLES, SUITS, clockText, gaSizes, layoutRules, suitsGrouped } from "../../core/ga";
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
+  import { usualProud } from "../../core/panel3d";
   import { PAN_HOLES, PAN_START, PAN_WAYS, panRailLength, panSize, parsePan, type PanSpec } from "../../core/pan";
   import { LAMP_COLOURS } from "../../core/symbols";
   import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
@@ -89,7 +90,7 @@
     }
   }
 
-  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
+  type Patch = Partial<Pick<DeviceEntry, "name" | "maker" | "part" | "kind" | "pan" | "w" | "h" | "d" | "va" | "ways" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "notes" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "terminals" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "handleW" | "proud" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "diWets" | "diReads" | "doMaxA" | "outMaxA" | DrivenField>>;
   /** One change, where the device lives: the library's device in the library, the project's in the project. */
   function save(patch: Patch) {
     if (lib) {
@@ -469,6 +470,12 @@
                 mm{dev.clearAbove === undefined && dev.clearBelow === undefined ? ", the panel's" : ""}
               </span>
             </div>
+          {/if}
+          {#if goesThrough(dev)}
+            <!-- How far it stands in front of the door (v0.9 E127): the 3D view's; its depth under Size and print is behind it. -->
+            <label class="row" title="How far it stands in front of the door's face, from its sheet: a 22 mm lamp 13 mm. The 3D view draws it so; its depth, under Size and print, is behind the door. Empty, a usual one for its kind">Stands proud
+              <span class="wh"><input class="mm" type="number" min="0.5" step="0.5" value={dev.proud ?? ""} placeholder={String(usualProud(dev))} onchange={(e) => save({ proud: num(e.currentTarget.value) || undefined })} /> mm</span>
+            </label>
           {/if}
           {#if dev.kind === "selector" || dev.kind === "isolator"}
             <!-- Its style (v0.9 E151, E158): how the 3D view shows it; on the drawings it's as it was. -->

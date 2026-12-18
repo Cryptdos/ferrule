@@ -249,6 +249,8 @@ export interface DeviceEntry {
    */
   handleW?: number;
   handleH?: number;
+  /** How far it stands in front of the door or the side it's through, mm (v0.9 E127), for the 3D view; unset, a usual one for its kind. */
+  proud?: number;
   /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
   handleColours?: "black-grey";
   /**
@@ -457,6 +459,8 @@ export interface ProjectDevice {
    */
   handleW?: number;
   handleH?: number;
+  /** How far it stands in front of the door or the side it's through, mm (v0.9 E127), for the 3D view; unset, a usual one for its kind. */
+  proud?: number;
   /** A door isolator's colours (v0.9 E98), shown in 3D: *Red on yellow* (unset) or *Black and grey*. */
   handleColours?: "black-grey";
   /**
@@ -538,7 +542,7 @@ export const styleOf = (kind: unknown, v: unknown): "cam" | "modular" | undefine
 /** Whether it has a part on the door with a size of its own (v0.9 E93): a rotary isolator's handle, a cam switch's front plate. */
 export const hasFront = (d: { kind?: unknown; style?: unknown }): boolean => (d.kind === "isolator" && d.style !== "modular") || (d.kind === "selector" && d.style === "cam");
 
-function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
+function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "takes" | "gives" | "ratingVa" | "efficiency" | "poles" | "ratedA" | "prints" | "ways" | "comms" | "colour" | "cutout" | "levels" | "below" | "conductor" | "connection" | "mounting" | "ownPlate" | "handle" | "angles" | "leverLength" | "style" | "illuminated" | "pan" | "handleW" | "handleH" | "proud" | "handleColours" | "clearAbove" | "clearBelow" | "channelCaps" | "doType" | "doMaxA" | "outMaxA" | "diWets" | "diReads" | DrivenField> {
   const pos = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0;
   const t = o.takes as Record<string, unknown> | undefined;
   const g = o.gives as Record<string, unknown> | undefined;
@@ -562,6 +566,7 @@ function electrics(o: Record<string, unknown>): Pick<ProjectDevice, "va" | "take
     ...(styleOf(o.kind, o.style) ? { style: styleOf(o.kind, o.style)! } : {}),
     ...(hasFront(o) && pos(o.handleW) ? { handleW: o.handleW as number } : {}),
     ...(hasFront(o) && pos(o.handleH) ? { handleH: o.handleH as number } : {}),
+    ...(pos(o.proud) ? { proud: o.proud as number } : {}),
     ...(o.kind === "isolator" && o.handleColours === "black-grey" ? { handleColours: "black-grey" as const } : {}),
     // Its own clearances, 0 among them (v0.9 E142): none needed, whatever the panel's is.
     ...(pos(o.clearAbove) || o.clearAbove === 0 ? { clearAbove: o.clearAbove as number } : {}),

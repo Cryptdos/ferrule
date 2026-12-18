@@ -3848,14 +3848,14 @@ export function setPanelSet(project: Project, which: PanelSet, rows: PanelDataRo
 
 /** Change a generic GA size for this project (null: back to the generic one). */
 /** The panel's rules of thumb (v0.9 E9): a figure set, or null for its usual one. */
-export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null }): void {
+export function setLayoutRules(project: Project, patch: { trunkingRoom?: number | null; spareRail?: number | null; pilot?: number | null; fixInset?: number | null; fixSpacing?: number | null; markSpacing?: number | null; doorEdge?: number | null; doorThickness?: number | null }): void {
   const r = { ...(project.layoutRules ?? {}) };
-  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing", "doorEdge"] as const) {
+  for (const k of ["trunkingRoom", "spareRail", "pilot", "fixInset", "fixSpacing", "markSpacing", "doorEdge", "doorThickness"] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
     if (v === null || v === undefined) delete r[k];
-    else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "pilot" || k === "fixSpacing") && !(v > 0)))
-      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "pilot" || k === "fixSpacing" ? "A pilot's size and the fixings' spacing are in mm, more than 0" : "That figure is in mm, 0 or more");
+    else if (!(v >= 0) || (k === "spareRail" && v > 100) || ((k === "pilot" || k === "fixSpacing" || k === "doorThickness") && !(v > 0)))
+      throw new OpError(k === "spareRail" ? "Spare rail is a percentage, 0 to 100" : k === "pilot" || k === "fixSpacing" || k === "doorThickness" ? "A pilot's size, the fixings' spacing and the door's thickness are in mm, more than 0" : "That figure is in mm, 0 or more");
     else r[k] = v;
   }
   if (Object.keys(r).length) project.layoutRules = r;
@@ -4031,6 +4031,12 @@ export function updateProjectDevice(project: Project, id: string, patch: Partial
     if (n !== undefined && !(n > 0)) throw new OpError("A handle's size is in mm, more than 0");
     if (n && hasFront(dev)) dev[k] = n;
     else delete dev[k];
+  }
+  // How far it stands in front of the door (v0.9 E127).
+  if ("proud" in patch) {
+    if (patch.proud !== undefined && !(patch.proud > 0)) throw new OpError("How far it stands proud is in mm, more than 0");
+    if (patch.proud) dev.proud = patch.proud;
+    else delete dev.proud;
   }
   if ("handleColours" in patch) {
     if (patch.handleColours === "black-grey" && dev.kind === "isolator") dev.handleColours = "black-grey";

@@ -3,7 +3,7 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { boxOf, depthOf, doorDevicePart, doorMapping, gaItemName, isWallView, panelPlates, panelWall, plateCell, plateRect, wallBox } from "./ga";
+import { boxOf, depthOf, deviceById, doorDevicePart, doorMapping, gaItemDevice, gaItemName, isWallView, layoutRules, panelPlates, panelWall, plateCell, plateRect, wallBox } from "./ga";
 import type { GaItem, Page, PanelWall, Project } from "./model";
 
 /** What a block is, for its colour. */
@@ -34,7 +34,7 @@ export interface Panel3d {
   /** Its internal walls (v0.9 E150). */
   walls: PanelWall[];
   /** The door: its width and height in the enclosure's place, and which side it's hinged on; none with no door. */
-  door: { x: number; y: number; w: number; h: number; hinge: "left" | "right" } | null;
+  door: { x: number; y: number; w: number; h: number; /** Its sheet's thickness, mm (v0.9 E127): its inside face is at `d`. */ t: number; hinge: "left" | "right" } | null;
   blocks: Block3d[];
 }
 
@@ -47,11 +47,25 @@ const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
 /** A pan assembly's plate, with its rails on it, mm. */
 const PAN_PLATE = 12;
-/** How far a door device's head stands out from what's under it, its label plate or the door's face (v0.9 E72). */
-export const DOOR_HEAD = 3;
-/** A handle's grip out from the door's face, and its shaft's section, mm. */
-const HANDLE_DEPTH = 25;
+/** A handle's shaft's section, mm. */
 const SHAFT = 8;
+/**
+ * How far a thing on the door stands in front of what's under it, its label plate or the door's face, mm (v0.9 E127, in
+ * place of v0.9 E72's 3 mm for all): its device's *Stands proud*, else a usual one for its kind (a 22 mm lamp's 13).
+ */
+export const PROUD = { lamp: 13, pushbutton: 13, estop: 40, key: 30, selector: 30, handle: 40, lever: 50, other: 8 } as const;
+/** A device's own, or the usual for its kind: what its box in Devices shows while it's empty. */
+export const usualProud = (dev: { kind?: string; handle?: string }): number =>
+  dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector" ? PROUD[dev.kind] : dev.kind === "isolator" ? (dev.handle === "lever" ? PROUD.lever : PROUD.handle) : PROUD.other;
+export function proudOf(project: Project, it: GaItem): number {
+  const on = doorDevicePart(project, it);
+  const dev = on ? deviceById(project, on.el.device) : gaItemDevice(project, it);
+  if (dev?.proud) return dev.proud;
+  if (!on) return PROUD.other;
+  if (on.kind === "pushbutton") return on.el.params.head === "estop" ? PROUD.estop : on.el.params.head === "key" ? PROUD.key : PROUD.pushbutton;
+  if (on.kind === "handle") return dev?.handle === "lever" ? PROUD.lever : PROUD.handle;
+  return PROUD[on.kind];
+}
 
 function kindOf(it: GaItem): BlockKind | null {
   if (it.kind === "device") return it.part === "handle" ? "handle" : "device";
@@ -115,7 +129,10 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
   if (front) {
     const fe = front.ga!.enclosure;
     const [dx, dy] = toEncl(0, 0);
-    door = { x: dx, y: dy, w: fe.w, h: fe.h, hinge: front.ga!.leaves?.[0]?.hinge ?? "left" };
+    const t = layoutRules(project).doorThickness;
+    // The door's face: what's on its front stands from here (v0.9 E126: a plate was sunk in the door's sheet).
+    const F = D + t;
+    door = { x: dx, y: dy, w: fe.w, h: fe.h, t, hinge: front.ga!.leaves?.[0]?.hinge ?? "left" };
     const fw = fe.w;
     const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front.id)];
     for (const face of faces) {
@@ -128,27 +145,27 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         const [x, y] = toEncl(fx, it.y);
         const box = { x: [x, x + it.w] as [number, number], y: [y, y + it.h] as [number, number] };
         if (kind === "label" && !back) {
-          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D, D + LABEL_DEPTH], door: true });
+          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [F, F + LABEL_DEPTH], door: true });
           continue;
         }
+        // On a label plate's face where one lies under it, else on the door's.
+        const onPlate = !back && (front.gaItems ?? []).some((l) => l.id !== it.id && kindOf(l) === "label" && l.x < it.x + it.w && it.x < l.x + l.w && l.y < it.y + it.h && it.y < l.y + l.h);
+        const face = onPlate ? F + LABEL_DEPTH : F;
         if (kind === "handle") {
-          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D, D + HANDLE_DEPTH], door: true });
+          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [face, face + proudOf(project, it)], door: true });
           // Its shaft back to its isolator's body on this plate, where it's there.
           const body = plates.flatMap((p) => p.page.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
           const cx = x + it.w / 2;
           const cy = y + it.h / 2;
           const from = body ? Math.min(depthFor(project, body).d, D) : D - GUESS_DEPTH.device;
-          add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, D], ...(body ? {} : { guessed: true as const }) });
+          add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, F], ...(body ? {} : { guessed: true as const }) });
           continue;
         }
         // A door device's body behind the door (its device's depth), or what's fitted inside it, from its face in.
         const { d, guessed } = depthFor(project, it);
-        const through = !back && !!doorDevicePart(project, it);
-        // Its head stands out from what's under it (v0.9 E72): a label plate on the door's front where one lies under
-        // it, else the door's face.
-        const onPlate = through && (front.gaItems ?? []).some((l) => l.id !== it.id && kindOf(l) === "label" && l.x < it.x + it.w && it.x < l.x + l.w && l.y < it.y + it.h && it.y < l.y + l.h);
-        const head = (onPlate ? D + LABEL_DEPTH : D) + DOOR_HEAD;
-        add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D - Math.min(d, D), through ? head : D], door: true, ...(guessed ? { guessed: true as const } : {}) });
+        // What's on its front goes through it, and stands proud by its own front depth (v0.9 E127).
+        const through = !back && kind === "device";
+        add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D - Math.min(d, D), through ? face + proudOf(project, it) : D], door: true, ...(guessed ? { guessed: true as const } : {}) });
       }
     }
   }

@@ -3,22 +3,22 @@ import { newProject, type Project } from "./model";
 import { addElement, addGaItem } from "./ops";
 import { getSymbol } from "./symbols";
 import { terminalSuits } from "./strips";
-import { panel3d, DOOR_HEAD } from "./panel3d";
+import { panel3d, PROUD } from "./panel3d";
 import { buildKs01 } from "../bench/ks01";
 
-describe("v0.9 E72: a door device's head stands 3 mm proud of what's under it", () => {
-  test("a lamp on its label plate stands 3 mm past the plate; one with none 3 mm past the door's face", () => {
+describe("v0.9 E72: a door device's head stands proud of what's under it (by its own front depth since v0.9 E127)", () => {
+  test("a lamp on its label plate stands past the plate; one with none past the door's face", () => {
     const { project: p } = buildKs01(null);
     const plate = p.pages.find((pg) => pg.surface && pg.ga?.view === "backplate")!;
     const v = panel3d(p, plate)!;
-    const D = v.d;
+    const D = v.d + v.door!.t;
     const doorDevs = v.blocks.filter((b) => b.door && b.z[1] > D && b.kind !== "label" && b.kind !== "handle");
     expect(doorDevs.length).toBeGreaterThan(0);
     for (const b of doorDevs) {
-      const under = v.blocks.find((l) => l.kind === "label" && l.door && l.x[0] < b.x[1] && b.x[0] < l.x[1] && l.y[0] < b.y[1] && b.y[0] < l.y[1]);
-      expect(b.z[1]).toBeCloseTo((under ? under.z[1] : D) + DOOR_HEAD);
+      const under = v.blocks.find((l) => l.kind === "label" && l.door && l.z[0] >= D && l.x[0] < b.x[1] && b.x[0] < l.x[1] && l.y[0] < b.y[1] && b.y[0] < l.y[1]);
+      const proud = b.z[1] - (under ? under.z[1] : D);
+      expect([...Object.values(PROUD) as number[]].some((x) => Math.abs(x - proud) < 1e-6)).toBe(true);
     }
-    expect(DOOR_HEAD).toBe(3);
   });
 });
 

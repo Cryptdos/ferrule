@@ -207,7 +207,10 @@ const DOOR_KINDS = new Set(["lamp", "pushbutton", "selector"]);
  * shows the section; an isolator's adds its handle (v0.9 E7), a lever its length. Before E44 the section showed only for
  * a kind that drove a field or was one of a few, so an isolator's, an MCB's or a relay's page never showed it.
  */
-export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; style?: string }): string[] {
+/** Whether a device goes through a door or a side, and so stands proud of it (v0.9 E127). */
+export const goesThrough = (dev: { kind?: string; style?: string; cutout?: string; mounting?: readonly string[] }): boolean =>
+  DOOR_KINDS.has(dev.kind ?? "") || (dev.kind === "isolator" && dev.style !== "modular") || !!dev.cutout || !!dev.mounting?.some((m) => m === "door" || m === "side");
+export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; style?: string; cutout?: string; mounting?: readonly string[] }): string[] {
   const kind = dev.kind ?? "";
   // A pan assembly (v0.9 E153) has a section of its own for what it's made of, and no more.
   if (kind === "assembly") return [];
@@ -221,5 +224,6 @@ export function kindSection(dev: { kind?: string; handle?: "rotary" | "lever"; s
   if (kind === "selector" && dev.style === "cam") rows.push("Front plate");
   if (kind === "isolator" && dev.style !== "modular") rows.push("Handle", "Handle's size", "Handle colours", ...(dev.handle === "lever" ? ["Length (mm)"] : []));
   if (kind === "earthBar" || !kind) rows.push("Thread");
+  if (goesThrough(dev)) rows.push("Stands proud");
   return rows;
 }

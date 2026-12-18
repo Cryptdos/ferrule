@@ -1,203 +1,85 @@
 <script lang="ts">
   /**
    * The panel in 3D (v0.9 E18), to look at: each part a block of its size and depth on its surface (`panel3d`), the
-   * walls translucent by a slider, the door shut or open; orbit, pan and zoom. Nothing's edited and nothing runs.
-   * three.js is loaded only when this opens.
+   * walls see-through by a slider, the door shut or open; orbit, pan and zoom. Nothing's edited and nothing runs. It's a
+   * window as the others are, floating or in a tile beside the panel (v0.9 E129), and follows the layout as it's
+   * changed, looking from where it was (v0.9 E87). Its scene is `scene3d.ts`; three.js is loaded only when this opens.
    */
-  import { onDestroy } from "svelte";
-  import { panel3d, type Block3d, type BlockKind } from "../../core/panel3d";
+  import { onMount } from "svelte";
+  import { panel3d } from "../../core/panel3d";
   import type { Editor } from "../editor.svelte";
+  import { PanelScene } from "../scene3d";
   import Modal from "./Modal.svelte";
 
   let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
 
   const model = $derived(panel3d(editor.project));
-
-  let walls = $state(0.15);
-  let open = $state(false);
+  /** Its slider and its door are kept with the editor, so moved into a tile and out it's as it was. */
+  const view = $derived(editor.view3d);
   let hover = $state("");
   let host: HTMLDivElement | undefined = $state();
   let failed = $state("");
+  let scene: PanelScene | null = $state.raw(null);
 
-  const COLOURS: Record<BlockKind, number> = { device: 0x9db4cc, rail: 0xc9ccd1, trunking: 0x8a8f96, earthbar: 0xc8814a, assembly: 0xd9dbd6, label: 0xf2f2ee, handle: 0x2b2d31, shaft: 0x55585e };
-  /** The door's swing open, degrees. */
-  const OPEN = 100;
-
-  let stop: (() => void) | null = null;
-  let setWalls: ((v: number) => void) | null = null;
-  let setOpen: ((v: boolean) => void) | null = null;
-
-  $effect(() => {
-    if (!host || !model) return;
-    const m = model;
-    const el = host;
+  onMount(() => {
     let alive = true;
+    let mine: PanelScene | null = null;
     void (async () => {
       try {
-        const THREE = await import("three");
-        const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
-        if (!alive) return;
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(window.devicePixelRatio);
-        el.appendChild(renderer.domElement);
-        const scene = new THREE.Scene();
-        scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-        const sun = new THREE.DirectionalLight(0xffffff, 0.9);
-        sun.position.set(0.6, 1, 1.2);
-        scene.add(sun);
-        // The enclosure's mm, centred: x across, y up (its y runs down), z out of the back.
-        const root = new THREE.Group();
-        root.position.set(-m.w / 2, m.h / 2, -m.d / 2);
-        root.scale.set(1, -1, 1);
-        scene.add(root);
-        const box = (x: [number, number], y: [number, number], z: [number, number], colour: number, opts: { opacity?: number; dashed?: boolean; edges?: number } = {}) => {
-          const g = new THREE.BoxGeometry(Math.max(0.5, x[1] - x[0]), Math.max(0.5, y[1] - y[0]), Math.max(0.5, z[1] - z[0]));
-          const mat = new THREE.MeshLambertMaterial({ color: colour, transparent: opts.opacity !== undefined, opacity: opts.opacity ?? 1, side: THREE.DoubleSide, depthWrite: opts.opacity === undefined || opts.opacity > 0.6 });
-          const mesh = new THREE.Mesh(g, mat);
-          mesh.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2);
-          const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), opts.dashed ? new THREE.LineDashedMaterial({ color: opts.edges ?? 0x333333, dashSize: 4, gapSize: 3 }) : new THREE.LineBasicMaterial({ color: opts.edges ?? 0x333333 }));
-          if (opts.dashed) e.computeLineDistances();
-          mesh.add(e);
-          return { mesh, mat };
-        };
-        // The walls: back, the four sides, translucent; the backplate on the back.
-        const wallMats: { opacity: number }[] = [];
-        const T = 2;
-        for (const [x, y, z] of [
-          [[0, m.w], [0, m.h], [-T, 0]],
-          [[-T, 0], [0, m.h], [0, m.d]],
-          [[m.w, m.w + T], [0, m.h], [0, m.d]],
-          [[0, m.w], [-T, 0], [0, m.d]],
-          [[0, m.w], [m.h, m.h + T], [0, m.d]],
-        ] as [number, number][][]) {
-          const w = box(x as [number, number], y as [number, number], z as [number, number], 0xb8bec6, { opacity: walls, dashed: !m.depthSet, edges: 0x6b7280 });
-          wallMats.push(w.mat);
-          root.add(w.mesh);
-        }
-        for (const pr of m.plates) root.add(box([pr.x, pr.x + pr.w], [pr.y, pr.y + pr.h], [0, 2], 0xe4e6e9).mesh);
-        // Its internal walls (v0.9 E150), as see-through as the rest.
-        for (const q of m.walls) {
-          const w = box(q.upright ? [q.at - T / 2, q.at + T / 2] : [q.from, q.to], q.upright ? [q.from, q.to] : [q.at - T / 2, q.at + T / 2], [0, m.d], 0xb8bec6, { opacity: walls, edges: 0x6b7280 });
-          wallMats.push(w.mat);
-          root.add(w.mesh);
-        }
-        const names = new Map<unknown, string>();
-        const part = (b: Block3d) => {
-          const { mesh } = box(b.x, b.y, b.z, COLOURS[b.kind], { dashed: b.guessed, ...(b.guessed ? { opacity: 0.55 } : {}) });
-          names.set(mesh, b.guessed ? `${b.name} (no depth set: drawn at a stand-in)` : b.name);
-          return mesh;
-        };
-        for (const b of m.blocks.filter((x) => !x.door)) root.add(part(b));
-        // The door, hung from its hinge: its panel and what's on it, swung open about the hinge or shut.
-        const pivot = new THREE.Group();
-        root.add(pivot);
-        if (m.door) {
-          const hx = m.door.hinge === "left" ? m.door.x : m.door.x + m.door.w;
-          pivot.position.set(hx, 0, m.d);
-          const inner = new THREE.Group();
-          inner.position.set(-hx, 0, -m.d);
-          pivot.add(inner);
-          const leaf = box([m.door.x, m.door.x + m.door.w], [m.door.y, m.door.y + m.door.h], [m.d, m.d + T], 0xb8bec6, { opacity: walls, edges: 0x6b7280 });
-          wallMats.push(leaf.mat);
-          inner.add(leaf.mesh);
-          for (const b of m.blocks.filter((x) => x.door)) inner.add(part(b));
-        }
-        const swing = (o: boolean) => {
-          const a = ((o ? OPEN : 0) * Math.PI) / 180;
-          pivot.rotation.y = m.door?.hinge === "left" ? -a : a;
-        };
-        swing(open);
-        const big = Math.max(m.w, m.h, m.d);
-        const camera = new THREE.PerspectiveCamera(35, 1, 1, big * 20);
-        camera.position.set(big * 0.9, big * 0.5, big * 2.2);
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.target.set(0, 0, 0);
-        controls.update();
-        const ray = new THREE.Raycaster();
-        const onMove = (e: PointerEvent) => {
-          const r = renderer.domElement.getBoundingClientRect();
-          ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-          const hit = ray.intersectObjects([...names.keys()] as InstanceType<typeof THREE.Object3D>[], false)[0];
-          hover = hit ? (names.get(hit.object) ?? "") : "";
-        };
-        renderer.domElement.addEventListener("pointermove", onMove);
-        const size = () => {
-          const w = Math.max(200, el.clientWidth);
-          const h = Math.max(200, el.clientHeight);
-          renderer.setSize(w, h);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-        };
-        size();
-        const ro = new ResizeObserver(size);
-        ro.observe(el);
-        let frame = 0;
-        const loop = () => {
-          frame = requestAnimationFrame(loop);
-          controls.update();
-          renderer.render(scene, camera);
-        };
-        loop();
-        setWalls = (v) => wallMats.forEach((x) => (x.opacity = v));
-        setOpen = swing;
-        ready++;
-        stop = () => {
-          cancelAnimationFrame(frame);
-          ro.disconnect();
-          renderer.domElement.removeEventListener("pointermove", onMove);
-          controls.dispose();
-          renderer.dispose();
-          renderer.domElement.remove();
-        };
+        if (!host) return;
+        const s = await PanelScene.load(host);
+        if (!alive) return s.dispose();
+        s.onhover = (n) => (hover = n);
+        mine = s;
+        scene = s;
       } catch (e) {
         failed = e instanceof Error ? e.message : String(e);
       }
     })();
     return () => {
       alive = false;
-      stop?.();
-      stop = null;
-      setWalls = null;
-      setOpen = null;
+      mine?.dispose();
     };
   });
-  // Read before the call, so each is followed whether or not the scene is up yet; `ready` brings them in once it is.
-  let ready = $state(0);
+  $effect(() => scene?.setWalls(view.walls));
+  $effect(() => scene?.swing(view.open));
   $effect(() => {
-    const v = walls;
-    void ready;
-    setWalls?.(v);
+    if (model) scene?.set(model);
   });
-  $effect(() => {
-    const o = open;
-    void ready;
-    setOpen?.(o);
-  });
-  onDestroy(() => stop?.());
 </script>
 
 <Modal title="Panel in 3D" store="panel-3d" {onclose} width={980}>
-  {#if !model}
-    <p class="hint">There's no panel to show.</p>
-  {:else}
+  <div class="three">
+    {#if !model}<p class="hint">There's no panel to show.</p>{/if}
     <div class="bar">
-      <span class="dim">{model.w} × {model.h} × {model.d} mm{model.depthSet ? "" : " (no depth set: drawn 250 mm deep, dashed)"}</span>
+      {#if model}<span class="dim">{model.w} × {model.h} × {model.d} mm{model.depthSet ? "" : " (no depth set: drawn 250 mm deep, dashed)"}</span>{/if}
       <span class="grow"></span>
-      {#if model.door}
+      <button onclick={() => scene?.reset()} title="Look at the whole panel from where it opens">Reset view</button>
+      {#if model?.door}
         <span class="seg">
-          <button class:active={!open} onclick={() => (open = false)}>Door shut</button>
-          <button class:active={open} onclick={() => (open = true)}>Door open</button>
+          <button class:active={!view.open} onclick={() => (view.open = false)}>Door shut</button>
+          <button class:active={view.open} onclick={() => (view.open = true)}>Door open</button>
         </span>
       {/if}
-      <label class="walls" title="How much of the walls and the door is seen">Walls <input type="range" min="0" max="1" step="0.05" bind:value={walls} /></label>
+      <label class="walls" title="How much of the walls and the door is seen: at the right, solid">Walls <input type="range" min="0" max="1" step="0.05" bind:value={view.walls} /></label>
     </div>
     <div class="view" bind:this={host}></div>
     <p class="hint">{hover || "Drag to turn it, right-drag or Shift-drag to move it, scroll to zoom. A part with no depth set is drawn dashed at a stand-in depth. Nothing is edited here."}</p>
     {#if failed}<p class="hint warn">The 3D view couldn't start here: {failed}</p>{/if}
-  {/if}
+  </div>
 </Modal>
 
 <style>
+  /* Its rows one under another, the picture taking what's left: of its window sized by its edges, or of its tile (v0.9 E129). */
+  .three {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  :global(.docked) > .three {
+    height: 100%;
+  }
   .bar {
     display: flex;
     align-items: center;
