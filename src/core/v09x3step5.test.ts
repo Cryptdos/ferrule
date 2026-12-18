@@ -50,12 +50,10 @@ describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
     const { p, t } = strip();
     addJumper(p, [t[0]!.id, t[1]!.id]);
     const [m] = jumperMarks(p, p.pages[0]!);
-    expect(m!.x1).toBe(20);
-    expect(m!.x2).toBe(24);
+    expect(m!.path.map((q) => q[0])).toEqual([20, 24]);
     expect(m!.dots).toHaveLength(2);
     expect(m!.dots.map((d) => d[1])).toEqual([39, 39]);
-    expect(m!.y).toBeLessThan(39);
-    expect(m!.y).toBeGreaterThan(38);
+    for (const [, y] of m!.path) expect(y > 38 && y < 39).toBe(true);
   });
   test("Check: an error where it no longer fits the drawing (a terminal gone, the wire between them gone)", () => {
     const { p, pg, t } = strip();
@@ -70,7 +68,7 @@ describe("v0.9 E75: jumpers, held once on the drawing's terminals", () => {
   });
   test("on the bill with its strip: its device, else by its ways", () => {
     const { project: p } = buildKs01(null);
-    expect(JSON.stringify(billOfMaterials(p))).toContain("Jumper, 3 way (no device picked)");
+    expect(JSON.stringify(billOfMaterials(p))).toContain('"item":"Jumper, 3 way"');
     const d = addProjectDevice(p, { name: "Jumper 3 pole", maker: "", part: "", kind: "jumper", w: 15, h: 5, d: 0 });
     setJumperDevice(p, stripJumpers(p, "X5")[0]!.id, d.id);
     const bom = billOfMaterials(p);

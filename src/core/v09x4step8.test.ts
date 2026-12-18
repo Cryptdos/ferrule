@@ -165,7 +165,7 @@ test("E104: on the terminals' panel side, dashed between its dots", () => {
   addJumper(p, t.map((e) => e.id));
   const [m] = jumperMarks(p, p.pages[0]!);
   expect(m!.dots).toEqual(t.map((e) => [e.pos[0], e.pos[1] - 1]));
-  expect(m!.y).toBeLessThan(m!.dots[0]![1]);
+  for (const [, y] of m!.path) expect(y).toBeLessThan(m!.dots[0]![1]);
   expect(read("Sheet.svelte")).toMatch(/\.jumpers line \{[^}]*stroke-dasharray/);
 });
 

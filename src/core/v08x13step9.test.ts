@@ -46,13 +46,13 @@ describe("E316b: KS-01's X5", () => {
       "Earth 2.5 mm², screw": 2,
       "End clamp": 2,
       "End plate": 3,
-      "Marker carrier (no device picked)": 1,
+      "Marker carrier": 1,
       // Its jumper over the first three (v0.9 E75), with no device.
-      "Jumper, 3 way (no device picked)": 1,
+      "Jumper, 3 way": 1,
     });
     expect(stripBom(pieces).reduce((a, l) => a + l.n, 0)).toBe(15);
   });
-  test("its row in Devices is done, uses every device it's built of, and its carrier with none is counted by Check", () => {
+  test("its row in Devices is done, uses every device it's built of, and its carrier with none isn't counted by Check (v0.9 E176)", () => {
     const row = deviceRows(p).find((r) => r.key === "strip:X5")!;
     expect(rowHasDevice(row)).toBe(true);
     expect(row.uses!.length).toBe(5);
@@ -61,7 +61,7 @@ describe("E316b: KS-01's X5", () => {
     const count = () => Number(/^(\d+) of/.exec(checkProject(p).find((x) => /no device yet/.test(x.message))!.message)![1]);
     const before = count();
     setStripSetup(p, "X5", { carrierDevice: addProjectDevice(p, { name: "Carrier", maker: "", part: "", d: 0, kind: "markerCarrier", w: 8, h: 40 }).id });
-    expect(count()).toBe(before - 1);
+    expect(count()).toBe(before);
   });
 });
 
@@ -91,14 +91,13 @@ describe("E316b: Check", () => {
     expect(f.message).toContain("its device, Double-level, is a terminal");
     expect(groupOf(f)).toBe("Devices");
   });
-  test("ends and markers ticked with no device are counted with the things that have none", () => {
+  test("ends and markers ticked with no device aren't counted with the things that have none (v0.9 E176)", () => {
     const { p, ts, dbl } = strip();
     setDevices(p, ts.map((t) => `el:${t.id}`), dbl.id);
     const ga = addGaPage(p, "", { scale: 5, enclosure: { w: 600, h: 800 }, view: "backplate" });
     addGaItem(p, ga.id, { kind: "device", x: 100, y: 100, w: 10, h: 70, refs: ts.map((t) => t.id), strip: "X1" });
     setStripSetup(p, "X1", { clamps: "both", plates: true });
-    const f = checkProject(p).find((x) => /no device yet/.test(x.message))!;
-    expect(f.message).toMatch(/^3 of \d+ things have no device yet \(X1 end clamp, X1 end plate, X1 end clamp\)/);
+    expect(checkProject(p).find((x) => /no device yet/.test(x.message))).toBeUndefined();
   });
 });
 

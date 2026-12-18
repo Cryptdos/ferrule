@@ -1897,6 +1897,27 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
       "device says. Its fuse's rating is the device's.",
       "Pull it in Simulate: FUSED goes out, alone.",
     ]);
+    // v0.9 E175, E177: X7, two double-level blocks, a jumper across their upper levels: its second terminal is drawn
+    // lower than its first, and beside the first is the lower level of its block, not on the jumper.
+    const dbl = addProjectDevice(p, { name: "Double-level 4 mm²", maker: "Maker B", part: "", d: 48, kind: "terminal", w: 6.2, h: 72, conductor: 4, levels: 2, connection: "pushin" });
+    const k24 = rail(V24!.id, 10, 22, 38);
+    const k0 = rail(V0!.id, 10, 56, 38);
+    const x7 = ([[14, 30], [24, 30], [34, 38], [44, 38]] as const).map(([x, y]) => add("terminal", x, y, { params: { strip: "X7" } }));
+    x7.forEach((t, i) => {
+      const l = add("lamp", t.pos[0], t.pos[1] + 11, { label: ["UPPER 1", "LOWER 1", "UPPER 2", "LOWER 2"][i]! });
+      if (i !== 2) w([k24, String(t.pos[0] - 10)], [t, "1"]);
+      w([t, "2"], [l, "+V"]);
+      w([l, "-V"], [k0, String(t.pos[0] - 10)]);
+    });
+    setDevices(p, x7.map((e) => `el:${e.id}`), dbl.id);
+    addJumper(p, [x7[0]!.id, x7[2]!.id]);
+    note(6, 67, [
+      "X7 (v0.9 E175, E177): two double-level blocks, a",
+      "jumper across their upper levels. The dashed line",
+      "goes over the lower level beside its first dot, which",
+      "isn't on it, then steps down to its second, drawn",
+      "lower. UPPER 2 has its 24 V through the jumper alone.",
+    ]);
     routePage(avoid, fieldsSheet2);
   }
   // ---------------------------------------------------------------- 29. Locked blank; a link's colour (v0.8.x16)
@@ -2403,8 +2424,8 @@ export function buildKs01(avoid: Avoid | null): Ks01 {
   confirmWiring(p, sw.id, "Open");
   // v0.9 E74: the feed-through device says push-in and the earth screw, on the pick list and the bill; the double
   // level says none, and Check warns (CK-119).
-  // E316 (v0.8.x13): X5's terminals each take a device; its clamps and plates a device each, its carrier none (Check
-  // counts it with the things that have no device). Placed on sheet 13 on a rail of its own, at its worked-out length.
+  // E316 (v0.8.x13): X5's terminals each take a device; its clamps and plates a device each, its carrier none (what
+  // it is says enough: v0.9 E176). Placed on sheet 13 on a rail of its own, at its worked-out length.
   {
     const tdev = (name: string, kind: string, w: number, h: number, extra: Partial<Parameters<typeof addProjectDevice>[1]> = {}) =>
       addProjectDevice(p, { name, maker: "Maker B", part: "", d: 45, kind, w, h, ...extra }).id;

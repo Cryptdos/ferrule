@@ -13,7 +13,7 @@
   import { STRIP_PART_W, TERMINAL_KIND_SHORT, levelKinds, levelName, levelProblem, levelsOf, stripBom, stripExtent, stripNames, stripPieceRows, stripPieces, terminalSuits, type StripRow, type StripSetup } from "../../core/strips";
   import { TERMINAL_KINDS, connectionText, type ProjectDevice } from "../../core/devices";
   import { addJumper, removeJumper, setDevices, setJumperDevice, setStripSetup } from "../../core/ops";
-  import { jumperLevel, jumperName, jumperProblem, stripJumpers, suggestJumpers } from "../../core/jumpers";
+  import { jumperLevel, jumperName, jumperProblem, jumperTags, stripJumpers, suggestJumpers } from "../../core/jumpers";
   import { terminalsDo } from "../../core/schedules";
   import { stripTerminals } from "../../core/strips";
   import { displayTag } from "../../core/tags";
@@ -85,7 +85,6 @@
 
   const tagOf = (e: Element) => displayTag(e, editor.project);
   const elById = $derived(new Map(editor.project.pages.flatMap((pg) => pg.elements.map((e) => [e.id, e] as const))));
-  const tagById = (id: string) => (elById.get(id) ? tagOf(elById.get(id)!) : "?");
 
   /** Jumpers (v0.9 E75) on this strip, and those Ferrule offers, by the pieces they go from and to. */
   const jumpers = $derived(exists ? stripJumpers(editor.project, name) : []);
@@ -97,7 +96,8 @@
     return { from, to: pieceOf(ids[ids.length - 1]!), foot: ((pieces[from]?.terminals.findIndex((e) => e.id === ids[0]) ?? 0) + 1) / (pieces[from]?.levels ?? 1), title };
   };
   const jumperDevices = $derived(ofKind("jumper"));
-  const runText = (ids: string[]) => `${tagById(ids[0]!)} to ${tagById(ids[ids.length - 1]!)}`;
+  /** Each terminal it joins (v0.9 E176): *25-37 to 25-48* read as though it joined those between. */
+  const runText = (ids: string[]) => jumperTags(editor.project, ids);
 
   /** The jumper the rows picked would take: on their one level, or the level picked from *Add jumper…* on blocks of levels. */
   const pickedLevels = $derived(Math.max(1, ...pickedRows.map((r) => r.levels)));
@@ -220,9 +220,10 @@
             <option value="">No device</option>
           </select>
           {#if pickedLevels > 1}
+            {@const none = pickedRows.length > 1 && Array.from({ length: pickedLevels }, (_, n) => n).every((n) => jumperOn(n)) ? jumperOn(0) : ""}
             <select
-              disabled={pickedRows.length < 2}
-              title="A jumper across one level of the blocks picked"
+              disabled={pickedRows.length < 2 || !!none}
+              title={none || "A jumper across one level of the blocks picked"}
               value="-"
               onchange={(e) => {
                 const v = e.currentTarget.value;
@@ -244,7 +245,7 @@
               {@const bare = r.kind === "block" && !r.device}
               <tr class:on={picked.includes(r.from)} class:part={r.kind !== "block"} class:bare onclick={(e) => pick(r, e)}>
                 <td class="tag">{r.label}{#if r.spare}<span class="warn"> / spare</span>{/if}</td>
-                <td>{r.device?.name ?? `${r.what}, no device`}</td>
+                <td>{r.device?.name ?? (r.kind === "block" ? `${r.what}, no device` : r.what)}</td>
                 <td class="does">{each(r, "panel")}</td>
                 <td class="does">{each(r, "field")}</td>
                 <td class="where">{wheres(r)}</td>
@@ -288,7 +289,7 @@
             {/each}
           </tbody>
         </table>
-        <p class="hint">A jumper joins its terminals as a wire would, level to level on blocks of levels. None is offered on earths (the rail joins them) or across an end plate.</p>
+        <p class="hint">A jumper joins its terminals as a wire would, across blocks of the same number of levels, level to level. None is offered on earths (the rail joins them) or across an end plate.</p>
       </div>
 
       <div class="side">
@@ -314,10 +315,10 @@
 
         <h4>On the bill of materials</h4>
         {#each bom as l, i (i)}
-          <div class="bom" class:warn={l.terminals}>{l.n} × {l.device ? `${l.device.name}${connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""}` : `${l.what}, no device`}</div>
+          <div class="bom" class:warn={l.terminals}>{l.n} × {l.device ? `${l.device.name}${connectionText(l.device) ? `, ${connectionText(l.device).toLowerCase()}` : ""}` : l.terminals ? `${l.what}, no device` : l.what}</div>
         {/each}
         {#each jumpers as j (j.id)}
-          <div class="bom">1 × {j.device ? (devices.find((d) => d.id === j.device)?.name ?? jumperName(j)) : `${jumperName(j)}, no device`}</div>
+          <div class="bom">1 × {devices.find((d) => d.id === j.device)?.name ?? jumperName(j)}</div>
         {/each}
       </div>
     </div>
@@ -326,7 +327,7 @@
 
 {#snippet partDevice(key: "clampDevice" | "carrierDevice" | "plateDevice", kind: string, on: boolean, w: number)}
   {@const list: ProjectDevice[] = ofKind(kind)}
-  <label class="dev" title={`The device it's made of: with none it's drawn ${w} mm wide, and Check counts it with the things that have no device`}
+  <label class="dev" title={`The device it's made of: with none it's drawn ${w} mm wide, and it's on the bill and the pick list by what it is`}
     >Device
     <select disabled={!on} value={setup[key] ?? ""} onchange={(e) => set({ [key]: e.currentTarget.value || null })}>
       <option value="">No device ({w} mm)</option>

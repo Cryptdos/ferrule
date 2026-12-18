@@ -43,7 +43,7 @@ import { PUSH_RIVET, plateHoles, takesRivet } from "./plates";
 import type { Element, GaItem, Page, Project } from "./model";
 import { levelKinds, levelName, stripBom, stripRows, terminalSuits } from "./strips";
 import { connectionText } from "./devices";
-import { jumperName, stripJumpers } from "./jumpers";
+import { jumperName, jumperTags, stripJumpers } from "./jumpers";
 import { displayTag } from "./tags";
 import { listColumns, markLetter, pageKey, whereOf, frontEdge, wrapWords, PACK_LIST, type ListRow, type PackWhere } from "./packpages";
 
@@ -271,8 +271,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
     // A jumper straight after the last terminal it joins.
     for (const j of jumpers.filter((x) => pieceOf(x.terminals[x.terminals.length - 1]!) === i)) {
       const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;
-      const ends = [j.terminals[0]!, j.terminals[j.terminals.length - 1]!].map((id) => pieces.flatMap((q) => q.terminals).find((e) => e.id === id));
-      lines.push({ piece: i, marker: "", what: `${d?.name ?? jumperName(j)}: into ${ends.every(Boolean) ? `${tag(ends[0]!)} to ${tag(ends[1]!)}` : "its terminals"}`, jumper: true });
+      lines.push({ piece: i, marker: "", what: `${d?.name ?? jumperName(j)}: into ${jumperTags(project, j.terminals)}`, jumper: true });
     }
   });
   // Pages: STRIP_PACK_LINES each, broken early before a jumpered run that would cross a page and fits on one.
@@ -296,7 +295,7 @@ export function stripSteps(project: Project, it: GaItem, strip: string): StripSt
   cuts.push(lines.length);
   // The pick list: each device once, each thing with none by what it is; the jumpers; the markers, by tag.
   const bom = stripBom(pieces);
-  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : `${l.what}, no device picked` }));
+  const pick: { n: number; what: string }[] = bom.map((l) => ({ n: l.n, what: l.device ? `${l.device.name}${conn(l.device)}` : l.terminals ? `${l.what}, no device picked` : l.what }));
   const jb = new Map<string, number>();
   for (const j of jumpers) {
     const d = j.device ? project.devices?.find((x) => x.id === j.device) : undefined;

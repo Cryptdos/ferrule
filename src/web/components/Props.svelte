@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { jumperName, jumperOf, jumperProblem } from "../../core/jumpers";
+  import { jumperName, jumperOf, jumperProblem, jumperTags } from "../../core/jumpers";
   import { blockListing, findGroup, setBlockListing, setTags } from "../../core/runs";
   import { channelLabel, pointOnChannel } from "../../core/design";
   import { resolveFields } from "../../core/fields";
@@ -913,9 +913,8 @@
       <!-- Its jumper (v0.9 E75): which, and taken off here. -->
       {@const jmp = jumperOf(editor.project, one.id)}
       {#if jmp}
-        {@const ends = [jmp.terminals[0]!, jmp.terminals[jmp.terminals.length - 1]!].map((id) => editor.project.pages.flatMap((pg) => pg.elements).find((e) => e.id === id))}
         <div class="row jumper">
-          <span>On a jumper: {jumperName(jmp)}{ends.every(Boolean) ? `, ${displayTag(ends[0]!, editor.project)} to ${displayTag(ends[1]!, editor.project)}` : ""}</span>
+          <span>On a jumper: {jumperName(jmp)}: {jumperTags(editor.project, jmp.terminals)}</span>
           <button onclick={() => editor.apply((p) => removeJumper(p, jmp.id))} title="Take the jumper off its terminals, on every sheet and the strip">Take off jumper</button>
         </div>
       {/if}

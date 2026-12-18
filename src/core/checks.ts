@@ -6,8 +6,8 @@ import { sheetName } from "./panel";
 import { distributionChecks, supplyChecks, supplyJoins, switchedLineChecks } from "./supplies";
 
 import { drivenText, earthBarDiffers, partDiffers } from "./drives";
-import { levelKinds, levelName, pieceWhat, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
-import { jumperFault, jumperName, terminalConductors } from "./jumpers";
+import { levelKinds, levelName, stripFindings, stripNames, stripPieces, terminalSuits } from "./strips";
+import { jumperFault, jumperMisfit, jumperName, jumperTags, terminalConductors } from "./jumpers";
 import { panName, panOf, panSeats, panWays, pansOf } from "./pan";
 import { gaWords, layoutRules, nearTrunking, inClearance, leverFouls, handleFouls, nearDoorEdge, depthClashes, throughPage, placedAs, SUITS, bareTerminalSize, deviceById, gaItemDevice, railUnder, uprightRailUnder, doorDevicePart, doorLegendBox, earthBarSize, plateRect, allDetails, allFrames, sheetLeaves, changedGaStrips, detailOf, doorOwner, frameOf, gaCandidates, paneName, panesUnder, isWallView, gaSize, railFill, railNumber, onTrunking, elementDevice, plateTag, drawnGaItems, doorHoleCentre, doorCutout, cutoutBox } from "./ga";
 import { PLATE_HOLE_MM, fitPlateText, plateFitNote, plateFixing, plateHoles, plateLineSizes, plateRoom, plateTextBox, symbolBox } from "./plates";
@@ -414,16 +414,9 @@ function checkAll(project: Project): Finding[] {
   // A31: once the project has devices, what has none yet: what it takes and draws isn't known.
   if (project.devices?.length) {
     // An earth bar (v0.8 E149) takes and draws nothing: its device is for the bill of materials alone.
-    // A strip has its device when each of its terminals has one (v0.8 E316); each end, marker and plate ticked with
-    // none is counted with them.
-    const rows = [
-      ...deviceRows(project).filter((r) => r.type !== "Earth bar"),
-      ...stripNames(project).flatMap((name) =>
-        stripPieces(project, name, (el) => bareTerminalSize(project, el))
-          .filter((x) => x.kind !== "block")
-          .map((x) => ({ key: `strip:${name}`, tag: `${name} ${pieceWhat(x).toLowerCase()}`, device: x.device, ends: true })),
-      ),
-    ] as { key: string; tag: string; device?: unknown; done?: boolean; ends?: true }[];
+    // A strip has its device when each of its terminals has one (v0.8 E316). Its end clamps, marker carriers and end
+    // plates aren't counted (v0.9 E176): they aren't really devices, and one's much the same as another.
+    const rows = deviceRows(project).filter((r) => r.type !== "Earth bar");
     const none = rows.filter((r) => !(r.done ?? !!r.device));
     if (none.length)
       out.push({
@@ -1028,8 +1021,9 @@ function jumperShorts(project: Project): Map<string, string[]> {
 
 /**
  * A jumper that no longer fits the drawing (v0.9 E75, CK-120): a terminal it went over gone, its terminals no longer
- * neighbours on one strip, or on different levels of their blocks; or one that joins two supplies (v0.9 E152: a short,
- * said here and not again as a join of supplies). An error: it's built as drawn.
+ * neighbours on one strip, on blocks of different numbers of levels (v0.9 E175) or on different levels of them; or one
+ * that joins two supplies (v0.9 E152: a short, said here and not again as a join of supplies). An error: it's built as
+ * drawn. One across blocks of the same levels and different sizes is a warning.
  */
 export function jumperChecks(project: Project): Finding[] {
   const out: Finding[] = [];
@@ -1039,11 +1033,14 @@ export function jumperChecks(project: Project): Finding[] {
   for (const j of project.jumpers ?? []) {
     const short = shorts.get(j.id);
     const fault = jumperFault(project, j) ?? (short ? `it joins two supplies, a short: ${short.join("; ")}` : null);
-    if (!fault) continue;
     const here = j.terminals.filter((id) => byId.has(id));
-    const tags = here.map((id) => displayTag(byId.get(id)!, project));
+    const who = `${jumperName(j)}${here.length ? ` (${jumperTags(project, here)})` : ""}`;
     const pg = here.length ? pageOf.get(here[0]!) : undefined;
-    out.push({ level: "error", message: `${jumperName(j)}${tags.length ? ` (${tags[0]} to ${tags[tags.length - 1]})` : ""}: ${fault.charAt(0).toLowerCase()}${fault.slice(1)}. Take it off, or put it right on the sheet`, ...(pg ? { pageId: pg.id } : {}), ids: here });
+    const at = { ...(pg ? { pageId: pg.id } : {}), ids: here };
+    if (fault) out.push({ level: "error", message: `${who}: ${fault.charAt(0).toLowerCase()}${fault.slice(1)}. Take it off, or put it right on the sheet`, ...at });
+    // The same levels, not the same size (v0.9 E175): a warning, as a jumper made for it may be had.
+    const misfit = fault ? null : jumperMisfit(project, j);
+    if (misfit) out.push({ level: "warning", message: `${who}: ${misfit}`, ...at });
   }
   return out;
 }
