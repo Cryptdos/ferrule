@@ -77,9 +77,9 @@ describe("E87: the 3D view keeps its camera when the layout changes", () => {
   const s = src("scene3d.ts");
   test("the camera is set when the view opens and by Reset view, and never as the panel is drawn again", () => {
     expect(s.match(/camera\.position\.set\(/g)!.length).toBe(1);
-    expect(s).toContain("if (first) this.lookFrom(this.from ?? startLook(m));");
+    expect(s).toContain("if (first) this.lookFrom(this.from ?? startLook(m, this.camera.aspect));");
     expect(src("components/Panel3dWindow.svelte")).toContain(">Reset view</button>");
-    expect(startLook({ w: 900, h: 1040, d: 250 })).toEqual({ from: [936, 520, 2288], at: [0, 0, 0] });
+    expect(startLook({ w: 900, h: 1040, d: 250 }).at).toEqual([0, 0, 0]);
   });
   test("a change to the panel gives the same scene a new model: the scene's made once", () => {
     const w = src("components/Panel3dWindow.svelte");

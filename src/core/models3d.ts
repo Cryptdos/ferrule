@@ -1,0 +1,301 @@
+/**
+ * The 3D view's models (v0.9 E128, E154): each part of a panel in its kind's common form, made from its device's size, as
+ * solids (`solids.ts`) in its own mm. Generic: no maker's name, mark or distinctive look (R45). A kind with none here
+ * stays a box. What a part does while Simulate runs is said by the names its moving and lit parts carry (*turn*,
+ * *press*, *lamp*…), which `states3d.ts` sets.
+ */
+import { plateColours, plateHoles, symbolBox, symbolPaths } from "./plates";
+import type { GaItem } from "./model";
+import { box, group, prism, ring, round, text, turned, type Solid } from "./solids";
+
+/** Its colours: plastics, metals and paint, a few for every model. */
+export const TONE = {
+  black: "#191b1e",
+  dark: "#2c3034",
+  slate: "#59636b",
+  grey: "#9aa1a7",
+  light: "#cfd3d5",
+  pale: "#eceded",
+  white: "#f7f6f1",
+  bezel: "#c3c8cc",
+  steel: "#c9cdd1",
+  zinc: "#d5d8db",
+  brass: "#c9a24a",
+  copper: "#b4703a",
+  red: "#c4261d",
+  yellow: "#f1c018",
+  green: "#2f8f4a",
+  blue: "#2b62b8",
+  orange: "#e0792a",
+  amber: "#ffab1f",
+  paint: "#d7d9d4",
+} as const;
+
+/** A lens's colour by its code, unlit and lit. */
+export const LENS: Record<string, [string, string]> = { Rd: ["#a3302a", "#ff3b2e"], Ye: ["#d1a52c", "#ffd21f"], Gn: ["#2c7f46", "#35e06a"], Bu: ["#2a57a0", "#3f8cff"], Wh: ["#dfded7", "#fffbe6"], Bk: ["#1d1f22", "#4a4d52"] };
+const lensOf = (code: string | undefined): [string, string] => LENS[code ?? "Wh"] ?? LENS.Wh!;
+/** A push button's cap by its colour's code. */
+export const CAP: Record<string, string> = { Bk: "#1d1f22", Rd: TONE.red, Gn: "#2a9a4b", Bu: TONE.blue, Ye: TONE.yellow, Wh: TONE.white };
+
+/** Where a part through the door is: `w` × `h` its face, `cut` its hole's width, `proud` how far it stands in front, `gap` from its face to the door's inside, `d` its body behind that. */
+export interface DoorFit {
+  w: number;
+  h: number;
+  cut: number;
+  proud: number;
+  gap: number;
+  d: number;
+}
+
+/** Its radius at the door: its face's, or its hole's where its face is a plate of its own. */
+const radius = (f: DoorFit): number => Math.min(f.w, f.h, f.cut > 0 && Math.min(f.w, f.h) > f.cut + 2 ? f.cut : Infinity) / 2;
+/** A face larger than its head: a plate of its own (v0.8 E377). */
+const facePlate = (f: DoorFit, c: string = TONE.white): Solid[] => (f.cut > 0 && Math.min(f.w, f.h) > f.cut + 2 ? [box(0, 0, 0, f.w, f.h, 1.5, c)] : []);
+/** What's behind the door: its barrel and its nut, and its contact block or its lamp's holder. */
+function behind(f: DoorFit, blocks = 1): Solid[] {
+  const [cx, cy, r] = [f.w / 2, f.h / 2, radius(f)];
+  const neck = Math.min(14, f.d * 0.3);
+  const out: Solid[] = [round(cx, cy, r * 0.8, 0, -f.gap - neck, TONE.dark), round(cx, cy, r * 1.02, -f.gap, -f.gap - Math.min(5, neck * 0.5), TONE.black, { sides: 12 })];
+  const [bw, bh] = [r * 1.8, r * 1.8];
+  const each = bw / blocks;
+  for (let i = 0; i < blocks; i++) {
+    const x = cx - bw / 2 + i * each;
+    out.push(box(x + 0.3, cy - bh / 2, -f.gap - neck, x + each - 0.3, cy + bh / 2, -f.gap - f.d, i % 2 ? TONE.light : "#b9bdbf"));
+    for (const s of [-1, 1]) out.push(round(x + each / 2, cy + (s * bh) / 3, Math.min(2.2, each * 0.22), -f.gap - f.d, -f.gap - f.d - 0.6, TONE.brass, { m: "metal" }));
+  }
+  return out;
+}
+
+/** An indicator lamp: a bezel, its lens by its colour, and its holder behind the door. */
+export function lampModel(f: DoorFit, code: string): Solid[] {
+  const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
+  const [off, on] = lensOf(code);
+  return [
+    ...facePlate(f),
+    ring(cx, cy, r * 0.74, r, 0, p * 0.45, TONE.bezel, { m: "metal", e: p * 0.12 }),
+    turned(cx, cy, [[0, 0], [r * 0.72, 0], [r * 0.72, p * 0.6], [r * 0.64, p * 0.82], [r * 0.42, p * 0.95], [0, p]], off, { m: "lens", glow: "lamp", on }),
+    ...behind(f),
+  ];
+}
+
+/** A push button, flush: its bezel, its collar and its cap, which sits in while it's pressed; lit, its cap is its lamp's lens (v0.9 E156). */
+export function buttonModel(f: DoorFit, code: string, lit: boolean): Solid[] {
+  const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
+  const cap: [number, number][] = [[0, p * 0.2], [r * 0.66, p * 0.2], [r * 0.66, p * 0.82], [r * 0.6, p * 0.94], [r * 0.5, p * 0.9], [0, p * 0.86]];
+  const [off, on] = lensOf(code);
+  return [
+    ...facePlate(f),
+    ring(cx, cy, r * 0.8, r, 0, p * 0.5, TONE.bezel, { m: "metal", e: p * 0.12 }),
+    ring(cx, cy, r * 0.69, r * 0.8, 0, p * 0.72, TONE.black, { m: "gloss" }),
+    group("press", [cx, cy], [lit ? turned(cx, cy, cap, off, { m: "lens", glow: "lamp", on }) : turned(cx, cy, cap, CAP[code] ?? CAP.Bk!, { m: "gloss" })]),
+    ...behind(f, 2),
+  ];
+}
+
+/** An emergency stop: its yellow collar and its red mushroom head, which latches in. */
+export function estopModel(f: DoorFit): Solid[] {
+  const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
+  const R = Math.min(f.w, f.h) / 2;
+  return [
+    round(cx, cy, R, 0, p * 0.1, TONE.yellow, { e: p * 0.03 }),
+    round(cx, cy, r * 0.6, 0, p * 0.45, TONE.dark),
+    group("press", [cx, cy], [
+      turned(cx, cy, [[0, p * 0.42], [R * 0.5, p * 0.42], [R * 0.56, p * 0.5], [R * 0.82, p * 0.58], [R * 0.84, p * 0.82], [R * 0.7, p * 0.96], [R * 0.4, p], [0, p]], TONE.red, { m: "gloss" }),
+      ...[0, 120, 240].map((a) => {
+        const t = (a * Math.PI) / 180;
+        return box(cx + Math.sin(t) * R * 0.45 - R * 0.09, cy - Math.cos(t) * R * 0.45 - R * 0.05, p * 0.985, cx + Math.sin(t) * R * 0.45 + R * 0.09, cy - Math.cos(t) * R * 0.45 + R * 0.05, p * 1.0, TONE.white);
+      }),
+    ]),
+    ...behind(f, 2),
+  ];
+}
+
+/** A 22 mm selector (v0.9 E151): its bezel, its knob with a bar grip and a white line along where it points. A key in place of the grip for a key switch. */
+export function selectorModel(f: DoorFit, turn: number, key: boolean): Solid[] {
+  const [cx, cy, r, p] = [f.w / 2, f.h / 2, radius(f), f.proud];
+  const knob: Solid[] = key
+    ? [round(cx, cy, r * 0.62, 0, p * 0.42, TONE.steel, { m: "metal", e: 0.6 }), box(cx - r * 0.06, cy - r * 0.3, p * 0.42, cx + r * 0.06, cy + r * 0.3, p * 0.7, TONE.zinc, { m: "metal" }), ring(cx, cy, r * 0.26, r * 0.6, p * 0.7, p * 0.78, TONE.black)]
+    : [
+        turned(cx, cy, [[0, 0], [r * 0.78, 0], [r * 0.78, p * 0.5], [r * 0.7, p * 0.58], [0, p * 0.58]], TONE.black, { m: "gloss" }),
+        prism([[cx - r * 0.2, cy - r * 0.8], [cx + r * 0.2, cy - r * 0.8], [cx + r * 0.24, cy + r * 0.8], [cx - r * 0.24, cy + r * 0.8]], [p * 0.5, p], TONE.black, { m: "gloss" }),
+        box(cx - r * 0.06, cy - r * 0.74, p, cx + r * 0.06, cy - r * 0.2, p + 0.25, TONE.white),
+      ];
+  return [...facePlate(f), ring(cx, cy, r * 0.8, r, 0, p * 0.28, TONE.bezel, { m: "metal", e: p * 0.06 }), group("turn", [cx, cy], knob, { turn }), ...behind(f, 2)];
+}
+
+/** Words round a knob, each where its position is, `R` out from the middle. */
+const wordsRound = (cx: number, cy: number, R: number, z: number, mm: number, words: readonly string[], angles: readonly number[], c: string): Solid[] =>
+  words.flatMap((w, i) => {
+    const a = ((angles[i] ?? 0) * Math.PI) / 180;
+    return w ? [text(cx + R * Math.sin(a), cy - R * Math.cos(a), z, mm, w, c)] : [];
+  });
+
+/** A cam switch (v0.9 E151): a square front plate, its positions round its top, and a lever. */
+export function camModel(f: DoorFit, turn: number, words: readonly string[], angles: readonly number[]): Solid[] {
+  const [cx, cy, p] = [f.w / 2, f.h / 2, f.proud];
+  const m = Math.min(f.w, f.h);
+  const e = m * 0.07;
+  const long = Math.max(1, ...words.map((w) => w.length));
+  return [
+    box(0, 0, 0, f.w, f.h, p * 0.12, TONE.black),
+    box(e, e, p * 0.12, f.w - e, f.h - e, p * 0.16, "#dfe2e4"),
+    ...wordsRound(cx, cy, m * 0.36, p * 0.165, Math.min(m * 0.1, (m * 0.3) / (long * 0.62)), words, angles, TONE.black),
+    group("turn", [cx, cy], [
+      turned(cx, cy, [[0, p * 0.16], [m * 0.2, p * 0.16], [m * 0.17, p * 0.62], [0, p * 0.62]], TONE.black, { m: "gloss" }),
+      prism([[cx - m * 0.07, cy - m * 0.24], [cx + m * 0.07, cy - m * 0.24], [cx + m * 0.12, cy + m * 0.32], [cx - m * 0.12, cy + m * 0.32]], [p * 0.5, p], TONE.black, { m: "gloss" }),
+      box(cx - m * 0.015, cy - m * 0.22, p, cx + m * 0.015, cy - m * 0.04, p + 0.25, TONE.white),
+    ], { turn }),
+    // Its body behind: its stages, square, on its shaft.
+    ...[0, 1, 2].map((i) => {
+      const s = Math.min(f.w, f.h) * 0.78;
+      const step = f.d / 3;
+      return box(cx - s / 2, cy - s / 2, -f.gap - i * step, cx + s / 2, cy + s / 2, -f.gap - (i + 1) * step + 0.6, i % 2 ? TONE.dark : TONE.black);
+    }),
+  ];
+}
+
+export interface HandleLook {
+  w: number;
+  h: number;
+  proud: number;
+  /** Its 0 and I, degrees from straight up, and where it is at rest. */
+  angles: readonly [number, number];
+  turn: number;
+  /** Red on yellow, or black and grey (v0.9 E98). */
+  grey: boolean;
+  /** A lever's length from its shaft, mm; none, a rotary grip. */
+  lever?: number;
+}
+/** A door isolator's handle (v0.9 E94, E128): a collar with *0 OFF* and *I ON*, a knob and its tapered grip, a light stripe where it points; or a lever on a hub. */
+export function handleModel(k: HandleLook): Solid[] {
+  const [cx, cy, p] = [k.w / 2, k.h / 2, k.proud];
+  const m = Math.min(k.w, k.h);
+  const R = k.lever ? m * 0.36 : m / 2;
+  const [collar, knob, ink] = k.grey ? [TONE.dark, "#708593", TONE.white] : [TONE.yellow, TONE.red, TONE.black];
+  const face = p * 0.2;
+  const out: Solid[] = [turned(cx, cy, [[0, 0], [R, 0], [R, face * 0.7], [R * 0.95, face], [0, face]], collar, { m: "gloss" })];
+  const mark = R * (k.lever ? 0.2 : 0.17);
+  out.push(...wordsRound(cx, cy, R * 0.8, face + 0.05, mark, ["0 OFF", "I ON"], k.angles, ink));
+  if (k.lever) {
+    const L = k.lever;
+    const b = R * 0.42;
+    out.push(
+      group("turn", [cx, cy], [
+        turned(cx, cy, [[0, face], [R * 0.6, face], [R * 0.6, p * 0.7], [R * 0.5, p * 0.8], [0, p * 0.8]], knob, { m: "gloss" }),
+        prism([[cx - b, cy + R * 0.3], [cx + b, cy + R * 0.3], [cx + b * 0.75, cy - L + b], [cx + b * 0.4, cy - L], [cx - b * 0.4, cy - L], [cx - b * 0.75, cy - L + b]], [p * 0.45, p], k.grey ? TONE.black : TONE.red, { m: "gloss" }),
+        box(cx - R * 0.05, cy - L + b * 1.1, p, cx + R * 0.05, cy - L + b * 2.6, p + 0.25, TONE.white),
+      ], { turn: k.turn }),
+    );
+  } else {
+    out.push(
+      group("turn", [cx, cy], [
+        turned(cx, cy, [[0, face], [R * 0.64, face], [R * 0.62, p * 0.62], [0, p * 0.62]], knob, { m: "gloss" }),
+        prism([[cx - R * 0.17, cy - R * 0.62], [cx + R * 0.17, cy - R * 0.62], [cx + R * 0.36, cy + R * 0.62], [cx - R * 0.36, cy + R * 0.62]], [p * 0.5, p], knob, { m: "gloss" }),
+        box(cx - R * 0.05, cy - R * 0.54, p, cx + R * 0.05, cy - R * 0.08, p + 0.25, TONE.white),
+      ], { turn: k.turn }),
+    );
+  }
+  return out;
+}
+/** A handle's shaft, back to its switch: round stainless steel, `len` long. */
+export const shaftModel = (w: number, len: number): Solid[] => [round(w / 2, w / 2, w / 2, 0, len, TONE.steel, { m: "steel" })];
+
+/** An energy meter through the door (v0.9 E157): its square front, its display and its four buttons; its body behind at its cut-out's size. */
+export function doorMeterModel(f: DoorFit, cut: { w: number; h: number }): Solid[] {
+  const { w, h, proud: p } = f;
+  return [
+    ...eased(w, h, p, TONE.dark),
+    box(w * 0.12, h * 0.13, p, w * 0.88, h * 0.63, p + 0.3, "#4d5946", { m: "screen", glow: "power", on: "#a9bd8e" }),
+    text(w * 0.82, h * 0.34, p + 0.35, h * 0.13, "00482.6", TONE.black, { anchor: "end", when: "power" }),
+    text(w * 0.82, h * 0.52, p + 0.35, h * 0.07, "kWh", TONE.black, { anchor: "end", when: "power" }),
+    ...[0.2, 0.4, 0.6, 0.8].map((x) => round(w * x, h * 0.81, Math.min(w, h) * 0.055, p, p + 1.6, TONE.light, { e: 0.4 })),
+    box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.dark),
+  ];
+}
+/** A front with its edges eased back: what a meter or a screen has round it. */
+const eased = (w: number, h: number, p: number, c: string): Solid[] => {
+  const e = Math.min(p * 0.5, 3);
+  return [box(0, 0, 0, w, h, p - e, c), box(e, e, p - e, w - e, h - e, p, c)];
+};
+
+/** An operator's screen (HMI): its dark front, its glass, dark until it's powered, then a plain picture on it, and its run light. */
+export function screenModel(f: DoorFit, cut: { w: number; h: number }): Solid[] {
+  const { w, h, proud: p } = f;
+  const e = Math.min(w, h) * 0.08;
+  const [x0, y0, x1, y1] = [e, e, w - e, h - e * 1.6];
+  const sw = x1 - x0;
+  const sh = y1 - y0;
+  const z = p + 0.2;
+  const pic = (a: number, b: number, c: number, d: number, col: string, k = 1): Solid => box(x0 + sw * a, y0 + sh * b, z, x0 + sw * c, y0 + sh * d, z + 0.1 * k, col, { m: "screen", when: "screen", glow: "screen", on: col });
+  return [
+    ...eased(w, h, p, TONE.dark),
+    box(x0, y0, p, x1, y1, z, "#0c1114", { m: "screen" }),
+    // A plain page: its heading, a plant's two lines, a panel of readings. No words of anyone's.
+    pic(0, 0, 1, 1, "#eef3f7"),
+    pic(0, 0, 1, 0.11, "#1f5c8f", 2),
+    pic(0.05, 0.22, 0.6, 0.235, "#8fa3b3", 2),
+    pic(0.05, 0.22, 0.06, 0.8, "#8fa3b3", 2),
+    pic(0.05, 0.79, 0.6, 0.805, "#8fa3b3", 2),
+    pic(0.24, 0.36, 0.42, 0.64, "#cddbe6", 2),
+    pic(0.3, 0.45, 0.36, 0.55, "#2f9e4f", 3),
+    pic(0.7, 0.2, 0.95, 0.85, "#ffffff", 2),
+    ...[0.28, 0.42, 0.56, 0.7].flatMap((y, i) => [pic(0.73, y, 0.83, y + 0.03, "#8fa3b3", 3), pic(0.86, y - 0.01, 0.92, y + 0.04, i === 2 ? "#e0a52c" : "#2f9e4f", 3)]),
+    box(w / 2 - 4, h - e * 1.05, p, w / 2 + 4, h - e * 0.75, p + 0.3, "#1d3323", { m: "lens", glow: "power", on: "#3ce073" }),
+    box((w - cut.w) / 2, (h - cut.h) / 2, 0, (w + cut.w) / 2, (h + cut.h) / 2, -f.gap - f.d, TONE.slate),
+  ];
+}
+
+/** A label plate at its thickness (v0.9 E126): its colour, its symbol, its words as they're engraved, its rivets in its holes. */
+export function plateModel(it: Pick<GaItem, "w" | "h" | "colour" | "symbol" | "arrow" | "fixing" | "holeMm">, d: number, back: boolean, words: { s: string; x: number; y: number; mm: number; anchor: "start" | "middle" | "end" }[]): Solid[] {
+  const pc = plateColours(it);
+  const ink = pc.text === "white" ? "#ffffff" : "#111111";
+  const sb = symbolBox(it, back);
+  const holes = plateHoles(it, back);
+  return [
+    box(0, 0, 0, it.w, it.h, d, pc.fill, { m: "gloss" }),
+    ...(sb ? [{ t: "paths", at: [sb.x, sb.y], z: d + 0.02, size: sb.size, d: symbolPaths(it.symbol, it.arrow), c: ink } as Solid] : []),
+    ...words.map((l) => text(l.x, l.y, d + 0.02, l.mm, l.s, ink, { anchor: l.anchor })),
+    ...holes.at.map(([x, y]) => round(x, y, Math.min(holes.d, it.h * 0.2), d, d + 1, TONE.white, { e: 0.4 })),
+  ];
+}
+
+/** A cable gland through a gland plate (v0.9 E150): its locknut inside, and outside its flange, its body and its dome nut. `d` its hole, `sheet` what it's through. */
+export function glandModel(w: number, h: number, d: number, sheet: number): Solid[] {
+  const [cx, cy] = [w / 2, h / 2];
+  const r = d / 2;
+  const out = -sheet;
+  return [
+    round(cx, cy, r * 1.35, 0, d * 0.22, TONE.black, { sides: 6 }),
+    ring(cx, cy, r * 0.5, r * 0.98, 0, d * 0.4, TONE.dark),
+    round(cx, cy, r * 1.38, out, out - d * 0.28, TONE.black, { sides: 6 }),
+    round(cx, cy, r * 1.05, out - d * 0.28, out - d * 0.5, TONE.dark),
+    turned(cx, cy, [[0, out - d * 0.5], [r * 1.28, out - d * 0.5], [r * 1.28, out - d * 0.95], [r * 0.9, out - d * 1.25], [r * 0.5, out - d * 1.3], [0, out - d * 1.3]], TONE.black, { sides: 6 }),
+    round(cx, cy, r * 0.5, out - d * 1.3, out - d * 1.32, "#05070a"),
+  ];
+}
+/** A grommet through a wall: a rubber ring each side of its hole. */
+export const grommetModel = (w: number, h: number, d: number, sheet: number): Solid[] => [ring(w / 2, h / 2, d * 0.4, d * 0.62, 0, 3, TONE.black, { m: "rubber", e: 1 }), ring(w / 2, h / 2, d * 0.4, d * 0.62, -sheet, -sheet - 3, TONE.black, { m: "rubber", e: 1 })];
+
+/** A door's hinges outside its hinged edge, and its lock by the other, mm on the door from its top left, its face at 0 and its sheet `t` behind that. */
+export function doorFurniture(leaf: { w: number; h: number; t: number; hinge: "left" | "right" }, outside: boolean): Solid[] {
+  const left = leaf.hinge === "left";
+  const at = leaf.h > 1400 ? [0.1, 0.5, 0.9] : [0.14, 0.86];
+  const H = Math.min(70, leaf.h * 0.12);
+  const lock = left ? leaf.w - Math.min(28, leaf.w * 0.08) : Math.min(28, leaf.w * 0.08);
+  return [
+    // Between two doors there's no outside to hinge on: a pair of pins on the sheet instead.
+    ...at.flatMap((f): Solid[] => {
+      const y = leaf.h * f - H / 2;
+      const x = left ? 0 : leaf.w;
+      const s = left ? -1 : 1;
+      return outside
+        ? [box(x, y, -leaf.t - 16, x + s * 11, y + H, 0.5, TONE.zinc, { m: "metal" }), round(x + s * 11, -4, 4.5, y, y + H, TONE.steel, { m: "steel", axis: "y" })]
+        : [box(x - s * 1, y, 0, x - s * 9, y + H, 2.5, TONE.zinc, { m: "metal" })];
+    }),
+    round(lock, leaf.h / 2, 13, 0, 4, TONE.dark, { e: 1 }),
+    round(lock, leaf.h / 2, 8.5, 4, 6, TONE.zinc, { m: "metal" }),
+    box(lock - 1, leaf.h / 2 - 6, 6, lock + 1, leaf.h / 2 + 6, 6.4, TONE.black),
+    // Its cam behind.
+    box(lock - 6, leaf.h / 2 - 4, -leaf.t - 8, lock + (left ? 24 : -24), leaf.h / 2 + 4, -leaf.t - 5, TONE.zinc, { m: "metal" }),
+  ];
+}

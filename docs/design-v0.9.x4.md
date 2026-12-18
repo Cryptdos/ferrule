@@ -170,6 +170,10 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 21, PR 525 (E127).** *Stands proud* is on every device that goes through a door or a side, the part behind it its depth as before. With none set, a kind's usual: 13 mm for a lamp or a push button, 30 a selector or a key switch, 40 an emergency stop or a rotary handle (25 before), 50 a lever, 8 anything else, a meter or a screen. Only the lamp's 13 was given.
 - **Step 21, PR 525 (E126).** What showed through the door at full was the parts with no depth set, drawn translucent after it. The walls start at 15% seen, as before.
 - **Step 21, PR 525 (E129).** *3D…* opens and closes the view, as the other windows' buttons do.
+- **Step 22, PR 526 (E154).** Words on plates are drawn in the drawings' own lettering. An operator's screen is any plant with a device on the door with no mark of its own, as no class says *screen*. A round hole with no schematic part is a gland in the bottom or the top and a grommet in a wall; a fan or a filter in a side stays a box.
+- **Step 22, PR 526 (E94).** A lever points the way it's drawn on the door (up at *0*), where the mock-up hung it opposite its pointer: the swing Check reads is the drawing's.
+- **Step 22, PR 526 (E126).** A selector, and a lamp or button through its own legend plate, stands on that plate. A legend beside its device is a plate of its own on the door.
+- **Step 22, PR 526.** A part that's modelled with no depth set isn't dashed: it's drawn solid at a stand-in depth, and its hover says so. A box still is.
 
 ## 7. What follows
 

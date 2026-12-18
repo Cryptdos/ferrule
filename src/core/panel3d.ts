@@ -3,8 +3,13 @@
  * enclosure's mm (x across from its left, y down from its top, z out from the back, the door's face at its depth).
  * Nothing is stored and nothing is edited: it's read from the surfaces as they are.
  */
-import { boxOf, depthOf, deviceById, doorDevicePart, doorMapping, gaItemDevice, gaItemName, isWallView, layoutRules, panelPlates, panelWall, plateCell, plateRect, wallBox } from "./ga";
+import { boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, gaItemDevice, gaItemName, handleAngles, isDoorMeter, isLitButton, isWallView, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, panelWall, plateCell, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
+import { resolveFields } from "./fields";
+import { buttonModel, camModel, doorFurniture, doorMeterModel, estopModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { GaItem, Page, PanelWall, Project } from "./model";
+import { fitPlateText, legendPlateBox, plateColours, plateLineSizes, plateLinesLayout, plateRoom, plateTextBox, symbolPaths } from "./plates";
+import { box as solid, round, text, type Solid } from "./solids";
+import { textWidth } from "./textwidth";
 
 /** What a block is, for its colour. */
 export type BlockKind = "device" | "rail" | "trunking" | "earthbar" | "label" | "handle" | "shaft" | "assembly";
@@ -19,8 +24,36 @@ export interface Block3d {
   z: [number, number];
   /** On the door (moved with it when it's open). */
   door?: true;
-  /** Its depth isn't known: drawn at a stand-in depth, dashed (v0.9 E18). */
+  /** Its depth isn't known: drawn at a stand-in depth, dashed where it's a box (v0.9 E18). */
   guessed?: true;
+  /** Which of the panel's doors it's on (`leaves`), for one on a door. */
+  leaf?: number;
+  /** Its model (v0.9 E154), in its own mm, and where that stands; none, it's a box. */
+  model?: Solid[];
+  frame?: Frame;
+  /** What its model's states are read from in Simulate: its schematic parts, and its plant. */
+  els?: string[];
+  plant?: string;
+}
+
+/** Where a model stands in the enclosure: its top left corner `o`, and which way its right (`u`), its down (`v`) and its front (`n`) are. */
+export type Vec3 = [number, number, number];
+export interface Frame {
+  o: Vec3;
+  u: Vec3;
+  v: Vec3;
+  n: Vec3;
+}
+
+/** One of the panel's doors (v0.9 E90): where it is on the front, and its hinge. */
+export interface Leaf3d {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  hinge: "left" | "right";
+  /** Its hinges and its lock, in its own mm from its top left, its face at 0. */
+  furniture: Solid[];
 }
 
 export interface Panel3d {
@@ -35,6 +68,8 @@ export interface Panel3d {
   walls: PanelWall[];
   /** The door: its width and height in the enclosure's place, and which side it's hinged on; none with no door. */
   door: { x: number; y: number; w: number; h: number; /** Its sheet's thickness, mm (v0.9 E127): its inside face is at `d`. */ t: number; hinge: "left" | "right" } | null;
+  /** Its doors, each swung on its own hinge (v0.9 E90, E154); none with no door. */
+  leaves: Leaf3d[];
   blocks: Block3d[];
 }
 
@@ -47,13 +82,15 @@ const RAIL_DEPTH = 7.5;
 const LABEL_DEPTH = 1.5;
 /** A pan assembly's plate, with its rails on it, mm. */
 const PAN_PLATE = 12;
+/** The enclosure's own sheet, mm. */
+export const SHEET = 2;
 /** A handle's shaft's section, mm. */
 const SHAFT = 8;
 /**
  * How far a thing on the door stands in front of what's under it, its label plate or the door's face, mm (v0.9 E127, in
  * place of v0.9 E72's 3 mm for all): its device's *Stands proud*, else a usual one for its kind (a 22 mm lamp's 13).
  */
-export const PROUD = { lamp: 13, pushbutton: 13, estop: 40, key: 30, selector: 30, handle: 40, lever: 50, other: 8 } as const;
+export const PROUD = { lamp: 13, pushbutton: 13, estop: 40, key: 30, selector: 26, handle: 40, lever: 50, other: 8 } as const;
 /** A device's own, or the usual for its kind: what its box in Devices shows while it's empty. */
 export const usualProud = (dev: { kind?: string; handle?: string }): number =>
   dev.kind === "lamp" || dev.kind === "pushbutton" || dev.kind === "selector" ? PROUD[dev.kind] : dev.kind === "isolator" ? (dev.handle === "lever" ? PROUD.lever : PROUD.handle) : PROUD.other;
@@ -62,7 +99,8 @@ export function proudOf(project: Project, it: GaItem): number {
   const dev = on ? deviceById(project, on.el.device) : gaItemDevice(project, it);
   if (dev?.proud) return dev.proud;
   if (!on) return PROUD.other;
-  if (on.kind === "pushbutton") return on.el.params.head === "estop" ? PROUD.estop : on.el.params.head === "key" ? PROUD.key : PROUD.pushbutton;
+  // A head drawn small stands no further out than it's wide, a little over.
+  if (on.kind === "pushbutton") return on.el.params.head === "estop" ? Math.min(PROUD.estop, Math.max(it.w, it.h) * 1.1) : on.el.params.head === "key" ? PROUD.key : PROUD.pushbutton;
   if (on.kind === "handle") return dev?.handle === "lever" ? PROUD.lever : PROUD.handle;
   return PROUD[on.kind];
 }
@@ -87,6 +125,100 @@ function depthFor(project: Project, it: GaItem): { d: number; guessed: boolean }
 }
 
 const nameOf = (project: Project, it: GaItem): string => gaItemName(project, it) || (it.kind === "rail" ? "DIN rail" : it.kind === "trunking" ? "Trunking" : it.kind === "earthbar" ? "Earth bar" : it.kind === "label" ? "Label plate" : "Part");
+
+/** A model's frame from its box and which way its front and its foot are: its right follows, so it's never mirrored. */
+function frameOn(b: Pick<Block3d, "x" | "y" | "z">, n: Vec3, v: Vec3, face?: number): Frame {
+  const u: Vec3 = [v[1] * n[2] - v[2] * n[1], v[2] * n[0] - v[0] * n[2], v[0] * n[1] - v[1] * n[0]];
+  const span = [b.x, b.y, b.z];
+  const o = [0, 1, 2].map((i) => {
+    const d = u[i]! + v[i]! + n[i]!;
+    return d > 0 ? span[i]![0] : span[i]![1];
+  }) as Vec3;
+  if (face !== undefined) o[n.findIndex((k) => k !== 0)] = face;
+  return { o, u, v, n };
+}
+/** Which way out, and down, a wall's parts have as they're laid out on it, in the enclosure's mm (y down, z to the front). */
+function wallWays(page: Page): { n: Vec3; v: Vec3 } {
+  const face = page.ga!.wall?.face;
+  switch (page.ga!.view) {
+    case "side-right":
+      return { n: [-1, 0, 0], v: [0, 1, 0] };
+    case "top":
+      return { n: [0, 1, 0], v: [0, 0, 1] };
+    case "bottom":
+      return { n: [0, -1, 0], v: [0, 0, -1] };
+    case "wall":
+      if (face === "below") return { n: [0, 1, 0], v: [0, 0, -1] };
+      if (face === "above") return { n: [0, -1, 0], v: [0, 0, 1] };
+      return face === "right" ? { n: [1, 0, 0], v: [0, 1, 0] } : { n: [-1, 0, 0], v: [0, 1, 0] };
+    default:
+      return { n: [1, 0, 0], v: [0, 1, 0] };
+  }
+}
+/** A label plate's words as they're engraved, in its own mm: fields filled in, wrapped, each line at its height. */
+function wordsOn(project: Project, page: Page, it: GaItem, back: boolean): Parameters<typeof plateModel>[3] {
+  const typed = (resolveFields(it.text || "LABEL", project, { page }) || "LABEL").split("\n");
+  const tb = plateTextBox(it, back);
+  const fitted = fitPlateText(typed, plateLineSizes(it, typed.length), plateRoom(it, back), textWidth);
+  const lay = plateLinesLayout(it.textAt, tb, fitted.sizes, Math.max(0.6, Math.min(Math.max(...fitted.sizes) * 0.5, tb.w * 0.1, it.h * 0.1)));
+  return fitted.lines.map((s, i) => ({ s, x: lay.x, y: lay.ys[i]!, mm: fitted.sizes[i]!, anchor: lay.anchor }));
+}
+
+/**
+ * A door device's own legend (v0.8 E184, E192), as it's fitted: its plate, if it has one, the words on it and whether the
+ * device goes through it; on a label plate, or on a face of its own, the words alone. In the door's mm.
+ */
+function legendOn(project: Project, front: Page, it: GaItem): { plate: ({ x: number; y: number; w: number; h: number; holes: [number, number, number][] }) | null; colour?: GaItem["colour"]; under: boolean; words: { s: string; x: number; y: number; mm: number }[]; symbol?: { x: number; y: number; size: number } } | null {
+  const dp = doorDevicePart(project, it);
+  if (!dp || dp.kind === "handle") return null;
+  const own = deviceById(project, dp.el.device)?.ownPlate === true;
+  const colour = it.legendPlate?.colour;
+  if (dp.kind === "selector") {
+    const sp = selectorPlate(project, front, it);
+    if (!sp) return null;
+    const words = [...sp.words.filter((w) => w.text).map((w) => ({ s: w.text, x: w.at[0], y: w.at[1], mm: sp.textMm })), ...sp.labels.map((s, i) => ({ s, x: sp.labelAt[0], y: sp.labelAt[1] + i * sp.textMm * 1.3, mm: sp.textMm }))];
+    return { plate: sp.onPlate || own ? null : legendPlateBox(it, sp), colour, under: !sp.onPlate && !own, words };
+  }
+  const tm = legendMm(it);
+  const lines = legendLines(doorLegendText(project, dp.el), it.w, tm);
+  const sizes = legendSizes(it, lines.length, tm);
+  const pad = legendPad(tm);
+  const ownH = lines.length * tm * 1.3 + pad * 2 - tm * 0.3;
+  const box = own ? { x: it.x, y: it.y + it.h - ownH, w: it.w, h: ownH } : doorDeviceLayout(it, lines, tm).legend;
+  const on = own || !!plateUnder(front, it, box);
+  const room = legendSymbolRoom(it, box.h);
+  const words = lines.map((s, i) => ({ s, x: box.x + room + (box.w - room) / 2, y: box.y + pad + sizes.slice(0, i).reduce((a, z) => a + z * 1.3, 0) + sizes[i]! / 2, mm: sizes[i]! }));
+  const through = !!it.through && !on;
+  return { plate: on ? null : legendPlateBox(it, through ? throughPlate(it, box, pad) : box), colour, under: through, words, ...(it.legendPlate?.symbol ? { symbol: { x: box.x + box.h / 6, y: box.y + box.h / 6, size: (box.h * 2) / 3 } } : {}) };
+}
+
+/** A model of what's on the door's front (v0.9 E128, E154), by its schematic part, its plant or what it is; none, it's a box. */
+function doorModel(project: Project, front: Page, it: GaItem, fit: DoorFit): Solid[] | undefined {
+  const dp = doorDevicePart(project, it);
+  const dev = dp ? deviceById(project, dp.el.device) : gaItemDevice(project, it);
+  if (dp?.kind === "lamp") return lampModel(fit, lampColourOf(project, dp.el));
+  if (dp?.kind === "pushbutton") {
+    if (dp.el.params.head === "estop") return estopModel(fit);
+    if (dp.el.params.head === "key") return selectorModel(fit, 0, true);
+    return buttonModel(fit, buttonColourOf(project, dp.el), isLitButton(project, dp.el));
+  }
+  if (dp?.kind === "selector") {
+    const turn = selectorAngle(dp.el, 0, project);
+    return dev?.style === "cam" ? camModel(fit, turn, selectorWords(dp.el), selectorAngles(project, dp.el)) : selectorModel(fit, turn, dp.el.params.head === "key");
+  }
+  if (dp?.kind === "handle") {
+    const angles = handleAngles(project, dp.el);
+    const lever = leverOf(project, it);
+    return handleModel({ w: it.w, h: it.h, proud: fit.proud, angles, turn: angles[0], grey: dev?.handleColours === "black-grey", ...(lever ? { lever: lever.length } : {}) });
+  }
+  const c = doorCutout(project, it);
+  const cut = c ? ("d" in c ? { w: c.d, h: c.d } : c) : { w: it.w * 0.92, h: it.h * 0.92 };
+  if (isDoorMeter(project, front, it)) return doorMeterModel(fit, cut);
+  // Anything else a plant is drawn as on a door with no mark of its own is taken as an operator's screen (HMI).
+  const plant = it.module ? project.plant.find((p) => p.id === it.module) : undefined;
+  if (plant && !plant.module && !plant.mark && dev?.kind === "plant") return screenModel(fit, cut);
+  return undefined;
+}
 
 /**
  * The panel in blocks (v0.9 E18): the backplates' parts from the plate out; each wall's from its face inward (its
@@ -122,10 +254,16 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       const kind = kindOf(it);
       if (!kind) continue;
       const { d, guessed } = depthFor(project, it);
-      add({ id: it.id, kind, name: nameOf(project, it), ...wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, d), ...(guessed ? { guessed: true as const } : {}) });
+      const at = wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, d);
+      // A round hole through it with nothing else said: a cable gland on the bottom or the top, a grommet in a wall (v0.9 E150, E154).
+      const c = it.kind === "device" && !it.refs?.length && !it.module ? doorCutout(project, it) : null;
+      const { n, v } = wallWays(side);
+      const model = c && "d" in c ? (side.ga!.view === "bottom" || side.ga!.view === "top" ? glandModel(it.w, it.h, c.d, SHEET) : side.ga!.view === "wall" ? grommetModel(it.w, it.h, c.d, SHEET) : undefined) : undefined;
+      add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame: frameOn(at, n, v) } : {}) });
     }
   const { front, toEncl } = doorMapping(project, at);
   let door: Panel3d["door"] = null;
+  const leaves: Leaf3d[] = [];
   if (front) {
     const fe = front.ga!.enclosure;
     const [dx, dy] = toEncl(0, 0);
@@ -133,6 +271,12 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     // The door's face: what's on its front stands from here (v0.9 E126: a plate was sunk in the door's sheet).
     const F = D + t;
     door = { x: dx, y: dy, w: fe.w, h: fe.h, t, hinge: front.ga!.leaves?.[0]?.hinge ?? "left" };
+    // Each of its doors by itself (v0.9 E90), hung where the enclosure's side is, or between two.
+    for (const p of doorPanes(front)) {
+      const outside = p.hinge === "left" ? p.x < 0.5 : p.x + p.w > fe.w - 0.5;
+      leaves.push({ x: dx + p.x, y: dy + p.y, w: p.w, h: p.h, hinge: p.hinge, furniture: doorFurniture({ w: p.w, h: p.h, t, hinge: p.hinge }, outside) });
+    }
+    const leafOf = (x: number, y: number) => Math.max(0, leaves.findIndex((l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h));
     const fw = fe.w;
     const faces = [front, ...project.pages.filter((p) => p.ga?.view === "door-back" && p.ga.of === front.id)];
     for (const face of faces) {
@@ -144,30 +288,60 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         const fx = back ? fw - it.x - it.w : it.x;
         const [x, y] = toEncl(fx, it.y);
         const box = { x: [x, x + it.w] as [number, number], y: [y, y + it.h] as [number, number] };
-        if (kind === "label" && !back) {
-          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [F, F + LABEL_DEPTH], door: true });
+        const leaf = leafOf(x + it.w / 2, y + it.h / 2);
+        const stand = (b: Pick<Block3d, "x" | "y" | "z">, face?: number): Frame => frameOn(b, back ? [0, 0, -1] : [0, 0, 1], [0, 1, 0], face);
+        if (kind === "label") {
+          const at = { ...box, z: (back ? [D - LABEL_DEPTH, D] : [F, F + LABEL_DEPTH]) as [number, number] };
+          add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, model: plateModel(it, LABEL_DEPTH, back, wordsOn(project, face, it, back)), frame: stand(at) });
           continue;
         }
         // On a label plate's face where one lies under it, else on the door's.
         const onPlate = !back && (front.gaItems ?? []).some((l) => l.id !== it.id && kindOf(l) === "label" && l.x < it.x + it.w && it.x < l.x + l.w && l.y < it.y + it.h && it.y < l.y + l.h);
-        const face = onPlate ? F + LABEL_DEPTH : F;
+        // Its own legend plate (v0.8 E184, E192), by itself or with the device through it.
+        const lg = back ? null : legendOn(project, front, it);
+        const top = F + LABEL_DEPTH;
+        if (lg?.plate) {
+          const pl = lg.plate;
+          const [px, py] = toEncl(pl.x, pl.y);
+          const at = { x: [px, px + pl.w] as [number, number], y: [py, py + pl.h] as [number, number], z: [F, top] as [number, number] };
+          const pc = plateColours({ colour: lg.colour });
+          const ink = pc.text === "white" ? "#ffffff" : "#111111";
+          const model: Solid[] = [
+            solid(0, 0, 0, pl.w, pl.h, LABEL_DEPTH, pc.fill, { m: "gloss" }),
+            ...lg.words.map((w) => text(w.x - pl.x, w.y - pl.y, LABEL_DEPTH + 0.02, w.mm, w.s, ink)),
+            ...(lg.symbol ? [{ t: "paths", at: [lg.symbol.x - pl.x, lg.symbol.y - pl.y], z: LABEL_DEPTH + 0.02, size: lg.symbol.size, d: symbolPaths(it.legendPlate!.symbol, it.legendPlate!.arrow), c: ink } as Solid] : []),
+            ...pl.holes.map(([hx, hy, hd]) => round(hx - pl.x, hy - pl.y, hd, LABEL_DEPTH, LABEL_DEPTH + 1, "#f7f6f1", { e: 0.4 })),
+          ];
+          add({ id: `${it.id}#legend`, kind: "label", name: `${nameOf(project, it)}: its legend plate`, ...at, door: true, leaf, model, frame: stand(at) });
+        }
+        const sits = onPlate ? top : lg?.under ? top : F;
+        // Words engraved on what it stands on: a label plate, or a face of its own.
+        const engraved = lg && !lg.plate ? lg.words.map((w) => text(w.x - it.x, w.y - it.y, (doorDevicePart(project, it) && deviceById(project, doorDevicePart(project, it)!.el.device)?.ownPlate ? 1.5 : 0) + 0.04, w.mm, w.s, "#111111")) : [];
+        const els = it.refs?.slice();
+        const plant = it.module;
+        const c = kind === "handle" ? null : doorCutout(project, it);
+        const proud = proudOf(project, it);
+        const fit: DoorFit = { w: it.w, h: it.h, cut: c ? ("d" in c ? c.d : Math.min(c.w, c.h)) : 0, proud, gap: sits - D, d: 0 };
         if (kind === "handle") {
-          add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [face, face + proudOf(project, it)], door: true });
+          const at = { ...box, z: [sits, sits + proud] as [number, number] };
+          add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, els, model: doorModel(project, front, it, fit), frame: stand(at) });
           // Its shaft back to its isolator's body on this plate, where it's there.
           const body = plates.flatMap((p) => p.page.gaItems ?? []).find((b) => b.kind === "device" && !b.part && b.refs?.[0] && b.refs[0] === it.refs?.[0]);
           const cx = x + it.w / 2;
           const cy = y + it.h / 2;
           const from = body ? Math.min(depthFor(project, body).d, D) : D - GUESS_DEPTH.device;
-          add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, F], ...(body ? {} : { guessed: true as const }) });
+          add({ id: `${it.id}#shaft`, kind: "shaft", name: `${nameOf(project, it)}: its shaft`, x: [cx - SHAFT / 2, cx + SHAFT / 2], y: [cy - SHAFT / 2, cy + SHAFT / 2], z: [from, F], model: shaftModel(SHAFT, F - from), frame: { o: [cx - SHAFT / 2, cy - SHAFT / 2, from], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] }, ...(body ? {} : { guessed: true as const }) });
           continue;
         }
         // A door device's body behind the door (its device's depth), or what's fitted inside it, from its face in.
         const { d, guessed } = depthFor(project, it);
         // What's on its front goes through it, and stands proud by its own front depth (v0.9 E127).
         const through = !back && kind === "device";
-        add({ id: it.id, kind, name: nameOf(project, it), ...box, z: [D - Math.min(d, D), through ? face + proudOf(project, it) : D], door: true, ...(guessed ? { guessed: true as const } : {}) });
+        const at = { ...box, z: [D - Math.min(d, D), through ? sits + proud : D] as [number, number] };
+        const model = through ? doorModel(project, front, it, { ...fit, d: Math.min(d, D) }) : undefined;
+        add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, els, ...(plant ? { plant } : {}), ...(guessed ? { guessed: true as const } : {}), ...(model ? { model: [...model, ...engraved], frame: stand(at, sits) } : {}) });
       }
     }
   }
-  return { w: W, h: H, d: D, depthSet, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, blocks };
+  return { w: W, h: H, d: D, depthSet, plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, leaves, blocks };
 }
