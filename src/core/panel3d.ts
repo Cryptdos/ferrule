@@ -6,7 +6,7 @@
 import { DOOR_FRAME, boxOf, buttonColourOf, depthOf, deviceById, doorCutout, doorDeviceLayout, doorDevicePart, doorLegendText, doorMapping, doorPanes, earthBarHoles, gaItemDevice, gaItemName, handleAngles, handlePoints, isDoorMeter, isLitButton, isWallView, itemStrip, lampColourOf, layoutRules, legendLines, legendMm, legendPad, legendSizes, legendSymbolRoom, leverOf, panelPlates, RAIL_SLOT, railSlots, runsUp, stripPartPieces, panelWall, plateCell, plateOff, plateRect, plateUnder, selectorAngle, selectorAngles, selectorPlate, selectorWords, throughPlate, wallBox } from "./ga";
 import { resolveFields } from "./fields";
 import { lockKey, lockModel, lockSaid } from "./doorlock";
-import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
+import { buttonModel, camModel, doorFrameModel, doorFurniture, doorMeterModel, edgingModel, estopModel, frameModel, glandModel, grommetModel, handleModel, lampModel, plateModel, screenModel, selectorModel, shaftModel, type DoorFit } from "./models3d";
 import type { Element, GaItem, Page, PanelWall, Project } from "./model";
 import { batteryModel, blockModel, blockSwitchModel, breakerModel, contactorModel, driveModel, earthBarModel, fuseModel, meterModel, moduleModel, netSwitchModel, panModel, PAN_COLOURS, railModel, relayModel, rotaryModel, socketModel, stripModel, supplyModel, switchModel, timerModel, transformerModel, trunkingModel, USUAL_DEPTH, type Size } from "./partmodels";
 import { panOf, panParts, panSeats } from "./pan";
@@ -53,6 +53,20 @@ export interface Frame {
   n: Vec3;
 }
 
+/**
+ * A hole through one of the panel's sheets (v0.9 E192), where a cut-out has no part in it: which sheet, and its outline in
+ * that sheet's two ways across (a side's and an upright wall's, y and z; the top's, the bottom's and a level wall's, x and
+ * z; a backplate's and a door's, x and y), in the enclosure's mm. `d`, round; else `w` × `h`.
+ */
+export interface Hole3d {
+  /** *left*, *right*, *top*, *bottom*, *wall:* and its id, *plate:* or *door:* and its place in their list. */
+  on: string;
+  at: [number, number];
+  d?: number;
+  w?: number;
+  h?: number;
+}
+
 /** One of the panel's doors (v0.9 E90): where it is on the front, and its hinge. */
 export interface Leaf3d {
   x: number;
@@ -78,6 +92,8 @@ export interface Panel3d {
   plates: { x: number; y: number; w: number; h: number }[];
   /** Its internal walls (v0.9 E150). */
   walls: PanelWall[];
+  /** Its cut-outs with no part in them (v0.9 E192). */
+  holes: Hole3d[];
   /** The door: its width and height in the enclosure's place, and which side it's hinged on; none with no door. */
   door: { x: number; y: number; w: number; h: number; /** Its sheet's thickness, mm (v0.9 E127): its inside face is at `d`. */ t: number; hinge: "left" | "right" } | null;
   /** Its doors, each swung on its own hinge (v0.9 E90, E154); none with no door. */
@@ -406,32 +422,56 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
     } else if (it.kind === "label") model = plateModel(it, LABEL_DEPTH, false, wordsOn(project, page, it, false));
     add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), ...(model ? { model, frame } : {}), ...(it.refs?.length ? { els: it.refs.slice() } : {}), ...(it.module ? { plant: it.module } : {}), ...more });
   };
+  const holes: Hole3d[] = [];
+  /** A cut-out with nothing in it (v0.9 E192): no part, and where it's square, no device with a depth, which would be what's fitted there. */
+  const bare = (it: GaItem) => {
+    const c = it.kind === "device" && !it.refs?.length && !it.module ? doorCutout(project, it) : null;
+    return c && ("d" in c || !depthOf(project, it)) ? c : null;
+  };
+  /** That hole through its sheet, and the block for what's round it: an edging strip where it's square, its model where it has one; a plain round hole has none. `box` is where a thing the cut-out's size would be. */
+  const opening = (it: GaItem, c: NonNullable<ReturnType<typeof doorCutout>>, on: string, box: (q: Pick<GaItem, "x" | "y" | "w" | "h">, d: number) => Pick<Block3d, "x" | "y" | "z">, flat: readonly ["x" | "y" | "z", "x" | "y" | "z"], n: Vec3, v: Vec3, sheet: number, model: Solid[] | undefined, more: Partial<Block3d> = {}) => {
+    const size = "d" in c ? { w: c.d, h: c.d } : c;
+    const b = box({ x: it.x + (it.w - size.w) / 2, y: it.y + (it.h - size.h) / 2, ...size }, 0);
+    const [p, q] = [b[flat[0]], b[flat[1]]];
+    holes.push({ on, at: [(p[0] + p[1]) / 2, (q[0] + q[1]) / 2], ...("d" in c ? { d: c.d } : { w: p[1] - p[0], h: q[1] - q[0] }) });
+    const m = "d" in c ? model : edgingModel(it, c.w, c.h, sheet);
+    if (!m) return;
+    const at = box(it, sheet);
+    add({ id: it.id, kind: "device", name: nameOf(project, it), ...at, model: m, frame: frameOn(at, n, v), ...more });
+  };
   const plates = pages.map((page) => {
     const c = plateCell(page);
     const r = plateRect(page.ga!, project.panel);
     return { page, x: c.x + r.x, y: c.y + r.y, w: r.w, h: r.h };
   });
-  for (const pr of plates)
+  for (const [i, pr] of plates.entries())
     for (const it of pr.page.gaItems ?? []) {
       const kind = kindOf(it);
       if (!kind) continue;
+      const c = bare(it);
+      if (c) {
+        opening(it, c, `plate:${i}`, (q, d) => ({ x: [pr.x + q.x, pr.x + q.x + q.w], y: [pr.y + q.y, pr.y + q.y + q.h], z: [off, off + d] }), ["x", "y"], [0, 0, 1], [0, 1, 0], SHEET, undefined);
+        continue;
+      }
       fitted(pr.page, it, kind, (d) => ({ x: [pr.x + it.x, pr.x + it.x + it.w], y: [pr.y + it.y, pr.y + it.y + it.h], z: [off, Math.min(off + d, Math.max(D, off + 1))] }), [0, 0, 1], [0, 1, 0]);
     }
   for (const side of project.pages.filter((p) => isWallView(p.ga?.view)))
     for (const it of side.gaItems ?? []) {
       const kind = kindOf(it);
       if (!kind) continue;
-      const { d, guessed } = depthFor(project, it);
-      const at = wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, d);
-      // A round hole through it with nothing else said: a cable gland on the bottom or the top, a grommet in a wall (v0.9 E150, E154).
-      const c = it.kind === "device" && !it.refs?.length && !it.module ? doorCutout(project, it) : null;
+      const wall = panelWall(project, side.ga!.wall?.id);
+      const c = bare(it);
       const { n, v } = wallWays(side);
-      const model = c && "d" in c ? (side.ga!.view === "bottom" || side.ga!.view === "top" ? glandModel(it.w, it.h, c.d, SHEET) : side.ga!.view === "wall" ? grommetModel(it.w, it.h, c.d, SHEET) : undefined) : undefined;
-      if (!model) {
-        fitted(side, it, kind, (k) => wallBox(whole, side, panelWall(project, side.ga!.wall?.id), it, k), n, v);
+      if (!c) {
+        fitted(side, it, kind, (k) => wallBox(whole, side, wall, it, k), n, v);
         continue;
       }
-      add({ id: it.id, kind, name: nameOf(project, it), ...at, ...(guessed ? { guessed: true as const } : {}), model, frame: frameOn(at, n, v) });
+      // With nothing else said, a round hole through an outer side, the top or the bottom is a cable gland's, and one in an
+      // internal wall a grommet's (v0.9 E150, E154, E192); a square one is an opening, its edge stripped.
+      const inner = side.ga!.view === "wall";
+      const on = inner ? `wall:${wall?.id}` : ({ "side-left": "left", "side-right": "right", top: "top", bottom: "bottom" } as Record<string, string>)[side.ga!.view]!;
+      const thin = n[0] ? "x" : "y";
+      opening(it, c, on, (q, d) => wallBox(whole, side, wall, q, d), thin === "x" ? ["y", "z"] : ["x", "z"], n, v, SHEET, "d" in c ? (inner ? grommetModel(it.w, it.h, c.d, SHEET) : glandModel(it.w, it.h, c.d, SHEET)) : undefined);
     }
   const { front, toEncl } = doorMapping(project, at);
   let door: Panel3d["door"] = null;
@@ -466,6 +506,12 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
         if (kind === "label") {
           const at = { ...box, z: (back ? [D - LABEL_DEPTH, D] : [F, F + LABEL_DEPTH]) as [number, number] };
           add({ id: it.id, kind, name: nameOf(project, it), ...at, door: true, leaf, model: plateModel(it, LABEL_DEPTH, back, wordsOn(project, face, it, back)), frame: stand(at) });
+          continue;
+        }
+        // A cut-out with nothing in it (v0.9 E192): a hole through the door, edged where it's square.
+        const open = back || kind !== "device" ? null : bare(it);
+        if (open) {
+          opening(it, open, `door:${leaf}`, (q, d) => ({ x: [toEncl(q.x, 0)[0], toEncl(q.x, 0)[0] + q.w], y: [toEncl(0, q.y)[1], toEncl(0, q.y)[1] + q.h], z: [F, F + d] }), ["x", "y"], [0, 0, 1], [0, 1, 0], t, undefined, { door: true, leaf });
           continue;
         }
         // On a label plate's face where one lies under it, else on the door's.
@@ -521,5 +567,5 @@ export function panel3d(project: Project, at?: Page): Panel3d | null {
       }
     }
   }
-  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], door, leaves, blocks };
+  return { w: W, h: H, d: D, depthSet, off, ...(project.panel?.frame ? { frame: frameModel(W, H, D) } : {}), plates: plates.map(({ x, y, w, h }) => ({ x, y, w, h })), walls: project.panel?.walls ?? [], holes, door, leaves, blocks };
 }
