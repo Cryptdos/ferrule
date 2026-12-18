@@ -18,7 +18,7 @@ import { tidyPower } from "./modules";
 import { fitEarthBar, freeHandlesOutOfLine, syncDoorDevices } from "./ga";
 import { RELEASES_URL, VERSION } from "./version";
 import { MAX_CONDITIONS } from "./interlocks";
-import { ALL_SIGNALS, DIGITAL_NAMED, DIGITAL_SIGNALS, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
+import { isDigitalVoltage, isSignal, sortDigital, isOutputType, SENSOR_KINDS, type SensorKind, PLANT_MARKS, PORT_KINDS, markLetters, TEXT_PLACES, type TextPlace, type DoorLegend, SUPPLY_SYSTEMS, type Jumper, type ConductorRole, type SupplySystem, roleFeeds, POINT_FORMS, POINT_ROLES, type PinRole, type Condition, type Controller, type ControllerSlot, type DesignTemplate, type ModuleInfo, type ModuleType, type PlantItem, type Expectation, type IoPoint, type Interlock, type Network, type NetSet, type PinInfo, type PointForm, cleanSize, DEFAULT_INSPECTION_CHECKS, FORMAT, FORMAT_VERSION, type Backups, BACKUP_LIMITS, DEFAULT_BACKUPS, type GaDim, type GaDimPoint, type GaItem, type Page, type Project, emptyInfo, EARTH_DIST, EARTH_BAR_THREADS, EARTH_BAR_WAYS, earthDistribution } from "./model";
 import { allowedRotation, canFlip, defaultParams, getSymbol, viewSides } from "./symbols";
 import { gaToSheet } from "./ga";
 import { MODULE_TYPES } from "./modules";
@@ -398,6 +398,7 @@ export function parsePlant(v: unknown): Project["plant"] {
       tag: strOr(pl.tag),
       prefix: strOr(pl.prefix),
       ...(pl.locked === true ? { locked: true } : {}),
+      ...(PLANT_STEP_KEYS.some((k) => arr(pl.todo).includes(k)) ? { todo: PLANT_STEP_KEYS.filter((k) => arr(pl.todo).includes(k)) } : {}),
       ...(pl.released === true ? { released: true } : {}),
       ...(pl.power === "others" || pl.power === "panel" ? { power: pl.power } : {}),
       ...(pl.power === "panel" && Array.isArray(pl.powerPoints) ? { powerPoints: [...new Set(pl.powerPoints.filter((x): x is string => typeof x === "string"))] } : {}),
@@ -537,8 +538,8 @@ function parseModule(v: unknown): { module?: ModuleInfo } {
       ...(typeof v.model === "string" && v.model ? { model: v.model } : {}),
       ...(address ? { address } : {}),
       ...(commons.length ? { commons } : {}),
-      ...(typeof v.diWets === "string" && DIGITAL_SIGNALS.includes(v.diWets) ? { diWets: v.diWets } : {}),
-      ...(DIGITAL_NAMED.filter((x) => arr(v.diReads).includes(x)).length ? { diReads: DIGITAL_NAMED.filter((x) => arr(v.diReads).includes(x)) } : {}),
+      ...(typeof v.diWets === "string" && isDigitalVoltage(v.diWets) ? { diWets: v.diWets } : {}),
+      ...(sortDigital(arr(v.diReads).map(String)).length ? { diReads: sortDigital(arr(v.diReads).map(String)) } : {}),
       ...(typeof v.va === "number" && Number.isFinite(v.va) && v.va > 0 ? { va: v.va } : {}),
     },
   };
@@ -572,6 +573,9 @@ const isSupplyType = (v: unknown): v is { v: number; ac: boolean } => isObj(v) &
 
 const FORMS = new Set<PointForm>([...POINT_FORMS.map((f) => f.value), "none"]);
 
+/** A set-up's steps that can be cleared (v0.9 E132), as `steps.ts` has them: written here, as it reads this file's ops. */
+const PLANT_STEP_KEYS = ["device", "tag", "system", "connects", "protocol", "network", "mark", "power", "info", "address", "inputs", "outputs"];
+
 function parseConditions(v: unknown, max = 2): Condition[] {
   return arr(v)
     .filter(isObj)
@@ -591,12 +595,13 @@ function parsePoints(points: unknown, pins: unknown): { points?: IoPoint[]; pins
         name: p.name as string,
         form: FORMS.has(p.form as PointForm) ? (p.form as PointForm) : "contact",
         pins: arr(p.pins).filter((t): t is string => typeof t === "string"),
+        ...(arr(p.todo).some((k) => k === "goes" || k === "sim") ? { todo: ["goes", "sim"].filter((k) => arr(p.todo).includes(k)) } : {}),
         ...(follows.length ? { follows } : {}),
         ...(follows.length > 1 && (p.join === "or" || p.join === "and") ? { join: p.join } : {}),
         ...(typeof p.delay === "number" && p.delay > 0 ? { delay: p.delay } : {}),
         ...(p.delayFor === "off" || p.delayFor === "both" ? { delayFor: p.delayFor } : {}),
         ...(typeof p.label === "string" && p.label.trim() ? { label: p.label.trim() } : {}),
-        ...(ALL_SIGNALS.has(text(p.signal)) ? { signal: text(p.signal) } : {}),
+        ...(isSignal(text(p.signal)) ? { signal: text(p.signal) } : {}),
         ...(p.form === "analogue-out" && SENSOR_KINDS.some((k) => k.value === p.sensor) ? { sensor: p.sensor as SensorKind } : {}),
         ...(p.form === "analogue-out" && text(p.measures) ? { measures: text(p.measures) } : {}),
         ...(p.form === "analogue-out" && text(p.sensorType) ? { sensorType: text(p.sensorType) } : {}),

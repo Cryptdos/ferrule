@@ -12,6 +12,7 @@
   import { FORM_GROUPS, GOES_TO, MEASURES, POINT_FORMS, SENSOR_KINDS, isOtherSignal, type IoPoint, type PlantItem, type PointForm } from "../../core/model";
   import { pointRef, things, isOutputForm, formLabel } from "../../core/points";
   import { plantLabel, updatePoint } from "../../core/ops";
+  import { answerStep, clearPointStep, type PointStepKey } from "../../core/steps";
   import { confirmWiring, wiringOf } from "../../core/wiring";
   import type { Editor } from "../editor.svelte";
   import { pointSteps } from "../pointstatus";
@@ -113,10 +114,18 @@
     ...(point.form !== "none" ? [{ key: "terms", label: "Terminals", hint: "each terminal's role", answer: point.pins.length && point.roles && point.pins.every((x) => point.roles?.[x]) ? point.pins.map((x) => point.roles![x]).join(" · ") : undefined, flag: flagFor(/role|terminal/i) }] : []),
     ...(isOutputForm(point.form) ? [{ key: "sim", label: "In Simulate", hint: "clicked, or follows", answer: point.follows?.length ? "Follows" : "Clicked" }] : []),
   ]);
+  /** *Clear* on a step (v0.9 E132): what it holds emptied, and it's still to set again. */
+  function clear(key: string) {
+    const id = plant.id;
+    const name = point.name;
+    if (key === "form") groupPick = group ?? "";
+    if (key === "group") groupPick = "";
+    editor.apply((p) => clearPointStep(p, id, name, key as PointStepKey));
+  }
   /** What's still to set is counted in one place (v0.9 E130, `pointSteps()`), with its row's mark and its tab's. */
   const steps: StepDef[] = $derived.by(() => {
     const set = new Map(pointSteps(editor.project, plant, point).map((s) => [s.key, s.set]));
-    return drawn.map((s) => (set.has(s.key) ? { ...s, todo: !set.get(s.key) } : { ...s, optional: true }));
+    return drawn.map((s) => ({ ...s, ...(set.has(s.key) ? { todo: !set.get(s.key) } : { optional: true }), clear: () => clear(s.key) }));
   });
   /** Check's findings by the step they're about (v0.8 E346). */
   function flagFor(re: RegExp) {
@@ -179,7 +188,7 @@
     <label class="field">Type <input value={point.sensorType ?? ""} placeholder="a curve code or a part number" title="The exact sensor, for reference: shown in the schedules, never read" onchange={(e) => set({ sensorType: e.currentTarget.value })} /></label>
   {:else if k === "goes"}
     <div class="chips">
-      {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={() => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); }}>{g.label}</button>{/each}
+      {#each GOES_TO as g (g.value)}<button class="chip" class:on={where === g.value} title={g.hint} onclick={() => { const id = plant.id; const name = point.name; editor.apply((p) => { updateDesignPoint(p, id, name, { goesTo: g.value }); answerStep(p, id, "goes", name); if (g.value === "panel" && point.channel) allocate(p, id, name, null); }); }}>{g.label}</button>{/each}
     </div>
   {:else if k === "channel"}
     {#each offered as o (o.module.id + o.channel.name)}
@@ -211,7 +220,7 @@
     <PointTerminals {editor} item={plant} {point} />
   {:else if k === "sim"}
     <div class="chips">
-      <button class="chip" class:on={!point.follows?.length} onclick={() => simPoint({ follows: null })}>Clicked</button>
+      <button class="chip" class:on={!point.follows?.length} onclick={() => editor.apply((p) => { updatePoint(p, plant.id, point.name, { follows: null }); answerStep(p, plant.id, "sim", point.name); })}>Clicked</button>
       <button class="chip" class:on={!!point.follows?.length} onclick={() => { const first = list.find((x) => x.ref !== pointRef(plant.id, point.name)); if (first) simPoint({ follows: [{ ref: first.ref, on: true }] }); }}>Follows</button>
     </div>
     {#if point.follows?.length}

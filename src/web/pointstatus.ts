@@ -7,6 +7,7 @@ import type { Finding } from "../core/checks";
 import { goesTo, pointType, signalsOffered } from "../core/design";
 import type { IoPoint, PlantItem, Project } from "../core/model";
 import { plantLabel } from "../core/ops";
+import { plantTodo, pointTodo, type PlantStep } from "../core/steps";
 import { isOutputForm, pointRef } from "../core/points";
 import { type Flag, leftSaid, type Mark, markOf, plantFlags } from "./checkdots";
 
@@ -32,10 +33,10 @@ export function pointSteps(project: Project, plant: PlantItem, point: IoPoint): 
   const where = goesTo(point);
   if (signalsOffered(project, plant, point).length) out.push({ key: "signal", label: "Signal", set: !!point.signal });
   if (point.form === "analogue-out" && !plant.module) out.push({ key: "sensor", label: "Sensor", set: !!point.sensor });
-  if (t) out.push({ key: "goes", label: "Goes to", set: true });
+  if (t) out.push({ key: "goes", label: "Goes to", set: !pointTodo(point, "goes") });
   if (t && where !== "panel") out.push({ key: "channel", label: "Channel", set: !!point.channel });
   out.push({ key: "terms", label: "Terminals", set: !!point.pins.length && point.pins.every((x) => !!point.roles?.[x]) });
-  if (isOutputForm(point.form)) out.push({ key: "sim", label: "In Simulate", set: true });
+  if (isOutputForm(point.form)) out.push({ key: "sim", label: "In Simulate", set: !pointTodo(point, "sim") });
   return out;
 }
 
@@ -46,6 +47,21 @@ export function stepsLeft(project: Project, plant: PlantItem, point: IoPoint): {
   return { left: names.length, of: all.length, names };
 }
 
+const STEP_LABELS: Record<PlantStep, string> = {
+  device: "Device",
+  tag: "Tag",
+  system: "System",
+  connects: "Connects by",
+  protocol: "Protocol",
+  network: "Network",
+  mark: "Mark",
+  power: "Power",
+  info: "Information",
+  address: "Address",
+  inputs: "Inputs",
+  outputs: "Outputs",
+};
+
 /** Every plant's and module's mark (v0.9 E131), by its id: its points' steps left, a module's the points' on its channels; Check's findings on it. */
 export function itemMarks(project: Project, findings: Finding[]): Map<string, Mark> {
   const left = new Map<string, { n: number; said: string[] }>();
@@ -54,6 +70,9 @@ export function itemMarks(project: Project, findings: Finding[]): Map<string, Ma
     left.set(id, { n: was.n + n, said: [...was.said, said] });
   };
   for (const p of project.plant) {
+    // Its own steps cleared to come back to (v0.9 E132), a module's too.
+    const todo = plantTodo(p);
+    if (todo.length) add(p.id, todo.length, `${plantLabel(p)}: ${leftSaid(todo.map((k) => STEP_LABELS[k]))}`);
     if (p.module) continue;
     for (const q of p.points ?? []) {
       const s = stepsLeft(project, p, q);

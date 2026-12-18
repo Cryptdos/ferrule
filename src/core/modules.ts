@@ -8,7 +8,7 @@
  * simulated like any plant; its controller lists it in rail order.
  */
 import { columnOf } from "./geometry";
-import { POINT_FORMS, POINT_ROLES, plantLabel } from "./model";
+import { POINT_FORMS, POINT_ROLES, plantLabel, sortDigital } from "./model";
 import type { Controller, Element, IoPoint, ModuleInfo, ModuleType, OutputType, Page, PinInfo, PinRole, PlantItem, PointForm, Project } from "./model";
 
 export const MODULE_TYPES: {
@@ -135,7 +135,9 @@ export function tidyOutputRoles(project: Project, only?: PlantItem): void {
 export function inputsOf(project: Project, item: PlantItem): { wets?: string; reads?: string[]; wetsFromDevice: boolean; readsFromDevice: boolean } {
   const dev = item.device ? project.devices?.find((d) => d.id === item.device) : undefined;
   const wets = dev?.diWets ?? item.module?.diWets;
-  const reads = dev?.diReads ?? item.module?.diReads;
+  // An input wetted at a voltage reads it (v0.9 E133), whatever else it's ticked to read.
+  const ticked = dev?.diReads ?? item.module?.diReads;
+  const reads = wets ? sortDigital([wets, ...(ticked ?? [])]) : ticked;
   return { ...(wets ? { wets } : {}), ...(reads?.length ? { reads } : {}), wetsFromDevice: !!dev?.diWets, readsFromDevice: !!dev?.diReads?.length };
 }
 

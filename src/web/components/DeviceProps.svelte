@@ -3,6 +3,7 @@
   import type { Snippet } from "svelte";
   import { deviceChips, kindDrives, kindSection, type Drive } from "../../core/drives";
   import { positionCode } from "../../core/symbols";
+  import DigitalInputs from "./DigitalInputs.svelte";
   import PositionsGrid from "./PositionsGrid.svelte";
   import type { DrivenField } from "../../core/devices";
   import { EARTH_BAR_THREADS } from "../../core/model";
@@ -17,7 +18,7 @@
   import { rowsUsing, type DeviceRow } from "../../core/devicerows";
   import { BUTTON_COLOURS, deviceSays, editGives, editTakes, everyCap, type ChannelCaps, type ChannelCapsSet, type DeviceEntry, type DeviceTerminal, type ProjectDevice, type Takes } from "../../core/devices";
   import { LAMP_COLOURS } from "../../core/symbols";
-  import { DIGITAL_NAMED, DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
+  import { DRIVEN_NAMED, OUTPUT_TYPES, PORT_KINDS, READ_NAMED, type OutputType, type PortKind } from "../../core/model";
   import { universalChannels } from "../../core/design";
   import { updateProjectDevice } from "../../core/ops";
   import { api } from "../api";
@@ -495,16 +496,12 @@
         <!-- Its digital inputs (v0.9 E61): what it takes, which varies by maker; set here, every module that's this device takes them. -->
         <section>
           <h4>Inputs <span class="hint">set here, every module that's this device takes them; empty, each module's own stand</span></h4>
-          <label class="row" title="The voltage it wets a volt-free contact at">Volt-free, wets at
-            <select value={dev.diWets ?? ""} onchange={(e) => save({ diWets: e.currentTarget.value || undefined })}>
-              <option value="">Not said</option>
-              {#each DIGITAL_NAMED as v (v)}<option value={v}>{v}</option>{/each}
-            </select>
-          </label>
-          <div class="capgroup">
-            <span class="capname" title="The voltages its digital inputs read: a plant's digital voltage point on one is offered only these">Reads</span>
-            <span class="ticks">{#each DIGITAL_NAMED as v (v)}<label><input type="checkbox" checked={!!dev.diReads?.includes(v)} onchange={(e) => save({ diReads: e.currentTarget.checked ? [...(dev.diReads ?? []), v] : (dev.diReads ?? []).filter((x) => x !== v) })} /> {v}</label>{/each}</span>
-          </div>
+          <DigitalInputs
+            wets={dev.diWets}
+            reads={dev.diReads ?? []}
+            onwets={(v) => save({ diWets: v ?? undefined })}
+            onreads={(v) => save({ diReads: v.length ? v : undefined })}
+          />
         </section>
       {/if}
       {#if uniNames.length || dev.channelCaps}

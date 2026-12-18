@@ -93,8 +93,10 @@ export const FORMAT = "ferrule";
  * 91: v0.9.x step 33 (v0.9 E18), trunking's depth (`depth`), set beside its width.
  * 92: v0.9.x3 step 4 (v0.9 E74), a terminal device's connection (`connection`): screw, spring clamp or push-in.
  * 93: v0.9.x3 step 5 (v0.9 E75), jumpers (`jumpers`), each across neighbouring terminals of a strip.
+ * 94: v0.9.x4 step 6, a digital input's voltages as any voltage typed with AC or DC (`diWets`, `diReads`, a signal:
+ *     v0.9 E133); a plant's, a module's or a point's set-up steps cleared to come back to (`todo`: v0.9 E132).
  */
-export const FORMAT_VERSION = 93;
+export const FORMAT_VERSION = 94;
 
 export type ParamValue = string | number | boolean;
 
@@ -505,6 +507,8 @@ export interface GaDimPoint {
 /** A piece of field equipment, defined once with all its terminals (DESIGN.md §6). */
 export interface PlantItem {
   id: string;
+  /** Its set-up's steps cleared to come back to (v0.9 E132, `steps.ts`), by key. */
+  todo?: string[];
   /**
    * Prefix + sheet-column of its first view, like every other tag
    * (SEF-3-13, U3-13), set by Renumber unless locked. Empty until then.
@@ -990,6 +994,8 @@ export interface IoPoint {
   /** Unique on its device. */
   name: string;
   form: PointForm;
+  /** Its steps with a default, cleared to come back to (v0.9 E132): *goes*, *sim*. */
+  todo?: string[];
   /** Pin numbers, in the device's order. */
   pins: string[];
   /** What each pin does (v0.6 E27), by pin, set by hand; a pin with none does nothing in Simulate. */
@@ -1125,12 +1131,30 @@ export const DRIVEN_SIGNALS = flat(DRIVEN_GROUPS);
 export const DIGITAL_NAMED = DIGITAL_SIGNALS.filter((s) => !isOtherSignal(s));
 export const READ_NAMED = READ_SIGNALS.filter((s) => !isOtherSignal(s));
 export const DRIVEN_NAMED = DRIVEN_SIGNALS.filter((s) => !isOtherSignal(s));
-/** Every signal on any list: what a file may hold. */
+/**
+ * A digital input's voltage as typed (v0.9 E133): *12 V DC*, *24vac*, *5 dc*, held as *12 V DC*; nothing for what isn't a
+ * voltage with AC or DC. Any voltage, as makers differ: 5 V on some controllers, 10 V on others.
+ */
+export function digitalVoltage(typed: string): string | undefined {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:v|volts?)?\s*(ac|dc)\s*$/i.exec(typed);
+  const v = m ? Number(m[1]!.replace(",", ".")) : 0;
+  return m && v > 0 && v <= 1000 ? `${v} V ${m[2]!.toUpperCase()}` : undefined;
+}
+export const isDigitalVoltage = (s: string): boolean => digitalVoltage(s) === s;
+/** Offered as it's typed, and ticked for what an input reads: the list's, and two more common on controllers. */
+export const DIGITAL_COMMON = ["5 V DC", "10 V DC", ...DIGITAL_NAMED];
+/** Voltages once each, DC then AC, each rising. */
+export function sortDigital(list: string[]): string[] {
+  const at = (s: string) => (s.endsWith("AC") ? 1e6 : 0) + parseFloat(s);
+  return [...new Set(list.filter(isDigitalVoltage))].sort((a, b) => at(a) - at(b));
+}
+/** Every signal on any list: what a file may hold, with any digital voltage (`isSignal`). */
 export const ALL_SIGNALS = new Set([VOLT_FREE, ...DIGITAL_SIGNALS, ...READ_SIGNALS, ...DRIVEN_SIGNALS]);
+export const isSignal = (s: string): boolean => ALL_SIGNALS.has(s) || isDigitalVoltage(s);
 /** A signal's family (v0.9 E61): what its channel is judged by, an *Other* with its group. */
 export function signalFamily(s: string): "voltage" | "current" | "passive" | "pulse" | "digital" | "volt-free" | undefined {
   if (s === VOLT_FREE) return "volt-free";
-  if (DIGITAL_SIGNALS.includes(s)) return "digital";
+  if (DIGITAL_SIGNALS.includes(s) || isDigitalVoltage(s)) return "digital";
   if (s === "PWM" || s === "Other pulse") return "pulse";
   if (/mA$/.test(s) || s === "Other current") return "current";
   if (/ V$/.test(s) || s === "Other voltage") return "voltage";

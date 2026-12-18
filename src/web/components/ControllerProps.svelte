@@ -9,10 +9,12 @@
   import { deleteController, moveSlot, removeSlot, saveModuleDevice, setModuleCommons, setSlotAddress, sharedPins, updateController, updateModule } from "../../core/controllers";
   import { isOutputForm, pointName, pointRef, things } from "../../core/points";
   import { MODULE_TYPES, controllerTag, inputsOf, moduleType, moduleTypeName, outputLimit, slotAddress, viewsOf } from "../../core/modules";
-  import { DIGITAL_NAMED, DIGITAL_SIGNALS, FORM_GROUPS, isOtherSignal, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type OutputType, type PointForm } from "../../core/model";
+  import { FORM_GROUPS, isOtherSignal, OUTPUT_TYPES, POINT_FORMS, type ModuleType, type OutputType, type PointForm } from "../../core/model";
   import { plantLabel, setDevices, updatePlant, updatePoint } from "../../core/ops";
   import { deviceRows, deviceSuits } from "../../core/devicerows";
   import type { Editor } from "../editor.svelte";
+  import { PLANT_STEPS, clearPlantStep, plantTodo, type PlantStep } from "../../core/steps";
+  import DigitalInputs from "./DigitalInputs.svelte";
   import Conditions from "./Conditions.svelte";
   import TypeBadge from "./TypeBadge.svelte";
   import PointTerminals from "./PointTerminals.svelte";
@@ -89,7 +91,7 @@
     const id = module.id;
     editor.apply((p) => updateModule(p, id, patch));
   };
-  const modSteps: StepDef[] = $derived(
+  const modDrawn: StepDef[] = $derived(
     module && ctrl
       ? [
           { key: "type", label: "Type", answer: moduleTypeName(module.module!) },
@@ -106,6 +108,17 @@
         ]
       : [],
   );
+  /** *Clear* on a module's step (v0.9 E132): not its Type or Channels, which it always has. */
+  const modSteps: StepDef[] = $derived.by(() => {
+    if (!module) return [];
+    const id = module.id;
+    const todo: string[] = plantTodo(module);
+    return modDrawn.map((s) =>
+      (PLANT_STEPS as readonly string[]).includes(s.key)
+        ? { ...s, ...(todo.includes(s.key) ? { answer: undefined } : {}), clear: () => void editor.apply((p) => clearPlantStep(p, id, s.key as PlantStep)) }
+        : s,
+    );
+  });
   /** Every digital output given one kind or most (v0.8 E348): the module's, each channel still set apart after. */
   function setOutputs(patch: { outType?: OutputType | ""; maxA?: number }) {
     if (!module) return;
@@ -285,24 +298,14 @@
       <p class="hint">Set for all {outs.length} of its digital outputs; a channel set apart after is marked on its row.</p>
     {:else if k === "inputs"}
       <!-- Its digital inputs (v0.9 E61): its device's where it says; else set here, for all of them. -->
-      {#if modIn.wetsFromDevice}
-        <p class="hint">Its device says it wets a volt-free contact at {modIn.wets}.</p>
-      {:else}
-        <label>Volt-free, wets at
-          <select value={modIn.wets ?? ""} onchange={(e) => setInputs({ diWets: e.currentTarget.value || null })}>
-            <option value="">Not said</option>
-            {#each DIGITAL_SIGNALS.filter((v) => !v.startsWith("Other ")) as v (v)}<option value={v}>{v}</option>{/each}
-          </select>
-        </label>
-      {/if}
-      {#if modIn.readsFromDevice}
-        <p class="hint">Its device says it reads {modIn.reads?.join(", ")}.</p>
-      {:else}
-        <div class="lbl">Reads</div>
-        <div class="chips">
-          {#each DIGITAL_NAMED as v (v)}<button class="chip" class:on={!!modIn.reads?.includes(v)} onclick={() => setInputs({ diReads: modIn.reads?.includes(v) ? modIn.reads.filter((x) => x !== v) : [...(modIn.reads ?? []), v] })}>{v}</button>{/each}
-        </div>
-      {/if}
+      <DigitalInputs
+        wets={modIn.wets}
+        reads={modIn.reads ?? []}
+        wetsSaid={modIn.wetsFromDevice ? `Its device says it wets a volt-free contact at ${modIn.wets}.` : undefined}
+        readsSaid={modIn.readsFromDevice ? `Its device says it reads ${modIn.reads?.join(", ")}.` : undefined}
+        onwets={(v) => setInputs({ diWets: v })}
+        onreads={(v) => setInputs({ diReads: v })}
+      />
       <p class="hint">Set for all {ins.length} of its digital inputs: a plant's digital voltage point on one is offered only the voltages it reads.</p>
     {/if}
   {/if}
