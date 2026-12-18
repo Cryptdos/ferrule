@@ -151,6 +151,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 - **Step 11, PR 543 (E203).** KS-01's case is its power supply (T14-6), given its real depth and put on the plate behind the door's cam switch. Sheet 13 moves by it.
 - **Step 11, PR 543 (E190).** Ticking *Mounting frame* on a panel already laid out moves the backplate in by 25 mm and down by 31, so a door isolator's handle that's in line with its body goes with it.
 - **Step 11, PR 543 (E190).** A backplate that's one of several keeps 25 mm from the line between it and the next: the frame runs round the enclosure, not between compartments.
+- **Step 12, PR 544 (E191).** *Build notes* has a *Lock* row too, and it's the one ticked to start, so its box offers the same list and is read where *Panel data*'s is empty.
+- **Step 12, PR 544 (E191).** The list reads *triangle 7 or 8 mm; square 7 or 8 mm, each with a slot or without* as the squares only having the slot: seventeen keys in all.
 
 ## 7. What follows
 
