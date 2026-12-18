@@ -28,6 +28,7 @@ import { buildCp02 } from "../bench/cp02";
 import { buildKs01 } from "../bench/ks01";
 import { buildDb01 } from "../bench/db01";
 import { VERSION } from "../core/version";
+import { RELEASES, UpdateCheck } from "./updates";
 import { askToQuit, onRunning, questionText, readAnswer, runningInfo } from "./handover";
 
 export { VERSION };
@@ -198,7 +199,9 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     server?.stop(true);
     process.exit(0);
   };
-  const app = createApp({ storage, library, designs, devices, assets, version: VERSION, pdf, selfUrl, mcp, examples, command, quit, reveal: revealFile });
+  // Where the releases are asked of (v0.9 E80); FERRULE_RELEASES points a test elsewhere, or at nothing.
+  const updates = new UpdateCheck(VERSION, process.env.FERRULE_RELEASES ?? RELEASES);
+  const app = createApp({ storage, library, designs, devices, assets, version: VERSION, pdf, selfUrl, mcp, examples, command, quit, reveal: revealFile, updates: () => updates.updates });
   for (let port = args.port; port < args.port + 20 && !server; port++) {
     try {
       server = Bun.serve({ port, hostname: args.host, fetch: app.fetch, idleTimeout: 120 });
@@ -255,6 +258,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     process.exit(1);
   }
 
+  updates.start();
   const shownHost = args.host === "0.0.0.0" || args.host === "::" ? "localhost" : args.host;
   const url = `http://${shownHost}:${server.port}/`;
   console.log(`Ferrule ${VERSION}`);

@@ -24,6 +24,7 @@
   import Icon from "./Icon.svelte";
   import LabelButton from "./LabelButton.svelte";
   import { saveSettings, settings } from "../settings.svelte";
+  import { update, watchUpdates } from "../updates.svelte";
   /** *Names* on a layout (v0.8 E381), kept for the project on this computer: by its id in the address. */
   const namesKey = () => `ferrule.gaNames.${new URLSearchParams(location.search).get("project") ?? ""}`;
   function saveGaNames(ed: { gaNames: boolean }) {
@@ -140,6 +141,7 @@
     });
   });
   /** Open windows: they don't block the drawing, and several can be open at once. */
+  watchUpdates();
   type DialogName = "panel" | "expectations" | "todraw" | "terminals" | "table" | "distribution" | "checks" | "schedules" | "templates" | "renumber" | "devices" | "settings" | "place" | "project" | "strip" | "chars";
   const open: Partial<Record<DialogName, boolean>> = editor.open;
   /** Windows in tiles (design-v0.3 §7), and where a dragged window would go. */
@@ -768,7 +770,7 @@
         <button class="icon" onclick={exportDxfZip} disabled={exporting} title={exporting ? "Exporting…" : "Export DXF: every sheet as a DXF file at real size, in a zip"}><Icon name="dxf" /></button>
         <button class="icon" onclick={() => void print()} title="Print (opens the print view)"><Icon name="print" /></button>
         <span class="sep"></span>
-        <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title="Settings, and Status: Claude's connection, Quit Ferrule"><Icon name="gear" /></button>
+        <button class="icon" class:active={!!open.settings} onclick={() => toggle("settings")} title={update.release ? "Settings: a newer Ferrule is out" : "Settings, and Status: Claude's connection, Quit Ferrule"}><Icon name="gear" />{#if update.release}<span class="updot"></span>{/if}</button>
       </div>
       <span class="status" class:error={editor.saveState === "error"}>{saveText}</span>
     </div>
@@ -934,7 +936,7 @@
   </main>
   <!-- The bottom bar (v0.8 E289), one line in every workbench: on the left what's hovered or the tool in use and its keys,
        read from the one table of keys (E207), cut at the right; on the right how many are picked, where the pointer is,
-       the sheet, the zoom and when it was last saved. Nothing on it is a button. -->
+       the sheet, the zoom and when it was last saved. Nothing on it is a button; a newer release is a link (v0.9 E80). -->
   <footer class="bottombar" aria-label="Status">
     <div class="bb-hints" role="note" aria-label="Keys">
       {#if editor.mode !== "design" && editor.bar?.rows.length}
@@ -946,6 +948,7 @@
     {#if editor.mode !== "design" && editor.bar?.place}<span class="bb-st">Pointer at {editor.bar.place}</span>{/if}
     {#if editor.mode !== "design"}<span class="bb-st">{editor.page.surface ? `Panel: ${editor.page.title}` : `Sheet ${editor.page.number} / ${sheetCount(editor.project)}`}</span>{/if}
     {#if editor.mode !== "design" && editor.bar?.zoom}<span class="bb-st">{editor.bar.zoom}</span>{/if}
+    {#if update.release}<a class="bb-st bb-update" href={update.release.url} target="_blank" rel="noreferrer" title="Opens v{update.release.version}'s page on GitHub">Update available</a>{/if}
     <span class="bb-st" class:bb-good={editor.saveState === "saved" && editor.savedAt} class:bb-bad={editor.saveState === "error"}>{savedText}</span>
   </footer>
   {#if editor.ask}<Ask {editor} />{/if}
@@ -1449,6 +1452,26 @@
   .bb-st {
     padding: 0 10px;
     border-left: 1px solid var(--line);
+  }
+  .bb-update {
+    color: var(--warn);
+    text-decoration: none;
+  }
+  .bb-update:hover {
+    text-decoration: underline;
+  }
+  /* A newer release (v0.9 E80): a dot on Settings, no number, as Check's badge is a count. */
+  .icon:has(> .updot) {
+    position: relative;
+  }
+  .updot {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
   }
   .bb-good {
     color: var(--good);

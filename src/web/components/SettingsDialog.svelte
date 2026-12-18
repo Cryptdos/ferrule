@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Status } from "../api";
   import { PAPERS, THEMES, paperColour, saveSettings, settings } from "../settings.svelte";
+  import { update } from "../updates.svelte";
   import Modal from "./Modal.svelte";
 
   /**
@@ -112,7 +113,10 @@
   {:else if status}
     <dl>
       <dt>Version</dt>
-      <dd>{status.version}</dd>
+      <dd>
+        {status.version}
+        {#if update.release}<a class="update" href={update.release.url} target="_blank" rel="noreferrer" title="Opens v{update.release.version}'s page on GitHub"><span class="dot"></span>Update available</a>{/if}
+      </dd>
       <dt>Projects folder</dt>
       <dd class="path">{status.projects}</dd>
       <dt>Address</dt>
@@ -127,6 +131,10 @@
         {/if}
       </dd>
     </dl>
+    <label class="check" title="Every release is a beta before 1.0. Unticked, only a full release is told of">
+      <input type="checkbox" bind:checked={settings.betas} onchange={saveSettings} />
+      Tell me about beta releases too
+    </label>
 
     <h3>Connecting Claude</h3>
     <p class="hint">
@@ -197,6 +205,19 @@
     font-family: ui-monospace, Consolas, monospace;
     font-size: 12px;
     word-break: break-all;
+  }
+  .update {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 10px;
+    color: var(--warn);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn);
   }
   .ok {
     color: var(--good);

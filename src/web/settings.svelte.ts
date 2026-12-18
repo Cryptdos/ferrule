@@ -24,6 +24,8 @@ export interface Settings {
   hideInfo: boolean;
   /** Snap guides in Annotate and Layout (v0.8 E178): on to start with. */
   guides: boolean;
+  /** A pre-release counts as an update (v0.9 E80): on to start with, as every release is one before 1.0. */
+  betas: boolean;
 }
 
 /** The interface's themes (v0.8 E260), each a set of values for the palette's names (`palette.css`). */
@@ -57,7 +59,7 @@ export function paperColour(s: Pick<Settings, "paper" | "paperCustom">): string 
 const KEY = "ferrule.settings";
 
 function load(): Settings {
-  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", bar: {}, hotbar: true, hideInfo: false, guides: true };
+  const base: Settings = { keepPlacing: false, theme: "light", buttons: "labels", paper: "warm", paperCustom: "", bar: {}, hotbar: true, hideInfo: false, guides: true, betas: true };
   try {
     const kept = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings> & { dark?: boolean };
     // The dark tick before v0.8 E260 is the Dark theme.
