@@ -119,8 +119,8 @@ The user tests the final build only: **one build, one release**, its steps run s
 
 *(The builder's notes, a step at a time.)*
 
-- **Step 1, PR <n> (E204).** *Place on a sheet…* in the 3D view turns Simulate off, as the sheet it goes on is Annotate's: the picture's taken first, so it keeps its lamps lit. Design's *Place as sheet* for the network adds the sheet and stays in Design while Simulate's on. Turned on in Design, it stays in Design, with the Simulation window open.
-- **Step 1, PR <n> (E204).** The wait for a change to be followed is the figures' own: the circuit's at once, the loads a moment after, worked out off the drawing's thread as before.
+- **Step 1, PR 533 (E204).** *Place on a sheet…* in the 3D view turns Simulate off, as the sheet it goes on is Annotate's: the picture's taken first, so it keeps its lamps lit. Design's *Place as sheet* for the network adds the sheet and stays in Design while Simulate's on. Turned on in Design, it stays in Design, with the Simulation window open.
+- **Step 1, PR 533 (E204).** The wait for a change to be followed is the figures' own: the circuit's at once, the loads a moment after, worked out off the drawing's thread as before.
 - **Found on the way (step 1), not built:** how a sheet is drawn can depend on the ids its parts were given, which are random. Two builds of CP-02 from the same script, identical wire for wire, draw the bend at sheet 11's terminal 11-50 differently, and KS-01's sheet 13 puts X0's tag in one of two places; 0.9.90 does the same. Within one project it never changes, as its ids are kept. The build's print pictures are compared with the ids seeded, so a real move can't hide among these. Worth an entry if two copies of a drawing should always look the same.
 
 ## 7. What follows
