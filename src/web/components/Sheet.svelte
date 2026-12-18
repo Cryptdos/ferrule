@@ -279,10 +279,11 @@
   {/each}
   {#if !page.ga && project.jumpers?.length}
     <!-- Jumpers (v0.9 E75, E104): on their terminals' panel side, a dot where each one's wire meets its top edge and a
-         dashed line between, just above it, under the wires. -->
+         dashed line from one to the next, just above them, under the wires, stepping where they aren't at one height and
+         round any it doesn't join (E177). -->
     <g class="jumpers" data-dxf="PARTS">
       {#each jumperMarks(project, page) as m, i (i)}
-        <line x1={m.x1} y1={m.y} x2={m.x2} y2={m.y} />
+        {#each m.path.slice(1) as q, k (k)}<line x1={m.path[k]![0]} y1={m.path[k]![1]} x2={q[0]} y2={q[1]} />{/each}
         {#each m.dots as d, k (k)}<circle cx={d[0]} cy={d[1]} r="0.22" />{/each}
       {/each}
     </g>
