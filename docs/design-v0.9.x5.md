@@ -1,0 +1,124 @@
+# v0.9's sixth build: what testing 0.9.90 found (40 entries, one build)
+
+*Written 18 Dec 2026, from `main` at 0.9.90 (v0.9's fifth build). The list is `docs/enhancements-v0.9.md` (`enhancements.md` in `C:\Temp\eCAD\v0.9.0 Notes\`), entries **E163 to E207** but E181 to E184 and E207, which are struck through: logged and ruled 18 Dec 2026 in chat, from testing 0.9.90; checked against the code the same day, which added E204 to E206 and the corrections in §4a. Where the list and this plan disagree, the list wins and this plan is corrected.*
+
+The user tests the final build only: **one build, one release**, its steps run straight through.
+
+## 1. What to read
+
+1. `CLAUDE.md` and `docs/rules.md`.
+2. The list, E163 to E207, in full, with the section's note, and the entries they name. **Ruled** is the user's word. **As drafted** is a proposal he has seen and not changed: build it as written. Pointers are as read at 0.9.90; every file and function named was there then.
+3. The two sketches, brought into `docs/mockups/` at step 0 from the folder's `mockups\`. They show what goes where, not the look; where an entry and its sketch disagree, the entry wins.
+
+   | Sketch | File |
+   |---|---|
+   | *mark-out page* (E171, E172, E173, E174) | `e171-e172-mark-out-page.png` |
+   | *label plates page* (E169, E170, E173, E174) | `e169-e170-label-plates-page.png` |
+
+4. `docs/functional-specification.md`: the statements each entry leads to.
+
+## 2. Ground rules
+
+- **The version** goes on from `0.9.90`: step 0 is `0.9.91`, each PR after it one more, so the build is `v0.9.110` (§3's 20 PRs).
+- **Entries are named with their version** in code, tests, the specification and commits (*v0.9 E163*).
+- **R9 gives way in two places,** each by its entry: E203's *Backplate stands off* starts at 51 mm, and E186's *Show pan ways* starts on in a new project. Add both to R9 as exceptions in their steps. No other rule is turned round; E204 turns round v0.9 E77's *no workbench is greyed* (an entry, not a rule) for Annotate while Simulate's on, and E205 part of v0.8 E223. R32 stands: what's changed in Design while Simulate runs is Design's change.
+- **R40:** the entries' new names are added in the step that builds each: *Cut out*; *Where you are*; *Holds the strip's marker*; *Block* (a switch disconnector's *Style*); *Mounting frame*; *Backplate stands off*; *Gangs* (*Single*, *Double*) and *RCD* on a socket's device; *Not illuminated*; *3D model*; *Stands on*; *Fixed by*, *Adhesive: no holes*; *End clamp*, *End plate* and *Marker carrier* among the rules of thumb. *Simulate* is no longer a workbench's name (E204).
+- **Rules that bear hardest:** R6 and R10 (the lock's key is set in *Panel data*'s *Lock* row and nowhere else: E191), R22 (one drawing: E177, E189 in line only), R39 (Check gains only what's listed: E175, E188, E190), R46 and R48 (a device's data governs its part: E179, E187, E194), R47 (a colour is a palette token, one for each theme: E179, E198), R45 (every model generic).
+- **The file format moves** where a step changes what a file must hold: steps 7, 9, 11, 15, 16 and 17. The examples and KS-01 are rebuilt; nothing older is converted (R43).
+- **R45, hard:** the user sent product pictures, a maker's catalogue and two dimension sheets in chat. None is in the folder, none is to be looked for, and no name, number, mark or distinctive look from them goes into the repo. The figures the entries give are all that's needed.
+- **No library is added.**
+- **One build,** when step 19 is merged, as `CLAUDE.md`'s *Builds* says, with `qa-v0.9.110.md` in the v0.9 folder and the change log on its release.
+
+## 2a. Where the entries meet
+
+- **Simulate:** E204 goes first. E189 (the lever), E193 and E200 are looked at with it on, E202 shares its files (`EditorView.svelte`, `Canvas.svelte`), and E205 is the same change seen on a Layout sheet.
+- **A strip's ends:** E176 (no device needed, and Check's count), E179 (the clamp's width and its marker) and E206 (the panel's own widths).
+- **What's marked, drilled and fixed:** E163 (a *Cut out* step), E165 (every plate's holes marked), E167 (pilots on a backplate only) and E166 (what goes in them) settle which marks there are; E168 and E169 draw them on the fitting steps; E171 letters them. Settle the marks first (steps 2 and 3), then the pages (4 and 5).
+- **E163 and E192** are one fault seen twice: a square cut-out in the pack, and in 3D.
+- **Jumpers:** E175 (which blocks) comes before E176 and E177 (how it reads and draws). E152 stands: a jumper is the connection.
+- **The pan assembly:** E185 moves which side a way is on; E186 prints ways in two more places; E187 gives its incomer a third form. A way's hole in the N and E bars doesn't move (E153, as corrected on the list).
+- **The lever:** E189 changes one swing, read by the drawing, Check's fouls (E95), Simulate and the 3D view alike.
+- **Room behind the door:** E203 (the plate's face) changes Check's reading of the panel's depth (E4), and E190 (the door's frame) of the door's edge (E96). E191's rods need nothing of their own: they run outside the frame.
+- **The door's lock:** one model (E191), its key read from *Panel data*.
+- **Lit push buttons:** E200 and E201 are both about E156's list.
+
+## 3. The order of work
+
+| Step | Entries | Moves on a print |
+|---|---|---|
+| 0 | The sixth build set up: this plan, E163 to E207 in the list, the two sketches, the version, `CLAUDE.md` | None |
+| 1 | E204, E205 | None |
+| 2 | E163, E164, E165 | None on a sheet (the pack isn't one) |
+| 3 | E166, E167, E168 | None on a sheet |
+| 4 | E169, E170 | None on a sheet |
+| 5 | E171, E172, E173, E174 | None on a sheet |
+| 6 | E175, E176, E177 | KS-01's case (a jumper with one terminal drawn lower) |
+| 7 | E178, E179, E180, E206 | KS-01's layout sheets with strip X5 on them (its clamps 8 mm) |
+| 8 | E185, E186 | KS-01's pan sheets, 36 to 38 |
+| 9 | E187, E188 | KS-01's case: a layout sheet |
+| 10 | E189 | Door layouts with a lever handle (KS-01's) |
+| 11 | E203, E190 | KS-01's case for E203 |
+| 12 | E191 | None |
+| 13 | E192, E197 | None |
+| 14 | E193 | None |
+| 15 | E194 | None |
+| 16 | E195 | None |
+| 17 | E196 | KS-01's case: a layout sheet |
+| 18 | E198, E199, E200, E201 | None |
+| 19 | E202 | None |
+| — | **Build v0.9.110** | |
+
+## 4. The steps
+
+- **Step 0.** The plan in (`docs/design-v0.9.x5.md`); the list level with the folder's; the two sketches into `docs/mockups/`, nothing else from there; `package.json` to `0.9.91`; `CLAUDE.md` naming this build, its plan and its two sketches, with `kickoff-v0.9.x5.md` and `design-pop-out-windows.md` among what never comes in. Read the rules against the entries and correct §2 if another is turned round. Nothing of Ferrule changes.
+- **Step 1, Simulate: E204, E205 (`EditorView.svelte`, `editor.svelte.ts`, `benches.ts`, `sim.svelte.ts`, `Canvas.svelte`, `keys.ts`).** Whether it's on held apart from the workbench. Make it fail first: Simulate on, a switch over, Draft, Panel, back, and the switch still over with the clock running. The circuit worked out again on any change to the project, its state kept and what's gone pruned from it. Every place that reads *simulate* as a workbench gone through (some twenty, and the tests that name it). Layout sheets drawn as they print.
+- **Step 2, the pack's three faults: E163, E164, E165 (`buildpack.ts`).** *Cut out*, a step a surface after *Drill*, for each rectangular cut-out: its size, its four corners from the datum, what it's for. Plates inside the door and on a backplate in a step; a part screwed inside the door marked by its corners and fitted. A door part's own legend plate fixed by holes marked, drilled and counted as any plate's. Tests on KS-01: every mark is in a step that makes it, every plate on the inventory is in a step that fits it, and fixings counted equal holes marked.
+- **Step 3, fixings: E166, E167, E168.** A Ø2 pilot and a *self-drilling screw* on a backplate, no size or head given. On a side, the top, the bottom and an internal wall, positions only, as the door's inside: *welded stud*, or on an internal wall *bolt or welded stud*. The rail and trunking steps draw each fixing where it goes and count it.
+- **Step 4, plates and numbers: E169, E170.** Each plate's holes drawn and a *Fixed by* column; a stuck-on plate dashed, *Adhesive: no holes*. A number that would cover its part stands clear with an arrow, on every fitting step.
+- **Step 5, the pages: E171 to E174 (`PackPrint.svelte`, `ExportHead.svelte`).** A letter by each mark and a list beside the plate; the edge with the datum's figures only, staggered where close; *Mark-out spacing* 15 mm to start. *Where you are*, the panel's outline with this page's piece filled in, and the front edge named on sides, top, bottom and walls. The marks and short forms explained once near the front, with a small key on a mark-out page. The logo at the right of the head on the pack, the plates, the layouts and the network diagram.
+- **Step 6, jumpers: E175, E176, E177 (`jumpers.ts`, CK-120).** Refused, not offered and an error where blocks differ in levels; a warning where the same levels differ in width or height. Each terminal named, in the strip window, Properties and Check; a jumper, plate, clamp or carrier with no device named for what it is, and Check's count (CK-19) without them. On a sheet, the dashed line steps to each of its terminals and clears the rest. KS-01: one terminal of a jumper drawn lower, with one beside it that isn't on it.
+- **Step 7, the strip window: E178, E179, E180, E206.** With a terminal picked, devices that don't suit it greyed with why; the refusal says what to do. KS-01's *End clamp* 8 mm; *Holds the strip's marker* on an end clamp's device, its tag drawn on it; clamps and plates at least 3 to 1 against the window in every theme. A terminal's number goes to it on its sheet. The three widths among the rules of thumb, in place of `STRIP_PART_W`'s, said on the bill and the pick list (E206). Format (the tick, the widths).
+- **Step 8, the pan: E185, E186 (`pan.ts`, `panModel()`).** Way 1 top left, 2 top right, odds left and evens right, to the last. The holes as they are (1L1 is 1, 2TP is 4; on eight ways, 1 to 12 on the left bar, 13 to 24 on the right); a breaker's Properties say its bar and its hole. *Show pan ways* on in a new project and on KS-01; each way's number on the assembly, in the drawing and in 3D. KS-01's PAN1 and its board sheet redrawn to it. R9's exception.
+- **Step 9, switch disconnectors: E187, E188.** *Block*, a third *Style*: 3 or 4 pole, its device's size, lug terminals at each end, a rotary lever on its front. A pan's incomer place takes it, and the pan's size from its parts grows. No *Handle* on it. Check: an isolator worked through the door whose device is *Modular* or *Block*. Format. KS-01's case for each.
+- **Step 10, E189.** *0 OFF* at the top, *I ON* at the left, worded as now; the lever down when off, right when on. One swing for the drawing, Check, Simulate and 3D; `leverSwing()` is the quarter below and to the right of the shaft. A device's own angles still win (LA-86), the lever opposite its mark at each.
+- **Step 11, depth and the frame: E203, E190 (`PanelBox`, `enclosureBoxes()`, `plateRect()`, the *Enclosure* page).** *Backplate stands off*, 51 mm to start, in the depth check and in 3D. *Mounting frame*, a tick, off to start: the backplate's starting size with one, the hover on the three sizes, Check's reading of a door part's body against the door's own frame, and the frame drawn in 3D, round the enclosure and inside each door. It isn't drawn on the panel's surfaces, and nothing's fixed to it. Format. R9's exception. No example has a frame: E190 is tested on scratch copies of DB-01 (its rails then run off the smaller plate, which Check says) and CP-02 (lamps 62 mm from its door's edge). KS-01: a door part and a backplate part that clear at 0 and meet at 51.
+- **Step 12, E191 (`doorFurniture()`).** Rods to the top and bottom in their guides on every door, and a centre latch from 600 mm high. *Lock*'s box in *Panel data* offers the keys listed, or takes what's typed; the one picked is on the lock in 3D.
+- **Step 13, E192, E197.** A cut-out with nothing in it is a hole in 3D on any surface: square ones edged, a round one in an outer side, the top or the bottom a gland, in an internal wall a grommet, in a door or a backplate plain. The 3D export's sheet list and button wrap as one.
+- **Step 14, E193 (`lampModel()`, `behind()`).** The 22 mm pilot lamp as described; nuts, collars and contact blocks behind buttons, selectors and the emergency stop, as many as the part has contacts.
+- **Step 15, E194 (`socketModel()`).** The plate, inserts, rocker switches and screws as described; *Gangs* and *RCD* on a socket's device; with neither, by its shape as now. Format. A socket on one of KS-01's surfaces, if none is there.
+- **Step 16, E195.** A heater, a filter fan, an exhaust filter, an enclosure light, and a thermostat's dial red or blue. Plant's marks don't say which of these a part is (§5). Format.
+- **Step 17, E196.** A metal shelf: a device, screwed to the backplate, marked out and fitted in the pack, with a part set to stand on it. Format. KS-01's case.
+- **Step 18, Design and Draft: E198 to E201.** Cyan for *UIO* and *UI*, on heads and pills, from a token in each theme; *Generate* folded once a module has terminals; a lamp keeps its own device until its button has an illuminated one (make it fail first); *Not illuminated* on a button's *Device* line and in the lamp's list.
+- **Step 19, E202 (`Hotbar.svelte`, `Canvas.svelte`, `dockBeside()`).** The hotbar centred on the sheet's tile; the sheet fitted again as its tile changes, only where the whole of it was in view; a window's tile button taking from the widest tile, a window's first. Look at it at 1920, 3440 and 5120 wide.
+
+## 4a. Checked against 0.9.90 before the build
+
+*18 Dec 2026: every entry is in one step and no other, and every file and function named was there. What was found, and is built so:*
+
+- **E171, the page:** laid out as sketched, at today's smallest scale (1:8), a wide plate splits and the pages grow (CP-02's mark-out and drill pages from 10 to 20). With letters at the marks and the figures on the edge, a plate can be drawn smaller, to about 1:11, and the count stays where it is. The entry's page counts were taken on the old page, so they're a guide. A mark keeps its letter from its mark-out page to its drill page, so letters run on through a piece, not a page.
+- **E189, KS-01:** the lever's new swing (Q10-16, down and to the right) crosses two lamps, P1-23 and P1-28. Left so, as Check's case.
+- **E198:** the light theme's cyan is darkened until it reads on its own tint (`#007f99` is 4.0 to 1; the palette's test asks 4.5).
+- **E179:** one grey for the clamps and plates does for every theme (about `#7f858a`: 3.4 to 1 or better on each).
+- **E200** was made to fail: a lamp tied to a button with no device loses its own.
+
+## 5. Built as drafted, to be judged in testing
+
+1. **E202:** the sheet fitted again, and the tile button keeping the sheet's room: on trial, to see whether they cut friction.
+2. **E171:** 15 mm spacing; letters that leave out I and O, which read as 1 and 0, and go on AA, AB after Z.
+3. **E167:** *welded stud* on an outer side and *bolt or welded stud* on an internal wall, positions only, no hole size given.
+4. **E190:** the door frame's figures, the sheet's (the height's shared evenly, top and bottom); the frame's look in 3D, plain; and a backplate with no size typed getting smaller when the frame's ticked.
+5. **E191:** a door with no frame keeps 25 mm clear at its edge, rods or not, until one's been measured.
+6. **E195:** what a part is comes from its device: a *3D model* on a plant's device, picked from the five, where nothing else says; unset, a box as now.
+7. **E196:** the shelf's shape, an L with its upright screwed to the backplate, and *stands on* set on the part.
+8. **E198:** cyan.
+9. **E175:** blocks of the same levels but another width or height are a warning, not refused.
+10. **E204:** the Simulation window staying open over Design.
+11. **E206:** the width said with the name on the bill and the pick list.
+
+## 6. Changed during build
+
+*(The builder's notes, a step at a time.)*
+
+## 7. What follows
+
+v0.9's fix builds, from what testing this one finds: entries E208 on. Logged and left for later: other pre-built assemblies (E153's ruling), a 3D picture kept up to date on a sheet (E159). Looked at and left: pop-out windows, 3 and 4-wire terminals, and the terminal types named under the list's *Looked at and left as they are*. v0.10: Verify, whose wires run only between the terminals the designer has put in; v0.8's round two and E359.
